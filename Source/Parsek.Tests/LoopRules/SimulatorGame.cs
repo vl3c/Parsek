@@ -87,7 +87,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (Flown t in Launches(l, launches, drawn > 0))
                 {
                     List<Phase> phases = Phases(world, f, t.Leaves, t.When, t.Launch.Waits);
-                    told.Add("[" + N(t.Leaves) + "," + N(t.Delivers - t.Leaves) + "," + Parts(phases, t.Leaves, parts) + ",[" + string.Join(",", Misses(t)) + "]]");
+                    told.Add("[" + N(t.Leaves) + "," + N(t.Delivers - t.Leaves) + "," + Parts(phases, t.Leaves, parts) + ",[" + string.Join(",", Misses(world, t, phases)) + "]]");
                     if (drawnWays.Count < drawn)
                         drawnWays.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
                 }
@@ -235,18 +235,71 @@ namespace Parsek.Tests.LoopRules
             return all.OrderBy(t => t.Leaves).Take(count).ToList();
         }
 
-        // What a viewer would see go wrong: [what, metres] of a dock or a place on the ground it is not at, [what, degrees,
-        // spheres] of an edge.
-        private static IEnumerable<string> Misses(Flown t)
+        // What a viewer would see go wrong: [what, metres] of a dock or a place on the ground it is not at, ["into" or "out", degrees,
+        // radii of the space] of the edge of a body's space, ["flash", metres] where the ship is drawn elsewhere for a frame at such an
+        // edge, ["hidden", seconds] where it is not drawn. After the first word always the body and when.
+        private static IEnumerable<string> Misses(LoopWorld world, Flown t, List<Phase> phases)
         {
-            foreach (AuditRow r in t.Film.Result.Rows.Where(r => r.Launch == t.Launch.Cycle && r.Reason == null))
-                if (r.Event.Kind == LoopEventKind.Edge)
+            string Told(string what, string body, double at, string sizes) => "[\"" + what + "\",\"" + body + "\"," + N(at - t.Leaves) + "," + sizes + "]";
+            foreach (AuditRow r in t.Film.Result.Rows.Where(r => r.Launch == t.Launch.Cycle && !double.IsNaN(r.LiveUT)))
+            {
+                bool edge = r.Event.Kind == LoopEventKind.Edge;
+                if (edge && r.Reason == null && (r.CornerDeg > 5.0 || r.SphereFraction > 0.05 || r.MissMeters > 1000.0))
+                    yield return Told(r.Event.Entering ? "into" : "out", r.Event.Body, r.LiveUT, N(r.CornerDeg) + "," + G(r.SphereFraction, 2));
+                else if (!edge && r.Reason == null && r.MissMeters > 1000.0)
+                    yield return Told(r.Event.Kind.ToString().ToLowerInvariant(), r.Event.Body, r.LiveUT, G(r.MissMeters, 3));
+                double flash = edge ? Flash(world, t, r) : 0.0;
+                if (flash > 5000.0)
+                    yield return Told("flash", r.Event.Body, r.LiveUT, G(flash, 2));
+            }
+            foreach ((Phase of, double from, double to) in Hidden(t, phases))
+                yield return Told("hidden", of.Body, from, N(to - from));
+        }
+
+        // How far from its way the ship is drawn within a physics frame of an edge, in metres.
+        private static double Flash(LoopWorld world, Flown t, AuditRow edge)
+        {
+            const double Beside = 0.2;
+            Vector3d? Place(double live) => t.Film.Where(t.Launch.Cycle, live, out ProbeGhost g) ? g.Pos - world.BodyPos(edge.Event.Body, live) : (Vector3d?)null;
+            Vector3d? before = Place(edge.LiveUT - Beside), after = Place(edge.LiveUT + Beside);
+            return before == null || after == null ? 0.0 : new[] { 0.005, 0.01, 0.015 }.Select(d => Place(edge.LiveUT + d)).Where(p => p != null)
+                .Select(p => Math.Min((p.Value - before.Value).magnitude, (p.Value - after.Value).magnitude)).DefaultIfEmpty(0.0).Max();
+        }
+
+        // Where the ship is not drawn for two seconds and more, within one part.
+        private static IEnumerable<(Phase Of, double From, double To)> Hidden(Flown t, List<Phase> phases)
+        {
+            const int Looks = 24;
+            bool Drawn(double live) => t.Film.Where(t.Launch.Cycle, live, out _);
+            foreach (Phase p in phases)
+            {
+                double lasts = p.To - p.From, near = 0.3, from = double.NaN, was = p.From;
+                List<double> looks = Enumerable.Range(1, Looks - 1).Select(k => p.From + lasts * k / Looks)
+                    .Concat(new[] { near, 1.0, 10.0, 100.0 }.SelectMany(d => new[] { p.From + d, p.To - d }))
+                    .Concat(t.Launch.Unplaced.Select(u => t.When(0.5 * (u.From + u.To))?.First ?? double.NaN))
+                    .Where(u => u >= p.From + near - 1e-6 && u <= p.To - near + 1e-6).OrderBy(u => u).ToList();
+                foreach (double u in looks)
                 {
-                    if (r.CornerDeg > 5.0 || r.SphereFraction > 0.05)
-                        yield return "[\"edge\",\"" + r.Event.Body + "\"," + N(r.LiveUT - t.Leaves) + "," + N(r.CornerDeg) + "," + G(r.SphereFraction, 2) + "]";
+                    bool drawn = Drawn(u);
+                    if (drawn == double.IsNaN(from))
+                    {
+                        was = u;
+                        continue;
+                    }
+                    double lo = was, hi = u;
+                    while (hi - lo > 0.1 && u > looks[0])
+                    {
+                        double mid = 0.5 * (lo + hi);
+                        if (Drawn(mid) == drawn) hi = mid; else lo = mid;
+                    }
+                    if (drawn && hi - from >= 2.0)
+                        yield return (p, from, hi);
+                    from = drawn ? double.NaN : u > looks[0] ? hi : p.From;
+                    was = u;
                 }
-                else if (r.MissMeters > 1000.0)
-                    yield return "[\"" + r.Event.Kind.ToString().ToLowerInvariant() + "\",\"" + r.Event.Body + "\"," + N(r.LiveUT - t.Leaves) + "," + G(r.MissMeters, 3) + "]";
+                if (!double.IsNaN(from) && p.To - from >= 2.0)
+                    yield return (p, from, p.To);
+            }
         }
 
         // ------------------------------------------------------------------ what happens in a launch
@@ -364,13 +417,26 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The ship's place from the body, seen from the north: [thousandths of the stretch, km, thousandths of a radian], and
-        // smooth through them; no point is further from a straight line between its neighbours than the page's curve makes good.
-        // The angle runs on over the laps.
+        // smooth through them (Curve): no more than half a percent of the distance from where the ship is. The angle runs on over the laps.
+        // A height of -1 ends the curve: the ship is not drawn from there to the next point.
         private static string Way(LoopWorld world, Flown t, Phase p)
+        {
+            var pieces = new List<string>();
+            double from = p.From;
+            foreach ((_, double gone, double back) in Hidden(t, new List<Phase> { p }).Concat(new[] { (p, p.To, p.To) }))
+            {
+                if (gone - from > 0.6)
+                    pieces.Add(Way(world, t, p, from, gone));
+                from = back;
+            }
+            return "[" + string.Join(",", pieces.Where(x => x.Length > 0)) + "]";
+        }
+
+        private static string Way(LoopWorld world, Flown t, Phase p, double pieceFrom, double pieceTo)
         {
             const int MostPoints = 60;
             const double Off = 0.015;
-            double lasts = p.To - p.From;
+            double lasts = p.To - p.From, start = (pieceFrom - p.From) / lasts, stop = (pieceTo - p.From) / lasts;
             bool Look(double share, out double r, out double rad)
             {
                 r = rad = 0.0;
@@ -384,14 +450,15 @@ namespace Parsek.Tests.LoopRules
             }
             double Near(double rad, double to) => rad + 2.0 * Math.PI * Math.Round((to - rad) / (2.0 * Math.PI));
 
-            // Hidden for a moment at a seam: looked at beside it. The first tenth of a second is still the end of the stretch before.
-            double[] atStart = { 0.3, 1.0, 5.0, 0.0 }, onTheWay = { 0.0, 0.2, -0.2, 1.0, -1.0, 5.0, -5.0 };
+            // Hidden for a moment at a seam: looked at beside it. The first tenth of a second is still the end of the stretch before, and
+            // the last instant already the start of the one after it.
+            double[] atStart = { 0.3, 1.0, 5.0, 0.0 }, atEnd = { -0.05, -0.2, -1.0, -5.0, 0.0 }, onTheWay = { 0.0, 0.2, -0.2, 1.0, -1.0, 5.0, -5.0 };
             At? Seen(double share, double nearRad)
             {
-                foreach (double beside in share > 0.0 ? onTheWay : atStart)
+                foreach (double beside in share <= start ? atStart : share >= stop ? atEnd : onTheWay)
                 {
                     double s = share + beside / lasts;
-                    if (s >= 0.0 && s <= 1.0 && Look(s, out double r, out double rad))
+                    if (s >= start && s <= stop && Look(s, out double r, out double rad))
                         return new At { Share = share, R = r, Rad = Near(rad, nearRad) };
                 }
                 return null;
@@ -400,19 +467,19 @@ namespace Parsek.Tests.LoopRules
             // The least of three looks, so that a jump at the edge of a body's space is not taken for a turn.
             double Rate(double share)
             {
-                double d = Math.Min(2.0 / lasts, 0.05), away = share < 0.5 ? d : -d, least = double.PositiveInfinity;
+                double d = Math.Min(2.0 / lasts, 0.05), away = share < 0.5 * (start + stop) ? d : -d, least = double.PositiveInfinity;
                 for (int k = 0; k < 3; k++)
                 {
-                    double a = Math.Max(0.0, Math.Min(share + k * away + (share > 0.0 ? 0.0 : Math.Min(0.3 / lasts, 0.05)), 1.0 - d));
+                    double a = Math.Max(0.0, Math.Min(share + k * away + (share > start ? 0.0 : Math.Min(0.3 / lasts, 0.05)), 1.0 - d));
                     if (Look(a, out _, out double r0) && Look(a + d, out _, out double r1) && Math.Abs(Near(r1, r0) - r0) / d < Math.Abs(least))
                         least = (Near(r1, r0) - r0) / d;
                 }
                 return double.IsInfinity(least) ? 0.0 : least;
             }
 
-            At? first = Seen(0.0, 0.0);
+            At? first = Seen(start, 0.0);
             if (first == null)
-                return "[]";
+                return "";
             var points = new List<At> { first.Value };
             void To(double b, double rateB, int depth)
             {
@@ -432,13 +499,49 @@ namespace Parsek.Tests.LoopRules
                 To(m, Rate(m), depth + 1);
                 To(b, rateB, depth + 1);
             }
-            To(1.0, Rate(1.0), 0);
-            return "[" + string.Join(",", points.SelectMany(x => new[] { N(1000.0 * x.Share), G(x.R / 1e3, 4), N(1000.0 * x.Rad) })) + "]";
+            To(stop, Rate(stop), 0);
+            points = points.GroupBy(x => S(x.Share)).Select(g => g.First()).ToList();
+
+            // More points where the page's curve through these runs beside the way.
+            const double Most = 0.005;
+            const int Between = 5, MostOfAll = 200;
+            for (bool more = true; more && points.Count < MostOfAll;)
+            {
+                more = false;
+                double[] w = points.SelectMany(x => new[] { 1000.0 * x.Share, x.R / 1e3, 1000.0 * x.Rad }).ToArray();
+                var next = new List<At>();
+                for (int n = 0; n < points.Count; n++)
+                {
+                    next.Add(points[n]);
+                    At? worst = null;
+                    double most = Most;
+                    for (int k = 1; n + 1 < points.Count && k < Between; k++)
+                    {
+                        double share = points[n].Share + (points[n + 1].Share - points[n].Share) * k / Between;
+                        if (S(share) == S(points[n].Share) || S(share) == S(points[n + 1].Share) || !Curve(w, 1000.0 * share, out double r, out double rad)
+                            || !(Seen(share, rad) is At at))
+                            continue;
+                        double off = Math.Sqrt(Math.Max(0.0, r * r + at.R * at.R - 2.0 * r * at.R * Math.Cos(rad - at.Rad))) / Math.Max(at.R, 1.0);
+                        if (off > most)
+                            (worst, most) = (at, off);
+                    }
+                    if (worst == null)
+                        continue;
+                    next.Add(worst.Value);
+                    more = true;
+                }
+                points = next;
+            }
+            return string.Join(",", points.SelectMany(x => new[] { S(x.Share), G(x.R / 1e3, 4), N(1000.0 * x.Rad) }))
+                + (stop < 1.0 - 1e-9 ? "," + S(stop) + ",-1,0" : "");
         }
 
         // ------------------------------------------------------------------ numbers
 
         private static string N(double x) => x.ToString("0", CultureInfo.InvariantCulture) == "-0" ? "0" : x.ToString("0", CultureInfo.InvariantCulture);
+
+        // The share of a stretch, in thousandths of it.
+        private static string S(double share) => (1000.0 * share).ToString("0.##", CultureInfo.InvariantCulture);
 
         // So many digits, short.
         private static string G(double x, int digits)
