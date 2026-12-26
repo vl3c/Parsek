@@ -710,13 +710,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// For a map vessel whose orbit and clock change together: drops the Director's seed of the last frame
+        /// For a map vessel whose orbit and clock change together, or that has left the orbit of the last frame:
+        /// drops the Director's seed of that frame
         /// (<see cref="Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock"/>) and puts
         /// <paramref name="applied"/> on the live clock in its place, so the drive that follows places the icon as
         /// the Director's own drive does from the next frame on. Without a seed that drive reads the recorded epoch
         /// at loop time, and stock's <c>Orbit.UpdateFromUT</c> turns the place by <c>Planetarium.ZupAtT</c> of the
         /// time it is given while the body's frame rotates: the icon stands off its orbit by the body's turn over
-        /// the whole shift. True when a seed was dropped; nothing changes otherwise, and the live clock is not read.
+        /// the whole shift. True when a seed was dropped; nothing changes otherwise, and without a seed of another
+        /// orbit the live clock is not read.
         /// <paramref name="shiftBefore"/> is the vessel's <see cref="StoredEpochShift"/>.
         /// </summary>
         internal static bool ReplaceSeedOfAnotherClock(
@@ -724,7 +726,7 @@ namespace Parsek
             double shiftBefore, double shiftNow, Func<double> liveUT)
         {
             if (!Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock(
-                    vesselPid, frame, applied, shiftBefore, shiftNow))
+                    vesselPid, frame, applied, shiftBefore, shiftNow, liveUT))
                 return false;
             SeedOrbitOnLiveClock(vesselPid, orbit, applied, body, shiftNow, liveUT(), "clock-moved");
             return true;

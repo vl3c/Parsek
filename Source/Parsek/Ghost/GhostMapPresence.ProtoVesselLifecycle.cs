@@ -1540,7 +1540,7 @@ namespace Parsek
                     shiftBefore, loopEpochShiftSeconds, CurrentUTNow))
                 ParsekLog.VerboseRateLimited(Tag, "seed-of-another-clock|" + vessel.persistentId.ToString(ic),
                     string.Format(ic,
-                        "Map orbit and its clock changed together: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
+                        "Map orbit changed: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
                         logContext, body.name, shiftBefore, loopEpochShiftSeconds), 1.0);
             ghostOrbitEpochShift[vessel.persistentId] = loopEpochShiftSeconds;
             ghostOrbitAimedClock[vessel.persistentId] = segment.aimedClockSeconds;
