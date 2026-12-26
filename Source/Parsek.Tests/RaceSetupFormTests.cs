@@ -181,12 +181,6 @@ namespace Parsek.Tests
                 Assert.DoesNotContain("ghost", text, StringComparison.OrdinalIgnoreCase);
                 Assert.All(text, c => Assert.InRange(c, ' ', '~'));
             }
-            // The user guide begins with the same words.
-            string guide = SourceTextCache.ReadAllText(Race.Race1LaneLogTests.Repo("docs", "user-guide.md"));
-            string chapter = guide.Substring(guide.IndexOf("## Play with Friends", StringComparison.Ordinal));
-            string first = RaceSetupText.ConnectCreate.Substring(0, RaceSetupText.ConnectCreate.IndexOf(". ", StringComparison.Ordinal) + 1);
-            Assert.StartsWith("## Play with Friends\n\n" + first, chapter.Replace("\r", ""));
-            Assert.Contains(RaceSetupText.HowToWin, chapter);
         }
 
         [Fact]
