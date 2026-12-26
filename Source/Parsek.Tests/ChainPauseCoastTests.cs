@@ -100,6 +100,50 @@ namespace Parsek.Tests
             Assert.False(engine.HasGhost(fi));
         }
 
+        // catches: a watch lost because the coast waited for a recording of a single moment, which is never
+        // drawn, while the ship flew on in the recording that began in that same moment.
+        [Theory]
+        [InlineData(430.0)]
+        [InlineData(460.0)]
+        public void NextPieceHoldsASingleMoment_TheCoastWaitsForTheRecordingThatFliesOn(double fliesOnFromUT)
+        {
+            Recording first = Piece("a", 100, 200, 0), moment = Piece("moment", 430, 430, 1);
+            Recording fliesOn = ContinuationCoastSwitchChildTests.Ended("flies-on", fliesOnFromUT, 900, Guid);
+            RecordingStore.AddRecordingWithTreeForTesting(fliesOn);
+            int fi = IndexOf(first);
+            double ut = 200.5;
+            GhostPlaybackEngine engine = Engine(first);
+            ParsekPlaybackPolicy policy = ContinuationCoastSwitchChildTests.MakePolicy(
+                engine, () => ut, () => 10f, () => fi, calls, () => ut > fliesOnFromUT);
+
+            engine.RunPastEndFrameTailForTesting(fi, first, MidChain(first, moment), ut, queueCompletion: true);
+            Assert.Equal("flies-on", policy.continuationCoasts["a"].TakeoverRecordingId);
+            Assert.Equal(fliesOnFromUT, policy.continuationCoasts["a"].TakeoverUT);
+
+            ut = fliesOnFromUT + 0.1;
+            policy.UpdateContinuationCoasts();
+            Assert.Contains("transfer:" + IndexOf(fliesOn), calls);
+            Assert.DoesNotContain("exit-watch", calls);
+        }
+
+        [Fact]
+        public void PieceThatFlies_IsTheNextOneItself_UnlessAnotherGoesOnFromItsMoment()
+        {
+            Recording first = Piece("a", 100, 200, 0), moment = Piece("moment", 430, 430, 1);
+            Recording earlier = ContinuationCoastSwitchChildTests.Ended("earlier", 150, 440, Guid);
+            var alone = new List<Recording> { first, moment };
+            Assert.Equal(1, ParsekPlaybackPolicy.ResolvePieceThatFlies(1, alone, null));
+            Assert.Equal(1, ParsekPlaybackPolicy.ResolvePieceThatFlies(
+                1, new List<Recording> { first, moment, earlier }, null));
+
+            Recording next = ContinuationCoastSwitchChildTests.Ended("next", 430, 500, Guid);
+            Recording later = ContinuationCoastSwitchChildTests.Ended("later", 430, 900, Guid);
+            Assert.Equal(1, ParsekPlaybackPolicy.ResolvePieceThatFlies(1, new List<Recording> { first, next, later }, null));
+            Assert.Equal(2, ParsekPlaybackPolicy.ResolvePieceThatFlies(1, new List<Recording> { first, moment, later }, null));
+            Assert.Equal(1, ParsekPlaybackPolicy.ResolvePieceThatFlies(1, new List<Recording> { first, moment, later },
+                new Dictionary<string, TimelineInactiveReason> { { "later", TimelineInactiveReason.RewindRetired } }));
+        }
+
         [Theory]
         // pause end, clock, why there is no coast
         [InlineData(200.4, 200.1)]      // a split: the ghost is carried over it
