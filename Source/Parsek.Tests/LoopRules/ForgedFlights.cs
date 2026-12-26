@@ -142,6 +142,9 @@ namespace Parsek.Tests.LoopRules
 
             // 8 to 11: from one planet's space to another's.
             Add("kerbin-duna-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3)));
+            // A probe of the ship's own stays behind in the orbit they leave from (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS).
+            Add("kerbin-probe-duna-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Low("Duna", 80e3, 3)));
+            Add("kerbin-probe-duna-station", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-duna-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3), Down("Duna")));
             Add("kerbin-duna-tilted-orbit-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Stop.Orbit("Duna", 80e3, 3, 40), Down("Duna")));
             Add("kerbin-duna-direct-landing", "planet-to-planet", () => S(Pad(), Stop.Ground("Duna", 0.0, 30.0)));

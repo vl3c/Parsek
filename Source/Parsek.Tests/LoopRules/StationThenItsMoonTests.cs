@@ -354,8 +354,8 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(waits, AimOf(l)?.IsDocked == true);
             if (!waits)
                 return;
-            // The way out of Kerbin is another matter: it is not turned where the flight undocks from something there.
             AuditResult audit = Audit(l, 6);
+            Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.001);
             foreach (AuditRow r in audit.Rows.Where(r => r.Event.Body == "Ike" || r.Event.Body == "Duna" || r.Event.StationPid == D))
                 Assert.True(r.MissMeters < 5.0, r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason);
             Assert.InRange(audit.WorstJump, 0.0, 100.0);

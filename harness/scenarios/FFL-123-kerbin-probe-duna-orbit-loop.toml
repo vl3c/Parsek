@@ -1,0 +1,150 @@
+schema = 1
+id = "FFL-123-kerbin-probe-duna-orbit-loop"
+# =====================================================================================
+# A LOOPED FLIGHT TO DUNA THAT LETS A PROBE GO IN ITS PARKING ORBIT: IT LEAVES KERBIN WITHOUT THE JUMP IT USED TO MAKE AT THE
+# EDGE OF KERBIN'S SPACE, ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-26, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 8): from the ground of a planet the ship leaves at the hour its ground
+# points it the right way, with its way out turned to each window. A station met there stops that turn, because the ship would
+# come by where the station is not. A probe of the ship's own is no station: it is turned with the ship. Todo
+# LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS.
+#
+# THE FLIGHT IS MADE UP. `kerbin-probe-duna-orbit` of `ForgedFlights`: up from the pad, three laps round Kerbin at 100 km, the
+# probe undocked half way through them, three laps round Duna at 80 km. The ship's first minute after the undock is recorded
+# beside the probe, as the recorder writes it. The preset (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through
+# the product's own writers.
+#
+# WHAT IT PROVES, on launch 0 and 1:
+#   1. No step at the edge of Kerbin (before the fix one of a whole sphere, 84,159 km, on every launch) nor of Duna.
+#   2. A far watch goes with the ship over the moment the probe leaves it, with no camera jump and `maxGhostDevM` under 10 km:
+#      the ship drawn beside its own probe is where the two parted.
+# A RED MEANS: `reason=launch-station` or a jump at Kerbin's edge, the probe is read as a station again; a jump of the camera at
+# the undock, the ship and its probe are not turned alike.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`). `ReplayLaneSpecTests` injects the
+# same flight, flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines
+# the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane loops a flight that leaves a ship of its own behind at the planet it leaves; one boot, two launches.
+#   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge; 60 s at 1x over the undock.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-probe-duna-orbit) from the pad to an orbit round Duna that lets a probe go in its parking orbit round Kerbin, looped for two launches: watched as the probe leaves, and no step at the edge of Kerbin or Duna (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-123", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "far-watch", "kerbin", "duna", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-probe-duna-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "65ec1520028e55916aabf305822590ce", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "65ec1520028e55916aabf305822590ce" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: beside the ship from 20 s before it lets the probe go (+3167.4) to 40 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3147}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "65ec1520028e55916aabf305822590ce", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3207}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0: over the edge Kerbin to Sun (+93449.6), which it used to jump over, at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+93439}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+93459}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Sun to Duna (+6129629.1) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6129619}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6129639}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "65ec1520028e55916aabf305822590ce" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: beside the ship from 20 s before it lets the probe go (+3167.4) to 40 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+3147}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "65ec1520028e55916aabf305822590ce", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3207}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1: over the edge Kerbin to Sun (+93449.6), which it used to jump over, at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+93439}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+93459}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Sun to Duna (+6604384.9) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6604374}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6604394}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=65ec1520028e55916aabf305822590ce loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Duna via Sun; ",
+  "ground launch turn ELIGIBLE \\(Kerbin\\)",
+  "\\[FarWatch\\] follow body=Kerbin recordingBody=Kerbin match=True rec=#[0-9]+ ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "FORCED FAITHFUL",
+  "reason=launch-station",
+  "ground launch turn not eligible reason=",
+  "departure turn declined: member=",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
