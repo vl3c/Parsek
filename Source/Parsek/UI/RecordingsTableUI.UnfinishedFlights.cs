@@ -88,7 +88,6 @@ namespace Parsek
                 return false;
 
             string groupName = UnfinishedFlightsGroup.GroupName;
-            float indent = RowIndent(depth);
 
             // Build descendants set (committed-list indices) so the shared
             // group helpers (status / earliest / duration) can work unchanged.
@@ -112,6 +111,58 @@ namespace Parsek
             if (memberCount == 0)
                 return false;
 
+            bool expanded = expandedGroups.Contains(groupName);
+            if (rowList.BeginRow(new VisibleRowKey(groupName, null, RowKindStash)))
+            {
+                DrawVirtualUnfinishedFlightsHeaderRow(groupName, depth, committed, now, descendants, ref expanded);
+                rowList.EndRow();
+            }
+
+            if (!expanded) return false;
+
+            // -- Draw member rows --
+            // Order by StartUT to match the group-level sort.
+            var sortedMembers = new List<int>(descendants);
+            sortedMembers.Sort((a, b) =>
+            {
+                double ua = committed[a].StartUT;
+                double ub = committed[b].StartUT;
+                return ua.CompareTo(ub);
+            });
+
+            unfinishedFlightRowDepth++;
+            // STASH draws a blank Rewind cell, so nothing above its members offers their
+            // R / FF: they keep their own (the mission folder's button is not "enclosing"
+            // for a mirror list that repeats rows drawn elsewhere under it).
+            int savedEnclosingRewind = enclosingRewindTargetIdx;
+            int savedEnclosingForward = enclosingForwardTargetIdx;
+            enclosingRewindTargetIdx = -1;
+            enclosingForwardTargetIdx = -1;
+            try
+            {
+                float memberIndent = RowIndent(depth + 1);
+                for (int i = 0; i < sortedMembers.Count; i++)
+                {
+                    if (DrawRecordingRow(sortedMembers[i], committed, now, memberIndent, supersedes))
+                        return true;
+                }
+            }
+            finally
+            {
+                unfinishedFlightRowDepth--;
+                enclosingRewindTargetIdx = savedEnclosingRewind;
+                enclosingForwardTargetIdx = savedEnclosingForward;
+            }
+
+            return false;
+        }
+
+        // STASH's header row. A click on its name opens or closes it (expanded).
+        private void DrawVirtualUnfinishedFlightsHeaderRow(string groupName, int depth,
+            IReadOnlyList<Recording> committed, double now, HashSet<int> descendants, ref bool expanded)
+        {
+            int memberCount = descendants.Count;
+            float indent = RowIndent(depth);
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
 
             // -- Enable checkbox (aggregate) --
@@ -139,7 +190,6 @@ namespace Parsek
 
             // Expand / collapse toggle + label, bold like every folder name - no rename
             // (system group).
-            bool expanded = expandedGroups.Contains(groupName);
             string arrow = expanded ? "\u25bc" : "\u25b6";
             var ufGroupContent = new GUIContent(
                 $"{arrow} {groupName} ({memberCount})",
@@ -262,44 +312,6 @@ namespace Parsek
             }
 
             GUILayout.EndHorizontal();
-
-            if (!expanded) return false;
-
-            // -- Draw member rows --
-            // Order by StartUT to match the group-level sort.
-            var sortedMembers = new List<int>(descendants);
-            sortedMembers.Sort((a, b) =>
-            {
-                double ua = committed[a].StartUT;
-                double ub = committed[b].StartUT;
-                return ua.CompareTo(ub);
-            });
-
-            unfinishedFlightRowDepth++;
-            // STASH draws a blank Rewind cell, so nothing above its members offers their
-            // R / FF: they keep their own (the mission folder's button is not "enclosing"
-            // for a mirror list that repeats rows drawn elsewhere under it).
-            int savedEnclosingRewind = enclosingRewindTargetIdx;
-            int savedEnclosingForward = enclosingForwardTargetIdx;
-            enclosingRewindTargetIdx = -1;
-            enclosingForwardTargetIdx = -1;
-            try
-            {
-                float memberIndent = RowIndent(depth + 1);
-                for (int i = 0; i < sortedMembers.Count; i++)
-                {
-                    if (DrawRecordingRow(sortedMembers[i], committed, now, memberIndent, supersedes))
-                        return true;
-                }
-            }
-            finally
-            {
-                unfinishedFlightRowDepth--;
-                enclosingRewindTargetIdx = savedEnclosingRewind;
-                enclosingForwardTargetIdx = savedEnclosingForward;
-            }
-
-            return false;
         }
 
         /// <summary>

@@ -22,13 +22,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6); live flight owed]
+## ~~LONG-LISTS-DRAW-EVERY-ROW~~: the Timeline, the Kerbals flights and the Recordings tab draw every row on every GUI pass [ASKED by the owner 2026-12-26 after the Missions window; GUI, frame rate; BUILT 2026-12-26 (after 1.0.6); live flight owed]
+
+- These three lists grow with the career and drew all of it, in view or not, like the Missions tab did. The Log, Profile, Route History and Logistics lists stay short and are left as they are.
+- ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
+- The Recordings tab's folder, block and STASH headers have a draw method each (`DrawGroupHeaderRow`, `DrawRecordingBlockHeaderRow`, `DrawVirtualUnfinishedFlightsHeaderRow`), so a closed folder out of view costs nothing. The `Watch button` log line of a row comes when the row is next in view.
+- Owed: lane LLS-1-long-lists-scroll-steam-career, on the change and on main.
+
+## LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; cause not proven; OPEN]
+
+- MWS-1 on the fix: `passMsMax` 128 to 130 in each of three 5 s windows, `frameMsMax` 139 in 600 frames, everything else at 17 ms.
+- Likely the game's memory clean-up: `gcGen0=1` in that reading and in main's (120 frames, longest 81.5 ms), none with the window closed, on a heap of about 2.4 GB. Unity's own GUI calls take memory for every control on every pass.
+- The `Missions tab:` line and its three siblings now say the memory a pass takes (`passKbAvg`) and how many clean-ups ran inside one (`passGcs`). Read them in the LLS-1 flight before changing anything.
+
+## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6), PR 3838; proven in the game]
 
 - The Missions tab drew every row of every open mission on every GUI pass, also the hundreds outside the view, and Unity runs at least two passes a frame and more while the mouse or its wheel moves. The cost grew with the career; nothing new in 1.0.6 caused it.
 - ~~Fix:~~ only the rows in view are drawn (`UI/VisibleRowWindow.cs`, pure; `UI/MissionsWindowUI.VisibleRows.cs`), with an empty space of the exact height in place of the others. A row is left out only once its height has been measured twice the same, a row with an open text field stays drawn, and a held mouse button keeps the rows it was pressed on. The layout pass decides and every other pass of the frame repeats it, so the control numbers agree.
 - `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
-- Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
-- Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
+- Flown 2026-12-26 (MWS-1-missions-window-scroll-steam-career, 50 missions, 173 rows): 16.8 ms a frame with the window open at the top and in the middle, as with it closed, against 35.4 ms on main; 24 rows drawn; the picture of the top is the same as main's.
 
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 

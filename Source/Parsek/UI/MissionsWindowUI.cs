@@ -1243,7 +1243,7 @@ namespace Parsek
         internal void DrawMissionsTabContent(WideWindowScroll wideScroll)
         {
             EnsureStyles();
-            BeginPassTiming();
+            rowList.BeginTiming();
 
             // No per-pass mode latch here: every gate in this tab reads
             // ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode) at its own draw
@@ -1385,7 +1385,9 @@ namespace Parsek
             GUILayout.BeginVertical(tableBodyBoxStyle);
 
             // Only the rows in view are drawn; each row asks BeginRow first.
-            BeginRows();
+            // A reveal measures real rects, so it draws them all.
+            rowList.BeginRows(scrollPos.y, (int)ParsekUI.AppliedUiComplexityMode,
+                pendingRevealMissionId != null, OpenEditFieldName());
 
             // Per-tree index numbers (1-based, in committed-tree order); renaming a mission
             // never changes it.
@@ -1479,20 +1481,20 @@ namespace Parsek
                 rowCount += DrawForeignDockLinkRows(mission, tree, trees);
             }
 
-            EndRows();
+            rowList.EndRows();
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
-            CaptureListView();
+            rowList.CaptureListView();
             wideScroll?.EndPinnedHeaderArea();
 
             // A target that survived a full Repaint pass is not in the list (its tree is gone,
             // or a filter this method does not clear is dropping it). Drop it rather than let it
             // sit and fire on some unrelated future frame. A reveal asked for after this frame's
             // Layout waits for the next one, which draws every row.
-            if (Event.current.type == EventType.Repaint && rowWindow.DrewEveryRow)
+            if (Event.current.type == EventType.Repaint && rowList.DrewEveryRow)
                 DropPendingReveal("it was not drawn in the mission list");
 
-            LogTabDraw(missionCount, rowCount);
+            rowList.LogDraw(() => $"missions={missionCount} rows={rowCount}");
         }
 
         // Abandons an unconsumed cross-link target, loudly. Silent expiry would leave the player

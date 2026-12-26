@@ -29,6 +29,9 @@ namespace Parsek.Tests
             internal readonly HashSet<VisibleRowKey> MustDraw = new HashSet<VisibleRowKey>();
             internal Dictionary<int, float> Tops = new Dictionary<int, float>();
             internal float ContentHeight;
+            // What the list draws above its first row: its box's padding, a header.
+            internal float Above;
+            internal int FirstInView = -1;
 
             internal void Layout()
             {
@@ -43,7 +46,7 @@ namespace Parsek.Tests
                 bool tail = Window.EndPass(out float tailSpace);
 
                 Tops = new Dictionary<int, float>();
-                float y = 0f;
+                float y = Above;
                 int margin = 0;
                 bool first = true;
                 for (int i = 0; i < Rows.Count; i++)
@@ -63,10 +66,13 @@ namespace Parsek.Tests
             internal List<int> Repeat(bool repaint)
             {
                 var drawn = new List<int>();
+                FirstInView = -1;
                 Window.BeginPass(false, default);
                 for (int i = 0; i < Rows.Count; i++)
                 {
-                    if (!Window.Row(Rows[i].Key, false, out _, out _)) continue;
+                    bool draw = Window.Row(Rows[i].Key, false, out _, out _);
+                    if (Window.AtFirstRowInView) FirstInView = i;
+                    if (!draw) continue;
                     drawn.Add(i);
                     if (repaint && Tops.TryGetValue(i, out float top))
                         Window.Measured(top, Rows[i].Height);
@@ -360,6 +366,39 @@ namespace Parsek.Tests
             Assert.Contains(list.Rows.Count - 1, list.Frame());   // unknown again, so drawn
         }
 
+        // catches: a list with something above its first row (padding, a header) that places its
+        // view as if the first row stood at the top: the rows in view shift by that much, and the
+        // Timeline prints its Funds and Science on the wrong row.
+        [Theory]
+        [InlineData(0f)]
+        [InlineData(150f)]
+        public void TheFirstRowInViewIsTheOneAtTheTop_WhateverStandsAboveTheList(float above)
+        {
+            var list = new FakeList { Above = above };
+            for (int i = 0; i < 200; i++)
+                list.Rows.Add(new FakeRow { Key = new VisibleRowKey("t", "r" + i, 0), Height = 20f + i % 3 * 15f });
+            for (int f = 0; f < 3; f++) list.Frame();
+            var tops = new List<float>();
+            float y = above;
+            foreach (FakeRow row in list.Rows)
+            {
+                tops.Add(y);
+                y += row.Height;
+            }
+            for (float scroll = 0f; scroll < y - 400f; scroll += 137f)
+            {
+                list.Pass.ScrollY = scroll;
+                List<int> drawn = list.Frame();
+                int first = Enumerable.Range(0, 200).First(i => tops[i] + list.Rows[i].Height > scroll + 0.5f);
+                Assert.Equal(first, list.FirstInView);
+                Assert.Contains(first, drawn);
+                Assert.True(drawn.Count < 40, "scroll " + scroll + " drew " + drawn.Count);
+                for (int i = 0; i < 200; i++)
+                    if (tops[i] + list.Rows[i].Height > scroll && tops[i] < scroll + 400f)
+                        Assert.Contains(i, drawn);
+            }
+        }
+
         // Every table row of the tab must ask the window before it draws and report after: a row
         // drawn on its own is drawn on every pass, wherever the list is scrolled, and the rows
         // below it are placed as if it were not there.
@@ -371,10 +410,37 @@ namespace Parsek.Tests
             string src = SourceScanText.StripCommentsAndMaskLiterals(MissionsWindowUISourceFiles.ReadAll(dir));
             int begins = Count(src, "BeginRow(RowKind");
             Assert.Equal(6, begins);
-            Assert.Equal(begins, Count(src, "EndRow();"));
+            // One more: the tab's own EndRow hands on to the list's.
+            Assert.Equal(begins + 1, Count(src, "EndRow();"));
             // The rows themselves: the bar's two lines are one row.
             int openers = Count(src, "GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight))");
             Assert.Equal(begins + 1, openers);
+        }
+
+        // The same for the other long lists: one row of theirs drawn unasked stands in every pass
+        // and moves the rows below it.
+        [Fact]
+        public void EveryRowOfTheOtherLongListsAsksItsList()
+        {
+            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "UI"));
+            string recordings = SourceScanText.StripCommentsAndMaskLiterals(RecordingsTableUISourceFiles.ReadAll(dir));
+            int openers = Count(recordings, "GUILayout.BeginHorizontal(parentUI.GetTableRowStyle())");
+            Assert.Equal(5, openers);
+            Assert.Equal(openers, Count(recordings, "rowList.BeginRow("));
+            Assert.Equal(openers, Count(recordings, "rowList.EndRow();"));
+
+            string timeline = SourceScanText.StripCommentsAndMaskLiterals(
+                System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "TimelineWindowUI.cs")));
+            // The entries and the "now" line.
+            Assert.Equal(2, Count(timeline, "entryRows.BeginRow("));
+            Assert.Equal(2, Count(timeline, "entryRows.EndRow();"));
+
+            string kerbals = SourceScanText.StripCommentsAndMaskLiterals(
+                System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "KerbalsWindowUI.cs")));
+            // A kerbal's header and its flights.
+            Assert.Equal(2, Count(kerbals, "flightRows.BeginRow("));
+            Assert.Equal(2, Count(kerbals, "flightRows.EndRow();"));
         }
 
         private static int Count(string text, string token)

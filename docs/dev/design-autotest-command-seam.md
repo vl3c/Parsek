@@ -3649,7 +3649,7 @@ window states against about 150 captured, and found the gap concentrated in auth
 controls, filters and in-progress states rather than spread evenly. Three of the four ops
 below are pure view state; the fourth writes mission selection and says so.
 
-`op=state window=<timeline|missions> key=<name> state=|value=` drives a window's SCALAR
+`op=state window=<timeline|missions|kerbals> key=<name> state=|value=` drives a window's SCALAR
 view state - the sibling of `op=expand` for the states that are a single named field with
 no enumeration behind them, so there is nothing for `key=all` to mean and nothing for a
 candidate list to list. ONE op rather than the three the audit proposed (`op=columns`,
@@ -3889,7 +3889,7 @@ unchanged `parsek-gui-tree/1`. The value was already being recorded and mislabel
 index was absent; buttongrid now emits `selectedIndex` and no `controlId`. Contract:
 `docs/dev/design-gui-tree-dump.md`.
 
-REFUSAL VOCABULARY. `op=state`: `REJECTED state-unsupported-window` (message names the two
+REFUSAL VOCABULARY. `op=state`: `REJECTED state-unsupported-window` (message names the
 windows that have scalar state) / `state-key-arg-missing` / `state-key-invalid` (message
 carries that window's key list) / `state-value-arg-not-for-key` /
 `state-bool-arg-not-for-key` / `state-value-arg-missing` / `state-value-arg-invalid`

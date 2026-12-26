@@ -79,6 +79,12 @@ namespace Parsek
                 return false;
             }
 
+            bool expanded = expandedGroups.Contains(groupName);
+            bool headerDrawn = rowList.BeginRow(new VisibleRowKey(groupName, null, RowKindFolder),
+                holdsOpenField: renamingGroup == groupName);
+            // A closed folder out of view has nothing left to work out.
+            if (!headerDrawn && !expanded) return false;
+
             // Collect unique descendant recordings for aggregate controls
             var descendants = new HashSet<int>();
             CollectDescendantRecordings(groupName, grpToRecs, grpChildren, descendants);
@@ -92,6 +98,55 @@ namespace Parsek
             List<GroupDisplayBlock> displayBlocks = ResolveFolderDisplayBlocks(
                 groupName, committed, grpToRecs, chainToRecs, out absorbedRootMembers);
 
+            // What the header's Rewind / Forward cell offers; the rows below compare against it.
+            int forwardIdx = FindAggregateForwardRecordingIndex(descendants, committed, now);
+            int grpRewindIdx = forwardIdx >= 0
+                ? -1
+                : FindGroupLegacyRewindRecordingIndex(descendants, committed, now);
+            // Shown once: a folder nested under a row that already offers this exact target
+            // (a "/ Debris" folder under its mission, say) draws a blank cell.
+            bool grpTimeSuppressed = forwardIdx >= 0
+                ? IsTimeTargetShownByEnclosingRow(forwardIdx, enclosingForwardTargetIdx)
+                : IsTimeTargetShownByEnclosingRow(grpRewindIdx, enclosingRewindTargetIdx);
+            LogEnclosingTimeSuppressionTransition("group:" + groupName, grpTimeSuppressed,
+                $"Group '{groupName}'");
+            if (headerDrawn)
+            {
+                DrawGroupHeaderRow(groupName, parentGroupName, depth, committed, now, descendants,
+                    absorbedRootMembers, forwardIdx, grpRewindIdx, grpTimeSuppressed, ref expanded);
+                rowList.EndRow();
+            }
+
+            if (!expanded) return false;
+
+            // The rows drawn under this folder compare their own R / FF against what this
+            // row actually drew (or, when it drew a blank, against what its own parent drew).
+            int savedEnclosingRewind = enclosingRewindTargetIdx;
+            int savedEnclosingForward = enclosingForwardTargetIdx;
+            ResolveChildEnclosingTimeTargets(
+                forwardIdx, grpRewindIdx, grpTimeSuppressed,
+                savedEnclosingForward, savedEnclosingRewind,
+                out enclosingForwardTargetIdx, out enclosingRewindTargetIdx);
+            try
+            {
+                return DrawGroupChildren(groupName, depth, committed, now,
+                    grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes,
+                    nestedUnfinished, hasNestedUnfinished, displayBlocks);
+            }
+            finally
+            {
+                enclosingRewindTargetIdx = savedEnclosingRewind;
+                enclosingForwardTargetIdx = savedEnclosingForward;
+            }
+        }
+
+        // A folder's header row. A click on its name opens or closes it (expanded).
+        private void DrawGroupHeaderRow(string groupName, string parentGroupName, int depth,
+            IReadOnlyList<Recording> committed, double now,
+            HashSet<int> descendants, List<int> absorbedRootMembers,
+            int forwardIdx, int grpRewindIdx, bool grpTimeSuppressed, ref bool expanded)
+        {
+            int memberCount = descendants.Count;
             float indent = RowIndent(depth);
 
             // -- Group header --
@@ -116,7 +171,6 @@ namespace Parsek
 
             // Expand/collapse + name (indent inside Name column for sub-groups)
             if (indent > 0f) GUILayout.Space(indent);
-            bool expanded = expandedGroups.Contains(groupName);
             string arrow = GroupExpandArrow(expanded);
 
             if (renamingGroup == groupName)
@@ -359,17 +413,6 @@ namespace Parsek
             // affordance. Rewind scans descendants because a parent folder is
             // an escalation surface for any child launch rewind.
             bool isRecording = parentUI.InFlightMode && flight.IsRecording;
-            int forwardIdx = FindAggregateForwardRecordingIndex(descendants, committed, now);
-            int grpRewindIdx = forwardIdx >= 0
-                ? -1
-                : FindGroupLegacyRewindRecordingIndex(descendants, committed, now);
-            // Shown once: a folder nested under a row that already offers this exact target
-            // (a "/ Debris" folder under its mission, say) draws a blank cell.
-            bool grpTimeSuppressed = forwardIdx >= 0
-                ? IsTimeTargetShownByEnclosingRow(forwardIdx, enclosingForwardTargetIdx)
-                : IsTimeTargetShownByEnclosingRow(grpRewindIdx, enclosingRewindTargetIdx);
-            LogEnclosingTimeSuppressionTransition("group:" + groupName, grpTimeSuppressed,
-                $"Group '{groupName}'");
             if (grpTimeSuppressed)
             {
                 GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
@@ -432,28 +475,6 @@ namespace Parsek
             }
 
             GUILayout.EndHorizontal();
-
-            if (!expanded) return false;
-
-            // The rows drawn under this folder compare their own R / FF against what this
-            // row actually drew (or, when it drew a blank, against what its own parent drew).
-            int savedEnclosingRewind = enclosingRewindTargetIdx;
-            int savedEnclosingForward = enclosingForwardTargetIdx;
-            ResolveChildEnclosingTimeTargets(
-                forwardIdx, grpRewindIdx, grpTimeSuppressed,
-                savedEnclosingForward, savedEnclosingRewind,
-                out enclosingForwardTargetIdx, out enclosingRewindTargetIdx);
-            try
-            {
-                return DrawGroupChildren(groupName, depth, committed, now,
-                    grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes,
-                    nestedUnfinished, hasNestedUnfinished, displayBlocks);
-            }
-            finally
-            {
-                enclosingRewindTargetIdx = savedEnclosingRewind;
-                enclosingForwardTargetIdx = savedEnclosingForward;
-            }
         }
 
         /// <summary>

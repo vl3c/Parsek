@@ -4,6 +4,17 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
+### Windows
+
+- **Long lists stay fast late in a career:** the Timeline, the Kerbals flights and the Recordings
+  tab draw only the rows in view. (LONG-LISTS-DRAW-EVERY-ROW)
+
+---
+
 ## 1.0.6
 
 Not released yet.

@@ -976,7 +976,8 @@ house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every w
 
 Only the rows in view are drawn, with an empty space of the exact height for the rest
 (`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
-`BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`).
+`BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
+Timeline's list and the Kerbals window's Flights tab do the same (`VisibleRowList`).
 
 The header row sits outside the scroll view and every header cell is 32 px tall
 (`ColHeaderHeight`). Each mission is a two-line BAR whose lines lay out the same columns as
