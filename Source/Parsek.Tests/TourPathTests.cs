@@ -239,7 +239,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WhatIsNotTheShip_IsDrawnNearThePlanetItWasLeftAt_AndNotBetweenPlanets()
+        public void WhatIsNotTheShip_IsDrawnNearThePlanetItWasLeftAt_ToItsEnd_AndNotWhenItWasLeftBetweenPlanets()
         {
             Launch("kerbin-past-eve-moho");
             TourPiece eve = tour.Plan.Pieces[1];
@@ -250,9 +250,10 @@ namespace Parsek.Tests
             stage.OrbitSegments.Add(Within(tour.Plan.Recorded.First(s => s.bodyName == "Sun"), eve.ExitUT, eve.ExitUT + 1e6));
             ReaimedTrajectory drawn = path.Of(stage, double.NegativeInfinity);
             Assert.Equal(eve.EntryUT + 100, drawn.StartUT);
-            Assert.Equal(eve.ExitUT, drawn.EndUT);
+            Assert.Equal(eve.ExitUT + 1e6, drawn.EndUT); // where the launch has no way for it, it stays on the orbit it is on
             OrbitSegment only = Assert.Single(drawn.OrbitSegments);
             Assert.Equal("Eve", only.bodyName);
+            Assert.Equal(drawn.EndUT, only.endUT);
             Assert.True(path.TryGetTurnAt(eve.EntryUT, "Eve", out TrajectoryMath.AxisTurn turn));
             double ut = eve.EntryUT + 200;
             Assert.True((world.OrbitPos(only, ut) - turn.Rotate(world.OrbitPos(atEve, ut))).magnitude < 1.0);
@@ -272,11 +273,15 @@ namespace Parsek.Tests
             carrier.OrbitSegments.AddRange(tour.Plan.Recorded.Where(s => s.bodyName == "Eve"));
             carrier.OrbitSegments.Add(Within(tour.Plan.Recorded.Last(), tour.Plan.EndUT - 10, tour.Plan.EndUT));
             ReaimedTrajectory drawn = path.Of(carrier, eve.EntryUT + 100);
-            Assert.Equal(eve.ExitUT, drawn.EndUT);
+            Assert.Equal(carrier.EndUT, drawn.EndUT);
             Assert.Contains(drawn.OrbitSegments, s => s.bodyName == "Sun" && s.startUT < eve.EntryUT);
-            Assert.DoesNotContain(drawn.OrbitSegments, s => s.endUT > eve.ExitUT);
+            OrbitSegment stays = Assert.Single(drawn.OrbitSegments, s => s.endUT > eve.ExitUT);
+            Assert.Equal("Eve", stays.bodyName);
+            Assert.Equal(drawn.EndUT, stays.endUT);
             double onTheWay = 0.5 * (tour.Plan.Arcs[0].StartUT + tour.Plan.Arcs[0].EndUT);
-            Assert.Equal(onTheWay, path.Of(carrier, onTheWay).EndUT);
+            OrbitSegment last = path.Of(carrier, onTheWay).OrbitSegments.Last();
+            Assert.True(last.startUT < onTheWay && last.bodyName == "Sun");
+            Assert.Equal(carrier.EndUT, last.endUT);
         }
 
         private static OrbitSegment Within(OrbitSegment s, double from, double until)

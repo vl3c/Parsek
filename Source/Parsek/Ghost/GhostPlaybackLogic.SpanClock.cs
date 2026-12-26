@@ -84,9 +84,25 @@ namespace Parsek
             /// <summary>A member's trimmed render window [StartUT, EndUT] (interval-level start/end trim).</summary>
             internal readonly struct MemberWindow
             {
-                internal MemberWindow(double startUT, double endUT) { StartUT = startUT; EndUT = endUT; }
+                internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
+
+                internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId)
+                {
+                    StartUT = startUT;
+                    EndUT = endUT;
+                    RecordedEndUT = recordedEndUT;
+                    NextRecordingId = nextRecordingId;
+                }
+
                 internal double StartUT { get; }
                 internal double EndUT { get; }
+
+                /// <summary>Where the member's own recording ends when it is drawn past that, up to <see cref="EndUT"/>
+                /// (<see cref="LoopTails"/>); NaN for every other one.</summary>
+                internal double RecordedEndUT { get; }
+
+                /// <summary>The recording that takes over at the end of the tail, null when the flight ends there.</summary>
+                internal string NextRecordingId { get; }
             }
 
             // committed index -> trimmed render window. Null / absent = no trim (the member renders
@@ -643,6 +659,17 @@ namespace Parsek
             internal double MemberEndUT(int committedIndex, double fallback)
                 => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w)
                     ? w.EndUT : fallback;
+
+            /// <summary>True when a member is drawn past the end of its recording (<see cref="LoopTails"/>):
+            /// until <paramref name="untilUT"/>, where <paramref name="nextRecordingId"/> takes over.</summary>
+            internal bool TryGetDrawnTail(int committedIndex, out double untilUT, out string nextRecordingId)
+            {
+                MemberWindow w = default(MemberWindow);
+                bool has = memberWindows != null && memberWindows.TryGetValue(committedIndex, out w) && w.EndUT > w.RecordedEndUT;
+                untilUT = has ? w.EndUT : double.NaN;
+                nextRecordingId = has ? w.NextRecordingId : null;
+                return has;
+            }
 
             /// <summary>Earliest member's committed-recording index (owns the span clock).</summary>
             internal int OwnerIndex { get; }

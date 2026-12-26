@@ -2,7 +2,7 @@
 
 The one list of how a replayed flight is timed and shaped. The owner decides here and on the
 [simulator](https://vl3c.github.io/Parsek/); then the design docs are updated, then the game is built.
-Last changed: 2026-12-25.
+Last changed: 2026-12-26.
 
 How to read it:
 
@@ -123,6 +123,36 @@ planet and back in one recording sends a ship at every window too (12-25): Duna 
 leave and against what the start station has; a ship that stays home is not shown until its own next launch, the others stay in view. "Every N" counts the
 windows of all ships together. After "Send once", or with a pause after this run, only the one ship flies. A route that ran with one ship until now finishes
 that one, and the others leave from then on. Its stops may lie further apart than a window, with several ships between the first and the last.
+
+## The ship is always drawn
+
+Decided 12-26, for loops and routes. The owner: "we have to show the ghost rendered all through the flight, with no gaps, even in segments where we added
+jumps or modified the trajectories; if there are jumps, the ship should always be rendered, and just jump its position" (11:00). For a watch: "ghost has to
+always be rendered, even if it jumps in position or it is in a loitering state" (11:08). Where nobody recorded the ship: "the orbital parameters were
+recorded and that trajectory should be rendered just like the finalizer does until manual recording was resumed or other cases like the mission ended in a
+crash or maybe the probe was spawned real because recordings tip was reached - in that case the mission is ongoing, and we have to render that
+non-interactable ghost in its final orbital loop" (11:11).
+
+| Where | What is drawn |
+|---|---|
+| Between two recordings of one ship, for example committed and flown on later | The ship on the orbit it was left on, through the spaces of moons and planets, up to the start of its next recording. A jump there is fine |
+| After a ship's last recording, while others of the mission still fly | The same, up to the end of the flight |
+| Ships that part and fly on by themselves | Each until the last of them has arrived, on its last orbit or where it stands. The next launch leaves after that, as before |
+| A ship the flight left behind and never went back to | It stays on its orbit up to the end of the flight |
+| On the ground, or an orbit that comes down | It stands where it was left; one that came down in between, where its next recording finds it, or where it came down when there is none |
+| After a crash, a recovery, a dock or a boarding | Nothing: there the ship itself ended |
+
+None of this times anything: launches are worked out from what was recorded, and the orbits are added to what is drawn afterwards.
+
+**The exception** (11:22): "if we pause or stop or delete the route or the route gets auto-paused, its like telling the ship to abort mission; its fine if it
+disappears". So a route ship under way may vanish then, as ruled on 12-19. A camera that watches it goes back: "if we're watching it and it disappears, we
+just reset the camera to the original anchor" (11:22).
+
+**Not drawn beside a real station:** a second copy of it. Of another mission's station the few seconds recorded at an undock are played, and nothing after them. A station
+recorded in the flight itself is left out for as long as the real one is there; when that one is gone or was moved, its ghost is drawn until the launch is over.
+
+**Today** (BUILT 2026-12-26). Cases looked at one by one next, each to be fixed or left on his word (11:20): a ship docked with no recorded place beside
+the station (gone while docked), and the short moments at a dock, an undock and an EVA on the map and at the Space Center.
 
 ## Ghosts for loops, real ships for routes
 

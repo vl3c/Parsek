@@ -407,6 +407,19 @@ namespace Parsek
             return jumpMeters > threshold;
         }
 
+        /// <summary>
+        /// Whether a tick judged a target jump keeps the last velocity. The first of a run does: the
+        /// teleport is not the ghost's speed. A second in a row means the kept velocity is wrong, so it
+        /// is read anew from the last two samples, which both lie past the first jump; kept again, every
+        /// later tick would read as a jump. The start of a watch gives such a velocity when the ghost is
+        /// placed by a real vessel at another planet: from there a transform's position moves in steps
+        /// of about 2 km. Pure.
+        /// </summary>
+        internal static bool KeepsVelocityOverJump(bool targetJump, bool jumpedLastTick)
+        {
+            return targetJump && !jumpedLastTick;
+        }
+
         /// <summary>Whether a drone-to-ghost sample in <paramref name="frame"/> falls in a jump's skip window. Pure.</summary>
         internal static bool InFollowJumpSampleWindow(int frame, int skipUntilFrame)
         {

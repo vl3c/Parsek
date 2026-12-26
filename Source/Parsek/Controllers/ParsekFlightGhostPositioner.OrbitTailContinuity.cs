@@ -91,6 +91,8 @@ namespace Parsek
                         };
             }
 
+            if (LoopTails.JumpsTo(traj, rawOffset.magnitude))
+                return false;
             weightedOffset = rawOffset * weight;
             if (!ParsekFlight.IsFiniteVector3d(weightedOffset))
                 return false;

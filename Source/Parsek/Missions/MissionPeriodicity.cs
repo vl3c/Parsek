@@ -3439,6 +3439,8 @@ namespace Parsek
         public double EffectiveSpanSeconds;    // span - totalCut + inserts (per-launch spacing)
         /// <summary>How this launch draws the mission; null when as the unit does every launch.</summary>
         public ILaunchPath Path;
+        /// <summary>When the last ship of the flight has arrived, where ships part from it; 0 elsewhere.</summary>
+        public double FlightEndUT;
     }
 
     /// <summary>Where a locked station sits in a schedule's constraint groups.</summary>
