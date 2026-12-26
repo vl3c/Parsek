@@ -93,6 +93,8 @@ namespace Parsek
         // True while lastVDiff came from a finite difference at one body (not a seed, a carry
         // across an SOI hop or a stale value after a re-key): only then can a target jump be read.
         private bool followVelocityFromDifference;
+        // Whether the last follow tick was a target jump (FarWatchDecisions.KeepsVelocityOverJump).
+        private bool followTargetJumpedLastTick;
         private string lastBodyMatchKey;
         private int invalidStreak;
 
@@ -794,6 +796,7 @@ namespace Parsek
             originDistSamples = 0;
             originDistMax = 0.0;
             followVelocityFromDifference = false;
+            followTargetJumpedLastTick = false;
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
             ghostDevJumpSkips = 0;
@@ -1551,6 +1554,7 @@ namespace Parsek
                 prevUT = ut;
                 prevBody = body;
                 followVelocityFromDifference = false;
+                followTargetJumpedLastTick = false;
                 winSkips++;
                 string droneBody = drone.orbit != null && drone.orbit.referenceBody != null
                     ? drone.orbit.referenceBody.bodyName : null;
@@ -1582,6 +1586,8 @@ namespace Parsek
                 targetJumpM = FarWatchDecisions.FollowTargetJumpMeters(r, prevR, lastVDiff, ut - prevUT);
                 targetJump = FarWatchDecisions.IsFollowTargetJump(targetJumpM, ut - prevUT);
             }
+            bool keepVelocity = FarWatchDecisions.KeepsVelocityOverJump(targetJump, followTargetJumpedLastTick);
+            followTargetJumpedLastTick = targetJump;
             if (soiHop)
             {
                 // The ghost hopped SOI this tick: its two positions are relative to different
@@ -1600,7 +1606,7 @@ namespace Parsek
                 Vector3d vDiff = lastVDiff;
                 bool fitted = false;
                 Vector3d vFit = Vector3d.zero;
-                if (canDifference && !targetJump)
+                if (canDifference && !keepVelocity)
                 {
                     // The two-body arc through the last two samples (6.3 step 1): exact for a
                     // coasting ghost at any warp rate, where the chord lags half a tick.
@@ -1612,7 +1618,7 @@ namespace Parsek
                     followVelocityFromDifference = true;
                     NoteFollowVelocitySource(fitted, ut - prevUT, index);
                 }
-                else if (!targetJump)
+                else if (!keepVelocity)
                 {
                     followVelocityFromDifference = false;
                 }

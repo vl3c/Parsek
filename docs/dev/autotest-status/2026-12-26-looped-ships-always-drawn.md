@@ -8,6 +8,8 @@ Todo LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS. No new lane; two older ones got ch
 
 FFL-97's first flight (2026-12-26_1329) found a gap no dry run saw: after a time jump into such a stretch the flight view never
 built the ship's ghost, because its chain of recordings was over. Fixed; `AMemberDrawnPastItsRecording_BuildsItsFirstGhostThere`.
+LP-17's (2026-12-26_1330) passed, but its picture showed only stars: the far watch kept a wrong first speed
+(todo FAR-WATCH-KEEPS-A-WRONG-SPEED, fixed). Both lanes forbid ten follow jumps in one watch now, and fly again.
 
 `ReplayLaneSpecTests` flies both dry with the drawn-on rows. `AlwaysDrawnTests` reads every flight of the matrices: no ship is
 hidden before its launch is over, and past the end of a recording the map uses the orbit the flight view uses.

@@ -349,6 +349,7 @@ forbidden = [
   "timejump refused reason=",
   "warptout refused",
   "FORCED FAITHFUL",
+  "drone follow target jumped kind=.* jump=[0-9]{2,};",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "from=Sun to=Jool verdict=(jump|unmeasured (?!why=recorded-gap))",
   "from=Jool to=Laythe verdict=(jump|unmeasured)",

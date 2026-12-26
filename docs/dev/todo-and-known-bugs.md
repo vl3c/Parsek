@@ -611,6 +611,15 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 - `EveryModuleWithClips_HasItsSlotsPinned` proves the clip slots of every row are pinned; three rows were not.
 - Checked against the real DLLs of the 14 installs on the PC (68 DLLs, 2026-12-26): every supported mod but StageRecovery, of which there is no built DLL there, was found, and nothing was missing.
 
+## ~~FAR-WATCH-KEEPS-A-WRONG-SPEED~~: a far watch started beside a ship at its real station on another planet shows only stars [FILED and FIXED 2026-12-26 (1.0.6) from lane LP-17 `2026-12-26_1330`; far watch, medium; flight owed]
+
+- What the player saw: Watch pressed on Kerbin's pad for a looped ship just leaving its real station at Duna: only stars, and a speed of 52,167 m/s, until its next recording took over 196 s later.
+- Cause: the ghost there is placed by the real station's transform, a float position. 25.6 Gm from the pad it moves in steps of 2,048 m, and the first velocity is read from two such places 0.02 s apart. After the camera moved to Duna each tick missed the place that velocity asks for by 1 km or more, read as a jump of the ghost, and a jump keeps the last velocity: 1,155 times.
+- **Fix:** a second jump in a row reads the velocity anew from the last two samples (`FarWatchDecisions.KeepsVelocityOverJump`), so a wrong one lasts two steps of the game.
+- Tests: `AWrongFirstVelocity_IsReadAnewOnTheSecondJumpInARow`. LP-17 and FFL-97 forbid ten jumps in one watch.
+
+---
+
 ## FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104, not measured; low]
 
 - What was seen: run `2026-12-26_0040`, launch 1, at 10x: `maxGhostDevM` rose from 0.5 m to 591.2 m as the followed recording ended (36.8 km over Moho, 1,508 m/s). The log has `follow past the recording end: drone hold=BodyFixed` and the re-key to the next recording 0.017 s later. Launch 0 crossed the same change with 0.7 m.
@@ -1123,6 +1132,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - **Fix:** the ship is drawn on from the end of its recording on the orbit it was left on, to its next recording or to the end of the flight (`LoopTails`, `MissionLoopUnitBuilder.WithDrawnTails`, `PlaybackRows.ShowTails`; contract in `source-file-contracts.md`, "PlaybackRows.cs"). No launch time moves. Log: `[LoopTail] drawn past its end: recording= ... how=`.
 - Not timed by it: the landing-side trigger (`Reaim/DescentTrigger.cs`, contiguous=False) stays off for `duna-two-stations-recorded`, so this flight does not wait at Duna's edge as `duna-second-station` does.
 - Left, to be shown to the owner one by one: docked with no recorded place beside the station; the short moments at a dock, undock or EVA on the map, at the Space Center and for the further ships; the mother ship during a landing that waits for its ground.
+- A ship with no ghost yet (after a time jump or a scene load inside such a stretch) is built there too: the engine's dead-on-arrival rule read the end of the recording's chain and refused it (lane FFL-97 `2026-12-26_1329`); it reads the row's own drawn end now.
 - Tests: `AlwaysDrawnTests` (every ship of every matrix flight, no gap until its launch is over, and on the map the orbit of the flight view); `LoopTailsTests`; `Meets` rows in `SituationMatrixTests` and `ProbesToJoolMatrixTests`; `MarkerMatrixTests` holds the map marker to the ship along the tails.
 
 ---
