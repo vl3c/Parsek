@@ -621,7 +621,7 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
-                if (trip?.Start != MissionTripStart.Ground || !trip.FromFirstStationAboveTheGround().StartFocus.IsSet)
+                if (trip == null || (ReferenceEquals(trip.FromFirstStationAboveTheGround(), trip) && trip.FromSecondStation() == null))
                 {
                     StationLoopCancel.ForgetRouteBackingFirst(mission);
                     StationLockMemo.Forget(StationLockMemo.FirstKey(mission.Id));
@@ -1055,14 +1055,15 @@ namespace Parsek
             bool falls = request.FallMembers > 0;
             for (int r = 0; r < riders.Count && !falls; r++)
                 falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
-            Parsek.Reaim.LaunchStation start = schedule?.MoonLaunch?.Station;
+            Parsek.Reaim.LaunchStation first = schedule?.MoonLaunch?.Climb?.First;
+            Parsek.Reaim.LaunchStation start = schedule?.MoonLaunch?.Station ?? first;
             bool station = start == null && trip != null && trip.StartFocus.IsSet;
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
                     && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal)
                     && (start == null || !IsStartOrMember(extraction.Constraints[c].AnchorVesselPid));
             // A mission that begins docked counts as its station's, and names the ship that left as the vessel it meets.
-            bool IsStartOrMember(uint pid) => pid == start.Pid || members.Exists(r => r.VesselPersistentId == pid);
+            bool IsStartOrMember(uint pid) => pid == start.Pid || pid == first?.Pid || members.Exists(r => r.VesselPersistentId == pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
             List<string> baseMeetings = extraction.BaseMeetings;
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs

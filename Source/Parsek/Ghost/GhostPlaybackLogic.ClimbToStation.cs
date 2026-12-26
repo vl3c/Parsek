@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek
 {
@@ -31,6 +32,9 @@ namespace Parsek
                 this.turnOf = turnOf;
                 this.timing = timing;
                 this.cuts = cuts ?? new LoopCut[0];
+                // Landed, the ship is carried by the ground through whatever is left out of its stay.
+                if (timing.Climb.WaitsOnTheGround)
+                    this.cuts = this.cuts.Where(c => c.EndUT > timing.Climb.HoldUT).ToList();
                 this.shiftEndUT = shiftEndUT;
                 this.arrivalCut = arrivalCut;
                 cutBeforeTheWait = timing.Climb.HoldUT - CompressSpanUT(timing.Climb.HoldUT, cuts);
@@ -40,6 +44,8 @@ namespace Parsek
             {
                 if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
                     return clock;
+                // With a moon nothing of it stands on a ground: it is all drawn at its recorded place in space, turned.
+                bool onTheGround = timing.Climb.WaitsOnTheGround, inSpace = timing.Climb.Moon != null;
                 int count = cuts.Count;
                 var ends = new double[count + 1];
                 var lengths = new double[count + 1];
@@ -49,11 +55,15 @@ namespace Parsek
                     lengths[i] = cuts[i].LengthSeconds;
                 }
                 ends[count] = timing.Climb.HoldUT;
-                lengths[count] = -(cutBeforeTheWait + timing.UndockShiftSeconds(cycle) % timing.Climb.DaySeconds);
+                lengths[count] = onTheGround || inSpace ? 0.0 : -(cutBeforeTheWait + timing.UndockShiftSeconds(cycle) % timing.Climb.DaySeconds);
+                LaunchSideTurn turn = turnOf(timing.Turns.For(cycle));
                 return byCycle[cycle] = new LaunchCutClock(ends, lengths, shiftEndUT)
                 {
                     ArrivalCut = arrivalCut,
-                    Turn = turnOf(timing.Turns.For(cycle)).FromTheWait(timing.Climb.HoldUT),
+                    FirstLegTurn = timing.Climb.SampleTurn(timing.UndockShiftSeconds(cycle)),
+                    Turn = onTheGround || inSpace ? turn.FromTheLiftoff(timing.Climb.HoldUT) : turn.FromTheWait(timing.Climb.HoldUT),
+                    // From the moon's ground its orbits are handed out turned as far as that ground has.
+                    InertialConicBody = timing.Pad != null ? timing.LaunchMoon : null,
                 };
             }
         }

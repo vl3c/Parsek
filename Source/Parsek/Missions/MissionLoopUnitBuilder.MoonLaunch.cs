@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.Reaim;
 
 namespace Parsek
@@ -95,15 +96,22 @@ namespace Parsek
             var orbits = new MoonOrbits(bodyInfo.OrbitPeriod(shape.LaunchMoon),
                 shape.OuterMoon == null ? 0.0 : bodyInfo.OrbitPeriod(shape.OuterMoon));
             bool groundLaunch = false, needsPadDay = false;
+            LaunchStation station = null;
+            // Up from the moon's ground to a station round it first: the ship waits there, and leaves as one that starts there.
+            ClimbToStation climb = decline != null || arrivalRefusal == MoonLaunchPlanner.DeclineStationNotFollowed ? null
+                : ReadClimbAtTheMoon(request, shape, moonPlan, memberIndex, out station);
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
-                    StartsBesideItsStation(request, shape.LaunchMoon, lineStartUT) ? lineStartUT : spanStartUT, lineStartUT,
+                    climb != null || StartsBesideItsStation(request, shape.LaunchMoon, lineStartUT) ? lineStartUT : spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
                     orbits.InnerSeconds, bodyInfo.RotationPeriod(shape.LaunchMoon),
                     extraction.Constraints, bodyInfo.ReferenceBodyName, out groundLaunch, out needsPadDay, shape.OuterMoon)
                     ?? arrivalRefusal;
-            LaunchStation station = null;
-            if (decline == null || decline == MoonLaunchPlanner.DeclineStationNotFollowed)
+            if (climb == null && decline == null && groundLaunch)
+                climb = ReadWayDownAtTheMoon(request, shape, moonPlan, memberIndex, orbits, needsPadDay);
+            if (climb?.WaitsOnTheGround == false)
+                groundLaunch = needsPadDay = false;
+            else if (decline == null || decline == MoonLaunchPlanner.DeclineStationNotFollowed)
                 station = ReadStationAtTheMoon(request, shape, groundLaunch || needsPadDay);
             // Left again as before: on whole orbits of the moon, wherever the station then is.
             if (decline == MoonLaunchPlanner.DeclineStationNotFollowed)
@@ -114,7 +122,9 @@ namespace Parsek
             MoonPadWait pad = null;
             if (decline == null && needsPadDay)
             {
-                string noParking = ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
+                // A ship that waits on the ground lifts off in time, and waits for nothing in its parking orbit.
+                string noParking = climb != null ? MoonLaunchPlanner.WaitsOnTheGround
+                    : ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
                 if (noParking != null)
                     pad = MoonPadWait.WithoutParking(bodyInfo.RotationPeriod(shape.LaunchMoon), shape.MoonExitUT, noParking);
             }
@@ -130,6 +140,8 @@ namespace Parsek
                 else if (shape.OuterMoon != null)
                     cuts.RemoveAll(c => c.StartUT < moonExitUT
                         && c.StartUT >= segments.Find(s => s.bodyName == shape.OuterMoon).startUT);
+                if (climb != null)
+                    LeaveOutTheStay(cuts, climb);
                 if (GhostPlaybackLogic.TotalCutLength(cuts) >= spanEndUT - spanStartUT)
                     cuts.Clear();
                 double cutBeforeDeparture = moonPlan.RecordedDepartureUT
@@ -144,7 +156,7 @@ namespace Parsek
                     spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
                     launchNotBeforeUT: referenceUT,
                     waitAtTargetSeconds: LongestWaitAtTarget(request, moonPlan.TargetBody, roomToWaitAtTarget),
-                    station: station);
+                    station: station, climb: climb);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }
@@ -340,10 +352,16 @@ namespace Parsek
             IReadOnlyList<Recording> committed = request.Committed;
             inputs.LaunchMoon = timing.LaunchMoon;
             inputs.StartStation = timing.Station;
-            inputs.StartStationRecordings = RecordingsOf(inputs.StartStation?.Pid ?? 0, inputs.StartStation?.Guid, committed);
+            inputs.FirstLeg = timing.Climb;
+            HashSet<string> atTheStart = RecordingsOf(inputs.StartStation?.Pid ?? 0, inputs.StartStation?.Guid, committed);
+            atTheStart.UnionWith(RecordingsOf(timing.Climb?.First?.Pid ?? 0, timing.Climb?.First?.Guid, committed));
+            inputs.StartStationRecordings = atTheStart;
             inputs.DockedStayRecordings = timing.Climb?.StayRecordings;
             bool ofAMoon = timing.Orbits.OuterSeconds > 0.0;
             inputs.LaunchOuterMoon = ofAMoon ? request.Bodies.ReferenceBodyName(timing.LaunchMoon) : null;
+            // What stands on the moon's ground before a wait docked turns with that ground, not with what is flown after it.
+            if (timing.Climb?.WaitsOnTheGround == false && timing.LaunchMoon != null)
+                surfaceCoupled = new HashSet<string>(surfaceCoupled.Where(b => b != timing.LaunchMoon));
             string detail = null;
             LaunchTurnAxis axis = null;
             string decline = !OrbitDepartureTurn.IsSwitchOn ? "switch-off"

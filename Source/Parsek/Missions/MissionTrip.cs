@@ -148,10 +148,19 @@ namespace Parsek
         /// </summary>
         internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space ? LeavingTheFirstStation() : this;
 
-        /// <summary>The same for a flight that goes up from the ground to its first station: the flight on from there
-        /// begins at that station. Itself for every other start. Pure.</summary>
+        /// <summary>The same for a flight that goes up from the ground, or from a base it is docked at there, to its first
+        /// station: the flight on from there begins at that station. Itself for every other start. Pure.</summary>
         internal MissionTrip FromFirstStationAboveTheGround()
-            => Start == MissionTripStart.Ground ? LeavingTheFirstStation() : this;
+            => Start == MissionTripStart.Ground || (Start == MissionTripStart.Station && StartOnGround) ? LeavingTheFirstStation() : this;
+
+        /// <summary>The same for a flight that goes from its first station to a second one: the flight on from there begins at
+        /// that second station. Null without two in orbit in a row that it leaves again. Pure.</summary>
+        internal MissionTrip FromSecondStation()
+        {
+            MissionTrip first = FromFirstStation();
+            MissionTrip second = first.Start == MissionTripStart.Station && !first.StartOnGround ? first.LeavingTheFirstStation() : first;
+            return ReferenceEquals(second, first) ? null : second;
+        }
 
         private MissionTrip LeavingTheFirstStation()
         {

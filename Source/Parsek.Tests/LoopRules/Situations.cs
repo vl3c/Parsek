@@ -354,15 +354,25 @@ namespace Parsek.Tests.LoopRules
             return need > 0.0 ? need : double.PositiveInfinity;
         }
 
-        // "The docked wait: about one lap": a ship that came up from the ground and leaves for another planet docks when the
-        // station passes over its launch site, once a lap as the turning ground sees it, and leaves when the window is there.
+        // "The docked wait: about one lap": a ship that waits near home for its window, docked or landed, comes there when the station
+        // passes over the place on the ground, once a lap as the turning ground sees it. Between a station of a moon and one of its
+        // planet it is "the longest time between two moments" at which both and the moon stand to each other as recorded.
         private static double NextPass(LoopFlight f, AuditResult audit, AuditWait w)
         {
             LoopEvent next = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Edge ? e.UT > w.ReplayUT + 1.0 : false);
-            if (w.Where != WaitWhere.Docked || next == null || next.Kind != LoopEventKind.Edge || next.Body != w.Body
-                || f.World.ParentOf(w.Body) != f.World.Root || audit.Events[0].Kind != LoopEventKind.Liftoff || audit.Events[0].Body != w.Body)
+            if (next == null || next.Kind != LoopEventKind.Edge || next.Entering || next.Body != w.Body)
                 return 0.0;
-            return 1.0 / Math.Abs(1.0 / Lap(f, w) - 1.0 / f.World[w.Body].rotationPeriod) + StopSeconds;
+            if (w.Where == WaitWhere.Docked && f.Unit.MoonLaunch?.Climb is ClimbToStation climb && climb.Moon != null
+                && w.ReplayUT >= climb.DockUT - 1.0 && w.ReplayUT <= climb.UndockUT + 1.0)
+                return climb.LongestWaitSeconds + StopSeconds;
+            List<LoopEvent> before = audit.Events.Where(e => e.UT < w.ReplayUT).ToList();
+            LoopEvent from = before.Find(e => e.Kind == (w.Where == WaitWhere.Docked ? LoopEventKind.Liftoff : LoopEventKind.Undock) && e.Body == w.Body);
+            if (from == null || before.Exists(e => e.Kind == LoopEventKind.Edge))
+                return 0.0;
+            double lap = w.Where == WaitWhere.Docked ? Lap(f, w)
+                : f.World.TryFindStation(from.StationPid, from.StationGuid, out uint pid) && f.World.StationBody(pid) == w.Body
+                    ? Period(f.World, f.World.StationOrbit(pid).semiMajorAxis, w.Body) : 0.0;
+            return lap > 0.0 ? 1.0 / Math.Abs(1.0 / lap - 1.0 / f.World[w.Body].rotationPeriod) + StopSeconds : 0.0;
         }
 
         private static double MostDocked(LoopFlight f, AuditResult audit, LoopEvent undock, string body)

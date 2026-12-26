@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Reaim
@@ -26,6 +27,83 @@ namespace Parsek.Reaim
             return station;
         }
 
+        /// <summary>The orbit of a ship docked with a station that is no longer there, which was a little off its turned place at the
+        /// dock (<see cref="ClimbToStation.StayOrbitOf"/>): from the recorded place at <paramref name="dockUT"/> to where the
+        /// station <paramref name="drawn"/> would be at <paramref name="undockUT"/>. One through both places, or, where there is
+        /// none near it (an odd number of half laps), the station's own a little higher or lower; the station's own when the time
+        /// between is too short to make it up on the way. Pure.</summary>
+        internal static OrbitSegment Between(in OrbitSegment recorded, in OrbitSegment drawn, double dockUT, double undockUT, double gravParameter)
+        {
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(recorded, gravParameter, out TwoBodyOrbit from)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(drawn, gravParameter, out TwoBodyOrbit to))
+                return drawn;
+            from.GetStateAtUT(dockUT, out Vector3d place, out Vector3d velocity);
+            Vector3d there = to.GetPositionAtUT(undockUT);
+            OrbitSegment best = drawn;
+            double step = (to.GetPositionAtUT(dockUT) - place).magnitude;
+            OrbitSegment slower = AtAnotherHeight(drawn, place, to.GetPositionAtUT(dockUT), Vector3d.Cross(place, velocity), undockUT, undockUT - dockUT, gravParameter);
+            if (TwoBodyOrbit.TryCreateFromSegmentStoredFrame(slower, gravParameter, out TwoBodyOrbit other))
+                Take(slower, other);
+            if (TryThroughBoth(place, velocity, there, dockUT, undockUT, gravParameter, out TwoBodyOrbit both))
+            {
+                OrbitSegment through = BallisticExtrapolator.CreateSegmentStoredFrame(both, drawn.bodyName, drawn.startUT, drawn.endUT);
+                through.orbitalFrameRotation = drawn.orbitalFrameRotation;
+                Take(through, both);
+            }
+            return best;
+
+            void Take(in OrbitSegment orbit, in TwoBodyOrbit path)
+            {
+                double off = System.Math.Max((path.GetPositionAtUT(dockUT) - place).magnitude, (path.GetPositionAtUT(undockUT) - there).magnitude);
+                if (!(off < step))
+                    return;
+                step = off;
+                best = orbit;
+            }
+        }
+
+        private const int SettleSteps = 12;
+        private const double SettledMeters = 1.0, SlopeStep = 1e-3;
+        // More than this no longer looks docked in the station's orbit.
+        private const double MostSpeedShare = 0.05;
+
+        // The station's own orbit so much higher or lower that it is at the recorded place at the dock and at its own at the undock.
+        private static OrbitSegment AtAnotherHeight(
+            OrbitSegment station, in Vector3d place, in Vector3d isAt, in Vector3d axis, double undockUT, double seconds, double gravParameter)
+        {
+            double rate = System.Math.Sqrt(gravParameter / (station.semiMajorAxis * station.semiMajorAxis * station.semiMajorAxis));
+            double ahead = System.Math.Atan2(Vector3d.Dot(axis.normalized, Vector3d.Cross(place, isAt)), Vector3d.Dot(place, isAt));
+            double needed = rate + ahead / seconds;
+            station.meanAnomalyAtEpoch += rate * (undockUT - station.epoch);
+            station.epoch = undockUT;
+            if (System.Math.Abs(needed / rate - 1.0) <= MostSpeedShare)
+                station.semiMajorAxis = System.Math.Pow(gravParameter / (needed * needed), 1.0 / 3.0);
+            return station;
+        }
+
+        // Newton's steps on the velocity at the dock, their slopes measured.
+        private static bool TryThroughBoth(
+            Vector3d place, Vector3d velocity, Vector3d there, double dockUT, double undockUT, double gravParameter, out TwoBodyOrbit orbit)
+        {
+            Vector3d start = velocity;
+            orbit = default(TwoBodyOrbit);
+            for (int i = 0; i < SettleSteps && (velocity - start).magnitude <= MostSpeedShare * start.magnitude; i++)
+            {
+                if (!TwoBodyOrbit.TryCreate(place, velocity, gravParameter, dockUT, out orbit) || !orbit.IsElliptic)
+                    return false;
+                Vector3d at = orbit.GetPositionAtUT(undockUT), off = there - at;
+                if (off.magnitude < SettledMeters)
+                    return true;
+                Vector3d Slope(Vector3d axis)
+                    => TwoBodyOrbit.TryCreate(place, velocity + axis * SlopeStep, gravParameter, dockUT, out TwoBodyOrbit near)
+                        ? (near.GetPositionAtUT(undockUT) - at) / SlopeStep : new Vector3d(double.NaN, 0.0, 0.0);
+                Vector3d x = Slope(new Vector3d(1.0, 0.0, 0.0)), y = Slope(new Vector3d(0.0, 1.0, 0.0)), z = Slope(new Vector3d(0.0, 0.0, 1.0));
+                velocity += new Vector3d(Vector3d.Dot(off, Vector3d.Cross(y, z)), Vector3d.Dot(x, Vector3d.Cross(off, z)),
+                    Vector3d.Dot(x, Vector3d.Cross(y, off))) / Vector3d.Dot(x, Vector3d.Cross(y, z));
+            }
+            return false;
+        }
+
         /// <summary>The recordings of the docked pair during the orbit: a stay is cut in two where a kerbal goes outside.
         /// Told by the vessel, so a ship near by or on the ground keeps its own samples.</summary>
         internal static HashSet<string> RecordingsOf(
@@ -44,15 +122,18 @@ namespace Parsek.Reaim
             return found;
         }
 
-        /// <summary>Puts the orbit in the place of the samples of one of those recordings. False, and nothing changed, for
-        /// one that has another surface than samples there.</summary>
+        /// <summary>Puts the orbit in the place of the samples of one of those recordings, and
+        /// <paramref name="overOrbits"/> of the orbits it has there. False, and nothing changed, for one that has another
+        /// surface there.</summary>
         internal static bool Put(
             in OrbitSegment stay, in TrajectoryMath.BoundaryFrame.BodyRotation planet, IPlaybackTrajectory piece,
-            ref IReadOnlyList<OrbitSegment> segments, ref List<TrackSection> sections, ref List<TrajectoryPoint> points)
+            ref IReadOnlyList<OrbitSegment> segments, ref List<TrackSection> sections, ref List<TrajectoryPoint> points,
+            bool overOrbits = false)
         {
             double from = System.Math.Max(stay.startUT, piece.StartUT), until = System.Math.Min(stay.endUT, piece.EndUT);
             if (sections == null || !(until > from))
                 return false;
+            string body = stay.bodyName;
             var kept = new List<TrackSection>();
             TrajectoryPoint? at = null;
             foreach (TrackSection s in sections)
@@ -60,6 +141,12 @@ namespace Parsek.Reaim
                 if (!(s.endUT > from && s.startUT < until))
                 {
                     kept.Add(s);
+                    continue;
+                }
+                if (overOrbits && s.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                {
+                    if (s.checkpoints?.Exists(o => o.bodyName != body || o.startUT < from - DockSlackSeconds || o.endUT > until + DockSlackSeconds) == true)
+                        return false;
                     continue;
                 }
                 List<TrajectoryPoint> samples = s.referenceFrame == ReferenceFrame.Absolute ? s.frames : s.bodyFixedFrames;
@@ -96,7 +183,7 @@ namespace Parsek.Reaim
             sections = kept;
             var orbits = new List<OrbitSegment>();
             if (segments != null)
-                orbits.AddRange(segments);
+                orbits.AddRange(overOrbits ? segments.Where(o => !(o.endUT > from && o.startUT < until)) : segments);
             orbits.Add(orbit);
             orbits.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             segments = orbits;

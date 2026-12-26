@@ -34,6 +34,13 @@ namespace Parsek
             if (!TryReadStartStation(request, geometry, out StationLockResult start)
                 && !TryReadStationAboveTheGround(request, ref geometry, plan, out upFirst, out start))
                 return null;
+            // From a station of a moon by way of one of the planet: it waits at the second for its window.
+            StationLockResult first = start;
+            string moon = upFirst == null && request.Bodies.ReferenceBodyName(start.Meeting.BodyName) == plan.LaunchBody ? start.Meeting.BodyName : null;
+            if (moon != null && TryReadSecondStation(request, ref geometry, plan, plan.LaunchBody, ref first, out upFirst, out StationLockResult second))
+                start = second;
+            else
+                moon = null;
             ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             string decline = plan.KeptLeg != null ? StationLaunchDeclineKeptLeg
                 : start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved
@@ -48,7 +55,8 @@ namespace Parsek
                 if (station == null)
                     decline = StationLaunchDeclineOrbit;
                 else if (upFirst != null)
-                    climb = ReadClimb(request, geometry, plan, station, upFirst, transferMemberIndex, out decline);
+                    climb = moon != null ? ReadLegWithTheMoon(request, geometry, plan, moon, first, station, upFirst, transferMemberIndex, out decline)
+                        : ReadClimb(request, geometry, plan, plan.LaunchBody, station, upFirst, transferMemberIndex, out decline);
                 if (decline == null)
                 {
                     cuts = ReaimLoiterCompressor.ComputeCuts(transferSegments, request.Bodies.GravParameter);
@@ -108,11 +116,16 @@ namespace Parsek
                 why = StationLaunchDeclineOrbit;
             if (why == null)
                 return station;
+            LogStationAtTheMoon(request, start, shape.LaunchMoon, why);
+            return null;
+        }
+
+        private static void LogStationAtTheMoon(in LaunchPlanRequest request, in StationLockResult start, string moon, string why)
+        {
             if (!SuppressLogging)
                 ParsekLog.InfoRateLimited("Reaim", "station-launch|" + request.Mission.Id + "|" + why,
-                    $"MissionLoopUnit: mission='{request.Mission.Name}' station={start.Candidate.StationPid} at {shape.LaunchMoon} " +
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' station={start.Candidate.StationPid} at {moon} " +
                     $"does not time the launch: reason={why}", 60.0);
-            return null;
         }
 
         // The flight begins with the stay at the station it leaves: that recording starts before the ship's own at

@@ -121,7 +121,10 @@ namespace Parsek.Reaim
             /// station (<see cref="LaunchStation"/>): that station turns with the launch time, so meeting it is no
             /// reason. Any other station is.</summary>
             public LaunchStation StartStation;
-            /// <summary>The recordings of <see cref="StartStation"/>, a member or not.</summary>
+            /// <summary>What was flown before the ship waits at a second place near home (<see cref="ClimbToStation"/>): it has a
+            /// turn and a launch time of its own, so the station it begins at is no reason either. Null without one.</summary>
+            public ClimbToStation FirstLeg;
+            /// <summary>The recordings of <see cref="StartStation"/> and of the first leg's, a member or not.</summary>
             public ICollection<string> StartStationRecordings;
             /// <summary>Set to ask for a launch from the planet's own ground whose launch time is its turn
             /// (<see cref="GroundLaunch"/>): nothing waits before the exit, so the length of the planet's day and the
@@ -190,7 +193,7 @@ namespace Parsek.Reaim
             if (i.DepartedFromHeliocentricPark)
                 return OrbitArrivalTurn.ReasonSolarPark;
             // The launch time itself may carry the turn: nothing has to wait before the exit then.
-            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon), waits = !fromMoon && !i.LaunchTimeTurns && i.StartStation == null;
+            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon), waits = !fromMoon && !i.LaunchTimeTurns && i.StartStation == null && i.FirstLeg == null;
             if (!fromMoon && TouchesLaunchMoon(i, out detail))
                 return ReasonLaunchMoon;
             if (MeetsLaunchStation(i, out detail))
@@ -281,7 +284,10 @@ namespace Parsek.Reaim
         {
             string launch = i.LaunchBody;
             Func<string, string> refOf = i.ReferenceBodyOf;
-            if (!string.IsNullOrEmpty(i.MissionLaunchBody)
+            // A first leg with a moon is turned with it, and over when the ship waits.
+            ClimbToStation firstLeg = i.FirstLeg;
+            bool cameFromAMoon = firstLeg?.Moon != null;
+            if (!cameFromAMoon && !string.IsNullOrEmpty(i.MissionLaunchBody)
                 && !string.Equals(i.MissionLaunchBody, launch, StringComparison.Ordinal))
             {
                 detail = "start=" + i.MissionLaunchBody;
@@ -292,8 +298,8 @@ namespace Parsek.Reaim
                 detail = "start=" + launch;
                 return true;
             }
-            double from = i.SpanStartUT;
-            return AnyRecording(i, r => OrbitArrivalTurn.AnyBodyAfter(r, from,
+            double from = cameFromAMoon ? firstLeg.HoldUT : i.SpanStartUT;
+            return AnyRecording(i, r => !(cameFromAMoon && firstLeg.IsFlownBefore(r.StartUT)) && OrbitArrivalTurn.AnyBodyAfter(r, from,
                 b => OrbitArrivalTurn.IsMoonOf(b, launch, refOf)), out detail);
         }
 
@@ -329,8 +335,7 @@ namespace Parsek.Reaim
                     TrackSection sec = r.TrackSections[t];
                     if (sec.referenceFrame != ReferenceFrame.Relative || !(sec.endUT > i.SpanStartUT)
                         || !SectionIsAt(sec, i.LaunchBody, i.ReferenceBodyOf)
-                        || (i.StartStation != null && (sec.anchorVesselId == i.StartStation.Pid
-                            || (sec.anchorRecordingId != null && i.StartStationRecordings?.Contains(sec.anchorRecordingId) == true)))
+                        || IsOfAStartStation(sec, i)
                         || OrbitArrivalTurn.FindRecordingById(sec.anchorRecordingId, i.Members, i.LoopRiders) != null
                         || i.MeetsABase?.Invoke(r, sec) == true)
                         continue;
@@ -341,9 +346,15 @@ namespace Parsek.Reaim
             return false;
         }
 
-        // The stay at the start station: its undock and everything before it, a dock there included.
+        // The stay at the start station: its undock and everything before it, a dock there included. So is a whole first leg.
         private static bool IsAtTheStart(double ut, in EligibilityInputs i)
-            => i.StartStation != null && ut <= i.StartStation.UndockUT + ExitSlackSeconds;
+            => (i.StartStation != null && ut <= i.StartStation.UndockUT + ExitSlackSeconds)
+                || (i.FirstLeg != null && ut <= i.FirstLeg.HoldUT);
+
+        private static bool IsOfAStartStation(in TrackSection sec, in EligibilityInputs i)
+            => (i.StartStation != null && sec.anchorVesselId == i.StartStation.Pid)
+                || (i.FirstLeg?.First != null && sec.anchorVesselId == i.FirstLeg.First.Pid)
+                || (sec.anchorRecordingId != null && i.StartStationRecordings?.Contains(sec.anchorRecordingId) == true);
 
         // A dock's partner recorded in the mission's own tree is no proof that it is not a station
         // (a depot joins the tree as a background member), so every dock and undock counts. A board

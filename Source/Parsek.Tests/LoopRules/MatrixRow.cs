@@ -145,7 +145,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (RuleBreak b in Situations.Judge(of, audit))
                     if (!worst.TryGetValue(b.Rule, out RuleBreak had) || !(b.Size <= had.Size))
                         worst[b.Rule] = b;
-                foreach (KeyValuePair<OwnerAnswer, double> b in OwnerAnswers.Judge(of, audit, everyLaunch))
+                foreach (KeyValuePair<OwnerAnswer, double> b in OwnerAnswers.Judge(of, audit, everyLaunch, f.Ships))
                     answers[b.Key] = answers.TryGetValue(b.Key, out double had) ? Math.Max(had, b.Value) : b.Value;
                 tables.Append(of.Name + "\n" + audit.Table() + "\n");
             }

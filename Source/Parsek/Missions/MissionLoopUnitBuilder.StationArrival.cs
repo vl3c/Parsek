@@ -663,10 +663,14 @@ namespace Parsek
                 approaches = ApproachesAt(DocksMetAtTheMoons(request, launch), by);
             }
             MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;
-            MissionTrip trip = TripFromItsStation(request, timing);
-            return trip == null ? approaches
+            // The stay at the station it waits at, then the one it begins at.
+            if (timing?.Station != null)
+                approaches = AddStartStation(
+                    approaches, TripFromItsStation(request, timing), timing.Station.AsRecorded, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+            return timing?.Climb?.First == null ? approaches
                 : AddStartStation(
-                    approaches, trip, timing.Station.AsRecorded, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                    approaches, (request.Trip ?? request.ReadTrip).FromFirstStation(), timing.Climb.First.AsRecorded, request.Mission, request.Tree,
+                    request.MemberWindowByIndex, request.Committed);
         }
 
         private static void GuideOntoTheStation(
