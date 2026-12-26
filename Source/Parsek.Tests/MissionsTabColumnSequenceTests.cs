@@ -73,10 +73,10 @@ namespace Parsek.Tests
         {
             yield return new object[] { "DrawMissionValueRow" };
             yield return new object[] { "DrawMissionActionLine" };
-            yield return new object[] { "DrawVesselRow" };
+            yield return new object[] { "DrawVesselRowLine" };
             yield return new object[] { "DrawCompositionRow" };
             yield return new object[] { "DrawChapterHeaderRow" };
-            yield return new object[] { "DrawForeignDockLinkRows" };
+            yield return new object[] { "DrawForeignDockLinkRow" };
             yield return new object[] { "DrawRecordedDockPartnerRow" };
         }
 

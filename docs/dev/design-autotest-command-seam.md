@@ -3694,7 +3694,8 @@ SETTLED read-back rather than echoing the request. `scrollX` (Missions window, 2
 is the window's HORIZONTAL offset, which exists only while a narrow screen caps the window
 below its natural width (`WideWindowScroll`): on a screen the window fits, a write is
 dropped and the read-back is 0; at 1280 px `want=100000` settles at `after=95`, the
-overflow of the 1355 px content. Every other key is a plain bool or the window's own stored
+overflow of the 1355 px content. `scrollY` on the Missions window (2026-12-26) is the
+Missions tab's list offset. Every other key is a plain bool or the window's own stored
 preset name, and for those a disagreement is `state-not-applied`.
 
 `key=preset` RUNS THE BUTTON'S OWN CLICK BODY, and the arithmetic behind it moved rather
