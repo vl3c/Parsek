@@ -381,7 +381,8 @@ namespace Parsek.Reaim
         /// pad-aligned (<see cref="PadAlignLaunch"/> needs cadence == synodic), so it launches
         /// through the launch hold and counts <paramref name="launchDaySeconds"/> whenever
         /// <paramref name="launchHoldPossible"/>. No multiple up to
-        /// <paramref name="maxMultiple"/> fits: not applied, today's cadence kept.
+        /// <paramref name="maxMultiple"/> fits: not applied, today's cadence kept. A flight so long that it is past that
+        /// bound by itself (Eeloo to Eve, seven windows) may take one window more.
         ///
         /// <para><paramref name="compressedSpanSeconds"/> is the span with the destination loiter
         /// whole (launch-side cuts only), the longest compressed span any hold path can run, so
@@ -430,7 +431,7 @@ namespace Parsek.Reaim
             // launch hold whenever the mission has one to engage.
             double required = compressedSpanSeconds + targetDaySeconds + (launchHoldPossible ? launchDay : 0.0);
             r.RequiredSeconds = required;
-            for (int k = Math.Max(2, baseMultiple + 1); k <= maxMultiple; k++)
+            for (int k = Math.Max(2, baseMultiple + 1); k <= Math.Max(maxMultiple, baseMultiple + 1); k++)
             {
                 double cadence = k * synodicPeriodSeconds;
                 if (required <= cadence)

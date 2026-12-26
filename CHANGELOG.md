@@ -86,6 +86,12 @@ Not released yet.
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
+- **Loops and supply routes that start docked at a base on the ground now leave for other planets**
+  without a jump or sharp turn, and meet their station. (ROUTE-FROM-A-BASE-LEAVES-UNTURNED)
+- **Those that leave a station round any moon for another planet do too,** also when it is on a
+  tilted or stretched orbit. (LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED)
+- **Loops and routes from far planets to Minmus, Gilly and other moons no longer jump far away**
+  as they reach that moon's planet. (LOOP-JUMPS-ON-ARRIVAL)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **A replayed ship keeps its icon on the flight map as it coasts away from a station** or a burn,
