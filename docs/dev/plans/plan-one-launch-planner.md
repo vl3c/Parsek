@@ -199,7 +199,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    section 8, H1 to H5, row R9b). Built 2026-12-24 for the first dock at the other planet and the start
    station, a station round a moon of the launch planet too, and a flight from the ground up to a station, which
    waits docked there for the window; no lane flown. A docked stay at the other planet waits
-   for the one moon the flight goes on to (lane FFL-39). Left: circling, a dock at a tilted station with a landing after it. For H2: leave the real A at most one A lap before the window; the
+   for the one moon the flight goes on to (lane FFL-39). A landing after a dock at a tilted
+   station waits docked for the ground (built 2026-12-26, lanes FFL-124 and FFL-125 owed). Left: circling. For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
 3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions). To a station round the
    moon the rest is waited out in the low orbit, or flown on a longer or shorter coast (section 11, built 2026-12-24 both ways, stations round the

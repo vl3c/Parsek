@@ -169,10 +169,15 @@ namespace Parsek.Reaim
         // moon a turn alone leads to.
         internal IMoonAim MoonAim;
 
-        /// <summary>The flight docks with that station first and goes on to the moon, or to a second station
-        /// (<see cref="NextStation"/>), from there: the clock waits a second time, with the ship docked, until that one is in
-        /// place (<c>OrbitWaitArrivalAim.TryReadDocked</c>).</summary>
+        /// <summary>The flight docks with that station first and goes on to the moon, to a second station
+        /// (<see cref="NextStation"/>) or down to the ground (<see cref="LandsFromUT"/>), from there: the clock waits a second
+        /// time, with the ship docked, until that one is in place (<c>IDockedWait</c>).</summary>
         internal bool WaitsDockedAtItsStation => MoonAim != null && ArrivalStationPid != 0 && !MeetsItsMoonFirst;
+
+        /// <summary>Set on a flight that waits docked at that station until its landing place on the target has come round
+        /// (<c>GroundWaitArrivalAim</c>): the recorded instant from which everything is drawn over the ground it was recorded
+        /// over. Up to there the arrival is turned with the station, and the ground has no part in it.</summary>
+        internal double? LandsFromUT;
 
         /// <summary>The flight passes <see cref="ArrivalMoon"/> on its way to that station: the clock waits for the moon, and
         /// each window takes a turn that has the station there too.</summary>

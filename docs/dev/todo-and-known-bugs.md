@@ -329,7 +329,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
 - Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
 - Still at the edge of the other planet, or not timed:
-  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
+  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`): most launches jump at the edge (a landing after a dock at a tilted one is met since 2026-12-26: LOOP-TILTED-STATION-THEN-GROUND);
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE);
   - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
@@ -362,11 +362,16 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOP-TILTED-STATION-THEN-GROUND: a looped flight that docks at another planet's tilted or stretched station and then lands there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+## ~~LOOP-TILTED-STATION-THEN-GROUND~~: a looped flight that docks at another planet's tilted or stretched station and then lands there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; BUILT 2026-12-26, lanes FFL-124 and FFL-125 owed]
 
-- The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
-- A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
-- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (`Reaim/ClimbToStation.cs`).
+- Was: the landing place goes round the planet's pole and a station tilted by more than about 2 degrees, or stretched by more than about 2.5%, does not, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight kept its old timing: it landed on its place, and missed the real station or jumped at the planet's edge. So did one whose station goes round nearly in step with the ground.
+- Fix: the way in is turned to the station alone; the ship stays docked until the place its way down begins at is under the station's orbit again, and what follows is drawn over the ground it was recorded over (`Missions/GroundWaitArrivalAim.cs`, `docs/parsek-missions-design.md` 7.5 "A landing after a tilted station"). Docked over Duna, in days of Duna over 200 launches (half of them under, the longest): 0.5 and 1.0 at a station tilted by 5 degrees, 1.9 and 5.0 at 30, 7.3 and 19 at 75. Loops and routes; a base on the ground is such a landing.
+- Left as it is, all seen in `TiltedStationThenGroundTests`:
+  - stretched by more than about 2.5%: the dock, the undock and the landing are exact, but most launches still jump at the planet's edge, for the path cannot follow the station's height;
+  - tilted by about 60 degrees and more: one launch in 12 to 20 jumps at the edge. The same launches do so without the landing;
+  - a loop whose station was moved or lost leaves the ghost of it with a step of up to 2% of the orbit's radius (5.4 km there), as after any wait in an orbit before a landing (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP);
+  - a station so nearly in step with the ground, or so steep, that no pass of 200 turns fits (Dres, 85 degrees: 3 launches in 100): the ship leaves on the pass that is off by the least, with a step;
+  - a flight that meets another station or goes to a moon between the two, or that has no room to wait before the next launch, keeps the old timing. The log says `it does not wait docked:` and why, or `reason=no-docked-wait`.
 
 ---
 

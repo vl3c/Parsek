@@ -446,6 +446,26 @@ namespace Parsek.Tests
             Assert.Equal("the body does not turn", reason);
         }
 
+        // catches: a docked ship sent down on a pass from before its stay is over, or told of no pass when none is near enough.
+        [Fact]
+        public void AShipThatMayNotLeaveYet_TakesTheNextPassAfterThat_ElseTheNearestOne()
+        {
+            LandingWait w = LandingWait.TryBuild(Orbit(UndockUT, LastEnd), Mu, Day, out _);
+            Assert.True(w.TryRead(-3.0 * Lap, out double first, out _));
+            Assert.True(w.TryRead(-3.0 * Lap, first + 1.0, out double next, out double gap));
+            Assert.InRange(next - first, 0.5 * Lap, 2.0 * Lap);
+            Assert.InRange(gap, 0.0, w.MaxGapMeters);
+            Assert.True(w.TryRead(-3.0 * Lap, 0.0, out double same, out _));
+            Assert.Equal(first, same);
+
+            LandingWait steep = LandingWait.TryBuild(Orbit(UndockUT, LastEnd, inclination: 60.0), Mu, Day, out _).NoLongerThan(1.5 * Lap);
+            Assert.False(steep.TryRead(-3.0 * Lap, out double none, out _));
+            Assert.True(double.IsNaN(none));
+            Assert.False(steep.TryRead(-3.0 * Lap, 0.0, out double nearest, out gap));
+            Assert.InRange(nearest, 0.0, 1.5 * Lap);
+            Assert.True(gap > steep.MaxGapMeters);
+        }
+
         // catches: a limit in days, which left no launch with more laps than flown on a slow planet. The body, its lap
         // and day as Moho's: the place has just gone by, so it comes back after nearly a whole turn, 56 days of Kerbin.
         [Theory]

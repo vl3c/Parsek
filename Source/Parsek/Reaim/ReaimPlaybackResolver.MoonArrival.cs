@@ -16,7 +16,7 @@ namespace Parsek.Reaim
         private const double MoonTurnStepDeg = 10.0, MoonReachStepDeg = 1.0;
         // With no turn at all the moon is back in its recorded place. A window turned by exactly nothing
         // reads as one that is not turned, whose burns at the target have no place in flight.
-        private const double NextToNoTurnDeg = 0.01;
+        internal const double NextToNoTurnDeg = 0.01;
         // A path that comes in up to this far to the side of the way in turns the corner at the planet's edge unseen.
         private const double HiddenCornerDeg = 90.0;
         // Where nothing else leads to a station round the moon the ship passes that moon's edge with a corner of up to 150
@@ -134,10 +134,11 @@ namespace Parsek.Reaim
         // lead: that would jump at the edge, where another turn can have both. Where the ground turns by itself the
         // window's own turn has the landing place under it only by chance. To a moon of a moon it may also leave a wait:
         // no one turn has both moons in place at any instant. One that waits in an orbit, or docked at a station, takes
-        // what turn it has: the wait makes up for it.
+        // what turn it has: the wait makes up for it. But for one whose station no turn follows.
         private static bool NeedsAnotherWayToTheMoon(
             in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
             => plan.LandingHold.GroundTurnsByItself
+                || plan.WaitsDockedAtItsStation && plan.MoonAimIn(window)?.OnlyTurns != null && !MeetsItsMoon(plan, window, turnDeg)
                 || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && !plan.WaitsDockedAtItsStation && (!MeetsItsMoon(plan, window, turnDeg)
                     || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
 
