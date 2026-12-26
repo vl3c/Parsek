@@ -4007,7 +4007,7 @@ UIACTION_EXPAND_BULK_KEYS: Tuple[str, ...] = ("all", "none")
 UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("srcRecordings", "srcActions", "srcEvents", "customRange",
                  "preset", "scrollY"),
-    "missions": ("archived", "scrollX"),
+    "missions": ("archived", "scrollX", "scrollY"),
 }
 
 # Which half of `op=state`'s two-shaped grammar each key takes. A BOOL key takes

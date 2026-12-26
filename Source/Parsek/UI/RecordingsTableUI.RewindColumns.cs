@@ -174,7 +174,7 @@ namespace Parsek
                 return;
             }
 
-            if (ShouldShowLegacyRewindButton(rec, now))
+            if (ShouldShowGroupLegacyRewindButton(rec, now))
             {
                 bool canRewind = RewindLauncher.CanRewind(rec, out string rewindReason, isRecording: isRecording);
                 ClearLegacyRewindSuppressionForOwnerRow(rec, ri);
@@ -196,13 +196,15 @@ namespace Parsek
         /// <summary>
         /// Whether <see cref="DrawMissionRewindForwardButton"/> draws a button (Rewind or
         /// Forward) for this recording right now, rather than its blank cell - the same two
-        /// predicates, in the same order. The Missions tab's Interact column reads it before
+        /// predicates, in the same order. A mission's line is a group header, so it keeps its
+        /// Rewind while its root's own row is an unfinished flight (a stashed main ship), like
+        /// the Recordings tab's folder row. The Missions tab's Interact column reads it before
         /// drawing Watch, so Watch takes the full button width when it is alone.
         /// </summary>
-        internal bool MissionRewindForwardVisible(Recording rec, double now)
+        internal static bool MissionRewindForwardVisible(Recording rec, double now)
         {
             return rec != null
-                && (ShouldShowForwardButton(rec, now) || ShouldShowLegacyRewindButton(rec, now));
+                && (ShouldShowForwardButton(rec, now) || ShouldShowGroupLegacyRewindButton(rec, now));
         }
 
         // internal so the Missions tab (MissionsWindowUI) can reuse the exact Re-Fly (Fly / Seal)
