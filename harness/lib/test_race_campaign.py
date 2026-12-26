@@ -551,11 +551,14 @@ class GameStagingTests(unittest.TestCase):
                 self._play(name, tmp)
 
     def _play(self, name, tmp):
+        # Closed before the caller removes tmp: Windows deletes no file that is open.
+        with contextlib.closing(run.HarnessLogger(os.path.join(tmp, "h.log"))) as logger:
+            return self._play_with(name, tmp, logger)
+
+    def _play_with(self, name, tmp, logger):
         schedule, _, specs = GameTests._load(name)
         instance, ends = os.path.join(tmp, "instance"), {}
         os.makedirs(instance)
-        logger = run.HarnessLogger(os.path.join(tmp, "h.log"))
-        self.addCleanup(logger.close)
         clock = iter("2026-12-26T%02d:00:00Z" % h for h in range(24))
         for lane in schedule.lanes:
             handed = None
