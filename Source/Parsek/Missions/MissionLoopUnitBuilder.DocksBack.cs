@@ -50,7 +50,8 @@ namespace Parsek
                 return approaches;
             MissionRelaunchSchedule schedule = launch.RelaunchSchedule;
             StationLockResult timed = second ? launch.LaterDockLock : first;
-            double firstDockUT = second ? timed.Meeting.UT : approaches.DockUT;
+            // From the dock itself: the meeting is minutes before it, and the dock would count as one back at its station.
+            double firstDockUT = !second ? approaches.DockUT : timed.HaveDock ? timed.Dock.UT : timed.Meeting.UT;
             List<StationLockFocus> docks = DocksBackAt(request.Trip ?? request.ReadTrip, timed, firstDockUT);
             if (docks.Count == 0)
                 return approaches;

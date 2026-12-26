@@ -328,6 +328,8 @@ namespace Parsek.Tests
                 + " deliver Ore:5 pickup -", n.Stops);
             Assert.StartsWith("LiveApproach ", n.Approach);
             Assert.StartsWith("LiveApproach ", n.ApproachC);
+            // Neither dock is taken for a dock back at its own station (the flight of 2026-12-26_0230).
+            Assert.DoesNotContain(lines, l => l.Contains("no approach at the later dock"));
 
             // Both runs launch on Station A's lap with B and C inside their tolerances (5.63 s and
             // 16.31 s). The second would miss C with the first one's wait and flies one lap more.

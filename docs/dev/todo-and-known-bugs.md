@@ -751,6 +751,22 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
+## LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS: a looped flight from the KSC to a station round a moon of another planet and home again jumps at the edges [FILED 2026-12-26 from a sweep of made-up flights; mission loops, medium; computed, not looked at in the game; OPEN]
+
+- What the player sees: the looped ship jumps at the edge of Kerbin's space and of the other planet's on most launches (the path bends there by up to 180 degrees), and it docks 85 to 310 km beside the station. Measured on 16 launches each, with stations 30 km above Ike and Gilly and 50 km above Bop: steps of 1.4 to 1.8 Mm. The same flight to a station round Duna itself has no step above 2 cm.
+- Only loops: a supply route ends at its last dock, so it never flies home.
+- Cause: a flight that goes to another planet and back is a tour (`TourPlan`), and a tour takes only a station that goes round the planet itself. For one round a moon `ReadTiesAndCuts` refuses with `a-station-and-more-in-one-piece`, and the loop falls back to the recorded path, turned but not aimed.
+- Next: let a piece have a station round one of its moons as a tie of its own, met the way a tour already meets a base on that moon, with the last part flown to the real station.
+
+---
+
+## LOOP-MINMUS-TO-JOOL-STATION-MISSES-ONE-DOCK: a looped ship from a Minmus base or station to a Jool station is not drawn before its dock on one launch in 12 [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
+
+- What the player sees: on that launch the ship is at the wrong side of Jool's space when it comes in (2.5 million km from where the path from Kerbin ends, a bend of 90 degrees), is not drawn for the last 150 s before the dock, and is docked with the station after that. The other 11 launches of `Minmus base > Jool station` and of `Minmus station > Jool station` are exact. The same launch missed before the fixes of 2026-12-26.
+- Not known yet: why the way in is not aimed on that launch.
+
+---
+
 ## LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT: a looped flight from Moho's ground to a station or base round a moon needs seconds of computing for each launch [FILED 2026-12-26 from the time the simulator's trips took; mission loops and supply routes, medium; not looked at in the game]
 
 - Measured in the test run on a cloud machine, first six launches of the first ship: `Moho base > Minmus station` 73 s, about 11 s a launch; its whole row in the simulator (12 launches) 138 s, `Moho base > Gilly station` 68 s, `Moho base > Mun station` 27 s, `Moho base > Duna station` 2 s for six launches, `Moho station > Minmus station` 2.6 s. The same before the fixes of 2026-12-26 (`LOOP-STEP-AT-THE-EDGE-OF-MINMUS` and the two with it).
@@ -775,6 +791,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - What the player saw: from a Duna station to a base on Ike and back, the ship docked with the real station the first time and with nothing the second time, 1.2 to 6.6 km beside it; from Kerbin's ground to a station, down and back up to it, 2.5 to 16.6 km.
 - Cause: the unit had an approach to the real station at the first dock alone. The station is there in time at the later one, but the turned path comes back beside it where the station's orbit is a little tilted or oval. The rule check read one dock a stop, so it never saw the second flight.
 - Fix: every later dock with the timed station has its approach too (`MissionLoopUnitBuilder.DocksBack.cs`; `docs/parsek-missions-design.md` 7.5 "Back at the same station"). Both docks fit within 5 m on 12 loop launches and 6 route launches of the first flight and 6 of the second, on five more made-up flights and on a flight by way of a station round Ike (was 10 km).
+- Fixed 2026-12-26: where a later dock is timed by itself, its own dock was taken for a dock back at its station (docks were looked for from the meeting, minutes before the dock) and then refused, so each build wrote `no approach at the later dock` for a dock that has one (LSD-18 red on that line, `2026-12-26_0230`, with every dock right). Tests: `DocksBackTests` over every flight the lanes fly, `RouteThreeStationStayLaneTests`. LSD-18 green on the fix (`2026-12-26_0528`).
 - Left: the ship still slides up to 3.2 km sideways in the ten seconds after such an undock (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP).
 - Left: a supply route that ends at that second dock can stop drawing its ship 12 to 16 s early, 165 to 316 m short of the station, where the ship comes late (3 of 5 launches of a made-up flight: Kerbin station tilted by 1 degree, Mun base, same station; it missed by 25 to 35 km before). Probably the drawn time ends at the recorded dock, with no docked time left to finish the approach in; not looked into.
 
