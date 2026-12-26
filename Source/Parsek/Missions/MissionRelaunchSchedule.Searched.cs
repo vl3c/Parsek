@@ -26,6 +26,10 @@ namespace Parsek
         /// <summary>True when each launch draws the mission its own way (<see cref="LaunchTimingEntry.Path"/>).</summary>
         internal bool DrawsEachLaunch => searched != null;
 
+        /// <summary>The launches of all ships of a tour that has several under way at once, of which these are one ship's; null
+        /// on every other schedule.</summary>
+        internal Reaim.TourLaunches FlightOfSeveralShips => (searched as Reaim.TourShipLaunches)?.Flight;
+
         /// <summary>The recordings of the real stations those launches meet; null for none.</summary>
         internal HashSet<string> StationsMet;
 

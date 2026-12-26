@@ -277,6 +277,14 @@ namespace Parsek
             return IsNear(miss, slant);
         }
 
+        /// <summary>True for a station that is met wherever the path crosses its orbit, by a ship whose coast is made to
+        /// last until then: a moon on a stretched orbit runs ahead of its mean turn and falls behind it, and the pass is
+        /// off its even step by more than the station may be late.</summary>
+        internal bool MetWheneverItPasses { get; set; }
+
+        // Further off than this share of a lap it is the pass of another step.
+        private const double MostOffAnEvenStep = 0.25;
+
         // Early or late by no more than the station may be.
         internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
 
@@ -293,7 +301,7 @@ namespace Parsek
             for (int i = 0; i < PassSteps; i++)
             {
                 double leftover = LeftoverOrNaN(offsetSeconds);
-                if (!IsInTime(leftover))
+                if (!(MetWheneverItPasses ? Math.Abs(leftover) <= MostOffAnEvenStep * PeriodSeconds : IsInTime(leftover)))
                     return false;
                 if (Math.Abs(leftover) <= PassSettledSeconds)
                     return true;

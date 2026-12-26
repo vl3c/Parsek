@@ -53,8 +53,11 @@ namespace Parsek
             if (!direct && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
-            TourLaunches launches = LaunchesOf(tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN);
-            launch.RelaunchSchedule = new MissionRelaunchSchedule(launches, request.ReferenceUT, request.Mission.Name);
+            TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
+                tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor);
+            launch.RelaunchSchedule = new MissionRelaunchSchedule(
+                launches.Ships > 1 ? new TourShipLaunches(tour, launches, request.Mission.FurtherShipOf.Ship) : (ISearchedLaunches)launches,
+                request.ReferenceUT, request.Mission.Name);
             launch.RelaunchSchedule.StationsMet = StationsMetBy(request, docks);
             // Nothing is flown before the first launch is found; the schedule says when that is.
             launch.PhaseAnchorUT = request.ReferenceUT;
@@ -120,13 +123,13 @@ namespace Parsek
             units = made.ToArray();
         }
 
-        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT)
+        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT, bool oneShip)
         {
             double spacing = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
-            ulong Of(ulong flight) => ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(flight, referenceUT), spacing);
+            ulong Of(ulong flight) => ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(flight, referenceUT), spacing), oneShip ? 1 : 0);
             ulong digest = Of(tour.Digest);
             // Launches searched from the start are the same for every loop and route of this flight.
-            TourLaunches Fresh() => tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest, new TourLaunches(tour, referenceUT, spacing));
+            TourLaunches Fresh() => tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest, new TourLaunches(tour, referenceUT, spacing, oneShip));
             if (tour.StationsDigest == 0UL)
                 return Fresh();
             // A station that was pushed moves the launches to come, and none that has left.
@@ -136,7 +139,7 @@ namespace Parsek
             else if (last.Key == digest)
                 return last.Value;
             else
-                last = new KeyValuePair<ulong, TourLaunches>(digest, new TourLaunches(tour, referenceUT, spacing, last.Value, nowUT));
+                last = new KeyValuePair<ulong, TourLaunches>(digest, new TourLaunches(tour, referenceUT, spacing, oneShip, last.Value, nowUT));
             return Keep(toursFlown, flown, last).Value;
         }
 

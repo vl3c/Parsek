@@ -260,16 +260,20 @@ namespace Parsek.Tests.LoopRules
             Assert.True(lines > 2, lines + " lines");
         }
 
+        // So steep that the ship waits for the Mun to be back where it was, and flies the rest of the recorded coast after its burn.
+        private const string SteepStation = "Mun station to a Kerbin station at 60 degrees";
+
         /// <summary>The map's own check compares the drawn orbit with the recorded leg turned like the piece the launch
         /// flies. FFL-64's first flight: the rest of a coast that is flown longer was measured against the whole coast,
         /// which begins on the moon's part of the path, and read as 231 to 397 km off all the way.</summary>
         [Theory]
         [InlineData("kerbin-station-mun-station", 0)]
-        [InlineData("mun-station-kerbin-station", 100)]
-        [InlineData("minmus-base-kerbin-station", 0)]
+        [InlineData("mun-station-kerbin-station", 0)]
+        [InlineData(SteepStation, 100)]
         public void TheMapsCheck_TurnsTheRecordedLegLikeTheLineItMeasures(string name, int leastOnARest)
         {
-            LoopFlight l = Play(name, true);
+            LoopFlight l = name != SteepStation ? Play(name, true) : ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Station("M", "Mun", 20e3), Stop.Station("K", "Kerbin", 150e3, 60.0)), true);
             Meeting(l);
             GhostMapPresence.NoteMapLoopUnits(l.Units);
             int checkedAt = 0, onARest = 0;

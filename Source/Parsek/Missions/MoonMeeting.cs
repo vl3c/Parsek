@@ -199,6 +199,19 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>The share of the passes in one lap of the moon a launch can be taken on, read at even steps (0 to 1).
+        /// Pure.</summary>
+        internal double ShareOverALap()
+        {
+            const int Asked = 72;
+            double stride = Math.Max(1.0, Math.Abs(moon.MeanLapSeconds) / PeriodSeconds / Asked);
+            int good = 0;
+            for (int i = 1; i <= Asked; i++)
+                if (TryReadLaunch((long)Math.Round(i * stride), out _))
+                    good++;
+            return good / (double)Asked;
+        }
+
         private string BodyAt(double ut) => trip.BodyAt(ut);
 
         internal bool IsAtTheMoon(double ut) => trip.BodyAt(ut) == trip.MoonName;
@@ -207,6 +220,8 @@ namespace Parsek
         // and so does what is flown round that.
         internal override double TurnedSecondsAtStation(Launch launch)
             => DocksAt == MoonDock.WayOut ? launch.LeavesAfterSeconds
+                : DocksAt == MoonDock.WayHome && homeWay.Tie.Moon != null
+                    ? homeWay.Tie.TurnedSeconds(launch.ArrivesAfterSeconds + ((MetLaunch)launch).Home.Seconds)
                 : !MeetsAtTheMoon || DocksAt == MoonDock.WayHome ? double.NaN
                 : ground != null && ground.Down == null ? launch.ArrivesAfterSeconds
                 : moon.TurnRadians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * moon.MoonDaySeconds;

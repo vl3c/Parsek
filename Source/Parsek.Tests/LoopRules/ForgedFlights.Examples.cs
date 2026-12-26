@@ -38,6 +38,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-mun-base", "planet-to-own-moon", () => S(At("K", "Kerbin", 150e3), Base("Mun")));
             Add("kerbin-station-minmus-station", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), At("N", "Minmus", 20e3)));
             Add("kerbin-station-minmus-base", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), Base("Minmus")));
+            // Its path from Eve to Gilly is an open one.
+            Add("eve-station-gilly-base", "planet-to-tilted-moon", () => S(At("E", "Eve", 110e3), Base("Gilly")));
             Add("kerbin-station-duna-base", "station-to-planet", () => S(At("K", "Kerbin", 150e3), Base("Duna")));
             Add("mun-base-mun-station", "station-to-station long-wait", () => S(Base("Mun", 10.0, 20.0), At("M", "Mun", 20e3)));
             Add("mun-station-mun-base", "station-to-station", () => S(At("M", "Mun", 20e3), Base("Mun")));

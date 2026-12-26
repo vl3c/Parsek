@@ -125,16 +125,18 @@ namespace Parsek
         /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
         /// the planet than the recorded one, within <see cref="ClearRadius"/> of it. <paramref name="way"/> is how
         /// the coast itself and the planet's side of it differ from that, <paramref name="tilt"/> how the part at the moon
-        /// is turned besides, before all of that (<see cref="StationOverhead.TiltAt"/>).
+        /// is turned besides, before all of that (<see cref="StationOverhead.TiltAt"/>), <paramref name="planetTilt"/> how
+        /// everything flown round the planet is, the coast with it: <paramref name="aim"/> is what that turn makes the coast of.
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
-            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null)
+            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null, TrajectoryMath.AxisTurn? planetTilt = null)
         {
             aim = default;
             Vector3d edgePosition = tilt?.Rotate(this.edgePosition) ?? this.edgePosition;
             Vector3d edgeVelocity = tilt?.Rotate(this.edgeVelocity) ?? this.edgeVelocity;
-            Vector3d jointPosition = Turn(this.jointPosition, way.PlanetSideTurn), jointVelocity = Turn(this.jointVelocity, way.PlanetSideTurn);
+            Vector3d jointPosition = Turn(planetTilt?.Rotate(this.jointPosition) ?? this.jointPosition, way.PlanetSideTurn);
+            Vector3d jointVelocity = Turn(planetTilt?.Rotate(this.jointVelocity) ?? this.jointVelocity, way.PlanetSideTurn);
             aim.ExtraSeconds = way.ExtraSeconds;
             double sideTurn = moonSideTurnRadians - pathTurnRadians;
             Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
@@ -150,11 +152,8 @@ namespace Parsek
                 return false;
             if (!double.IsPositiveInfinity(GroundRadius) && GoesTooLow(from, leaving, way.ExtraSeconds))
                 return false;
-            // A ship that waits with the clock goes round only on a closed orbit.
-            if (way.ExtraSeconds != 0.0 && !(0.5 * leaving.sqrMagnitude < gravParameter / from.magnitude))
-                return false;
-            aim.Position = from;
-            aim.Velocity = leaving;
+            aim.Position = planetTilt?.Inverse().Rotate(from) ?? from;
+            aim.Velocity = planetTilt?.Inverse().Rotate(leaving) ?? leaving;
             aim.BurnMetersPerSecond = ((Arrives ? leaving : arriving) - jointVelocity).magnitude;
             aim.EdgeStep = ((Arrives ? arriving : leaving) - wanted).magnitude / edgeVelocity.magnitude;
             return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);

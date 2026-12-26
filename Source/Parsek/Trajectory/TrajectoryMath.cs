@@ -140,7 +140,7 @@ namespace Parsek
         /// segment covers it and no recorded track section other than an on-rails one does. Pure.
         /// </summary>
         internal static bool TryFindFlownOrbitAt(
-            List<TrackSection> sections, List<OrbitSegment> segments, double ut, out OrbitSegment orbit)
+            List<TrackSection> sections, List<OrbitSegment> segments, double ut, out OrbitSegment orbit, bool openToo = false)
         {
             orbit = default(OrbitSegment);
             if (double.IsNaN(ut))
@@ -153,15 +153,18 @@ namespace Parsek
                     return false;
                 checkpoints = sections[sectionIdx].checkpoints;
             }
-            return TryFindClosedOrbit(checkpoints, ut, out orbit) || TryFindClosedOrbit(segments, ut, out orbit);
+            return TryFindRecordedOrbit(checkpoints, ut, openToo, out orbit) || TryFindRecordedOrbit(segments, ut, openToo, out orbit);
         }
 
-        private static bool TryFindClosedOrbit(List<OrbitSegment> segments, double ut, out OrbitSegment orbit)
+        private static bool TryFindRecordedOrbit(List<OrbitSegment> segments, double ut, bool openToo, out OrbitSegment orbit)
         {
             OrbitSegment? found = segments != null ? FindOrbitSegment(segments, ut) : null;
             orbit = found.GetValueOrDefault();
-            return found.HasValue && IsClosedRecordedOrbit(orbit);
+            return found.HasValue && (IsClosedRecordedOrbit(orbit) || (openToo && IsOpenRecordedOrbit(orbit)));
         }
+
+        internal static bool IsOpenRecordedOrbit(in OrbitSegment segment)
+            => !segment.isPredicted && segment.eccentricity > 1.0 && segment.semiMajorAxis < 0.0;
 
         internal static bool IsClosedRecordedOrbit(in OrbitSegment segment)
             => !segment.isPredicted && segment.eccentricity < 1.0 && segment.semiMajorAxis > 0.0;

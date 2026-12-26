@@ -37,6 +37,9 @@ namespace Parsek
             /// <summary>The path on the planet's side of the coast does not turn with the moon: the ships leave it, or
             /// come back to it, at one recorded instant, and at an angle.</summary>
             public bool OutTurnsAlone, HomeTurnsAlone;
+            /// <summary>For a way home whose end is turned with the moon too (<see cref="MoonTurn.HomeStation"/>): how that end
+            /// is turned besides, into the station's orbit, so long after the recorded flight. Null for every other one.</summary>
+            internal Func<double, TrajectoryMath.AxisTurn?> HomeTilt;
             /// <summary>The coast may take longer or shorter than recorded.</summary>
             public bool OutStretches, HomeStretches;
             /// <summary>The flight's part at the moon does not turn with the path.</summary>
@@ -303,7 +306,7 @@ namespace Parsek
                 Recording rec = pieces[i].Recording;
                 if (rec != null && rec.VesselPersistentId == ship && ut >= Math.Max(rec.StartUT, pieces[i].FromUT)
                     && ut <= Math.Min(rec.EndUT, pieces[i].ToUT)
-                    && TrajectoryMath.TryFindFlownOrbitAt(rec.TrackSections, rec.OrbitSegments, ut, out OrbitSegment on) && on.bodyName == planetName)
+                    && TrajectoryMath.TryFindFlownOrbitAt(rec.TrackSections, rec.OrbitSegments, ut, out OrbitSegment on, openToo: true) && on.bodyName == planetName)
                     return true;
             }
             return false;
@@ -474,10 +477,11 @@ namespace Parsek
                     for (int k = 0; k < LapSamples; k++)
                     {
                         place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
-                        double side = (arrives ? ways.OutTurnsAlone : ways.HomeTurnsAlone)
+                        double side = (arrives ? ways.OutTurnsAlone : ways.HomeTurnsAlone && ways.HomeTilt == null)
                             ? SideTurns[k % SideTurns.Length] * Math.PI / 180.0 : 0.0;
                         if (!bend.TryAim(turn, moon.PartStays ? 0.0 : turn, at, moving, out aim,
-                                new MoonLaunch.Way(0.0, side), moon.Tilt?.Invoke(k * moon.LapSeconds / LapSamples, turn)) || !limit.Allow(aim))
+                                new MoonLaunch.Way(0.0, side), moon.Tilt?.Invoke(k * moon.LapSeconds / LapSamples, turn),
+                                arrives ? null : ways.HomeTilt?.Invoke(k * moon.LapSeconds / LapSamples)) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;
