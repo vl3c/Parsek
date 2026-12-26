@@ -63,7 +63,9 @@ namespace Parsek
         {
             public readonly MoonWay.FlownWay Out, Home, Down, Up;
             internal override MoonLaunch? OfTheMoon { get; }
-            internal override double NextLeftoverSeconds { get; }
+            private readonly double nextLeftoverSeconds;
+
+            internal override double LeftoverAtLaterDock(int laterDock) => nextLeftoverSeconds;
 
             internal MetLaunch(
                 MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.FlownWay way, in MoonWay.FlownWay down, in MoonWay.FlownWay up,
@@ -75,7 +77,7 @@ namespace Parsek
                         comesBackUT: meeting.ground != null ? meeting.trip.HomeUT : double.NaN, onTheGroundUT: meeting.ground?.AtUT ?? double.NaN))
             {
                 double waits = down.Seconds + up.Seconds;
-                NextLeftoverSeconds = meeting.nextDocksAt == MoonDock.WayHome
+                nextLeftoverSeconds = meeting.nextDocksAt == MoonDock.WayHome
                     ? meeting.homeWay.LateAtStation(arrivesAfterSeconds + waits, home) : leftoverSeconds;
                 Out = way;
                 Home = home;

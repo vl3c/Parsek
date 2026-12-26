@@ -712,6 +712,8 @@ namespace Parsek
                 later.Role = StationRole.Next;
                 input.Strict = new[] { input.Strict[0], later };
             }
+            else if (overhead is TurnedStationsLaunch stations)
+                AddLaterStations(input, stations.LaterStations);
             ApplyUndocks(input, undocks);
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT, stayCuts)

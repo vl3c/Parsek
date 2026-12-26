@@ -172,7 +172,7 @@ namespace Parsek
                 DestinationErrorSeconds = found.LeftoverSeconds,
                 ReturnErrorSeconds = double.NaN,
                 // The one arrival meets a later station too, when there is one.
-                NextErrorSeconds = ladder.Strict.Length > 1 ? found.NextLeftoverSeconds : double.NaN,
+                NextErrorSeconds = ladder.Strict.Length > 1 ? found.LeftoverAtLaterDock(1) : double.NaN,
                 Source = source,
             };
 
