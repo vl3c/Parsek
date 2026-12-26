@@ -32,8 +32,8 @@ namespace Parsek
             internal List<OrbitSegment> Recorded;
             // The recorded orbits with the aimed coasts in them; null: this launch flies them as recorded.
             internal List<OrbitSegment> Segments;
-            // The aimed coasts alone.
-            internal List<OrbitSegment> Coasts;
+            // The aimed coasts alone, before and after Tilts.
+            internal List<OrbitSegment> Coasts, DrawnCoasts;
             // Where they meet the recorded path at the planet's end.
             internal List<double> JointUTs;
             // What it draws over the unrecorded holes; null for none.
@@ -108,7 +108,7 @@ namespace Parsek
         {
             AimedSurface surface = SurfaceOf(recordingId, recorded, launch);
             segments = surface?.Segments;
-            coasts = surface?.Coasts;
+            coasts = surface?.DrawnCoasts;
             return segments != null && (coasts.Count > 0 || !ReferenceEquals(segments, surface.Recorded));
         }
 
@@ -157,7 +157,7 @@ namespace Parsek
             if (TryAim(launch, out MoonBend.Aim[] aimed) && drawn == null)
             {
                 // A ship that stays round the moon, or a later piece of one: no coast of its own.
-                surface.Coasts = new List<OrbitSegment>();
+                surface.Coasts = surface.DrawnCoasts = new List<OrbitSegment>();
                 surface.JointUTs = new List<double>();
                 surface.Tilts = tilt;
                 surface.Segments = Tilted(recorded, tilt);
@@ -171,6 +171,7 @@ namespace Parsek
                 if (written)
                 {
                     surface.Coasts = coasts;
+                    surface.DrawnCoasts = tilt == null ? coasts : Tilted(coasts, tilt);
                     // Nothing is flown where a ship that goes free ends: its last sample is on the coast too.
                     surface.JointUTs = drawn.Bends.FindAll(b => !bends.All[b].GoesFree).ConvertAll(b => bends.All[b].JointUT);
                     // A hole is drawn on its conic, which is in the list too, for the map.
@@ -233,7 +234,7 @@ namespace Parsek
                     (aimed[b].ExtraSeconds == 0.0 ? "" : $" extra={aimed[b].ExtraSeconds.ToString("F1", ic)}s"));
             ParsekLog.InfoRateLimited("Mission", "moon-aimed|" + recordingId + "|" + offsetSeconds.ToString("F0", ic),
                 $"MoonTurn: rec={recordingId} launched {offsetSeconds.ToString("F1", ic)}s after the recorded flight is aimed again: " +
-                string.Join("; ", parts.ToArray()) + (tilted ? "; the part at the moon is turned into the station's orbit" : ""), 60.0);
+                string.Join("; ", parts.ToArray()) + (tilted ? "; the part at the station is turned into its orbit" : ""), 60.0);
         }
     }
 }
