@@ -1893,7 +1893,10 @@ orbit (todo MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN). An orbit before the gap is 
 ship has left it), nor is a leg nothing follows. The polyline Driver then keeps that leg drawn, and owned, although its
 last sample lies behind the head (`GhostTrajectoryPolylineRenderer.FindGapLeg`): the run ahead stops where the next orbit
 starts (`ResolveDrawStopUT`), so nothing else is painted in the gap. It reads where the Director's path of the same frame
-ends (`ShadowRenderDriver.TracedPathEndUTThisFrame`), so the leg goes the moment the orbit takes over. `MarkerMatrixTests` puts every gap of every situation row after every
+ends (`ShadowRenderDriver.TracedPathEndUTThisFrame`), so the leg goes the moment the orbit takes over. It is not
+kept on a coast the chain leaves out (`GhostSample.LeftOutCoast`), and its end is never the place of the icon: past it the
+polyline publishes no head (`GhostTrajectoryPolylineRenderer.IsHeadOnLeg`), so the icon stands where the recording has the
+ship (todo MAP-ICON-STANDS-AT-THE-END-OF-A-BURN). `MarkerMatrixTests` puts every gap of every situation row after every
 orbit of its flight.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle

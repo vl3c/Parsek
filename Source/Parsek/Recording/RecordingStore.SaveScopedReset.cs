@@ -71,8 +71,10 @@ namespace Parsek
             InertRecordingTrees.ResetForLoad("save-scoped-reset");
             // Each recording carries its own auto-group key, which the cold load restores.
             RecordingGroupStore.ResetForSaveLoad();
-            // The first save after a Cold load deep-checks every recording's sidecars again.
+            // The load that follows stamps the files it reads itself (StampFilesReadByLoad).
             SidecarVerifiedStamps.Clear();
+            SnapshotHeadMemo.Clear();
+            TrajectoryPointTextCache.Clear();
             return pendingDropped;
         }
     }

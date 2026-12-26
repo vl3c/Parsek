@@ -26,13 +26,27 @@ namespace Parsek
             events.Sort(CompareEvent);
             foreach (ProfileEvent e in events)
             {
-                ProfilePhase p = PhaseAt(ctx.Plan.Phases, e.UT, IsClosingEvent(e.Kind));
+                ProfilePhase p = PhaseAt(ctx.Plan.Phases, e.UT, ClosesPhase(ctx.Plan.Phases, e));
                 if (p == null && ctx.Plan.Phases.Count > 0)
                     p = e.UT < ctx.Plan.Phases[0].StartUT ? ctx.Plan.Phases[0] : ctx.Plan.Phases[ctx.Plan.Phases.Count - 1];
                 if (p == null) continue;
-                ProfilePhase sub = PhaseAt(p.SubPhases, e.UT, IsClosingEvent(e.Kind));
-                (sub ?? p).Events.Add(e);
+                for (ProfilePhase sub = p; sub != null; sub = PhaseAt(p.SubPhases, e.UT, ClosesPhase(p.SubPhases, e)))
+                    p = sub;
+                p.Events.Add(e);
             }
+        }
+
+        // An SOI exit belongs to the leg or the flyby it ends: `Left Jool SOI` closes the
+        // transfer past Jool, it does not open the orbit after it. An exit that ends neither (a
+        // ship that left with no burn, whose transfer starts there) stays with what it opens.
+        private static bool ClosesPhase(List<ProfilePhase> phases, ProfileEvent e)
+        {
+            if (e.Kind != ProfileEventKind.SoiExit) return IsClosingEvent(e.Kind);
+            foreach (ProfilePhase p in phases)
+                if (Math.Abs(p.EndUT - e.UT) <= 1e-6
+                    && (p.Kind == ProfilePhaseKind.Transfer || p.Kind == ProfilePhaseKind.Flyby))
+                    return true;
+            return false;
         }
 
         private static int CompareEvent(ProfileEvent a, ProfileEvent b)
@@ -408,20 +422,22 @@ namespace Parsek
                     problem = "gap or overlap before phase " + i;
                     return false;
                 }
-                for (int j = 0; j < p.SubPhases.Count; j++)
-                {
-                    ProfilePhase s = p.SubPhases[j];
-                    if (s.StartUT < p.StartUT - 1e-6 || s.EndUT > p.EndUT + 1e-6)
-                    {
-                        problem = "sub-phase outside its parent in phase " + i;
-                        return false;
-                    }
-                    if (j > 0 && s.StartUT < p.SubPhases[j - 1].EndUT - 1e-6)
-                    {
-                        problem = "sub-phases overlap in phase " + i;
-                        return false;
-                    }
-                }
+                if (!SubPhasesFit(p, i, out problem)) return false;
+            }
+            return true;
+        }
+
+        private static bool SubPhasesFit(ProfilePhase p, int phase, out string problem)
+        {
+            problem = null;
+            for (int j = 0; j < p.SubPhases.Count; j++)
+            {
+                ProfilePhase s = p.SubPhases[j];
+                if (s.StartUT < p.StartUT - 1e-6 || s.EndUT > p.EndUT + 1e-6)
+                    problem = "sub-phase outside its parent in phase " + phase;
+                else if (j > 0 && s.StartUT < p.SubPhases[j - 1].EndUT - 1e-6)
+                    problem = "sub-phases overlap in phase " + phase;
+                if (problem != null || !SubPhasesFit(s, phase, out problem)) return false;
             }
             return true;
         }

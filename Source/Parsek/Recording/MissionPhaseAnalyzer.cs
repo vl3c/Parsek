@@ -67,6 +67,9 @@ namespace Parsek
         // A child line: the parent line's leg at the separation instant, or null
         // (MissionPhaseAnalyzer.ParentLegAt; 4.8.3, last paragraph).
         public ProfilePhase ParentLeg;
+        // A child line: the orbit the parent line was staying in at the separation instant, or
+        // unknown (MissionPhaseAnalyzer.ParentOrbitAt; 4.8.3, last paragraph).
+        public ProfileOrbit ParentOrbit;
     }
 
     /// <summary>The orbit facts at one instant (section 4.3: two axes, not one kind).</summary>

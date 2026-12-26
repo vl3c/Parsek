@@ -27,7 +27,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private static PhasePlan Analyze(ProfilePhase parentLeg, Recording piece)
+        private static PhasePlan Analyze(ProfilePhase parentLeg, Recording piece, ProfileOrbit parentOrbit = default(ProfileOrbit))
         {
             var input = new VesselLineInput
             {
@@ -35,6 +35,7 @@ namespace Parsek.Tests
                 LaunchBodyName = "Kerbin",
                 BodyFacts = RecordingOptimizer.StockBodyFacts,
                 ParentLeg = parentLeg,
+                ParentOrbit = parentOrbit,
             };
             input.Pieces.Add(piece);
             PhasePlan plan = MissionPhaseAnalyzer.Analyze(input);
@@ -113,6 +114,73 @@ namespace Parsek.Tests
             Assert.Same(plan.Phases[1], MissionPhaseAnalyzer.ParentLegAt(plan, 3000));
             Assert.Null(MissionPhaseAnalyzer.ParentLegAt(plan, double.NaN));
             Assert.Null(MissionPhaseAnalyzer.ParentLegAt(null, 3000));
+        }
+
+        // A probe that flew beside the ship that released it (no orbit recorded), then burned.
+        private static Recording ReleasedBesideTheShip(string id, string body = "Kerbin")
+            => new ProfilePiece(id, "Probe").StartsOn(body).Sec(SegmentEnvironment.ExoBallistic, 3000, 3080, body)
+                .Sec(SegmentEnvironment.ExoPropulsive, 3080, 3087, body).Engine(3080, 3087)
+                .Cp(3087, 9000, body, 1350000, 0.02).Ends(TerminalState.Orbiting, body, 1350000, 0.02, 9000).Build();
+
+        private static PhasePlan ParentInOrbit(string body = "Kerbin")
+        {
+            var plan = new PhasePlan();
+            plan.Phases.Add(new ProfilePhase
+            {
+                Kind = ProfilePhaseKind.Orbit, StartUT = 0, EndUT = 9000, Body = body, FirstOrbit = Orbit(1000000, body),
+            });
+            plan.ManeuverSpans.Add(new ProfileManeuverSpan
+            {
+                FirstBurnStartUT = 2000, LastBurnEndUT = 2100, Burns = 1, Body = body, After = Orbit(1300000, body),
+            });
+            return plan;
+        }
+
+        private static ProfileOrbit Orbit(double sma, string body)
+        {
+            ProfileOrbit o = MissionPhaseAnalyzer.FromSegment(
+                new OrbitSegment { semiMajorAxis = sma, eccentricity = 0.01, bodyName = body },
+                RecordingOptimizer.StockBodyFacts(body), ProfileEvidenceTier.Stored);
+            o.Body = body;
+            return o;
+        }
+
+        // catches (V's Poll 1, 2026-12-26): a probe released from an orbiting ship opening
+        // `In space` with a bare `Burn` because its own first minute recorded no orbit.
+        [Fact]
+        public void ReleasedInTheParentsOrbit_WithNoOrbitOfItsOwn_StartsOnTheParentsOrbit()
+        {
+            Recording rec = ReleasedBesideTheShip("beside");
+            Assert.Equal("Unclassified,Orbit", Kinds(Analyze(null, rec)));
+            PhasePlan plan = Analyze(null, rec, MissionPhaseAnalyzer.ParentOrbitAt(ParentInOrbit(), 3000));
+            Assert.Equal("Orbit", Kinds(plan));
+            Assert.Equal(1300000, plan.Phases[0].FirstOrbit.Elements.semiMajorAxis, 0);
+            Assert.Equal(ProfileBurnKind.OrbitChange,
+                plan.Phases[0].Events.Single(e => e.Kind == ProfileEventKind.Burn).BurnKind);
+        }
+
+        // catches: the parent's orbit beating the child's own, or one around another body.
+        [Fact]
+        public void ParentsOrbit_NeverReplacesTheChildsOwn()
+        {
+            ProfileOrbit parent = MissionPhaseAnalyzer.ParentOrbitAt(ParentInOrbit(), 3000);
+            Recording own = Released("own").Ends(TerminalState.Orbiting, "Kerbin", MunTransferSma, MunTransferEcc, 4000).Build();
+            Assert.Equal(MunTransferSma, Analyze(null, own, parent).Phases[0].FirstOrbit.Elements.semiMajorAxis, 0);
+            Assert.Equal("Unclassified,Orbit", Kinds(Analyze(null, ReleasedBesideTheShip("mun", "Mun"), parent)));
+        }
+
+        // catches: the orbit read at the wrong instant, during a burn, or outside an orbit stay.
+        [Fact]
+        public void ParentOrbitAt_TheStayAtTheSeparation()
+        {
+            PhasePlan plan = ParentInOrbit();
+            Assert.Equal(1000000, MissionPhaseAnalyzer.ParentOrbitAt(plan, 1000).Elements.semiMajorAxis, 0);
+            Assert.False(MissionPhaseAnalyzer.ParentOrbitAt(plan, 2050).IsKnown);
+            Assert.Equal(1300000, MissionPhaseAnalyzer.ParentOrbitAt(plan, 3000).Elements.semiMajorAxis, 0);
+            Assert.False(MissionPhaseAnalyzer.ParentOrbitAt(plan, double.NaN).IsKnown);
+            Assert.False(MissionPhaseAnalyzer.ParentOrbitAt(null, 3000).IsKnown);
+            plan.Phases[0].Kind = ProfilePhaseKind.Transfer;
+            Assert.False(MissionPhaseAnalyzer.ParentOrbitAt(plan, 3000).IsKnown);
         }
 
         // catches: a child that burned into a parking orbit after its release kept in the

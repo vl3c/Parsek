@@ -52,7 +52,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = true;
         }
 
-        private static void Reset()
+        internal static void Reset()
         {
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;

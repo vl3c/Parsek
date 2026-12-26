@@ -32,7 +32,8 @@ namespace Parsek.Tests.LoopRules
         internal const int MostShips = 20;
 
         /// <param name="everyLaunch">The launches of the whole flight, when the audit holds one ship of several.</param>
-        internal static SortedDictionary<OwnerAnswer, double> Judge(LoopFlight f, AuditResult audit, List<AuditLaunch> everyLaunch = null)
+        /// <param name="takingTurns">How many ships the whole flight has.</param>
+        internal static SortedDictionary<OwnerAnswer, double> Judge(LoopFlight f, AuditResult audit, List<AuditLaunch> everyLaunch = null, int takingTurns = 1)
         {
             bool counted = everyLaunch != null;
             everyLaunch = everyLaunch ?? audit.Launches;
@@ -72,6 +73,9 @@ namespace Parsek.Tests.LoopRules
             // Of one trip alone the windows are its two planets'; two trips, or a pass on the way, have clocks of their own.
             double window = trips.Count == 1
                 ? TransferWindowMath.SynodicPeriodSeconds(world.Bodies.OrbitPeriod(trips[0].From), world.Bodies.OrbitPeriod(trips[0].To)) : double.NaN;
+            // Ships that wait near home, docked where a station of the moon and one of the planet are in place together, may leave the
+            // first one together: their windows are those they go on at, one each in turn.
+            double apart = f.Unit.MoonLaunch?.Climb?.Moon != null ? f.Unit.CadenceSeconds / takingTurns : double.NaN;
             for (int i = 1; i < everyLaunch.Count; i++)
             {
                 AuditLaunch a = everyLaunch[i - 1];
@@ -83,7 +87,7 @@ namespace Parsek.Tests.LoopRules
                 if (ships > MostShips)
                     Break(OwnerAnswer.TwentyShips, ships);
                 // A launch may stand up to a few days from its window, so the count is the nearest whole one. Beyond 20 ships fewer windows are flown.
-                double windows = Math.Round(spacing / window);
+                double windows = Math.Round((double.IsNaN(apart) ? spacing : apart) / window);
                 if (windows > 1.0 && Math.Ceiling(takes / window) <= MostShips)
                     Break(OwnerAnswer.EveryWindow, windows);
             }

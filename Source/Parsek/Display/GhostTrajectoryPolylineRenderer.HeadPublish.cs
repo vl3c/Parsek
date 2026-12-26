@@ -42,6 +42,13 @@ namespace Parsek.Display
         internal static bool IsPublishedHeadDraw(bool forward, bool headClipped) => !forward && headClipped;
 
         /// <summary>
+        /// Is the ship still on the leg drawn for it? In the gap after a burn the leg just flown stays drawn
+        /// (<see cref="FindGapLeg"/>) while the ship flies on, for hours before some orbits: its end is no place for the
+        /// icon, which then stands where the recording has the ship. Pure.
+        /// </summary>
+        internal static bool IsHeadOnLeg(double headUT, double legEndUT) => headUT <= legEndUT;
+
+        /// <summary>
         /// The head the decide pass published for <paramref name="recordingId"/> on
         /// <paramref name="frame"/>. Only an entry from that same frame is handed out
         /// (<see cref="PolylineHeadMath.ReadPublishedHead"/>): the body's spin, the world axes and
@@ -248,7 +255,8 @@ namespace Parsek.Display
                         || publishedHeads.ContainsKey(p.recordingId))
                         continue;
                     if (!polylineCache.TryGetValue(p.recordingId, out LegPolylineSet set) || set.legs == null
-                        || p.legIndex < 0 || p.legIndex >= set.legs.Length)
+                        || p.legIndex < 0 || p.legIndex >= set.legs.Length
+                        || !IsHeadOnLeg(p.clipHeadUT, set.legs[p.legIndex].endUT))
                         continue;
                     PolylineHeadPoint head = ComputeLegHead(
                         p.rec, set.legs[p.legIndex], p.legIndex, p.body, p.clipHeadUT,

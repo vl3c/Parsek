@@ -11,6 +11,10 @@ namespace Parsek
         /// <summary>The rows its vessel goes on in: the next piece of its chain, or every ship that leaves its dock,
         /// undock, EVA or boarding. Null for a chain pause too long to carry the ghost over (it stands).</summary>
         public int[] Successors;
+        /// <summary>The last sample of the ending recording (<see cref="SeamCarry.HeldUT"/>).</summary>
+        public double FromUT;
+        /// <summary>When the first of them has its first sample: seen from afar the ship is held until then.</summary>
+        public double FirstUT;
         /// <summary>When the last of them has its first sample.</summary>
         public double UntilUT;
         /// <summary>The successors take some frames to build. False for a chain piece, which is built in the frame
@@ -47,7 +51,15 @@ namespace Parsek
         /// orbit segment. A recording's end may lie a moment after it. The end itself when nothing authored lies
         /// within <see cref="MaxGapSeconds"/> before it.
         /// </summary>
-        internal static double BaseUT(IPlaybackTrajectory traj)
+        internal static double BaseUT(IPlaybackTrajectory traj) => LastSampleUT(traj, MaxGapSeconds);
+
+        /// <summary>
+        /// The UT of the last authored sample, at which a scene that sees the ship from afar holds it. A recording kept from
+        /// the background can end a few seconds after it.
+        /// </summary>
+        internal static double HeldUT(IPlaybackTrajectory traj) => LastSampleUT(traj, MaxStandingPauseSeconds);
+
+        private static double LastSampleUT(IPlaybackTrajectory traj, double withinSeconds)
         {
             double authored = double.NaN;
             if (traj.Points != null && traj.Points.Count > 0)
@@ -58,7 +70,7 @@ namespace Parsek
                 if (double.IsNaN(authored) || end > authored)
                     authored = end;
             }
-            return !double.IsNaN(authored) && authored < traj.EndUT && traj.EndUT - authored <= MaxGapSeconds
+            return !double.IsNaN(authored) && authored < traj.EndUT && traj.EndUT - authored <= withinSeconds
                 ? authored : traj.EndUT;
         }
 
@@ -130,14 +142,15 @@ namespace Parsek
                     if (pause > Epsilon && pause <= MaxStandingPauseSeconds)
                         links.Add(new SeamCarryLink
                         {
-                            From = i, Successors = pause <= MaxGapSeconds ? new[] { next } : null, UntilUT = startUT,
+                            From = i, Successors = pause <= MaxGapSeconds ? new[] { next } : null,
+                            FromUT = HeldUT(rec), FirstUT = PlacedUT(recordings[next], startUT), UntilUT = startUT,
                         });
                     continue;
                 }
                 if (string.IsNullOrEmpty(rec.ChildBranchPointId)
                     || !openedBy.TryGetValue(BranchKey(rec, rec.ChildBranchPointId), out List<int> children))
                     continue;
-                double untilUT = double.NaN;
+                double untilUT = double.NaN, firstUT = double.PositiveInfinity;
                 List<int> near = null;
                 foreach (int child in children)
                 {
@@ -145,15 +158,32 @@ namespace Parsek
                     if (child == i || !(Math.Abs(startUT - rec.EndUT) <= MaxGapSeconds))
                         continue;
                     (near ?? (near = new List<int>())).Add(child);
+                    firstUT = Math.Min(firstUT, PlacedUT(recordings[child], startUT));
                     untilUT = double.IsNaN(untilUT) ? startUT : Math.Max(untilUT, startUT);
                 }
                 if (near != null)
                     links.Add(new SeamCarryLink
                     {
-                        From = i, Successors = near.ToArray(), UntilUT = untilUT, WaitsForBuild = true,
+                        From = i, Successors = near.ToArray(), FromUT = HeldUT(rec), FirstUT = firstUT, UntilUT = untilUT,
+                        WaitsForBuild = true,
                     });
             }
             return links;
+        }
+
+        // A recording's first section can stand empty for some frames: the map has no place for the ship before the first sample.
+        private static double PlacedUT(Recording rec, double startUT)
+        {
+            if (rec.Points == null || rec.Points.Count == 0)
+                return startUT;
+            double firstUT = rec.Points[0].ut;
+            if (!(firstUT > startUT && firstUT - startUT <= MaxGapSeconds))
+                return startUT;
+            if (rec.OrbitSegments != null)
+                foreach (OrbitSegment segment in rec.OrbitSegments)
+                    if (segment.startUT < firstUT && segment.endUT > startUT)
+                        return startUT;
+            return firstUT;
         }
 
         // RecordingChainQueries.NextChainIndexAfter over the recording's own chain alone.
@@ -181,31 +211,85 @@ namespace Parsek
             (rec.TreeId ?? "") + "|" + rec.ChainId + "|"
             + rec.ChainBranch.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        // The rows of a further ship keep the branch points of the recordings (Recording.CreateShipRow): each ship apart.
         private static string BranchKey(Recording rec, string branchPointId) =>
-            (rec.TreeId ?? "") + "|" + branchPointId;
+            (rec.TreeId ?? "") + "|" + branchPointId + "|"
+            + ShipRowId.ShipOf(rec.RecordingId).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The seams of the committed list, found again when it changes.</summary>
+    /// <summary>The seams of the rows ghosts are drawn by (<see cref="PlaybackRows.WithoutTails"/>), found again when
+    /// they change.</summary>
     internal sealed class SeamCarryTable
     {
         private IReadOnlyList<Recording> source;
         private int version = int.MinValue;
         private int count = -1;
+        private object ships;
         private List<SeamCarryLink> links = new List<SeamCarryLink>();
 
-        /// <summary>Writes each seam into the flags of the recording that ends at it.</summary>
+        private static readonly SeamCarryTable OfRows = new SeamCarryTable();
+
+        /// <summary>
+        /// Is the ghost of <paramref name="row"/>, whose recording ends at <paramref name="endUT"/>, between its last sample
+        /// (<paramref name="heldUT"/>) and the next recording of its ship? For a ghost on the clock of the game in the scenes
+        /// seen from afar, which stands there; a member of a loop has its unit's own answer
+        /// (<see cref="GhostPlaybackLogic.HoldAtSeam"/>).
+        /// </summary>
+        internal static bool TryHold(int row, double endUT, double ut, out double heldUT)
+        {
+            heldUT = double.NaN;
+            if (!(Math.Abs(ut - endUT) <= SeamCarry.MaxStandingPauseSeconds))
+                return false;
+            OfRows.FindRows();
+            for (int k = 0; k < OfRows.links.Count; k++)
+            {
+                SeamCarryLink link = OfRows.links[k];
+                if (link.From != row)
+                    continue;
+                if (link.Successors == null || !(ut > link.FromUT) || !(ut < link.FirstUT))
+                    return false;
+                // The map takes a ghost off the clock of the game for a loop's, which it draws beside its real ship.
+                if (GhostMapPresence.IsMaterializedForMapPresence(OfRows.source[row]))
+                    return false;
+                heldUT = link.FromUT;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary><see cref="Stamp"/> for the flags of every row of the scene.</summary>
+        internal static void StampRows(TrajectoryPlaybackFlags[] rowFlags)
+        {
+            OfRows.FindRows();
+            OfRows.Stamp(rowFlags);
+        }
+
+        private void FindRows() => Find(PlaybackRows.WithoutTails, RecordingStore.StateVersion, PlaybackRows.ShipRowsKey);
+
+        private void Find(IReadOnlyList<Recording> recordings, int stateVersion, object shipRows)
+        {
+            if (ReferenceEquals(source, recordings) && version == stateVersion && count == recordings.Count
+                && ReferenceEquals(ships, shipRows))
+                return;
+            source = recordings;
+            version = stateVersion;
+            count = recordings.Count;
+            ships = shipRows;
+            links = SeamCarry.BuildLinks(recordings);
+            ParsekLog.Verbose("SeamCarry", "Seams between recordings: links="
+                + links.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recordings="
+                + count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>Writes each seam into the flags of the row that ends at it.</summary>
         internal void Stamp(TrajectoryPlaybackFlags[] flags, IReadOnlyList<Recording> recordings, int stateVersion)
         {
-            if (!ReferenceEquals(source, recordings) || version != stateVersion || count != recordings.Count)
-            {
-                source = recordings;
-                version = stateVersion;
-                count = recordings.Count;
-                links = SeamCarry.BuildLinks(recordings);
-                ParsekLog.Verbose("SeamCarry", "Seams between recordings: links="
-                    + links.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recordings="
-                    + count.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
+            Find(recordings, stateVersion, null);
+            Stamp(flags);
+        }
+
+        private void Stamp(TrajectoryPlaybackFlags[] flags)
+        {
             for (int k = 0; k < links.Count; k++)
             {
                 SeamCarryLink link = links[k];
