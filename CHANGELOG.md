@@ -441,6 +441,8 @@ Not released yet.
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
   looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
+- **Scrolling the Missions window is smooth with many missions:** it draws only the rows in view.
+  (MISSIONS-WINDOW-SCROLL-SLOW)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a

@@ -108,87 +108,12 @@ namespace Parsek
                 ForeignDockLink link = links[li];
                 bool included = mission.IncludedForeignDockLinkIds.Contains(link.LinkId);
 
-                GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
-                if (!loopAuthoring)
+                if (BeginRow(RowKindDockPartner, mission, link.LinkId))
                 {
-                    // Same single blank cell the roster-atom rows draw, so the column stays aligned.
-                    GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+                    included = DrawForeignDockLinkRow(mission, tree, link, digest, included,
+                        li == total - 1);
+                    EndRow();
                 }
-                else
-                {
-                    // T1.5: the checkbox both pulls in foreign rows AND can clear a loop on the
-                    // linked mission (the spanned tree set widens), so it needs to say what it does.
-                    bool toggled = RewatchEditLock.Toggle("mission-partner-include", included,
-                        PartnerJourneyCheckboxContent,
-                        GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
-                    if (toggled != included)
-                    {
-                        if (toggled) mission.IncludedForeignDockLinkIds.Add(link.LinkId);
-                        else mission.IncludedForeignDockLinkIds.Remove(link.LinkId);
-                        ParsekLog.Info("Mission",
-                            $"Mission '{mission.Name}' partner journey link={link.LinkId} " +
-                            $"(foreign tree={link.ForeignTreeId}, vessel='{link.ForeignVesselName}') " +
-                            $"included={toggled}");
-                        // Including a link on an ALREADY-LOOPING mission widens its spanned tree
-                        // set, which can newly conflict with a loop on the foreign tree; clear the
-                        // conflict now (SetLoopEnabled only runs this on loop-enable). This is the
-                        // SECOND path that can take another mission's loop, so it gets the same
-                        // T1.6 snapshot + on-screen announcement as the Loop toggle - a loop
-                        // moving silently here is the exact symptom T1.6 removed.
-                        if (toggled && mission.LoopPlayback && !YieldLoopToPartnerRoute(mission, link))
-                        {
-                            List<Mission> wereLooping = SnapshotOtherLoopingMissions(mission);
-                            MissionStore.ClearLoopsConflictingWith(mission,
-                                RecordingStore.CommittedTrees, out int _, out int _,
-                                "PartnerJourneyInclude");
-                            AnnounceClearedLoops(mission, wereLooping);
-                        }
-                        included = toggled;
-                    }
-                }
-
-                Color prevColor = GUI.color;
-                if (loopAuthoring && !included)
-                    GUI.color = DimColor;
-                string eventWord = link.ClaimType == BranchPointType.Board ? "Boarded" : "Docked";
-                float indent = RecordingsTableUI.SelfConnectorIndent(1);
-                if (indent > 0f)
-                    GUILayout.Space(indent);
-                // The partner's mission: the digest row for this link names it (and holds the
-                // Go to target); the link's own merged-stack recording and the tree's original
-                // mission stand in when the digest has no row for it.
-                MissionPresentation.FindDigestRowForBranchPoint(
-                    digest, link.LinkId, out MissionEventRow linkRow);
-                string partnerMission = ResolvePartnerMissionName(link.ForeignTreeId, null);
-                string goToRecordingId = !string.IsNullOrEmpty(linkRow.GoToRecordingId)
-                    ? linkRow.GoToRecordingId
-                    : link.MergedChildRecordingId;
-                // "Docked partner: <vessel> (mission '<name>')" (T1.7) - the old "Partner journey
-                // - X" was designer vocabulary; the row is the vessel that docked with this
-                // mission's ship. Drawn through the wrapped-height-correct wide cell (a long
-                // partner name wraps).
-                DrawWideRowCell(
-                    new GUIContent(
-                        RecordingsTableUI.TreeConnector(li == total - 1)
-                        + TreeCaret.InlineEmptySlot
-                        + MissionPresentation.EscapeRichText(
-                            MissionPresentation.BuildDockedPartnerLabel(
-                                link.ForeignVesselName, partnerMission)
-                            // R5 (design-dock-event-graph.md 7.4): the loiter between the
-                            // partner's recorded end and the dock is stated, never implied.
-                            + FormatLinkLoiterGap(tree, link)),
-                        MissionPresentation.PartnerJourneyTooltip),
-                    1, false);
-                GUILayout.Label(KSPUtil.PrintDateCompact(link.DockUT, true),
-                    compositionCellLabel, GUILayout.Width(ColW_StartTime));
-                DrawEventCell(eventWord, null, compositionCellLabel, ColW_StartEvent);
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
-                GUI.color = prevColor;
-                DrawInteractGoTo(mission, goToRecordingId, partnerMission,
-                    link.ForeignVesselName, link.LinkId);
-                GUILayout.EndHorizontal();
                 rows++;
 
                 if (!included || !loopAuthoring)
@@ -224,12 +149,105 @@ namespace Parsek
             return rows;
         }
 
+        // One Docked partner row for a dock another mission recorded onto this mission's vessel.
+        // Returns whether its journey is included, after a click on the row's toggle.
+        private bool DrawForeignDockLinkRow(Mission mission, RecordingTree tree, ForeignDockLink link,
+            List<MissionEventRow> digest, bool included, bool isLast)
+        {
+            bool loopAuthoring = ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode);
+            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
+            if (!loopAuthoring)
+            {
+                // Same single blank cell the roster-atom rows draw, so the column stays aligned.
+                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+            }
+            else
+            {
+                // T1.5: the checkbox both pulls in foreign rows AND can clear a loop on the
+                // linked mission (the spanned tree set widens), so it needs to say what it does.
+                bool toggled = RewatchEditLock.Toggle("mission-partner-include", included,
+                    PartnerJourneyCheckboxContent,
+                    GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
+                if (toggled != included)
+                {
+                    if (toggled) mission.IncludedForeignDockLinkIds.Add(link.LinkId);
+                    else mission.IncludedForeignDockLinkIds.Remove(link.LinkId);
+                    ParsekLog.Info("Mission",
+                        $"Mission '{mission.Name}' partner journey link={link.LinkId} " +
+                        $"(foreign tree={link.ForeignTreeId}, vessel='{link.ForeignVesselName}') " +
+                        $"included={toggled}");
+                    // Including a link on an ALREADY-LOOPING mission widens its spanned tree
+                    // set, which can newly conflict with a loop on the foreign tree; clear the
+                    // conflict now (SetLoopEnabled only runs this on loop-enable). This is the
+                    // SECOND path that can take another mission's loop, so it gets the same
+                    // T1.6 snapshot + on-screen announcement as the Loop toggle - a loop
+                    // moving silently here is the exact symptom T1.6 removed.
+                    if (toggled && mission.LoopPlayback && !YieldLoopToPartnerRoute(mission, link))
+                    {
+                        List<Mission> wereLooping = SnapshotOtherLoopingMissions(mission);
+                        MissionStore.ClearLoopsConflictingWith(mission,
+                            RecordingStore.CommittedTrees, out int _, out int _,
+                            "PartnerJourneyInclude");
+                        AnnounceClearedLoops(mission, wereLooping);
+                    }
+                    included = toggled;
+                }
+            }
+
+            Color prevColor = GUI.color;
+            if (loopAuthoring && !included)
+                GUI.color = DimColor;
+            string eventWord = link.ClaimType == BranchPointType.Board ? "Boarded" : "Docked";
+            float indent = RecordingsTableUI.SelfConnectorIndent(1);
+            if (indent > 0f)
+                GUILayout.Space(indent);
+            // The partner's mission: the digest row for this link names it (and holds the
+            // Go to target); the link's own merged-stack recording and the tree's original
+            // mission stand in when the digest has no row for it.
+            MissionPresentation.FindDigestRowForBranchPoint(
+                digest, link.LinkId, out MissionEventRow linkRow);
+            string partnerMission = ResolvePartnerMissionName(link.ForeignTreeId, null);
+            string goToRecordingId = !string.IsNullOrEmpty(linkRow.GoToRecordingId)
+                ? linkRow.GoToRecordingId
+                : link.MergedChildRecordingId;
+            // "Docked partner: <vessel> (mission '<name>')" (T1.7) - the old "Partner journey
+            // - X" was designer vocabulary; the row is the vessel that docked with this
+            // mission's ship. Drawn through the wrapped-height-correct wide cell (a long
+            // partner name wraps).
+            DrawWideRowCell(
+                new GUIContent(
+                    RecordingsTableUI.TreeConnector(isLast)
+                    + TreeCaret.InlineEmptySlot
+                    + MissionPresentation.EscapeRichText(
+                        MissionPresentation.BuildDockedPartnerLabel(
+                            link.ForeignVesselName, partnerMission)
+                        // R5 (design-dock-event-graph.md 7.4): the loiter between the
+                        // partner's recorded end and the dock is stated, never implied.
+                        + FormatLinkLoiterGap(tree, link)),
+                    MissionPresentation.PartnerJourneyTooltip),
+                1, false);
+            GUILayout.Label(KSPUtil.PrintDateCompact(link.DockUT, true),
+                compositionCellLabel, GUILayout.Width(ColW_StartTime));
+            DrawEventCell(eventWord, null, compositionCellLabel, ColW_StartEvent);
+            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
+            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
+            GUI.color = prevColor;
+            DrawInteractGoTo(mission, goToRecordingId, partnerMission,
+                link.ForeignVesselName, link.LinkId);
+            GUILayout.EndHorizontal();
+            return included;
+        }
+
         // One Docked partner row for a dock THIS mission recorded with another mission's vessel
         // (a digest merge row whose partner lives in another tree): the partner and its mission
         // named in the name column, the dock date and verb in their columns, and the Go to.
         // Returns 1.
         private int DrawRecordedDockPartnerRow(Mission mission, MissionEventRow row, bool isLast)
         {
+            if (!BeginRow(RowKindDockPartner, mission, row.SourceBranchPointId))
+                return 1;
+
             GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
             GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
             // No include toggle: the dock is this tree's own, so there is no foreign journey
@@ -254,6 +272,7 @@ namespace Parsek
             DrawInteractGoTo(mission, row.GoToRecordingId, null, row.PartnerText,
                 row.SourceBranchPointId);
             GUILayout.EndHorizontal();
+            EndRow();
             return 1;
         }
 
