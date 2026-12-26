@@ -3,7 +3,7 @@ id = "LSD-25-looped-ship-beside-station-on-map"
 tier = "operator"
 # =====================================================================================
 # 2026-12-25 RE-TIMED: its station's orbit is not level, and more launches meet it now (rules file section 6, todo
-# TILTED-MOON-STATION-FEW-LAUNCHES): its launch waits 1,139 s less. RE-FLIGHT OWED; what is said of flights below was on the times before.
+# TILTED-MOON-STATION-FEW-LAUNCHES): its launch waits 1,139 s less. RE-FLOWN GREEN `2026-12-25_1720`; what is said of flights below was on the times before.
 # LSD-25: THE TRACKING STATION SHOWS A LOOPED SHIP AT THE LIVE STATION IT DOCKS WITH AND LEAVES, WHERE THE
 # FLIGHT SCENE DRAWS IT (todo MARKER-BESIDE-A-STATION-THAT-MOVED). AUTHORED 2026-12-24. FLOWN GREEN
 # 2026-12-25_0143 (270 s). The first flight, 2026-12-25_0117, was red by its own drive: see THE DRIVE.
@@ -33,7 +33,7 @@ tier = "operator"
 #     of what is looked at. 4 no burn. 5 one jump, 279,401 game s at up to 100000x. 6 a seam
 #     lane; retry once. 7 exact recording count. 8 tier operator (wall 270 s). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLIGHT OWED. LSD-25 a looped ship at its live station in the Tracking Station (todo MARKER-BESIDE-A-STATION-THAT-MOVED): on minmus-station-recorded the last approach and the undock are watched from the Tracking Station, whose line, icon and marker must stand at the live station."
+description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLOWN GREEN `2026-12-25_1720`. LSD-25 a looped ship at its live station in the Tracking Station (todo MARKER-BESIDE-A-STATION-THAT-MOVED): on minmus-station-recorded the last approach and the undock are watched from the Tracking Station, whose line, icon and marker must stand at the live station."
 instanceProfile = "stock-minimal"
 tags = ["LSD25", "missions", "loop", "docking", "station", "minmus", "map-render", "tracking-station", "flown"]
 
