@@ -58,6 +58,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ROUTE-FROM-A-BASE-LEAVES-UNTURNED: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the paths of the simulator's 946 trips; supply routes and mission loops, high; OPEN]
+
+- What the player sees: at the edge of the space of the planet it leaves the ship jumps by one radius of that space and turns by up to 179 degrees, another angle at every window. The rules allow no jump there and at most 90 degrees.
+- Where: every trip to another planet from Duna, Eve, Dres, Moho and Eeloo base, from the Mun base and from the bases on Jool's moons (293 of 946 as routes, the same as loops). The same step shows on the 94 trips from the stations of Ike, Gilly, Bop and Pol, while those of the Mun, Vall, Laythe and Tylo leave cleanly: perhaps a second cause.
+- Found by trying: the same flight from the ground of Duna, Dres or the Mun with no dock at its start is clean on every launch, with or without a low orbit first. A supply route always starts docked, so every route from a base has it.
+- Tests: `SimulatorTripFaultsTests` with its list `TripFaultsToday.txt`, rows `moho-base-kerbin-station` of `ForgedMatrixTests`.
+
+## LOOP-MOON-GROUND-NEEDS-A-LAP: a flight from the ground of Gilly or Minmus to another planet is not timed when it circled there for less than one lap [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station"; supply routes and mission loops, medium; OPEN]
+
+- What the player sees: the flight is played back to back as recorded. It jumps at the edge of every body on the way and stops 107 km from the station at Pol. All 52 such trips, 15 of them with a missed dock.
+- Cause: a moon that turns under its base has to wait for its ground, and the wait is laps in the low orbit that was flown (`MoonLaunchTiming.DeclineNoParkingOrbit`, `MissionLoopUnitBuilder.MoonLaunch.cs`). Without one whole lap the plan is `method=none`. The same flight with 1.05 laps is timed and docks.
+
+## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
+
+- KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and it jumps 170 to 700 km when it starts down at home. As a supply route, and as a loop that only lands at home, it is clean.
+- KSC to a Kerbin station and back is exact, but leaves about every 4 days, once the station is back at its recorded place over the depot. As a loop that only lands at home it left every 2 hours 41 minutes.
+- Shown in the simulator's examples since every flight that ends on Kerbin docks at a depot there (owner, 2026-12-25 21:13).
+
+## ROUTE-LAYTHE-BASE-JOOL-STATION-ONCE: a flight from Laythe base to a Jool station flies only once [FILED 2026-12-25; supply routes and mission loops, low; OPEN]
+
+- The one trip of the simulator's 946 with no second launch. The Ideal flies it every 5 hours 28 minutes.
+
 ## ~~REWATCH-ENDS-IN-SECTION-TAIL-HOLE~~: a Mission Rewatch ended by itself just after the first probe came off its ship [FILED from the owner's rewatch of 2026-12-25 and FIXED 2026-12-26 (1.0.6); rewatch and ghosts, high]
 
 - What the player saw: the camera followed the probe that had just separated, and the rewatch ended with the ship and the other probes still flying. Log on his PC: `logs/2026-12-25_2328_jool-moons-rewatch-green-ghosts`.
