@@ -96,7 +96,7 @@ Parsek is now in public beta: features may still change, and any change that aff
 
 ## What's Next
 
-In development for version 1.1.0: an asynchronous multiplayer space race mode, with rivals' flights replaying in your game. See the [roadmap](docs/roadmap.md).
+In development for version 1.1.0: an asynchronous multiplayer space race mode, with rivals' flights replaying in your game. Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing: [how it works](docs/user-guide.md#play-with-friends). See the [roadmap](docs/roadmap.md).
 
 ## Building from Source
 

@@ -339,13 +339,14 @@ These are binding. Quotes are the owner's words.
   offered and not taken. This replaces "a player may quickload to before a shared flight" of the first
   design (1.2, 7.5); what 7.5 says about older saves stays, for a save that comes back in another way.
 
-**2026-12-26**, after six reviews of the whole mode from the players' side. None of these is built yet; where a
+**2026-12-26**, after six reviews of the whole mode from the players' side. Those that are built say so; where a
 section below still describes today's build, it names the ruling. The tasks are in
 `plans/multiplayer/r7-owner-review.md`.
 
-- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01).
+- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01;
+  built).
 - How to connect is said first: "we need to explain it clearly in the first lines of the feature description etc."
-  (7.2, R7-02).
+  (7.2, R7-02; built).
 - The debug cheats are blocked in a multiplayer game: "we need to block these in multiplayer games, they're game
   breaking", on Infinite Propellant and No Crash Damage. This replaces "marked, worth nothing" of 2026-11-14 for
   every tool Parsek can refuse; the marks stay for what it cannot (7.12, R7-03).
@@ -1382,6 +1383,13 @@ window, like the window that opens it: multiplayer screens look like stock KSP
 that a page still fits the screen at the largest UI scale. A stock popup shows no Parsek hover text, so whatever a player
 must know stands on the page.
 
+The first page of Create and that of Join begin with how to connect (owner, 2026-12-26: "we need to explain it clearly in
+the first lines of the feature description etc."; built): every player needs the same folder, kept in step by a program
+such as Dropbox, OneDrive or Syncthing; the creator shares it in that program, and each player types where it is on their
+own PC. One line below says how a first is won, with the Mun as the example: the landing with the earliest game date is the first. The user guide's chapter "Play
+with Friends", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
+shared, so it says this and refuses nothing.
+
 **Create a race.** The creator sets (owner, 2026-11-15):
 
 - the race's name, which shows in the Join dialog, in the Space Race window and in each
@@ -1396,7 +1404,12 @@ must know stands on the page.
 - the shared folder's location, in the same dialog as the name and the look: a path field
   (typed or pasted; there is no folder picker) and a Validate button (exists, writable,
   empty of any race, short enough for the longest paths in the folder and in the local
-  copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). Under the field, here
+  copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). A pasted path corrects itself (owner,
+  2026-12-26; built): blanks and line breaks around it, one pair of straight or curly quotes, as Windows' "Copy as
+  path" adds them, the `file:///` and `%20` of a link and a separator at the end go when a button is pressed; a link to a folder of the
+  network, such as `file://nas/race`, becomes `\\nas\race`. The
+  field then shows the path that is checked and kept. Create, Join and Settings do the same; Continue opens
+  the path one of them kept. No name is corrected. Under the field, here
   and in Join, always stands the sentence "Set this folder to always stay on this PC.", because
   a file a sync program keeps online only has to be downloaded when the game opens it (15.9);
 - whether the shared launch sites are in use (7.3): off unless the creator turns it on. Stock's
