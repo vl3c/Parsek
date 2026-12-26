@@ -13836,9 +13836,12 @@ namespace Parsek.Tests
         // single-recording trees on eva2-lko-crewed whose ships burn AFTER their last stored
         // orbit and end ten seconds of coast later, so only their last recorded frames say which
         // orbit they are on (todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN). Each spawns some time after
-        // its end: the Late Burn Probe because it ends inside a warp, the Held Low Probe because
-        // its 71 x 90 km orbit is under the safe altitude until about UT 1002.6 (SS-1's orbit),
-        // the Short Wait Probe a few seconds before a warp comes down. The stored orbit and the
+        // its end. The lane passes all three ends at the Space Center, which leaves an orbiting
+        // ship's spawn to the flight scene, and enters flight at about UT 900: the Late Burn Probe
+        // is then some 360 s late and the Short Wait Probe 15 to 30 s. The Held Low Probe waits
+        // longer still, because its 71 x 90 km orbit is under the safe altitude until about
+        // UT 1002.6 (SS-1's orbit). A warp in flight makes no such wait: the held ghost's first
+        // spawn attempt comes in the frame after the end, warp or not. The stored orbit and the
         // terminal orbit are both the one from before the burn, as is the snapshot's: a spawn that
         // takes any of them is off the flown orbit.
         // ---------------------------------------------------------------------------------
@@ -13855,8 +13858,8 @@ namespace Parsek.Tests
         internal const double LateTailCoastSeconds = 10.0;
         /// <summary>Seconds from the save UT to each recording's end.</summary>
         internal const double LateTailEndOffsetSeconds = 120.0;
-        internal const double LateTailShortEndOffsetSeconds = 664.0;
-        /// <summary>The two <c>WarpToUT</c> targets SPW-12 pins.</summary>
+        internal const double LateTailShortEndOffsetSeconds = 464.0;
+        /// <summary>SPW-12's two <c>WarpToUT</c> targets: at the Space Center, then in flight.</summary>
         internal const double LateTailFirstWarpUT = 900.0;
         internal const double LateTailSecondWarpUT = 1100.0;
 
@@ -13989,9 +13992,9 @@ namespace Parsek.Tests
         // stored orbit is the flown one (the lane would prove nothing), or one the spawn would not
         // take the recorded frames for.
         [Theory]
-        [InlineData(0, 460.0)]
+        [InlineData(0, 360.0)]
         [InlineData(1, 460.0)]
-        [InlineData(2, 12.0)]
+        [InlineData(2, 15.0)]
         public void LateTail_OnlyTheLastFramesKnowTheFlownOrbit(int index, double wait)
         {
             LateTailSubject subject = LateTailSubjects(SinglePointHoldSaveUT)[index];
@@ -14037,14 +14040,18 @@ namespace Parsek.Tests
         [Fact]
         public void LateTail_TheWarpsCrossTheEndsAndTheHold()
         {
+            // The Space Center's clock is past all three ends when it saves.
             Assert.InRange(SinglePointHoldSaveUT + LateTailEndOffsetSeconds, 500.0, LateTailFirstWarpUT - 300.0);
-            // Held through the whole first warp and its dwell, safe before the second one ends.
-            for (double ut = SinglePointHoldSaveUT + LateTailEndOffsetSeconds; ut <= LateTailFirstWarpUT + 20.0; ut += 5.0)
+            // Under the safe altitude from its end until well after flight is entered (60 s for the
+            // load and the dwell), safe before the second warp ends.
+            for (double ut = SinglePointHoldSaveUT + LateTailEndOffsetSeconds; ut <= LateTailFirstWarpUT + 60.0; ut += 5.0)
                 Assert.True(TerminalOrbitAltitudeAt(ut) < 75000.0, "safe already at " + ut);
             Assert.True(TerminalOrbitAltitudeAt(1010.0) > 75000.0);
-            // The short one ends after the hold is over and before the ramp-down is done.
+            Assert.True(LateTailSecondWarpUT > 1010.0);
+            // The short one is late enough for the turn over the wait to show (10 s is 2 km), and
+            // short enough to be under the old code's 30 s limit when flight is entered.
             double shortEnd = SinglePointHoldSaveUT + LateTailShortEndOffsetSeconds;
-            Assert.InRange(LateTailSecondWarpUT - shortEnd, 10.0, 25.0);
+            Assert.InRange(LateTailFirstWarpUT - shortEnd, 12.0, 18.0);
         }
 
         /// <summary>

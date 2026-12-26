@@ -14,14 +14,19 @@ id = "SPW-12-late-spawns-on-the-flown-orbit"
 # `spawn-late-tail`: three committed single-recording trees, each on rails, a 20 m/s burn, then
 # ten seconds of coast frames that only the frames describe (the stored orbit, the terminal orbit
 # and the snapshot all hold the orbit from before the burn):
-# - `Late Burn Probe` (850 km orbit radius, inclined 12 deg) ends at UT 541.19, inside WARP 1, so
-#   its spawn is warp-deferred. Whether the held-ghost retry (one real second) makes it during the
-#   warp or the flush after it, tens to hundreds of game seconds have passed.
-# - `Held Low Probe` (SS-1's 71 x 90 km orbit) ends at UT 541.19 too, and is HELD by the
-#   terminal-orbit safety gate until its next safe UT, about 1002.6: about 460 s late. Its frames
-#   are below 100 km, where the recorded velocity is relative to the turning ground.
-# - `Short Wait Probe` (800 km) ends at UT 1085.19, about 15 s before WARP 2 comes down: a wait
-#   under the old 30 s limit, which put it a kilometre or more off.
+# - `Late Burn Probe` (850 km orbit radius, inclined 12 deg) ends at UT 541.19: spawns on entering
+#   flight, about 360 s late.
+# - `Short Wait Probe` (800 km) ends at UT 885.19: spawns on entering flight too, 15 to 30 s late,
+#   a wait under the old 30 s limit, which put it 3 km or more off.
+# - `Held Low Probe` (SS-1's 71 x 90 km orbit) ends at UT 541.19 and is HELD by the terminal-orbit
+#   safety gate until its next safe UT, about 1002.6: about 460 s late. Its frames are below
+#   100 km, where the recorded velocity is relative to the turning ground.
+#
+# THE ROAD is SPW-9's: flight at the save's clock (each start is seen there, so the replay is owed),
+# the Space Center, a warp there past the three ends (it leaves an Orbiting end to the flight
+# scene), a save there and the player's load of it into FLIGHT. A warp in flight would make no such
+# wait: the held ghost's first spawn attempt comes in the frame after the end, warp or not, so the
+# spawn is about one warp frame late. The hold over a load is SPW-8's.
 #
 # THE JUDGE. The in-game category SpawnTailPlacement runs each spawned vessel's live orbit back to
 # every recorded coast frame and compares the place (500 m). It reads neither the stored orbit nor
@@ -32,22 +37,27 @@ id = "SPW-12-late-spawns-on-the-flown-orbit"
 # skipped: ... reason=rotation-drift-out-of-bounds` for the first two and `verdict=off-flown-orbit`
 # for all three.
 #
-# FAST-LANE CHECKLIST: (1) SS-1's host and warp road; its own flight, because the three subjects
-# would change SS-1's counts and its LeafVesselPlacement verdict. (2) explicit-UT waits. (3) two
-# 1x dwells of 10 s and 6 s. (4)/(5) none. (6) retry once (a warp can be refused when the window
-# loses focus, SS-1). (7) count exact 3. (8) operator until measured. (9) flight_efficiency.py
-# after the first green flight.
+# FAST-LANE CHECKLIST: (1) SPW-9's host and road without its recorded half; its own flight, because
+# the three subjects would change SPW-9's counts and its LeafVesselPlacement verdict. (2) explicit-UT
+# waits. (3) two 1x dwells of 15 s and 6 s. (4)/(5) none. (6) retry once (a warp can be refused when
+# the window loses focus, SS-1). (7) count exact 3. (8) operator until measured. (9)
+# flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-26, NOT YET FLOWN. Three injected recordings on eva2-lko-crewed whose last burn came after their last stored orbit spawn some time after their end: one that ends inside a rails warp, one held about 460 s by the terminal-orbit safety gate, one about 15 s before a warp comes down. Each real ship must be on the orbit its last recorded frames flew (within 500 m, the SpawnTailPlacement in-game category), not on that orbit turned by the planet's rotation over the wait and not on the orbit from before the burn. Todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN."
+description = "AUTHORED 2026-12-26, NOT YET FLOWN. Three injected recordings on eva2-lko-crewed whose last burn came after their last stored orbit spawn some time after their end: the ends are passed at the Space Center, which leaves an orbiting ship to the flight scene, and flight is entered by loading a save made there. One is about 360 s late, one 15 to 30 s, and one about 460 s because the terminal-orbit safety gate holds it. Each real ship must be on the orbit its last recorded frames flew (within 500 m, the SpawnTailPlacement in-game category), not on that orbit turned by the planet's rotation over the wait and not on the orbit from before the burn. Todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN."
 instanceProfile = "stock-minimal"
 tags = ["SPW-12", "spawn", "end-spawn", "deferred-spawn", "terminal-orbit-safety",
-        "injected-recordings", "warp", "ingame-batch", "kerbin", "sandbox"]
+        "cold-load", "space-center", "injected-recordings", "warp", "ingame-batch", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
 injectedRecordings = "spawn-late-tail"
 craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (SPW-9's recipe): the load of a Space Center save focuses index 0.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
 
 [driver]
 kind = "seam"
@@ -57,12 +67,22 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw12-loaded-count-${c0.count}" }, expect = "OK" },
-  # WARP 1 crosses both ends at UT 541.19 and stays short of the held one's safe UT (~1002.6).
-  # Both targets must match SyntheticRecordingTests.LateTailFirstWarpUT / LateTailSecondWarpUT.
-  { cmd = "WarpToUT",   args = { ut = "900", maxRate = "50" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",   args = { ut = "910", maxRate = "1" },  expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "spw12-first-warp-done" }, expect = "OK" },
-  # WARP 2 crosses the safe UT and the short one's end at UT 1085.19.
+  # WARP 1, at the Space Center, passes the three ends (541.19, 541.19, 885.19) and stays short of
+  # the held one's safe UT (~1002.6). Both warp targets must match
+  # SyntheticRecordingTests.LateTailFirstWarpUT / LateTailSecondWarpUT.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "900" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "spw12-past-ends" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "spw12-ksc-past-ends" }, expect = "OK" },
+  # Into FLIGHT: two spawn now, the low one is held.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "spw12-past-ends", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "915", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "spw12-first-two-placed" }, expect = "OK" },
+  # WARP 2 crosses the safe UT.
   { cmd = "WarpToUT",   args = { ut = "1100", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT",   args = { ut = "1106", maxRate = "1" },  expect = "OK", budget = 120 },
   # Save before the batch: RunTests restores persistent.sfs from its start backup (SS-1).
@@ -85,17 +105,19 @@ count = { min = 3, max = 3 }
 [expectations.logContracts]
 required = [
   "MISSIONMARK label=spw12-loaded-count-3 ",
-  # The three waits: a completion inside the warp, a hold, a completion inside the second warp.
-  "Deferred spawn during warp: #[0-9]+ \"Late Burn Probe\"",
-  "Terminal orbit spawn deferred: rec=spw12-held-low [\\s\\S]*?MISSIONMARK label=spw12-first-warp-done ",
-  "Deferred spawn during warp: #[0-9]+ \"Short Wait Probe\"",
+  # The Space Center leaves all three ends to the flight scene, and its save is past them.
+  "Spawn not needed for #[0-9]+ \"Late Burn Probe\": orbital vessel deferred to flight scene \\(terminal=Orbiting\\)[\\s\\S]*?MISSIONMARK label=spw12-ksc-past-ends ",
+  "Spawn not needed for #[0-9]+ \"Held Low Probe\": orbital vessel deferred to flight scene \\(terminal=Orbiting\\)[\\s\\S]*?MISSIONMARK label=spw12-ksc-past-ends ",
+  "Spawn not needed for #[0-9]+ \"Short Wait Probe\": orbital vessel deferred to flight scene \\(terminal=Orbiting\\)[\\s\\S]*?MISSIONMARK label=spw12-ksc-past-ends ",
+  "MISSIONMARK label=spw12-ksc-past-ends [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "MISSIONMARK label=spw12-ksc-past-ends [\\s\\S]*?Terminal orbit spawn deferred: rec=spw12-held-low [\\s\\S]*?MISSIONMARK label=spw12-first-two-placed ",
   # Each spawn takes the orbit of its last frames over the stored one, and says how late it is.
   "Spawn orbit seed choice: rec=spw12-late-burn use=trajectory-tail ",
   "Spawn orbit seed choice: rec=spw12-held-low use=trajectory-tail ",
   "Spawn orbit seed choice: rec=spw12-short-wait use=trajectory-tail ",
-  "Tail-derived terminal orbit: rec=spw12-late-burn [^\\r\\n]*tailVelFrame=inertial [^\\r\\n]* waited=[1-9][0-9]+\\.[0-9]+s[\\s\\S]*?Orbital vessel spawn for #[0-9]+ \\(Late Burn Probe\\)",
-  "Tail-derived terminal orbit: rec=spw12-held-low [^\\r\\n]*tailVelFrame=rotating [^\\r\\n]* waited=[45][0-9][0-9]\\.[0-9]+s[\\s\\S]*?Orbital vessel spawn for #[0-9]+ \\(Held Low Probe\\)",
-  "Orbital vessel spawn for #[0-9]+ \\(Short Wait Probe\\)",
+  "Tail-derived terminal orbit: rec=spw12-late-burn [^\\r\\n]*tailVelFrame=inertial [^\\r\\n]* waited=[34][0-9][0-9]\\.[0-9]+s[\\s\\S]*?Orbital vessel spawn for #[0-9]+ \\(Late Burn Probe\\)[\\s\\S]*?MISSIONMARK label=spw12-first-two-placed ",
+  "Tail-derived terminal orbit: rec=spw12-short-wait [^\\r\\n]*tailVelFrame=inertial [^\\r\\n]* waited=[1-4][0-9]\\.[0-9]+s[\\s\\S]*?Orbital vessel spawn for #[0-9]+ \\(Short Wait Probe\\)[\\s\\S]*?MISSIONMARK label=spw12-first-two-placed ",
+  "MISSIONMARK label=spw12-first-two-placed [\\s\\S]*?Tail-derived terminal orbit: rec=spw12-held-low [^\\r\\n]*tailVelFrame=rotating [^\\r\\n]* waited=[45][0-9][0-9]\\.[0-9]+s[\\s\\S]*?Orbital vessel spawn for #[0-9]+ \\(Held Low Probe\\)",
   "Terminal spawn succeeded after defer: rec=spw12-held-low",
   # The judge: all three on the orbit they flew.
   "MISSIONMARK label=spw12-placement [\\s\\S]*?SpawnTailPlacement: rec=spw12-late-burn [^\\r\\n]* frames=11 [^\\r\\n]* verdict=ok",
@@ -112,6 +134,8 @@ forbidden = [
   "Tail-derived terminal orbit (?:skipped|rejected): rec=spw12-",
   "verdict=off-flown-orbit",
   "Cannot spawn terminal orbit safely: rec=spw12-",
+  # The load must keep the three owed spawns (COLD-LOAD-DROPS-OWED-SPAWN).
+  "Auto-unreserved crew for recording #[0-9]+ \\((?:Late Burn|Held Low|Short Wait) Probe\\)",
   "Spawn (?:RETIRED|ABANDONED) for #[0-9]+ \\((?:Late Burn|Held Low|Short Wait) Probe\\)",
   "Held ghost timed out: #[0-9]+ \"(?:Late Burn|Held Low|Short Wait) Probe\"",
   # Never the snapshot-respawn fallback, never twice.

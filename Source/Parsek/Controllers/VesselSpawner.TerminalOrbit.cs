@@ -985,7 +985,9 @@ namespace Parsek
         /// segment: the trajectory tail when it post-dates every stored orbit, else the
         /// endpoint-aligned stored segment / terminal orbit. A stored orbit the tail still flies
         /// (<see cref="PreferStoredOrbitOverTail"/>) wins over the tail. False when neither is
-        /// available. Neither seed depends on <paramref name="ut"/>.
+        /// available. Neither seed depends on <paramref name="ut"/> or on <paramref name="body"/>,
+        /// which can be a moon the carried orbit has reached by then: a spawn resolves the seed twice,
+        /// first for the body it belongs to and then, with that body, for the orbit.
         /// </summary>
         internal static bool TryResolveTerminalOrbitSeed(
             Recording rec,
@@ -1002,9 +1004,10 @@ namespace Parsek
             // OrbitSegment for the same body: the stored segment's elements have been
             // superseded by physics frames (typically a circ burn followed by a coast)
             // that the recorder did not promote to a fresh OrbitSegment.
+            CelestialBody tailBody = ResolveTailSeedBody(rec, body);
             bool hasTail = TryDeriveTerminalOrbitSeedFromTrajectoryTail(
                 rec,
-                body,
+                tailBody,
                 ut,
                 out double tailInclination,
                 out double tailEccentricity,
@@ -1041,7 +1044,7 @@ namespace Parsek
             bool useStored = !hasTail;
             if (hasTail && hasStored)
             {
-                useStored = PreferStoredOrbitOverTail(stored, tail, body.gravParameter);
+                useStored = PreferStoredOrbitOverTail(stored, tail, tailBody.gravParameter);
                 ParsekLog.VerboseRateLimited("Spawner",
                     "spawn-seed-choice-" + (rec.RecordingId ?? "(null)") + (useStored ? "-stored" : "-tail"),
                     string.Format(CultureInfo.InvariantCulture,
@@ -1055,6 +1058,32 @@ namespace Parsek
             seed = useStored ? stored : tail;
             seedSource = useStored ? TerminalOrbitSeedStoredSegment : TerminalOrbitSeedTrajectoryTail;
             return true;
+        }
+
+        /// <summary>
+        /// The body whose last coast frames can seed <paramref name="rec"/>'s spawn: the one the
+        /// recording ends at (the body every orbit spawn starts from,
+        /// <see cref="ResolveSpawnBodyName"/>), whatever body the ship is in when it spawns. An
+        /// orbit carried into a moon's sphere is still the one flown round the planet, and coast
+        /// frames of an earlier pass of that moon never seed it. <paramref name="spawnBody"/> when
+        /// the recording names no end body; null when that body is not in the game.
+        /// </summary>
+        private static CelestialBody ResolveTailSeedBody(Recording rec, CelestialBody spawnBody)
+        {
+            if (!RecordingEndpointResolver.TryGetPreferredEndpointBodyName(rec, out string endBodyName)
+                || string.IsNullOrEmpty(endBodyName)
+                || string.Equals(endBodyName, OrbitSeedResolver.ResolveBodyName(spawnBody), StringComparison.Ordinal))
+                return spawnBody;
+
+            bool found = LiveVesselSnapshot.TryResolveBodyByName(endBodyName, out CelestialBody endBody);
+            ParsekLog.VerboseRateLimited("Spawner", "spawn-tail-body-" + (rec.RecordingId ?? "(null)"),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Spawn tail body: rec={0} endBody={1} spawnBody={2} found={3}",
+                    rec.RecordingId ?? "(null)",
+                    endBodyName,
+                    OrbitSeedResolver.ResolveBodyName(spawnBody) ?? "(null)",
+                    found));
+            return found ? endBody : null;
         }
 
         /// <summary>

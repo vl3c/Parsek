@@ -32,6 +32,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LiveVesselSnapshot.BodyResolverForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -150,7 +151,80 @@ namespace Parsek.Tests
             Assert.False(VesselSpawner.PreferStoredOrbitOverTail(other, orbit, KerbinMu));
         }
 
+        // ---------- a wait long enough to reach a moon ----------
+
+        /// <summary>
+        /// The spawn asks for the seed twice: with the planet, to find the sphere the ship is in by
+        /// now, then with that sphere's body (ClosedTerminalOrbitCarryTests' debris conic, in Mun's
+        /// sphere 32,500 s after its end). With the older stored orbit in the second answer the two
+        /// disagree and the ship is marked as one that cannot spawn.
+        /// </summary>
+        [Fact]
+        public void SpawnSeed_AskedForWithTheMoonTheShipHasReached_IsStillTheFlownOrbitRoundThePlanet()
+        {
+            CelestialBody kerbin = Kerbin();
+            CelestialBody mun = Mun();
+            OrbitSegment flown = Orbit("Kerbin", 6407480.3, 0.8908, 3.0, 80.0, 40.0, 0.018319);
+            Recording rec = Recorded(flown, kerbin, gap: 1.0, yawDeg: 57.0);
+            StoreTerminalOrbit(rec, Orbit("Kerbin", 700000.0, 0.01, 3.0, 80.0, 40.0, 1.1), epoch: TailUT - 300.0);
+
+            OrbitSegment[] seeds = SeedsFor(rec, kerbin, mun, wait: 32500.0, out string[] sources);
+
+            Assert.Equal(VesselSpawner.TerminalOrbitSeedTrajectoryTail, sources[0]);
+            Assert.Equal(VesselSpawner.TerminalOrbitSeedTrajectoryTail, sources[1]);
+            Assert.Equal("Kerbin", seeds[1].bodyName);
+            Assert.Equal(seeds[0], seeds[1]);
+            Assert.InRange(MissMeters(flown, seeds[1], KerbinMu, TailUT), 0.0, 1e-3);
+            Assert.Contains(logLines, l => l.Contains("Spawn tail body: rec=late endBody=Kerbin spawnBody=Mun found=True"));
+        }
+
+        [Fact]
+        public void SpawnSeed_AskedForWithTheMoon_NeverComesFromAnEarlierPassOfThatMoon()
+        {
+            CelestialBody kerbin = Kerbin();
+            CelestialBody mun = Mun();
+            OrbitSegment flown = Orbit("Kerbin", 6407480.3, 0.8908, 3.0, 80.0, 40.0, 0.018319);
+            Recording rec = Recorded(flown, kerbin, gap: 1.0, yawDeg: 57.0);
+            StoreTerminalOrbit(rec, Orbit("Kerbin", 700000.0, 0.01, 3.0, 80.0, 40.0, 1.1), epoch: TailUT - 300.0);
+            OrbitSegment pass = Orbit("Mun", 300000.0, 0.1, 5.0, 10.0, 20.0, 0.5);
+            rec.TrackSections.Insert(0, new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute,
+                startUT = TailUT - 9001.0, endUT = TailUT - 9000.0,
+                frames = new List<TrajectoryPoint>
+                {
+                    Frame(pass, mun, TailUT - 9001.0, 57.0, surfaceRelative: false),
+                    Frame(pass, mun, TailUT - 9000.0, 57.0, surfaceRelative: false),
+                },
+            });
+
+            OrbitSegment[] seeds = SeedsFor(rec, kerbin, mun, wait: 32500.0, out _);
+
+            Assert.Equal("Kerbin", seeds[1].bodyName);
+            Assert.Equal(seeds[0], seeds[1]);
+        }
+
         // ---------- helpers ----------
+
+        private static OrbitSegment[] SeedsFor(Recording rec, CelestialBody planet, CelestialBody moon, double wait,
+            out string[] sources)
+        {
+            LiveVesselSnapshot.BodyResolverForTesting = (string name, out CelestialBody found) =>
+            {
+                found = name == "Kerbin" ? planet : name == "Mun" ? moon : null;
+                return !object.ReferenceEquals(found, null);
+            };
+            var seeds = new OrbitSegment[2];
+            sources = new string[2];
+            var asked = new[] { planet, moon };
+            for (int i = 0; i < 2; i++)
+                Assert.True(VesselSpawner.TryResolveTerminalOrbitSeed(
+                    rec, asked[i], TailUT + wait, out seeds[i], out sources[i], out string decline), decline);
+            return seeds;
+        }
+
+        private static CelestialBody Mun()
+            => Body("Mun", 200000.0, 6.5138398e10, 138984.38, 230.0, 0f);
 
         private static CelestialBody Kerbin()
             => Body("Kerbin", 600000.0, KerbinMu, KerbinPeriod, 90.0, 100000f);

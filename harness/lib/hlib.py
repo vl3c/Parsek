@@ -598,7 +598,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # eva2-lko-crewed, "Late Burn Probe",
                                         # "Held Low Probe" (both end 120 s after
                                         # the save's clock) and "Short Wait
-                                        # Probe" (664 s after it), each with a
+                                        # Probe" (464 s after it), each with a
                                         # 20 m/s burn after its last stored
                                         # orbit and ten seconds of coast frames
                                         # behind it. `--filter
