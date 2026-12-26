@@ -407,7 +407,9 @@ namespace Parsek
         /// Past the last sample with no neighbour, or one without samples (an orbit-only one), the
         /// section carries on along its own last stretch to its end (<see cref="CarryOn"/>), within
         /// the same bound or, on a coast sampled further apart, one of its own sample intervals
-        /// (<see cref="CarryOnMaxSeconds"/> at most). Pure.
+        /// (<see cref="CarryOnMaxSeconds"/> at most). One sample draws nothing by itself, except the
+        /// place kept from a split at the recording's own start (<see cref="IsLoneSplitSample"/>): it
+        /// is drawn towards the next section's first sample, from its own instant on. Pure.
         /// </summary>
         internal static bool TryGetRelativeSectionEdgeSeam(
             IList<TrackSection> sections, int sectionIndex, double playbackUT,
@@ -426,8 +428,9 @@ namespace Parsek
 
             TrackSection section = sections[sectionIndex];
             List<TrajectoryPoint> own = section.bodyFixedFrames;
+            bool loneSplitSample = IsLoneSplitSample(section, sectionIndex);
             if (section.referenceFrame != ReferenceFrame.Relative
-                || own == null || own.Count < 2
+                || own == null || (own.Count < 2 && !loneSplitSample)
                 || playbackUT < section.startUT - DebrisRelativeCoveragePrimitives.UtEpsilon
                 || playbackUT > section.endUT + DebrisRelativeCoveragePrimitives.UtEpsilon)
             {
@@ -435,8 +438,8 @@ namespace Parsek
             }
 
             bool found = false;
-            double maxGapSeconds = SectionSeamMaxGapSeconds;
-            if (playbackUT > own[own.Count - 1].ut)
+            double maxGapSeconds = loneSplitSample ? SplitSampleMaxGapSeconds : SectionSeamMaxGapSeconds;
+            if (playbackUT > own[own.Count - 1].ut || (loneSplitSample && playbackUT == own[0].ut))
             {
                 before = own[own.Count - 1];
                 neighbourIndex = sectionIndex + 1;
@@ -454,7 +457,7 @@ namespace Parsek
                         before = next[i];
                     }
                 }
-                if (next == null || next.Count == 0)
+                if ((next == null || next.Count == 0) && !loneSplitSample)
                     found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after, out maxGapSeconds);
             }
             else if (playbackUT < own[0].ut)
@@ -482,6 +485,22 @@ namespace Parsek
                 && (neighbourCovers
                     || after.ut - before.ut
                         <= maxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
+        }
+
+        /// <summary>The longest gap after a lone split sample, and how long the recorder carries a
+        /// split's place on (ParsekFlight.MaxBreakupSeedPropagationDeltaSeconds reads it). The recorder
+        /// waits <see cref="CrashCoalescer.DefaultCoalesceWindow"/> after a split for more parts to come
+        /// off before it records any of them, so the first ordinary sample is always a few frames
+        /// further away than <see cref="SectionSeamMaxGapSeconds"/>.</summary>
+        internal const double SplitSampleMaxGapSeconds = 1.0;
+
+        // The recording's first section holds the place kept from the split and nothing else: the part
+        // was out of the range that is recorded beside its ship by its first ordinary sample.
+        private static bool IsLoneSplitSample(TrackSection section, int sectionIndex)
+        {
+            return sectionIndex == 0
+                && section.bodyFixedFrames != null && section.bodyFixedFrames.Count == 1
+                && Math.Abs(section.bodyFixedFrames[0].ut - section.startUT) <= DebrisRelativeCoveragePrimitives.UtEpsilon;
         }
 
         /// <summary>The longest stretch <see cref="CarryOn"/> draws: the recorder's sample interval on

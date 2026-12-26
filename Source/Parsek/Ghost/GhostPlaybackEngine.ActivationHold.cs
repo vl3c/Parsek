@@ -30,7 +30,7 @@ namespace Parsek
             // position is sub-metre off the seed) and subsequent frames
             // advance smoothly with no jump. Body-fixed primary playback is
             // deterministic at any UT inside the section so this is safe.
-            if (IsV13ParentAnchoredDebrisWithBodyFixedPrimaryAtActivationUT(traj))
+            if (StartsOnParentAnchoredBodyFixedSurface(traj))
                 return playbackUT;
 
             double activationStartUT = ResolveGhostActivationStartUT(traj);
@@ -84,7 +84,7 @@ namespace Parsek
                 return false;
             }
 
-            // Body-fixed-primary carve-out: parent-anchored debris that has a body-fixed primary
+            // Body-fixed-primary carve-out: a parent-anchored part that has a body-fixed primary
             // surface covering the activation UT does not need the generic
             // relative-start hide. The body-fixed primary path resolves the
             // recorded world pose directly from the section's bodyFixedFrames
@@ -95,33 +95,36 @@ namespace Parsek
             // atmosphere), that is ~19 m of velocity-integrated downrange
             // motion past the recorded seed pose, producing the user-visible
             // "ghost spawns too far forward" symptom.
-            if (IsV13ParentAnchoredDebrisWithBodyFixedPrimaryAtActivationUT(traj))
+            if (StartsOnParentAnchoredBodyFixedSurface(traj))
                 return false;
 
             return true;
         }
 
-        private static bool IsParentAnchoredDebrisTrajectory(IPlaybackTrajectory traj)
+        // Debris, or a controlled part that came off its ship (a probe); one that loops beside a live
+        // vessel still waits for that vessel's place.
+        private static bool IsParentAnchoredTrajectory(IPlaybackTrajectory traj)
         {
             return traj != null
-                && traj.IsDebris
+                && (traj.IsDebris || traj.LoopAnchorVesselId == 0u)
                 && !string.IsNullOrWhiteSpace(traj.ParentAnchorRecordingId);
         }
 
         /// <summary>
-        /// Shared predicate for the parent-anchored debris activation-hide
+        /// Shared predicate for the parent-anchored activation-hide
         /// carve-outs: returns true when the trajectory is parent-anchored
-        /// debris AND the section covering the activation UT is Relative AND
-        /// body-fixed primary coverage exists at the activation UT. Both the
+        /// AND the section covering the activation UT is Relative AND
+        /// body-fixed samples draw the activation UT (its own, or the seam
+        /// from a lone split sample to the next section). Both the
         /// relative-start UT-window gate and the activation-settle time-warp
         /// fallback consult this so they stay symmetric; flipping one without
         /// the other reintroduces the velocity-integrated forward slide that
         /// the carve-out is designed to eliminate.
         /// </summary>
-        internal static bool IsV13ParentAnchoredDebrisWithBodyFixedPrimaryAtActivationUT(
+        internal static bool StartsOnParentAnchoredBodyFixedSurface(
             IPlaybackTrajectory traj)
         {
-            if (!IsParentAnchoredDebrisTrajectory(traj))
+            if (!IsParentAnchoredTrajectory(traj))
                 return false;
             if (traj.TrackSections == null || traj.TrackSections.Count == 0)
                 return false;
@@ -139,10 +142,12 @@ namespace Parsek
             }
 
             return ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
-                traj.TrackSections[sectionIndex],
-                activationStartUT,
-                out _,
-                out _);
+                    traj.TrackSections[sectionIndex],
+                    activationStartUT,
+                    out _,
+                    out _)
+                || DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                    traj.TrackSections, sectionIndex, activationStartUT, out _, out _, out _, out _);
         }
 
         private static bool CanEvaluateInitialActivationHidden(
@@ -357,8 +362,8 @@ namespace Parsek
             // primary coverage condition that gates the relative-start skip
             // in ShouldHoldInitialRelativeActivationHidden also gates this
             // activation-settle skip, so the two carve-outs stay in lockstep.
-            bool v13ParentAnchoredDebrisExempt =
-                IsV13ParentAnchoredDebrisWithBodyFixedPrimaryAtActivationUT(traj);
+            bool parentAnchoredSurfaceExempt =
+                StartsOnParentAnchoredBodyFixedSurface(traj);
             // Chain-seam carve-out: a StandardEnter spawn that replaces a same-chain predecessor
             // whose ghost just delivered its terminal pose this same frame does not need the
             // activation-settle hold. The settle window exists to mask the fresh first-appearance
@@ -377,7 +382,7 @@ namespace Parsek
             // settle would blank him between the seat and his EVA ghost.
             bool chainSeamSpawnExempt = state.SpawnedAtContinuousSeam;
             bool withinActivationSettle = !withinUtWindow
-                && !v13ParentAnchoredDebrisExempt
+                && !parentAnchoredSurfaceExempt
                 && !chainSeamSpawnExempt
                 && CanEvaluateInitialActivationHidden(traj, state)
                 && !IsInitialDebrisSeedBridgeEndFrame(traj, state, playbackUT)
