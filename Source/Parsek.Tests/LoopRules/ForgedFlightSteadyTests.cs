@@ -38,7 +38,7 @@ namespace Parsek.Tests.LoopRules
         [MemberData(nameof(Flown))]
         public void ARoundingErrorChangesNoFlight(string name)
         {
-            LoopWorld world = LoopWorld.Stock();
+            using LoopWorld world = LoopWorld.Stock();
             double End(double shake)
             {
                 ForgeTransfer.ShakeForTesting = shake;

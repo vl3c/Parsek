@@ -21,8 +21,8 @@ namespace Parsek.Reaim
         /// <summary>The mission starts at a moon, or passes one of the launch planet's moons: the
         /// moon is where the calendar puts it, not where a turned orbit would meet it.</summary>
         internal const string ReasonLaunchMoon = "launch-moon";
-        /// <summary>A dock, undock or station at the launch planet: the live station does not
-        /// turn.</summary>
+        /// <summary>A dock, undock or station in space at the launch planet: the live station does not
+        /// turn. A base on the ground does, with the planet.</summary>
         internal const string ReasonLaunchStation = "launch-station";
         /// <summary>The launch planet does not turn, or its day is longer than
         /// <see cref="LongestLaunchDay"/>: the ghost would stand at the SOI edge for days.</summary>
@@ -159,6 +159,12 @@ namespace Parsek.Reaim
             public IReadOnlyCollection<int> MemberIndices;
             /// <summary>The mission tree's branch points (docks and undocks are read from here).</summary>
             public IReadOnlyList<BranchPoint> BranchPoints;
+            /// <summary>Whether a dock or undock happened on the ground
+            /// (<see cref="MissionPeriodicity.HappensOnTheGround"/>); null for none.</summary>
+            public Func<BranchPoint, bool> HappensOnTheGround;
+            /// <summary>Whether a Relative section of a member is a meeting with a base on the ground
+            /// (<see cref="ConstraintExtraction.BaseMeetings"/>); null for none.</summary>
+            public Func<Recording, TrackSection, bool> MeetsABase;
             public Func<string, string> ReferenceBodyOf;
         }
 
@@ -292,7 +298,8 @@ namespace Parsek.Reaim
         }
 
         // A station at the launch planet, from the constraint extraction, a dock / undock / foreign
-        // transfer of a member there, or a member recorded against a vessel outside the unit.
+        // transfer of a member there, or a member recorded against a vessel outside the unit. A base on the
+        // ground is none: it turns with its planet, as the climb from it does.
         private static bool MeetsLaunchStation(in EligibilityInputs i, out string detail)
         {
             detail = null;
@@ -304,7 +311,7 @@ namespace Parsek.Reaim
                 {
                     BranchPoint bp = i.BranchPoints[b];
                     if (bp == null || !JoinsAnotherVessel(bp) || !(bp.UT >= i.SpanStartUT - ExitSlackSeconds)
-                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i))
+                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i) || i.HappensOnTheGround?.Invoke(bp) == true)
                         continue;
                     detail = bp.Type + "@" + bp.Id;
                     return true;
@@ -324,7 +331,8 @@ namespace Parsek.Reaim
                         || !SectionIsAt(sec, i.LaunchBody, i.ReferenceBodyOf)
                         || (i.StartStation != null && (sec.anchorVesselId == i.StartStation.Pid
                             || (sec.anchorRecordingId != null && i.StartStationRecordings?.Contains(sec.anchorRecordingId) == true)))
-                        || OrbitArrivalTurn.FindRecordingById(sec.anchorRecordingId, i.Members, i.LoopRiders) != null)
+                        || OrbitArrivalTurn.FindRecordingById(sec.anchorRecordingId, i.Members, i.LoopRiders) != null
+                        || i.MeetsABase?.Invoke(r, sec) == true)
                         continue;
                     detail = r.RecordingId;
                     return true;

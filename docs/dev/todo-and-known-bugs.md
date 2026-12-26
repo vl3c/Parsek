@@ -28,10 +28,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause of the wrong place: a flight committed with a predicted ending and flown on later loses the predicted part (`SplitRuleV4.DropPredictedPartAtLink`) but keeps the stored end orbit as commit evidence. That orbit is the prediction's, reached days or weeks after the piece ends and often round another body. The coast, the watch camera, the map icon and the CommNet node of a waiting ship all took it.
 - Cause of the missed hand-over: the coasting ghost and the next one were far apart, so the distance rule kept the next ghost's parts unloaded, and a watch goes over only to a ghost that is drawn. Where one split gave two recordings that begin together, the coast could also wait for the one that holds a single sample.
 - **Fix:** an end orbit dated after the recording's end is not used. The ship takes the orbit it was flown on: the orbit piece it ends in, else the last one or the stored one when the last recorded frames still fly it, else the orbit of those frames (`RecordedEndOrbit`). A coast whose seed comes from the last frames takes the same, because that seed is turned by the body's rotation since. A watched coast loads the next ghost itself after 1 s of waiting (`TryBuildWatchedTakeover`), and of two recordings that begin together the one that flies on takes over.
+- **Second fix, same day:** when the next piece of the chain holds a single moment, which is never drawn, the coast waits for the recording that goes on from it (`ResolvePieceThatFlies`). The flight on the first fix showed an unwatched ghost waiting 30 s for such a piece; a watched one would have lost its watch.
 - After the 30 s nothing changed: a watch holds 3 s, looks for a next recording once more and ends or goes to another ship; an unwatched ghost goes.
 - Nothing is rewritten in a save. The real ship at the end is not touched: such a piece never spawns one while the later flight stands, and its prediction comes back with `PredictedEndingRecovery` when that flight goes.
 - Left: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps to the next piece's place at its start.
-- Tests: `RecordedEndOrbitTests`, a made-up moon flyby with an end orbit round the Sun.
+- Tests: `RecordedEndOrbitTests`, a made-up moon flyby with an end orbit round the Sun; `ChainPauseCoastTests` for the single moment. A private lane flew the first fix (2026-12-26): the probe coasted round its moon and handed the watch over, 0.21 m apart.
 
 ---
 
@@ -79,18 +80,6 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Tests: `SeamCarryTests.HoleInAWatchedPath_*`, `CoverageReturn_*`.
 
 ---
-
-## ROUTE-FROM-A-BASE-LEAVES-UNTURNED: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the paths of the simulator's 946 trips; supply routes and mission loops, high; OPEN]
-
-- What the player sees: at the edge of the space of the planet it leaves the ship jumps by one radius of that space and turns by up to 179 degrees, another angle at every window. The rules allow no jump there and at most 90 degrees.
-- Where: every trip to another planet from Duna, Eve, Dres, Moho and Eeloo base, from the Mun base and from the bases on Jool's moons (293 of 946 as routes, the same as loops). The same step shows on the 94 trips from the stations of Ike, Gilly, Bop and Pol, while those of the Mun, Vall, Laythe and Tylo leave cleanly: perhaps a second cause.
-- Found by trying: the same flight from the ground of Duna, Dres or the Mun with no dock at its start is clean on every launch, with or without a low orbit first. A supply route always starts docked, so every route from a base has it.
-- Tests: `SimulatorTripFaultsTests` with its list `TripFaultsToday.txt`, rows `moho-base-kerbin-station` of `ForgedMatrixTests`.
-
-## LOOP-MOON-GROUND-NEEDS-A-LAP: a flight from the ground of Gilly or Minmus to another planet is not timed when it circled there for less than one lap [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station"; supply routes and mission loops, medium; OPEN]
-
-- What the player sees: the flight is played back to back as recorded. It jumps at the edge of every body on the way and stops 107 km from the station at Pol. All 52 such trips, 15 of them with a missed dock.
-- Cause: a moon that turns under its base has to wait for its ground, and the wait is laps in the low orbit that was flown (`MoonLaunchTiming.DeclineNoParkingOrbit`, `MissionLoopUnitBuilder.MoonLaunch.cs`). Without one whole lap the plan is `method=none`. The same flight with 1.05 laps is timed and docks.
 
 ## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
 
@@ -260,7 +249,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Still at the edge of the other planet, or not timed:
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
-  - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE), and a station on a tilted or stretched orbit round the moon the flight starts at;
+  - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE);
   - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
 - FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is green, `2026-12-25_0400`, after a first flight that was red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). FFL-38 is green on its first flight, `2026-12-25_0511`, and FFL-37 on its second, `2026-12-25_0519`. Owed: a new flight of IR-18.
 
@@ -682,6 +671,55 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
+## ~~LOOP-JUMPS-ON-ARRIVAL~~: some looped launches from a moon jumped as they entered the space of the planet they go to [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights, FIXED 2026-12-26 (1.0.6); loops and supply routes, high]
+
+- What the player saw: a ship flew cleanly out and round the Sun, and then jumped at the edge of the other planet's space: by 20 to 46 radii of that space on some windows to a base or station at Minmus or Gilly (Eeloo station to Minmus, Vall station to a Minmus base, Dres base to a Gilly base), and by one radius on every launch from Eeloo to a Gilly base.
+- Cause of the big ones: a window that had taken a path arriving up to 11 days later, and then needed another way to the moon after all, kept that path where nothing better was found, while its clock waited as for the path of the usual length.
+- **Fix:** the window's own path is put back before the other way is looked for (`ReaimPlaybackResolver.BuildWindowSegments` and `BuildKeptLegWindow`).
+- Cause of Eeloo to Gilly: a launch every seventh window left no spare time to wait up to one lap of Gilly, and the room was only given up to the fourth window.
+- **Fix:** a flight that is longer than four windows by itself may take one window more (`ReaimWindowPlanner.ReserveLandingHoldRoom`). With several ships under way it is one ship more, not fewer launches.
+- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). The list of the simulator's trips shows the few whose corner reads just under 90. Moho is looked at with its landings.
+- Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
+
+## LOOP-ONE-LAUNCH-LEAVES-UNTURNED: on three trips from a moon to a station one launch of the first five leaves in the recorded direction [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, medium; OPEN]
+
+- What the player sees: at the edge of Jool's or Kerbin's space the ship steps by one radius of that space and turns by 54 to 161 degrees, on that one launch.
+- `Bop station > Dres station` and `Bop base > Dres station`, the first launch (the first also comes in 46 radii beside Dres); `Mun base > Laythe station`, the third launch. The same as a loop and as a supply route. The other launches of these trips are clean.
+
+## LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; mission loops and supply routes, medium]
+
+- What the player sees, at the edge of the space of the planet the ship leaves, in radii of the space it is in:
+  - from a station round a moon down to that moon's ground, then to another planet: 1 (Mun, Ike), 418 to 820 (Minmus, Gilly);
+  - from a base on a moon up to a station round it, then to another planet: 10 (Mun) to 855 (Ike), 321 (Gilly);
+  - from a station round a moon to a station round its planet, then to another planet: 10 (Mun, Kerbin, Duna), 1 (Ike, Duna, Kerbin); the other way round, station of Duna, station of Ike, Kerbin: 854.
+- Cause: such a launch has to have two places near home where they were, and only one is timed, or none. The up-to-a-station-first start of a planet (`Reaim/ClimbToStation.cs`) is the pattern for the second one: wait docked there for the window.
+
+---
+
+## ~~LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED~~: a flight from a station round a moon to another planet leaves in the recorded direction [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights; FIXED 2026-12-25 (1.0.6); mission loops and supply routes, high; lane FFL-121 authored]
+
+- What the player saw: a looped ship that undocks from a station round Ike, Gilly, Bop or Pol for another planet jumped across the whole space of its planet at the edge, at nearly every launch, with a corner of up to 178 degrees. From a tilted station (1.2 degrees or more) or a stretched one it did so round every moon, the Mun included.
+- Cause: such a launch was timed to the station only where one turn carries the moon and the station along, so with a moon that goes round evenly and a level, round station. Everything else was left on whole orbits of the moon, wherever the station and the way out then were. The aim on the way out that serves the ground of such moons (`MoonLaunchAim`) refused a start at a station.
+- Fix: that aim takes the station in the ground's place. What was flown round the moon turns with the station (`LaunchStation.DegreesSince`), about the normal of its own orbit when it is tilted, and between the moon's edge and the planet's the ship makes one burn. A station too stretched for a turn (over about 2.5%) is left on whole laps. The first three windows are asked before the station is given up, not the first alone.
+- Measured, 28 made-up stations round seven moons (level, 1.1, 8 and 40 degrees), 60 launches each: 1,680 launches, none jumps at the edge of its moon or planet; two jump on arrival at Kerbin (LOOP-JUMPS-ON-ARRIVAL). Before, nearly all did.
+- What is left: from a station tilted by more than about 30 degrees some launches turn sharply at the edge of the moon's space, by 60 to 110 degrees and up to 167 from a polar one, because the ship can only leave in the station's plane. A corner there was taken over a jump by a whole sphere.
+- Also left: a level station far out round a moon (1,500 km over the Mun) still jumps on some launches, for it is timed by one turn and comes round too seldom. After a push of a tilted station by a few m/s that keeps the launch where it was, a ship already on its way steps once by up to 6 km; the same from a tilted station round a planet.
+- Not built: a flight that also touches that moon's ground, or goes up from it to the station first, before it leaves for the other planet; and a station round a moon of a moon (Outer Planets: Tal). They keep their older timing.
+- Tests: `StationsOfOtherPlanetsTests.FromAMoon.cs` (all nine moons a station can go round; level, tilted, backwards, stretched; later on its orbit, moved, lost; the docked stay left in), rows in `ForgedMatrixTests.Examples.cs`.
+
+---
+
+## ~~ROUTE-FROM-A-BASE-LEAVES-UNTURNED~~: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station" and from the paths of the simulator's 946 trips; FIXED 2026-12-25 (1.0.6); supply routes and mission loops, high; lane FFL-120 green]
+
+- What the player saw: at the edge of the space of the planet it leaves the ship jumped by one radius of that space and turned by up to 179 degrees, another angle at every window. From the bases on Gilly and Minmus the flight was not timed at all when it circled there for less than one lap: it was played back to back as recorded, jumped by 437 of Gilly's spaces and passed Pol station 126 km off (was LOOP-MOON-GROUND-NEEDS-A-LAP).
+- Where: every trip to another planet from a base on the ground of any planet or moon.
+- Cause: the gate of the turned way out (`OrbitDepartureTurn.MeetsLaunchStation`) counted every dock and undock at the launch planet, and every stretch recorded beside another vessel, as a station that stays where it is. A base turns with the ground, as the climb from it does. The start was refused (`launch-station`): from a planet it stayed on whole days, from a moon that turns under its base it had only the laps of a low orbit left to wait in, and without a whole lap no plan at all.
+- Fix: a dock or undock where one of the vessels stood on the ground (`MissionPeriodicity.HappensOnTheGround`), and the second beside the base after the undock (`ConstraintExtraction.BaseMeetings`, the reading that already keeps bases out of the loop's constraints), are no station. A station in orbit still counts, also when the flight met a base too.
+- Measured, the first five launches of 343 trips from every base to every place of another planet: all 343 jumped. Of all 1,892 ways to fly the simulator's trips 918 had a fault before this fix and those for stations, LOOP-JUMPS-ON-ARRIVAL and the landings at Moho; 78 do now: 56 a small step at Minmus' edge (LOOP-STEP-AT-THE-EDGE-OF-MINMUS), most others the sharp turn into the planet that the rules allow.
+- Tests: `BaseToPlanetTests` (all 14 bases, with no lap, a part of one, just over one and three), `BaseLaunchTests`, `OrbitDepartureTurnEligibilityTests.ABaseOnTheGround_...`, the rows from `gilly-base-pol-station` on in `ForgedMatrixTests`. Lane: `FFL-120-gilly-base-pol-station-loop`.
+
+---
+
 ## LOOP-STEP-AT-THE-EDGE-OF-MINMUS: a looped or route ship from a station or base on Minmus to another planet steps up to 146 km as it leaves Minmus' space [FILED 2026-12-25 from the flight `minmus-station-bop-station`]
 
 **Now:** from Minmus' ground or a station round it everything flown at Minmus turns about Minmus' pole, and the path past it about Minmus' own tilted orbit, then swung onto the point where the ship leaves Minmus' space (`LaunchTurnAxis.Turn`). A swing changes the direction from Kerbin, not the distance, so the rest stays: up to 20 km from its ground to Duna, 10 km from its station to Duna, 51 km (0.023 of its space) from its station to Jool, where the ship leaves straight away from Kerbin; 146 km (0.065) seen once, by way of an orbit round Jool. Rows `minmus-station-bop-station`, loop and route.
@@ -1006,7 +1044,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 ## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; mission loops and supply routes, low; OPEN]
 
 - What the player sees: the ship lifts off up to a day early and stands beside its planet, just inside its edge, until the window. The owner wants no such wait (2026-12-24 11:12 and 11:15). A start straight from the ground no longer does it: it lifts off at the hour that points it the right way (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19).
-- Left, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station (`launch-station`) or passes a moon (`launch-moon`) of the launch planet on its way out, one with something recorded there after the ship left (`launch-data-after-exit`), one with a dropped stage that still falls when the mission ends (`fall-past-span`), and one that would skip a window for want of the day of room it needs (`no-room`). A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
+- Left, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station in orbit (`launch-station`; a base on the ground is none since 2026-12-25) or passes a moon (`launch-moon`) of the launch planet on its way out, one with something recorded there after the ship left (`launch-data-after-exit`), one with a dropped stage that still falls when the mission ends (`fall-past-span`), and one that would skip a window for want of the day of room it needs (`no-room`). A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
 - Fix: the first needs the station or the moon in the choice of the hour (as the starts at two moons have it), the last a stage that falls on past the end of the mission.
 - Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy`.
 

@@ -513,6 +513,24 @@ namespace Parsek.Tests
             Assert.False(r.Needed); // base without a launch hold: 1900 fits 2000
         }
 
+        // catches: a flight that takes seven windows by itself (Eeloo to Eve) left without room for its wait because
+        // seven is past the bound, or one that needs more than one window more taking it.
+        [Fact]
+        public void Reserve_FlightLongerThanTheBound_TakesOneWindowMore()
+        {
+            ReaimWindowPlanner.CadenceReserve r = ReaimWindowPlanner.ReserveLandingHoldRoom(
+                7.0 * Syn, Syn, false, 6800.0, 400.0, 0.0, false);
+            Assert.True(r.Applied);
+            Assert.Equal(7, r.BaseMultiple);
+            Assert.Equal(8, r.Multiple);
+            Assert.Equal(8.0 * Syn, r.CadenceSeconds);
+
+            r = ReaimWindowPlanner.ReserveLandingHoldRoom(7.0 * Syn, Syn, false, 6800.0, 1400.0, 0.0, false);
+            Assert.False(r.Applied);
+            Assert.Equal("beyond-bound", r.Reason);
+            Assert.Equal(7.0 * Syn, r.CadenceSeconds);
+        }
+
         // catches: a hold that fits no sane multiple raising the cadence anyway, or the rule
         // failing open on a degenerate input.
         [Fact]

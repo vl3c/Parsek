@@ -14,7 +14,6 @@ namespace Parsek
         internal const string StationLaunchDeclineMoved = "the station is not where the flight left it";
         internal const string StationLaunchDeclineKeptLeg = "the flight is aimed from its burn round the Sun";
         internal const string StationLaunchDeclineOrbit = "the station's orbit cannot be read";
-        internal const string StationLaunchDeclineNotLevel = "its orbit is tilted or stretched, so turning with the moon does not lead to it";
         internal const string StationLaunchDeclineElsewhere = "the station is not in orbit round the planet the flight leaves";
 
         /// <summary>
@@ -94,8 +93,8 @@ namespace Parsek
         /// <summary>
         /// The real station round <paramref name="shape"/>'s launch moon that the flight leaves, or null when it starts at
         /// none, on the ground (<paramref name="fromTheGround"/>) or at a moon of a moon, when the station is not where the
-        /// flight left it, and when its orbit is no round level one: turning with the moon then does not lead to it. The
-        /// ship leaves when both have gone round by the same angle (<see cref="LaunchStation.StepsWithItsMoon"/>).
+        /// flight left it. The ship leaves a round level one when both have gone round by the same angle
+        /// (<see cref="LaunchStation.StepsWithItsMoon"/>); from any other it is aimed on the way (<see cref="MoonLaunchAim"/>).
         /// </summary>
         private static LaunchStation ReadStationAtTheMoon(in LaunchPlanRequest request, in MoonLaunchShape shape, bool fromTheGround)
         {
@@ -107,8 +106,6 @@ namespace Parsek
             LaunchStation station = null;
             if (why == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon)) == null)
                 why = StationLaunchDeclineOrbit;
-            if (why == null && !station.GoesRoundEvenly)
-                why = StationLaunchDeclineNotLevel;
             if (why == null)
                 return station;
             if (!SuppressLogging)

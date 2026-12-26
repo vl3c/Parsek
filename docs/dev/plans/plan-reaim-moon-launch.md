@@ -942,6 +942,21 @@ four find no flight time (`tof-candidate`) and two, from Gilly's ground to Dres,
 recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
 Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
 
+**From a station round the moon (2026-12-25, todo LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED).** The same aim serves every start at a station that no turn
+carries along with its moon: any station round a moon on a stretched orbit, and one on a tilted, stretched or backward
+orbit round any moon. A level, round station round the Mun, Minmus, Laythe, Vall or Tylo keeps the turned launches.
+
+- The station stands in the place of the ground: what was flown round the moon turns by how far the station has gone round
+  since the recorded undock, its lateness counted (`LaunchStation.DegreesSince`). The launch time still is the cheapest
+  within half a lap of the moon; the search looks 16 times per lap of the station.
+- A tilted station goes round about its own normal, not the pole, so the part at the moon takes a rotation and the rest an
+  angle (`AimedMoonExit.AtTheMoon`). Orbits, checkpoints, the last orbit of a dropped stage and recorded samples
+  (`LaunchSideTurn.FromTheStation`) all take it.
+- A station over about 2.5% stretched has no turn at all; the flight leaves it on whole laps, the cheapest of them.
+- The step at the moon's edge has no limit for the last two (`AnyEdgeStep`): the station's plane, or the recorded direction,
+  is the only way out, and a launch without an aim jumps by a whole sphere.
+- `MoonArrivalRefusal` gives the station up only when none of the first three windows can be aimed.
+
 ## 19. From the ground of a planet (2026-12-24, todos LOOP-LAUNCH-FROM-A-SLOW-PLANET and REAIM-SOI-EDGE-DEPARTURE-JUMP)
 
 A start on the ground of Moho has the shape of a start on a moon: its climb is drawn over ground that turns with the
@@ -960,7 +975,7 @@ A flight that leaves whole turns round the Sun out (todo REAIM-SUN-STAY-CUT) get
 left out before the hour is looked for, and the room it needs is counted from what it plays, not from what was recorded.
 
 Starts that keep whole days and the wait are named in the log (`keeps whole days: reason=`): `launch-station` and `launch-moon`
-(a station or a moon of the launch planet on the way out), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
+(a station in orbit or a moon of the launch planet on the way out; a base on the ground is none, 2026-12-25), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
 when the mission ends), and `no-room`: a flight so long that the day of room would make it skip a window. That one is found out
 by working the unit out a second time on whole days, asked only when the day costs a window, and it keeps whole days when those
 give more launches. The day is counted from the planet's edge (the laps cut before it come back as room), with the wait at the

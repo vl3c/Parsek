@@ -254,6 +254,9 @@ namespace Parsek
         /// (<see cref="MissionPeriodicity.LeaveOutBases"/>).</summary>
         public int BasesLeftOut;
 
+        /// <summary>The meetings with those vessels (<see cref="MissionPeriodicity.AnchorKey"/>); null for none.</summary>
+        public List<string> BaseMeetings;
+
         /// <summary>The same constraints for a run launched by the clock of 1.0.5
         /// (<see cref="PhaseConstraint.MoonStationClosesArrival"/>).</summary>
         internal ConstraintExtraction ForAnEarlierRun()
@@ -819,7 +822,8 @@ namespace Parsek
             result.RendezvousFocusApplied = focus.IsSet;
             if (leavesOutBases)
                 result.BasesLeftOut = LeaveOutBases(
-                    vesselAnchors, memberWindows, selfPid, selfGuid, committed, bodyInfo, missionTag);
+                    vesselAnchors, memberWindows, selfPid, selfGuid, committed, bodyInfo, missionTag,
+                    out result.BaseMeetings);
             if (vesselAnchors.Count > 0)
             {
                 VesselOrbitalClassification cls = ClassifyVesselOrbitalConstraint(
@@ -2748,6 +2752,12 @@ namespace Parsek
             public string OwnerRecordingId;
         }
 
+        /// <summary>The entry a Relative section of a member belongs to. Pure.</summary>
+        internal static string AnchorKey(Recording owner, in TrackSection sec)
+            => "o:" + owner.RecordingId + "|" + (sec.anchorVesselId != 0
+                ? "pid:" + sec.anchorVesselId.ToString(CultureInfo.InvariantCulture)
+                : "rec:" + sec.anchorRecordingId);
+
         /// <summary>
         /// Collects the vessel anchors of a member's Relative-frame TrackSections that overlap
         /// the included window (rendezvous / dock). A non-loop Relative section carries an
@@ -2786,9 +2796,7 @@ namespace Parsek
                     continue;
                 // Keyed per (owner member, recorded anchor identity): the classifier reattributes
                 // self-anchored entries to their OWNER, so entries must not merge across owners.
-                string key = "o:" + rec.RecordingId + "|" + (sec.anchorVesselId != 0
-                    ? "pid:" + sec.anchorVesselId.ToString(CultureInfo.InvariantCulture)
-                    : "rec:" + sec.anchorRecordingId);
+                string key = AnchorKey(rec, sec);
                 if (anchors.TryGetValue(key, out VesselAnchorInfo existing))
                 {
                     bool earlier = segStart < existing.EarliestUT;

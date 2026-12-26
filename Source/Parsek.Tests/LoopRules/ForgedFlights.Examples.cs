@@ -110,6 +110,26 @@ namespace Parsek.Tests.LoopRules
             AddWithLander("mun-two-stations-tug", "station-to-station long-wait", 2, 0.5, () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 3), Low("Mun", 150e3, 3.0780901270506),
                 Low("Mun", 60e3, 10), At("B", "Mun", 200e3)));
 
+            // From a base on the ground to a station at another planet, with no low orbit first, a part of a lap, just over one or several.
+            Add("gilly-base-pol-station", "moon-to-planet planet-to-tilted-moon", () => S(Base("Gilly", 0.0, 30.0), At("P", "Pol", 10e3)));
+            Add("gilly-base-part-lap-duna-station", "moon-to-planet", () => S(Base("Gilly", 0.0, 30.0), Low("Gilly", 10e3, 0.4), At("D", "Duna", 60e3)));
+            Add("gilly-base-one-lap-duna-station", "moon-to-planet", () => S(Base("Gilly", 0.0, 30.0), Low("Gilly", 10e3, 1.05), At("D", "Duna", 60e3)));
+            Add("gilly-base-three-laps-kerbin-station", "moon-to-planet", () => S(Base("Gilly", 0.0, 30.0), Low("Gilly", 10e3, 3), At("K", "Kerbin", 150e3)));
+            Add("minmus-base-duna-station", "moon-to-planet", () => S(Base("Minmus", 0.0, 10.0), At("D", "Duna", 60e3)));
+            Add("minmus-base-part-lap-eve-station", "moon-to-planet", () => S(Base("Minmus", 0.0, 10.0), Low("Minmus", 15e3, 0.4), At("E", "Eve", 120e3)));
+            Add("minmus-base-one-lap-bop-station", "moon-to-planet planet-to-tilted-moon", () => S(Base("Minmus", 0.0, 10.0), Low("Minmus", 15e3, 1.05), At("B", "Bop", 30e3)));
+            Add("minmus-base-three-laps-duna-station", "moon-to-planet", () => S(Base("Minmus", 0.0, 10.0), Low("Minmus", 15e3, 3), At("D", "Duna", 60e3)));
+
+            // From a station round a moon to another planet.
+            Add("ike-station-kerbin-station", "moon-to-planet", () => S(At("I", "Ike", 20e3), At("K", "Kerbin", 150e3)));
+            Add("ike-tilted-station-kerbin-station", "moon-to-planet", () => S(Stop.Station("I", "Ike", 20e3, 12.0), At("K", "Kerbin", 150e3)));
+            Add("mun-tilted-station-duna-station", "moon-to-planet", () => S(Stop.Station("M", "Mun", 50e3, 25.0), At("D", "Duna", 60e3)));
+            Add("gilly-station-kerbin-station", "moon-to-planet", () => S(At("G", "Gilly", 10e3), At("K", "Kerbin", 150e3)));
+            Add("bop-station-three-laps-kerbin-station", "moon-to-planet", () => S(At("B", "Bop", 30e3), Low("Bop", 30e3, 3), At("K", "Kerbin", 150e3)));
+            Add("pol-station-duna-station", "moon-to-planet", () => S(At("P", "Pol", 10e3), At("D", "Duna", 60e3)));
+            Add("mun-base-duna-station", "moon-to-planet", () => S(Base("Mun", 10.0, 20.0), At("D", "Duna", 60e3)));
+            Add("duna-base-kerbin-station", "station-to-planet", () => S(Base("Duna", 10.0, 40.0), At("K", "Kerbin", 150e3)));
+
             // Past other bodies.
             Add("kerbin-past-tylo-jool-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), At("J", "Jool", 3000e3)));
             Add("kerbin-past-eve-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), At("D", "Duna", 60e3)));
