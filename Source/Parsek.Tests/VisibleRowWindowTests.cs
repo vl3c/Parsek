@@ -95,8 +95,9 @@ namespace Parsek.Tests
             }
         }
 
-        // Missions as the tab draws them: a bar with no margin, then rows with a margin of 4,
-        // some wrapped to more lines; every fifth mission is folded to its bar.
+        // Missions as the tab draws them: a bar with no margin, then rows that have a margin of 4
+        // when they hold a button and none otherwise, some wrapped to more lines; every fifth
+        // mission is folded to its bar.
         private static FakeList Career(int missions = 56, int rowsEach = 11)
         {
             var list = new FakeList();
@@ -106,7 +107,7 @@ namespace Parsek.Tests
                 list.Rows.Add(new FakeRow { Key = new VisibleRowKey("m" + m, null, 0), Height = 52f + 15f * rng.Next(2), Margin = 0 });
                 if (m % 5 == 4) continue;
                 for (int r = 0; r < rowsEach; r++)
-                    list.Rows.Add(new FakeRow { Key = new VisibleRowKey("m" + m, "v" + r, 1), Height = 22f + 15f * rng.Next(3), Margin = 4 });
+                    list.Rows.Add(new FakeRow { Key = new VisibleRowKey("m" + m, "v" + r, 1), Height = 22f + 15f * rng.Next(3), Margin = 4 * rng.Next(2) });
             }
             return list;
         }
@@ -142,6 +143,11 @@ namespace Parsek.Tests
             {
                 list.Pass.ScrollY = scroll;
                 List<int> drawn = list.Frame();
+                // The first time a row stands right under the space its own margin may still be
+                // taken 4 px too large; the frame after has it exact.
+                foreach (int i in drawn)
+                    Assert.InRange(list.Tops[i] - list.FullTop(i), -4.01f, 0.01f);
+                drawn = list.Frame();
                 Assert.InRange(list.ContentHeight, full - 4f, full + 0.01f);
                 foreach (int i in drawn)
                     Assert.Equal(list.FullTop(i), list.Tops[i], 0.01f);
@@ -152,6 +158,22 @@ namespace Parsek.Tests
                         Assert.Contains(i, drawn);
                 }
                 Assert.True(drawn.Count < 30, "drew " + drawn.Count + " rows at " + scroll);
+            }
+        }
+
+        // A row with a button (margin 4) between rows without one, right under the space.
+        [Fact]
+        public void ALoneRowWithAButton_StandsAtItsPlace_FromTheFirstFrameUnderTheSpace()
+        {
+            var list = new FakeList();
+            for (int i = 0; i < 200; i++)
+                list.Rows.Add(new FakeRow { Key = new VisibleRowKey("m", "r" + i, i % 7 == 3 ? 4 : 1), Height = 22f, Margin = i % 7 == 3 ? 4 : 0 });
+            list.Settle();
+            for (float scroll = 0f; scroll < 3000f; scroll += 11f)
+            {
+                list.Pass.ScrollY = scroll;
+                foreach (int i in list.Frame())
+                    Assert.Equal(list.FullTop(i), list.Tops[i], 0.01f);
             }
         }
 
@@ -207,7 +229,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WhileAFieldIsOpen_NoDrawnRowIsDropped_AndNewOnesAboveItAreReported()
+        public void WhileAFieldIsOpen_NoDrawnRowIsDropped_AndOnlyNewOnesAboveItMoveIt()
         {
             FakeList list = Career();
             list.Settle();
@@ -217,15 +239,36 @@ namespace Parsek.Tests
             list.MustDraw.Add(list.Rows[edited].Key);
             list.Pass.KeepDrawn = true;
 
-            list.Frame();
-            Assert.False(list.Window.GrewThisPass);
+            Assert.False(MovedBefore(list, edited, out bool below));
+            Assert.False(below);
 
-            list.Pass.ScrollY = 2000f;
-            List<int> after = list.Frame();
-            Assert.True(list.Window.GrewThisPass);
-            Assert.Empty(before.Except(after));
-            list.Frame();
-            Assert.False(list.Window.GrewThisPass);
+            list.Pass.ScrollY = 2000f;       // new rows above the field
+            Assert.True(MovedBefore(list, edited, out below));
+            Assert.False(below);
+            Assert.Empty(before.Except(list.Frame()));
+            Assert.False(MovedBefore(list, edited, out _));
+
+            list.Pass.ScrollY = 9000f;       // new rows below it
+            Assert.False(MovedBefore(list, edited, out below));
+            Assert.False(below);
+            Assert.True(list.Window.DrawnRows > before.Count);
+        }
+
+        // One Layout: whether the row that must be drawn was told that it moves before its turn,
+        // and whether any row after it still was.
+        private static bool MovedBefore(FakeList list, int edited, out bool after)
+        {
+            bool before = false;
+            after = false;
+            list.Window.BeginPass(true, list.Pass);
+            for (int i = 0; i < list.Rows.Count; i++)
+            {
+                list.Window.Row(list.Rows[i].Key, i == edited, out _, out _);
+                if (i < edited) before |= list.Window.MustDrawRowMoves;
+                else after |= list.Window.MustDrawRowMoves;
+            }
+            list.Window.EndPass(out _);
+            return before;
         }
 
         [Fact]

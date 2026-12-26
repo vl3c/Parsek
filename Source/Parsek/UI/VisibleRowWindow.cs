@@ -100,6 +100,15 @@ namespace Parsek
             internal bool Steady;
             internal bool Drawn;
             internal int SeenPass = -1;
+            // The margin IMGUI put above and below this row the last time it stood right next
+            // to another one; below 0 while never seen. A row's margin follows what it holds (a
+            // button has one, a row without any has none), so it is the row's own, not its kind's.
+            internal float GapAbove = -1f;
+            internal float GapBelow = -1f;
+            internal Item Above;
+            // The same with an empty space between this row and the drawn one above it.
+            internal Item AcrossFrom;
+            internal float AcrossGap;
         }
 
         private struct Decision
@@ -112,8 +121,6 @@ namespace Parsek
 
         private readonly Dictionary<VisibleRowKey, Item> items = new Dictionary<VisibleRowKey, Item>();
         private readonly List<Decision> decisions = new List<Decision>();
-        // The margin IMGUI puts between two rows standing next to each other, by their kinds.
-        private readonly Dictionary<long, float> gaps = new Dictionary<long, float>();
 
         private VisibleRowPass pass;
         private bool layout;
@@ -134,9 +141,11 @@ namespace Parsek
         private float skipped;
         private bool anySkipped;
         private Decision trailing;
-        // Repaint: the last row measured, while nothing was left out after it.
+        private bool mustDrawPassed;
+        // Repaint: the last row measured, and the space drawn since (below 0: none).
         private Item measuredAbove;
         private float measuredAboveEnd;
+        private float measuredSpace;
         private Item current;
 
         /// <summary>Rows of the last Layout, drawn or not.</summary>
@@ -151,16 +160,19 @@ namespace Parsek
         /// <summary>The list's height as the last Layout summed it.</summary>
         internal float TotalHeight { get; private set; }
 
-        /// <summary>This Layout has drawn a row, so far in its walk, that the one before did
-        /// not: IMGUI's numbers of the controls below it have moved.</summary>
-        internal bool GrewThisPass { get; private set; }
+        /// <summary>From the first row this Layout draws that the one before did not, up to the
+        /// row that must be drawn (it holds an open text field): IMGUI's numbers of that row's
+        /// controls have moved. Rows below it move nothing of it.</summary>
+        internal bool MustDrawRowMoves { get; private set; }
 
         internal void BeginPass(bool isLayout, VisibleRowPass input)
         {
             layout = isLayout;
             cursor = 0;
             measuredAbove = null;
+            measuredSpace = -1f;
             current = null;
+            MustDrawRowMoves = false;
             if (!isLayout)
                 return;
 
@@ -168,7 +180,7 @@ namespace Parsek
             passId++;
             decisions.Clear();
             DrawnRows = 0;
-            GrewThisPass = false;
+            mustDrawPassed = false;
             y = 0f;
             previous = null;
             lastDrawn = null;
@@ -226,7 +238,7 @@ namespace Parsek
 
             Item item = Find(key);
             item.SeenPass = passId;
-            float gap = previous != null ? GapBetween(previous, item) : 0f;
+            float gap = previous != null ? GapBetween(previous, item, false) : 0f;
             float height = item.Height > 0f ? item.Height : UnmeasuredHeight;
             float top = y + gap;
             y = top + height;
@@ -238,10 +250,17 @@ namespace Parsek
                 {
                     // IMGUI puts its own margin between the two rows the space stands between.
                     hasSpace = true;
-                    space = Math.Max(0f, skipped + gap - GapBetween(lastDrawn, item));
+                    space = Math.Max(0f, skipped + gap - GapBetween(lastDrawn, item, true));
                 }
-                if (!item.Drawn)
-                    GrewThisPass = true;
+                if (mustDraw)
+                {
+                    mustDrawPassed = true;
+                    MustDrawRowMoves = false;
+                }
+                else if (!item.Drawn && !mustDrawPassed)
+                {
+                    MustDrawRowMoves = true;
+                }
                 anySkipped = false;
                 skipped = 0f;
                 lastDrawn = item;
@@ -287,8 +306,8 @@ namespace Parsek
             Decision d = decisions[cursor++];
             hasSpace = d.HasSpace;
             space = d.Space;
-            if (!d.Drawn || d.HasSpace)
-                measuredAbove = null;
+            if (d.HasSpace)
+                measuredSpace = d.Space;
             if (d.Drawn)
                 current = d.Item;
             return d.Drawn;
@@ -310,9 +329,10 @@ namespace Parsek
             item.Height = height;
             item.MeasuredGeneration = generation;
             if (measuredAbove != null)
-                gaps[GapKey(measuredAbove, item)] = Math.Max(0f, top - measuredAboveEnd);
+                LearnGap(measuredAbove, item, top - measuredAboveEnd);
             measuredAbove = item;
             measuredAboveEnd = top + height;
+            measuredSpace = -1f;
         }
 
         /// <summary>After the last row. True: draw an empty space of <paramref name="space"/>
@@ -359,10 +379,34 @@ namespace Parsek
                 items[decisions[i].Item.Key] = decisions[i].Item;
         }
 
-        private float GapBetween(Item above, Item below)
-            => gaps.TryGetValue(GapKey(above, below), out float gap) ? gap : 0f;
+        private void LearnGap(Item above, Item below, float distance)
+        {
+            if (measuredSpace >= 0f)
+            {
+                below.AcrossFrom = above;
+                below.AcrossGap = Math.Max(0f, distance - measuredSpace);
+                return;
+            }
+            float gap = Math.Max(0f, distance);
+            below.Above = above;
+            below.GapAbove = gap;
+            above.GapBelow = gap;
+        }
 
-        private static long GapKey(Item above, Item below)
-            => ((long)above.Key.Kind << 32) | (uint)below.Key.Kind;
+        private static float GapBetween(Item above, Item below, bool acrossSpace)
+        {
+            if (acrossSpace && ReferenceEquals(below.AcrossFrom, above))
+                return below.AcrossGap;
+            if (!acrossSpace && ReferenceEquals(below.Above, above))
+                return below.GapAbove;
+            return Math.Max(OwnMargin(above), OwnMargin(below));
+        }
+
+        // The larger margin of the two rows wins a gap, so a row's own is at most its smaller one.
+        private static float OwnMargin(Item item)
+        {
+            if (item.GapAbove < 0f) return Math.Max(0f, item.GapBelow);
+            return item.GapBelow < 0f ? item.GapAbove : Math.Min(item.GapAbove, item.GapBelow);
+        }
     }
 }

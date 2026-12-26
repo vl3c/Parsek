@@ -21,9 +21,10 @@ id = "MWS-1-missions-window-scroll-steam-career"
 # timed before the first `scrollY` step, which that build refuses.
 #
 # Fast-lane checklist: 1 reuse: no other steam-c1-save42 lane opens a window; 2 waits: none;
-# 3 dwell: 120 frames a reading; 4 burns: none; 5 b5 coasts: none; 6 fail fast: every verb
-# refuses in one frame, retry none; 7 count windows: at most 99 rows drawn of 100 or more;
-# 8 tier: operator (local fixture).
+# 3 dwell: 120 frames a reading, 600 for the last, so that a `Missions tab:` line (at most one
+# in 5 s) falls in it; 4 burns: none; 5 b5 coasts: none; 6 fail fast: every verb refuses in one
+# frame, retry none; 7 count windows: at most 99 rows drawn of 100 or more; 8 tier: operator
+# (local fixture).
 # =====================================================================================
 tier = "operator"
 description = "NEVER FLOWN. The Missions window on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): only the rows in view are drawn at the top, in the middle and at the end of the list, and the frame time is read with the window closed and open."
@@ -55,11 +56,11 @@ steps = [
   { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "2000" }, expect = "OK" },
   { cmd = "FrameProbe", args = { label = "middle", frames = "120" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "mws1-middle" }, expect = "OK" },
-  { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "1000000" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "100000" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "mws1-end" }, expect = "OK" },
 
   { cmd = "UiAction",   args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
-  { cmd = "FrameProbe", args = { label = "all-open", frames = "120" }, expect = "OK" },
+  { cmd = "FrameProbe", args = { label = "all-open", frames = "600" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "mws1-all-open" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "mws1-done" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -79,7 +80,7 @@ required = [
   "frameprobe label=top frames=120 ",
   "Missions tab: missions=[1-9][0-9]* rows=[1-9][0-9]{2,} listed=[1-9][0-9]{2,} drawn=[1-9][0-9]? passes=[1-9]",
   "frameprobe label=middle frames=120 ",
-  "frameprobe label=all-open frames=120 ",
+  "frameprobe label=all-open frames=600 ",
 ]
 forbidden = []
 

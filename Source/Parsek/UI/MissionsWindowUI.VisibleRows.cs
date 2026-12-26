@@ -5,8 +5,7 @@ namespace Parsek
     // The rows in view: the tab draws only those, with an empty space for the rest (VisibleRowWindow), and measures what a pass of the list costs.
     internal partial class MissionsWindowUI
     {
-        // The row kinds of VisibleRowKey. Two rows of one kind have the same margins, so a new
-        // row method with other margins takes a kind of its own.
+        // The row kinds of VisibleRowKey, one for each row method.
         private const int RowKindMissionBar = 0;
         private const int RowKindVessel = 1;
         private const int RowKindInterval = 2;
@@ -100,7 +99,7 @@ namespace Parsek
             drawingEditedRow = draw && holdsOpenField;
             // Until the open field draws with its new number, no other field may answer to the
             // old one.
-            if (!drawingEditedRow && editFieldControlId != 0 && rowWindow.GrewThisPass
+            if (!drawingEditedRow && editFieldControlId != 0 && rowWindow.MustDrawRowMoves
                 && Event.current.type == EventType.Layout
                 && GUIUtility.keyboardControl == editFieldControlId)
             {
