@@ -98,13 +98,13 @@ required = [
   # ---- every share that is there counts, with all its files ----
   "\\[RaceSync\\] rival's history is incomplete: player=p_3{32} seq=2 reason=no-standing:1\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},2,3,9/9 rival2=p_2{32},3,3,9/9 rival3=p_3{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
 
-  # ---- the points: one first each for Ada and Cora, none for Bela and Dan ----
-  "listhandles kind=board count=6 [^\\n]* testGame=false players=4 held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_1{32} name='Ada' seq=2 points=24\\.00 held=1\\s[\\s\\S]*?listhandles board player index=\\d id=p_2{32} name='Bela' seq=3 points=0\\.00 held=0\\s[\\s\\S]*?listhandles board player index=\\d id=p_3{32} name='Cora' seq=2 points=16\\.00 held=1\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+  # ---- the points: one first each for Ada and Cora; Bela is 2nd and 3rd behind what she had seen; none for Dan ----
+  "listhandles kind=board count=6 [^\\n]* testGame=false players=4 held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_1{32} name='Ada' seq=2 points=36\\.00 held=1\\s[\\s\\S]*?listhandles board player index=\\d id=p_2{32} name='Bela' seq=3 points=26\\.00 held=0\\s[\\s\\S]*?listhandles board player index=\\d id=p_3{32} name='Cora' seq=2 points=16\\.00 held=1\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
   "listhandles board player index=\\d id=p_[0-9a-f]{32} name='Dan' seq=1 points=0\\.00 held=0\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
 
   # ---- the rows, each with all its marks ----
-  "listhandles board row index=0 id=ReachedSpace holders=p_3{32} names='Cora' ut=760 points=16\\.00 marks='p_1{32}@3160:arrived-late p_2{32}@220:parts:mod\\.engine,probeCoreOcto\\.v2=changed p_2{32}@220:arrived-late p_2{32}@6160:seen-first:p_1{32}@3160 p_2{32}@6160:after-the-end p_3{32}@760:history-incomplete p_3{32}@760:arrived-late'\\s",
-  "listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ada' ut=3200 points=24\\.00 marks='p_1{32}@3200:arrived-late p_2{32}@1200:seen-first:p_1{32}@3200 p_2{32}@1200:arrived-late p_3{32}@20200:tool:ContentDiffers p_3{32}@20200:arrived-late'\\s",
+  "listhandles board row index=0 id=ReachedSpace holders=p_3{32} names='Cora' ut=760 points=16\\.00 marks='p_1{32}@3160:arrived-late p_2{32}@220:parts:mod\\.engine,probeCoreOcto\\.v2=changed p_2{32}@220:arrived-late p_2{32}@6160:seen-first:p_1{32}@3160 p_2{32}@6160:after-the-end p_3{32}@760:history-incomplete p_3{32}@760:arrived-late' later=p_1{32}:2:12\\.00,p_2{32}:3:8\\.00\\s",
+  "listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ada' ut=3200 points=24\\.00 marks='p_1{32}@3200:arrived-late p_2{32}@1200:seen-first:p_1{32}@3200 p_2{32}@1200:arrived-late p_3{32}@20200:tool:ContentDiffers p_3{32}@20200:arrived-late' later=p_2{32}:2:18\\.00\\s",
   "listhandles board row index=2 id=Mun/Flyby holders=none names='' ut=none points=0\\.00 marks='p_1{32}@38513:tool:TestTooling p_1{32}@38513:arrived-late p_2{32}@2000:unverified:flight-not-listed p_2{32}@2000:arrived-late'\\s",
   "listhandles board row index=3 id=Mun/Orbit holders=none names='' ut=none points=0\\.00 marks='p_2{32}@-1:bad-date p_2{32}@-1:unverified:not-covered p_2{32}@-1:arrived-late'\\s",
   "listhandles board row index=4 id=Mun/Landing holders=none names='' ut=none points=0\\.00 marks='p_1{32}@70200:save-mark:debug-progression@60000 p_1{32}@70200:arrived-late'\\s",

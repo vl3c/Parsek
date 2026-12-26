@@ -85,14 +85,15 @@ namespace Parsek
 
         /// <summary>
         /// Once, at the first run after the end that could see the rivals, however late that is. Then only when a
-        /// share from before the end that came later changes who holds what. Null when there is nothing to say.
+        /// share from before the end that came later changes who holds what or has how many points. Null when there is nothing to say.
         /// </summary>
         private static string AtTheEnd(RaceTold now, RaceFinal final, string localPlayerId)
         {
             RaceToldEnd before = now.End;
             string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
             string[] winners = final.Winners.Select(p => players[p]).ToArray();
-            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.HoldersText()));
+            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.HoldersText()
+                + " " + string.Join(" ", final.Board.Scores.Select(s => s.ToDisplay()))));
             // A player whose counting standing cannot be read now has not lost what it held.
             if (before != null && (before.Held == held || before.Players.Except(players).Any()))
                 return null;
@@ -102,7 +103,7 @@ namespace Parsek
             if (mine)
                 names.Add("you");
             names.AddRange(final.Winners.Where(p => players[p] != localPlayerId).Select(p => Name(final.Board, p)));
-            string all = names.Count == 0 ? "nobody holds a first" : RaceText.Listed(names);
+            string all = names.Count == 0 ? "nobody has points" : RaceText.Listed(names);
             if (before == null)
                 return "The race is over: " + all + (names.Count == 0 ? "" : names.Count > 1 ? " are joint winners" : mine ? " win" : " wins");
             return "A late share changed the final board" + (before.Winners.SequenceEqual(winners) ? ""

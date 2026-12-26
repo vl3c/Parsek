@@ -102,8 +102,8 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 19", Text(view, "Mun/Flyby", Ana));
             Assert.Equal("", Text(view, "Mun/Flyby", Carol));
             Assert.Equal("", Hover(view, "Mun/Flyby", Carol));
-            Assert.Equal("Ana, day 20, 1:00:00. First: 25.00 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
-            Assert.Equal("Bogdan, day 20, 1:01:00. A game day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
+            Assert.Equal("Ana, day 20, 1:00:00. 1st: 25.00 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
+            Assert.Equal("Bogdan, day 20, 1:01:00. 2nd: 19.00 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.5)
                 .Reached(Carol, "ReachedSpace", 500.9));
-            Assert.Equal("Bogdan, day 1, 0:08:20. First in the same second as Ana and Carol: 5.33 points each. A game day is 6 hours.",
+            Assert.Equal("Bogdan, day 1, 0:08:20. 1st in the same second as Ana and Carol: 12.00 points each. A game day is 6 hours.",
                 Hover(view, "ReachedSpace", Bogdan));
             Assert.All(new[] { Ana, Bogdan, Carol }, p => Assert.True(CellOf(view, "ReachedSpace", p).Date.Holds));
         }
@@ -150,7 +150,7 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 3 o", Text(view, "Kerbin/Docking", Ana));
             Assert.Equal("Ana, day 3, 1:00:00. 0 points: a docking counts in orbit only. A game day is 6 hours.", Hover(view, "Kerbin/Docking", Ana));
             Assert.Equal("day 4", Text(view, "Kerbin/Docking", Bogdan));
-            Assert.Contains("First: 5.00 points.", Hover(view, "Kerbin/Docking", Bogdan));
+            Assert.Contains("1st: 5.00 points.", Hover(view, "Kerbin/Docking", Bogdan));
         }
 
         [Fact]
@@ -226,7 +226,7 @@ namespace Parsek.Tests.Race
             players.Of(Bogdan).Look.SiteSlot = 0;
             SpaceRaceView view = View(players, Bogdan, id => id != Ana);
             RacePlayerBlock ana = view.Players[Place(view, Ana)], own = view.Players[Place(view, Bogdan)];
-            Assert.Equal("12.50 points, 1 first", SpaceRaceText.Score(ana));
+            Assert.Equal("22.00 points, 1 first", SpaceRaceText.Score(ana));
             Assert.Equal("at day 61", SpaceRaceText.Frontier(ana));
             Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(ana));
             Assert.Equal(3, ana.Look);
@@ -298,9 +298,9 @@ namespace Parsek.Tests.Race
                 var players = new BoardFixture().Reached(Ana, "Mun/Orbit", Day(20)).Reached(Bogdan, "Mun/Orbit", Day(20));
                 players.Of(Ana).Look.SiteSlot = 2;
                 SpaceRaceView view = View(players);
-                Assert.Equal("12.50 points, 1 first", SpaceRaceText.Score(view.Players[0]));
+                Assert.Equal("22.00 points, 1 first", SpaceRaceText.Score(view.Players[0]));
                 Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(view.Players[0]));
-                Assert.Contains("12.50 points each.", Hover(view, "Mun/Orbit", Ana));
+                Assert.Contains("22.00 points each.", Hover(view, "Mun/Orbit", Ana));
             }
             finally
             {
@@ -427,7 +427,7 @@ namespace Parsek.Tests.Race
         public void TheWinners_AreNamed()
         {
             var view = new SpaceRaceView { Winners = new List<RacePlayerBlock>() };
-            Assert.Equal("Nobody holds a first.", SpaceRaceText.Winner(view));
+            Assert.Equal("Nobody has points.", SpaceRaceText.Winner(view));
             foreach (string name in new[] { "Ana", "Carol", "Dan <3" })
                 view.Winners.Add(new RacePlayerBlock { DisplayName = name, Points = RacePoints.FromWhole(19).Share(2) });
             Assert.Equal("Joint winners: Ana, Carol and Dan <3, 9.50 points each.", SpaceRaceText.Winner(view));

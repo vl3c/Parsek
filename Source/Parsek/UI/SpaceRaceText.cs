@@ -9,7 +9,7 @@ namespace Parsek
     /// <summary>The words of the Space Race window (design 7.13).</summary>
     internal static class SpaceRaceText
     {
-        internal const string LauncherHover = "Who holds each first, and the points.";
+        internal const string LauncherHover = "Who was first where, and the points.";
         internal const string NoMilestones = "No milestone reached yet.";
         internal const string NoBoard = "The rules of this game could not be read, so there is no board.";
         internal const string NoBoardYet = "There is no board yet: it is worked out when you come to the Space Center.";
@@ -18,7 +18,7 @@ namespace Parsek
         internal const string ByDate = "By date";
         internal const string ByDateHover = "What everybody reached, in the order of the game dates.";
         internal const string PointsHeader = "Points";
-        internal const string PointsHover = "What the first is worth. Players who reach it in the same second share it.";
+        internal const string PointsHover = "What the 1st gets. 2nd gets 75%, 3rd 50%, 4th 25%. In the same second you share.";
         internal const string NeverShared = "Nothing shared yet.";
         internal const string NoGoodShare = "Nothing that can be used yet.";
         internal const string NewerParsek = " Plays with a newer Parsek: update yours to see everything.";
@@ -130,8 +130,8 @@ namespace Parsek
         {
             var text = new StringBuilder();
             text.Append(Name(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
-            if (date.Holds)
-                text.Append(' ').Append(HoldsSentence(view, date));
+            if (date.Place > 0)
+                text.Append(' ').Append(PlaceSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
             if ((marks & ClaimStatus.BadDate) != 0)
                 text.Append(" 0 points: no game has this date.");
@@ -146,7 +146,7 @@ namespace Parsek
                 text.Append(" 0 points: after ").Append(SaveMarkWords(date.Entry.SaveMark.Value)).Append(" on ")
                     .Append(RaceText.Day(RaceDate.Of(date.Entry.SaveMark.Value.UT, view.Calendar))).Append('.');
             if ((marks & ClaimStatus.SeenFirst) != 0)
-                text.Append(" 0 points, no retakes: ").Append(Name(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
+                text.Append(" Not 1st, no retakes: ").Append(Name(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
                     .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Reached.UT, view.Calendar))).Append(" was known by then.");
             if ((marks & ClaimStatus.NotCheckedHere) != 0)
                 text.Append(" Not checked here: a newer Parsek wrote it.");
@@ -220,11 +220,19 @@ namespace Parsek
                 + (others.Count > OthersNamed ? string.Format(Ic, " and {0} more", others.Count - OthersNamed) : "") + ".";
         }
 
-        private static string HoldsSentence(SpaceRaceView view, RaceDateView date)
+        private static string PlaceSentence(SpaceRaceView view, RaceDateView date)
         {
-            List<string> others = date.Row.Holders.FindAll(p => p != date.Player).ConvertAll(p => Name(view.Players[p]));
-            return others.Count == 0 ? "First: " + date.Row.Share.ToDisplay() + " points."
-                : "First in the same second as " + RaceText.Listed(others) + ": " + date.Row.Share.ToDisplay() + " points each.";
+            BoardCell[] cells = date.Row.Cells;
+            List<string> others = Enumerable.Range(0, cells.Length).Where(p => p != date.Player && cells[p].Place == date.Place)
+                .Select(p => Name(view.Players[p])).ToList();
+            string place = PlaceName(date.Place), points = date.Points.ToDisplay();
+            return others.Count == 0 ? place + ": " + points + " points."
+                : place + " in the same second as " + RaceText.Listed(others) + ": " + points + " points each.";
+        }
+
+        private static string PlaceName(int place)
+        {
+            return place == 1 ? "1st" : place == 2 ? "2nd" : place == 3 ? "3rd" : place.ToString(Ic) + "th";
         }
 
         /// <param name="why">One of <see cref="FlightCover"/>'s reasons.</param>
@@ -307,7 +315,7 @@ namespace Parsek
         internal static string Winner(SpaceRaceView view)
         {
             List<string> names = view.Winners.ConvertAll(Name);
-            return names.Count == 0 ? "Nobody holds a first."
+            return names.Count == 0 ? "Nobody has points."
                 : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToDisplay() + " points."
                 : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToDisplay() + " points each.";
         }

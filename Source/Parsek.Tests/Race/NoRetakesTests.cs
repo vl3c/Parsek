@@ -48,7 +48,26 @@ namespace Parsek.Tests.Race
             Assert.Equal(ClaimStatus.SeenFirst, blocked.Marks);
             Assert.Equal(Day(40), blocked.SeenFirst.Reached.UT);
             Assert.Equal(Carol, race.Board().Players[blocked.SeenFirstOf].PlayerId);
-            Assert.Equal(Day(55), cell.Counting.Reached.UT);
+            // It stands behind Carol's and is no worse than the one flown blind.
+            Assert.Same(blocked, cell.Counting);
+            Assert.Equal(2, cell.Place);
+            Assert.Equal("23.00", cell.Points.ToDisplay());
+        }
+
+        /// <summary>Behind every date that was seen, and before one that was not and is later.</summary>
+        [Theory]
+        [InlineData(false, 2, 3)]
+        [InlineData(true, 3, 2)]
+        public void ABlockedDate_GetsTheNextPlace_BehindWhatWasSeen(bool sawBogdan, int ana, int bogdan)
+        {
+            race.ReachedSince(Carol, Landing, Day(20), 2).ReachedSince(Bogdan, Landing, Day(40), 2)
+                .ReachedSince(Ana, Landing, Day(10), 6).Saw(Ana, 6, Carol, 2);
+            if (sawBogdan)
+                race.Saw(Ana, 6, Bogdan, 2);
+            race.NoRetakes = true;
+            RaceBoard board = race.Board();
+            Assert.Equal(new[] { 1, ana, bogdan }, new[] { Carol, Ana, Bogdan }.Select(p => Cell(board, Landing, p).Place));
+            Assert.Equal(new[] { 0, 0, 1 }, board.HeldCounts);
         }
 
         [Fact]
@@ -140,6 +159,9 @@ namespace Parsek.Tests.Race
             race.ReachedSince(Ana, Landing, Day(31), 2).Saw(Ana, 2, Bogdan, 2)
                 .ReachedSince(Bogdan, Landing, Day(35), 2).Saw(Bogdan, 2, Ana, 2);
             Assert.Equal("", Holders(true));
+            RaceBoard board = race.Board();
+            Assert.Equal(new[] { 2, 3 }, new[] { Bogdan, Ana }.Select(p => Cell(board, Landing, p).Place));
+            Assert.All(board.HeldCounts, held => Assert.Equal(0, held));
         }
 
         [Fact]

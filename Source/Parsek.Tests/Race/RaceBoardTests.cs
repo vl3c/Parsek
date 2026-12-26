@@ -16,8 +16,8 @@ namespace Parsek.Tests.Race
 
         [Theory]
         [InlineData(43300, 63000, "Kerbin/Orbit: Ana @43300 24.00")] // T1: one game day, another second
-        [InlineData(43300.2, 43300.7, "Kerbin/Orbit: Ana+Bogdan @43300.2 12.00")] // T1b
-        [InlineData(43300.7, 43300.2, "Kerbin/Orbit: Ana+Bogdan @43300.2 12.00")]
+        [InlineData(43300.2, 43300.7, "Kerbin/Orbit: Ana+Bogdan @43300.2 21.00")] // T1b
+        [InlineData(43300.7, 43300.2, "Kerbin/Orbit: Ana+Bogdan @43300.2 21.00")]
         [InlineData(43300.9, 43301.0, "Kerbin/Orbit: Ana @43300.9 24.00")] // T1d
         [InlineData(80000, 50000, "Kerbin/Orbit: Bogdan @50000 24.00")] // T1c, the other way round
         public void TheEarlierSecondHoldsIt(double ana, double bogdan, string held)
@@ -25,16 +25,16 @@ namespace Parsek.Tests.Race
             Assert.Equal(held, Held(new BoardFixture().Reached(Ana, "Kerbin/Orbit", ana).Reached(Bogdan, "Kerbin/Orbit", bogdan).Board()));
         }
 
-        /// <summary>T6: a third of the row each, and three of them are exactly the whole.</summary>
+        /// <summary>T6: a third of the first three places each, and three of them are exactly the whole. The next is 4th.</summary>
         [Fact]
         public void ThreeInOneSecond_ShareExactly()
         {
             RaceBoard board = new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.1)
                 .Reached(Carol, "ReachedSpace", 500.9).Reached(Dan, "ReachedSpace", 501).Board();
-            Assert.Equal("ReachedSpace: Ana+Bogdan+Carol @500 5.33", Held(board));
-            Assert.Equal(new[] { "5.33", "5.33", "5.33", "0.00" }, board.Scores.Select(s => s.ToDisplay()));
+            Assert.Equal("ReachedSpace: Ana+Bogdan+Carol @500 12.00", Held(board));
+            Assert.Equal(new[] { "12.00", "12.00", "12.00", "4.00" }, board.Scores.Select(s => s.ToDisplay()));
             Assert.Equal(0, board.Scores[0].CompareTo(board.Scores[2]));
-            Assert.Equal(0, RacePoints.FromWhole(16).CompareTo(board.Scores[0] + board.Scores[1] + board.Scores[2]));
+            Assert.Equal(0, RacePoints.FromWhole(16 + 12 + 8).CompareTo(board.Scores[0] + board.Scores[1] + board.Scores[2]));
             Assert.Equal(new[] { 1, 1, 1, 0 }, board.HeldCounts);
         }
 
@@ -46,8 +46,35 @@ namespace Parsek.Tests.Race
                 .Reached(Ana, "Mun/Landing", Day(31)).Reached(Bogdan, "Mun/Splashdown", Day(30))
                 .Reached(Ana, "Minmus/Flyby", Day(9)).Board();
             Assert.Equal("Mun/Orbit: Ana @414000 25.00; Mun/Landing: Bogdan @630000 31.00; Minmus/Flyby: Ana @176400 29.00", Held(board));
-            Assert.Equal(new[] { "54.00", "31.00" }, board.Scores.Select(s => s.ToDisplay()));
+            Assert.Equal(new[] { "77.00", "50.00" }, board.Scores.Select(s => s.ToDisplay()));
             Assert.Equal(new[] { 2, 1 }, board.HeldCounts);
+        }
+
+        /// <summary>75, 50 and 25 percent for the places behind the first (owner, 2026-12-26), in whole points, a half up.</summary>
+        [Theory]
+        [InlineData("Mun/Flyby", "26.00", "20.00", "13.00", "7.00")] // 19.5 and 6.5
+        [InlineData("Mun/Orbit", "25.00", "19.00", "13.00", "6.00")] // 18.75, 12.5 and 6.25
+        [InlineData("Kerbin/Orbit", "24.00", "18.00", "12.00", "6.00")]
+        public void TheLaterPlaces_GetTheirPart(string milestone, params string[] points)
+        {
+            RaceBoard board = new BoardFixture().Reached(Carol, milestone, Day(9)).Reached(Ana, milestone, Day(40))
+                .Reached(Dan, milestone, Day(12)).Reached(Bogdan, milestone, Day(12) + 1).Board();
+            string[] order = { Carol, Dan, Bogdan, Ana };
+            Assert.Equal(new[] { 1, 2, 3, 4 }, order.Select(p => Cell(board, milestone, p).Place));
+            Assert.Equal(points, order.Select(p => Cell(board, milestone, p).Points.ToDisplay()));
+            Assert.Equal(points, order.Select(p => board.Scores[Enumerable.Range(0, 4).Single(i => board.Players[i].PlayerId == p)].ToDisplay()));
+            Assert.Equal(1, board.HeldCounts.Sum());
+        }
+
+        /// <summary>Two level behind the first share the 2nd and the 3rd place, and the next one is 4th.</summary>
+        [Fact]
+        public void LaterPlacesInOneSecond_ShareTheirPlaces()
+        {
+            RaceBoard board = new BoardFixture().Reached(Ana, "Kerbin/Orbit", 500).Reached(Bogdan, "Kerbin/Orbit", 700.2)
+                .Reached(Carol, "Kerbin/Orbit", 700.8).Reached(Dan, "Kerbin/Orbit", 701).Board();
+            Assert.Equal(new[] { 1, 2, 2, 4 }, new[] { Ana, Bogdan, Carol, Dan }.Select(p => Cell(board, "Kerbin/Orbit", p).Place));
+            Assert.Equal(new[] { "24.00", "15.00", "15.00", "6.00" },
+                new[] { Ana, Bogdan, Carol, Dan }.Select(p => Cell(board, "Kerbin/Orbit", p).Points.ToDisplay()));
         }
 
         /// <summary>A rewind and an earlier flight that reached it again: both dates stay in the player's cell.</summary>
@@ -168,7 +195,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(ClaimStatus.NotInOrbit, Cell(board, "Kerbin/Docking", Bogdan).Entries.Single().Marks);
             Assert.Null(Cell(board, "Kerbin/Docking", Bogdan).Counting);
             Assert.Equal(ClaimStatus.None, Cell(board, "Kerbin/Docking", Ana).Entries.Single().Marks);
-            Assert.EndsWith(" marks='bogdan@500:not-in-orbit'", TestCommandBoardReadback.LogLines(
+            Assert.EndsWith(" marks='bogdan@500:not-in-orbit' later=none", TestCommandBoardReadback.LogLines(
                 TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).Last());
         }
 

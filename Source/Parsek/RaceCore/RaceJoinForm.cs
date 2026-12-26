@@ -105,7 +105,7 @@ namespace Parsek
             foreach (string set in missingPartSets)
                 notes.Add(RaceSetupText.PartSet(set) + " counts in this game and you do not have it: you can still join, with fewer parts.");
             if (view.Race.NoRetakes && Players.Exists(p => p.HasShared))
-                notes.Add("The others may have flown already, and there are no retakes: you can win only what nobody has reached yet.");
+                notes.Add("The others may have flown already, and there are no retakes: you can be 1st only where nobody has been yet.");
             if (otherModVersions.Count > 0)
                 notes.Add("Other versions of this game's mods: " + RaceSetupText.Few(otherModVersions)
                     + ". You can play; parts with other values do not score.");

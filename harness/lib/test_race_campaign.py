@@ -444,7 +444,7 @@ class GameTests(unittest.TestCase):
                         for row, p in view.synced.items())))
                 lines.append("[RaceSync] Message posted: The race is over: %s" % (
                     "you win" if sums[0] == me else sums[0].name + " wins"))
-            lines += [sync] + self._board(view.synced, who)
+            lines += [sync] + self._board(view.synced_places, who)
             lines.append("MISSIONMARK label=%s-synced ut=%d" % (
                 lane.mark, 300 if lane.flies and me.name not in told else clock))
             told[me.name] = True
@@ -458,7 +458,7 @@ class GameTests(unittest.TestCase):
                 lines += self._changes(view.shared_changes)
                 lines += ["[RaceSync] exported seq=2 flights=1 x", "[RaceSync] copied out seq=2 files=3 of=3",
                           "[RaceSync] shared folder: state=UpToDate left=0", sync]
-                lines += self._board(view.shared, who)
+                lines += self._board(view.shared_places, who)
                 lines.append("MISSIONMARK label=%s-shared ut=%d" % (lane.mark, clock))
                 if lane.look_lane:
                     rival = schedule.lane(lane.look_lane).player
@@ -485,12 +485,16 @@ class GameTests(unittest.TestCase):
         out = ["listhandles kind=board count=%d truncated=false ladder=standard-1 testGame=true "
                "players=%d held=%d firsts=-" % (len(rows), len(players), len(rows))]
         for i, p in enumerate(players):
-            mine = [row for row, by in rows.items() if by == p]
+            mine = [row for row, by in rows.items() if by[0] == p]
+            points = sum(raceboard.row_points(row, by.index(p) + 1) for row, by in rows.items() if p in by)
             out.append("listhandles board player index=%d id=%s name='%s' seq=2 points=%.2f held=%d "
-                       % (i, p.player_id, p.name, sum(map(raceboard.row_points, mine)), len(mine)))
+                       % (i, p.player_id, p.name, points, len(mine)))
         return out + ["listhandles board row index=%d id=%s holders=%s names='%s' ut=22000 points=%.2f "
-                      "marks=''" % (i, row, p.player_id, p.name, raceboard.row_points(row))
-                      for i, (row, p) in enumerate(rows.items())]
+                      "marks='' later=%s" % (
+                          i, row, by[0].player_id, by[0].name, raceboard.row_points(row), ",".join(
+                              "%s:%d:%.2f" % (p.player_id, n, raceboard.row_points(row, n))
+                              for n, p in enumerate(by, 1) if n > 1) or "none")
+                      for i, (row, by) in enumerate(rows.items())]
 
     def test_a_good_game_is_green_from_the_first_lane_to_the_last(self):
         for name in ("game-three", "game-four"):

@@ -3863,8 +3863,7 @@ LISTHANDLES_BOARD_LOG_PREFIX = "listhandles board"
 LISTHANDLES_BOARD_FACTS: Tuple[str, ...] = ("player", "row")
 LISTHANDLES_BOARD_PLAYER_LOG_KEYS: Tuple[str, ...] = ("id", "name", "seq", "points", "held")
 LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
-    "id", "holders", "names", "ut", "points", "marks",
-)
+    "id", "holders", "names", "ut", "points", "marks", "later")
 LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
     "bad-date", "unverified", "not-checked-here", "not-in-orbit", "seen-first", "history-incomplete",
     "after-the-end", "arrived-late", "cannot-watch-here", "tool", "test-tools", "parts", "save-mark",

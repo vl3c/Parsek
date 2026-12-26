@@ -222,7 +222,7 @@ namespace Parsek.Tests.Race
         [InlineData("ana 42", "The race is over: you win")]
         [InlineData("bogdan 40, carol 40", "The race is over: Bogdan and Carol are joint winners")]
         [InlineData("bogdan 40, ana 40", "The race is over: you and Bogdan are joint winners")]
-        [InlineData("", "The race is over: nobody holds a first")]
+        [InlineData("", "The race is over: nobody has points")]
         public void TheEndIsSaidOnce_AlsoAWeekLate(string dates, string said)
         {
             RaceBoard board = World(dates);
@@ -241,7 +241,7 @@ namespace Parsek.Tests.Race
         [InlineData("ana 42, bogdan 42", "A late share changed the final board: you and Bogdan are joint winners now")]
         [InlineData("ana 41", "A late share changed the final board")]
         [InlineData("ana 42", null)]
-        [InlineData("ana 42, bogdan 43", null)]
+        [InlineData("ana 42, bogdan 43", "A late share changed the final board")]
         public void ALateShare_IsSaidOnce_WhenItChangesTheFinalBoard(string late, string said)
         {
             RaceBoard board = World("ana 42");

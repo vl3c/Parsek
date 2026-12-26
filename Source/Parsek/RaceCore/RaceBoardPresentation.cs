@@ -43,6 +43,9 @@ namespace Parsek
         internal RaceDate When;
         /// <summary>This is the date that holds the first.</summary>
         internal bool Holds;
+        /// <summary>1 to 4 on the date that counts for its player; 0 on the others.</summary>
+        internal int Place;
+        internal RacePoints Points;
         /// <summary>The shared flight the date names; null when the player lists none by that id.</summary>
         internal StandingRecording Flight;
         /// <summary>The day it starts; unknown without <see cref="Flight"/>.</summary>
@@ -186,6 +189,8 @@ namespace Parsek
                         Entry = entry,
                         When = RaceDate.Of(entry.Reached.UT, view.Calendar),
                         Holds = entry == cell.Counting && row.Holders.Contains(player),
+                        Place = entry == cell.Counting ? cell.Place : 0,
+                        Points = entry == cell.Counting ? cell.Points : default(RacePoints),
                     };
                     if (entry.Reached.RecordingId != null && flights[player].TryGetValue(entry.Reached.RecordingId, out date.Flight))
                         date.FlightDay = RaceDate.Of(date.Flight.StartUT, view.Calendar);

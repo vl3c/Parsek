@@ -23,11 +23,24 @@ namespace Parsek
             return new RacePoints((long)points * PerPoint);
         }
 
-        /// <summary>What each of <paramref name="holders"/> players gets of a first worth this much.</summary>
+        /// <summary>
+        /// 100, 75, 50 and 25 percent of a milestone's points for the 1st to the 4th place (owner, 2026-12-26), in
+        /// whole points, a half up, so that what the window shows adds up.
+        /// </summary>
+        internal static RacePoints OfPlace(int points, int place)
+        {
+            if (place < 1)
+                throw new ArgumentOutOfRangeException(nameof(place), "places begin at 1");
+            // Behind an open first four players take the places 2 to 5.
+            int quarters = points * Math.Max(1, RaceSlots.SeatCount + 1 - place);
+            return FromWhole((quarters + RaceSlots.SeatCount / 2) / RaceSlots.SeatCount);
+        }
+
+        /// <summary>What each of <paramref name="holders"/> players gets of places worth this much together.</summary>
         internal RacePoints Share(int holders)
         {
             if (holders < 1 || holders > RaceSlots.SeatCount)
-                throw new ArgumentOutOfRangeException(nameof(holders), "a first is shared by 1 to 4 players");
+                throw new ArgumentOutOfRangeException(nameof(holders), "a place is shared by 1 to 4 players");
             return new RacePoints(twelfths / holders);
         }
 

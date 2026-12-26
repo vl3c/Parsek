@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace Parsek
@@ -20,7 +21,7 @@ namespace Parsek
         CannotWatchHere = 8,
         /// <summary>Flown with a cheat, debug or test tool; <see cref="BoardEntry.Tool"/> says which. Scores nothing.</summary>
         ToolMarked = 16,
-        /// <summary>No retakes: the player's game had seen <see cref="BoardEntry.SeenFirst"/> when it was first shared. Scores nothing.</summary>
+        /// <summary>No retakes: the player's game had seen <see cref="BoardEntry.SeenFirst"/> when it was first shared. It counts, behind the first.</summary>
         SeenFirst = 32,
         /// <summary>No retakes: the standing it was first shared in is not here, so nobody can tell whether it is a retake. It counts.</summary>
         HistoryIncomplete = 64,
@@ -44,7 +45,7 @@ namespace Parsek
     {
         /// <summary>A date with any of these is shown and scores nothing.</summary>
         private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked
-            | ClaimStatus.SeenFirst | ClaimStatus.UncountedParts | ClaimStatus.AfterSaveMark | ClaimStatus.NotInOrbit;
+            | ClaimStatus.UncountedParts | ClaimStatus.AfterSaveMark | ClaimStatus.NotInOrbit;
 
         internal readonly StandingMilestone Reached;
         internal ClaimStatus Marks;
@@ -70,6 +71,18 @@ namespace Parsek
         }
 
         internal bool Scores => (Marks & NotScoring) == 0;
+
+        /// <summary>It scores, and no house rule keeps it from being the first.</summary>
+        internal bool CanBeFirst => Scores && (Marks & ClaimStatus.SeenFirst) == 0;
+
+        /// <summary>No retakes: the latest of the rivals' dates the player's game had seen; the entry's place is behind it.</summary>
+        internal double SeenUT = double.NegativeInfinity;
+
+        /// <summary>The game date its later place goes by.</summary>
+        internal double PlaceUT => Math.Max(Reached.UT, SeenUT);
+
+        /// <summary>It stands behind a date that is later than its own.</summary>
+        internal bool IsHeldBack => Math.Floor(SeenUT) > Math.Floor(Reached.UT);
     }
 
     /// <summary>What one player has in one row.</summary>
@@ -77,8 +90,12 @@ namespace Parsek
     {
         /// <summary>Earliest first; empty when the player has not reached it.</summary>
         internal readonly List<BoardEntry> Entries = new List<BoardEntry>();
-        /// <summary>The earliest entry that scores; null with none.</summary>
+        /// <summary>The entry that decides the place; null with none that scores.</summary>
         internal BoardEntry Counting;
+        /// <summary>1 for the first to reach it, 2 for the next; the very same second gives the same place. 0 without a place.</summary>
+        internal int Place;
+        /// <summary>What the player gets for the row.</summary>
+        internal RacePoints Points;
     }
 
     /// <summary>One milestone of the ladder.</summary>
@@ -91,7 +108,7 @@ namespace Parsek
         internal readonly List<int> Holders = new List<int>();
         /// <summary>The earliest date that counts. Meaningless without a holder.</summary>
         internal double HeldUT;
-        /// <summary>What each holder gets.</summary>
+        /// <summary>What each holder gets; the later places' points are on their cells.</summary>
         internal RacePoints Share;
 
         internal BoardRow(LadderMilestone ladderRow, int players)
@@ -288,29 +305,74 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The firsts go to the earliest date that may be the first. Everybody else follows by game date, and
+        /// under "no retakes" behind every date their game had seen. Players level in the very same second share the points of the
+        /// places they take up. When nobody may be the first, the first stays open and the places begin at the 2nd.
+        /// </summary>
         private void Award(BoardRow row)
         {
             row.HeldUT = double.PositiveInfinity;
             foreach (BoardCell cell in row.Cells)
             {
-                cell.Counting = cell.Entries.Find(e => e.Scores);
+                cell.Counting = cell.Entries.Find(e => e.CanBeFirst);
                 if (cell.Counting != null)
                     row.HeldUT = Math.Min(row.HeldUT, cell.Counting.Reached.UT);
             }
+            var later = new List<int>();
             for (int player = 0; player < row.Cells.Length; player++)
             {
-                BoardEntry counting = row.Cells[player].Counting;
-                if (counting != null && RaceCalendar.SameSecond(counting.Reached.UT, row.HeldUT))
+                BoardCell cell = row.Cells[player];
+                if (cell.Counting != null && RaceCalendar.SameSecond(cell.Counting.Reached.UT, row.HeldUT))
+                {
                     row.Holders.Add(player);
+                    continue;
+                }
+                cell.Counting = InOrder(cell.Entries.Where(e => e.Scores), e => e).FirstOrDefault();
+                if (cell.Counting != null)
+                    later.Add(player);
             }
-            if (row.Holders.Count == 0)
-                return;
-            row.Share = RacePoints.FromWhole(row.LadderRow.Points).Share(row.Holders.Count);
+            if (row.Holders.Count > 0)
+                row.Share = Place(row, row.Holders, 1);
             foreach (int player in row.Holders)
-            {
-                Scores[player] += row.Share;
                 HeldCounts[player]++;
+            later = InOrder(later, p => row.Cells[p].Counting).ToList();
+            int before = Math.Max(1, row.Holders.Count);
+            for (int next = 0; next < later.Count;)
+            {
+                BoardEntry entry = row.Cells[later[next]].Counting;
+                List<int> level = later.Skip(next).TakeWhile(p => IsLevel(row.Cells[p].Counting, entry)).ToList();
+                Place(row, level, before + next + 1);
+                next += level.Count;
             }
+        }
+
+        /// <summary>A stable order, so that every PC lists level players alike.</summary>
+        private static IEnumerable<T> InOrder<T>(IEnumerable<T> items, Func<T, BoardEntry> entryOf)
+        {
+            return items.OrderBy(i => Math.Floor(entryOf(i).PlaceUT)).ThenBy(i => entryOf(i).IsHeldBack)
+                .ThenBy(i => Math.Floor(entryOf(i).Reached.UT));
+        }
+
+        private static bool IsLevel(BoardEntry a, BoardEntry b)
+        {
+            return RaceCalendar.SameSecond(a.PlaceUT, b.PlaceUT) && RaceCalendar.SameSecond(a.Reached.UT, b.Reached.UT);
+        }
+
+        /// <summary>Gives players who are level their place, and returns what each of them gets.</summary>
+        private RacePoints Place(BoardRow row, List<int> level, int place)
+        {
+            var together = default(RacePoints);
+            for (int i = 0; i < level.Count; i++)
+                together += RacePoints.OfPlace(row.LadderRow.Points, place + i);
+            RacePoints each = together.Share(level.Count);
+            foreach (int player in level)
+            {
+                row.Cells[player].Place = place;
+                row.Cells[player].Points = each;
+                Scores[player] += each;
+            }
+            return each;
         }
     }
 }

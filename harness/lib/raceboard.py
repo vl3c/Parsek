@@ -19,9 +19,10 @@ EXPECTED never comes from a number that Parsek worked out. It comes from
   - ``LADDER``, this file's own copy of the ladder ``standard-1`` (a test holds it to the
     game's table).
 
-The first of a row is the player with the earliest date, and what the ``ListHandles
-kind=board`` lines say is held against that: who holds each row, that no other row is on the
-board, the points of each row and each player's sum.
+The first of a row is the player with the earliest date, the later places follow by date and
+get 75, 50 and 25 percent of its points, and what the ``ListHandles kind=board`` lines say is
+held against that: who holds each row, that no other row is on the board, the places and points
+of each row and each player's sum.
 
 With ``final = true`` each reading is also held against the last ``Final board:`` line before it,
 which the game writes from the date of the race's end on: the same holders at the same dates, a
@@ -113,8 +114,10 @@ def row_id(milestone: str) -> Optional[str]:
     return row.ids[0] if row is not None else None
 
 
-def row_points(milestone: str) -> int:
-    return _ROW_OF[milestone].points
+def row_points(milestone: str, place: int = 1) -> int:
+    """100, 75, 50 or 25 percent of the row's points, a half up."""
+    return (_ROW_OF[milestone].points * (5 - place) + 2) // 4
+
 
 # ---------------------------------------------------------------------------
 # What the log says
@@ -135,7 +138,7 @@ _BOARD_RE = re.compile(r"listhandles kind=board count=(?P<count>\d+) truncated=\
 _PLAYER_RE = re.compile(r"listhandles board player index=\d+ id=(?P<id>\S+) name='(?P<name>.*?)' "
                         r"seq=\d+ points=(?P<points>\S+) held=(?P<held>\d+)")
 _ROW_RE = re.compile(r"listhandles board row index=\d+ id=(?P<id>\S+) holders=(?P<holders>\S+) "
-                     r"names='.*?' ut=\S+ points=(?P<points>\S+) marks='")
+                     r"names='.*?' ut=\S+ points=(?P<points>\S+) marks='.*?' later=(?P<later>\S+)")
 NOBODY = "none"
 _FINAL_RE = re.compile(r"\[RaceBoard\] Final board: winners=(?P<winners>\S+) cutoffs=(?P<cutoffs>\S*) "
                        r"held(?P<held>(?: \S+=\S+@-?[0-9]+)*)\s*$")
@@ -163,6 +166,7 @@ class Reading:
     player_count: int = 0
     players: Dict[str, Tuple[str, str, int]] = field(default_factory=dict)  # id -> name, points, held
     rows: Dict[str, Tuple[Tuple[str, ...], str]] = field(default_factory=dict)  # id -> holders, points
+    later: Dict[str, str] = field(default_factory=dict)  # id -> "player:place:points,..." or none
     line: int = 0                             # where the board and each row stand in the log
     row_lines: Dict[str, int] = field(default_factory=dict)
     final: str = ""                           # the last "Final board:" line before it
@@ -246,6 +250,7 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
             if m:
                 holders = m.group("holders")
                 board.row_lines[m.group("id")] = index
+                board.later[m.group("id")] = m.group("later")
                 board.rows[m.group("id")] = (
                     () if holders == NOBODY else tuple(holders.split(",")), m.group("points"))
                 continue
@@ -281,21 +286,41 @@ def _taken_back(awards: Sequence[Award], player: Optional[str], label: str, ut: 
 # ---------------------------------------------------------------------------
 
 
-def expected_holders(awards: Sequence[Award]) -> Dict[str, Tuple[str, ...]]:
-    """By row, the player with the earliest date; more than one when others are too close
-    to it to say."""
-    first: Dict[str, Dict[str, float]] = {}
+def _order(awards: Sequence[Award]) -> Dict[str, List[Tuple[str, float]]]:
+    """By row, everybody who reached it with their earliest date, the earliest first."""
+    rows: Dict[str, Dict[str, float]] = {}
     for a in awards:
         if a.ut is None:
             continue
-        row = first.setdefault(_ROW_OF[a.milestone].ids[0], {})
+        row = rows.setdefault(_ROW_OF[a.milestone].ids[0], {})
         row[a.player] = min(a.ut, row.get(a.player, a.ut))
-    out = {}
-    for row_id, dates in first.items():
-        best = min(dates.values())
-        out[row_id] = tuple(p for p, ut in sorted(dates.items(), key=lambda kv: (kv[1], kv[0]))
-                            if ut - best < TOO_CLOSE_SECONDS)
-    return out
+    return {row_id: sorted(dates.items(), key=lambda kv: (kv[1], kv[0]))
+            for row_id, dates in rows.items()}
+
+
+def expected_holders(awards: Sequence[Award]) -> Dict[str, Tuple[str, ...]]:
+    """By row, the player with the earliest date; more than one when others are too close
+    to it to say."""
+    return {row_id: tuple(p for p, ut in dates if ut - dates[0][1] < TOO_CLOSE_SECONDS)
+            for row_id, dates in _order(awards).items()}
+
+
+def expected_places(awards: Sequence[Award]) -> Dict[str, Optional[Tuple[str, ...]]]:
+    """By row, everybody who reached it in the order of their places; None when two of them are
+    too close to say."""
+    return {row_id: None if any(b[1] - a[1] < TOO_CLOSE_SECONDS for a, b in zip(dates, dates[1:]))
+            else tuple(p for p, _ in dates) for row_id, dates in _order(awards).items()}
+
+
+def expected_sums(awards: Sequence[Award]) -> Optional[Dict[str, int]]:
+    """The points of everybody who reached anything; None when two are too close on a row."""
+    sums: Dict[str, int] = {}
+    for row_id, places in expected_places(awards).items():
+        if places is None:
+            return None
+        for place, player in enumerate(places, 1):
+            sums[player] = sums.get(player, 0) + row_points(row_id, place)
+    return sums
 
 
 def _points(value: float) -> str:
@@ -318,7 +343,8 @@ def check_reading(reading: Reading) -> Tuple[List[str], List[str]]:
             else player
 
     expected = expected_holders(reading.known)
-    sums = {p: [0, 0] for p in reading.players}
+    places = expected_places(reading.known)
+    firsts = dict.fromkeys(reading.players, 0)
     for row_id, able in expected.items():
         points = _ROW_OF[row_id].points
         should = " or ".join(map(named, able))
@@ -331,27 +357,32 @@ def check_reading(reading: Reading) -> Tuple[List[str], List[str]]:
                        % (row_id, " and ".join(map(named, holders)) or "nobody", should))
         elif len(able) == 1 and share != _points(points):
             out.append(where + "%s gives %s, the ladder says %s" % (row_id, share, _points(points)))
-        if len(able) == 1 and able[0] in sums:
-            sums[able[0]][0] += points
-            sums[able[0]][1] += 1
+        if len(able) == 1 and able[0] in firsts:
+            firsts[able[0]] += 1
+        order = places[row_id]
+        if order is not None:
+            later = ["%s:%d:%s" % (p, n, _points(row_points(row_id, n)))
+                     for n, p in enumerate(order, 1) if n > 1]
+            if sorted(later) != sorted(x for x in reading.later[row_id].split(",") if x != NOBODY):
+                out.append(where + "%s has the later places %s, should have %s"
+                           % (row_id, reading.later[row_id], ",".join(later) or NOBODY))
     for row_id, (holders, _) in reading.rows.items():
         if row_id not in expected:
             out.append(where + "%s is on the board as held by %s, and stock awarded it to nobody"
                        % (row_id, " and ".join(map(named, holders)) or "nobody"))
-    if all(len(able) == 1 for able in expected.values()):
+    sums = expected_sums(reading.known)
+    if sums is not None:
         for player, (_, points, held) in reading.players.items():
-            if (points, held) != (_points(sums[player][0]), sums[player][1]):
-                out.append(where + "%s has %s points for %d firsts, should have %s for %d"
-                           % (named(player), points, held, _points(sums[player][0]),
-                              sums[player][1]))
+            if (points, held) != (_points(sums.get(player, 0)), firsts[player]):
+                out.append(where + "%s has %s points and %d firsts, should have %s and %d"
+                           % (named(player), points, held, _points(sums.get(player, 0)),
+                              firsts[player]))
     return out, []
 
 
 def expected_winners(awards: Sequence[Award]) -> Tuple[str, ...]:
-    """Everybody with the highest sum of points, for a board on which every row has one holder."""
-    sums: Dict[str, int] = {}
-    for row_id, able in expected_holders(awards).items():
-        sums[able[0]] = sums.get(able[0], 0) + _ROW_OF[row_id].points
+    """Everybody with the highest sum of points, for a board whose places can be told."""
+    sums = expected_sums(awards) or {}
     return tuple(sorted(p for p, n in sums.items() if n == max(sums.values())))
 
 
@@ -364,7 +395,7 @@ def check_final(reading: Reading) -> Tuple[List[str], List[str]]:
     if not m:
         return [], [where + "does not read: %s" % reading.final]
     expected = expected_holders(reading.known)
-    if any(len(able) > 1 for able in expected.values()):
+    if expected_sums(reading.known) is None:
         return [], [where + "cannot be judged: two players reached one row within %.0f seconds"
                     % TOO_CLOSE_SECONDS]
     dates: Dict[str, float] = {}

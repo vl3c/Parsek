@@ -51,7 +51,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] PlayerLogLineKeys = { "id", "name", "seq", "points", "held" };
 
         /// <summary>The keys of a milestone line after <c>index=</c>, likewise.</summary>
-        internal static readonly string[] RowLogLineKeys = { "id", "holders", "names", "ut", "points", "marks" };
+        internal static readonly string[] RowLogLineKeys = { "id", "holders", "names", "ut", "points", "marks", "later" };
 
         /// <summary>The keys whose value may hold spaces; the line quotes them.</summary>
         private static readonly string[] QuotedKeys = { "name", "names", "marks" };
@@ -59,11 +59,12 @@ namespace Parsek.TestCommands
         /// <summary>
         /// <c>kind=board count=&lt;n&gt; truncated=false ladder=&lt;id&gt; testGame=&lt;b&gt;
         /// players=&lt;p&gt; held=&lt;h&gt;</c>, then <c>player&lt;i&gt;id name seq points held</c> per
-        /// player in player id order, then <c>row&lt;j&gt;id holders names ut points marks</c> per
+        /// player in player id order, then <c>row&lt;j&gt;id holders names ut points marks later</c> per
         /// milestone that some player has a date for, in ladder order. <c>count</c> is the number of
         /// those rows and <c>held</c> the number that has a holder. <c>ut</c> is the earliest date that
         /// counts and <c>points</c> what each holder gets. <c>marks</c> lists every date something is
-        /// known about: <c>&lt;player id&gt;@&lt;ut&gt;:&lt;mark&gt;</c>, separated by spaces.
+        /// known about: <c>&lt;player id&gt;@&lt;ut&gt;:&lt;mark&gt;</c>, separated by spaces. <c>later</c> lists
+        /// the places behind the first in player order: <c>&lt;player id&gt;:&lt;place&gt;:&lt;points&gt;</c>, separated by commas.
         /// </summary>
         /// <param name="board">Null outside a race, before the first run of the exchange and for an
         /// unknown ladder: <c>ladder=none</c> and no rows.</param>
@@ -104,8 +105,16 @@ namespace Parsek.TestCommands
                 payload.Add(Kv(prefix + "ut", held ? Ut(row.HeldUT) : NoneValue));
                 payload.Add(Kv(prefix + "points", row.Share.ToDisplay()));
                 payload.Add(Kv(prefix + "marks", Marks(board, row)));
+                payload.Add(Kv(prefix + "later", Later(board, row)));
             }
             return payload;
+        }
+
+        private static string Later(RaceBoard board, BoardRow row)
+        {
+            string later = string.Join(",", Enumerable.Range(0, row.Cells.Length).Where(p => row.Cells[p].Place > 1)
+                .Select(p => board.Players[p].PlayerId + ":" + Int(row.Cells[p].Place) + ":" + row.Cells[p].Points.ToDisplay()));
+            return later.Length > 0 ? later : NoneValue;
         }
 
         private static string Marks(RaceBoard board, BoardRow row)
