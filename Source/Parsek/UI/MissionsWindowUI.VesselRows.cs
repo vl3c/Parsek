@@ -40,17 +40,66 @@ namespace Parsek
                 return 0;
 
             bool loopAuthoring = ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode);
+            // A single-interval vessel has no detail to expand; Basic never expands (the detail
+            // is the authoring surface). Expandability never depends on the inclusion state, so
+            // a checkbox click cannot change the control count mid-frame.
+            bool expandable = loopAuthoring && row.Intervals.Count > 1;
+            // Built only when something asks for it: the walk passes every row of every mission
+            // on every pass, in view or not.
+            string expandKey = (expandable && expandedVessels.Count > 0) || renamingVesselKey != null
+                ? CollapseKey(mission, row.OwnerHeadId) : null;
+            bool expanded = expandable && expandKey != null && expandedVessels.Contains(expandKey);
+
+            // The row's rename key is its collapse key (mission id + head recording id), so
+            // a tree shown by two missions arms one editor, not two.
+            bool renaming = expandKey != null && renamingVesselKey == expandKey;
+            if (BeginRow(RowKindVessel, mission, row.OwnerHeadId, renaming))
+            {
+                DrawVesselRowLine(row, mission, depth, isLast, ctx,
+                    expandKey ?? CollapseKey(mission, row.OwnerHeadId), expandable, expanded, renaming);
+                EndRow();
+            }
+            int rows = 1;
+
+            // The expanded interval detail: this vessel's structural intervals as FLAT, equally
+            // indented sub-rows with their independent checkboxes and the four date columns.
+            // Interval j's composition-graph parent is interval j-1 (whose children carry the
+            // peel that ended it), so the T1.3 delta labels ride along.
+            if (expanded)
+            {
+                for (int j = 0; j < row.Intervals.Count; j++)
+                {
+                    MissionCompositionNode interval = row.Intervals[j];
+                    bool selfExcluded = mission.ExcludedIntervalKeys.Contains(interval.HeadLegId);
+                    DrawCompositionRow(interval, mission, depth + 1,
+                        j == row.Intervals.Count - 1 && row.Children.Count == 0,
+                        true, selfExcluded, selfExcluded, false, false,
+                        ctx, j > 0 ? row.Intervals[j - 1] : null,
+                        MissionVesselRowBuilder.IntervalDetailLabel(row, j, ctx.VesselNames),
+                        IntervalRowDrawsReFly(row, interval));
+                    rows++;
+                }
+            }
+
+            // Separation lineage: the pieces that left this vessel, one level deeper.
+            for (int c = 0; c < row.Children.Count; c++)
+            {
+                rows += DrawVesselRow(row.Children[c], mission, depth + 1,
+                    c == row.Children.Count - 1, ctx);
+            }
+            return rows;
+        }
+
+        // The vessel row itself: one table row.
+        private void DrawVesselRowLine(MissionVesselRow row, Mission mission, int depth, bool isLast,
+            RowDeriveContext ctx, string expandKey, bool expandable, bool expanded, bool renaming)
+        {
+            bool loopAuthoring = ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode);
             MissionVesselInclusion inclusion =
                 MissionVesselRowBuilder.ClassifyInclusion(row, mission.ExcludedIntervalKeys);
             // Loop-selection styling is Advanced-only: in Basic an excluded vessel draws plain,
             // since the selection it reports only means something to a loop Basic cannot see.
             bool greyed = loopAuthoring && inclusion == MissionVesselInclusion.None;
-            // A single-interval vessel has no detail to expand; Basic never expands (the detail
-            // is the authoring surface). Expandability never depends on the inclusion state, so
-            // a checkbox click cannot change the control count mid-frame.
-            bool expandable = loopAuthoring && row.Intervals.Count > 1;
-            string expandKey = CollapseKey(mission, row.OwnerHeadId);
-            bool expanded = expandable && expandedVessels.Contains(expandKey);
 
             GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
 
@@ -117,9 +166,7 @@ namespace Parsek
                 tooltip = RewatchEditLock.AppendRenameLockedHover(tooltip);
             var wideContent = new GUIContent(wide, tooltip);
 
-            // The row's rename key is its collapse key (mission id + head recording id), so
-            // a tree shown by two missions arms one editor, not two.
-            if (renamingVesselKey == expandKey)
+            if (renaming)
                 DrawVesselRowRenameField();
             else if (DrawWideRowCell(wideContent, depth, expandable || renameRefusal == null))
                 HandleVesselRowClick(row, mission, expandKey, expandable, expanded, renameRefusal,
@@ -147,35 +194,6 @@ namespace Parsek
             else
                 DrawInteractBlank();
             GUILayout.EndHorizontal();
-            int rows = 1;
-
-            // The expanded interval detail: this vessel's structural intervals as FLAT, equally
-            // indented sub-rows with their independent checkboxes and the four date columns.
-            // Interval j's composition-graph parent is interval j-1 (whose children carry the
-            // peel that ended it), so the T1.3 delta labels ride along.
-            if (expanded)
-            {
-                for (int j = 0; j < row.Intervals.Count; j++)
-                {
-                    MissionCompositionNode interval = row.Intervals[j];
-                    bool selfExcluded = mission.ExcludedIntervalKeys.Contains(interval.HeadLegId);
-                    DrawCompositionRow(interval, mission, depth + 1,
-                        j == row.Intervals.Count - 1 && row.Children.Count == 0,
-                        true, selfExcluded, selfExcluded, false, false,
-                        ctx, j > 0 ? row.Intervals[j - 1] : null,
-                        MissionVesselRowBuilder.IntervalDetailLabel(row, j, ctx.VesselNames),
-                        IntervalRowDrawsReFly(row, interval));
-                    rows++;
-                }
-            }
-
-            // Separation lineage: the pieces that left this vessel, one level deeper.
-            for (int c = 0; c < row.Children.Count; c++)
-            {
-                rows += DrawVesselRow(row.Children[c], mission, depth + 1,
-                    c == row.Children.Count - 1, ctx);
-            }
-            return rows;
         }
 
         // Renders one composition node (a structural interval, a peeled-off branch, or a roster
@@ -228,6 +246,9 @@ namespace Parsek
             RowDeriveContext ctx, MissionCompositionNode parent, string labelOverride = null,
             bool drawReFly = false)
         {
+            if (!BeginRow(RowKindInterval, mission, node.HeadLegId))
+                return;
+
             // MinHeight floors the row at the recordings-table row stride so the rows do not pack
             // too tightly (label-only cells alone measure shorter than a recordings row).
             GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
@@ -329,6 +350,7 @@ namespace Parsek
                 DrawInteractBlank();
 
             GUILayout.EndHorizontal();
+            EndRow();
         }
 
         /// <summary>
@@ -473,6 +495,9 @@ namespace Parsek
 
         private void DrawChapterHeaderRow(Mission mission, MissionChapterEntry chapter, int depth)
         {
+            if (!BeginRow(RowKindChapter, mission, chapter.AnchorKey))
+                return;
+
             // Read the tri-state ONCE, before the toggle: the click handler mutates the excluded
             // set mid-frame, and a state re-read afterwards could change which CONTROL this row
             // draws between the Layout and Repaint passes of the same frame (IMGUI's
@@ -537,6 +562,7 @@ namespace Parsek
 
             DrawBlankDataCells();
             GUILayout.EndHorizontal();
+            EndRow();
         }
 
         // The "Start event" cell. A same-tree Dock / Board boundary names the OTHER vessel that
