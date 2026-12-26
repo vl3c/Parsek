@@ -88,7 +88,7 @@ namespace Parsek
         internal const string UsGreeble = "USModuleGreeble";
         internal const string UsAdvancedScience = "USAdvancedScience";
         internal const string HabTechUpgrades = "ModuleHabTechSolarPanel";
-        private const string HabTechItem = "ModuleHabTechItem";
+        internal const string HabTechItem = "ModuleHabTechItem";
 
         internal static readonly string[] ModuleNames =
         {
