@@ -26292,6 +26292,13 @@ def wall_budget_block(now: float, deadline: Optional[float],
 # Keyed by mission name. A mission ABSENT from this table declares nothing and its
 # result JSON is byte-identical to before.
 MISSION_HANDOFF_CONTRACTS: Dict[str, Dict] = {
+    # The mission stops while the ship is on its way. That it passes the Mun, and what Parsek
+    # makes of a passage nobody flies, comes after it.
+    "b5_mun_coast": {
+        "terminal": "COAST-LEFT",
+        "unverifiedByMission": ["munPassage"],
+        "verifiedBy": ["WarpToUT", "logContracts"],
+    },
     # kx_rewind_watch declares the SAME axis of gap science_bench_recover does, and
     # GS-6 is what made it worth writing down. The mission flies, commits, rewinds
     # and drives the watch; it reads NOTHING about ghosts, and the PART-SWEEP phase
@@ -36974,6 +36981,59 @@ def evaluate_mfr_assertions(frames, params: MfrParams,
         min_target_altitude=getattr(flight, "min_target_altitude", None))
     rows.extend(return_tail_rows(frames, params, state))
     return rows
+
+
+# ---------------------------------------------------------------------------
+# MUN-COAST: the flight that is left on its way (mission b5_mun_coast, RACE-33)
+# ---------------------------------------------------------------------------
+# CS-5's machine verbatim up to the coast, and there it ends: the lane leaves the ship and
+# passes the Mun from the Tracking Station. The flight is over when the correction rounds are
+# spent, no burn is planned and the vessel's own orbit leads into the target.
+
+MUN_COAST_LEFT = "COAST-LEFT"
+
+
+def mun_coast_is_left(flight: B5State, snapshot: TelemetrySnapshot) -> bool:
+    """The ship reaches the target with nobody at the controls: B5 is in its coast with no
+    correction round owed, the vessel is in the home SOI with an empty node list, and the
+    next SOI change stock predicts is into the target. An unreadable channel is a no. Pure."""
+    return (flight.phase == B5_COAST_TO_TARGET and not _b5_rounds_pending(flight)
+            and not snapshot.vessel_lost and snapshot.node_count == 0
+            and snapshot.body == flight.params.home_body
+            and snapshot.next_body == flight.params.target_body
+            and _is_finite(snapshot.time_to_soi) and snapshot.time_to_soi > 0.0)
+
+
+def mun_coast_decide(state: MfrState,
+                     snapshot: TelemetrySnapshot) -> Tuple[MfrState, List[Action]]:
+    """``mfr_decide`` until the coast is safe to leave (MUN_COAST_LEFT, done). A craft that
+    is in the target's SOI before that has flown past the point of the lane and fails."""
+    if state.done:
+        return state, []
+    if mun_coast_is_left(state.flight, snapshot):
+        stop = [Action(ACTION_SET_RAILS_WARP, 0.0)] if state.flight.warp_cmd != 0 else []
+        if state.warp_to_cmd is not None or _is_finite(snapshot.warping_to):
+            stop = [Action(ACTION_CANCEL_WARP)]
+        left = _mfr_enter(state, state.block, MUN_COAST_LEFT, snapshot.ut, warp_to_cmd=None)
+        return replace(left, done=True), stop
+    st, actions = mfr_decide(state, snapshot)
+    if not st.done and st.phase == B5_TARGET_FLYBY:
+        return _mfr_fail(st, "in the SOI of %s before the coast could be left"
+                             % st.flight.params.target_body), actions
+    return st, actions
+
+
+def evaluate_mun_coast_assertions(state: Optional[MfrState]) -> List[AssertionOutcome]:
+    """``reachedOrbit`` (B5's row) and ``coastLeadsToTarget``: the machine ended in
+    MUN_COAST_LEFT, whose gate read the target as the next SOI. The passage itself is not
+    seen (MISSION_HANDOFF_CONTRACTS)."""
+    phases = tuple(getattr(state, "phases_reached", ()) or ())
+    target = state.flight.params.target_body if state is not None else None
+    met = MUN_COAST_LEFT in phases
+    return [AssertionOutcome("reachedOrbit", B5_ORBIT in phases, phases[-1] if phases else None,
+                             {"required": B5_ORBIT}),
+            AssertionOutcome("coastLeadsToTarget", met, target if met else None,
+                             {"required": MUN_COAST_LEFT, "target": target})]
 
 
 def return_tail_rows(frames, params, state) -> List[AssertionOutcome]:

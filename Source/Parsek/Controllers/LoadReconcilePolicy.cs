@@ -131,7 +131,8 @@ namespace Parsek
         /// in the race scenario module's own node. Absent from every single-player save.</summary>
         RaceSharedMark,
         /// <summary><c>RaceFactsNode</c>: whether Parsek's test tools ran in the player's save, and its dated
-        /// marks (<c>SAVE_MARK</c>), in the race scenario module's own node. Absent from every single-player save.</summary>
+        /// marks (<c>SAVE_MARK</c>), and which ship made each first fly-by (<c>FLYBY</c>), in the race scenario module's
+        /// own node. Absent from every single-player save.</summary>
         RaceFacts,
         /// <summary><c>Recording.TerminalSpawnSupersededByRecordingId</c>: the mark a docking puts on
         /// the committed ship it absorbs, so no replay spawns that ship again; saved on the

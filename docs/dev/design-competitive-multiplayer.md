@@ -354,7 +354,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - Second place earns nothing (decision card "Give later players a share of a milestone's points?", answer "Keep it as it
   is"; 7.8).
 - A fly-by reached while the player is outside the flight counts for the ship it happened to (decision card "Count the
-  fly-by and warn"; 7.8, R7-05).
+  fly-by and warn"; 7.8, R7-05). Built 2026-12-26.
 - The Space Race window has a Ranking tab and a common Timeline tab at least: "it should be clear from the structure of the
   Space Race window - each player ranked with their score, and we need to show where that score comes from" (7.13,
   R7-06).
@@ -914,7 +914,11 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               and an earlier re-earn; since = the seq of this
                               player's standing in which this exact date first
                               appeared, carried forward unchanged while the date
-                              stands (7.10, 7.11)
+                              stands (7.10, 7.11). A fly-by of a ship nobody was
+                              flying has a child COAST: the orbit its flight left it
+                              on and, in REACHED, the orbit and the sphere of
+                              influence of the body, the proof of a date after the
+                              end of the flight (7.8)
   LEFTOVERS { L recordingId fromUT untilUT vtype ... }
                             - what the player's flights left in the world and for
                               how long (7.7); untilUT empty = still there; vtype =
@@ -972,7 +976,8 @@ RaceLink (the race mark; in the save, in a scenario node of its own, 7.1)
   The same scenario node carries two children with the lifetime of the save:
   SHARED { through }: how many of this player's standings were in the shared folder
   (7.2, 15.7), and
-  RACE_FACTS (test tooling ran, the debug completions, the save marks; 7.12). A
+  RACE_FACTS (test tooling ran, the debug completions, the save marks; 7.12; which
+  ship made each first fly-by and when, 7.8). A
   cold load and a quickload take it from the loaded save; a rewind, a Re-Fly start
   and a discarded Re-Fly keep what was known as well (15.7). No suit state is
   kept: the suit is locked to the look, and every load dresses the roster in it
@@ -2477,6 +2482,29 @@ allowance matters because a flight is cut into several recordings (at a staging,
 atmosphere boundary, by a Re-Fly) and a milestone can fall on a boundary. An entry that fails
 is shown as "unverified" and scores nothing. Notes from the review:
 
+- **A fly-by needs no pilot, so there the orbit is the proof** (owner, 2026-12-26; built, R7-05). Stock reports
+  the first fly-by of a body for every ship in the game, also while the player is in the Space Center or the
+  Tracking Station or flies another ship. The ledger then names no flight, or the wrong one, and its date is the end of
+  the time step stock saw it in, up to half an hour late at the highest warp. The ledger stays as it is. In a
+  multiplayer save stock's call also tells which ship it was, and the race keeps that with the second the ship crossed the
+  border (`RACE_FACTS`). The share books the fly-by to the ship's own flight that covers the date or, when there is
+  none, to its last one before it, with the date that flight's last orbit gives. Every PC then checks from the shared file
+  alone: the ship was left alone from the end of that flight to the date (its LEFTOVERS row: no later flight, dock, board or
+  recovery), and by the elements in the row it crosses the body's border inwards within one second of the
+  date. Everything else stays unverified: a ship that was never recorded, one that was touched before, an orbit that
+  leads elsewhere, and a second body met on the way (only the orbit the flight ended on is followed). The recorded orbit may
+  differ from the second stock saw by a minute and a thousandth of the way. The fly-by of a flown ship is dated by the
+  crossing as well.
+  - A dropped piece can cross first, also one that was never recorded (past the limit of recorded debris; stock's number
+    of the launch, `mission` in the fact, tells its mission). The date is then that of a ship of its mission: by the orbit it was
+    left on, else the piece's own date when the mission was being flown then (by a
+    Re-Fly only when the ledger names it), else the moment a ship of the mission was
+    flown in over the border later on. With none of these it is unverified.
+  - A Re-Fly has the ship and the launch of the flight it replaces, but it is another way. Being flown at the old date it
+    shows nothing: the date counts only when the new flight left the ship on an orbit that leads there. When the new flight gets
+    there itself, stock reports that and the later date counts. A flight the optimizer cut or joined is still the same one.
+  - While a shared mission is flown on, its rows are those of the newest standing, and the fly-by is not
+    shared a second time without a flight.
 - Stock completes the "return from" milestones when the vessel touches down on Kerbin
   (checked in the stock code: on the change to landed or splashed), not at recovery, so they
   fall inside the flight.
@@ -3402,7 +3430,8 @@ not taken; the reasons above are the ones to answer first.
     board are joint winners; there is no tiebreak (7.10).
 12. **A milestone reached with no recording behind it** (a row the ledger holds without a
     flight): the exporter names the flight whose range covers the date; if there is none it
-    is listed as unverified and scores nothing (7.8). A row tagged to a flight that is no
+    is listed as unverified and scores nothing (7.8). A fly-by of a ship that was left on its
+    way there is the exception: its orbit shows it (7.8). A row tagged to a flight that is no
     longer effective is dropped, never credited to another flight.
 12a. **I played some days with Parsek removed.** What I reached then has no flight to show, so
     it is unverified and scores nothing, even if another flight of mine covers the date (7.8).
@@ -4524,7 +4553,7 @@ The sizes and the order of the prerefactors are in 15.11.
 | `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3: `local.cfg` says so and `RaceSession.MarkNow` puts it into the mark), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
 | `RaceSession` | memory | one scene of the loaded save | Built by the race scenario module's load in each scene, from `RaceLink` and `local.cfg`, and dropped in its `OnDestroy`; its one static, `RaceSession.Current`, is tagged `scene` in `scripts/arch/lifetimes.toml` |
 | `SHARED { through }`, the highest number of this player's standings that were in the shared folder | the race scenario node, through the `IRaceScenarioChild` hook | the save | It only grows: every load takes the loaded save's number, and the exchange raises it to what this visit of the save has shared. A save that comes to another PC without its race directory waits by it for the sync program (7.2). |
-| The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load, which a quickload (F9) is too, takes the loaded save's copy; every other load (a scene change, a revert, a plain rewind, a Re-Fly start, a discarded Re-Fly) takes the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim, and so is what a newer build wrote inside this one. When a child does not load, the whole node is held and goes back as it was. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
+| The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12; which ship made each first fly-by and when it crossed the border, `FLYBY` rows, 7.8) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load, which a quickload (F9) is too, takes the loaded save's copy; every other load (a scene change, a revert, a plain rewind, a Re-Fly start, a discarded Re-Fly) takes the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim, and so is what a newer build wrote inside this one. When a child does not load, the whole node is held and goes back as it was. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
 | Rival store | memory | the loaded save, rebuilt each scene | Replaced whole, never edited in place |
 | `RaceLocal`: folder location, display name and look, show toggles, last export digest, time of the last sync, whether the first import after joining is done, who held each first when the player was last told and which final result they were told (7.8, 7.10); local copies of `race.cfg` and of the own `player.cfg` | `Race/local.cfg`, `Race/race.cfg` and `Race/own/player.cfg` beside the save | the machine | Not in the save, so no load rolls a setting back; missing file means "ask for the folder again" and the name and look are read back from the newest standing of the own mirror, else from `Race/own/player.cfg` (the join record, never edited); the Settings folder change rebuilds the shared `race.cfg` and `player.cfg` from the local copies |
 | Rival cache, witness log, own mirror | `Race/` beside the save | until deleted | Never named by the save, never synced. Checked in the inventory: no save-folder sweep walks unknown children of `Parsek/`, Parsek's own file collector walks only its recordings, rewind points and saves folders, and a race save has a footprint from birth so no pre-Parsek backup is taken. Three sweeps do take the whole folder and get the change of addition A7: `collect-logs.py`, the test-batch crash reconcile, and the in-game test runner's batch snapshot and restore |

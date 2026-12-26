@@ -7,6 +7,13 @@ EXPECTED never comes from a number that Parsek worked out. It comes from
   - the moments stock itself awarded a milestone, which the game's log keeps as they happen
     (``hlib.MILESTONE_AWARD_LINE_RE``), each with the game clock of the event that announced it
     (the ``AddEvent: MilestoneAchieved`` line before it) and the player whose save was loaded;
+    of a fly-by, the moment the ship crossed the border instead (the ``Fly-by noted`` line,
+    whose ``crossed`` is the start of the orbit stock gave the ship there), because stock
+    announces it at the end of a time step of up to half an hour under warp. Of one that
+    happened with nobody flying the ship, the date the game shares it with (``Fly-by of a
+    ship nobody was flying``): the recorded orbit gives it, and it may be a minute and more
+    from the crossing, so two dates near each other are told apart only by the one the board
+    has. This one date is Parsek's; who holds the row is still worked out here;
   - the same moments of the lanes flown before, which the campaign runner hands on with the
     shared folder (``campaign.race_awards``), because a rival's flights are in another log;
   - ``LADDER``, this file's own copy of the ladder ``standard-1`` (a test holds it to the
@@ -97,6 +104,11 @@ _GATE_RE = re.compile(r"\[Race\] Gate: race save raceId=\S+ playerId=(?P<player>
 _NO_RACE_RE = re.compile(r"\[Race\] Gate: (?:not a race save|cleared at main menu)")
 _EVENT_RE = re.compile(r"AddEvent: MilestoneAchieved key='(?P<id>[^']+)' tag='[^']*' "
                        r"ut=(?P<ut>-?[0-9]+(?:\.[0-9]+)?)")
+_FLYBY_RE = re.compile(r"\[FactCapture\] Fly-by noted: id=(?P<id>\S+) ut=\S+ "
+                       r"crossed=(?P<ut>-?[0-9]+(?:\.[0-9]+)?) ")
+# Its flight is <none> while nothing shows the fly-by, and then the date does not score.
+_SHARED_FLYBY_RE = re.compile(r"\[RaceExport\] Fly-by of a ship nobody was flying: id=(?P<id>\S+) "
+                              r"reported=\S+ date=(?P<ut>-?[0-9]+(?:\.[0-9]+)?) flight=(?!<none>)\S+ ")
 _MARK_RE = re.compile(r"MISSIONMARK label=(?P<label>.*?) ut=(?P<ut>\S+)")
 _BOARD_RE = re.compile(r"listhandles kind=board count=(?P<count>\d+) truncated=\S+ "
                        r"ladder=(?P<ladder>\S+) testGame=\S+ players=(?P<players>\d+) held=\d+")
@@ -154,12 +166,22 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
     errors: List[str] = []
     player: Optional[str] = None
     dates: Dict[str, float] = {}
+    crossings: Dict[str, float] = {}
     board: Optional[Reading] = None
     for index, line in enumerate((log_text or "").splitlines()):
         m = _GATE_RE.search(line)
         if m or _NO_RACE_RE.search(line):
             player = m.group("player") if m else None
-            dates = {}
+            dates, crossings = {}, {}
+            continue
+        m = _FLYBY_RE.search(line)
+        if m:
+            crossings[m.group("id")] = float(m.group("ut"))
+            continue
+        m = _SHARED_FLYBY_RE.search(line)
+        if m:
+            awards = [Award(a.player, a.milestone, float(m.group("ut")))
+                      if (a.player, a.milestone) == (player, m.group("id")) else a for a in awards]
             continue
         m = _EVENT_RE.search(line)
         if m:
@@ -170,7 +192,8 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
             milestone = m.group("id")
             if player is None or milestone not in _ROW_OF:
                 continue
-            award = Award(player, milestone, dates.pop(milestone, None))
+            announced = dates.pop(milestone, None)
+            award = Award(player, milestone, crossings.pop(milestone, announced))
             if award.ut is None:
                 errors.append("%s of %s has no date in the log" % (milestone, player))
             if any(a.player == player and a.milestone == milestone for a in awards):
