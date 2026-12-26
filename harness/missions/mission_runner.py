@@ -701,6 +701,8 @@ class KrpcMissionControl(MissionControl):
         # disagrees), or "" while none was refused. ACTION_MJ_ENGAGE_ASCENT reads
         # it and withholds the engage. Only the career and classic-path setters write it.
         self._mj_config_refusal = ""
+        # True once the mission itself chose MechJeb's "skip circularization".
+        self._mj_skip_circularization_set = False
         # The classic-path values the loft overwrote (property -> value read before the
         # write), written back at ACTION_MJ_RESTORE_CLASSIC_PATH or at close(): MechJeb
         # keeps its ascent settings per craft type and globally, so the loft must not
@@ -1784,6 +1786,7 @@ class KrpcMissionControl(MissionControl):
                     % self._mj_config_refusal))
                 return
             self._force_node_executor_autowarp("ascent engage")
+            self._clear_leftover_skip_circularization()
             self._ascent.enabled = True
         elif kind == mlib.ACTION_MJ_REBIND_ASCENT:
             # Re-read the AscentAutopilot handle off the ACTIVE vessel: _ascent was
@@ -5329,6 +5332,31 @@ class KrpcMissionControl(MissionControl):
                 "Warn", "MjConfig", "classic path restore failed for %s: %s"
                 % (context, "; ".join(failed))))
 
+    def _clear_leftover_skip_circularization(self) -> None:
+        """Turn MechJeb's "skip circularization" off when this mission never chose it.
+
+        MechJeb keeps the setting per KSP copy, so a mission that switched it on
+        (b4_reentry_career) leaves it on for every later flight of that copy, and the
+        next ascent coasts through its apoapsis and never reaches orbit (RACE-33 run
+        2026-12-26_2323). Off is MechJeb's own default. Never withholds the engage: a
+        failed read or write is only logged."""
+        if self._mj_skip_circularization_set:
+            return
+        try:
+            if not self._ascent.skip_circularization:
+                return
+            self._ascent.skip_circularization = False
+            left = bool(self._ascent.skip_circularization)
+        except Exception as exc:  # noqa: BLE001
+            _stdout_sink(mlib.format_mission_log_line(
+                "Warn", "MjConfig", "skip_circularization left as it is (%s: %s)"
+                % (type(exc).__name__, str(exc)[:160])))
+            return
+        _stdout_sink(mlib.format_mission_log_line(
+            "Warn" if left else "Info", "MjConfig",
+            "skip_circularization was on from an earlier flight of this KSP copy: %s"
+            % ("could not be turned off" if left else "turned off")))
+
     def _perform_mj_ascent_setting(self, action: "mlib.Action") -> None:
         """SET-then-READ-BACK one MechJeb AscentAutopilot setting (the CS-4 career
         setters). KRPC.MechJeb surfaces, from GameData/kRPC/KRPC.MechJeb.json:
@@ -5348,6 +5376,7 @@ class KrpcMissionControl(MissionControl):
                 got = int(staging.autostage_limit)
             elif kind == mlib.ACTION_MJ_SET_SKIP_CIRCULARIZATION:
                 label, want = "skip_circularization", bool(action.value)
+                self._mj_skip_circularization_set = True
                 self._ascent.skip_circularization = want
                 got = bool(self._ascent.skip_circularization)
             else:
