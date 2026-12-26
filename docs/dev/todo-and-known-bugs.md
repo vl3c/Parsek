@@ -28,10 +28,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause of the wrong place: a flight committed with a predicted ending and flown on later loses the predicted part (`SplitRuleV4.DropPredictedPartAtLink`) but keeps the stored end orbit as commit evidence. That orbit is the prediction's, reached days or weeks after the piece ends and often round another body. The coast, the watch camera, the map icon and the CommNet node of a waiting ship all took it.
 - Cause of the missed hand-over: the coasting ghost and the next one were far apart, so the distance rule kept the next ghost's parts unloaded, and a watch goes over only to a ghost that is drawn. Where one split gave two recordings that begin together, the coast could also wait for the one that holds a single sample.
 - **Fix:** an end orbit dated after the recording's end is not used. The ship takes the orbit it was flown on: the orbit piece it ends in, else the last one or the stored one when the last recorded frames still fly it, else the orbit of those frames (`RecordedEndOrbit`). A coast whose seed comes from the last frames takes the same, because that seed is turned by the body's rotation since. A watched coast loads the next ghost itself after 1 s of waiting (`TryBuildWatchedTakeover`), and of two recordings that begin together the one that flies on takes over.
+- **Second fix, same day:** when the next piece of the chain holds a single moment, which is never drawn, the coast waits for the recording that goes on from it (`ResolvePieceThatFlies`). The flight on the first fix showed an unwatched ghost waiting 30 s for such a piece; a watched one would have lost its watch.
 - After the 30 s nothing changed: a watch holds 3 s, looks for a next recording once more and ends or goes to another ship; an unwatched ghost goes.
 - Nothing is rewritten in a save. The real ship at the end is not touched: such a piece never spawns one while the later flight stands, and its prediction comes back with `PredictedEndingRecovery` when that flight goes.
 - Left: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps to the next piece's place at its start.
-- Tests: `RecordedEndOrbitTests`, a made-up moon flyby with an end orbit round the Sun.
+- Tests: `RecordedEndOrbitTests`, a made-up moon flyby with an end orbit round the Sun; `ChainPauseCoastTests` for the single moment. A private lane flew the first fix (2026-12-26): the probe coasted round its moon and handed the watch over, 0.21 m apart.
 
 ---
 

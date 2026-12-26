@@ -1059,6 +1059,7 @@ namespace Parsek
             int next = ResolveChainNextSlotIndex(evt.Index);
             if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || next < 0 || next >= committed.Count)
                 return false;
+            next = ResolvePieceThatFlies(next, committed, CurrentTimelineInactiveRecordingReasons(committed));
             Recording piece = committed[next];
             double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(piece);
             if (!(startUT - rec.EndUT > SeamCarry.MaxGapSeconds) || !(evt.CurrentUT < startUT)
@@ -1075,6 +1076,35 @@ namespace Parsek
             }
             BeginContinuationCoast(evt.Index, rec, state, watched, next, startUT, segment, encode, source);
             return true;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="next"/>, or, when that chain piece holds a single moment (a flight taken over by
+        /// another recording in the instant it was picked up), the recording of the same ship that goes on from it.
+        /// Nothing is drawn for a single moment, so a coast that waited for it would miss its hand-over and end a
+        /// watch. <paramref name="next"/> stays when nothing goes on from it.
+        /// </summary>
+        internal static int ResolvePieceThatFlies(int next, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
+        {
+            const double tol = GhostCommNetMath.ContinuationTakeoverToleranceSeconds;
+            Recording piece = committed[next];
+            // Every step ends later than the one before it, so this ends.
+            while (piece != null)
+            {
+                double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(piece);
+                if (piece.EndUT - startUT > tol)
+                    break;
+                GhostCommNetMath.ResolveContinuationTakeover(piece, committed, null, timelineInactiveIds, out Recording carrier);
+                if (carrier == null
+                    || !(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(carrier) >= startUT - tol))
+                    return next;
+                piece = carrier;
+            }
+            for (int i = 0; i < committed.Count; i++)
+                if (ReferenceEquals(committed[i], piece))
+                    return i;
+            return next;
         }
 
         private void BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
