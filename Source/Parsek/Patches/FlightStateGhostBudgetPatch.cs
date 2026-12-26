@@ -32,7 +32,8 @@ namespace Parsek.Patches
     /// <para>
     /// The race limit is applied here and not by a patch of its own: it lowers the same global for
     /// the same build, and the ghosts are added on top of the lowered number. It follows
-    /// <see cref="RaceGate.HasRaceMark"/>, so it holds while Parsek is inert.
+    /// <see cref="RaceGate.HasRaceMark"/>, so it holds while Parsek is inert. Two vessels are never
+    /// dropped by it: the debris piece the player is flying, and the one of <see cref="BuildKeeping"/>.
     /// </para>
     /// </summary>
     [HarmonyPatch(typeof(FlightState), MethodType.Constructor, new Type[0])]
@@ -48,6 +49,25 @@ namespace Parsek.Patches
             public int GhostCount;
             /// <summary>The budget real vessels get: the player's, or the race limit when that is lower.</summary>
             public int HeldBudget;
+            /// <summary>The debris vessel this build must hold; null when there is none.</summary>
+            public Vessel Kept;
+        }
+
+        // The debris vessel about to be flown, for the length of BuildKeeping; otherwise null.
+        private static Vessel keptDebris;
+
+        /// <summary>Runs a save whose build keeps <paramref name="vessel"/> although it is debris.</summary>
+        internal static void BuildKeeping(Vessel vessel, Action save)
+        {
+            keptDebris = vessel;
+            try
+            {
+                save();
+            }
+            finally
+            {
+                keptDebris = null;
+            }
         }
 
         /// <summary>Test seam: replaces the live ghost-vessel count.</summary>
@@ -160,6 +180,28 @@ namespace Parsek.Patches
             GameSettings.MAX_VESSELS_BUDGET = adjustment.OriginalBudget;
         }
 
+        /// <summary>
+        /// Stock never drops a vessel whose type is above Debris (<c>Vessel.isCommandable</c>), and the
+        /// type is a plain field the snapshot copies, so a debris vessel is kept by another type for
+        /// the length of the build. Returns the vessel to give its type back, or null.
+        /// </summary>
+        internal static Vessel Keep(Vessel vessel)
+        {
+            if (ReferenceEquals(vessel, null) || vessel.vesselType != VesselType.Debris)
+                return null;
+            vessel.vesselType = VesselType.Unknown;
+            return vessel;
+        }
+
+        internal static void GiveTypeBack(Vessel kept)
+        {
+            if (ReferenceEquals(kept, null))
+                return;
+            kept.vesselType = VesselType.Debris;
+            if (kept.protoVessel != null)
+                kept.protoVessel.vesselType = VesselType.Debris;
+        }
+
         private static int CountLiveGhostMapVessels()
         {
             if (GhostCountOverrideForTesting != null)
@@ -199,12 +241,16 @@ namespace Parsek.Patches
                     "FlightState vessel budget: ghost exclusion failed, ghosts count against the budget: " +
                     ex.GetType().Name + ": " + ex.Message);
             }
-            __state = Apply(ghostCount, RaceGate.HasRaceMark);
+            bool raceSave = RaceGate.HasRaceMark;
+            __state = Apply(ghostCount, raceSave);
+            if (raceSave)
+                __state.Kept = Keep(keptDebris ?? FarWatchPlayerVessel.Resolve());
         }
 
         static void Finalizer(BudgetAdjustment __state)
         {
             Restore(__state);
+            GiveTypeBack(__state.Kept);
         }
     }
 }

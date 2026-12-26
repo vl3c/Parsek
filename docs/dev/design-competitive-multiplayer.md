@@ -2721,6 +2721,10 @@ when they differ from the race's:
   never changed and their single-player games keep it, and it holds while Parsek is off. The players'
   boards and skies cannot differ by it: debris is not shared as a leftover (7.7), so each player only
   ever has their own. Nothing says it on screen.
+  Fly and Switch-To still reach the vessel they were asked for. Stock saves, then names the vessel by its
+  place in the live list, where the debris it has just left out of that save still counts, and so lands in
+  a later vessel; it does that at its own 250 too. In a race save the place is looked up in the saved list
+  (`RaceVesselFocusPatch`). A debris piece the player flies, or asks to fly, is never the one left out.
 - **Cheat and debug tools, per flight.** Each recording entry of a standing says whether a
   tool from a fixed list was on or was used while that flight was recorded. The list is
   explicit, because "a cheat" is not one switch:

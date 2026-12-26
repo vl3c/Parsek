@@ -1604,3 +1604,9 @@ name = "Parsek.RaceMainThreadTransport"
 reason = "the race exchange's file work on the main thread"
 [type.fields]
 HeldOffline = "process: set only by the automation verb RaceCommand action=offline / online; false in every game a player starts"
+
+[[type]]
+name = "Parsek.Patches.FlightStateGhostBudgetPatch"
+reason = "stock's vessel budget for the one save state being built"
+[type.fields]
+keptDebris = "scoped: set around the one save BuildKeeping runs (try/finally); null between calls"

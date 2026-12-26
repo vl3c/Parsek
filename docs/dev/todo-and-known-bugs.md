@@ -2929,8 +2929,16 @@ Fix: in a race save `FlightStateGhostBudgetPatch` holds the number to `RaceDebri
 build of the save state and restores the player's afterwards; the map ghosts are added on top as before. Only
 debris is dropped, the oldest first, and no recording changes.
 
-Proof: xUnit `FlightStateGhostBudgetPatchTests`; in game RACE-28-older-saves-refused, which now runs with
-stock's limit off and requires the line `race debris limit, MAX_VESSELS_BUDGET -1 -> 100`. Flight owed.
+The review found that stock then flies the wrong vessel: Fly, a far Switch-To, the alarms and the launch site's
+"go to" save first and pass the vessel's place in the live list, where the debris left out of that save still
+counts (decompiled 1.12.5, `FlightDriver.StartAndFocusVessel` and its callers; stock does it at its own 250).
+`RaceVesselFocusPatch` looks the vessel up in the saved list, in a race save only, and keeps a debris piece that
+is itself flown or about to be.
+
+Proof: xUnit `FlightStateGhostBudgetPatchTests`, `RaceVesselFocusTests`; in game RACE-28-older-saves-refused, which
+runs with stock's limit off and requires the line `race debris limit, MAX_VESSELS_BUDGET -1 -> 100` (green
+`2026-12-26_1816` before the focus fix), and the new cell `FlyReachesItsVesselPastTheDebrisLimit` on
+RACE-24-rival-cells-orbit. A flight of both with the focus fix is owed.
 
 ## ~~MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet~~ [DONE 2026-12-24, PR 3722; multiplayer R1-29, design 7.16; lane RACE-28 green]
 
