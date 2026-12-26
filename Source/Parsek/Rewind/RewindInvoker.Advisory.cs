@@ -70,11 +70,13 @@ namespace Parsek
                     // opposite wording instead of sharing the outer catch.
                     var siblingNames = ResolveReFlySiblingSlotNames(
                         rp, selectedSlotId, RecordingStore.CommittedRecordings);
-                    string advisoryBody = ComposeReFlyAdvisoryBody(siblingNames);
+                    TerminalState? safeEnding = ResolveSlotSafeEnding(selected);
+                    string advisoryBody = ComposeReFlyAdvisoryBody(siblingNames, safeEnding);
                     message += "\n\n" + advisoryBody;
                     try
                     {
-                        LogReFlyAdvisory(rp.RewindPointId, selectedSlotId, rp.UT, siblingNames);
+                        LogReFlyAdvisory(
+                            rp.RewindPointId, selectedSlotId, rp.UT, siblingNames, safeEnding);
                     }
                     catch (Exception logEx)
                     {
@@ -233,8 +235,42 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The ending of the flight a merge would replace, when that ending is a safe one
+        /// (<see cref="TerminalState.Landed"/>, <see cref="TerminalState.Splashed"/>,
+        /// <see cref="TerminalState.Orbiting"/>), else null. Read over the slot's current tip,
+        /// so a slot already re-flown once names its latest flight.
+        /// </summary>
+        internal static TerminalState? ResolveSlotSafeEnding(ChildSlot slot)
+        {
+            if (slot == null) return null;
+            string tipId = slot.EffectiveRecordingId(ParsekScenario.Instance?.RecordingSupersedes);
+            Recording tip = string.IsNullOrEmpty(tipId)
+                ? null
+                : EffectiveState.FindCommittedRecordingByIdRaw(tipId);
+            TerminalState? ending = tip == null
+                ? null
+                : EffectiveState.ResolveTerminalRecordingAcrossSwitchContinuations(tip, null)
+                    ?.TerminalStateValue;
+            return SafeEndingWord(ending) != null ? ending : null;
+        }
+
+        /// <summary>The dialog's word for a safe ending, or null for any other ending. Pure.</summary>
+        internal static string SafeEndingWord(TerminalState? ending)
+        {
+            switch (ending)
+            {
+                case TerminalState.Landed: return "it landed";
+                case TerminalState.Splashed: return "it splashed down";
+                case TerminalState.Orbiting: return "it stayed in orbit";
+                default: return null;
+            }
+        }
+
+        /// <summary>
         /// Composes the player-facing advisory block appended to the Re-Fly
-        /// confirmation dialog body. Four statements, in the order a player
+        /// confirmation dialog body. For a flight that ended safely
+        /// (<paramref name="safeEnding"/>) it opens with what a merge replaces, because a merged
+        /// crash takes the place of the good ending. Then four statements, in the order a player
         /// needs them: what the revert takes back, which of this rewind point's
         /// other craft become replays, the ships the committed future uses or
         /// recovers (held as ghosts, their rewards kept: <see cref="ReFlyInvokeHold"/>),
@@ -243,15 +279,21 @@ namespace Parsek
         /// the clock reaches it. Pure: no KSP singletons, no
         /// <see cref="RecordingStore"/> read.
         /// </summary>
-        internal static string ComposeReFlyAdvisoryBody(IReadOnlyList<string> siblingNames)
+        internal static string ComposeReFlyAdvisoryBody(
+            IReadOnlyList<string> siblingNames, TerminalState? safeEnding = null)
         {
+            string endingWord = SafeEndingWord(safeEnding);
+            string replaced = endingWord == null
+                ? ""
+                : "This ship ended safely: " + endingWord + ". If you merge the new flight, it "
+                  + "replaces that ending, even if the ship crashes this time.\n\n";
             string affected = (siblingNames == null || siblingNames.Count == 0)
                 ? "No other craft from this separation are put away."
                 : "Put away and replayed as ghosts, from this same separation: "
                   + FormatCappedProseList(siblingNames, MaxAdvisorySlotNamesShown) + ".";
 
-            return
-                "The world goes back to how it stood at this rewind point. Your "
+            return replaced
+                + "The world goes back to how it stood at this rewind point. Your "
                 + PatchedCareerFacetsSummary + " are carried forward. This flight "
                 + "earned nothing after its separation, so a merge takes nothing back: "
                 + "it only adds what the new flight earns. Anything outside "
@@ -272,11 +314,12 @@ namespace Parsek
             string rewindPointId,
             int selectedSlotIndex,
             double rewindUT,
-            IReadOnlyList<string> siblingNames)
+            IReadOnlyList<string> siblingNames,
+            TerminalState? safeEnding = null)
         {
             ParsekLog.Info(InvokeTag,
                 FormatReFlyAdvisoryLogLine(
-                    rewindPointId, selectedSlotIndex, rewindUT, siblingNames));
+                    rewindPointId, selectedSlotIndex, rewindUT, siblingNames, safeEnding));
         }
 
         /// <summary>
@@ -288,7 +331,8 @@ namespace Parsek
             string rewindPointId,
             int selectedSlotIndex,
             double rewindUT,
-            IReadOnlyList<string> siblingNames)
+            IReadOnlyList<string> siblingNames,
+            TerminalState? safeEnding = null)
         {
             var ic = CultureInfo.InvariantCulture;
             int count = siblingNames != null ? siblingNames.Count : 0;
@@ -298,6 +342,7 @@ namespace Parsek
                 $"worldRevertsOutsideFacets='{PatchedCareerFacetsSummary}' " +
                 $"siblingSlotsPutAway={count.ToString(ic)} " +
                 $"names={FormatCappedNameList(siblingNames, MaxAdvisorySlotNamesShown)} " +
+                $"replacesSafeEnding={(safeEnding.HasValue ? safeEnding.Value.ToString() : "none")} " +
                 $"preserved=unrelated-vessels+stations+asteroids+comets+flags";
         }
 

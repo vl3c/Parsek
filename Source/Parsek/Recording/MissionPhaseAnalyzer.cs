@@ -263,7 +263,7 @@ namespace Parsek
         public bool HasSnapshots;
         public int Pieces;
         public int Sections;
-        // Stretches off the ground read as ground: a bounce, or the jolt of an undock.
+        // Stretches off the ground read as ground: a bounce, the jolt of an undock, a low hop.
         public int GroundHops;
         public int Burns;
         // Maneuvers of two or more burns (4.8.2), and the burns they hold.

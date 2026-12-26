@@ -40,7 +40,7 @@ namespace Parsek
             // change their entries describe the neighbour, so start them over.
             lastCanRewind.Clear();
             lastCanFF.Clear();
-            lastStashSealInReFlyColumn.Clear();
+            lastSafeEndingFlySeal.Clear();
             lastSuppressedTreeBranch.Clear();
             lastSuppressedByEnclosingRow.Clear();
             sortedIndices = new int[committed.Count];

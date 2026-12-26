@@ -188,6 +188,9 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # Todo LANDED-SPAWN-HANGS-IN-THE-AIR: over ground that did not change, the lander and its
+  # dropped stages stand at their recorded height (one stage was raised 1.4 m in 2026-12-26_1748).
+  "Clamped altitude for LANDED spawn #[0-9]+ ",
   "Spawn FAILED for #[0-9]+ \"Kerbal X\"",
   "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Kerbal X\"[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Kerbal X\"",
   "Spawn RETIRED",

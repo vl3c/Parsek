@@ -1,0 +1,175 @@
+schema = 1
+id = "RF-24-seal-on-a-safe-ship"
+tier = "operator"
+# =====================================================================================
+# RF-24: SEAL ON A SHIP THAT ENDED SAFELY STAYS PRESSED, ALSO AFTER A COLD LOAD
+# (todo SEAL-ON-A-LANDED-SHIP-DOES-NOTHING).
+#
+# THE HOST is RF-25's: `gloops-airshow` + the injected `rewind-b9` corpus. Slot 0 of
+# `rp_b9_root` is the orbiting `b9-upper-b` (a slot closed from the start), slot 1 the crashed
+# booster, whose open slot keeps the rewind point whatever happens to slot 0.
+#
+# THE ACTS, read off the Recordings tab. The offer on the safe ship is the draw's own line
+# (`Re-Fly #<row> "B9 Upper B": showing Fly and Seal on a safely ended ship`, written when it
+# appears); an act without it must still find the booster's Seal, so a window that did not draw
+# cannot pass for a ship with no offer.
+#   0. Before: the ship's row has Fly + Seal.
+#   1. SEAL slot 0. Nothing to close (Immutable->Immutable), but the slot is marked: no offer.
+#   2. SAVE, MAIN MENU, COLD LOAD: still no offer, and StashSlot is refused with sealedForGood.
+#      A build without the mark offers Stash again here.
+#   3. COLD LOAD of the save from before the seal: the offer is back. StashSlot opens the slot.
+#   4. SEAL it again: closed, no offer, and the booster's slot still holds the point.
+#
+# FIRST FLIGHT (`2026-12-26_1758`, `2026-12-26_1801_a2`, INVALID seam-timeout) had another host,
+# `minmus-dock-ship-recorded`, for its launch in five pieces. Its main ship earned milestones
+# after the separation, so rule 2.12 offers nothing on it, and no committed save has a cut launch
+# that ended safely, earned nothing after the split and was not docked with later. The cut launch
+# is held by `UnfinishedFlightStashHandlerTests` alone. `ExitToMainMenu` works only from flight,
+# so the whole lane stays there.
+#
+# THE COUNTS of Fly and Seal on the tab are pinned from the first green flight,
+# `2026-12-26_1813` (88 s): two of each with the offer (the ship and the booster), one without.
+# The draw's line is written once per window, so act 1 can only be read from the counts.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RF-25 flies the slot, and
+# a seal would end its story, so this is a lane of its own. 2 to 6 no waits, burns, coasts or
+# warps. 7 the count is the injected corpus. 8 tier operator until its cost is measured (expected
+# under 2 minutes: three loads). 9 no 1x time to report.
+# =====================================================================================
+description = "RF-24: on the orbiting upper stage of the B9 split, whose crashed booster keeps the rewind point, Seal takes Fly and Seal off the ship's row and it stays that way after a cold load; from the save before it, the row has both again, and Seal closes the slot after StashSlot opened it."
+instanceProfile = "stock-minimal"
+tags = ["RF-24", "rewind", "seal", "stash", "unfinished-flights", "missions", "ui", "seam-verb"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "rewind-b9"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",           args = { save = "${runSave}", name = "persistent" },         expect = "OK", budget = 240 },
+  { cmd = "SetSetting",         args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
+  { cmd = "SetSetting",         args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  # rp_b9_root sits 60 s after the template's UT; S4.1's gate step.
+  { cmd = "TimeJump",           args = { deltaSeconds = "61.0" },                            expect = "OK", budget = 120 },
+  { cmd = "SaveGame",           args = { name = "rf24-start" },                              expect = "OK", budget = 120 },
+  # ACT 0: the rows as they are.
+  { cmd = "UiAction",           args = { op = "complexity", mode = "advanced" },             expect = "OK" },
+  { cmd = "MissionMark",        args = { label = "rf24-before" },                            expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "main" },                     expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "missions" },                 expect = "OK" },
+  { cmd = "UiAction",           args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "expand", window = "missions", key = "all" },  expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Fly" },   expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Seal" },  expect = "OK" },
+  { cmd = "CaptureScreenshot",  args = { label = "rf24-before" },                            expect = "OK" },
+  # ACT 1: Seal on the ship that ended safely.
+  { cmd = "SealSlot",           args = { rp = "rp_b9_root", slot = "0" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",        args = { label = "rf24-sealed" },                            expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "main" },                     expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "missions" },                 expect = "OK" },
+  { cmd = "UiAction",           args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "expand", window = "missions", key = "all" },  expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Fly" },   expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Seal" },  expect = "OK" },
+  { cmd = "CaptureScreenshot",  args = { label = "rf24-sealed" },                            expect = "OK" },
+  { cmd = "SaveGame",           args = { name = "rf24-sealed" },                             expect = "OK", budget = 120 },
+  # ACT 2: the seal is in the save. From the main menu, so that nothing is kept in memory.
+  { cmd = "ExitToMainMenu",                                                                  expect = "OK", budget = 120 },
+  { cmd = "LoadGame",           args = { save = "${runSave}", name = "rf24-sealed" },        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",        args = { label = "rf24-sealed-loaded" },                     expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "main" },                     expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "missions" },                 expect = "OK" },
+  { cmd = "UiAction",           args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "expand", window = "missions", key = "all" },  expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Fly" },   expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Seal" },  expect = "OK" },
+  { cmd = "CaptureScreenshot",  args = { label = "rf24-sealed-loaded" },                     expect = "OK" },
+  { cmd = "StashSlot",          args = { rp = "rp_b9_root", slot = "0" },                    expect = "ERROR" },
+  # ACT 3: from the save before the seal, the offer is back; stash the slot as older builds did.
+  { cmd = "MissionMark",        args = { label = "rf24-restart" },                           expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                                  expect = "OK", budget = 120 },
+  { cmd = "LoadGame",           args = { save = "${runSave}", name = "rf24-start" },         expect = "OK", budget = 300 },
+  { cmd = "MissionMark",        args = { label = "rf24-unsealed" },                          expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "main" },                     expect = "OK" },
+  { cmd = "UiAction",           args = { op = "open", window = "missions" },                 expect = "OK" },
+  { cmd = "UiAction",           args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",           args = { op = "expand", window = "missions", key = "all" },  expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Fly" },   expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Seal" },  expect = "OK" },
+  { cmd = "CaptureScreenshot",  args = { label = "rf24-unsealed" },                          expect = "OK" },
+  { cmd = "StashSlot",          args = { rp = "rp_b9_root", slot = "0" },                    expect = "OK" },
+  { cmd = "MissionMark",        args = { label = "rf24-stashed" },                           expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Fly" },   expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Seal" },  expect = "OK" },
+  { cmd = "CaptureScreenshot",  args = { label = "rf24-stashed" },                           expect = "OK" },
+  # ACT 4: Seal closes the stashed flight.
+  { cmd = "SealSlot",           args = { rp = "rp_b9_root", slot = "0" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",        args = { label = "rf24-stashed-sealed" },                    expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Fly" },   expect = "OK" },
+  { cmd = "UiAction",           args = { op = "find", window = "missions", text = "Seal" },  expect = "OK" },
+  { cmd = "CaptureScreenshot",  args = { label = "rf24-stashed-sealed" },                    expect = "OK" },
+  { cmd = "ListHandles",        args = { kind = "rewindpoints" }, label = "e",               expect = "OK" },
+  { cmd = "MissionMark",        args = { label = "rf24-end-${e.count}" },                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["unfinished-flights-stash", "seal-stash-fly"]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The three injected ones.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=rf24-before (?:(?!MISSIONMARK )[\\s\\S])*?Re-Fly #[0-9]+ \"B9 Upper B\": showing Fly and Seal on a safely ended ship",
+
+  "Sealed slot=0 rec=b9-upper-b bp=\\S+ rp=rp_b9_root tip=b9-upper-b mergeState=Immutable->Immutable terminal=Orbiting reaperImpact=stillBlocked reaped=0 slotsMarked=1",
+
+  "MISSIONMARK label=rf24-sealed-loaded (?:(?!MISSIONMARK |showing Fly and Seal on a safely ended ship)[\\s\\S])*uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=[1-9]",
+  "MISSIONMARK label=rf24-sealed-loaded (?:(?!MISSIONMARK )[\\s\\S])*?stashslot refused rp=\\S+ slot=0 tip=\\S+ msg=[^\\r\\n]*sealedForGood",
+
+  "MISSIONMARK label=rf24-unsealed (?:(?!MISSIONMARK )[\\s\\S])*?Re-Fly #[0-9]+ \"B9 Upper B\": showing Fly and Seal on a safely ended ship",
+  "stashslot complete rp=\\S+ slot=0 tip=\\S+ tipMergeState=Immutable->CommittedProvisional stashed=true unfinishedFlight=true unfinishedRow=b9-upper-b",
+  "Sealed slot=0 rec=b9-upper-b bp=\\S+ rp=rp_b9_root tip=b9-upper-b mergeState=CommittedProvisional->Immutable terminal=Orbiting reaperImpact=stillBlocked reaped=0 slotsMarked=1",
+  "MISSIONMARK label=rf24-stashed-sealed (?:(?!MISSIONMARK |showing Fly and Seal on a safely ended ship)[\\s\\S])*uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=[1-9]",
+
+  # Fly and Seal on the tab: the ship and the booster, or the booster alone.
+  "MISSIONMARK label=rf24-before (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Fly ctrl=\\w+ match=exact matches=2 (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=2 ",
+  "MISSIONMARK label=rf24-sealed (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=1 ",
+  "MISSIONMARK label=rf24-sealed-loaded (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=1 ",
+  "MISSIONMARK label=rf24-unsealed (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Fly ctrl=\\w+ match=exact matches=2 (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=2 ",
+  "MISSIONMARK label=rf24-stashed (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Fly ctrl=\\w+ match=exact matches=2 (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=2 ",
+  "MISSIONMARK label=rf24-stashed-sealed (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=missions text=Seal ctrl=\\w+ match=exact matches=1 ",
+  "MISSIONMARK label=rf24-end-1 ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "sealslot refused",
+  "sealslot tip-unresolvable",
+]
+
+[expectations.rewind]
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# 3 LoadGame and the TimeJump at 660, about 60 single-frame steps at the 120 default.
+budgetSeconds = 10800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

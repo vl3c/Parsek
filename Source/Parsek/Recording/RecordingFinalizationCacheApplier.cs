@@ -125,7 +125,7 @@ namespace Parsek
                 predicted: IsPredictedDestroyedTerminal(cache, options)
                     || (appendedDescentPoints > 0 && IsPredictedTouchdownCache(cache))
                     || IsGroundScanEndCache(cache, retainedSegments),
-                quietEnd: cache.QuietEnd && appendedDescentPoints > 0,
+                quietEnd: (cache.QuietEnd && appendedDescentPoints > 0) || cache.RemovedWithoutExplosion,
                 groundScanEnd: IsGroundScanEndCache(cache, retainedSegments));
             MarkPredictedFinalOrbit(recording, CountPredicted(retainedSegments), "RecordingFinalizationCacheApplier");
             ApplyTerminalMetadata(recording, cache, retainedSegments);

@@ -3007,8 +3007,7 @@ namespace Parsek
                 state.explosionFired = true;
                 GhostPlaybackLogic.HideAllGhostParts(state);
                 ParsekLog.VerboseRateLimited("KSCGhost", $"quiet-end-{recIdx}",
-                    $"Quiet end for ghost #{recIdx} \"{rec.VesselName}\": stock deleted it under its chutes; " +
-                    "the ghost came down and ends with no explosion");
+                    $"Quiet end for ghost #{recIdx} \"{rec.VesselName}\": {GhostPlaybackLogic.QuietEndText}");
                 return;
             }
 

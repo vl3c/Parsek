@@ -267,12 +267,11 @@ namespace Parsek.TestCommands
             "SpinVessel",
             // StashSlot. The SEVENTH strict promotion out of the reserved list below (43 ->
             // 44 implemented, 5 -> 4 reserved): the wire token is byte-identical, only the
-            // response changes. It is the Recordings table's per-row Stash button
-            // (UnfinishedFlightStashHandler.TryStash), which opens a stable separation leaf
-            // the default Unfinished Flights predicate excluded so it can be re-flown. Its
-            // consumer is the live re-fly of a focus slot whose original flight went EVA
+            // response changes. It opens a stable separation leaf the default
+            // Unfinished Flights predicate excluded (UnfinishedFlightStashHandler.TryStash), so
+            // its rewind point stays; the player's Stash button is gone. Its first consumer is the live re-fly of a focus slot whose original flight went EVA
             // and re-boarded (RF-20): that slot ends Orbiting, so it is never an Unfinished
-            // Flight until the player stashes it. Single-phase on the default budget.
+            // Flight until it is stashed. Single-phase on the default budget.
             "StashSlot",
             // The D18 player-action pair. ADDITIVE (44 -> 46 implemented, reserved unchanged
             // at 4): the reserved envelope never carried a spawn or a recovery verb, so

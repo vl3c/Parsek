@@ -99,15 +99,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
 - Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
 
+## ~~STASH-BUTTON-BECOMES-FLY~~: the row of a ship that ended safely shows Fly instead of Stash [DECIDED by the owner and BUILT 2026-12-26 (1.0.6); Re-Fly buttons; lane RF-25]
+
+- The owner did not know what `Stash` was for. Its one use was flying a landed or orbiting ship again from its separation, in two presses. The owner chose `Fly` on the row at once; the chance can no longer be kept for later. Item 21 (S5-G4) of the 2026-12-23 design review.
+- `Fly` does not open the slot, so a Discard changes nothing and no supply route is held back. The Re-Fly dialog says first that a merge replaces the good ending, even with a crash. A launch cut in pieces shows the buttons on one row, as Unfinished Flights do.
+- The Rewind Point of a Re-Fly that is starting is kept through that load: with every slot closed the load's own sweep would have deleted it.
+- A crash merged over the good landing of a launch cut in pieces is listed as unfinished on the launch's first piece (`UnfinishedFlightClassifier.HoldsOpenReFlight`): that piece's own walk still read the replaced landing.
+- A Re-Fly merged before it recorded anything took `Fly` away for good, although it replaced nothing (found by RF-25; it came with SEAL-ON-A-LANDED-SHIP-DOES-NOTHING and was never released). It now seals nothing (`SupersedeCommitTests.ReFlyMerge_OfAnAttemptThatRecordedNothing_KeepsFlyOnTheSafeShip`). Left as is: the merge button of such an attempt still says `Merge & Seal`.
+- `Stash` lives on as the slot state of older saves and as the `StashSlot` test command, which lanes use to hold a Rewind Point. The `STASH` folder is now called `Unfinished Flights`. Design: `docs/parsek-rewind-to-separation-design.md` 6.25.3.
+- Tests: `UnfinishedFlightStashHandlerTests` (`SafelyEndedCutLaunch_ShowsFlyAndSealOnItsFirstPieceOnly`, `SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement`, `CutLaunch_WhoseGoodEndingACrashReplaced_IsUnfinishedOnItsFirstPiece`), `ReFlyPreInvokeAdvisoryTests`, `RewindPointReaperTests.Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds`.
+
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 
 - Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
 - Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
-- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered for Stash. It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered (for Stash then, for Fly since STASH-BUTTON-BECOMES-FLY). It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
 - `Stash` then worked (`tipDemoted=True`, `IsUnfinishedFlight=true reason=stashedStableLeaf`), but the row drew nothing, so the flight could be neither flown nor sealed. The launch had been cut into five pieces, and the first one, which draws the row, has no link to a separation. The check for a crashed ship allows that (`HasOriginSlotMatchForRecording`); the one for a stashed ship did not.
 - ~~Fix:~~ `IsPotentialManualStashShape` allows it too. A flight stashed before the fix gets its `Fly` and `Seal` back.
 - Found on the way: the mission's own line lost `Rewind` while its main ship was stashed or crashed. It now keeps it, as the Recordings folder does.
-- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain`.
+- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheOfferOfFlyForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedAgain`.
 
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
@@ -115,6 +125,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Nothing was lost: the unfinished copy is deleted, the save and the rewatch's own copy stay as they are, and the next click on Load or the next start puts the save back.
 - ~~Fix:~~ the rename waits a short hold out like the other steps (about a quarter of a second). `RewatchPutBackTests`: `AShortHoldOfTheFinishedCopy_IsWaitedOut`, `ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack`.
 - The red test was `AnOlderMarkersPutBackKeepsTheWorldItReplaces(rule: 2)`, once, with nothing logged. Holding a file for 60 ms at that step gives the same failure; 1,473 undisturbed repeats give none. Which program held it then is not known.
+
+## EMPTY-REFLY-LEAVES-A-ROW: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
+
+- After such a merge the Recordings tab shows a closed block, `<ship> (2)`, with the ship's own row (and its `Fly`) inside and a recording with no points beside it. Its span runs from UT 0 to the merge. The attempt replaced nothing, and the Rewind Point and `Fly` stay.
+- Cause: `PruneZeroPointLeaves` takes the empty attempt out of the tree, and `MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree` puts it back 0.2 s later, because the attempt is still in the committed list. It also gets one crew row in the ledger, for UT 0 to the merge.
+- Fix: conclude a retired empty attempt through `SupersedeCommit.ConcludeRetiredProvisional`, as when it is missing from the committed list, instead of the journaled merge. That changes which steps the merge runs, so it waits for the version after 1.0.6. Then RF-25 expects four recordings and can read the button after act 3.
+
+## MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
+
+- Seen on the injected B9 split: the upper stage is drawn on the launch's row, `B9 Stack`, and that row asks for the buttons of the launch's first recording (`MissionVesselRow.InteractHeadId`), which is no slot of the Rewind Point. The Recordings tab has the ship's own row and shows both buttons.
+- Not affected: a launch that keeps its recording through the separation, also when it was cut in pieces. An undock at another mission's station already hands the row to the ship's own run. By the code a crashed main ship of this shape has the same gap.
+- To decide: point the row at the run it ends on, and check first which real separations record this way.
 
 ## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
 
@@ -131,6 +153,40 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY (fixed on main 2026-12-26) and LOOP-BURN-PLACE-BY-ROUNDING.
 - After main was merged in (2026-12-26) three more failed. Two compared text dumps of an object whose fields came in the order .NET lists them, which can change while the process runs: `LoopShipsTests` and `MissionTripFixtureTests` passed alone and failed in the whole suite. Every such dump now lists its fields by name.
 - The third, `ForgedFlightSteadyTests` on `tylo-vall-laythe-landing`, is FORGED-FLIGHT-TIMES-BY-ROUNDING.
+
+## ~~REMOVED-SEPARATOR-EXPLODES-IN-REPLAY~~: a stack separator that a mod removed exploded in the replay [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; ghosts, low; unit tests only]
+
+- KerbalFX BlastFX takes a lone separator out of the game about a second after it comes off (`DespawnDetachedRingVessel`), with a direct `Vessel.Die`. Nothing explodes in the flight. The recording ends Destroyed in the air, and every Destroyed ending played the explosion. Two in the owner's flight, 0.90 and 0.92 s long; logs on the PC in `logs/flights/steam-2026-12-26_1644` and `logs/flights/steam-2026-12-26_1801-duna6-rewatches`.
+- ~~Fix:~~ the background recorder tells a removal from an explosion. Stock's `Part.explode` goes through `Part.Die`, which fires `onPartWillDie` before `Vessel.Die` (decompiled KSP 1.12.5), so a loaded, unpacked vessel that dies with no such event of its own in the same physics frame was removed whole. Its ending gets the existing `quietEnd` key (`BackgroundRecorder.IsRemovalWithoutExplosion`), which flight, Space Center, preview and the rewatch's line end already read.
+- Flights recorded before have no such mark. They are read at playback, never changed: a lone separator part, no part lost, ended Destroyed 0.5 to 1.5 s after it came off (`RemovedPieceEnding.IsRemovedSeparatorEnd`). In an old flight a lone separator that really exploded within that second vanishes too; a new flight marks a real explosion (`explodedEnd`), so it still explodes.
+- Not covered: the ship the player flies, if a mod removes it whole.
+- Tests: `RemovedPieceQuietEndTests`.
+
+## ~~PROFILE-LOW-HOPS-FILL-THE-LIST~~: every engine hop of a lander was a Liftoff and a Touchdown in the Mission Profile [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; Mission Profile, low]
+
+The owner's lander hopped on its engines to shake a part loose: six hops of 3 to 27 s, at most 1.7 m
+up and 9 m away. Only a stretch of up to 3 s off the ground was read as ground, so each hop was a
+Flight between two surface stays.
+
+**Owner ruling (2026-12-26):** "Leave low hops out".
+
+**Fix:** `MissionPhaseAnalyzer.IsLowHop`: under 60 s, within 5 m of height and under 50 m from the
+takeoff is part of the stay. The hops' engine firings have no `Landing burn` rows; their delta-v is
+the stay's Spent. The Profile's reading only: nothing recorded changes, and flights already in a
+save read the new way too. Design: `design-mission-profile.md` 4.3. Tests: `MissionPhaseAnalyzerTests`
+(`LowHop*`, `LongHighOrFarHop_StillFlew`, `RelativeHop_ReadByItsBodyFixedPoints`, `LaunchThatOnlyHops_IsAStay`).
+
+## ~~LANDED-SPAWN-HANGS-IN-THE-AIR~~: landed ships and dropped pieces appeared up to 2 m above the ground [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; spawn at the end of a recording, medium]
+
+- The owner's parachute debris rested 0.27 m above the terrain height and hung 1.7 m up. A real ship that appears at the end of its recording was raised to at least 2 m over the terrain (`UndergroundSafetyFloorMeters`, item 282), whatever it was recorded at. Near the player stock then settles it; during a rewatch every real ship is far from the active one and stays packed, so it kept hanging. The same rule as PLACED-PART-SPAWN-FLOATS, which exempted placed ground parts only.
+- ~~Fix:~~ the floor is the ground clearance of the recording's own last sample (`recordedGroundClearance`), at most 2 m, over the terrain as it is now; the recorded height is only ever raised. A piece that left physics range within a second or so of touching down has no such sample (lane KSS-1 of 2026-12-26 raised one by 1.4 m; two pieces in the owner's career have the same gap): its end position over the ground height stored with it answers instead (`TerrainHeightAtEnd`). A recording with neither keeps the 2 m. `VesselSpawner.LandedSpawnFloorClearance`, read by the spawn and by `VesselGhoster.ApplyTerrainCorrection`.
+- Checked against eight landed recordings of the owner's career (clearances -0.69 to 1.29 m): each stays at its recorded height. `SpawnSafetyNetTests`; lanes TSS-1 and MRW-8 (2026-12-26) stood at their recorded height, KSS-1 forbids the raise.
+
+## ~~REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP~~: five seconds of countdown between a lander and the rover beside it [ASKED FOR by the owner and DONE 2026-12-26; mission rewatch, low]
+
+- Owner, 2026-12-26: "i don't think we really need it if we can make the transition smoothly".
+- ~~Fix:~~ no "Next: <ship> in N" text when the old ship is still drawn and the next one is on the same body within 250 m (`RewatchDecisions.IsQuietNextShip`). The camera moves at the same moment as before. After a crash and to a ship farther away the countdown stays (design-mission-rewatch.md 14.1 rule 3).
+- Tests: `MissionRewatchNextShipTests` (`S1d_`, `QuietNextShip_`).
 
 ## FORGED-FLIGHT-TIMES-BY-ROUNDING: the last digits can decide when a made-up test flight burns, up to hours apart [FOUND 2026-12-26 by the full Windows suite; test tooling only, no player sees it; FIXED for `tylo-vall-laythe-landing`, OPEN for the others]
 
