@@ -152,6 +152,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-probe-duna-station", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-duna-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3), Down("Duna")));
             Add("kerbin-duna-tilted-orbit-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Stop.Orbit("Duna", 80e3, 3, 40), Down("Duna")));
+            // The ground turns about the pole and the station about its own orbit: it stays docked until both are in place.
+            Add("kerbin-duna-tilted-station-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Stop.Station("D", "Duna", 200e3, 15), Down("Duna")));
+            Add("kerbin-duna-tilted-station-base", "planet-to-planet orbit-to-landing", () => S(Pad(), Stop.Station("D", "Duna", 200e3, 15), Stop.AtBase("Duna Base", "Duna")));
             Add("kerbin-duna-direct-landing", "planet-to-planet", () => S(Pad(), Stop.Ground("Duna", 0.0, 30.0)));
             Add("kerbin-ground-duna-station", "planet-to-planet", () => S(Pad(), Stop.Station("D", "Duna", 100e3)));
             // Longer than three of its windows, so four ships are under way at once: the route of FFL-50 and FFL-51.

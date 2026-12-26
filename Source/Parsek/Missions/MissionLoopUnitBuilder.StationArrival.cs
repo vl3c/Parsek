@@ -37,13 +37,18 @@ namespace Parsek
                 if (moon != null && !timed)
                     return;
             }
+            if (!timed && moon == null)
+                timed = TryHoldForTheGroundAsRecorded(ref request, ref read);
             if (timed && LeavesNoTurnToTheGround(request, read, out string why))
             {
-                if (!SuppressLogging)
+                string notDocked = "it goes on to a moon after its stay there or before it";
+                request.GroundPastTheStation = moon == null && TryFindTheWayDown(request, read, out _, out _, out notDocked);
+                if (!request.GroundPastTheStation && !SuppressLogging)
                     ParsekLog.InfoRateLimited("Reaim", "station-arrival|" + request.Mission.Id + "|" + why,
                         $"MissionLoopUnit: mission='{request.Mission.Name}' docks with station={read.Candidate.StationPid} at {planet} and " +
-                        $"comes down there: the arrival is not turned to it, reason={why}", 60.0);
-                return;
+                        $"comes down there: the arrival is not turned to it, reason={why}, and it does not wait docked: {notDocked}", 60.0);
+                if (!request.GroundPastTheStation)
+                    return;
             }
             request.TargetStation = read;
             request.MoonPastTheStation = before ? null : moon;
@@ -103,6 +108,19 @@ namespace Parsek
             return true;
         }
 
+        // The same for a supply route that waits docked there for the ground.
+        private static bool TryHoldForTheGroundAsRecorded(ref LaunchPlanRequest request, ref StationLockResult read)
+        {
+            LaunchPlanRequest held = request;
+            StationLockResult recorded = read;
+            if (!TryReadAsRecorded(ref held, ref recorded) || !LeavesNoTurnToTheGround(held, recorded, out _)
+                || !TryFindTheWayDown(held, recorded, out _, out _, out _))
+                return false;
+            request = held;
+            read = recorded;
+            return true;
+        }
+
         private static LaunchPlanRequest WithStationsInTheirRecordedPlace(LaunchPlanRequest request)
         {
             if (!(request.Bodies is StationsAsFlown))
@@ -112,7 +130,7 @@ namespace Parsek
         }
 
         // The air and the ground turn about the planet's pole alone, so a flight that goes through both cannot follow a
-        // tilted or stretched station (todo LOOP-TILTED-STATION-THEN-GROUND).
+        // tilted or stretched station with one turn. It waits docked there for the ground instead (GroundPastTheStation).
         private static bool LeavesNoTurnToTheGround(in LaunchPlanRequest request, in StationLockResult read, out string why)
         {
             why = null;
@@ -129,6 +147,83 @@ namespace Parsek
             else if (StationAndGround.LapsToTheFirst(read.Match.PeriodSeconds, request.Bodies.RotationPeriod(planet), lap.Direction) == 0)
                 why = OrbitArrivalTurn.ReasonTouchesTarget;
             return why != null;
+        }
+
+        /// <summary>
+        /// The stay at the station with the last undock before the flight first comes down to the planet: from there on it is
+        /// drawn over the ground, so a ship that is down before it leaves the station, or meets another station first, does
+        /// not wait there. False with a <paramref name="reason"/> then.
+        /// </summary>
+        private static bool TryFindTheWayDown(
+            in LaunchPlanRequest request, in StationLockResult read, out MissionTripStop stay, out double undockUT, out string reason)
+        {
+            undockUT = double.NaN;
+            reason = "it does not leave the station again";
+            if (!TryFindStay(request, read, out stay))
+                return false;
+            if (TryFindNextStop(request, read, out _, out _, out string back) || back != null)
+            {
+                reason = "it goes on to another station first";
+                return false;
+            }
+            string planet = read.Meeting.BodyName;
+            double dockUT = stay.DockUT;
+            IReadOnlyList<Recording> committed = request.Committed;
+            List<Recording> flown = CollectLoopRiders(committed, request.MemberIndices, request.Tree);
+            foreach (int m in request.MemberIndices)
+                if (m >= 0 && m < committed.Count && committed[m] != null)
+                    flown.Add(committed[m]);
+            undockUT = stay.UndockUTs.FindLast(ut => ut > dockUT && !flown.Exists(r => IsDownBefore(r, ut)));
+            if (undockUT > dockUT)
+                return true;
+            reason = "it is down before it leaves the station";
+            return false;
+
+            bool IsDownBefore(Recording r, double ut)
+            {
+                var touched = new HashSet<string>(StringComparer.Ordinal);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, touched, committed, beforeUT: ut, turnsInTheAirOf: planet);
+                return touched.Contains(planet);
+            }
+        }
+
+        // The wait docked there for the ground; null with a reason when no launch can wait for it. holdSeconds,
+        // firstShiftSeconds: as for AimFromTheStation.
+        private static GroundWaitArrivalAim AimAtTheGround(
+            in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, StationLap lap,
+            double holdSeconds, double firstShiftSeconds, out string reason)
+        {
+            StationLockResult read = request.TargetStation;
+            if (!TryFindTheWayDown(request, read, out MissionTripStop stop, out double undockUT, out reason))
+                return null;
+            double lapSeconds = read.Match.PeriodSeconds;
+            if (lap == null || !TryReadStationAndPlanet(request, stop.DockUT, undockUT, out OrbitSegment station,
+                    out TrajectoryMath.BoundaryFrame.BodyRotation planet))
+            {
+                reason = "the station's orbit is not known";
+                return null;
+            }
+            DockedStay stay = DockedStay.TryRead(
+                MoonTripPieces.DrawnFrom(unit.RecordedArrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices),
+                stop.DockUT, undockUT, station, planet.BodyName, null, out reason);
+            return stay == null ? null : GroundWaitArrivalAim.TryRead(
+                stay, station, lapSeconds, lap, planet, RoomToWaitDocked(request, unit) - lapSeconds,
+                WaitAtTheEdge(lap, lapSeconds, holdSeconds, firstShiftSeconds), out reason);
+        }
+
+        /// <summary>Whether the launches worked out for a flight that comes down after its stay at a station no turn over the
+        /// ground follows wait docked for that ground. One that cannot is worked out again without the station.</summary>
+        private static bool WaitsDockedForTheGround(ref LaunchPlanRequest request, LaunchPlan launch)
+        {
+            bool waits = launch.Reaim.HasValue && launch.Reaim.Value.LandingTurnEligible && launch.Reaim.Value.LandsFromUT.HasValue;
+            if (waits)
+                KeepReading(request, request.TargetStation);
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "docked-wait-ground|" + request.Mission.Id + "|" + waits,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' comes down from station={request.TargetStation.Candidate.StationPid} " +
+                    $"to {request.TargetStation.Meeting.BodyName}: " + (waits ? "every launch waits docked until the landing place has come round"
+                        : "the arrival is not turned to the station, reason=" + (launch.Reaim?.LandingTurnDecline ?? "no flight between planets")), 60.0);
+            return waits;
         }
 
         private static StationLap LapToTurnTo(in LaunchPlanRequest request, in StationLockResult read, bool comesDown)
@@ -376,33 +471,49 @@ namespace Parsek
             in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, IWaitedFor aim, List<MoonTrip.Piece> pieces,
             MissionTripStop stay, double undockUT, StationLap lap, double holdSeconds, double firstShiftSeconds, out string reason)
         {
-            StationLockResult read = request.TargetStation;
-            var geometry = (IStationGeometrySource)request.Bodies;
-            StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
-            TrajectoryMath.BoundaryFrame.BodyRotation? planetBody = geometry.BodyRotationOf(read.Meeting.BodyName);
-            if (!live.Found || !planetBody.HasValue)
+            if (!TryReadStationAndPlanet(request, stay.DockUT, undockUT, out OrbitSegment station,
+                    out TrajectoryMath.BoundaryFrame.BodyRotation planet))
             {
                 reason = "the station's orbit is not known";
                 return null;
             }
-            double lapSeconds = read.Match.PeriodSeconds;
+            double lapSeconds = request.TargetStation.Match.PeriodSeconds;
             OrbitWaitArrivalAim docked = OrbitWaitArrivalAim.TryReadDocked(
-                aim, pieces,
-                stay.DockUT, undockUT,
-                ClimbStayOrbit.Of(live.Elements, -read.Match.BiasSeconds, stay.DockUT, undockUT), lapSeconds, planetBody.Value,
-                (shift, psi) => LandingTurnHold.TurnedHoldSeconds(
-                    LandingTurnHold.HoldArrivingLater(holdSeconds, shift - firstShiftSeconds, lapSeconds),
-                    lap.ClockDegrees(psi), lapSeconds),
+                aim, pieces, stay.DockUT, undockUT, station, lapSeconds, planet,
+                WaitAtTheEdge(lap, lapSeconds, holdSeconds, firstShiftSeconds),
                 out reason, MoonStationLock.ClockOf(request.StationAtTheMoon));
             if (docked == null)
                 return null;
-            // Launches that may yet leave up to a day early, to turn the way out, need that day too.
-            double day = unit.LaunchHoldPeriodSeconds > 0.0 ? 0.0 : Math.Abs(request.Bodies.RotationPeriod(request.Extraction.LaunchBodyName));
-            double room = OrbitArrivalTurn.RoomToWaitSeconds(unit) - (day > 0.0 && !double.IsInfinity(day) ? day : 0.0);
-            if (room >= lapSeconds + docked.LongestWaitSeconds)
+            if (RoomToWaitDocked(request, unit) >= lapSeconds + docked.LongestWaitSeconds)
                 return docked;
             reason = "the next launch leaves too soon for the wait at the station";
             return null;
+        }
+
+        // The orbit of the station the arrival is timed to, at the recorded times, and its planet.
+        private static bool TryReadStationAndPlanet(
+            in LaunchPlanRequest request, double dockUT, double undockUT, out OrbitSegment station, out TrajectoryMath.BoundaryFrame.BodyRotation planet)
+        {
+            StationLockResult read = request.TargetStation;
+            var geometry = (IStationGeometrySource)request.Bodies;
+            StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
+            TrajectoryMath.BoundaryFrame.BodyRotation? body = geometry.BodyRotationOf(read.Meeting.BodyName);
+            station = live.Found ? ClimbStayOrbit.Of(live.Elements, -read.Match.BiasSeconds, dockUT, undockUT) : default(OrbitSegment);
+            planet = body ?? default(TrajectoryMath.BoundaryFrame.BodyRotation);
+            return live.Found && body.HasValue;
+        }
+
+        // How long the clock waits at the edge for that station, for (arrivalShift, turn).
+        private static Func<double, double, double> WaitAtTheEdge(StationLap lap, double lapSeconds, double holdSeconds, double firstShiftSeconds)
+            => (shift, psi) => LandingTurnHold.TurnedHoldSeconds(
+                LandingTurnHold.HoldArrivingLater(holdSeconds, shift - firstShiftSeconds, lapSeconds), lap.ClockDegrees(psi), lapSeconds);
+
+        // How long a launch may wait at the target. Those that may yet leave up to a day early, to turn the way out, need that
+        // day too.
+        private static double RoomToWaitDocked(in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit)
+        {
+            double day = unit.LaunchHoldPeriodSeconds > 0.0 ? 0.0 : Math.Abs(request.Bodies.RotationPeriod(request.Extraction.LaunchBodyName));
+            return OrbitArrivalTurn.RoomToWaitSeconds(unit) - (day > 0.0 && !double.IsInfinity(day) ? day : 0.0);
         }
 
         /// <summary>
@@ -546,6 +657,9 @@ namespace Parsek
             plan.ArrivalStationAsRecorded = read.AsRecorded;
         }
 
+        // The flight comes down after its stay at a station no turn over the ground follows, and cannot wait there for the ground.
+        private const string ReasonNoDockedWait = "no-docked-wait";
+
         // hold: the wait for the station alone, changed to the one the launch takes when the flight comes down to the
         // target's ground after its dock (StationAndGround).
         private static string DecideStationArrival(
@@ -577,13 +691,21 @@ namespace Parsek
                 unit.IsBesideItsStation = sec => besideTheFirst(sec) || next.IsBeside(sec);
             }
             double daySeconds = request.Bodies.RotationPeriod(plan.TargetBody);
-            StationAndGround both = comesDown
+            StationAndGround both = comesDown && !request.GroundPastTheStation
                 ? StationAndGround.TryMake(
                     lap, read.Match.PeriodSeconds, daySeconds, firstShiftSeconds, hold.HoldSeconds,
                     OrbitArrivalTurn.RoomToWaitSeconds(unit)) : null;
             if (both != null)
                 unit.HoldAlignPeriodSeconds = both.PeriodSeconds;
+            GroundWaitArrivalAim toTheGround = null;
             clock = default(ClockOfTheTurn);
+            if (request.GroundPastTheStation)
+            {
+                lap = LapToTurnTo(request, read, false);
+                toTheGround = AimAtTheGround(request, unit, lap, hold.HoldSeconds, firstShiftSeconds, out string notDocked);
+                if (toTheGround == null)
+                    return ReasonNoDockedWait + ":" + notDocked;
+            }
             LaunchPlanRequest asked = request;
             OrbitArrivalTurn.LandingEligibilityInputs facts = unit;
             double firstHoldSeconds = hold.HoldSeconds;
@@ -593,9 +715,9 @@ namespace Parsek
                 Unit = unit,
                 HoldIsForTheStation = true,
                 LapSeconds = both?.PeriodSeconds ?? read.Match.PeriodSeconds,
-                MissShare = lap?.MissShare ?? double.NaN,
+                MissShare = toTheGround?.OnlyWaits == true ? 0.0 : lap?.MissShare ?? double.NaN,
                 Touched = touched,
-                MeetsTheGroundToo = both != null,
+                MeetsTheGroundToo = both != null || toTheGround != null,
                 FlownUntilUT = request.SpanEndUT,
                 MoonPastTheStation = moon,
                 MoonLapSeconds = moon == null ? 0.0 : request.Bodies.OrbitPeriod(moon),
@@ -613,11 +735,12 @@ namespace Parsek
                 return decline;
             }
             // A stay recorded in samples alone holds no orbit to turn until the station's is put there.
-            if (fromTheStation?.StayOrbit != null
-                && !outcome.TurnedCompanions.Exists(r => r.RecordingId == fromTheStation.ShipRecordingId))
-                outcome.TurnedCompanions.Add(asked.Committed.First(r => r?.RecordingId == fromTheStation.ShipRecordingId));
+            IDockedWait wait = (IDockedWait)toTheGround ?? fromTheStation;
+            if (wait?.StayOrbit != null && !outcome.TurnedCompanions.Exists(r => r.RecordingId == wait.ShipRecordingId))
+                outcome.TurnedCompanions.Add(asked.Committed.First(r => r?.RecordingId == wait.ShipRecordingId));
             plan.ArrivalMoon = moon;
-            plan.MoonAim = fromTheStation;
+            plan.MoonAim = (IMoonAim)toTheGround ?? fromTheStation;
+            plan.LandsFromUT = toTheGround?.StandsFromUT;
             plan.NextStation = next;
             ArriveAt(read, lap, station, ref plan);
             clock.DegreesOf = (arrivalShift, psi) => lap.ClockDegrees(psi);

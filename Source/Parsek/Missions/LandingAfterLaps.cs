@@ -60,11 +60,11 @@ namespace Parsek
         /// (<see cref="NoLongerThan"/>).</summary>
         internal readonly double LongestSeconds;
 
-        private static double LongestFor(double turnRate) => TurnsLookedThrough * TwoPi / Math.Abs(turnRate);
+        private static double LongestFor(double turnRate, int turns = TurnsLookedThrough) => turns * TwoPi / Math.Abs(turnRate);
 
         private LandingWait(
             in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate,
-            double longestSeconds)
+            double longestSeconds, double maxGapMeters)
         {
             LongestSeconds = longestSeconds;
             this.orbit = orbit;
@@ -74,13 +74,15 @@ namespace Parsek
             this.shipRate = shipRate;
             HoldUT = holdUT;
             LapSeconds = orbit.Period;
-            MaxGapMeters = MaxGapShare * Length(place);
+            MaxGapMeters = Math.Min(MaxGapShare * Length(place), maxGapMeters);
         }
 
         /// <summary>The wait at the end of <paramref name="last"/>, the last whole orbit before the way
-        /// down; null with <paramref name="reason"/> when it cannot be read. Pure.</summary>
+        /// down; null with <paramref name="reason"/> when it cannot be read. The passes of <paramref name="turns"/> turns of
+        /// the body are looked through, for one within <paramref name="maxGapMeters"/> too. Pure.</summary>
         internal static LandingWait TryBuild(
-            in OrbitSegment last, double gravParameter, double rotationPeriod, out string reason)
+            in OrbitSegment last, double gravParameter, double rotationPeriod, out string reason, int turns = TurnsLookedThrough,
+            double maxGapMeters = double.PositiveInfinity)
         {
             reason = null;
             if (!Finite(rotationPeriod) || rotationPeriod == 0.0)
@@ -99,17 +101,17 @@ namespace Parsek
             orbit.GetStateAtUT(holdUT, out Vector3d position, out Vector3d velocity);
             double turnRate = TwoPi / rotationPeriod;
             double shipRate = TwoPi / orbit.Period * Math.Sign(position.x * velocity.y - position.y * velocity.x);
-            if (!(Math.Abs(shipRate - turnRate) > TwoPi / LongestFor(turnRate)))
+            if (!(Math.Abs(shipRate - turnRate) > TwoPi / LongestFor(turnRate, turns)))
             {
                 reason = "the last orbit keeps its place over the ground";
                 return null;
             }
-            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate, LongestFor(turnRate));
+            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate, LongestFor(turnRate, turns), maxGapMeters);
         }
 
         /// <summary>This wait, with passes later than <paramref name="seconds"/> not looked at. Pure.</summary>
         internal LandingWait NoLongerThan(double seconds)
-            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds));
+            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds), MaxGapMeters);
 
         /// <summary>How long a launch may have to wait: the longest first pass over changed laps that leave the ground
         /// anywhere round the body, and one pass more for those between the ones tried. Pure.</summary>
@@ -134,12 +136,24 @@ namespace Parsek
         /// </summary>
         internal bool TryRead(double shiftSeconds, out double waitSeconds, out double gapMeters)
         {
+            if (TryRead(shiftSeconds, 0.0, out waitSeconds, out gapMeters))
+                return true;
+            waitSeconds = double.NaN;
+            return false;
+        }
+
+        /// <summary>The same for a ship that cannot leave before it has gone round for
+        /// <paramref name="leastSeconds"/>. When no pass keeps both limits, <paramref name="waitSeconds"/> is that of the
+        /// one that is over them by the least, its place and its course taken alike (a place is passed northbound and
+        /// southbound, and the nearest pass alone may fly the wrong way); not a number for none at all. Pure.</summary>
+        internal bool TryRead(double shiftSeconds, double leastSeconds, out double waitSeconds, out double gapMeters)
+        {
             waitSeconds = double.NaN;
             gapMeters = double.NaN;
-            if (!Finite(shiftSeconds))
+            if (!Finite(shiftSeconds) || !Finite(leastSeconds))
                 return false;
             double turned = Math.IEEERemainder(turnRate * shiftSeconds, TwoPi);
-            if (Math.Abs(turned / turnRate) <= DustSeconds)
+            if (leastSeconds <= 0.0 && Math.Abs(turned / turnRate) <= DustSeconds)
             {
                 waitSeconds = 0.0;
                 gapMeters = 0.0;
@@ -150,11 +164,14 @@ namespace Parsek
             double first = turned / rate;
             if (first < 0.0)
                 first += between;
-            double longest = LongestSeconds;
+            // A pass settles a little to either side of its guess.
+            if (leastSeconds > first)
+                first += Math.Max(0.0, Math.Floor((leastSeconds - first) / between)) * between;
+            double longest = LongestSeconds, leastOver = double.PositiveInfinity;
             for (double guess = first; guess <= longest; guess += between)
             {
                 double wait = SettlePass(turned, guess, out double gap, out double turnDegrees);
-                if (!(wait >= 0.0) || wait > longest)
+                if (!(wait >= leastSeconds) || wait > longest)
                     continue;
                 if (gap <= MaxGapMeters && turnDegrees <= MaxTurnDegrees)
                 {
@@ -162,8 +179,13 @@ namespace Parsek
                     gapMeters = gap;
                     return true;
                 }
-                if (!(gapMeters <= gap))
+                double over = Math.Max(gap / MaxGapMeters, turnDegrees / MaxTurnDegrees);
+                if (over < leastOver)
+                {
+                    leastOver = over;
                     gapMeters = gap;
+                    waitSeconds = wait;
+                }
             }
             return false;
         }
