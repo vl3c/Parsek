@@ -22,6 +22,11 @@ namespace Parsek.Tests.LoopRules
             internal int LanderStop;
             /// <summary>How far through that orbit the lander is let go.</summary>
             internal double ReleaseShare;
+            /// <summary>A burn wanted a little earlier or later is often the same burn: the orbit points the right way once a lap.
+            /// The two cost the same but for the last digits, and which is taken decides where the search goes on, 151 s apart at
+            /// the end of the flight of FFL-26. Set, such a step is always taken. Not for all: it gives another flight than
+            /// the lanes and tables have where the digits said no (FFL-25, FFL-57; todo FORGED-FLIGHT-TIMES-BY-ROUNDING).</summary>
+            internal bool TakesLevel;
         }
 
         private static readonly List<Entry> entries = new List<Entry>();
@@ -65,7 +70,7 @@ namespace Parsek.Tests.LoopRules
         internal static ForgedFlight Make(LoopWorld world, string name)
         {
             Entry entry = Get(name);
-            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.Stops());
+            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.TakesLevel, entry.Stops());
             f.Name = name;
             if (entry.LanderStop > 0) MotherShip.Part(f, entry.Stops(), entry.LanderStop, entry.ReleaseShare);
             return f;

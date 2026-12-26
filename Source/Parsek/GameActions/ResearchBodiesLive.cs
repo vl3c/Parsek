@@ -20,6 +20,7 @@ namespace Parsek
     internal sealed class ResearchBodiesLive
     {
         internal const string Tag = "ResearchBodies";
+        internal const string AssemblyName = "ResearchBodies";
 
         private const BindingFlags StaticMembers =
             BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -61,7 +62,7 @@ namespace Parsek
         internal static ResearchBodiesLive TryBind()
         {
             Type scenario = AccessTools.TypeByName("ResearchBodies.ResearchBodies");
-            if (scenario == null)
+            if (scenario == null && !LoadedMods.IsLoaded(AssemblyName))
                 return null;
             return Bind(scenario,
                 AccessTools.TypeByName("ResearchBodies.Database"),
