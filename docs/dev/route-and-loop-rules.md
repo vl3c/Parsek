@@ -540,6 +540,12 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   ship. There the station is met first, and the ship then goes round until the ground fits, or the other way round after a start on that ground: less than a lap from a level orbit,
   from a tilted or stretched one as long as it takes, as in `orbit-to-landing` (section 5): at most 5 degrees off the recorded
   direction. A launch that would wait longer than four turns of the moon is left out, from a level orbit too: a station that all but stands over one place would wait for years. When it flew no other orbit after the undock, it waits in the station's.
+- A flight between a place on the planet's ground and one on the ground of such a moon, with no station in orbit (12-26: Eve and Gilly, home from a Minmus base).
+  The arrival is timed to the moon's ground, which comes round to the ship's way in once in 8.5 hours at Gilly, and the planet's ground is waited for in the low orbit
+  flown there, or met on a coast up to 5% longer or shorter. Where the ship flew a low orbit round the moon, that takes the moon's ground instead. From a round low orbit
+  tilted by more than 2 degrees the ship leaves at its recorded place alone, once the planet has turned that back under the orbit: up to one turn of the planet, and at most
+  5 degrees off the course flown, on a circle through both places, so that nothing steps. An Eve base sends a ship to a Gilly base every 36 hours (before: 827), back every 99 (595), and
+  a Minmus base one to the launch site every 61 (128). Taken only where launches come at least a tenth more often than without the waits: from the launch site to a Minmus base all stays as flown.
 - A flight from a moon to a station round its planet and back to that moon (12-25): the ship docks at each lap of the station, and each way is turned to where the
   moon is when the ship leaves it, or comes back. What is left of a lap is waited beside the station in the low orbit flown there, or each coast is flown up to 5% longer or shorter with a small
   burn. A moon's ground that turns under the ship (Minmus, Gilly) is waited for in the low orbit round the moon, after the launch and before the landing. With no such orbit the part of
@@ -551,7 +557,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   at the Mun is turned with it as one, so the station is there again without a timing of its own. At Minmus and Gilly the ground
   turns under the station: there the ship goes on round the moon beside its station until the ground is where it was recorded (up to some 10 hours at Minmus), flies down and back, and waits once more in its last level
   orbit there before it goes home. A flight from the station to the ground and straight home waits the same two times.
-- The low orbit has to be flown, round and level: no launch gets an orbit that was not flown.
+- The low orbit has to be flown, round and level: no launch gets an orbit that was not flown. The one use of a tilted one is between two grounds (above).
 - A dropped stage still in orbit goes round with the ship during the wait. One that comes down on the planet after the wait would miss its
   place, so it is not drawn on a launch that waits. A ship that was left in orbit goes on alone, without a wait.
 - A second ship of the mission that lands on the planet later, or flies on beside the waiting one, keeps the old launches: only the moon back in place fits then.

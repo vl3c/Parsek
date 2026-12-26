@@ -18,10 +18,12 @@ id = "MRW-24-rewatch-coasting-probe-and-breakup"
 # to the Laythe probe. In the owner's rewatch that second step failed: the ghost was retired beside
 # its former carrier, the watch was lost and the probe was never offered again.
 #
-# PART 2, ut 223112652 to 223112664. "Poll 1 - Fly-By Probe" breaks up in Jool's air at 7.5 to 9.5
+# PART 2, ut 223112650 to 223112664. "Poll 1 - Fly-By Probe" breaks up in Jool's air at 7.5 to 9.5
 # km/s: 1f78f54f until 223112654.96, e5c6c9ac until 656.20, 34dbbcc7 until 657.60, then the debris
 # 7a4ef328. The first has an engine; the other three have no heat-animated part, and in the owner's
-# rewatch none of them got its reentry effects.
+# rewatch none of them got its reentry effects. The Profile shows the break-up as one row of the ship
+# since 2026-12-26 (PROFILE-FLYBY-GROUPS-AND-BREAKUP), so the jump goes to that row and arrives on the
+# whole ship, 5 s before it; the watch then follows the pieces by itself.
 #
 # WHAT IT READS:
 #   1. The second ] loads the Laythe probe at its end, enters its watch, and the watch is still on it
@@ -71,7 +73,7 @@ steps = [
   # ---- 2. the break-up over Jool ----
   { cmd = "Rewatch",    args = { op = "jump", ut = "177000000" },                       label = "j2",  expect = "OK", budget = 540 },
   { cmd = "Rewatch",    args = { op = "jump", ut = "203000000" },                       label = "j3",  expect = "OK", budget = 540 },
-  { cmd = "Rewatch",    args = { op = "jump", row = "event:34dbbcc7de3046bb83bc9731078efcb4:StageSeparation:223112657.60" }, label = "j4", expect = "OK", budget = 540 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:c6f18a070ad24f9d88156ebafb131ce0:Breakup:223112654.96" }, label = "j4", expect = "OK", budget = 540 },
   # The watch is on the piece e5c6c9ac from 655.5 to 656.2; its flames are built in its first frames.
   { cmd = "MissionMark", args = { label = "mrw24-breakup" },                                     expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "223112656.1", maxRate = "1" },                   label = "w4",  expect = "OK", budget = 60 },
@@ -100,7 +102,7 @@ required = [
   "MISSIONMARK label=mrw24-second-key (?:(?!MISSIONMARK label=)[\\s\\S])*Watch loads a ghost that flies on past its end: #[0-9]+ \"[^\"]*\" id=ddaf1a6374504ad1a71cd86df1e49a82 ut=15042203[3-6]\\.[0-9] loadedAt=150421998\\.5(?:(?!MISSIONMARK label=)[\\s\\S])*Watch focus \\(enter\\): watch=active rec=#[0-9]+ id=ddaf1a6374504ad1a71cd86df1e49a82 ",
   "MISSIONMARK label=mrw24-ten-seconds-on (?:(?!MISSIONMARK label=)[\\s\\S])*\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=ddaf1a6374504ad1a71cd86df1e49a82 [^\\n]*watching=true",
   # 2. The pieces burn: at least two of the ship's three, and the debris.
-  "\\[Rewatch\\] Jump arrived row=event:34dbbcc7de3046bb83bc9731078efcb4:StageSeparation:223112657\\.60 ",
+  "\\[Rewatch\\] Jump arrived row=event:c6f18a070ad24f9d88156ebafb131ce0:Breakup:223112654\\.96 ",
   "MISSIONMARK label=mrw24-breakup [\\s\\S]*Lazy reentry build fired for ghost #([0-9]+) \"Poll 1 - Fly-By Probe\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\1 \"[\\s\\S]*Lazy reentry build fired for ghost #(?!\\1 )([0-9]+) \"Poll 1 - Fly-By Probe\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\2 \"",
   "MISSIONMARK label=mrw24-breakup [\\s\\S]*Lazy reentry build fired for ghost #([0-9]+) \"Poll 1 - Fly-By Probe Debris\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\1 \"",
   "\\[Rewatch\\] Leave reason=Seam",

@@ -153,7 +153,7 @@ namespace Parsek.Tests
                 drawn.NowUT = m.SwitchOnUT - 5.0 + boot; // when the steps make the route: a launch before it is not the route's
                 // A lane that lets time pass before its route goes on: its launches count from there.
                 ReplayLaneSpecTests.Step waited = steps.TakeWhile(x => !(x.Cmd == "RouteCommand" && x.Args["action"] == "activate")).LastOrDefault(x => x.Cmd == "WarpToUT");
-                if (waited != null) drawn.NowUT = double.Parse(waited.Args["ut"], IC);
+                if (waited != null) drawn.NowUT = double.Parse(waited.Args["ut"], IC) + boot;
                 drawn = drawn.AsRoute();
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
@@ -323,6 +323,8 @@ namespace Parsek.Tests
         [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
+        [InlineData("FFL-108-gilly-base-eve-base-route.toml", false)]
+        [InlineData("FFL-108-gilly-base-eve-base-route.toml", true)]
         [InlineData("FFL-24-forged-duna-base-route.toml", false)]
         [InlineData("FFL-24-forged-duna-base-route.toml", true)]
         [InlineData("FFL-124-duna-tilted-station-base-route.toml", false)]
