@@ -49,6 +49,53 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange(End(shake) - end, -1.0, 1.0);
         }
 
+        // The same for the plan made of the flight: where nothing but the last digits tells two ways to fly a launch apart, the game
+        // takes another one than the lane waits for, and may take another after a load (FFL-102, 2026-12-26_0050: the place on the
+        // way to the Mun where the coast is aimed, at 2.86e-7 or 2.90e-7 m/s; 3,147 s apart at the Mun's edge).
+        [Theory]
+        [MemberData(nameof(Planned))]
+        public void ARoundingErrorChangesNoLaunch(string name)
+        {
+            List<double> plan = Plan(name, 0.0);
+            foreach (double shake in new[] { 1e-14, -1e-14 })
+            {
+                List<double> shaken = Plan(name, shake);
+                Assert.Equal(plan.Count, shaken.Count);
+                for (int i = 0; i < plan.Count; i++)
+                    Assert.InRange(shaken[i] - plan[i], -2.0, 2.0);
+            }
+        }
+
+        // Without two whose plan alone takes 4 to 6 s: three of it are over the time a test may take. Both held on 2026-12-26.
+        public static IEnumerable<object[]> Planned()
+            => Flown().Where(row => !new[] { "moho-eeloo-landing", "minmus-station-bop-station" }.Contains((string)row[0]));
+
+        // When the first launches leave, and where and by how much each changes its clock.
+        private static List<double> Plan(string name, double shake)
+        {
+            LoopFlight.ResetProduct();
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                ForgeTransfer.ShakeForTesting = shake;
+                GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, name, route: false).Unit;
+                var plan = new List<double>();
+                for (long launch = 0; launch < 2; launch++)
+                {
+                    double at = unit.LaunchUTForCycle(launch);
+                    if (unit.RelaunchSchedule != null && !unit.RelaunchSchedule.TryGetLaunchUT(launch, out at))
+                        break;
+                    plan.Add(at);
+                    if (!unit.Launches.TryGetActiveTiming(at + 1.0, out _, out LaunchTimingEntry timing))
+                        continue;
+                    foreach (GhostPlaybackLogic.LoopCut cut in timing.Cuts ?? new GhostPlaybackLogic.LoopCut[0])
+                        plan.AddRange(new[] { cut.StartUT, cut.LengthSeconds });
+                    foreach (LoopInsert wait in timing.Inserts ?? new LoopInsert[0])
+                        plan.AddRange(new[] { wait.AtUT, wait.Seconds });
+                }
+                return plan;
+            }
+        }
+
         [Fact]
         public void TheLanesAreFound() => Assert.True(Flown().Count() > 40);
     }
