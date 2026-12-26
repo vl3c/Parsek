@@ -22,7 +22,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~PROBE-JUMPS-300M-FROM-ITS-STAGE~~: right after a separation far out round the Sun the replayed stage jumped about 300 m from its probe [REPORTED 2026-12-26 by the owner from a Mission Rewatch of a flight to Jool's moons, FIXED 2026-12-26 (1.0.6); ghosts, medium; lane SGH-4 owed]
+## ~~PROBE-JUMPS-300M-FROM-ITS-STAGE~~: right after a separation far out round the Sun the replayed stage jumped about 300 m from its probe [REPORTED 2026-12-26 by the owner from a Mission Rewatch of a flight to Jool's moons, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-4 `2026-12-26_1742`]
 
 - What the player saw: four probes leave a common stage one after the other. A few seconds after each split the two are suddenly about 300 m apart.
 - Which side is wrong: the stage in the replay, not the recording and not the probe. The player flew on with the probe, so the stage's recording ends 2 to 10 s after the split. Its ghost then goes on along its stored orbit while the probe's is still drawn from recorded points beside it.
@@ -36,7 +36,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT~~: over a pause of days a replayed stage drifted tens of kilometres from where its next recording begins [FOUND 2026-12-26 in the same log, FIXED 2026-12-26 (1.0.6, before its release); ghosts, watch and map icon, medium; lane SGH-4 owed]
+## ~~STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT~~: over a pause of days a replayed stage drifted tens of kilometres from where its next recording begins [FOUND 2026-12-26 in the same log, FIXED 2026-12-26 (1.0.6, before its release); ghosts, watch and map icon, medium; LIVE-PROVEN by SGH-4 `2026-12-26_1742`]
 
 - What the player saw: the stage stepped back at the start of its next recording, 3 days after the first probe had left. The two orbits are 36.4 km apart there.
 - Cause: a ship in a pause coasts on its last stored orbit when its last recorded points still fly it, within 1000 m and 2 m/s (`RecordedEndOrbit`). The probe's push had changed the stage's speed by 0.12 m/s since that orbit was stored. A change in speed adds up, about three metres for each second and each metre a second.

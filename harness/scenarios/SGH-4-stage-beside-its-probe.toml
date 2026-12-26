@@ -4,7 +4,9 @@ id = "SGH-4-stage-beside-its-probe"
 # A STAGE THAT LET A PROBE GO STAYS WHERE IT WAS FLOWN WHEN ITS RECORDING ENDS.
 #
 # AUTHORED 2026-12-26 (todos PROBE-JUMPS-300M-FROM-ITS-STAGE and
-# STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT). NOT FLOWN YET.
+# STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT). LIVE-PROVEN on its first flight 2026-12-26_1742
+# (b8b351e43b): PASS in 70 s, worst 0.05 m off with the stored orbit 300 m aside, 0.00 m after the pause round
+# the Sun (stored orbit 33,944 m off) and 1.29 m after the one round the Mun.
 #
 # HOST: `mun-landing-recorded-v4`, as SGH-1 and SGH-3: it boots into FLIGHT on a landed ship. The flights are made up.
 #
@@ -21,12 +23,12 @@ id = "SGH-4-stage-beside-its-probe"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 host reused, made-up recordings;
 # 2 to 5 no warps, burns or coasts, one wait of about 18 s on the running clock; 6 retry "none"; 7 the tally is
-# pinned whole (2 of 2); 8 operator; 9 owed after the first green flight.
+# pinned whole (2 of 2); 8 operator; 9 the whole run takes 70 s, KSP's start and quit included.
 # =====================================================================================
 tier = "operator"
 description = "The StageBesideProbe in-game category on mun-landing-recorded-v4: a made-up stage's ghost stays beside the probe it let go when its recording ends and its orbit, stored 300 m aside, takes over, and after a pause of days it is where its next recording begins."
 instanceProfile = "stock-minimal"
-tags = ["SGH-4", "ghost-visual", "ingame-batch", "recorded-fixture"]
+tags = ["SGH-4", "ghost-visual", "ingame-batch", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
