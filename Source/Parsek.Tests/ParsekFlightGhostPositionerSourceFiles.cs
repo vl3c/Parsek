@@ -34,6 +34,7 @@ namespace Parsek.Tests
             "ParsekFlightGhostPositioner.Circling.cs",
             "ParsekFlightGhostPositioner.Loop.cs",
             "ParsekFlightGhostPositioner.Orbit.cs",
+            "ParsekFlightGhostPositioner.OrbitJoin.cs",
             "ParsekFlightGhostPositioner.OrbitTailContinuity.cs",
             "ParsekFlightGhostPositioner.Points.cs",
             "ParsekFlightGhostPositioner.RecordedRelative.cs",
