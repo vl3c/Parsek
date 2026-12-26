@@ -101,7 +101,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "ervo-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-soden-orbit").Gap(S7, Rare(2790)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-soden-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "archae-ground-kerbin-orbit").Gap(ArrivalTurn, EdgeJump(1)).Gap(S7, Rare(136), Jump(145)),
+            Row(Situations.MoonToPlanet, Loop, "archae-ground-kerbin-orbit").Gap(ArrivalTurn, EdgeJump(1)).Gap(S7, Rare(136)),
             Row(Situations.MoonToPlanet, Route, "archae-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "flake-orbit-kerbin-orbit").Gap(S7, Rare(87.3)),
             Row(Situations.MoonToPlanet, Route, "flake-orbit-kerbin-orbit").Refused("MissingRouteProof"),

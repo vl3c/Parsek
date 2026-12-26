@@ -112,8 +112,8 @@ Not released yet.
   Mun every 2 days, not 6; Ike every 6 hours. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
 - **Loops and routes from a station to a base on a far moon launch about every 6 days** where they
   waited years: Eve to Gilly, Jool to Bop. (OPEN-COAST-TO-A-MOON-ONCE-IN-YEARS)
-- **Loops and routes between the stations of two small moons launch far more often:** Hale to
-  Ovok every 42 days on average, not every 189. (STATIONS-OF-TWO-MOONS-SELDOM)
+- **Loops and routes between the stations of two moons launch far more often:** Laythe to Tylo
+  every 4 days, not every 34; Hale to Ovok every 42, not 189. (MOON-TO-MOON-STATION-SELDOM)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits

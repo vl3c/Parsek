@@ -295,6 +295,7 @@ namespace Parsek
             v1 = Vector3d.zero;
             v2 = Vector3d.zero;
             double z = 0.0;
+            bool settled = false;
 
             // Newton on F(z) = (y/C)^1.5 * S + A*sqrt(y) - sqrt(mu)*tof, with a y<0 z-bump (Curtis 5.2).
             for (int iter = 0; iter < MaxNewtonIterations; iter++)
@@ -345,10 +346,15 @@ namespace Parsek
                 if (Math.Abs(zNext - z) <= 1e-8 * Math.Max(1.0, Math.Abs(z)))
                 {
                     z = zNext;
+                    settled = true;
                     break;
                 }
                 z = zNext;
             }
+            // Out of steps it may still be some way off, and the arc then ends beside its target: the residual check allows
+            // a part in a million of the flight time.
+            if (!settled)
+                return false;
 
             if (!(z < Fallback.SingleRevolutionZLimit))
                 return false; // a root off the single-revolution branch (or NaN): not this solver's answer

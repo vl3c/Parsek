@@ -112,7 +112,7 @@ namespace Parsek
             OnPath = onPath;
         }
 
-        internal MoonTour With(HashSet<string> onPath) => new MoonTour(Moons, onPath) { MeetsStations = MeetsStations, LastStationUT = LastStationUT };
+        internal MoonTour With(HashSet<string> onPath) => new MoonTour(Moons, onPath) { MeetsStations = MeetsStations, LastStationUT = LastStationUT, EndsAt = EndsAt };
 
         /// <summary>The moons of <paramref name="trip"/>, or null with <paramref name="reason"/>. Pure apart from
         /// the reads of the bodies.</summary>
@@ -228,24 +228,35 @@ namespace Parsek
 
         /// <summary>The coasts of a flight launched <paramref name="offsetSeconds"/> after the recorded one on a
         /// path turned by <paramref name="pathTurn"/>; null when one asks too much of its ship. Pure.</summary>
-        internal MoonBend.Aim[] AimAll(MoonBends bends, double offsetSeconds, double pathTurn)
-            => AimAll(bends, offsetSeconds, pathTurn, PriceAt(offsetSeconds));
+        internal MoonBend.Aim[] AimAll(MoonBends bends, double offsetSeconds, double pathTurn, MoonLaunch.Way last = default)
+            => AimAll(bends, offsetSeconds, pathTurn, PriceAt(offsetSeconds), last);
 
-        internal MoonBend.Aim[] AimAll(MoonBends bends, double offsetSeconds, double pathTurn, int price)
+        // `last`: how much longer the way to the moon it ends at is flown (EndsAt); none given, that is found here.
+        internal MoonBend.Aim[] AimAll(MoonBends bends, double offsetSeconds, double pathTurn, int price, MoonLaunch.Way last = default)
         {
             var result = new MoonBend.Aim[bends.All.Count];
             for (int i = 0; i < result.Length; i++)
-                if (!TryAim(bends.All[i], offsetSeconds, pathTurn, price, out result[i]))
+                if (!IsLast(bends.All[i].Moon) && !TryAim(bends.All[i], offsetSeconds, pathTurn, price, default, out result[i]))
+                    return null;
+            if (EndsAt == null)
+                return result;
+            double extra = last.ExtraSeconds;
+            if (extra == 0.0 && !TryReachLast(bends, offsetSeconds, pathTurn, price, out extra))
+                return null;
+            for (int i = 0; i < result.Length; i++)
+                if (IsLast(bends.All[i].Moon)
+                    && !TryAim(bends.All[i], offsetSeconds, pathTurn, price, new MoonLaunch.Way(extra, 0.0), out result[i]))
                     return null;
             return result;
         }
 
-        private bool TryAim(MoonBend bend, double offsetSeconds, double pathTurn, int price, out MoonBend.Aim aim)
+        private bool TryAim(MoonBend bend, double offsetSeconds, double pathTurn, int price, MoonLaunch.Way way, out MoonBend.Aim aim)
         {
             VisitedMoon moon = Find(bend.Moon);
-            moon.Orbit.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-            double sideTurn = moon.SideTurn(offsetSeconds, pathTurn);
-            return bend.TryAim(pathTurn, sideTurn, position, velocity, out aim, tilt: moon.TiltAt(offsetSeconds, sideTurn))
+            double there = offsetSeconds + way.ExtraSeconds;
+            moon.Orbit.GetStateAtUT(bend.CrossingUT + there, out Vector3d position, out Vector3d velocity);
+            double sideTurn = moon.SideTurn(there, pathTurn);
+            return bend.TryAim(pathTurn, sideTurn, position, velocity, out aim, way, moon.TiltAt(there, sideTurn))
                 && Allows(bend.Limit, price, aim);
         }
 
@@ -300,7 +311,7 @@ namespace Parsek
                         reach[b] = Math.Max(reach[b], off + step);
                     }
                 }
-                reach[b] += moon.FurthestAhead;
+                reach[b] += moon.FurthestAhead + (IsLast(moon.Name) ? Math.Abs(moon.Rate) * bends.MostExtraSeconds(MoonLeg.Home) : 0.0);
             }
             return reach;
         }
@@ -314,7 +325,7 @@ namespace Parsek
             var parts = new string[Moons.Count];
             for (int i = 0; i < parts.Length; i++)
                 parts[i] = Moons[i].Name + (Moons[i].Touched ? "(ground)" : Moons[i].Clock != null ? "(station)" : "")
-                    + (OnPath.Contains(Moons[i].Name) ? "" : " burn<=" + Moons[i].Limit.BurnMetersPerSecond.ToString("F0", CultureInfo.InvariantCulture));
+                    + (IsLast(Moons[i].Name) ? " reached later or sooner" : "") + (OnPath.Contains(Moons[i].Name) ? "" : " burn<=" + Moons[i].Limit.BurnMetersPerSecond.ToString("F0", CultureInfo.InvariantCulture));
             return string.Join(">", parts) + (Droughts.Count > 0 ? " droughts=" + Droughts.Count.ToString(CultureInfo.InvariantCulture) : "");
         }
     }

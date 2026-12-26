@@ -160,7 +160,7 @@ namespace Parsek
             {
                 double pathTurn = TurnRadians(launch.OffsetSeconds) % TwoPi;
                 return tour.MeetsStations && !MayMeet(launch.OffsetSeconds, pathTurn, tour.PriceAt(launch.OffsetSeconds)) ? null
-                    : tour.AimAll(bends, launch.OffsetSeconds, pathTurn);
+                    : tour.AimAll(bends, launch.OffsetSeconds, pathTurn, launch.Home);
             }
             var result = new MoonBend.Aim[bends.All.Count];
             for (int i = 0; i < result.Length; i++)

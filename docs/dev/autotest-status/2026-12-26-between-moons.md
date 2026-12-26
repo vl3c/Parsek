@@ -1,0 +1,3 @@
+# FFL-57 again: a coast between two moons flown longer or shorter
+
+Also 2026-12-26 (**FFL-57 RE-TIMED, RE-FLIGHT OWED**, todo MOON-TO-MOON-STATION-SELDOM). A ship to a station round another moon flies its coast up to 5% longer or shorter now, until the station stands where it comes to it. Flown dry by `RouteTimelineLaneTests`: launches 488159.37 and 809028.94 (were 478028.92 and 803963.63), docks 678676.85 and 1001135.44 (were 668682.92 and 994617.64). On the first run the ship is 136.52 s early from 587642.65 on, where the lane has a new stop at 1x in the map; on the second it is 1,452.50 s late. No new lane; the row of FFL-57 is in `2026-12-24-moon-tours.md`.
