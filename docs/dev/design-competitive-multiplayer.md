@@ -370,6 +370,10 @@ section below still describes today's build, it names the ruling. The tasks are 
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
   decide the end date when they create the game" (7.10).
+- How it is tested first: "you should know that we will do as much of the initial multiplayer testing locally, using the
+  auto-flights system with 2, 3, 4 players which will basically be scripted flights :)". So the games of two, three and
+  four players are flown by the harness on one PC before a second person is asked for (`plans/multiplayer/r7-owner-review.md`
+  section 5).
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup

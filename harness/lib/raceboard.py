@@ -16,9 +16,16 @@ The first of a row is the player with the earliest date, and what the ``ListHand
 kind=board`` lines say is held against that: who holds each row, that no other row is on the
 board, the points of each row and each player's sum.
 
+With ``final = true`` each reading is also held against the last ``Final board:`` line before it,
+which the game writes from the date of the race's end on: the same holders at the same dates, a
+share of every player who reached anything, and as winners the players with the highest sum.
+Every player's save works that board out for itself, so the lanes in which each of them looks
+at it pass only when all of them see one board. It is for a lane after the end when nothing was
+flown since: the end date itself comes from no award.
+
 What it cannot judge, so a lane that does it must not declare the block: a flight that was
 taken back (a reload, a rewind, a Re-Fly), a date that does not score (a debug tool in a normal
-game, uncounted parts, the end of the race, a game without retakes), and a start folder that
+game, uncounted parts, a flight after the end of the race, a game without retakes), and a start folder that
 already holds flights of a committed fixture. The first is noticed (the clock of a mark runs
 back behind an award, or stock awards one milestone twice) and reads ERROR; the others read as
 a wrong board. The dates are the measured ones, good to a tenth of a second, so two players
@@ -39,6 +46,7 @@ import hlib
 BOARD_BLOCK = "board"
 GATING_KEY = "gating"
 READINGS_KEY = "readings"
+FINAL_KEY = "final"
 ROW_NAME = "raceBoardOracle"
 FLAG_BOARD = "race_board_mismatch"
 
@@ -89,6 +97,16 @@ def _build_ladder() -> Tuple[LadderRow, ...]:
 LADDER = _build_ladder()
 _ROW_OF: Dict[str, LadderRow] = {i: row for row in LADDER for i in row.ids}
 
+
+def row_id(milestone: str) -> Optional[str]:
+    """The row a stock milestone reaches, None for one that is on no row."""
+    row = _ROW_OF.get(milestone)
+    return row.ids[0] if row is not None else None
+
+
+def row_points(milestone: str) -> int:
+    return _ROW_OF[milestone].points
+
 # ---------------------------------------------------------------------------
 # What the log says
 # ---------------------------------------------------------------------------
@@ -105,6 +123,9 @@ _PLAYER_RE = re.compile(r"listhandles board player index=\d+ id=(?P<id>\S+) name
 _ROW_RE = re.compile(r"listhandles board row index=\d+ id=(?P<id>\S+) holders=(?P<holders>\S+) "
                      r"names='.*?' ut=\S+ points=(?P<points>\S+) marks='")
 NOBODY = "none"
+_FINAL_RE = re.compile(r"\[RaceBoard\] Final board: winners=(?P<winners>\S+) cutoffs=(?P<cutoffs>\S*) "
+                       r"held(?P<held>(?: \S+=\S+@-?[0-9]+)*)\s*$")
+_FINAL_HEAD = "[RaceBoard] Final board: "
 
 
 @dataclass(frozen=True)
@@ -130,6 +151,7 @@ class Reading:
     rows: Dict[str, Tuple[Tuple[str, ...], str]] = field(default_factory=dict)  # id -> holders, points
     line: int = 0                             # where the board and each row stand in the log
     row_lines: Dict[str, int] = field(default_factory=dict)
+    final: str = ""                           # the last "Final board:" line before it
 
 
 def awards_from(value: Any) -> Optional[Tuple[Award, ...]]:
@@ -155,9 +177,12 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
     player: Optional[str] = None
     dates: Dict[str, float] = {}
     board: Optional[Reading] = None
+    final = ""
     for index, line in enumerate((log_text or "").splitlines()):
         m = _GATE_RE.search(line)
         if m or _NO_RACE_RE.search(line):
+            if player != (m.group("player") if m else None):
+                final = ""
             player = m.group("player") if m else None
             dates = {}
             continue
@@ -178,10 +203,13 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
                               % (milestone, player))
             awards.append(award)
             continue
+        if _FINAL_HEAD in line:
+            final = line
+            continue
         m = _BOARD_RE.search(line)
         if m:
             board = Reading("", tuple(awards), m.group("ladder"), int(m.group("count")),
-                            int(m.group("players")), line=index)
+                            int(m.group("players")), line=index, final=final)
             continue
         if board is not None:
             m = _PLAYER_RE.search(line)
@@ -294,6 +322,56 @@ def check_reading(reading: Reading) -> Tuple[List[str], List[str]]:
     return out, []
 
 
+def expected_winners(awards: Sequence[Award]) -> Tuple[str, ...]:
+    """Everybody with the highest sum of points, for a board on which every row has one holder."""
+    sums: Dict[str, int] = {}
+    for row_id, able in expected_holders(awards).items():
+        sums[able[0]] = sums.get(able[0], 0) + _ROW_OF[row_id].points
+    return tuple(sorted(p for p, n in sums.items() if n == max(sums.values())))
+
+
+def check_final(reading: Reading) -> Tuple[List[str], List[str]]:
+    """``(mismatches, errors)`` of the final board the game had before one reading."""
+    where = "%s: the final board " % reading.label
+    if not reading.final:
+        return [where + "was not written: the race has not ended for this save"], []
+    m = _FINAL_RE.search(reading.final)
+    if not m:
+        return [], [where + "does not read: %s" % reading.final]
+    expected = expected_holders(reading.known)
+    if any(len(able) > 1 for able in expected.values()):
+        return [], [where + "cannot be judged: two players reached one row within %.0f seconds"
+                    % TOO_CLOSE_SECONDS]
+    dates: Dict[str, float] = {}
+    for a in reading.known:
+        row_id = _ROW_OF[a.milestone].ids[0]
+        if a.ut is not None:
+            dates[row_id] = min(a.ut, dates.get(row_id, a.ut))
+    out: List[str] = []
+    held: Dict[str, str] = {}
+    for item in m.group("held").split():
+        row_id, _, rest = item.partition("=")
+        holder, _, ut = rest.rpartition("@")
+        held[row_id] = holder
+        should = expected.get(row_id, (NOBODY,))[0]
+        if holder != should:
+            out.append(where + "has %s for %s, should be %s" % (holder, row_id, should))
+        elif not -DATE_ROUNDING_SECONDS <= dates[row_id] - float(ut) <= 1 + DATE_ROUNDING_SECONDS:
+            out.append(where + "has %s at UT %s, stock awarded it at %.1f"
+                       % (row_id, ut, dates[row_id]))
+    out += [where + "has nobody for %s, should be %s" % (row_id, able[0])
+            for row_id, able in expected.items() if row_id not in held]
+    winners = tuple(sorted(m.group("winners").split(",")))
+    should_win = expected_winners(reading.known) or (NOBODY,)
+    if winners != should_win:
+        out.append(where + "says that %s won, should be %s"
+                   % (" and ".join(winners), " and ".join(should_win)))
+    counted = {c.split(":")[0] for c in m.group("cutoffs").split(",")}
+    out += [where + "counts no share of %s" % player
+            for player in sorted({a.player for a in reading.known} - counted)]
+    return out, []
+
+
 # ---------------------------------------------------------------------------
 # The spec block and the row
 # ---------------------------------------------------------------------------
@@ -315,12 +393,11 @@ def validate(block: Any, prefix: str, steps: Sequence[Any]) -> List[str]:
     ``MissionMark`` step with a ``ListHandles kind=board`` step since the mark before it."""
     if not isinstance(block, dict):
         return ["%s must be a table" % prefix]
-    known = (GATING_KEY, READINGS_KEY)
+    known = (GATING_KEY, READINGS_KEY, FINAL_KEY)
     errors = ["%s: unknown key %r (known: %s)" % (prefix, k, ", ".join(known))
               for k in sorted(map(str, block)) if k not in known]
-    if not isinstance(block.get(GATING_KEY, False), bool):
-        errors.append("%s.%s must be true or false, got %r"
-                      % (prefix, GATING_KEY, block[GATING_KEY]))
+    errors += ["%s.%s must be true or false, got %r" % (prefix, key, block[key])
+               for key in (GATING_KEY, FINAL_KEY) if not isinstance(block.get(key, False), bool)]
     labels = block.get(READINGS_KEY)
     if not isinstance(labels, list) or not labels or not all(isinstance(x, str) for x in labels) \
             or len(set(labels)) != len(labels):
@@ -389,6 +466,9 @@ def board_oracle(race_block: Any, log_text: str, handed: Any) -> BoardResult:
     for label in labels:
         if label in readings:
             wrong, unsure = check_reading(readings[label])
+            if block.get(FINAL_KEY) is True:
+                more = check_final(readings[label])
+                wrong, unsure = wrong + more[0], unsure + more[1]
             mismatches += wrong
             errors += unsure
             judged += len(expected_holders(readings[label].known))

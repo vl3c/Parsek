@@ -34306,6 +34306,25 @@ class RaceTagConventionTests(unittest.TestCase):
                          ["RACE-1", "SITES-1"])
 
 
+# The games of three and four players (campaigns/schedules/game-three.toml and
+# game-four.toml), of the campaign's generator: armed from the first flight, as T-57's are.
+RACE_GAME_SPECS = {"RACE-34a1-orbit-alone.toml",
+                   "RACE-34a2-all-together.toml",
+                   "RACE-34b1-orbit-alone.toml",
+                   "RACE-34b2-all-together.toml",
+                   "RACE-34c1-orbit-alone.toml",
+                   "RACE-34c2-all-together.toml",
+                   "RACE-35a1-first-orbit.toml",
+                   "RACE-35a2-final-board.toml",
+                   "RACE-35b1-earlier-orbit.toml",
+                   "RACE-35b2-final-board.toml",
+                   "RACE-35c1-later-orbit.toml",
+                   "RACE-35c2-mun-flyby.toml",
+                   "RACE-35c3-final-board.toml",
+                   "RACE-35d1-earliest-orbit.toml",
+                   "RACE-35d2-final-board.toml"}
+
+
 class RaceSharedFolderSpecTests(unittest.TestCase):
     """Multiplayer T-03: the `[fixture.race]` spec surface, the `${raceShared}`
     token, the race verbs' folder argument, the listing and its archive entry.
@@ -34472,7 +34491,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RCI-6-refly-recover-pressed.toml",
                          "RCI-7-warp-across-future.toml",
                          "RCI-8-save-switch.toml",
-                         "RCI-9-route-rewind.toml"}
+                         "RCI-9-route-rewind.toml"} | RACE_GAME_SPECS
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -35077,7 +35096,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RCI-6-refly-recover-pressed.toml",
                              "RCI-7-warp-across-future.toml",
                              "RCI-8-save-switch.toml",
-                             "RCI-9-route-rewind.toml"}
+                             "RCI-9-route-rewind.toml"} | RACE_GAME_SPECS
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
     # The SITES lanes (R2-12 to R2-14) hold no flown rival data. SITES-1 can arm at its next
@@ -35121,7 +35140,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                               "RCA-4-mun-science.toml",
                               "RCB-4-mun-science.toml",
                               "RCA-5-mun-landing.toml",
-                              "RCB-5-last-look.toml"}
+                              "RCB-5-last-look.toml"} | RACE_GAME_SPECS
     RACE_BOARD_SPECS = {"RCA-1-first-orbit.toml", "RCA-2-mun-flyby.toml",
                         "RCB-1-earlier-orbit.toml",
                         "RCB-2-later-mun-flyby.toml",
@@ -35130,7 +35149,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                         "RCA-4-mun-science.toml",
                         "RCB-4-mun-science.toml",
                         "RCA-5-mun-landing.toml",
-                        "RCB-5-last-look.toml"}
+                        "RCB-5-last-look.toml"} | RACE_GAME_SPECS
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {

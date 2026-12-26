@@ -183,7 +183,7 @@ class RaceFromTests(unittest.TestCase):
     def test_players_fly_in_turn_across_the_chains(self):
         ladder = self._parse(("a", [{"id": "A"}, {"id": "B", "raceFrom": "X"}]),
                              ("x", [{"id": "X", "raceFrom": "A"}]))
-        self.assertEqual({"A": "", "B": "X", "X": "A"},
+        self.assertEqual({"A": (), "B": ("X",), "X": ("A",)},
                          {s.spec_id: s.race_from for s in ladder.stages()})
         done, order = {}, []
         while len(order) < 3:
@@ -199,6 +199,25 @@ class RaceFromTests(unittest.TestCase):
     def test_a_source_that_leaves_no_folder_is_refused(self):
         self._refused("'Q'", ("a", [{"id": "A"}, {"id": "B", "raceFrom": "Q"}]))
         self._refused("C, which has no race folder", ("a", [{"id": "C"}, {"id": "B", "raceFrom": "C"}]))
+        self._refused("'Q'", ("a", [{"id": "A"}, {"id": "B", "raceFrom": ["A", "Q"]}]))
+        for bad in (["A", "A"], [1], 1, {}):
+            self._refused("raceFrom is a stage id or a list", ("a", [{"id": "A"}, {"id": "B", "raceFrom": bad}]))
+
+    def test_a_stage_waits_for_every_folder_it_starts_from(self):
+        specs = _race_specs(A="fixtures/race/campaign-start", X="fixtures/race/campaign-start",
+                            B="handover")
+        ladder = self._parse(("a", [{"id": "A"}]), ("x", [{"id": "X"}]),
+                             ("b", [{"id": "B", "raceFrom": ["A", "X"]}]), specs=specs)
+        self.assertEqual(["A", "X"], [s.spec_id for s in C.ready_stages(ladder, {}, [])])
+        self.assertEqual(["X"], [s.spec_id for s in C.ready_stages(ladder, {"A": _green("A")}, [])])
+        self.assertEqual(["B"], [s.spec_id for s in C.ready_stages(
+            ladder, {"A": _green("A"), "X": _green("X")}, [])])
+        with self.assertRaises(C.LadderError):
+            C.select_range(ladder, "B", "B")
+
+    def test_the_newest_folder_of_each_player_is_taken(self):
+        self.assertEqual({"ana": 0, "bob": 1, "cora": 2, "dan": 0}, C.merged_players(
+            [{"ana": 2, "bob": 0, "dan": 1}, {"ana": 2, "bob": 3}, {"bob": 2, "cora": 0}]))
 
     def test_two_stages_waiting_for_each_other_are_refused(self):
         self._refused("form a cycle", ("a", [{"id": "B", "raceFrom": "X"}]),
@@ -817,6 +836,60 @@ class RunnerSmokeTests(CampaignBox):
         # The folder S-B left is nobody's to start from, so it is not harvested.
         self.assertFalse(os.path.exists(os.path.join(self.run_dir("r1"), "main", "01-S-B",
                                                      C.RACE_OUT_DIRNAME)))
+
+    def test_a_stage_starts_from_the_folders_of_several_put_together(self):
+        def folder(name, race="same", **players):
+            path = os.path.join(self.tmp, name)
+            for player, standings in players.items():
+                os.makedirs(os.path.join(path, "players", player, "standings"))
+                for seq in standings:
+                    with open(os.path.join(path, "players", player, "standings",
+                                           "%06d.pstd" % seq), "w") as fh:
+                        fh.write(name)
+            with open(os.path.join(path, "race.cfg"), "w") as fh:
+                fh.write(race)
+            return path
+
+        one = folder("one", ana=[1, 2], bob=[1])
+        two = folder("two", ana=[1], bob=[1, 2], cora=[1])
+        with open(os.path.join(two, "content.cfg"), "w") as fh:
+            fh.write("x")
+        out = os.path.join(self.tmp, "out")
+        cr.copy_race_folders([one, two], out)
+        got = {p: sorted(os.listdir(os.path.join(out, "players", p, "standings")))
+               for p in os.listdir(os.path.join(out, "players"))}
+        self.assertEqual({"ana": ["000001.pstd", "000002.pstd"], "cora": ["000001.pstd"],
+                          "bob": ["000001.pstd", "000002.pstd"]}, got)
+        for player, whose in (("ana", "one"), ("bob", "two")):
+            with open(os.path.join(out, "players", player, "standings", "000001.pstd")) as fh:
+                self.assertEqual(whose, fh.read(), "a player's folder comes whole from one side")
+        self.assertTrue(os.path.isfile(os.path.join(out, "content.cfg")))
+        with self.assertRaisesRegex(cr.HandoverError, "another race.cfg"):
+            cr.copy_race_folders([one, folder("three", race="other", ana=[1])], os.path.join(self.tmp, "no"))
+
+    def test_the_runner_hands_the_folders_of_two_chains_to_one_stage(self):
+        for sid, folder in (("S-A", "fixtures/race/campaign-start"),
+                            ("S-X", "fixtures/race/campaign-start"), ("S-B", "handover")):
+            with open(os.path.join(self.harness, "scenarios", sid + ".toml"), "a") as fh:
+                fh.write('[fixture.race]\nsharedFolder = "%s"\n' % folder)
+        ladder = (LINE.replace('name = "line"', 'name = "merge"')
+                  .replace('id = "S-B"\n', 'id = "S-B"\nraceFrom = ["S-A", "S-X"]\n')
+                  + '[[chain]]\nname = "side"\n[[chain.stage]]\nid = "S-X"\n')
+        with open(os.path.join(self.harness, "campaigns", "merge.toml"), "w") as fh:
+            fh.write(ladder)
+        os.environ["FAKE_CHILD_AWARDS"] = json.dumps({"S-A": ["a"], "S-X": ["x"], "S-B": ["b"]})
+        self.addCleanup(os.environ.pop, "FAKE_CHILD_AWARDS", None)
+        # The child writes its name into race.cfg, which no game does: the two differ.
+        self.assertEqual(1, self.main("run", "--ladder", "merge", "--name", "m1", "--slots", "2"))
+        self.assertIn("another race.cfg", self.verdict("m1"))
+        os.environ["FAKE_CHILD_RACE_LINE"] = "0"
+        self.addCleanup(os.environ.pop, "FAKE_CHILD_RACE_LINE", None)
+        code = self.main("run", "--ladder", "merge", "--name", "m2", "--slots", "2")
+        self.assertEqual(0, code, "\n".join(self.console))
+        merged = [r for r in self.flown("S-B") if r["raceStaged"]]
+        self.assertEqual([["a", "x"]], [r["raceAwards"] for r in merged])
+        with open(os.path.join(self.run_dir("m2"), "main", "01-S-B", C.RACE_HANDOVER_FILE)) as fh:
+            self.assertEqual("S-A,S-X", json.load(fh)["fromStage"])
 
     def test_a_middle_stage_failure_stops_the_chain_and_a_resume_flies_from_it(self):
         os.environ["FAKE_CHILD_VERDICTS"] = json.dumps({"S-B": "PARSEK-FAIL"})

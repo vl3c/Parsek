@@ -1,22 +1,25 @@
 """The race campaign's specs, generated from the scripted career's (pure, multiplayer T-50).
 
 A schedule table (``harness/campaigns/schedules/<name>.toml``) says which player flies
-which CS stages on which day of one race. ``generate`` turns it and the CS specs into the
-text of one spec per lane (``RCA-k`` for the first player, ``RCB-k`` for the second) and
-of the ladder ``tools/campaign_runner.py`` flies them by. Nothing of a CS spec is written
+which CS stages on which day of one race of two to four players. ``generate`` turns it and
+the CS specs into the text of one spec per lane (``RCA-k`` for the first player, ``RCB-k``
+for the second; ``<prefix>a<k>``, ``<prefix>b<k>`` in a schedule with a ``prefix``) and of
+the ladder ``tools/campaign_runner.py`` flies them by. Nothing of a CS spec is written
 down here: its steps, mission parameters, counts and log patterns are read as they are, so
 a pin that moves there moves here with the next ``tools/build_race_campaign.py``, and
 ``test_race_campaign.py`` reds until then.
 
 What a lane adds to its CS stage:
 
-- the race: its shared folder (the start folder, or the one an earlier lane left) and the
-  player's overlay;
+- the race: its shared folder (the start folder, the one an earlier lane left, or those of
+  several put together) and the player's overlay;
 - two exchanges with the folder, one after the load and one after the flight's commit, each
   with the board read back and a mark (``<lane>-synced``, ``<lane>-shared``); and a last
   exchange before the save, so that no copy is cut off by the quit;
 - the launch day: a warp in the Space Center to an exact time, before the first editor visit;
-- the holders those boards must show, which follow from the days: the earliest has the row.
+- the holders those boards must show, which follow from the days: the earliest has the row;
+- in a schedule with an end date (``ends``), that date: far off for the lanes that fly, and
+  reached for the ones after them that look, which must show the final board.
 
 Stdlib only. Nothing here reads a file, a clock or an environment variable.
 """
@@ -28,19 +31,22 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import campaign
 import hlib
+import raceboard
 
 SCHEDULE_SCHEMA = 1
 SCHEDULES_DIRNAME = "schedules"
 TOOL = "tools/build_race_campaign.py"
 
 SCHEDULE_KEYS = ("schema", "name", "description", "startFolder", "overlay", "harvest", "player",
-                 "lane")
+                 "lane", "prefix", "ends")
 PLAYER_KEYS = ("name", "id", "slot")
+JOIN_LOOK_KEY = "joinLook"
 LANE_KEYS = ("id", "player", "from", "flies", "day", "second", "folder", "takes", "gate", "status",
              "look", "countSlack", "armStructure")
 LOOK_KEYS = ("lane", "after")
 
 FOLDER_START = "start"
+END_FAR_OFF = "2099-12-31T00:00:00Z"
 GATE_SYNCED = "synced"
 GATE_SHARED = "shared"
 GATES = (GATE_SYNCED, GATE_SHARED)
@@ -51,6 +57,8 @@ SHORT_ID_LENGTH = 8          # RaceIds.ShortLength
 # flight's other achievements (Kerbin/ReturnFromOrbit, Mun/ReturnFromFlyBy) are no rows.
 _ROW_RE = re.compile(r"^(?:ReachedSpace|Kerbin/Orbit|(?:Mun|Minmus)/(?:Flyby|Orbit|Landing|"
                      r"SurfaceEVA|ReturnFromOrbit|ReturnFromSurface))$")
+_PREFIX_RE = re.compile(r"^RACE-[0-9]+$")
+_AWARD_RE = re.compile(r"Milestone enriched: '([A-Za-z/]+)'")
 _PLAYER_ID_RE = re.compile(r"^p_[0-9a-f]{32}$")
 
 # A batch line of a lane that has not flown pins its total alone (harness/README.md).
@@ -80,6 +88,8 @@ class Player:
     name: str
     player_id: str
     slot: int
+    # The look of a player who is not in the start folder: they join with their first lane.
+    join_look: Optional[int] = None
 
     @property
     def short(self) -> str:
@@ -93,7 +103,7 @@ class Lane:
     sources: Tuple[str, ...]
     day: int
     second: int
-    folder: str
+    folders: Tuple[str, ...]     # the earlier lanes whose shared folders it starts from; (): the start folder
     takes: Tuple[str, ...]
     gate: str
     status: str
@@ -105,7 +115,7 @@ class Lane:
 
     @property
     def short(self) -> str:
-        """``RCA-1`` of ``RCA-1-first-orbit``."""
+        """``RCA-1`` of ``RCA-1-first-orbit``, ``RACE-34a1`` of ``RACE-34a1-first-orbit``."""
         return "-".join(self.lane_id.split("-")[:2])
 
     @property
@@ -130,9 +140,28 @@ class Schedule:
     harvest: Dict[str, Any]
     players: Tuple[Player, ...]
     lanes: Tuple[Lane, ...]
+    ends: bool = False           # the race has an end date, reached when all have flown
 
     def lane(self, lane_id: str) -> Optional[Lane]:
         return next((l for l in self.lanes if l.lane_id == lane_id), None)
+
+    def before(self, lane: Lane) -> Tuple[Lane, ...]:
+        """The lanes whose flights are in the folder ``lane`` starts from, in the order of the
+        table."""
+        return lanes_before(self.lanes, lane)
+
+    def players_with(self, lane: Lane) -> Tuple[Player, ...]:
+        """Who is in the race once ``lane`` has begun: the start folder's players and those who
+        joined by then."""
+        came = {l.player.name for l in self.before(lane)} | {lane.player.name}
+        return tuple(p for p in self.players if p.join_look is None or p.name in came)
+
+
+def lanes_before(lanes: Sequence[Lane], lane: Lane) -> Tuple[Lane, ...]:
+    ids, by_id = list(lane.folders), {l.lane_id: l for l in lanes}
+    for lane_id in ids:                  # grows as it goes
+        ids += [f for f in by_id[lane_id].folders if f not in ids]
+    return tuple(l for l in lanes if l.lane_id in ids)
 
 
 @dataclass(frozen=True)
@@ -173,15 +202,25 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
     for key in ("name", "description", "startFolder", "overlay"):
         if not isinstance(obj.get(key), str) or not obj.get(key):
             problems.append("%s is required" % key)
+    letters = ["RC%s-" % c for c in "ABCD"]
+    if "prefix" in obj:
+        letters = ["%s%s" % (obj["prefix"], c) for c in "abcd"]
+        if not isinstance(obj["prefix"], str) or not _PREFIX_RE.match(obj["prefix"]):
+            problems.append("prefix is RACE-<number>")
+    if not isinstance(obj.get("ends", False), bool):
+        problems.append("ends is true or false")
 
     players: Dict[str, Player] = {}
     for row in rows("player"):
-        keys(row, PLAYER_KEYS, "player %s" % row.get("name"))
-        p = Player(str(row.get("name") or ""), str(row.get("id") or ""), row.get("slot", -1))
+        keys(row, PLAYER_KEYS + (JOIN_LOOK_KEY,), "player %s" % row.get("name"))
+        p = Player(str(row.get("name") or ""), str(row.get("id") or ""), row.get("slot", -1),
+                   row.get(JOIN_LOOK_KEY))
         if not p.name or not _PLAYER_ID_RE.match(p.player_id) or p.slot not in range(4) \
                 or p.name in players or p.slot in [q.slot for q in players.values()]:
             problems.append("player %r needs a name, an id p_<32 hex digits> and a seat 0 to 3 "
                             "of their own" % p.name)
+        if p.join_look is not None and (type(p.join_look) is not int or p.join_look not in range(4)):
+            problems.append("player %r: joinLook is 0 to 3" % p.name)
         players[p.name] = p
 
     lanes: List[Lane] = []
@@ -190,11 +229,11 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
         where = "lane %s" % (lid or "without an id")
         keys(row, LANE_KEYS, where)
         player = players.get(row.get("player"))
-        prefix = "RC%s" % "ABCD"[list(players).index(player.name)] if player else "RC?"
+        prefix = letters[list(players).index(player.name)] if player else "?"
         if player is None:
             problems.append("%s: no player %r" % (where, row.get("player")))
-        elif not lid.startswith(prefix + "-") or lid in [l.lane_id for l in lanes]:
-            problems.append("%s: the id of a lane of %s is its own and begins %s-"
+        elif not re.match(re.escape(prefix) + r"[1-9]-[a-z]", lid) or lid in [l.lane_id for l in lanes]:
+            problems.append("%s: the id of a lane of %s is its own and begins %s<turn>-"
                             % (where, player.name, prefix))
         sources = row.get("from")
         if not isinstance(sources, list) or not sources:
@@ -216,13 +255,14 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
             problems.append("%s: day counts from 1 and second is a time of that day" % where)
             day, second = 1, 0
         folder = row.get("folder")
-        if folder != FOLDER_START and folder not in [l.lane_id for l in lanes]:
-            problems.append("%s: folder is %r or an earlier lane, not %r"
+        folders = folder if isinstance(folder, list) else [folder]
+        if folders == [FOLDER_START]:
+            folders = []
+        elif not folders or [f for f in folders if f not in [l.lane_id for l in lanes]]:
+            problems.append("%s: folder is %r, an earlier lane or a list of them, not %r"
                             % (where, FOLDER_START, folder))
-        elif (folder == FOLDER_START) != (not lanes):
-            problems.append("%s: the first lane starts from %r and every later one from a "
-                            "folder a lane left" % (where, FOLDER_START))
-        takes = row.get("takes")
+            folders = []
+        takes = row.get("takes", _rows_taken(sources, specs_by_id) if flies else [])
         if not isinstance(takes, list) or not all(isinstance(t, str) and _ROW_RE.match(t)
                                                   for t in takes):
             problems.append("%s: takes lists rows of the ladder %r" % (where, takes))
@@ -237,7 +277,7 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
                             % where)
             look = {}
         lane = Lane(lid, player or Player("?", "p_" + "0" * 32, 0), tuple(map(str, sources)), day,
-                    second, str(folder), tuple(takes), str(row.get("gate")),
+                    second, tuple(folders), tuple(takes), str(row.get("gate")),
                     str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0),
                     row.get("countSlack", 0), flies, row.get("armStructure", False))
         if not _is_int(lane.count_slack, 0) or (lane.count_slack and not lane.unflown):
@@ -248,6 +288,17 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
                             "without a mismatch" % where)
         if not lane.status:
             problems.append("%s: status is required" % where)
+        had = lanes_before(lanes, lane)
+        own = [l for l in lanes if l.player == lane.player]
+        if own and own[-1] not in had:
+            problems.append("%s: starts from a folder without %s, the flight before of %s"
+                            % (where, own[-1].lane_id, lane.player.name))
+        if obj.get("ends") is True:
+            if flies and not all(l.flies for l in had):
+                problems.append("%s: flies after a lane that looks at the final board" % where)
+            left = [l.lane_id for l in lanes if l.flies and l not in had]
+            if not flies and left:
+                problems.append("%s: looks at the final board without %s" % (where, ", ".join(left)))
         for other in lanes:
             shared = sorted(set(other.takes) & set(lane.takes))
             if other.player == lane.player and shared:
@@ -261,14 +312,30 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
                                 "on the flight" % (where, ", ".join(shared), other.lane_id))
         if look:
             seen = next(l for l in lanes if l.lane_id == lane.look_lane)
-            if seen.player == lane.player or not seen.flies \
+            if seen not in had:
+                problems.append("%s: look names a lane its folder does not have" % where)
+            elif seen.player == lane.player or not seen.flies \
                     or seen.launch_ut + lane.look_after <= lane.launch_ut:
                 problems.append("%s: look needs a rival's launch after its own" % where)
         lanes.append(lane)
     if problems:
         raise ScheduleError("; ".join(problems))
     return Schedule(obj["name"], obj["description"], obj["startFolder"], obj["overlay"],
-                    dict(obj.get("harvest") or {}), tuple(players.values()), tuple(lanes))
+                    dict(obj.get("harvest") or {}), tuple(players.values()), tuple(lanes),
+                    obj.get("ends", False))
+
+
+def _rows_taken(sources: Sequence[str], specs_by_id: Mapping[str, Dict]) -> List[str]:
+    """The rows of the ladder a CS flight reaches: the milestones its spec requires that the
+    board oracle's table has a row for."""
+    out: List[str] = []
+    for sid in sources:
+        for pattern in spec_patterns(specs_by_id.get(sid) or {}, "required"):
+            for milestone in _AWARD_RE.findall(pattern):
+                row = raceboard.row_id(milestone)
+                if row is not None and row not in out:
+                    out.append(row)
+    return out
 
 
 def _is_int(value: Any, least: int) -> bool:
@@ -331,7 +398,11 @@ def board_views(schedule: Schedule) -> Dict[str, BoardView]:
             if before.get(row) != holder)
 
     for lane in schedule.lanes:
-        rows = dict(launched.get(lane.folder, {}))
+        rows: Dict[str, Lane] = {}
+        for folder in lane.folders:
+            for row, by in launched[folder].items():
+                if row not in rows or by.launch_ut < rows[row].launch_ut:
+                    rows[row] = by
         synced = {row: by.player for row, by in rows.items()}
         synced_changes = changes(lane.player, synced)
         for row in lane.takes:
@@ -453,7 +524,8 @@ def shared_whole(until: str) -> str:
 def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, List[str]]:
     """By gate, what the race lines of a lane must say."""
     rivals = [p for p in schedule.players if p != lane.player]
-    seen = {l.player.name for l in schedule.lanes[:schedule.lanes.index(lane)]}
+    seen = {l.player.name for l in schedule.before(lane)}
+    players = len(schedule.players_with(lane))
     synced, shared = MARK % (lane.mark + "-synced"), MARK % (lane.mark + "-shared")
     race = "\\[Race\\] Gate: race save raceId=\\S+ playerId=%s slot=%d " % (
         lane.player.player_id, lane.player.slot)
@@ -461,8 +533,7 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
 
     def board(rows: Dict[str, Player], before: str, until: str) -> List[str]:
         out = [before + "listhandles kind=board count=%d truncated=false ladder=standard-1 "
-               "testGame=true players=%d held=%d\\s" % (len(rows), len(schedule.players),
-                                                        len(rows)) + ANY + until]
+               "testGame=true players=%d held=%d\\s" % (len(rows), players, len(rows)) + ANY + until]
         out += [before + "listhandles board row index=\\d+ id=%s holders=%s names='%s' "
                 % (row, by.player_id, by.name) + ANY + until for row, by in rows.items()]
         return out
@@ -478,6 +549,12 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
             at_load.append("racecommand sync: lastSync=\\S+ [^\\n]*=%s,[1-9]\\d*,[1-9]\\d*,"
                            "([1-9]\\d*)/\\1\\s" % rival.player_id + ANY + synced)
     at_load += board(view.synced, "", synced) + changed(view.synced_changes, "", synced)
+    if schedule.ends and not lane.flies:
+        winners = final_winners(view)
+        at_load.append("\\[RaceBoard\\] Final board: winners=%s cutoffs=" % ",".join(
+            sorted((p.player_id for p in winners))) + ANY + synced)
+        at_load.append("\\[RaceSync\\] Message posted: The \\w+ is over: %s\\s"
+                       % end_text(winners, lane.player))
     after = [synced + ANY + shared_whole(shared)]
     after += board(view.shared, synced + ANY, shared)
     after += changed(view.shared_changes, synced + ANY, shared)
@@ -490,10 +567,26 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
     return {GATE_SYNCED: at_load, GATE_SHARED: after}
 
 
+def final_winners(view: BoardView) -> List[Player]:
+    """Everybody with the most points on the board a lane finds, by the oracle's table."""
+    sums: Counter = Counter()
+    for row, player in view.synced.items():
+        sums[player] += raceboard.row_points(row)
+    return [p for p, n in sums.items() if n == max(sums.values())]
+
+
+def end_text(winners: Sequence[Player], me: Player) -> str:
+    """What the game says to ``me`` at the end (RaceMessages.AtTheEnd), for one winner."""
+    if len(winners) != 1:
+        raise ScheduleError("the race ends level between %s: choose flights with one winner"
+                            % " and ".join(p.name for p in winners))
+    return "you win" if winners[0] == me else "%s wins" % winners[0].name
+
+
 def structure_block(schedule: Schedule, lane: Lane) -> Dict:
     """T-21's facets: everyone who has flown by now shared whole, one standing when they came
     into the race and one after each flight. They report until the lane's ``armStructure``."""
-    upto = schedule.lanes[:schedule.lanes.index(lane) + 1]
+    upto = schedule.before(lane) + (lane,)
     flown = Counter(l.player.name for l in upto if l.flies)
     clean = dict.fromkeys(("behind", "brokenLinks", "gaps", "unusable", "missingFiles",
                            "changedFiles", "mirrorDiffs"), 0)
@@ -505,7 +598,8 @@ def structure_block(schedule: Schedule, lane: Lane) -> Dict:
             row.update((k, v) for k, v in clean.items()
                        if k != "mirrorDiffs" or p == lane.player)
             players.append(row)
-    return {"gating": lane.arm_structure, "players": len(schedule.players), "player": players}
+    return {"gating": lane.arm_structure, "players": len(schedule.players_with(lane)),
+            "player": players}
 
 
 def recording_counts(schedule: Schedule, specs_by_id: Mapping[str, Dict],
@@ -544,6 +638,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
         required = [p.replace(DRY_LANDING, ANY_LANDING) for p in required]
     forbidden = [p.replace(SPLASHDOWN_FORBIDDEN, "") for p in spec_patterns(flight, "forbidden")]
     forbidden += RACE_FORBIDDEN
+    if schedule.ends and lane.flies:
+        forbidden.append("\\[RaceBoard\\] Final board: ")
     changes = view.synced_changes + view.shared_changes
     for row in sorted({c[0] for c in changes}):
         times = max(sum(1 for c in part if c[0] == row)
@@ -566,8 +662,16 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     what = ("%s flown in a race on day %d, between two exchanges with the shared folder that show "
             "who holds which first" % (" and ".join(lane.sources), lane.day)) if lane.flies \
         else "one last exchange with the shared folder, without a flight, that shows who holds " \
-             "which first"
+             "which first" + (", after the end date" if schedule.ends else "")
     scenes = ["scene-ksc"] + (["scene-editor", "scene-flight"] if lane.flies else [])
+    race_fixture: Dict[str, Any] = {
+        "sharedFolder": hlib.RACE_SHARED_HANDOVER if lane.folders else schedule.start_folder}
+    overlay: Dict[str, Any] = {"from": schedule.overlay, "slot": lane.player.slot}
+    if schedule.ends:
+        race_fixture["endDate"] = END_FAR_OFF if lane.flies else hlib.RACE_END_NOW
+    if lane.player.join_look is not None:
+        overlay["player"] = {"id": lane.player.player_id, "name": lane.player.name,
+                             "look": lane.player.join_look}
     readings = [lane.mark + "-synced"] + ([lane.mark + "-shared"] if lane.flies else [])
     return {
         "schema": 1,
@@ -581,9 +685,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             "saveTemplate": fixture["saveTemplate"],
             "injectedRecordings": fixture["injectedRecordings"],
             "craft": fixture["craft"],
-            "race": {"sharedFolder": schedule.start_folder if lane.folder == FOLDER_START
-                     else hlib.RACE_SHARED_HANDOVER},
-            "raceOverlay": {"from": schedule.overlay, "slot": lane.player.slot},
+            "race": race_fixture,
+            "raceOverlay": overlay,
         },
         "driver": driver,
         "dimensionsCovered": {"D14": ["career"] + scenes,
@@ -594,7 +697,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             "race": {"gating": True, "structure": structure_block(schedule, lane),
                      # The board oracle (raceboard.py, T-51): both boards, whatever the gate.
                      # Armed since it read RCA-1, RCB-1 and RCA-2 right (2026-12-24).
-                     "board": {"gating": True, "readings": readings}},
+                     "board": {"gating": True, "readings": readings,
+                               **({"final": True} if schedule.ends and not lane.flies else {})}},
             "logContracts": {"required": required, "forbidden": forbidden},
         },
         "runtime": {"budgetSeconds": budget},
@@ -621,8 +725,9 @@ def build_ladder(schedule: Schedule, specs: Mapping[str, Dict],
             if stages:
                 library = shared_ships.get(campaign.template_leaf(spec), ())
                 stage["carryCraft"] = sorted(campaign.spec_craft_names(spec) - set(library))
-            if lane.folder != FOLDER_START:
-                stage["raceFrom"] = lane.folder
+            if lane.folders:
+                stage["raceFrom"] = lane.folders[0] if len(lane.folders) == 1 \
+                    else list(lane.folders)
             stages.append(stage)
         if stages:
             chains.append({"name": player.name.lower(), "stage": stages})
@@ -686,14 +791,15 @@ def write_toml(table: Mapping[str, Any], path: str = "") -> List[str]:
     return lines
 
 
-INLINE_TABLES = ("count", "args", "latestSeq", "latestComplete", "milestoneDates")
+INLINE_TABLES = ("count", "args", "player", "latestSeq", "latestComplete", "milestoneDates")
 
 
 def _header(schedule: Schedule, lane: Lane, view: BoardView) -> List[str]:
     def rows(held: Dict[str, Player]) -> str:
         return ", ".join("%s %s" % (r, p.name) for r, p in held.items()) or "nobody anything"
 
-    folder = "the start folder" if lane.folder == FOLDER_START else "the folder %s left" % lane.folder
+    folder = "the start folder" if not lane.folders else "the folder %s left" % lane.folders[0] \
+        if len(lane.folders) == 1 else "the folders %s left, put together," % " and ".join(lane.folders)
     out = [
         "# GENERATED by %s from campaigns/schedules/%s.toml and" % (TOOL, schedule.name),
         "# %s. Do not edit: change those and run the tool again." % ", ".join(lane.sources),
@@ -707,7 +813,10 @@ def _header(schedule: Schedule, lane: Lane, view: BoardView) -> List[str]:
         out.append("# Holds after the flight: %s." % rows(view.shared))
     if lane.flies and lane.gate != GATE_SHARED:
         out.append("# The race patterns stop at the first board (`gate` in the schedule).")
-    if lane.folder != FOLDER_START:
+    if schedule.ends:
+        out.append("# The game's end date is %s." % (
+            "far off" if lane.flies else "reached: this is the final board"))
+    if lane.folders:
         out.append("# Flies only through tools/campaign_runner.py --ladder %s, which has that folder."
                    % schedule.name)
     return out

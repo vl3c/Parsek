@@ -29,6 +29,8 @@ slot = 0                                  # the player's seat, 0 to 3
   flights of Bob `campaign-rival`. It names no content table, so an install is not compared
   with one. The save under it is a campaign fixture, so both players start with its flights:
   the leak scan does not count those as a rival's (`raceparse.host_flight_ids`).
+  Its seats 1 and 3 have no folder: the lanes of `RACE-34` and `RACE-35` make them while they are staged
+  (`player` in the spec's block).
 - `cs-career-noretakes` (slot 2, RACE-26): Bob in the race of `fixtures/race/campaign-noretakes`,
   which is `cs-career` with "No retakes".
 - No file here holds a machine path. Staging writes the lane's shared folder over the

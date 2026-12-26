@@ -1,0 +1,148 @@
+# A whole game of four scripted players with an end date, on one PC (owner, 2026-12-26;
+# docs/dev/plans/multiplayer/r7-owner-review.md, section 5). All four space centers and all four suit
+# colours are in it.
+#
+#   1. Ana flies the first orbit on day 4.
+#   2. Bob, who has her files, flies it on day 3 and sees her ship from his pad a day later.
+#   3. Cora, who has Ana's files and not Bob's, joins and flies it on day 5: she takes nothing.
+#   4. Dan gets both folders put together, joins, and flies it on day 2: he takes both firsts from Bob.
+#   5. Cora, who has not heard of Bob or Dan, passes the Mun on day 7 and is the first there.
+#   6. The end date comes. Ana, Bob, Cora and Dan load their saves one after another and each must find
+#      the same final board, with Dan as the winner.
+#
+# Every player starts from what others left, so the game is flown in turns: one copy is enough. Turns 2
+# and 3 can fly at once, and so can 4 and 5, so a second copy saves some time; a third saves none. The four
+# looks go one after another because the first of them sets the end date the others find.
+#
+# In a real game nobody can move the end date. Here the flights have one far off (2099) and the harness puts
+# the date of the first look into the game's file (`endDate`, harness/README.md), so that nobody has to wait.
+# The keys: race-mun.toml and game-three.toml; `ends = true` is what makes the last lanes the final board's.
+# Change this table, never a generated file, then run
+#
+#   cd harness && python tools/build_race_campaign.py
+
+schema = 1
+name = "game-four"
+prefix = "RACE-35"
+ends = true
+description = "Four players at the four space centers play a game up to its end date and see one final board."
+startFolder = "fixtures/race/campaign-start"
+overlay = "fixtures/race-overlay/cs-career"
+
+[harvest]
+keepParsek = true
+allowNoVessel = true
+expectMode = "CAREER"
+
+[[player]]
+name = "Ana"
+id = "p_11111111111111111111111111111111"
+slot = 0
+
+[[player]]
+name = "Bob"
+id = "p_22222222222222222222222222222222"
+slot = 2
+
+[[player]]
+name = "Cora"
+id = "p_33333333333333333333333333333333"
+slot = 1
+joinLook = 2
+
+[[player]]
+name = "Dan"
+id = "p_44444444444444444444444444444444"
+slot = 3
+joinLook = 3
+
+[[lane]]
+id = "RACE-35a1-first-orbit"
+player = "Ana"
+from = ["CS-4-career-orbit-return"]
+day = 4
+second = 360
+folder = "start"
+gate = "shared"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-35b1-earlier-orbit"
+player = "Bob"
+from = ["CS-4-career-orbit-return"]
+day = 3
+second = 360
+folder = "RACE-35a1-first-orbit"
+gate = "shared"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+look = { lane = "RACE-35a1-first-orbit", after = 400 }
+
+[[lane]]
+id = "RACE-35c1-later-orbit"
+player = "Cora"
+from = ["CS-4-career-orbit-return"]
+day = 5
+second = 360
+folder = "RACE-35a1-first-orbit"
+gate = "shared"
+countSlack = 1
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-35d1-earliest-orbit"
+player = "Dan"
+from = ["CS-4-career-orbit-return"]
+day = 2
+second = 360
+folder = ["RACE-35b1-earlier-orbit", "RACE-35c1-later-orbit"]
+gate = "shared"
+countSlack = 1
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+look = { lane = "RACE-35b1-earlier-orbit", after = 400 }
+
+[[lane]]
+id = "RACE-35c2-mun-flyby"
+player = "Cora"
+from = ["CS-4b-career-tracking-station", "CS-5-career-mun-flyby"]
+day = 7
+second = 1400
+folder = "RACE-35c1-later-orbit"
+gate = "shared"
+countSlack = 1
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-35a2-final-board"
+player = "Ana"
+from = ["CS-5-career-mun-flyby"]
+flies = false
+folder = ["RACE-35d1-earliest-orbit", "RACE-35c2-mun-flyby"]
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-35b2-final-board"
+player = "Bob"
+from = ["CS-5-career-mun-flyby"]
+flies = false
+folder = "RACE-35a2-final-board"
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-35c3-final-board"
+player = "Cora"
+from = ["CS-6-career-mun-orbit"]
+flies = false
+folder = "RACE-35b2-final-board"
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-35d2-final-board"
+player = "Dan"
+from = ["CS-5-career-mun-flyby"]
+flies = false
+folder = "RACE-35c3-final-board"
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"

@@ -3,6 +3,7 @@
     [fixture.raceOverlay]
     from = "fixtures/race-overlay/<name>"
     slot = 0                                  # the seat, 0 to 3
+    player = { id = "p_<32 hex digits>", name = "Cora", look = 2 }    # optional, see below
 
 A committed campaign fixture carries no race, and a copy of it per race would be
 megabytes that drift apart. The overlay turns the STAGED copy into one player's race
@@ -11,6 +12,11 @@ and copies its race files to `Parsek/Race/`. One overlay folder holds one race:
 
     fixtures/race-overlay/<name>/slot<N>/race-scenario.cfg   the SCENARIO node
     fixtures/race-overlay/<name>/slot<N>/Race/...            the files of Parsek/Race/
+
+A PLAYER WITH NO FOLDER. A race has four seats and an overlay may hold two of them. With
+`player` the seat is made from the overlay's first one: the same race, another player, seat
+and look (`seat_of_player`); it is refused for a seat that has a folder. run.py also puts the
+player's own `player.cfg` into the shared folder, as the join in the game does.
 
 THE BOUNDARY. Only the race node is added and only `Parsek/Race/` is written. Every
 other line of the save stays as it was (pinned by a test that removes the node again),
@@ -41,7 +47,8 @@ if _TOOLS_DIR not in _sys.path:
 from build_career_pad_craft import child_nodes, find_node, get_value  # noqa: E402
 
 RACE_OVERLAY_TABLE = "raceOverlay"
-RACE_OVERLAY_KEYS: Tuple[str, ...] = ("from", "slot")
+RACE_OVERLAY_KEYS: Tuple[str, ...] = ("from", "slot", "player")
+RACE_OVERLAY_PLAYER_KEYS: Tuple[str, ...] = ("id", "name", "look")
 RACE_OVERLAY_PREFIX = "fixtures/race-overlay/"
 RACE_OVERLAY_MAX_SLOT = 3
 RACE_OVERLAY_NODE_FILE = "race-scenario.cfg"
@@ -51,6 +58,7 @@ RACE_SCENARIO_NAME = "ParsekRaceScenario"
 RACE_SAVE_DIR = ("Parsek", "Race")
 RACE_FILE = "race.cfg"
 RACE_LOCAL_FILE = "local.cfg"
+RACE_OWN_PLAYER_FILE = "own/player.cfg"
 RACE_SHARED_TOKEN = "${raceShared}"
 # `raceLinkFormat` is read before anything else, so nothing more has to be there
 # (Race19LaneLogTests reads this node with the Continue page's own code).
@@ -60,6 +68,8 @@ NEWER_RACE_NODE: Tuple[str, ...] = (
 # Seven decimals and a Z, 2026-06-12T22:09:56.1981610Z; group 2 is the last digit.
 _TIMESTAMP_RE = _re.compile(r"(?m)^([ \t]*persistentTimestamp[ \t]*=[ \t]*[0-9T:.-]*)([0-9])(?=Z?[ \t]*\r?$)")
 _NAME_RE = _re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+_PLAYER_ID_RE = _re.compile(r"^p_[0-9a-f]{32}$")
+_END_RE = _re.compile(r"(?m)^[ \t]*endRealTime[ \t]*=[ \t]*([^\r\n]*?)[ \t]*\r?\n")
 
 
 class RaceOverlayError(Exception):
@@ -90,6 +100,14 @@ def validate_race_overlay(fixture: Any, race_declared: bool) -> List[str]:
     if isinstance(slot, bool) or not isinstance(slot, int) or not 0 <= slot <= RACE_OVERLAY_MAX_SLOT:
         errors.append("%s.slot: %r must be a whole number from 0 to %d"
                       % (where, slot, RACE_OVERLAY_MAX_SLOT))
+    player = table.get("player")
+    if "player" in table and not (
+            isinstance(player, dict) and set(player) == set(RACE_OVERLAY_PLAYER_KEYS)
+            and isinstance(player["id"], str) and _PLAYER_ID_RE.fullmatch(player["id"])
+            and isinstance(player["name"], str) and _NAME_RE.fullmatch(player["name"])
+            and type(player["look"]) is int and 0 <= player["look"] <= RACE_OVERLAY_MAX_SLOT):
+        errors.append("%s.player: %r must be { id = \"p_<32 hex digits>\", name = \"<letters and "
+                      "digits>\", look = <0 to %d> }" % (where, player, RACE_OVERLAY_MAX_SLOT))
     if not race_declared:
         errors.append("%s: needs a [fixture.race] block, which stages the shared folder the "
                       "race save points at" % where)
@@ -102,6 +120,51 @@ def declared_race_overlay(fixture: Any) -> Optional[Tuple[str, int]]:
     if not isinstance(table, dict):
         return None
     return table["from"][len(RACE_OVERLAY_PREFIX):], table["slot"]
+
+
+def declared_race_player(fixture: Any) -> Optional[Dict[str, Any]]:
+    """The `player` of the declared overlay, or None. Called after validation."""
+    table = fixture.get(RACE_OVERLAY_TABLE) if isinstance(fixture, dict) else None
+    return table.get("player") if isinstance(table, dict) else None
+
+
+def _with_values(where: str, text: str, values: Dict[str, Any]) -> str:
+    for key, value in values.items():
+        text, found = _re.subn(r"(?m)^([ \t]*%s[ \t]*=[ \t]*)[^\r\n]*" % key,
+                               lambda m: m.group(1) + str(value), text)
+        if found != 1:
+            raise RaceOverlayError("%s has %s %d times, expected once" % (where, key, found))
+    return text
+
+
+def seat_of_player(node_text: str, files: Dict[str, bytes], player: Dict[str, Any],
+                   slot: int) -> Tuple[str, Dict[str, bytes]]:
+    """The race node's text and the race files of `player` at `slot`, made from those of the
+    overlay's first seat."""
+    who = {"playerId": player["id"], "siteSlot": slot}
+    look = {"displayName": player["name"], "look": player["look"]}
+    out = dict(files)
+    for name, values in ((RACE_LOCAL_FILE, look), (RACE_OWN_PLAYER_FILE, {**who, **look})):
+        if name not in files:
+            raise RaceOverlayError("the overlay's first seat has no %s" % name)
+        out[name] = _with_values(name, files[name].decode("utf-8"), values).encode("utf-8")
+    return _with_values(RACE_OVERLAY_NODE_FILE, node_text, who), out
+
+
+def end_date(race_text: str) -> Optional[str]:
+    """What a `race.cfg` says the race's end is, None without one."""
+    found = _END_RE.search(race_text)
+    return found.group(1) if found else None
+
+
+def with_end_date(race_text: str, end: str) -> str:
+    """`race.cfg` with this end, where the game writes it (RaceManifestCodec.WriteRace)."""
+    text, found = _re.subn(r"(?m)^([ \t]*alternateSites[ \t]*=[^\r\n]*(\r?\n))",
+                           lambda m: m.group(1) + "endRealTime = " + end + m.group(2),
+                           _END_RE.sub("", race_text))
+    if found != 1:
+        raise RaceOverlayError("%s has alternateSites %d times, expected once" % (RACE_FILE, found))
+    return text
 
 
 def _split(text: str) -> List[str]:

@@ -19,7 +19,8 @@ This module owns:
   replayed yet), ``carryCraft`` (builder-made craft copied from the stage's own
   committed fixture into its chained save), the harvest flags, and ``after``
   (a cross-chain dependency, for two pipelined chains) and ``raceFrom`` (the stage
-  whose shared race folder this one starts from, in either chain; a dependency too).
+  whose shared race folder this one starts from, in any chain; or a list of them, whose
+  folders are put together as a sync client would (``merged_players``). A dependency too).
 - Which craft every chained stage launches and whether it reaches the staged
   save (``craft_reach_problems``).
 - The range a run flies (``select_range``), the stage records, the stages ready
@@ -39,7 +40,7 @@ Stdlib only. Nothing here reads a file, a clock or an environment variable.
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import hlib
 import raceboard
@@ -145,7 +146,7 @@ class Stage:
     carry_craft: Tuple[str, ...]
     harvest: HarvestFlags
     after: Tuple[str, ...]     # spec ids of other chains that must be green first
-    race_from: str = ""        # the spec id whose shared race folder this stage gets
+    race_from: Tuple[str, ...] = ()   # the spec ids whose shared race folder this stage gets
 
     @property
     def ref(self) -> str:
@@ -331,10 +332,12 @@ def parse_ladder(obj: Any, specs_by_id: Dict[str, Dict]) -> Ladder:
             if not isinstance(after, list) or not all(isinstance(a, str) for a in after):
                 problems.append("%s: after is a list of stage ids" % where)
                 after = []
-            race_from = rs.get("raceFrom", "")
-            if not isinstance(race_from, str):
-                problems.append("%s: raceFrom is a stage id" % where)
-                race_from = ""
+            race_from = rs.get("raceFrom", [])
+            race_from = [race_from] if isinstance(race_from, str) else race_from
+            if not isinstance(race_from, list) or not all(isinstance(f, str) for f in race_from) \
+                    or len(set(race_from)) != len(race_from):
+                problems.append("%s: raceFrom is a stage id or a list of them, each once" % where)
+                race_from = []
             if spec and bool(race_from) != hlib.spec_takes_race_handover(spec):
                 problems.append("%s: raceFrom and the spec's [fixture.race] sharedFolder = %r "
                                 "go together" % (where, hlib.RACE_SHARED_HANDOVER))
@@ -342,7 +345,7 @@ def parse_ladder(obj: Any, specs_by_id: Dict[str, Dict]) -> Ladder:
             stages.append(Stage(cname, si, sid, label, template_leaf(spec),
                                 str(spec.get("instanceProfile") or ""), handover,
                                 reason if handover == HANDOVER_FIXTURE else "",
-                                tuple(carry), flags, tuple(after), race_from))
+                                tuple(carry), flags, tuple(after), tuple(race_from)))
         chains.append(Chain(cname, tuple(stages)))
     ladder = Ladder(name, str(obj.get("description") or ""), tuple(chains))
     by_id = {s.spec_id: s for s in ladder.stages()}
@@ -355,12 +358,13 @@ def parse_ladder(obj: Any, specs_by_id: Dict[str, Dict]) -> Ladder:
             elif d.chain == s.chain:
                 problems.append("chain %s stage %s: after names %s of its own chain (the "
                                 "chain order already holds it)" % (s.chain, s.spec_id, dep))
-        if s.race_from and s.race_from not in by_id:
-            problems.append("chain %s stage %s: raceFrom names %r, not a stage of this ladder"
-                            % (s.chain, s.spec_id, s.race_from))
-        elif s.race_from and hlib.spec_race_fixture(specs_by_id.get(s.race_from)) is None:
-            problems.append("chain %s stage %s: raceFrom names %s, which has no race folder"
-                            % (s.chain, s.spec_id, s.race_from))
+        for source in s.race_from:
+            if source not in by_id:
+                problems.append("chain %s stage %s: raceFrom names %r, not a stage of this ladder"
+                                % (s.chain, s.spec_id, source))
+            elif hlib.spec_race_fixture(specs_by_id.get(source)) is None:
+                problems.append("chain %s stage %s: raceFrom names %s, which has no race folder"
+                                % (s.chain, s.spec_id, source))
     if not problems and _has_cycle(ladder):
         problems.append("the after and raceFrom dependencies and the chain order form a cycle")
     if problems:
@@ -369,7 +373,7 @@ def parse_ladder(obj: Any, specs_by_id: Dict[str, Dict]) -> Ladder:
 
 
 def _predecessors(ladder: Ladder, stage: Stage) -> List[str]:
-    out = list(stage.after) + ([stage.race_from] if stage.race_from else [])
+    out = list(stage.after) + list(stage.race_from)
     chain = ladder.chain(stage.chain)
     pos = [s.spec_id for s in chain.stages].index(stage.spec_id) if chain else 0
     if chain and pos > 0:
@@ -490,11 +494,11 @@ def select_range(ladder: Ladder, from_ref: Optional[str], to_ref: Optional[str])
                           % (from_ref, to_ref, chain_name))
     picked = list(chain.stages[lo:hi + 1])
     kept = set(s.spec_id for s in picked)
-    orphans = [s for s in picked if s.race_from and s.race_from not in kept]
+    orphans = [(s, f) for s in picked for f in s.race_from if f not in kept]
     if orphans:
         raise LadderError("; ".join(
             "stage %s starts from the race folder of %s, which this range leaves out (a range "
-            "is one chain): fly the whole ladder" % (s.spec_id, s.race_from) for s in orphans))
+            "is one chain): fly the whole ladder" % (s.spec_id, f) for s, f in orphans))
     out = []
     for i, s in enumerate(picked):
         s = replace(s, after=tuple(a for a in s.after if a in kept))
@@ -684,9 +688,22 @@ def handover_marker(campaign: str, stage: Stage, from_stage: str,
             "fromRunIds": list(from_run_ids), "token": token}
 
 
+def merged_players(sources: Sequence[Mapping[str, int]]) -> Dict[str, int]:
+    """By player folder, which of the race folders a stage starts from has it newest.
+    ``sources``: per race folder, by player folder, the number of its newest standing (0:
+    none). Each player writes only their own folder, so the newest one is whole: what a sync
+    client between the players' PCs comes to. The first of level ones, which are the same."""
+    out: Dict[str, int] = {}
+    for i, players in enumerate(sources):
+        for name, newest in players.items():
+            if name not in out or newest > sources[out[name]][name]:
+                out[name] = i
+    return out
+
+
 def race_awards(results: Sequence[Any]) -> Optional[List[Any]]:
     """The awards that the result records of the lanes a stage builds on carry, each once: the
-    lane its race folder is from, and the one whose save it stages. None unless every one of
+    lanes its race folder is from, and the one whose save it stages. None unless every one of
     them has a ``raceBoardOracle`` row that lists them."""
     out: List[Any] = []
     for result in results:

@@ -2576,23 +2576,20 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
                         "slot=%d save=%s" % (declared[1], os.path.basename(target_save)))
         elif declared is not None:
             name, slot = declared
-            source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
-            files = os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR)
-            if not _is_strictly_inside(source, RACE_OVERLAYS_DIR) or not os.path.isdir(files):
-                raise raceoverlay.RaceOverlayError("overlay folder %s is missing" % files)
-            if _tree_has_link(source):
-                raise raceoverlay.RaceOverlayError("%s holds a link or junction" % source)
             if os.path.lexists(race_dir):
                 raise raceoverlay.RaceOverlayError(
                     "the save template already carries race files (Parsek/Race)")
-            with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
-                node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
+            node, files = _overlay_seat(spec)
             sfs_path = os.path.join(target_save, "persistent.sfs")
             with open(sfs_path, "rb") as fh:
                 patched = raceoverlay.splice_race_node(fh.read().decode("utf-8"), node)
             with open(sfs_path, "wb") as fh:
                 fh.write(patched.encode("utf-8"))
-            shutil.copytree(_io_path(files), _io_path(race_dir))
+            _write_tree(race_dir, files)
+            player = raceoverlay.declared_race_player(spec.get("fixture"))
+            if player is not None:
+                _write_join_record(race_shared_root(spec, instance_dir), player["id"],
+                                   files[raceoverlay.RACE_OWN_PLAYER_FILE])
             logger.info("Stage", "race overlay staged name=%s slot=%d files=%d save=%s"
                         % (name, slot, len(_tree_rows(race_dir)), os.path.basename(target_save)))
         local_path = os.path.join(race_dir, raceoverlay.RACE_LOCAL_FILE)
@@ -2612,20 +2609,90 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
             fh.write(local_text.encode("utf-8"))
         logger.info("Stage", "race save points at the lane's shared folder save=%s"
                     % os.path.basename(target_save))
+        end = _stage_race_end(spec, instance_dir, race_dir)
+        if end is not None:
+            logger.info("Stage", "race end date staged end=%s save=%s"
+                        % (end, os.path.basename(target_save)))
     except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
         logger.error("Stage", "race overlay: %s; aborting pre-boot (INVALID staging)" % ex)
         return False
     return True
 
 
+def _overlay_seat(spec: Dict) -> Tuple[List[str], Dict[str, bytes]]:
+    """The race node's lines and the race files of the declared overlay's seat, as they are
+    committed or, for a `player` with no folder, made from the overlay's first seat."""
+    name, slot = raceoverlay.declared_race_overlay(spec.get("fixture"))
+    player = raceoverlay.declared_race_player(spec.get("fixture"))
+    root = os.path.join(RACE_OVERLAYS_DIR, name)
+    source = os.path.join(root, "slot%d" % slot)
+    if player is not None:
+        if os.path.lexists(source):
+            raise raceoverlay.RaceOverlayError("%s is there, so its seat takes no player" % source)
+        seats = sorted(n for n in (os.listdir(root) if os.path.isdir(root) else ())
+                       if n.startswith("slot"))
+        source = os.path.join(root, seats[0] if seats else "slot0")
+    files_dir = os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR)
+    if not _is_strictly_inside(source, RACE_OVERLAYS_DIR) or not os.path.isdir(files_dir):
+        raise raceoverlay.RaceOverlayError("overlay folder %s is missing" % files_dir)
+    if _tree_has_link(source):
+        raise raceoverlay.RaceOverlayError("%s holds a link or junction" % source)
+    with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
+        node = fh.read().decode("utf-8")
+    files = _read_tree(files_dir)
+    if player is not None:
+        node, files = raceoverlay.seat_of_player(node, files, player, slot)
+    return raceoverlay.read_race_node(node, slot), files
+
+
+def _write_tree(root: str, files: Dict[str, bytes]) -> None:
+    os.makedirs(_io_path(root), exist_ok=True)
+    for rel, data in files.items():
+        path = os.path.join(root, *rel.split("/"))
+        os.makedirs(_io_path(os.path.dirname(path)), exist_ok=True)
+        with open(_io_path(path), "wb") as fh:
+            fh.write(data)
+
+
+def _write_join_record(shared: Optional[str], player_id: str, record: bytes) -> None:
+    """What the join in the game leaves in the shared folder: the player's folder with their
+    `player.cfg`, the same bytes as in the save."""
+    own = os.path.join(shared or "", "players", player_id)
+    if not shared or not os.path.isdir(shared) or os.path.lexists(own):
+        raise raceoverlay.RaceOverlayError("the shared folder %s is missing or has %s already"
+                                           % (shared, player_id))
+    _write_tree(own, {"player.cfg": record})
+
+
+def _stage_race_end(spec: Dict, instance_dir: str, race_dir: str) -> Optional[str]:
+    """Write the declared end date into the shared `race.cfg` and the save's own, and return
+    it; None when the spec declares none. The two must be the same: the creator's game puts
+    its own copy back over a shared one that differs."""
+    end = (hlib.spec_race_fixture(spec) or {}).get(hlib.RACE_END_KEY)
+    if end is None:
+        return None
+    paths = [os.path.join(folder, raceoverlay.RACE_FILE)
+             for folder in (race_shared_root(spec, instance_dir) or "", race_dir)]
+    texts = []
+    for path in paths:
+        with open(_io_path(path), "rb") as fh:
+            texts.append(fh.read().decode("utf-8"))
+    if end == hlib.RACE_END_NOW:
+        now = utcnow_iso()
+        had = raceoverlay.end_date(texts[0])
+        end = had if had is not None and had < now else now
+    for path, text in zip(paths, texts):
+        with open(_io_path(path), "wb") as fh:
+            fh.write(raceoverlay.with_end_date(text, end).encode("utf-8"))
+    return end
+
+
 def _staged_overlay(spec: Dict, instance_dir: str) -> Tuple[List[str], Dict[str, bytes]]:
     """The declared overlay as `stage_race_overlay` lays it: the race node's lines, and the
     files by path under the save's Parsek/."""
-    name, slot = raceoverlay.declared_race_overlay(spec.get("fixture"))
-    source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
-    with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
-        node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
-    files = _read_tree(os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR))
+    if hlib.RACE_END_KEY in (hlib.spec_race_fixture(spec) or {}):
+        raise raceoverlay.RaceOverlayError("a lane with an endDate cannot compare its race files")
+    node, files = _overlay_seat(spec)
     local = files[raceoverlay.RACE_LOCAL_FILE].decode("utf-8")
     files[raceoverlay.RACE_LOCAL_FILE] = raceoverlay.resolve_shared_folder(
         local, os.path.abspath(race_shared_root(spec, instance_dir) or ""))[0].encode("utf-8")

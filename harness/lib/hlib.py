@@ -12362,7 +12362,14 @@ def race_tag_problem(spec: Dict) -> Optional[str]:
 RACE_FIXTURE_TABLE = "race"
 RACE_SHARED_FOLDER_KEY = "sharedFolder"
 RACE_START_KEY = "start"
-RACE_FIXTURE_KEYS: Tuple[str, ...] = (RACE_SHARED_FOLDER_KEY, RACE_START_KEY)
+# `endDate = "<UTC time>" | "now"`: the game's end date, written into the shared folder's
+# `race.cfg` and the staged save's own copy of it. No player can change it in a real game; the
+# harness moves it so that no lane has to wait for a date. "now" is the time of the staging, or
+# the date the folder already has when that is past, so the lanes of a chain have one end.
+RACE_END_KEY = "endDate"
+RACE_END_NOW = "now"
+_RACE_END_RE = re.compile(r"^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z$")
+RACE_FIXTURE_KEYS: Tuple[str, ...] = (RACE_SHARED_FOLDER_KEY, RACE_START_KEY, RACE_END_KEY)
 RACE_SHARED_EMPTY = "empty"
 # `sharedFolder = "pair"` (multiplayer T-54): a paired lane's folder is the one its
 # pair shares, `<umbrella>/automation/rs/<run>/<group>/`, which the parallel runner
@@ -12488,6 +12495,15 @@ def validate_race_fixture(fixture: Dict,
                 race_fixtures is not None and race_fixture_name(start) not in set(race_fixtures)):
             errors.append("%s.%s: %r names no committed race fixture (%s<name>)"
                           % (where, RACE_START_KEY, start, RACE_FIXTURE_PREFIX))
+    if RACE_END_KEY in table:
+        end = table.get(RACE_END_KEY)
+        if value in (RACE_SHARED_EMPTY, RACE_SHARED_PAIR, RACE_SHARED_PAIR_SYNCED):
+            errors.append("%s.%s: not with %s = %r: there is no race file in the folder yet, or "
+                          "the partner reads it as well"
+                          % (where, RACE_END_KEY, RACE_SHARED_FOLDER_KEY, value))
+        if end != RACE_END_NOW and not (isinstance(end, str) and _RACE_END_RE.match(end)):
+            errors.append("%s.%s: %r must be %r or a UTC time such as 2099-12-31T00:00:00Z"
+                          % (where, RACE_END_KEY, end, RACE_END_NOW))
     return errors
 
 

@@ -27,7 +27,8 @@ green, a green stage with no snapshot, or a harvest that refuses breaks its
 chain there: later stages never fly, and ``campaign.txt`` names the stage.
 A race lane's shared folder goes the same way, from its own snapshot
 (``results/<runId>_race``) through the harvest's race check, to the stage that names
-it in ``raceFrom``, in either chain, as ``run.py --race-from <stage>/race``.
+it in ``raceFrom``, in any chain, as ``run.py --race-from <stage>/race``. A stage that names
+several gets one folder put together of theirs (``campaign.merged_players``).
 
 UNDER A COPY LEASE (``--lease``): the lanes fly one after another on this
 worktree's leased copy through ``run.py --lease``, beside other sessions' leases.
@@ -51,9 +52,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import filecmp
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import threading
@@ -271,32 +274,78 @@ def prepare_race_folder(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: ca
                         save_from: Optional[str], records: Dict[str, campaign.StageRecord],
                         token: str, log: pr.RunnerLog) -> List[str]:
     """The run.py argv of a stage with a ``raceFrom``: a fresh copy of that stage's
-    harvested race folder and its marker, which also has what stock awarded in the lanes
-    before (that stage's and ``save_from``'s, whose save this one stages). [] for any other
-    stage."""
+    harvested race folder, or one put together of several stages', and its marker, which also
+    has what stock awarded in the lanes before (those stages' and ``save_from``'s, whose save
+    this one stages). [] for any other stage."""
     if not stage.race_from:
         return []
-    prev, rec = loaded.ladder.stage(stage.race_from), records.get(stage.race_from)
-    src = "" if prev is None else os.path.join(
-        stage_dir(run_dir, prev), campaign.RACE_OUT_DIRNAME, campaign.RACE_IN_DIRNAME)
-    if rec is None or not rec.green or not os.path.isfile(os.path.join(src, "race.cfg")):
-        raise HandoverError("%s left no harvested race folder" % stage.race_from)
+    sources = []
+    for sid in stage.race_from:
+        prev, rec = loaded.ladder.stage(sid), records.get(sid)
+        src = "" if prev is None else os.path.join(
+            stage_dir(run_dir, prev), campaign.RACE_OUT_DIRNAME, campaign.RACE_IN_DIRNAME)
+        if rec is None or not rec.green or not os.path.isfile(os.path.join(src, RACE_FILE)):
+            raise HandoverError("%s left no harvested race folder" % sid)
+        sources.append(src)
     sdir = stage_dir(run_dir, stage)
     target = os.path.join(sdir, campaign.RACE_IN_DIRNAME)
-    shutil.copytree(_io_path(src), _io_path(target))
-    runs = [records[sid].run_ids for sid in dict.fromkeys((stage.race_from, save_from))
+    copy_race_folders(sources, target)
+    runs = [records[sid].run_ids for sid in dict.fromkeys(stage.race_from + (save_from,))
             if sid in records]
     awards = campaign.race_awards([
         pr.read_json(os.path.join(ctx.results_dir, "%s.json" % ids[-1])) if ids else None
         for ids in runs])
-    marker = campaign.handover_marker(loaded.plan.get("name"), stage, stage.race_from,
-                                      rec.run_ids, token)
+    names = ",".join(stage.race_from)
+    run_ids = [i for sid in stage.race_from for i in records[sid].run_ids]
+    marker = campaign.handover_marker(loaded.plan.get("name"), stage, names, run_ids, token)
     marker[campaign.RACE_AWARDS_KEY] = awards
     pr.write_json_atomic(os.path.join(sdir, campaign.RACE_HANDOVER_FILE), marker)
     log.info("Handover", "stage=%s starts from %s's race folder %s (runIds=%s awards=%s)"
-             % (stage.spec_id, stage.race_from, src, ",".join(rec.run_ids) or "-",
+             % (stage.spec_id, names, " + ".join(sources), ",".join(run_ids) or "-",
                 "none" if awards is None else len(awards)))
     return ["--race-from", target]
+
+
+RACE_FILE, PLAYERS_DIR = "race.cfg", "players"
+_STANDING_RE = re.compile(r"^([0-9]{6,9})\.pstd$")
+
+
+def copy_race_folders(sources: Sequence[str], target: str) -> None:
+    """``target`` as the race folders of several stages come to when a sync client has
+    brought them together. Raises HandoverError when a file of the race itself differs."""
+    shutil.copytree(_io_path(sources[0]), _io_path(target))
+    if len(sources) == 1:
+        return
+    for src in sources[1:]:
+        for name in sorted(os.listdir(src)):
+            path, there = os.path.join(src, name), os.path.join(target, name)
+            if name == PLAYERS_DIR:
+                continue
+            if not os.path.isfile(path):
+                raise HandoverError("%s is no folder of a race" % path)
+            if not os.path.lexists(there):
+                shutil.copyfile(path, there)
+            elif not filecmp.cmp(path, there, shallow=False):
+                raise HandoverError("the race folders to put together have another %s: %s and %s"
+                                    % (name, sources[0], src))
+    newest = []
+    for src in sources:
+        players = os.path.join(src, PLAYERS_DIR)
+        newest.append({p: _newest_standing(os.path.join(players, p))
+                       for p in sorted(os.listdir(players) if os.path.isdir(players) else [])})
+    for player, i in campaign.merged_players(newest).items():
+        if i:
+            there = os.path.join(target, PLAYERS_DIR, player)
+            shutil.rmtree(_io_path(there), ignore_errors=True)
+            shutil.copytree(_io_path(os.path.join(sources[i], PLAYERS_DIR, player)),
+                            _io_path(there))
+
+
+def _newest_standing(player_dir: str) -> int:
+    standings = os.path.join(player_dir, "standings")
+    found = (_STANDING_RE.match(n) for n in (
+        os.listdir(standings) if os.path.isdir(standings) else ()))
+    return max((int(m.group(1)) for m in found if m), default=0)
 
 
 def harvest_into(ctx: pr.Context, src: str, target_root: str, leaf: str,
@@ -373,7 +422,7 @@ def settle_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign.
         shutil.rmtree(out_root, ignore_errors=True)
         os.makedirs(out_root)
         harvest_into(ctx, src, out_root, leaf, stage.harvest, log)
-        if any(s.race_from == stage.spec_id for s in loaded.full.stages()):
+        if any(stage.spec_id in s.race_from for s in loaded.full.stages()):
             harvest_race_into(ctx, result, run_id, os.path.join(
                 stage_dir(run_dir, stage), campaign.RACE_OUT_DIRNAME), log)
     except HandoverError as exc:
@@ -715,7 +764,7 @@ def format_dry_run(loaded: Loaded, p50: Dict[str, Tuple[float, str]], slots_valu
             else "fixtures/saves/%s (%s)" % (st.template_leaf, st.reason),
             ((" + carryCraft %s" % ", ".join(st.carry_craft)) if st.carry_craft
              and source == campaign.HANDOVER_CHAIN else "")
-            + (" + %s's race folder" % st.race_from if st.race_from else "")))
+            + (" + %s's race folder" % ", ".join(st.race_from) if st.race_from else "")))
     sched = campaign.simulate_schedule(loaded.ladder, lambda s: p50[s][0], slots_value)
     for item in sched:
         out.append("schedule %s slot=%d start=%.0fs end=%.0fs"
