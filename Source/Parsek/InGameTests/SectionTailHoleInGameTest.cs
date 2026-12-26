@@ -18,6 +18,7 @@ namespace Parsek.InGameTests
         private const double Start = 1000.0, ShortHole = 1010.0, SecondStart = 1010.04;
         private const double LongHole = 1022.04, SecondEnd = 1023.04;
         private const double LonPerSecond = 0.001;
+        private const double SplitGap = 0.52;
         private const double PathLimitMeters = 1.0;
         private const int MaxBuildFrames = 240;
 
@@ -86,6 +87,66 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "SectionTailHole", Scene = GameScenes.FLIGHT,
+            Description = "A probe that comes off its ship is drawn from the split on, on its path, though its next sample comes 0.52 s later")]
+        public IEnumerator SplitProbeGhost_IsDrawnFromItsFirstMoment()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekFlight flight = ParsekFlight.Instance;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (flight == null || active == null || active.mainBody == null)
+            {
+                InGameAssert.Skip("needs a FLIGHT scene with a ParsekFlight instance and an active vessel");
+                yield break;
+            }
+            string part = PartLoader.getPartInfoByName("mk1pod.v2") != null ? "mk1pod.v2" : active.rootPart.partInfo.name;
+            CelestialBody body = active.mainBody;
+            double lat = active.latitude, lon = active.longitude, alt = active.altitude + 400.0;
+            var trajectories = new IPlaybackTrajectory[] { Probe(part, body.bodyName, lat, lon, alt, fromTheSplit: true) };
+            var engine = new GhostPlaybackEngine(flight.Positioner);
+            GameObject ghost = null;
+            int buildFrames = 0, frames = 0, hidden = 0;
+            double worst = 0.0;
+            try
+            {
+                // The clock stands at the split while the ghost is built, so its first frame is that moment.
+                for (; buildFrames < MaxBuildFrames && !IsShown(engine); buildFrames++)
+                {
+                    Frame(engine, trajectories, Start);
+                    yield return null;
+                }
+                bool shownAtSplit = IsShown(engine);
+                for (double ut = Start; ut < Start + 2.0 * SplitGap; ut += 0.02)
+                {
+                    Frame(engine, trajectories, ut);
+                    frames++;
+                    if (!IsShown(engine))
+                    {
+                        hidden++;
+                    }
+                    else
+                    {
+                        ghost = engine.ghostStates[0].ghost;
+                        Vector3d on = body.GetWorldSurfacePosition(lat, lon + LonPerSecond * (ut - Start), alt);
+                        worst = Math.Max(worst, ((Vector3d)ghost.transform.position - on).magnitude);
+                    }
+                    yield return null;
+                }
+                ParsekLog.Info("TestRunner", string.Format(ic,
+                    "SplitProbe: shownAtSplit={0} buildFrames={1} frames={2} hidden={3} worstOffPathM={4:F3}",
+                    shownAtSplit ? "T" : "F", buildFrames, frames, hidden, worst));
+                InGameAssert.IsTrue(shownAtSplit, "the probe's ghost was not drawn at the moment of the split");
+                InGameAssert.AreEqual(0, hidden, "the ghost was hidden in frames after the split");
+                InGameAssert.IsLessThan(worst, PathLimitMeters, "the ghost left the probe's path");
+            }
+            finally
+            {
+                flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
+                engine.DestroyAllGhosts();
+                engine.Dispose();
+            }
+        }
+
         // Close together in and around the holes, a second apart elsewhere.
         private static IEnumerable<double> FrameTimes()
         {
@@ -115,7 +176,8 @@ namespace Parsek.InGameTests
                     protectedIndex = -1, protectedLoopCycleIndex = -1, autoLoopIntervalSeconds = 120.0,
                 });
 
-        private static Recording Probe(string part, string body, double lat, double lon, double alt)
+        private static Recording Probe(
+            string part, string body, double lat, double lon, double alt, bool fromTheSplit = false)
         {
             var vessel = new ConfigNode("VESSEL");
             vessel.AddValue("name", "ParsekTest_TailHole");
@@ -160,6 +222,19 @@ namespace Parsek.InGameTests
                     rec.Points.Add(Offset(ut));
                 }
                 return section;
+            }
+            if (fromTheSplit)
+            {
+                rec.ExplicitEndUT = SecondEnd;
+                rec.TrackSections.Add(Beside(Start, Start + SplitGap, Start));
+                var own = new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.Absolute, startUT = Start + SplitGap, endUT = SecondEnd,
+                    frames = new List<TrajectoryPoint> { At(Start + SplitGap), At(Start + 5.0), At(SecondEnd) },
+                };
+                rec.TrackSections.Add(own);
+                rec.Points.AddRange(own.frames);
+                return rec;
             }
             rec.TrackSections.Add(Beside(Start, SecondStart, Start, Start + 5.0, ShortHole - 0.5, ShortHole));
             rec.TrackSections.Add(Beside(SecondStart, SecondEnd, SecondStart, LongHole - 9.0, LongHole - 6.0, LongHole - 3.0, LongHole));

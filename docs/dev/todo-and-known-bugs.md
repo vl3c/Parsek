@@ -64,12 +64,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~PROBE-FIRST-HALF-SECOND-MISSING~~: a probe that came off a fast ship appeared half a second late [FILED and FIXED 2026-12-26 (1.0.6), same search; recorder, medium; unit tests only]
+## ~~PROBE-FIRST-HALF-SECOND-MISSING~~: a probe that came off a fast ship appeared half a second late [FILED and FIXED 2026-12-26 (1.0.6), same search; recorder and playback, medium]
 
 - What the player saw: nothing where the probe should be for its first 0.50 to 0.56 s (24 recordings).
 - Cause: the recorder keeps the place of the new part from the moment of the split, and checked it half a second later against where the part is by then. It measured the plain distance, so at a few hundred metres a second every good place was thrown away for the later one.
 - **Fix:** the place is carried on at its own speed before it is compared, over the ground or in orbit, whichever fits better (`ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters`). Recordings made before keep their late start.
-- Tests: `BoosterStagingSplitTriggerTests`.
+- **Second half, same day (lanes GS-8 and GS-9 red, runs `2026-12-26_0455` and `_0505`: "Kerbal X Probe" `hidden:coverage-retired`):** the recording then started at the split, but the replay still hid the probe. A part out of the range recorded beside its ship by its first ordinary sample has a first section with the split's one sample, and the next sample comes 0.52 to 0.54 s later: one sample was never drawn from, and the gap is over the 0.5 s of a section seam. That one sample, at the recording's own start only, is now drawn towards the next section's first (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, at most 1 s, as far as the recorder carries a split's place). The general 0.5 s stays.
+- Also: a controlled part was held hidden for its first 0.08 s, as debris no longer is; it is drawn from its own samples at once (`GhostPlaybackEngine.StartsOnParentAnchoredBodyFixedSurface`), except when it loops beside a live vessel.
+- Tests: `BoosterStagingSplitTriggerTests`, `ParentAnchoredSectionSeamTests.LoneSample*`, `GhostPlaybackEngineTests.InitialActivationHide_ControlledChildOnItsOwnSamples`, in-game `SectionTailHole` (`SplitProbeGhost_IsDrawnFromItsFirstMoment`, lane SGH-3).
 
 ---
 
@@ -1296,6 +1298,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 - Every launch undocks and docks within a metre, without a jump; the edge of the moon's space is passed at up to 13 degrees (5 before). The page's own model of the rule gives the same launches to 0.1 s (`check/flown-lanes.js`).
 - **Second fix, 2026-12-26:** a moon on a stretched orbit runs up to half a minute ahead of its mean turn or behind it, and the station's pass over the path turned with it is off its even step by as much. The pass counted only within the second or two the station may be late by, though the coast is made to last until it (`StationOverhead.MetWheneverItPasses`). Ike station to Duna station now every 6.2 hours on average (56 before), Mun station to Kerbin station every 10, Pol, Bop and Gilly station to their planet's station every 50 to 54.
+- **Third fix, 2026-12-26:** a flight that also came from the planet (two Kerbin stations, a Minmus station, a station at 500 km) jumped 54 to 76 km ten seconds after it left the last station: that one may be met up to 92 km beside the turned path, and a ship is handed back to its own path from 50 km at most (`StationLeaveBlend.MaxGapMeters`). A pass counts now only when the station is within 45 km of its turned place as the ship leaves it (`StationOverhead.LeavesAtUT`); launches come as often, at a station tilted by 2 degrees every 6.8 days at most.
 - A flight that comes to the moon from an orbit round the planet is not turned into a tilted station's orbit at its end: its way out would be turned with it, hundreds of km past the moon. At a station tilted by 5 degrees or more it launches less often.
 - Left: the flight to such a station and back to the moon ("Minmus base to Kerbin station and back", every 50 days) has the same cause at both ends of its stay (`MoonRoundTrip`). It needs the same tie on two ways, with the docked time between them.
 - Tests: `LoopRules/MoonToPlanetStationTests`.

@@ -262,6 +262,7 @@ namespace Parsek
             if (passes == null)
                 return null;
             passes.MetWheneverItPasses = true;
+            passes.LeavesAtUT = request.Trip?.Stops.Find(stop => stop.UndockUT > back.Lock.Meeting.UT)?.UndockUT ?? double.NaN;
             if (intoOrbit)
                 passes.TryAllowTurnIntoOrbit();
             return passes;

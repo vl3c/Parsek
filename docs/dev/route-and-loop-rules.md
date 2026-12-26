@@ -488,7 +488,9 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   planet is turned about that orbit's own axis onto the station, as round a moon. From a Mun station a ship leaves about when the last one has docked, every 1.6 to 1.7 Kerbin days
   (before: every 6.4, once per lap of the Mun, with the Mun about where it was); from a Minmus base every 12 to 14 (before: 50). From an Ike station every 6 hours (12-26: a moon on a stretched
   orbit brings the station's pass up to half a minute sooner or later, and the coast is made to last until it). At a station tilted by 10 degrees every 2.0 from the Mun, by 20 to 35 degrees every 3.2; from some 45 degrees on
-  once per lap of the Mun, as before: from any other place of it the plane costs too much to change. From Minmus every 10 up to 20 degrees, 12.5 to 35 and 25 to 60. One that goes on to a second station
+  once per lap of the Mun, as before: from any other place of it the plane costs too much to change. From Minmus every 10 up to 20 degrees, 12.5 to 35 and 25 to 60. A flight that did more round the planet
+  before the moon is not turned so: a ship that undocks from the station again then docks only on passes where the station is within 45 km of the turned path as it leaves, from where it is
+  handed back to its own path without a jump (12-26: a station at 500 km). One that goes on to a second station
   of the planet after that (12-26) keeps the older way: once per lap of the Mun, docking with both.
 - A flight that comes up to its station round the planet from the ground, or goes down from it (12-25: the launch site, a Kerbin station, a Mun station):
   the station has to stand over the recorded ground, which it does once per pass (every 40 minutes at 200 km over Kerbin). The arrival at the moon

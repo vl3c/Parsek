@@ -59,6 +59,8 @@ namespace Parsek
         private readonly double turnRate;
         // The path's real turn after an offset, when its rate is only the mean; null otherwise.
         private readonly Func<double, double> turn;
+        // How far ahead of the recording the station is.
+        private readonly double recordedAheadSeconds;
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
         // How much a launch has to move for each second the station is late: both the planet and the station go on.
@@ -80,7 +82,7 @@ namespace Parsek
         public double UsableShare { get; private set; }
 
         private StationOverhead(
-            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double toleranceSeconds,
+            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double biasSeconds, double toleranceSeconds,
             double lateLimitSeconds, Func<double, double> turn)
         {
             this.turn = turn;
@@ -89,6 +91,7 @@ namespace Parsek
             meetingVelocity = velocity;
             meetingUT = meeting.UT;
             this.turnRate = turnRate;
+            recordedAheadSeconds = biasSeconds;
             this.toleranceSeconds = toleranceSeconds;
             this.lateLimitSeconds = lateLimitSeconds;
         }
@@ -130,7 +133,7 @@ namespace Parsek
             if (!Finite(period))
                 return Refuse("the station keeps its place over the ground", out reason);
 
-            var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, toleranceSeconds,
+            var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, biasSeconds, toleranceSeconds,
                 double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds, turnRadians)
             {
                 PeriodSeconds = period,
@@ -234,10 +237,25 @@ namespace Parsek
         /// whatever the ground does meanwhile. Pure.</summary>
         internal double LeftoverOrNaN(double offsetSeconds, double angleRadians)
             => TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
-                && (IsNear(miss, slant) || (TurnsIntoOrbit && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out _)))
+                && (MeetsAsTurned(offsetSeconds - leftover, angleRadians, miss, slant) || (TurnsIntoOrbit && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out _)))
                 ? leftover : double.NaN;
 
         private bool IsNear(double missMeters, double slant) => missMeters <= MissLimitMeters && slant <= SlantLimit;
+
+        /// <summary>For a ship that leaves the station again: the recorded instant it does. On the path turned about the pole
+        /// alone the station has to stand near its turned place then too, or the ship cannot be handed back to its own path
+        /// there (<see cref="StationLeaveBlend"/>). Not a number for none, and where nothing is asked of that.</summary>
+        internal double LeavesAtUT { get; set; } = double.NaN;
+
+        // Whether a flight turned by `angle` about the pole alone meets the station then, and is let go beside its own path.
+        private bool MeetsAsTurned(double offsetSeconds, double angle, double missMeters, double slant)
+        {
+            if (!IsNear(missMeters, slant) || double.IsNaN(LeavesAtUT))
+                return IsNear(missMeters, slant);
+            orbit.GetStateAtUT(LeavesAtUT + offsetSeconds, out Vector3d at, out _);
+            orbit.GetStateAtUT(LeavesAtUT - recordedAheadSeconds, out Vector3d was, out _);
+            return Length(at - Turned(was, angle)) <= StationLeaveBlend.MaxGapAtLeaveMeters;
+        }
 
         /// <summary>True when what is flown round the station's body may be turned into the station's orbit on a launch
         /// where the turn about the pole alone leads past it (<see cref="TiltAt"/>).</summary>
@@ -263,7 +281,7 @@ namespace Parsek
         /// </summary>
         public TrajectoryMath.AxisTurn? TiltAt(double offsetSeconds, double angleRadians)
             => TurnsIntoOrbit && TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
-                && !IsNear(miss, slant) && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out TrajectoryMath.AxisTurn tilt)
+                && !MeetsAsTurned(offsetSeconds - leftover, angleRadians, miss, slant) && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out TrajectoryMath.AxisTurn tilt)
                 ? tilt : (TrajectoryMath.AxisTurn?)null;
 
         // The turn that lays the recorded meeting on the station as it stands then: place on place, orbit in orbit. A

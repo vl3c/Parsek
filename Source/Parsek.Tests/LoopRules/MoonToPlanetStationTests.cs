@@ -98,6 +98,20 @@ namespace Parsek.Tests.LoopRules
             Assert.True(hours < mostHours, "a launch every " + hours.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " hours");
         }
 
+        // catches: a high station met where it stands so far beside the turned path, or goes off so far from it while the ship is
+        // docked, that the ship cannot be handed back to its own path as it leaves: it jumped 56 and 76 km ten seconds after the undock.
+        [Theory]
+        [InlineData("Minmus", 0.0, 55.0)]
+        [InlineData("Mun", 2.0, 7.5)]
+        public void AShipThatLeavesTheHighStationAgain_IsOnItsOwnPath(string moon, double stationTilt, double mostDays)
+        {
+            LoopFlight f = Play(false, Stop.Station("A", "Kerbin", 150e3), Stop.Station("M", moon, 50e3), Stop.Station("C", "Kerbin", 500e3, stationTilt));
+            Assert.Contains(log, l => l.Contains("home=[station on the path turned with the moon"));
+            AuditResult audit = RuleAudit.Run(f, 6);
+            AssertInPlace(audit, 6);
+            Assert.True(audit.LongestSpacing < mostDays * Day, audit.Table());
+        }
+
         // catches: a flight that comes to the moon from an orbit round the planet, whose way out is aimed at the moon and then
         // drawn turned into the orbit of the tilted station it ends at, hundreds of km beside the moon.
         [Theory]

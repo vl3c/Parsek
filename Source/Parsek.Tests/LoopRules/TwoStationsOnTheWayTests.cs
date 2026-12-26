@@ -46,6 +46,7 @@ namespace Parsek.Tests.LoopRules
                 case "out-and-back": return new[] { low, high, mun, Stop.Again("A") };
                 case "pad-out-base": return new[] { pad, low, high, mun, Stop.AtBase("Mun Base", "Mun") };
                 case "pad-out-third": return new[] { pad, low, high, mun, Stop.Station("C", "Kerbin", 500e3) };
+                case "pad-out-minmus-third": return new[] { pad, low, high, minmus, Stop.Station("C", "Kerbin", 500e3) };
                 case "pad-mun-home": return new[] { pad, mun, low, high };
                 case "ground-home": return new[] { Stop.Ground("Mun"), low, high };
                 case "pad-out-tilted": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 0.3), Stop.Station("B", "Kerbin", 300e3, 0.3), mun };
@@ -85,6 +86,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("pad-out-base", false, 6.0)]
         [InlineData("pad-out-base", true, 6.0)]
         [InlineData("pad-out-third", false, 35.0)]
+        [InlineData("pad-out-minmus-third", false, 55.0)]
         [InlineData("pad-mun-home", false, 7.0)]
         [InlineData("pad-mun-home", true, 7.0)]
         [InlineData("ground-home", false, 7.0)]
