@@ -23,6 +23,10 @@ Not released yet.
 
 - **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **In a Mission Rewatch, `]` and `[` also go to a probe that coasts between two recordings,**
+  no longer ending on the ship you came from. (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
+- **Replayed pieces of a ship that breaks up in an atmosphere burn too,** and so does any probe or
+  stage without an engine. (REWATCH-BREAKUP-PIECES-DO-NOT-BURN)
 - **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** on the map too,
   nor vanish over a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
 - **A replayed stage no longer jumps about 300 m from the probe it just let go,** far from the Sun,
