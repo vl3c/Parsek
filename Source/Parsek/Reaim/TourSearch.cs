@@ -365,7 +365,7 @@ namespace Parsek.Reaim
                 yield break;
             for (int i = 0; i < n; i++)
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
-            if (!aimer.ReachesItsMoon(aim))
+            if (!aimer.ReachesItsMoons(aim))
                 aim.CornerDeg = Math.Max(aim.CornerDeg, OutOfReachDeg);
             yield return aim;
         }

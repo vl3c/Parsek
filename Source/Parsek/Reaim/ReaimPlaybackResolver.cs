@@ -1481,8 +1481,7 @@ namespace Parsek.Reaim
                     {
                         live = default(LiveShell);
                         inputs.Fold = TransferFoldPolicy.Never;
-                        shell = OrbitArrivalTurn.SolveShell(inputs);
-                        shell.PlaneReason = refusal;
+                        shell = OrbitArrivalTurn.KeptAsOneArc(OrbitArrivalTurn.SolveShell(inputs), refusal);
                     }
                 }
                 live.Shell = shell;

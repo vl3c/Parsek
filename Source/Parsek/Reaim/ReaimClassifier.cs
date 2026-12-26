@@ -248,6 +248,10 @@ namespace Parsek.Reaim
         // moon), so the window is solved from where the ship leaves, not for the turn it would like.
         public bool MoonTurnFixed;
 
+        // On such a copy too, else null: another way in to the target's moon is not looked for, and noted here where
+        // one was asked for.
+        public MoonWayLeftOut LeavesOutTheMoonWay;
+
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
         public bool DepartureTurnNoRoomBeforeFirst;

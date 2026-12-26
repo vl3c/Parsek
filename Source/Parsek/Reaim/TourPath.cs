@@ -16,6 +16,8 @@ namespace Parsek.Reaim
         private readonly MissionTour tour;
         private readonly TourPlan plan;
         private readonly TourLaunch launch;
+        // By piece, null for one whose coasts are not aimed at a moon.
+        private readonly IMoonWindowAim[] coasts;
 
         /// <summary>The launch's turns, as the body-fixed samples take them.</summary>
         public LaunchCutClock Clock { get; }
@@ -25,6 +27,9 @@ namespace Parsek.Reaim
             this.tour = tour;
             plan = tour.Plan;
             this.launch = launch;
+            coasts = new IMoonWindowAim[plan.Pieces.Count];
+            for (int i = 0; i < coasts.Length; i++)
+                coasts[i] = plan.MoonAims[i]?.CoastsOf(plan.Pieces[i], launch.Aim.AnchorUT[i]);
             Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
             var turns = new List<LaunchSideTurn>();
             // A ship that stands on the ground for longer than recorded goes round with it.
@@ -32,7 +37,8 @@ namespace Parsek.Reaim
                 if (link.Stay != null && link.Stay.OnTheGround)
                     turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
             foreach (TourLaunch.TurnedPart part in launch.Parts)
-                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg));
+                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg,
+                    part.Moon, part.AtTheMoon));
             Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
 
@@ -47,12 +53,12 @@ namespace Parsek.Reaim
         private bool IsTurned(double recordedUT) => plan.PieceAt(recordedUT) is int at && at >= 0 && plan.Pieces[at].Station == null
             && recordedUT <= plan.Pieces[at].EdgeUT;
 
-        internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
+        internal bool TryGetTurnAt(double recordedUT, string bodyName, out TrajectoryMath.AxisTurn turn)
         {
             foreach (TourLaunch.TurnedPart part in launch.Parts)
                 if (recordedUT >= part.FromUT && recordedUT <= part.UntilUT)
                 {
-                    turn = part.Turn;
+                    turn = part.TurnOn(bodyName);
                     return true;
                 }
             turn = default(TrajectoryMath.AxisTurn);
@@ -110,11 +116,11 @@ namespace Parsek.Reaim
             if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
             List<OrbitSegment> segments = SegmentsOf(recorded.RecordingId, recorded.OrbitSegments, places, lineUntilUT, from, until);
-            IPlaybackTrajectory flown = plan.LastMoon?.Coasts.TrajectoryOf(recorded, LastTurnDeg) ?? recorded;
+            IPlaybackTrajectory flown = recorded;
+            for (int i = 0; i < coasts.Length; i++)
+                flown = coasts[i]?.TrajectoryOf(flown, launch.Aim.TurnDeg[i]) ?? flown;
             return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until);
         }
-
-        private double LastTurnDeg => launch.Aim.TurnDeg[launch.Aim.TurnDeg.Length - 1];
 
         private List<OrbitSegment> SegmentsOf(string recordingId, List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)
         {
@@ -122,7 +128,7 @@ namespace Parsek.Reaim
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
                 foreach (TourLaunch.TurnedPart part in launch.Parts)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
-                        Add(segments, part.Turn.Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
+                        Add(segments, part.TurnOn(s.bodyName).Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
             if (lineUntilUT > from)
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
@@ -130,16 +136,19 @@ namespace Parsek.Reaim
             if (!(lineUntilUT >= until))
                 launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            if (plan.LastMoon == null)
-                return segments;
-            // Only what is flown near the last planet: the arcs round the root are aimed already.
-            double nearUT = plan.Pieces[plan.Pieces.Count - 1].FromUT;
-            int near = segments.FindIndex(s => s.startUT >= nearUT && !string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal));
-            if (near < 0)
-                return segments;
-            List<OrbitSegment> there = segments.GetRange(near, segments.Count - near);
-            segments.RemoveRange(near, there.Count);
-            segments.AddRange(plan.LastMoon.Coasts.PutInto(there, recordingId, LastTurnDeg));
+            for (int i = 0; i < coasts.Length; i++)
+            {
+                if (coasts[i] == null)
+                    continue;
+                // Only what is flown near the planet: the arcs round the root are aimed already.
+                int at = i;
+                bool IsThere(OrbitSegment s) => s.startUT >= plan.FromUT(at) && s.startUT < plan.UntilUT(at)
+                    && !string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal);
+                List<OrbitSegment> there = segments.FindAll(IsThere);
+                segments.RemoveAll(IsThere);
+                segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
+                segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            }
             return segments;
         }
 

@@ -173,12 +173,12 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight f = new ProbesToJool(world, "carrier-probe-pol").Flight;
             f.PutInStore();
-            Assert.NotNull(Read(out _).Plan.LastMoon);
+            Assert.NotNull(Read(out _).Plan.MoonAims.Last());
             OrbitSegment coast = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Jool").OrderBy(s => s.startUT).Last();
             ProbeLetGo probe = ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 10.0, ProbeLetGo.Away(3000.0), 5e6);
             MissionTour tour = Read(out string reason);
             Assert.Null(reason);
-            Assert.Null(tour.Plan.LastMoon);
+            Assert.Null(tour.Plan.MoonAims.Last());
             IsWithTheOtherUntilItLeft(tour, probe, 2);
         }
 

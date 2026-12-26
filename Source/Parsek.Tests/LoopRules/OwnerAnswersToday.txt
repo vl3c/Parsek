@@ -18,6 +18,7 @@ fits-no-rule loop carrier-probe-laythe to Laythe: FlightTime=72 EveryWindow=3
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-duna-station-and-back: FlightTime=44
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=27
+fits-no-rule loop kerbin-ike-tilted-station-and-back: FlightTime=45
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-duna-station: FlightTime=102
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42

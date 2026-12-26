@@ -54,6 +54,15 @@ namespace Parsek.Reaim
         public bool ArrivalJumps;
         /// <summary>How much this window's path changes course: at both edges and at its fold, m/s.</summary>
         public double BendMetersPerSecond;
+        /// <summary>A quick answer: this window needs another way in to the target's moon, which was not looked for, so
+        /// what it changes course by is not settled.</summary>
+        public bool MoonWayLeftOut;
+    }
+
+    /// <summary>Notes that a window built for its launch hour alone asked for another way in to the target's moon.</summary>
+    internal sealed class MoonWayLeftOut
+    {
+        internal bool Asked;
     }
 
     /// <summary>The launches a pad on a turning moon allows, or a station no turn follows: whole steps from the
@@ -105,6 +114,7 @@ namespace Parsek.Reaim
         private readonly bool lapsOnly;
         private readonly StationLap lap;
         private readonly GroundLaunch planetGround;
+        private readonly Func<long, double, MoonTurnAnswer> solveQuicklyAt;
         private readonly Func<long, double, MoonTurnAnswer> solveFromTheGroundAt;
         private readonly Func<long, double, MoonTurnAnswer> solveFixedAt;
         private readonly Func<long, double> wholeShift;
@@ -166,10 +176,14 @@ namespace Parsek.Reaim
         }
 
         /// <summary>The launches of a flight from the ground of its planet (<see cref="GroundLaunch"/>).</summary>
+        /// <param name="solveQuicklyAt">The same without the way in to the target's moon
+        /// (<see cref="MoonTurnAnswer.MoonWayLeftOut"/>); null asks for the whole path every time.</param>
         internal MoonLaunchTurns(
             Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
-            GroundLaunch planetGround, Func<long, double, MoonTurnAnswer> solveFromTheGroundAt)
+            GroundLaunch planetGround, Func<long, double, MoonTurnAnswer> solveFromTheGroundAt,
+            Func<long, double, MoonTurnAnswer> solveQuicklyAt = null)
         {
+            this.solveQuicklyAt = solveQuicklyAt;
             this.wholeDepartureUT = wholeDepartureUT;
             this.wholeOffBestSeconds = wholeOffBestSeconds;
             this.planetGround = planetGround;
@@ -184,7 +198,8 @@ namespace Parsek.Reaim
             {
                 MoonTurnAnswer SolveAt(double departureUT) => solveAt(window, departureUT);
                 turn = lapsOnly ? default(MoonWindowTurn) : planetGround != null
-                    ? planetGround.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), SolveAt)
+                    ? planetGround.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), SolveAt,
+                        solveQuicklyAt == null ? (Func<double, MoonTurnAnswer>)null : ut => solveQuicklyAt(window, ut))
                     : aim != null
                     ? aim.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), wholeShift(window), SolveAt)
                     : Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, SolveAt,
