@@ -734,6 +734,15 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
+## LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT: a looped flight from Moho's ground to a station or base round a moon needs seconds of computing for each launch [FILED 2026-12-26 from the time the simulator's trips took; mission loops and supply routes, medium; not looked at in the game]
+
+- Measured in the test run on a cloud machine, first six launches of the first ship: `Moho base > Minmus station` 73 s, about 11 s a launch; its whole row in the simulator (12 launches) 138 s, `Moho base > Gilly station` 68 s, `Moho base > Mun station` 27 s, `Moho base > Duna station` 2 s for six launches, `Moho station > Minmus station` 2.6 s. The same before the fixes of 2026-12-26 (`LOOP-STEP-AT-THE-EDGE-OF-MINMUS` and the two with it).
+- What the player may see: the game standing still for some seconds when such a loop is built and before each new launch. Not measured in the game.
+- Cause: Moho's day is 56 Kerbin days, so `GroundLaunch.Settle` tries 31 hours for each launch, and at each hour `ReaimPlaybackResolver.MeetTheMoon` flies the path again for one turn of the way in after another until one meets the moon.
+- Next: choose the hour first by the bend at Moho alone and look for the way to the moon only from the best few hours, then compare the launches with today's; or work the hours out over several frames, as `MissionRelaunchSchedule.Searched` does.
+
+---
+
 ## ~~LOOP-STEP-AT-THE-EDGE-OF-MINMUS~~: a looped or route ship from a station or base on Minmus to another planet stepped up to 220 km as it left Minmus' space [FILED 2026-12-25 from the flight `minmus-station-bop-station`; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium; lanes V49G, FFL-7, FFL-98 green]
 
 - What the player saw: a step of 0.02 to 0.1 radii of Minmus' space at its edge, on nearly every trip from a base or station there to another planet, and once in a while a jump by a whole space of Kerbin (Minmus station to a Dres base).
