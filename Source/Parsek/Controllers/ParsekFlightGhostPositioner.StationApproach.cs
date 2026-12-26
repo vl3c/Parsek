@@ -241,6 +241,25 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Where a ship that flies up to a live station is drawn at this moment: its place beside the station in the last
+        /// frame, carried on, on the station as it stands now. The far watch follows it there, since the recorded place is
+        /// off by whatever the station is off (5.7 to 9.7 km in lane LP-17), so far that stock leaves the station unloaded.
+        /// False when the last frame did not draw it so.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool TryResolveStationSpot(GhostPlaybackState state, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            LoopStationSpot spot = state?.stationSpot;
+            if (spot == null || !spot.TryRead(Planetarium.GetUniversalTime(), Time.frameCount, out Vector3d offset)
+                || !TryResolveStationApproachPose(spot.StationPid, spot.StationGuid, out Vector3d stationPos, out Quaternion stationRot))
+                return false;
+            LoopStationAnchor.ResolveLiveAnchoredPose(
+                stationPos, stationRot, offset, Quaternion.identity, out position, out _);
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private bool MeasureStationCore(
             uint stationPid, string stationGuid, GhostPlaybackState state, ref StationApproachMeasure measure)
@@ -342,6 +361,8 @@ namespace Parsek
                     host.AddOrReplaceGhostPosEntry(entry);
                     ghost.transform.position = drawnPos;
                     StampPositionedThisFrame(state);
+                    (state.stationSpot = state.stationSpot ?? new LoopStationSpot()).Note(
+                        frame.StationPid, frame.StationGuid, localOffset, Planetarium.GetUniversalTime(), state.positionedFrame);
                     ghost.transform.rotation = ResolveFinalAttitude(entry, drawnPos, drawnRot);
                 }
             }

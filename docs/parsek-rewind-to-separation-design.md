@@ -723,6 +723,7 @@ File: `Source/Parsek/ChildSlot.cs`.
 | ~~`Sealed`~~ / ~~`SealedRealTime`~~ | (removed) | The original v0.9.1 per-slot seal bit + timestamp were removed by collapse-seal-into-mergestate. Open/closed is now read from the slot's effective tip `MergeState` (open iff `CommittedProvisional`, sealed iff `Immutable`). Seal flips the tip to `Immutable`; there is no in-game un-seal path (only loading a save made before the seal brings the open slot back). See section 2.2 / section 6.24. |
 | `Stashed` | `bool` | (v0.9.1) `true` when the player invoked the per-row Stash action on this slot, promoting a default-excluded stable terminal leaf into Unfinished Flights. Only spawnable stable terminals (`Landed`, `Splashed`, `Orbiting`, `SubOrbital`) qualify; `Recovered`, `Docked`, `Boarded`, and rows whose retire set holds a sealing row (section 2.12) are rejected by the resolver. Default `false`; legacy saves load with `false`. Stash is only possible while the backing RewindPoint still exists; it does not resurrect already-reaped RP quicksaves. |
 | `StashedRealTime` | `string` | (v0.9.1) Wall-clock ISO-8601 UTC timestamp the Stash was applied. Diagnostic only; null when `Stashed` is false. |
+| `SealedForGood` | `bool` | (1.0.6) `true` once this slot was sealed, by the player or by a Re-Fly merge that sealed it itself. It only ends the Stash offer (section 6.24); open/closed is still the tip's `MergeState`. Default `false`; a slot sealed by an older build has no key. |
 
 Derived:
 - `EffectiveRecordingId(IReadOnlyList<RecordingSupersedeRelation>)` delegates to `EffectiveState.EffectiveRecordingId` (`EffectiveState.cs:78`). Forward walk from `OriginChildRecordingId`, cycle-guarded via visited set, returns the last-reached id when no further relation matches.
@@ -739,6 +740,7 @@ CHILD_SLOT
     disabledReason = no-live-vessel  # omitted when null
     stashed = True               # (v0.9.1) omitted when False
     stashedRealTime = 2026-...   # (v0.9.1) omitted when null
+    sealedForGood = True        # (1.0.6) omitted when False
 }
 ```
 
@@ -1668,6 +1670,8 @@ Handler (in a new `UnfinishedFlightSealHandler` static class or as a method on t
    - var slot = rp.ChildSlots[slotIdx]
    - resolve the slot's effective tip recording (slot.EffectiveRecordingId)
    - if tip.MergeState != Immutable: tip.MergeState = Immutable; tip.FilesDirty = true
+   - SealedForGood = true on the slot and on every slot, in any rewind point, with the
+     same effective tip (1.0.6; ends the Stash offer, see below)
    - Bump SupersedeStateVersion (so ERS / UF group cache invalidates).
    - Determine reaperImpact: walk all slots of rp, check SlotIsClosed for
      each; "willReap" if all closed, "stillBlocked" otherwise.
@@ -1678,6 +1682,8 @@ Handler (in a new `UnfinishedFlightSealHandler` static class or as a method on t
 ```
 
 **Seal flips the slot's effective tip `Recording.MergeState` from `CommittedProvisional` to `Immutable`** (the single open/closed source of truth). This is permanent and never reversed in-game. See §2.2.
+
+**Seal on a slot that is closed already (1.0.6).** A stable row that offers `Stash` + `Seal` has an `Immutable` tip, so the flip changes nothing there. The press is recorded as `ChildSlot.SealedForGood` instead, and the Stash resolver refuses the slot with `sealedForGood`: both buttons leave the row for good. `MarkSealedForGood` writes it on every slot with the same effective tip: a ship that dropped two controllable parts has a slot in two rewind points, and its row falls back to the older one when the newer is reaped. A Re-Fly merge that seals its slot by itself writes it the same way, so the flight just flown is not offered for Stash. The bit never says whether a slot is open; that is still read from the tip alone.
 
 ### 6.25 UI changes for Seal / Stash (v0.9.1)
 
@@ -1692,7 +1698,7 @@ The separate Re-Fly column is chosen over widening/overloading the Rewind cell, 
 
 Cascade: every row in the Recordings tab gets the Rewind and Re-Fly columns. Non-UF rows leave the Re-Fly cell empty unless the row can be manually Stashed. Tooltip refresh on the UF group header.
 
-The same cell appears in two more places. The Missions tab draws it in its `Interact` column at the Interact geometry (`RecordingsTableUI.DrawReFlyColumnCell`: `Fly` / `Stash` + `Seal` as two 48 px halves) on vessel and interval rows, in both UI complexity modes. The Timeline draws `Fly` + `Seal` on `UnfinishedFlightSeparation` rows, resolving the slot through the same `RecordingsTableUI.ResolveUnfinishedFlightRewindRoute`, and its `Re-Fly` view lists only rows whose `Fly` or `Seal` is actionable.
+The same cell appears in two more places. The Missions tab draws it in its `Interact` column at the Interact geometry (`RecordingsTableUI.DrawReFlyColumnCell`: `Fly` / `Stash` + `Seal` as two 48 px halves) on vessel and interval rows, in both UI complexity modes. The row that draws a stashed slot's `Fly` + `Seal` is the slot's origin, also when the optimizer cut a launch in pieces and the first piece has no branch link of its own (`IsPotentialManualStashShape`). A mission's own line and a Recordings folder keep `Rewind` while that row is an unfinished flight. The Timeline draws `Fly` + `Seal` on `UnfinishedFlightSeparation` rows, resolving the slot through the same `RecordingsTableUI.ResolveUnfinishedFlightRewindRoute`, and its `Re-Fly` view lists only rows whose `Fly` or `Seal` is actionable.
 
 #### 6.25.2 Seal confirmation dialog
 

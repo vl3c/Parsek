@@ -48,6 +48,17 @@ namespace Parsek.Tests
             Assert.Equal(LoopStationAnchor.MinHandOverSeconds, end - start, 6);
         }
 
+        // catches: a ship that leaves its station in the last stretch of a recording and is drawn on from there, 9 km
+        // aside in one frame (lane LP-17).
+        [Fact]
+        public void AStretchThatEndsTheRecording_HandsOverOnlyWhenTheShipIsDrawnOnFromIt()
+        {
+            var sections = new List<TrackSection> { Beside("a1", 0, 45, 0.5) };
+            Assert.False(StationLeaveBlend.TryFindHandOver(sections, 0, Tree, out _, out _));
+            Assert.True(StationLeaveBlend.TryFindHandOver(sections, 0, Tree, out double start, out double end, fliesOn: true));
+            Assert.Equal((25.0, 45.0), (start, end));
+        }
+
         [Fact]
         public void AShortStretch_HandsOverFromItsStart()
         {

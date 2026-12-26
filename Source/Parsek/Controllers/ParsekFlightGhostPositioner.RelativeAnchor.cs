@@ -264,7 +264,7 @@ namespace Parsek
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count)
                 return true;
             double weight = StationLeaveBlend.TryFindHandOver(sections, sectionIndex, recordings,
-                    out double startUT, out double endUT)
+                    out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(recordingId))
                 ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
             double gap = double.NaN;
             bool beside = true;

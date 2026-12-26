@@ -20,6 +20,8 @@ Not released yet.
   until its next recording. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
 - **A far watch of a looped ship on its way to another planet no longer stops in empty space**
   where one of its recordings ends. (FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END)
+- **A far watch of a looped or route ship shows its station before the dock,** not only once the
+  ship has docked. (FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK)
 - **A far watch started just after closing the map no longer begins tens of km from the ship.**
   (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half
@@ -411,6 +413,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Seal works on a ship that landed safely, and Stash there now brings Fly and Seal** instead of
+  leaving the row with no buttons. (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or another station: every few hours between two stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **Loops and routes from a station by the ground to another, or back to the same one,** now land
