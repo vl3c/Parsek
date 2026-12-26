@@ -24,7 +24,7 @@
 
 schema = 1
 id = "V3A-duna-aerocapture-loop"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLOWN GREEN `2026-12-25_1616`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and it lifts off at the hour at which Kerbin's ground has turned to point it there, so
@@ -35,7 +35,7 @@ id = "V3A-duna-aerocapture-loop"
 # burn 30,477,565 to 30,477,581, end 30,477,642. The span ends at 50,276,263 on launch 1. Every stop stands at the same moment of the
 # flight as before. UTs, run ids and readings named below are the even clock's and are history.
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLIGHT OWED (see the top of this file). Loops B17A's recorded flight (duna-aerocapture-recorded): the ship is slowed down by Duna's air and goes on into an orbit. From a Jumping Flea on the pad, the map over Duna's edge and the burns on the way in, then a far watch through the last trim, the pass through the air, the climb and the parking burn. Gates the landing turn with its air pass, the turned later row on both launches, a clean crossing at Duna's edge and no jump beside the ship."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLOWN GREEN `2026-12-25_1616` (see the top of this file). Loops B17A's recorded flight (duna-aerocapture-recorded): the ship is slowed down by Duna's air and goes on into an orbit. From a Jumping Flea on the pad, the map over Duna's edge and the burns on the way in, then a far watch through the last trim, the pass through the air, the climb and the parking burn. Gates the landing turn with its air pass, the turned later row on both launches, a clean crossing at Duna's edge and no jump beside the ship."
 instanceProfile = "stock-minimal"
 tags = ["V3A", "reaim", "landing-turn", "aerocapture", "later-piece", "loop-playback", "interplanetary", "duna", "map-render", "scene-map", "far-watch", "editor-route"]
 

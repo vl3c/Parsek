@@ -1,6 +1,6 @@
 schema = 1
 id = "FFL-6-opm-kerbin-tal-landing"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLOWN GREEN `2026-12-25_1550`
 # (docs/dev/route-and-loop-rules.md, G7 and "Where a wait goes"): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded, and the ship leaves at the hour at which the
 # ground has turned to point it the right way (`Reaim/GroundLaunch.cs`). The stop 60 s before Kerbin's edge stood at the
@@ -48,7 +48,7 @@ id = "FFL-6-opm-kerbin-tal-landing"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). A made-up flight (preset forged-opm-kerbin-tal-landing) from the pad to a landing on Tal, a moon of a moon of the Outer Planets Mod, looped for three launches running: no step at the edges of Kerbin, Wal and Tal (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN `2026-12-25_1550` (see the top of this file). A made-up flight (preset forged-opm-kerbin-tal-landing) from the pad to a landing on Tal, a moon of a moon of the Outer Planets Mod, looped for three launches running: no step at the edges of Kerbin, Wal and Tal (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
 instanceProfile = "modded-planets"
 tags = ["FFL-6", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "re-aim", "arrival-hold", "moon-of-a-moon", "seam-census", "kerbin", "map-render", "flown"]
 

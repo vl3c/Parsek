@@ -3,7 +3,7 @@ id = "FFL-57-mun-station-minmus-station-route"
 tier = "operator"
 # =====================================================================================
 # 2026-12-25 RE-TIMED: its station's orbit is not level, and more launches meet it now (rules file section 6, todo
-# TILTED-MOON-STATION-FEW-LAUNCHES): two earlier launches. RE-FLIGHT OWED; what is said of flights below was on the times before.
+# TILTED-MOON-STATION-FEW-LAUNCHES): two earlier launches. RE-FLOWN GREEN `2026-12-25_1659`; what is said of flights below was on the times before.
 # A SUPPLY ROUTE FROM A STATION ROUND THE MUN TO ONE ROUND MINMUS DOCKS ON TWO LAUNCHES.
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0126, on ec1297a9b).
 #
@@ -41,7 +41,7 @@ tier = "operator"
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; measured wall 516 s. 9 flight_efficiency.py owed (the archive is on the PC).
 # =====================================================================================
-description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLIGHT OWED. A made-up flight (preset forged-mun-station-minmus-station) from a station round the Mun to one round Minmus, run as a supply route: on the first run neither edge shows a step in the map, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo LOOP-MOON-TOUR-DRIFTS)."
+description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLOWN GREEN `2026-12-25_1659`. A made-up flight (preset forged-mun-station-minmus-station) from a station round the Mun to one round Minmus, run as a supply route: on the first run neither edge shows a step in the map, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo LOOP-MOON-TOUR-DRIFTS)."
 instanceProfile = "stock-minimal"
 tags = ["FFL-57", "forged-flight", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "flown"]
 

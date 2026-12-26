@@ -46,7 +46,7 @@ id = "LP-17-ike-station-three-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-25, RE-FLIGHT OWED. Loops the recorded flight from Kerbin to a station round Duna and on to one round Ike (ike-station-recorded) for three launches running: no step at the edges of Kerbin and Duna, the docked ship within 100 m of the real station round Duna, and after a docked wait of its own length within 100 m of the one round Ike (todo LOOP-STATION-THEN-ITS-MOON)."
+description = "RE-TIMED 2026-12-25, RE-FLOWN GREEN `2026-12-25_2047`. Loops the recorded flight from Kerbin to a station round Duna and on to one round Ike (ike-station-recorded) for three launches running: no step at the edges of Kerbin and Duna, the docked ship within 100 m of the real station round Duna, and after a docked wait of its own length within 100 m of the one round Ike (todo LOOP-STATION-THEN-ITS-MOON)."
 instanceProfile = "stock-minimal"
 tags = ["LP-17", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "station", "far-watch", "kerbin", "duna", "ike", "map-render", "flown"]
 
