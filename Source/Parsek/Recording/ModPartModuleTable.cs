@@ -962,6 +962,39 @@ namespace Parsek
             => !string.IsNullOrEmpty(moduleName) && ByName.TryGetValue(moduleName, out ModPartModuleRow[] rows)
                 ? rows : NoRows;
 
+        /// <summary>
+        /// Every member of the module that recording, the ghost and the snapshot read of it by name, each
+        /// once: what <c>ModUpdateCheck</c> looks for. A new column that names a member is added here
+        /// (<c>ModUpdateCheckTests</c> reds on one that is not).
+        /// </summary>
+        internal static List<string> MembersOf(string moduleName)
+        {
+            var members = new List<string>();
+            foreach (ModPartModuleRow row in RowsOf(moduleName))
+            {
+                AddMembers(members, row.stateField, row.vetoField, row.presentField, row.clipField, row.spinField,
+                    row.savedSpinField, row.layerField, row.speedField, row.oneWayField, row.secondClipField,
+                    row.secondClipFlag, row.brokenField, row.breakObjectField, row.limitField, row.transformField);
+                for (int i = 0; row.clips != null && i < row.clips.Length; i++)
+                    AddMembers(members, row.clips[i].clipField, row.clips[i].speedField, row.clips[i].levelField,
+                        row.clips[i].limitField, row.clips[i].flagField, row.clips[i].flagPercentField, row.clips[i].flagGate);
+                for (int i = 0; row.poses != null && i < row.poses.Length; i++)
+                    AddMembers(members, row.poses[i].targetField, row.poses[i].transformField, row.poses[i].restField,
+                        row.poses[i].axisField, row.poses[i].fromField, row.poses[i].toField, row.poses[i].turnsFlag,
+                        row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
+                        row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
+                        row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag);
+            }
+            if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
+            return members;
+        }
+
+        private static void AddMembers(List<string> members, params string[] names)
+        {
+            foreach (string name in names)
+                if (!string.IsNullOrEmpty(name) && !members.Contains(name)) members.Add(name);
+        }
+
         internal static bool TryGetRow(string moduleName, ModPartStateFamily family, out ModPartModuleRow row)
         {
             ModPartModuleRow[] rows = RowsOf(moduleName);
@@ -1056,8 +1089,14 @@ namespace Parsek
         /// <summary>The member of that name on the instance's type or a base type; null when there is none.</summary>
         internal static ModPartMember Resolve(object instance, string name)
         {
-            if (instance == null || string.IsNullOrEmpty(name) || IsForbidden(name)) return null;
-            for (Type t = instance.GetType(); t != null && t != typeof(object); t = t.BaseType)
+            return instance != null ? ResolveOnType(instance.GetType(), name) : null;
+        }
+
+        /// <summary>The same for a type, before any instance of it exists.</summary>
+        internal static ModPartMember ResolveOnType(Type type, string name)
+        {
+            if (string.IsNullOrEmpty(name) || IsForbidden(name)) return null;
+            for (Type t = type; t != null && t != typeof(object); t = t.BaseType)
             {
                 FieldInfo f = t.GetField(name, InstanceMembers);
                 if (f != null) return new ModPartMember(f, null);

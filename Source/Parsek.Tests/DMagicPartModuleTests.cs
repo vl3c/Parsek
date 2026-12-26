@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 using static Parsek.Tests.BackgroundRecorderCharacterizationSupport;
 using static Parsek.Tests.ModPartModuleTests;
@@ -165,8 +166,22 @@ namespace Parsek.Tests
         [InlineData("DMAsteroidScanner", "yellowLight")]
         [InlineData("DMSeismicHammer", "hammerAnimation")]
         [InlineData("DMModuleScienceAnimateGeneric", "animationName sampleAnim")]
+        [InlineData("ModuleSpaceDustHarvester", "LoopAnimationName")]
+        [InlineData("USAnimateGeneric", "secondaryAnimationName")]
+        [InlineData("USAdvancedScience", "sampleAnimationName1 sampleAnimationName2")]
         public void AModulesClipSlots_StartAsTheyWereSaved(string module, string saved)
-            => Assert.StartsWith(saved + " ", string.Join(" ", DeployRow(module).clips.Select(c => c.clipField)) + " ");
+            => Assert.StartsWith(saved + " ",
+                string.Join(" ", DeployRow(module).clips.Select(c => c.clipField + c.clipSuffix)) + " ");
+
+        [Fact]
+        public void EveryModuleWithClips_HasItsSlotsPinned()
+        {
+            var pinned = typeof(DMagicPartModuleTests).GetMethod(nameof(AModulesClipSlots_StartAsTheyWereSaved))
+                .GetCustomAttributesData().Where(a => a.AttributeType == typeof(InlineDataAttribute))
+                .Select(a => (string)((IList<CustomAttributeTypedArgument>)a.ConstructorArguments[0].Value)[0].Value);
+            Assert.Equal(ModPartModuleTable.Rows.Where(r => r.clips != null).Select(r => r.moduleName).OrderBy(n => n),
+                pinned.OrderBy(n => n));
+        }
 
         [Fact]
         public void ADishThatIsAlsoAnAntenna_IsStillOwnedByTheModRow()
