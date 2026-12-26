@@ -11,7 +11,8 @@ namespace Parsek
     /// recording on its own recorded path. The live station is never exactly where the recording had it,
     /// so the anchor goes over from the live pose to the recorded one before the stretch ends. A stretch
     /// that ends its recording (at a dock) is left alone: the approach to that dock is drawn on the live
-    /// station (<see cref="LoopStationAnchor"/>). One rule for loops, routes and a plain replay.
+    /// station (<see cref="LoopStationAnchor"/>). One that the ship is drawn on from, along the orbit it was left on
+    /// (<see cref="PlaybackRows.FliesOnPastItsEnd"/>), hands over as any other. One rule for loops, routes and a plain replay.
     /// </summary>
     internal static class StationLeaveBlend
     {
@@ -28,12 +29,12 @@ namespace Parsek
         /// belongs to: from the last instant the ship was within
         /// <see cref="LoopStationAnchor.DockingApproachMeters"/> of it, at least
         /// <see cref="LoopStationAnchor.MinHandOverSeconds"/> long and inside the stretch, to the stretch's
-        /// end. False when the section is not Relative, or the stretch ends the recording or goes straight
-        /// over to another anchor. Pure.
+        /// end. False when the section is not Relative, or the stretch ends the recording and the ship is not drawn on
+        /// from there (<paramref name="fliesOn"/>), or goes straight over to another anchor. Pure.
         /// </summary>
         internal static bool TryFindHandOver(
             IReadOnlyList<TrackSection> sections, int sectionIndex, IReadOnlyDictionary<string, Recording> recordings,
-            out double startUT, out double endUT)
+            out double startUT, out double endUT, bool fliesOn = false)
         {
             startUT = endUT = double.NaN;
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
@@ -42,7 +43,7 @@ namespace Parsek
             int last = sectionIndex;
             for (int next = last; next >= 0; next = NextBeside(sections, last, 1, recordings))
                 last = next;
-            if (last + 1 >= sections.Count || sections[last + 1].referenceFrame == ReferenceFrame.Relative)
+            if (last + 1 >= sections.Count ? !fliesOn : sections[last + 1].referenceFrame == ReferenceFrame.Relative)
                 return false;
             int first = FirstBeside(sections, sectionIndex, recordings);
             endUT = sections[last].endUT;

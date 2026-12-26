@@ -172,6 +172,17 @@ namespace Parsek
                     view.TakeLiveStateOfTailFrom(view.Tail.Of);
         }
 
+        /// <summary>Whether the recording <paramref name="recordingId"/> is drawn on along an orbit behind its end now
+        /// (<see cref="DrawnTail.FliesOn"/>).</summary>
+        internal static bool FliesOnPastItsEnd(string recordingId)
+        {
+            if (tails != null && recordingId != null)
+                foreach (Recording view in tails.Values)
+                    if (string.Equals(view.RecordingId, recordingId, StringComparison.Ordinal))
+                        return view.Tail.FliesOn;
+            return false;
+        }
+
         /// <summary>The row of <paramref name="recording"/> as it is drawn, for a reader that has the recording and not
         /// its index.</summary>
         internal static Recording Drawn(Recording recording)

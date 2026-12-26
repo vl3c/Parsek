@@ -250,24 +250,36 @@ namespace Parsek.Tests.LoopRules
                 Assert.Null(f.Refusal);
                 var probe = new ReplayProbe(f);
                 LoopStationApproachPlan plan = f.Unit.StationApproach;
-                var lines = new List<string>();
-                double at = stops[stops.Length - 2];
-                ParsekLog.TestSinkForTesting = lines.Add;
-                ParsekLog.VerboseOverrideForTesting = true;
-                ParsekLog.ClockOverrideForTesting = () => at;
-                for (; at <= stops[stops.Length - 1]; at += 0.5)
-                    foreach (int member in new[] { plan.CarrierIndex, plan.DockedHoldNextIndex })
-                        probe.Map(member, launch + at, out _);
-                ParsekLog.ResetTestOverrides();
-                foreach (string line in lines.Where(l => l.Contains("map path beside")))
-                    output.WriteLine(line);
-                // catches: the ship's first sample, taken 0.02 s before its section starts, left on its own path.
-                List<double> leaving = lines.Where(l => l.Contains(f.Committed[plan.DockedHoldNextIndex].RecordingId))
-                    .Select(l => Regex.Match(l, "fromStation=([0-9.]+)m")).Where(m => m.Success)
-                    .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
-                Assert.True(leaving.Count >= 3 && leaving.Max() < 10.0, string.Join(" ", leaving));
-                Assert.Equal(2, patterns.Length);
-                Assert.All(patterns, p => Assert.Contains(lines, l => Regex.IsMatch("MISSIONMARK label=lsd25-near " + l, p)));
+                Assert.Equal(3, patterns.Length);
+                double undock = double.NegativeInfinity;
+                // The game writes the line once in 5 s, from an instant no one picks.
+                for (int phase = 0; phase < 5; phase++)
+                {
+                    var lines = new List<string>();
+                    double at = stops[stops.Length - 2];
+                    ParsekLog.ResetRateLimitsForTesting();
+                    ParsekLog.TestSinkForTesting = lines.Add;
+                    ParsekLog.VerboseOverrideForTesting = true;
+                    ParsekLog.ClockOverrideForTesting = () => at;
+                    for (; at <= stops[stops.Length - 1]; at += 0.5)
+                    {
+                        probe.Map(plan.CarrierIndex, launch + at, out _);
+                        if (at >= undock + phase)
+                            probe.Map(plan.DockedHoldNextIndex, launch + at, out _);
+                    }
+                    ParsekLog.ResetTestOverrides();
+                    foreach (string line in lines.Where(l => l.Contains("map path beside")))
+                        output.WriteLine(line);
+                    // catches: the ship's first sample, taken 0.02 s before its section starts, left on its own path.
+                    List<double> leaving = lines.Where(l => l.Contains(f.Committed[plan.DockedHoldNextIndex].RecordingId))
+                        .Select(l => Regex.Match(l, "fromStation=([0-9.]+)m")).Where(m => m.Success)
+                        .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+                    if (phase == 0)
+                        undock = lines.Where(l => l.Contains(f.Committed[plan.DockedHoldNextIndex].RecordingId))
+                            .Select(l => double.Parse(Regex.Match(l, " ut=([0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture)).First() - launch;
+                    Assert.True(leaving.Count >= 3 && (phase > 0 || leaving[0] < 10.0), string.Join(" ", leaving));
+                    Assert.All(patterns, p => Assert.Contains(lines, l => Regex.IsMatch("MISSIONMARK label=lsd25-near " + l, p)));
+                }
             }
         }
 
