@@ -107,3 +107,9 @@ const up = (n) => {
   return l;
 };
 useSystem(STOCK);
+// How long the engine burns from the ground of b to its low orbit, or for a landing from it, in seconds: at 12 m/s each second, the most that the
+// test flights of the game climb and land with.
+const burnTime = (b) => {
+  const r = O[b].R + O[b].lo * 1e3;
+  return Math.max(60, (TAU * r) / per(O[b].mu, r) / 12);
+};

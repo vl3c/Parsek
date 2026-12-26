@@ -41,6 +41,13 @@ function tripGame(t, replay, P = t.S().map((s, i) => ({ ...s, o: { no: i + 1 } }
   G.c = G.N.c = G.Q.c = mean(S);
   return G;
 }
+// what the game does with the route from a low station of one body to that of another: { c, h1, h2, at }, at its address in this tab. null: not in the file
+function gamePair(b1, b2) {
+  const [a, z] = [b1, b2].map((b) => (O[b].par && inFile(b) ? TRIPS[b + " station"] : null)),
+    g = a && z && TRIPS[`${b1} station > ${b2} station | route`],
+    c = g && g.starts ? mean(g.starts) : 0;
+  return c ? { c, h1: a[0], h2: z[b1 == b2 ? 1 : 0], at: `#trips&from=${b1}%20station&to=${b2}%20station${SYS == STOCK ? "" : "&" + SYS}` } : null;
+}
 // both ways of timing one trip: { plan, old }, each { Q, c } with c the time between two deliveries, or { no } with the reason; est: an estimate
 function tripOf(t) {
   if (t.is && t.is.rep == REP) return t.is;
@@ -102,10 +109,10 @@ function tripSvg(t, W) {
       const n = Math.min(400, Math.ceil((1.1 * span) / w.c) + 2);
       if (!i && n > Q.length) Q = is.far(n);
     }
-    s += bars(Q, y, 16, X, end, true).s;
+    s += bars(Q, y, 16, X, end).s;
     // so many launches that they run into each other
     const l = Q[Q.length - 1];
-    if (!i && l.L < end - 2 * (w.c || span)) s += `<rect x="${X(l.end).toFixed(1)}" y="${y}" width="${Math.max(0, x1 - X(l.end)).toFixed(1)}" height="16" fill="var(--ship)" opacity=".7"/>`;
+    if (!i && l.L < end - 2 * (w.c || span)) s += `<rect x="${X(l.end).toFixed(1)}" y="${y}" width="${Math.max(0, x1 - X(l.end)).toFixed(1)}" height="16" ${FI.c}/>`;
     const unlike = i && tripOff(is) > UNLIKE;
     s += `<text x="${W}" y="${y + 12.5}" text-anchor="end" class="tc${unlike ? " rare" : ""}">${w.c ? tripEvery(w.c) : "only once"}</text>`;
   });
