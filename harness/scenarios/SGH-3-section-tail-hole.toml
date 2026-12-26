@@ -22,6 +22,7 @@ id = "SGH-3-section-tail-hole"
 # plain flight and as the second round of a mission loop.
 # The third cell (2026-12-26, todo PROBE-FIRST-HALF-SECOND-MISSING) plays a probe whose first section holds
 # one sample, of the split, 0.52 s before the next: it is drawn at that moment and in every frame after it.
+# LIVE-PROVEN 2026-12-26_0534: PASS in 54 s, 53 frames, 0 hidden, 0.000 m off the path.
 #
 # NOT COVERED: the rewatch itself, which MissionRewatchNextShipTests reads.
 #
