@@ -3354,11 +3354,12 @@ namespace Parsek
                     velocityScale * (Eccentricity + cosTrue),
                     0.0);
 
-                RotateFromPerifocal(perifocalPosition, out position);
-                RotateFromPerifocal(perifocalVelocity, out velocity);
+                RotateFromPerifocal(perifocalPosition, perifocalVelocity, out position, out velocity);
             }
 
-            private void RotateFromPerifocal(Vector3d perifocal, out Vector3d inertial)
+            // Both vectors in one call: the angles' sines and cosines cost more than the rest of a state.
+            private void RotateFromPerifocal(Vector3d perifocalPosition, Vector3d perifocalVelocity,
+                out Vector3d position, out Vector3d velocity)
             {
                 double cosLan = Math.Cos(LongitudeOfAscendingNode);
                 double sinLan = Math.Sin(LongitudeOfAscendingNode);
@@ -3374,10 +3375,14 @@ namespace Parsek
                 double r31 = sinArgPe * sinInc;
                 double r32 = cosArgPe * sinInc;
 
-                inertial = new Vector3d(
-                    r11 * perifocal.x + r12 * perifocal.y,
-                    r21 * perifocal.x + r22 * perifocal.y,
-                    r31 * perifocal.x + r32 * perifocal.y);
+                position = new Vector3d(
+                    r11 * perifocalPosition.x + r12 * perifocalPosition.y,
+                    r21 * perifocalPosition.x + r22 * perifocalPosition.y,
+                    r31 * perifocalPosition.x + r32 * perifocalPosition.y);
+                velocity = new Vector3d(
+                    r11 * perifocalVelocity.x + r12 * perifocalVelocity.y,
+                    r21 * perifocalVelocity.x + r22 * perifocalVelocity.y,
+                    r31 * perifocalVelocity.x + r32 * perifocalVelocity.y);
             }
 
             /// <summary>
