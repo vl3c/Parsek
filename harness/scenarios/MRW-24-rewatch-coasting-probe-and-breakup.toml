@@ -72,8 +72,9 @@ steps = [
   { cmd = "Rewatch",    args = { op = "jump", ut = "177000000" },                       label = "j2",  expect = "OK", budget = 540 },
   { cmd = "Rewatch",    args = { op = "jump", ut = "203000000" },                       label = "j3",  expect = "OK", budget = 540 },
   { cmd = "Rewatch",    args = { op = "jump", row = "event:34dbbcc7de3046bb83bc9731078efcb4:StageSeparation:223112657.60" }, label = "j4", expect = "OK", budget = 540 },
+  # The watch is on the piece e5c6c9ac from 655.5 to 656.2; its flames are built in its first frames.
   { cmd = "MissionMark", args = { label = "mrw24-breakup" },                                     expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "223112655.7", maxRate = "1" },                   label = "w4",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "223112656.1", maxRate = "1" },                   label = "w4",  expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "mrw24-piece" },                                 expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "223112664", maxRate = "1" },                     label = "w5",  expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "status" },                                       label = "s2",  expect = "OK" },
@@ -95,7 +96,8 @@ required = [
   "\\[Rewatch\\] Jump arrived row=event:53013073f1574a22a9d478233dd1e081:Separation:150422017\\.66 ",
   "Ghost coasts past its end for the later recording: #[0-9]+ \"[^\"]*\" id=ddaf1a6374504ad1a71cd86df1e49a82 ",
   # 1. The second key: the coasting probe is loaded at its end and its watch starts, before the next mark.
-  "MISSIONMARK label=mrw24-second-key (?:(?!MISSIONMARK label=)[\\s\\S])*Watch loads a ghost that flies on past its end: #[0-9]+ \"[^\"]*\" id=ddaf1a6374504ad1a71cd86df1e49a82 ut=15042203[4-6]\\.[0-9] loadedAt=150421998\\.5(?:(?!MISSIONMARK label=)[\\s\\S])*Watch focus \\(enter\\): watch=active rec=#[0-9]+ id=ddaf1a6374504ad1a71cd86df1e49a82 ",
+  # A WarpToUT at 1x can stop up to 0.2 s short of its target, so ut 034 may read 033.8.
+  "MISSIONMARK label=mrw24-second-key (?:(?!MISSIONMARK label=)[\\s\\S])*Watch loads a ghost that flies on past its end: #[0-9]+ \"[^\"]*\" id=ddaf1a6374504ad1a71cd86df1e49a82 ut=15042203[3-6]\\.[0-9] loadedAt=150421998\\.5(?:(?!MISSIONMARK label=)[\\s\\S])*Watch focus \\(enter\\): watch=active rec=#[0-9]+ id=ddaf1a6374504ad1a71cd86df1e49a82 ",
   "MISSIONMARK label=mrw24-ten-seconds-on (?:(?!MISSIONMARK label=)[\\s\\S])*\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=ddaf1a6374504ad1a71cd86df1e49a82 [^\\n]*watching=true",
   # 2. The pieces burn: at least two of the ship's three, and the debris.
   "\\[Rewatch\\] Jump arrived row=event:34dbbcc7de3046bb83bc9731078efcb4:StageSeparation:223112657\\.60 ",

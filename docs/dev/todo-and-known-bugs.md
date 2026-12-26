@@ -22,14 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, lane MRW-24 owed]
+## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, seen working in MRW-24 `2026-12-26_1747`]
 
 - Seen (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC, 18:33:55): `]` from the Poll probe to the Laythe probe did not start, the watch ended and was found again on the Poll probe with the default view. Afterwards `]` no longer offered the Laythe probe until its next recording began.
 - Cause: a ship that came off a carrier is retired where its recording has no place for it. The watch asked for that at the clock, half a minute past the end of the probe's recording, while the probe was drawn on its end orbit (new in 1.0.6). The retired ghost then counted as not drawn, so the key left it out.
 - **Fix:** a watch loads a ghost that flies on past its end (coasting, or waiting for its end spawn) as it was at the end (`GhostPlaybackEngine.ResolveWatchLoadUT`, fed by `IsGhostKeptPastEnd`); the policy puts it on its orbit in the same frame. Test: `ContinuationCoastTests.WatchOnACoastingSeparatedProbe_LoadsItAtItsEnd_AndDoesNotRetireIt`.
 - Not changed: a switch that fails for another reason still comes back with the default view, not the one the player had (`NoteViewForLostWatch` skips an exit that is part of a switch).
 
-## ~~REWATCH-BREAKUP-PIECES-DO-NOT-BURN~~: a replayed ship with no heat-animated part never showed reentry flames [FILED and FIXED 2026-12-26 (1.0.6) from the same log; ghosts, visual, medium; unit test and in-game cell, lane MRW-24 owed]
+## ~~REWATCH-BREAKUP-PIECES-DO-NOT-BURN~~: a replayed ship with no heat-animated part never showed reentry flames [FILED and FIXED 2026-12-26 (1.0.6) from the same log; ghosts, visual, medium; unit test, in-game cell, seen working in MRW-24 `2026-12-26_1747`]
 
 - Seen: the pieces of the Poll probe that broke up in Jool's air at 7.5 km/s, and a piece of debris of the Duna flight in both of its rewatches (`Lazy reentry build skipped ... state.heatInfos is null`). Any probe, piece or stage without an engine or another part with a heat animation was hit, not only break-ups.
 - Cause: such a ship has no list of heat-animated parts, and the build of the flames read that as "the ghost is being rebuilt", gave up and never tried again.
@@ -41,7 +41,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause: when the root part is lost KSP makes the remains a new vessel with a new id. The old vessel counts as destroyed, although its split point says that the parent goes on (`parentContinues = True`).
 - Way out: at such an end explode only the parts that no piece starting at the same moment carries on. The recordings hold what is needed (the pieces' part ids), so old flights would profit too.
 
-## REWATCH-RETURN-READS-EVERY-RECORDING: coming back from a rewatch reads all recordings again, and so does the save after it [FILED 2026-12-26 from the same log; rewatch, performance, medium; OPEN, belongs with PR 3833]
+## REWATCH-RETURN-READS-EVERY-RECORDING: coming back from a rewatch reads all recordings again, and so does the save after it [FILED 2026-12-26 from the same log; rewatch, performance, medium; OPEN, not part of SAVE-FREEZE-MANY-RECORDINGS]
 
 - Seen with 667 recordings: 24 s to come back, of which 13.6 s is the load and 11.7 s of that reads recordings that the restore had just reported as unchanged. The next save took 6.7 s because it checked every file again.
 - Cause: the return counts as a cold load (`coldReason=rewatch-return`), and the change of save folder there and back clears the stamps of files already checked (`DetectSaveFolderChange`, `SidecarVerifiedStamps`).
