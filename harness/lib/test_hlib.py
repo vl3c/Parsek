@@ -10200,6 +10200,10 @@ class UnityExceptionScanTests(unittest.TestCase):
             # here would still be a FINDING - record the count and decide, never raise
             # the ceiling.
             "L3-strategy-exchanger-floor.toml": 0,
+            # IR-6b (2026-12-26): replaces its bare forbidden NullReferenceException, which
+            # failed `2026-12-26_1027` on one stock CrewHatchController.OnDestroy after quit.
+            # Its archived runs raise nothing before the quit.
+            "IR-6b-route-warp-runs-folded.toml": 0,
             "M1-mission-loop-unit.toml": 0,
             "V1-map-dwell-mun-orbit.toml": 0,
             "H23-tracking-station.toml": 6,
