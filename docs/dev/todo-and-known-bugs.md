@@ -29,13 +29,6 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ the rename waits a short hold out like the other steps (about a quarter of a second). `RewatchPutBackTests`: `AShortHoldOfTheFinishedCopy_IsWaitedOut`, `ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack`.
 - The red test was `AnOlderMarkersPutBackKeepsTheWorldItReplaces(rule: 2)`, once, with nothing logged. Holding a file for 60 ms at that step gives the same failure; 1,473 undisturbed repeats give none. Which program held it then is not known.
 
-## LOOP-ARC-SEARCH-STOPS-EARLY: the search for a loop's path between planets can stop before it has arrived, and the last digits decide whether the loop then jumps [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; found on one Minor Planets flight; OPEN]
-
-- `UvLambert.TrySolveNewton` stops after 60 steps whether it has settled or not, and `TryLagrangeAtZ` takes the answer when its flight time is right to a millionth. On a 39 year flight that is up to 1,244 s, some 16,000 km at the arrival.
-- Seen on `archae-ground-kerbin-orbit` (Minor Planets Expansion), its second launch: the path in two arcs ends 5,860 km from the point it was made for (451 s of 1.24 billion), so `BuildFold` refuses it (`fold-endpoint-miss`) and one arc is flown, which jumps 145 m where the path from Archae begins. That is mono, what the game runs on. The same DLL on Windows .NET rounds the sine another way, settles, and draws no jump. About 25 of 45,000 solves of that flight end unsettled, on both.
-- Way out, tried and not built (it changes the aim, so it goes through its own PR): a search that has not settled counts as failed, and the bracketed search that is there for that finds the answer to the last digit. Both runtimes then draw the two arcs and the jump is gone. It is 3 lines in `UvLambert.TrySolveNewton`; the loop matrices and the Reaim tests on .NET passed with it (1,654), and only this row was red, because its gap was gone. Putting the limit into `TryLagrangeAtZ` instead breaks four rows of `SituationMatrixTests` on mono, because `SolveFast` reads it too. Loops and routes from planet to planet fly again with it.
-- Held by the row's `GapByRounding` in `MinorPlanetsMatrixTests`: the jump may be there or not, and may not grow. The fix drops it.
-
 ## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
 
 - `MoonBends.Aimed` tries several places on an orbit for the corrected burn and keeps the cheapest. On a round, level orbit they all cost about 0 m/s, so the rounding picks one.
@@ -48,7 +41,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ the script's output is UTF-8, and a pass whose output cannot be printed is read to its end and fails (`scripts/test_ci_release.py`). It had stopped reading at an arrow in a test's name, and the pass waited for good.
 - Unity calls that no test host has sit in helpers that are not inlined, in the draw code that these tests run up to a guard; the draw is unchanged. The test project copies `ToolbarControl.dll`. Spec readers take Windows line ends.
 - Tests that were wrong: two rewind tests replaced one-line wrappers that a Release build inlines, and now replace what those call; a rewatch test held a file open while its folder was deleted, which Linux allows; the moon station test counted pieces by a length that two short pieces can share; the station test took 600 s for the way in, which the planner makes longer; a Mun escape test left Kerbin too, for which stock asks the scene.
-- Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY and LOOP-BURN-PLACE-BY-ROUNDING.
+- Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY (fixed on main 2026-12-26) and LOOP-BURN-PLACE-BY-ROUNDING.
 - After main was merged in (2026-12-26) three more failed. Two compared text dumps of an object whose fields came in the order .NET lists them, which can change while the process runs: `LoopShipsTests` and `MissionTripFixtureTests` passed alone and failed in the whole suite. Every such dump now lists its fields by name.
 - The third, `ForgedFlightSteadyTests` on `tylo-vall-laythe-landing`, is FORGED-FLIGHT-TIMES-BY-ROUNDING.
 
@@ -129,7 +122,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ## ~~LOOP-ARC-SEARCH-STOPS-EARLY~~: the search for an arc between two planets could stop before it had found it [FILED and FIXED 2026-12-26 (1.0.6), computed; loops and routes, medium; one loop and one route between planets fly again]
 
-- `UvLambert.TrySolveNewton` took its last step for the answer when it ran out of steps. The check after it allows a part in a million of the flight time, so such an arc passed: up to 4 parts in ten million off in speed (400,000 random arcs between the orbits of Kerbin and Jool), 100 km and more beside the planet on a long trip. The Minor Planets loop `archae-ground-kerbin-orbit` jumped 145 m by it.
+- `UvLambert.TrySolveNewton` took its last step for the answer when it ran out of steps. The check after it allows a part in a million of the flight time, so such an arc passed: up to 4 parts in ten million off in speed (400,000 random arcs between the orbits of Kerbin and Jool), 100 km and more beside the planet on a long trip. The Minor Planets loop `archae-ground-kerbin-orbit` jumped 145 m by it: on mono, which the game runs on; Windows .NET rounds the sine another way and its search settled.
 - **Fix:** out of steps counts as failed, and the bracketed search that is there for it takes over. 7 parts in ten thousand million at worst. The split rules' own frozen copy (`SplitRuleV4.Measured`) is left alone: what was cut stays cut.
 - Tests: `UvLambertTests.Solve_AnswersOnlyWhereItsSearchHasSettled`, `MinorPlanetsMatrixTests`.
 
