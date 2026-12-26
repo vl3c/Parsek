@@ -593,6 +593,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RSC-3-ready-spawn-room.
                                         "spawn-room",
+                                        # spawn-late-tail: THREE committed
+                                        # single-recording trees on
+                                        # eva2-lko-crewed, "Late Burn Probe",
+                                        # "Held Low Probe" (both end 120 s after
+                                        # the save's clock) and "Short Wait
+                                        # Probe" (664 s after it), each with a
+                                        # 20 m/s burn after its last stored
+                                        # orbit and ten seconds of coast frames
+                                        # behind it. `--filter
+                                        # InjectSpawnLateTail`; the injector
+                                        # refuses a target save at another UT.
+                                        # No RP. Consumer:
+                                        # SPW-12-late-spawns-on-the-flown-orbit.
+                                        "spawn-late-tail",
                                         # spawn-stack: TWO committed
                                         # single-recording trees, "Stack Probe
                                         # A" and "Stack Probe B", Landed on the

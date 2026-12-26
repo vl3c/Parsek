@@ -4556,10 +4556,9 @@ namespace Parsek
 
         /// <summary>
         /// After an epoch-shift jump, rebuild each held ghost's orbit through the spawn
-        /// resolver at the new UT. The resolver's seed depends on the UT (a trajectory-tail
-        /// seed is built with the body's live rotation and is declined once the UT drifts too
-        /// far from the tail), so the orbit built before the jump can differ from the one the
-        /// spawn will use; rebuilding keeps the ghost where the blocked vessel would appear.
+        /// resolver at the new UT. A closed orbit that meets a moon's sphere is carried to the
+        /// UT through patched conics, so the orbit built before the jump can differ from the one
+        /// the spawn will use; rebuilding keeps the ghost where the blocked vessel would appear.
         /// </summary>
         internal void RefreshBlockedChainTipGhostOrbitsAfterJump()
         {

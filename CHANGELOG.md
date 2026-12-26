@@ -36,6 +36,8 @@ Not released yet.
   then jumps after its orbit. (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
+- **A ship that appears late, after a warp or once its spot is free, is on the orbit it flew,** not
+  kilometres off it when it burned just before its end. (TAIL-SEED-ROTATION-DRIFT-AT-SPAWN)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps, or waits in space, where it leaves home:**

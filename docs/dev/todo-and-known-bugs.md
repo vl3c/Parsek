@@ -55,11 +55,29 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## TAIL-SEED-ROTATION-DRIFT-AT-SPAWN: an end orbit made from the last recorded frames is turned by the body's rotation up to the moment of the spawn [FILED 2026-12-26, found with CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION; spawn at the end of a recording, medium; read from the code and from a coast's log, no wrong spawn seen]
+## ~~TAIL-SEED-ROTATION-DRIFT-AT-SPAWN~~: a real ship that spawned some time after its recording's end was put on an orbit turned by the planet's rotation since [FILED 2026-12-26, found with CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION, FIXED 2026-12-26 (1.0.6); spawn at the end of a recording, medium; SPW-12 not yet flown]
 
-- `OrbitSeedResolver.TryDeriveTailOrbitSeed` places the last frame, kept as latitude and longitude, on the body as it stands now and dates the orbit at the frame. Any time between the frame and the call turns the orbit: about 175 m a second at Kerbin's equator, far more round the Sun far out.
-- A spawn right at the end is off by a tick or two. One that waits (warp, a blocked spawn) is off by the whole wait.
-- Fix idea: build it in the stored frame of the frame's own moment, as `UnrecordedCoastBridge.TryBuildEndConic` does. It changes where real ships appear, so it needs its own lanes.
+- What the player would see: a ship that burned after its last stored orbit, and whose spawn waited (a warp, a taken spot, an orbit under the safe height), appears kilometres from where its ghost was. Read from the code; no wrong spawn seen in a real save. It is rare: it needs an Orbiting recording whose stored orbits are all older than its last coast frames, and in the flight logs on the PC only two private Jool lanes and LT-1's own test spawn from those frames.
+- Cause: `OrbitSeedResolver.TryDeriveTailOrbitSeed` placed the last frame, kept as latitude and longitude, on the body as it stood at the spawn and dated the orbit at the frame. The orbit's node was off by the body's turn over the wait: 204 m for each second at 100 km over Kerbin, about 580 km a second round the Sun far out. Over 30 s late the spawn took the older stored orbit instead, the one from before the last burn.
+- **Fix:** the orbit is built in the stored frame of the last frame's own moment (`TryBuildSpawnTailSeed`, the lift `UnrecordedCoastBridge.TryBuildEndConic` uses), so it is the same at any wait, and the 30 s limit is gone. A stored orbit that the last frame still flies, within 50 m and 0.25 m/s (`VesselSpawner.PreferStoredOrbitOverTail`), wins over the rebuilt one: it is stock's own. The ghost that waits for the spawn, the Ready row of Real Spawn Control and the next-safe-height scan read the same seed.
+- Left: TAIL-SEED-ZUP-TURN-ON-THE-MAP, and SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS.
+- Tests: `SpawnTailSeedAnyWaitTests` (waits from 0 to 5,000,000 s, Kerbin, a body that does not turn, the Sun), `SpawnTerminalOrbitFromTailTests`, `SpawnTailPlacementTests`; in-game `SpawnTerminalOrbit` (`TerminalOrbitFromTail_LateSpawn_StaysOnTheFlownOrbit`, LT-1) and `SpawnTailPlacement` (SPW-12). Owed: the first flights of SPW-12 and of LT-1 at its new count.
+
+---
+
+## TAIL-SEED-ZUP-TURN-ON-THE-MAP: a ghost's map orbit made from its last recorded frames may be turned by the world axes' own angle [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; map and Tracking Station, low; read from the code only, not seen]
+
+- `OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocity` lifts the last frames to the frame of their own moment (longitude plus the body's rotation angle), which is already the frame stored orbits use. It hands them to stock's `Orbit.UpdateFromStateVectors`, which takes positions in the world axes of now and turns them by `Planetarium.Zup` once more. The node is then off by `Planetarium.InverseRotAngle`, which is zero only until the first flight below a body's inverse-rotation altitude in a session.
+- Readers: the map-presence tail seed (`TailSeedUse.MapPresence`) and the orbit-raise gap glide. No real ship.
+- Fix idea: `BallisticExtrapolator.CreateSegmentStoredFrame` over the same lifted pair, as the spawn seed does now. First measure it: compare the drawn orbit with the frames in a session that has flown below 100 km over Kerbin.
+
+---
+
+## SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS: an Orbiting recording with no terminal orbit spawns where its last point is, whatever the time [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; spawn, low; read from the code only]
+
+- Such a recording does not take the orbit route (`ShouldUseRecordedTerminalOrbitSpawnState` needs a terminal orbit). It spawns at its last point's latitude and longitude at the moment of the spawn, so a wait puts it off by the whole way it would have flown.
+- Three of the committed fixtures' 262 Orbiting recordings are like that, all `b9-upper-b` copies in the refly-midsession-saved family.
+- Fix idea: let the last coast frames give the orbit there too.
 
 ---
 

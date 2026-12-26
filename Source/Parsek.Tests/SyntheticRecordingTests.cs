@@ -13831,6 +13831,251 @@ namespace Parsek.Tests
                 });
         }
 
+        // ---------------------------------------------------------------------------------
+        // spawn-late-tail preset (SPW-12-late-spawns-on-the-flown-orbit): three committed
+        // single-recording trees on eva2-lko-crewed whose ships burn AFTER their last stored
+        // orbit and end ten seconds of coast later, so only their last recorded frames say which
+        // orbit they are on (todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN). Each spawns some time after
+        // its end: the Late Burn Probe because it ends inside a warp, the Held Low Probe because
+        // its 71 x 90 km orbit is under the safe altitude until about UT 1002.6 (SS-1's orbit),
+        // the Short Wait Probe a few seconds before a warp comes down. The stored orbit and the
+        // terminal orbit are both the one from before the burn, as is the snapshot's: a spawn that
+        // takes any of them is off the flown orbit.
+        // ---------------------------------------------------------------------------------
+
+        internal const string LateTailBurnId = "spw12-late-burn";
+        internal const string LateTailHeldId = "spw12-held-low";
+        internal const string LateTailShortId = "spw12-short-wait";
+        internal const string LateTailBurnName = "Late Burn Probe";
+        internal const string LateTailHeldName = "Held Low Probe";
+        internal const string LateTailShortName = "Short Wait Probe";
+        /// <summary>The last burn's change of speed, prograde before it, in m/s.</summary>
+        internal const double LateTailBurnDeltaV = 20.0;
+        internal const double LateTailBurnSeconds = 10.0;
+        internal const double LateTailCoastSeconds = 10.0;
+        /// <summary>Seconds from the save UT to each recording's end.</summary>
+        internal const double LateTailEndOffsetSeconds = 120.0;
+        internal const double LateTailShortEndOffsetSeconds = 664.0;
+        /// <summary>The two <c>WarpToUT</c> targets SPW-12 pins.</summary>
+        internal const double LateTailFirstWarpUT = 900.0;
+        internal const double LateTailSecondWarpUT = 1100.0;
+
+        internal struct LateTailSubject
+        {
+            public string Id, Name;
+            public double EndOffset;
+            /// <summary>The orbit the ship is on after its last burn.</summary>
+            public OrbitSegment Flown;
+            /// <summary>Recorded velocity is relative to the turning ground (below 100 km).</summary>
+            public bool RotatingFrame;
+            public double RecordYawDegrees;
+        }
+
+        internal static LateTailSubject[] LateTailSubjects(double baseUT)
+        {
+            Func<double, double, double, double, double, double, OrbitSegment> orbit =
+                (sma, ecc, inc, lan, argPe, mna) => new OrbitSegment
+                {
+                    bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = ecc, inclination = inc,
+                    longitudeOfAscendingNode = lan, argumentOfPeriapsis = argPe,
+                    meanAnomalyAtEpoch = mna, epoch = SinglePointHoldSaveUT,
+                };
+            return new[]
+            {
+                new LateTailSubject
+                {
+                    Id = LateTailBurnId, Name = LateTailBurnName, EndOffset = LateTailEndOffsetSeconds,
+                    Flown = orbit(850000.0, 0.01, 12.0, 80.0, 40.0, 1.1), RecordYawDegrees = 37.0,
+                },
+                new LateTailSubject
+                {
+                    Id = LateTailHeldId, Name = LateTailHeldName, EndOffset = LateTailEndOffsetSeconds,
+                    Flown = orbit(TerminalOrbitSma, TerminalOrbitEcc, TerminalOrbitInc, TerminalOrbitLan,
+                        TerminalOrbitArgPe, TerminalOrbitMnaAtSaveUT),
+                    RotatingFrame = true, RecordYawDegrees = -110.0,
+                },
+                new LateTailSubject
+                {
+                    Id = LateTailShortId, Name = LateTailShortName, EndOffset = LateTailShortEndOffsetSeconds,
+                    Flown = orbit(800000.0, 0.01, 5.0, 200.0, 10.0, 4.0), RecordYawDegrees = 64.0,
+                },
+            };
+        }
+
+        /// <summary>
+        /// The orbit from before the last burn: <paramref name="flown"/> with
+        /// <see cref="LateTailBurnDeltaV"/> more prograde speed at the middle of the burn (the
+        /// burn slowed the ship down), so its periapsis is no lower than the flown one's.
+        /// </summary>
+        internal static OrbitSegment LateTailOrbitBeforeBurn(OrbitSegment flown, double startUT, double burnUT)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                flown, KerbinGravParameter, out BallisticExtrapolator.TwoBodyOrbit after));
+            double burnMid = burnUT + LateTailBurnSeconds * 0.5;
+            after.GetStateAtUT(burnMid, out Vector3d r, out Vector3d v);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                r, v + v.normalized * LateTailBurnDeltaV, KerbinGravParameter, burnMid,
+                out BallisticExtrapolator.TwoBodyOrbit before));
+            return BallisticExtrapolator.CreateSegmentStoredFrame(before, flown.bodyName, startUT, burnUT);
+        }
+
+        /// <summary>A coast frame on <paramref name="flown"/> as the recorder writes it: body-fixed
+        /// place, velocity in the world axes of a session at the subject's yaw.</summary>
+        private static TrajectoryPoint LateTailFrame(LateTailSubject subject, double ut)
+        {
+            TrajectoryPoint point = ProfileSectionsMapConicPoint(subject.Flown, ut);
+            TrajectoryMath.BoundaryFrame.BodyRotation body = ProfileSectionsMapKerbin;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                subject.Flown, KerbinGravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(ut, out Vector3d pos, out Vector3d vel);
+            double yaw = subject.RecordYawDegrees * Math.PI / 180.0;
+            if (subject.RotatingFrame)
+            {
+                double omega = 2.0 * Math.PI / body.RotationPeriod;
+                vel = new Vector3d(vel.x + omega * pos.y, vel.y - omega * pos.x, vel.z);
+                yaw -= TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut) * Math.PI / 180.0;
+            }
+            point.velocity = ProfileSectionsMapRecordedVelocity(new Vector3d(
+                Math.Cos(yaw) * vel.x - Math.Sin(yaw) * vel.y,
+                Math.Sin(yaw) * vel.x + Math.Cos(yaw) * vel.y,
+                vel.z));
+            return point;
+        }
+
+        internal static RecordingBuilder LateTailRecording(LateTailSubject subject, double baseUT)
+        {
+            double endUT = baseUT + subject.EndOffset;
+            double coastUT = endUT - LateTailCoastSeconds;
+            double burnUT = coastUT - LateTailBurnSeconds;
+            OrbitSegment before = LateTailOrbitBeforeBurn(subject.Flown, baseUT, burnUT);
+
+            var b = new RecordingBuilder(subject.Name)
+                .WithRecordingId(subject.Id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(subject.Id));
+            var sections = new List<TrackSection> { ProfileSectionsMapOnRails(before) };
+            AddProfileSectionsMapBurn(b, sections, before, subject.Flown, burnUT, coastUT);
+            var coast = new List<TrajectoryPoint>();
+            for (int i = 0; i <= (int)LateTailCoastSeconds; i++)
+                coast.Add(LateTailFrame(subject, coastUT + i));
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, coast));
+            AddProfileSectionsMapSorted(b, sections);
+
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", before.semiMajorAxis, before.eccentricity, before.inclination,
+                before.longitudeOfAscendingNode, before.argumentOfPeriapsis, before.meanAnomalyAtEpoch,
+                before.epoch);
+            VesselSnapshotBuilder snapshot = VesselSnapshotBuilder.FlatProbeLander(
+                    subject.Name, ScenarioWriter.DeriveVesselPersistentId(subject.Id))
+                .WithType("Probe")
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(subject.Id))
+                .AsOrbiting(before.semiMajorAxis, before.eccentricity, before.inclination,
+                    lan: before.longitudeOfAscendingNode, argPe: before.argumentOfPeriapsis,
+                    mna: before.meanAnomalyAtEpoch, epoch: before.epoch);
+            b.WithGhostVisualSnapshot(snapshot);
+            b.WithVesselSnapshot(snapshot);
+            return b;
+        }
+
+        /// <summary>One subject's recording as a load gives it.</summary>
+        private static Recording LoadedLateTail(LateTailSubject subject)
+        {
+            Recording rec = MaterializeSpawnSafetyRecording(
+                LateTailRecording(subject, SinglePointHoldSaveUT), subject.Id);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            return rec;
+        }
+
+        // catches: a subject the load would trim, cut or give a newer stored orbit, one whose
+        // stored orbit is the flown one (the lane would prove nothing), or one the spawn would not
+        // take the recorded frames for.
+        [Theory]
+        [InlineData(0, 460.0)]
+        [InlineData(1, 460.0)]
+        [InlineData(2, 12.0)]
+        public void LateTail_OnlyTheLastFramesKnowTheFlownOrbit(int index, double wait)
+        {
+            LateTailSubject subject = LateTailSubjects(SinglePointHoldSaveUT)[index];
+            Recording rec = LoadedLateTail(subject);
+            double endUT = SinglePointHoldSaveUT + subject.EndOffset;
+            Assert.Equal(endUT, rec.EndUT, 6);
+            Assert.Equal(SinglePointHoldSaveUT, rec.StartUT, 6);
+            Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+            Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
+            Assert.Equal(TerminalState.Orbiting, rec.TerminalStateValue);
+            Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
+            Assert.Equal(11, Parsek.InGameTests.SpawnTailPlacement.TailFrames(rec, "Kerbin").Count);
+
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, KerbinGravParameter);
+            kerbin.rotates = true;
+            kerbin.rotationPeriod = KerbinRotationPeriodSeconds;
+            kerbin.initialRotation = 90.0;
+            kerbin.inverseRotThresholdAltitude = 100000f;
+            Assert.True(VesselSpawner.TryResolveTerminalOrbitSeed(
+                rec, kerbin, endUT + wait, out OrbitSegment seed, out string source, out string decline), decline);
+            Assert.Equal(VesselSpawner.TerminalOrbitSeedTrajectoryTail, source);
+
+            // The spawned orbit passes the lane's own check; the stored one is far outside it.
+            double seedMiss = LateTailMissMeters(seed, subject.Flown, endUT + wait);
+            Assert.True(seedMiss < Parsek.InGameTests.SpawnTailPlacement.MaxMissMeters / 5.0, "miss " + seedMiss);
+            double staleMiss = LateTailMissMeters(rec.TerminalOrbitAsSegment(), subject.Flown, endUT + wait);
+            Assert.True(wait < 60.0 || staleMiss > 2000.0, "stale miss " + staleMiss);
+            // The orbit turned by the planet over the wait (the spawn before the fix).
+            OrbitSegment turned = seed;
+            turned.longitudeOfAscendingNode += 360.0 * wait / KerbinRotationPeriodSeconds;
+            Assert.True(LateTailMissMeters(turned, subject.Flown, endUT + wait)
+                > 3.0 * Parsek.InGameTests.SpawnTailPlacement.MaxMissMeters);
+        }
+
+        private static double LateTailMissMeters(OrbitSegment a, OrbitSegment b, double ut)
+        {
+            TrajectoryPoint pa = ProfileSectionsMapConicPoint(a, ut), pb = ProfileSectionsMapConicPoint(b, ut);
+            return Parsek.InGameTests.SpawnTailPlacement.MissMeters(
+                pa.latitude, pa.longitude, pa.altitude, pb.latitude, pb.longitude, pb.altitude, 600000.0);
+        }
+
+        // catches: a warp target that leaves a subject without the wait it is there for.
+        [Fact]
+        public void LateTail_TheWarpsCrossTheEndsAndTheHold()
+        {
+            Assert.InRange(SinglePointHoldSaveUT + LateTailEndOffsetSeconds, 500.0, LateTailFirstWarpUT - 300.0);
+            // Held through the whole first warp and its dwell, safe before the second one ends.
+            for (double ut = SinglePointHoldSaveUT + LateTailEndOffsetSeconds; ut <= LateTailFirstWarpUT + 20.0; ut += 5.0)
+                Assert.True(TerminalOrbitAltitudeAt(ut) < 75000.0, "safe already at " + ut);
+            Assert.True(TerminalOrbitAltitudeAt(1010.0) > 75000.0);
+            // The short one ends after the hold is over and before the ramp-down is done.
+            double shortEnd = SinglePointHoldSaveUT + LateTailShortEndOffsetSeconds;
+            Assert.InRange(LateTailSecondWarpUT - shortEnd, 10.0, 25.0);
+        }
+
+        /// <summary>
+        /// Injects ONLY the three <see cref="LateTailSubjects"/> (the <c>spawn-late-tail</c>
+        /// preset behind <c>SPW-12-late-spawns-on-the-flown-orbit</c>), no RewindPoint sidecar.
+        /// Authored against <c>eva2-lko-crewed</c>'s clock, so a target save at any other UT is
+        /// refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-late-tail-fixture")]
+        public void InjectSpawnLateTail()
+        {
+            InjectSingleSubjectPreset("spawn-late-tail-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        "spawn-late-tail is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    foreach (LateTailSubject subject in LateTailSubjects(baseUT))
+                        writer.AddRecordingAsTree(LateTailRecording(subject, baseUT));
+                },
+                content =>
+                {
+                    Assert.Contains(LateTailBurnId, content);
+                    Assert.Contains(LateTailHeldId, content);
+                    Assert.Contains(LateTailShortId, content);
+                });
+        }
+
         [Trait("Category", "Manual")]
         [InjectTargetFact("test career")]
         public void InjectAllRecordings()

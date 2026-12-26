@@ -52,6 +52,10 @@ tier = "nightly"
 # restore while watching, todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs; here it could only
 # skip. The aggregate is 57/50/0/7 minus that line: 55/48/0/7, multi:30 -> multi:29,
 # and the runtests start line's multi=29. Not re-flown for the move alone.
+# 2026-12-26: SpawnTerminalOrbit gained a fifth cell (a spawn held 10 s, 10 min and 50 min
+# after the last recorded frame, todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN), and its
+# surface-relative cell's expected yaw changed with the fix: 4/4/0/0 -> 5/5/0/0, the
+# aggregate 55/48/0/7 -> 56/49/0/7. Not yet flown at this pin.
 description = "Run the 29 long-tail in-game categories as one multi-category batch at FLIGHT over the injected synthetic corpus, every constituent pinned whole."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "multi-category", "long-tail", "LT-1"]
@@ -125,7 +129,7 @@ required  = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RevertVesselStrip scene=FLIGHT",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RewindSaves scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpawnCollision scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=SpawnTerminalOrbit scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=SpawnTerminalOrbit scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=Spawner scene=FLIGHT",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=StockWarpLimits scene=FLIGHT",
   "BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=SwitchIntentPatch scene=FLIGHT",
@@ -133,7 +137,7 @@ required  = [
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=TestRunner scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=TestRunnerIsolation scene=FLIGHT",
   "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=Unity scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=55 passed=48 failed=0 skipped=7 category=multi:29 scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=56 passed=49 failed=0 skipped=7 category=multi:29 scene=FLIGHT",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
