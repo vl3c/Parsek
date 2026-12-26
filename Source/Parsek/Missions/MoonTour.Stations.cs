@@ -242,6 +242,35 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Whether the stations of both turn the parts of a flight alike so long after the recorded one. Pure.</summary>
+        internal static bool TurnAlike(MoonTour a, MoonTour b, double offsetSeconds, double radians)
+        {
+            if (a.Moons.Count != b.Moons.Count)
+                return false;
+            for (int i = 0; i < a.Moons.Count; i++)
+            {
+                StationClock one = a.Moons[i].Clock, other = b.Moons[i].Clock;
+                if ((one == null) != (other == null))
+                    return false;
+                if (one == null)
+                    continue;
+                double turn = one.TurnAt(offsetSeconds), otherTurn = other.TurnAt(offsetSeconds);
+                if (Math.Abs(Near(turn - otherTurn)) > radians || !TiltedAlike(
+                        a.Moons[i].TiltAt(offsetSeconds, turn % TwoPi), b.Moons[i].TiltAt(offsetSeconds, otherTurn % TwoPi), radians))
+                    return false;
+            }
+            return true;
+        }
+
+        // A station pushed out of its plane alone leaves the turn about the pole as it was.
+        private static bool TiltedAlike(TrajectoryMath.AxisTurn? a, TrajectoryMath.AxisTurn? b, double radians)
+        {
+            foreach (Vector3d axis in new[] { new Vector3d(1.0, 0.0, 0.0), new Vector3d(0.0, 1.0, 0.0) })
+                if (((a?.Rotate(axis) ?? axis) - (b?.Rotate(axis) ?? axis)).magnitude > radians)
+                    return false;
+            return true;
+        }
+
         /// <summary>Lets the part of the flight at a moon be turned into the orbit of its station, which does not turn with
         /// the path when it is tilted. Only for a launch drawn that way (<c>MoonTurn.TiltsOf</c>).</summary>
         internal void TurnIntoStationOrbits()
@@ -257,7 +286,7 @@ namespace Parsek
         internal bool StationsAreInPlace(double offsetSeconds)
         {
             for (int i = 0; i < Moons.Count; i++)
-                if (Moons[i].Clock != null && !Moons[i].Clock.IsMet(offsetSeconds))
+                if (Moons[i].Clock != null && !IsLast(Moons[i].Name) && !Moons[i].Clock.IsMet(offsetSeconds))
                     return false;
             return true;
         }
@@ -274,7 +303,7 @@ namespace Parsek
         {
             double widest = EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
             for (int i = 0; i < Moons.Count; i++)
-                if (Moons[i].Clock != null
+                if (Moons[i].Clock != null && !IsLast(Moons[i].Name)
                     && 2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest)
                     return false;
             return true;
