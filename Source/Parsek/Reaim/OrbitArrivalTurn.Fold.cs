@@ -238,8 +238,8 @@ namespace Parsek.Reaim
             double foldUT = i.DepartureUT + legs.HingeSeconds;
             if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, legs.V1.xzy, i.Mu, i.DepartureUT, out var first)
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreate(legs.HingePos.xzy, legs.HingeVelOut.xzy, i.Mu, foldUT, out var second)
-                || ReaimTransferSynthesizer.IsRetrogradeTransfer(first.Inclination * 180.0 / Math.PI) != !i.Prograde
-                || ReaimTransferSynthesizer.IsRetrogradeTransfer(second.Inclination * 180.0 / Math.PI) != !i.Prograde)
+                || ReaimTransferSynthesizer.GoesAgainst(sweepNormal, r1, legs.V1)
+                || ReaimTransferSynthesizer.GoesAgainst(sweepNormal, legs.HingePos, legs.HingeVelOut))
             {
                 refusal = FoldGateReason(ReasonSolver);
                 return false;

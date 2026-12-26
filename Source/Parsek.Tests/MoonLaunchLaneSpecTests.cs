@@ -193,12 +193,12 @@ namespace Parsek.Tests
         public void TheGroundLaneStopsWhereTheUnitSays_AndItsPatternsReadTheCodesOwnLines()
         {
             const string id = "V49G-minmus-ground-duna-player-loop", fixture = MoonGroundLoopFixtureTests.Fixture;
-            using (new StockReaimBodies())
+            using (var stock = new StockReaimBodies())
             {
                 ParsekLog.VerboseOverrideForTesting = true;
                 ReaimPlaybackResolver.Shared.ResetForTesting();
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                    bodies: new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), optimized: true);
+                    bodies: stock.AsInTheGame(), optimized: true);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 MoonPadWait pad = unit.MoonLaunch.Pad;
                 Assert.NotNull(pad);
