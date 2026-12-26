@@ -18,6 +18,13 @@ let ways = 0,
 const err = (...a) => (bad++, console.log("BAD", ...a));
 let n = 0;
 const say = ({ game: z }) => `${z.kind} ${z.b}`;
+// Does Play get over a part on which the ship is out of sight for a while, sixty pictures a second and a minute at most?
+function plays(p) {
+  const at = (u) => onGame(p, u);
+  let u = p.a + 1e-3 * (p.b - p.a);
+  for (let i = 0; i < 3600 && u < p.b; i++) u = pace({ a: p.a, b: p.b, at, m: farOut(p), lap: 0, keep: 0.25, least: 0, z: at(u) ? 0 : 2.2 }, u, 1 / 60);
+  return u >= p.b;
+}
 // The launches and the ways of one setup, as a route and as a loop
 function all(n, P, played) {
   for (const replay of ["route", "loop"]) {
@@ -35,6 +42,7 @@ function all(n, P, played) {
           a = onGame(p, p.a),
           b = onGame(p, p.b);
         gone = gone || !!z.hidden;
+        if (z.hidden && !plays(p)) err(n, replay, "launch", i + 1, "Play does not come to the end of:", say(p));
         if (!a && gone) before = null; // the page tells that the game shows no ship from here on
         else if (!a) err(n, replay, "launch", i + 1, "no way for a part:", say(p));
         else {

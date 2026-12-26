@@ -80,6 +80,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
+| `src/pace.js` | How fast Play goes on, so that the ship moves over the picture at one speed |
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route. `whyBetween` writes why the time between deliveries is what it is |
 | `src/numbers.js` | How distances, times and lists are written, on every part of the page |
 | `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies. A trip between two bodies is worked out by the rules for whole routes (`whole`, set by `routes-view.js`) |

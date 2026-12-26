@@ -12,7 +12,7 @@ module.exports = (...files) =>
   vm.runInThisContext(
     [
       data("BODIES", "bodies.json"),
-      ...["bodies.js", ...(files.length ? files : ["model.js", "route.js", "today.js", "methods.js", "examples.js", "game.js"])].map((f) =>
+      ...["bodies.js", ...(files.length ? files : ["model.js", "route.js", "today.js", "methods.js", "examples.js", "game.js", "pace.js"])].map((f) =>
         f == "route.js" ? data("TOURS", "tours.json") + read(f) : f == "game.js" ? data("PLAYED", "game.json") + words + read(f) : read(f),
       ),
     ].join(""),

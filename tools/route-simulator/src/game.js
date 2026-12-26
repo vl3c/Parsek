@@ -12,12 +12,13 @@ const FAULTS = [
   ],
   [["KSC, Minmus station, Minmus base"], "", "The station lies level here. In the game a tilted one gets fewer launches: tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days."],
 ];
-// What is wrong with the ways of a trip in the game, worked out from the launches: [[what, how much, the launches that have it], ...], what
+// What is wrong with the ways of a trip in the game, worked out from the launches: [[what, how much, the launches that have it, the least corner], ...], what
 // as in the test that has a list of all of them (SimulatorTripFaultsTests, Faults), how much the worst of all launches.
 function wrongs(g) {
   const all = {},
-    add = (k, v, i) => {
-      const w = (all[k] = all[k] || [k, 0, []]);
+    add = (k, v, i, corner = 0) => {
+      const w = (all[k] = all[k] || [k, 0, [], corner]);
+      w[3] = Math.min(w[3], corner);
       w[1] = Math.max(w[1], v);
       if (!w[2].includes(i)) w[2].push(i);
     };
@@ -25,7 +26,7 @@ function wrongs(g) {
     const gone = {}; // out of sight in two parts of the flight, one after the other
     for (const [kind, b, , size, jump] of miss)
       if (kind == "into" || kind == "out") {
-        if (jump > 0.05) add(`${kind} ${b}`, jump, i + 1);
+        if (jump > 0.05) add(`${kind} ${b}`, jump, i + 1, size);
         if (kind == "out" && size > 90) add(`turns ${b}`, size, i + 1);
       } else if (kind == "hidden") gone[b] = (gone[b] || 0) + size;
       else if (kind != "flash" && size > 2500) add(`${kind} ${b}`, size, i + 1);
@@ -33,15 +34,20 @@ function wrongs(g) {
   });
   return Object.values(all);
 }
-// The same in words, with the cause where it is known. from: the place it starts at, n: how many launches there are
-function wrongSay(list, from, n) {
-  const got = (k) => list.filter(([w]) => w.startsWith(k + " ")).map(([w, v, on]) => ({ b: w.slice(k.length + 1), v, on })),
+// The same in words, with the cause where it is known. n: how many launches there are
+function wrongSay(list, n) {
+  const got = (k) => list.filter(([w]) => w.startsWith(k + " ")).map(([w, v, on, corner]) => ({ b: w.slice(k.length + 1), v, on, corner })),
     space = (b) => the(b) + "'s space",
     on = (L) => (L.length == n ? "On every launch shown" : `On launch${L.length > 1 ? "es" : ""} ${list2(L.map(String))} of the first ${n}`),
     far = (x) => km(Number((x.v * O[x.b].soi / 1e3).toPrecision(2))),
     say = [
-      ...got("into").map((x) => `${on(x.on)} the ship jumps when it comes into ${space(x.b)}, by up to ${far(x)}${got("hidden").some((y) => y.b == x.b) ? "." : ": the way in that fits would turn too sharply there."}`),
-      ...got("out").map((x) => `Known fault of the game: ${lower(on(x.on))} the ship jumps when it leaves ${space(x.b)}.${from && from.g && from.b == x.b ? " A start from this ground is not turned the right way." : ""}`),
+      // Only a way in that would turn sharply is stepped over on purpose: about 90 degrees, less where it leaves the planets' plane.
+      ...got("into").map((x) => {
+        const meant = x.corner > 60 && !got("hidden").some((y) => y.b == x.b),
+          what = `the ship jumps when it comes into ${space(x.b)}, by up to ${far(x)}`;
+        return meant ? `${on(x.on)} ${what}: the way in that fits would turn too sharply there.` : `Known fault of the game: ${lower(on(x.on))} ${what}.`;
+      }),
+      ...got("out").map((x) => `Known fault of the game: ${lower(on(x.on))} the ship jumps when it leaves ${space(x.b)}.`),
       ...got("turns").map((x) => `Known fault of the game: ${lower(on(x.on))} it leaves ${space(x.b)} with a corner of up to ${nf(x.v, 0)} degrees.`),
       ...[...got("dock"), ...got("undock")].map((x) => `Known fault of the game: ${lower(on(x.on))} it stops up to ${km(Math.round(x.v / 1e3))} from the station.`),
       ...got("hidden").map((x) => `Known fault of the game: ${lower(on(x.on))} the ship is not drawn for ${dur(x.v)} at ${the(x.b)}.`),
@@ -93,7 +99,7 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     flown: g.flown[g.flown.length - 1],
     home: replay == "route" && fliesHome(g),
     note: [
-      wrongSay(wrongs(g), stops[0], g.launches.length),
+      wrongSay(wrongs(g), g.launches.length),
       (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2],
       away && "The way home of this test flight does not come down at the Space Center, so its depot stands elsewhere on Kerbin.",
     ]
