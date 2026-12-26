@@ -236,8 +236,7 @@ namespace Parsek
                 {
                     var ps = kv.Value.particleSystems[i];
                     if (ps == null) continue;
-                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    ps.Clear(true);
+                    StopAndClear(ps);
                     SetParticleRenderersEnabled(ps, false);
                 }
             }
@@ -985,13 +984,18 @@ namespace Parsek
                 {
                     var ps = info.particleSystems[j];
                     if (ps != null)
-                    {
-                        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                        ps.Clear(true);
-                    }
+                        StopAndClear(ps);
                 }
                 suppressedCount++;
             }
+        }
+
+        // Apart, so that a headless caller whose ghost has no particle system never compiles the Unity calls.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void StopAndClear(ParticleSystem ps)
+        {
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ps.Clear(true);
         }
 
         /// <summary>

@@ -22,6 +22,11 @@ namespace Parsek.Tests.LoopRules
             internal int LanderStop;
             /// <summary>How far through that orbit the lander is let go.</summary>
             internal double ReleaseShare;
+            /// <summary>A burn wanted a little earlier or later is often the same burn: the orbit points the right way once a lap.
+            /// The two cost the same but for the last digits, and which is taken decides where the search goes on, 151 s apart at
+            /// the end of the flight of FFL-26. Set, such a step is always taken. Not for all: it gives another flight than
+            /// the lanes and tables have where the digits said no (FFL-25, FFL-57; todo FORGED-FLIGHT-TIMES-BY-ROUNDING).</summary>
+            internal bool TakesLevel;
         }
 
         private static readonly List<Entry> entries = new List<Entry>();
@@ -65,7 +70,7 @@ namespace Parsek.Tests.LoopRules
         internal static ForgedFlight Make(LoopWorld world, string name)
         {
             Entry entry = Get(name);
-            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.Stops());
+            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.TakesLevel, entry.Stops());
             f.Name = name;
             if (entry.LanderStop > 0) MotherShip.Part(f, entry.Stops(), entry.LanderStop, entry.ReleaseShare);
             return f;
@@ -142,6 +147,9 @@ namespace Parsek.Tests.LoopRules
 
             // 8 to 11: from one planet's space to another's.
             Add("kerbin-duna-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3)));
+            // A probe of the ship's own stays behind in the orbit they leave from (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS).
+            Add("kerbin-probe-duna-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Low("Duna", 80e3, 3)));
+            Add("kerbin-probe-duna-station", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-duna-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3), Down("Duna")));
             Add("kerbin-duna-tilted-orbit-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Stop.Orbit("Duna", 80e3, 3, 40), Down("Duna")));
             Add("kerbin-duna-direct-landing", "planet-to-planet", () => S(Pad(), Stop.Ground("Duna", 0.0, 30.0)));

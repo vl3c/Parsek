@@ -146,7 +146,7 @@ namespace Parsek.Tests.LoopRules
                 FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", "LSD-24-looped-ship-docked-and-leaving.toml")));
             double[] stops = Regex.Matches(spec, @"\$\{slp\.relaunchUt\+([0-9.]+)\}").Cast<Match>()
                 .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
-            string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*)\",$").Cast<Match>()
+            string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*)\",\r?$").Cast<Match>()
                 .Select(m => m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\")).ToArray();
 
             LoopFlight f = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();

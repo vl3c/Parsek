@@ -174,13 +174,16 @@ namespace Parsek.Tests
             Assert.True(r.terminalUT < p[0].EndUT, got);
         }
 
-        // Mirror: while stock still predicts the escape, the Kerbin patch is real and is kept.
+        // Mirror: while stock still predicts the escape, the Kerbin patch is real and is kept. A slow escape, whose
+        // Kerbin orbit is closed: one that leaves Kerbin too has stock ask for the place of Kerbin's own parent, which
+        // this world lacks and which reads a Unity transform.
         [Fact]
         public void LeavingTheMun_KeepsTheKerbinPatch()
         {
             var patches = new List<Orbit> { new Orbit(), new Orbit(), new Orbit() };
-            patches[0].SetOrbit(0.0, 1.1, -2200000.0, 0.0, 0.0, -0.4, EscapeUT, mun);
+            patches[0].SetOrbit(0.0, (2600.0 - 220.0) / (2600.0 + 220.0), 1410000.0, 0.0, 0.0, 0.0, EscapeUT, mun);
             SolverPass(patches, EscapeUT);
+            Assert.Equal(Orbit.PatchTransitionType.ESCAPE, patches[0].patchEndTransition);
 
             PatchedConicSnapshotResult snap = PatchedConicSnapshot.SnapshotPatchedConicChain(
                 new Source { RootPatch = Wrap(patches[0]) }, EscapeUT, 8);

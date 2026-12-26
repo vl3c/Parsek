@@ -107,7 +107,7 @@ namespace Parsek
                         && ParsekSettings.Current.ghostRenderTracing;
                     if (isReaim || seamTracing)
                     {
-                        Vector3 ghostWorldPos = state.ghost.transform.position;
+                        Vector3 ghostWorldPos = ReadGhostPosition(state.ghost);
                         if (isReaim)
                             LogReaimGhostTrace(index, seg, segmentIndex, ut, ghostWorldPos);
                         // Mode-AGNOSTIC Tier-C seam-teleport instrument: unlike the
@@ -807,6 +807,32 @@ namespace Parsek
                 ? ResolveBodyFixedShiftSeconds(body).TurnAttitude(srfRel, body)
                 : srfRel;
         }
+
+        // The Unity reads and writes of a ghost, apart from the placement methods that headless tests run or patch.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Vector3 ReadGhostPosition(GameObject ghost) => ghost.transform.position;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Quaternion ReadGhostRotation(GameObject ghost) => ghost.transform.rotation;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void PlaceGhost(GameObject ghost, Vector3 position)
+        {
+            ghost.transform.position = position;
+            NoteGhostPositioned(ghost);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteGhostRotation(GameObject ghost, Quaternion rotation) => ghost.transform.rotation = rotation;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowGhost(GameObject ghost)
+        {
+            if (!ghost.activeSelf) ghost.SetActive(true);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void HideGhost(GameObject ghost) => ghost.SetActive(false);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double ResolveBodyRadius(string bodyName)

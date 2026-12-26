@@ -50,10 +50,10 @@ namespace Parsek.Tests.LoopRules
         }
 
         internal static ForgedFlight Write(LoopWorld world, ForgeSky sky, List<Piece> pieces, List<ForgedEvent> events,
-            List<ForgedStation> stations, string key, bool fromBase = false)
+            List<ForgedStation> stations, string key, bool fromBase = false, List<double> probesAt = null)
         {
             var w = new ForgeWriter(world, sky, Id(key, 0));
-            w.Rows(pieces, stations);
+            w.Rows(CutAt(pieces, probesAt), stations, probesAt);
             if (fromBase)
                 w.rows[0].RouteOriginProof = LoadedAt(BasePid, Id(key, 2000), "Base", pieces[0].Body, pieces[0].Lat, pieces[0].Lon, true);
             foreach (ForgedStation s in stations)
@@ -67,7 +67,7 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ rows and branch points
 
-        private void Rows(List<Piece> pieces, List<ForgedStation> stations)
+        private void Rows(List<Piece> pieces, List<ForgedStation> stations, List<double> probesAt)
         {
             Recording ship = Row(tree.TreeName, ShipPid, Id(id, 1000), pieces[0]);
             tree.RootRecordingId = ship.RecordingId;
@@ -82,6 +82,8 @@ namespace Parsek.Tests.LoopRules
             for (int i = 0; i < pieces.Count; i++)
             {
                 Piece p = pieces[i];
+                if (probesAt != null && probesAt.Contains(p.StartUT))
+                    ship = LeaveAProbe(ship, p, pieces[pieces.Count - 1].EndUT);
                 if (p.Kind == PieceKind.Docked)
                 {
                     ForgedStation st = p.Station;

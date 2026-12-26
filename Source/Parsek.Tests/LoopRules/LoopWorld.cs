@@ -24,7 +24,7 @@ namespace Parsek.Tests.LoopRules
         internal LoopWorldBody Copy() => (LoopWorldBody)MemberwiseClone();
 
         public override string ToString() => string.Join(" ", typeof(LoopWorldBody)
-            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Select(f =>
+            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic).OrderBy(f => f.Name, StringComparer.Ordinal).Select(f =>
                 f.GetValue(this) is double d ? d.ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(f.GetValue(this), CultureInfo.InvariantCulture)));
     }
 

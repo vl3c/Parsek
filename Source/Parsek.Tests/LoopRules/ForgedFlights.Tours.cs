@@ -17,6 +17,7 @@ namespace Parsek.Tests.LoopRules
             Add("bop-pol-orbits", Tour, () => S(Low("Bop", 30e3), Low("Pol", 20e3)));
             Add("pol-ground-tylo-orbit", Tour, () => S(Down("Pol"), Low("Tylo", 50e3)));
             Add("tylo-vall-laythe-landing", Tour, () => S(Low("Tylo", 50e3), Low("Vall", 50e3), Low("Laythe", 80e3), Down("Laythe")));
+            Get("tylo-vall-laythe-landing").TakesLevel = true;
             const string FarTour = "planet-to-far-moon moon-to-moon";
             Add("kerbin-tylo-laythe-landing", FarTour, () => S(Pad(), Low("Tylo", 50e3, 2), Low("Laythe", 80e3, 2), Down("Laythe")));
             Add("kerbin-jool-laythe-vall-orbits", FarTour, () => S(Pad(), Low("Jool", 200000e3), Low("Laythe", 80e3, 2), Low("Vall", 50e3, 2)));
