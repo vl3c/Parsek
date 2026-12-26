@@ -132,7 +132,7 @@ namespace Parsek.Tests
                 if (FieldsByType.TryGetValue(type, out KeyValuePair<string, FieldInfo>[] known)) return known;
                 var found = new List<KeyValuePair<string, FieldInfo>>();
                 for (Type t = type; t != null && t != typeof(object) && t != typeof(ValueType); t = t.BaseType)
-                    foreach (FieldInfo field in t.GetFields(Fields))
+                    foreach (FieldInfo field in t.GetFields(Fields).OrderBy(f => f.Name, StringComparer.Ordinal))
                         if (!field.IsStatic)
                             found.Add(new KeyValuePair<string, FieldInfo>("." + field.Name, field));
                 return FieldsByType[type] = found.ToArray();

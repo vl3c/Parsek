@@ -598,8 +598,9 @@ namespace Parsek.Tests
                     return;
                 }
                 for (Type t = type; t != null && t != typeof(object); t = t.BaseType)
+                    // By name: .NET may list the same type's fields in another order the next time it is asked.
                     foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public
-                        | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                        | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(f => f.Name, StringComparer.Ordinal))
                     {
                         // When the loop was switched on, which is not the same day for the two.
                         if (value is Parsek.Reaim.MoonLaunchTiming && field.Name.Contains("NotBeforeUT"))

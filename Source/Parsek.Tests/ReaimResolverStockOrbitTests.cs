@@ -354,7 +354,7 @@ namespace Parsek.Tests
 
         // The uncommented one-line regexes of a lane that name one of the marks, unescaped from TOML.
         private static List<string> LanePins(string spec, params string[] marks)
-            => Regex.Matches(spec, "(?m)^  \"(.*)\",$").Cast<Match>().Select(m => m.Groups[1].Value)
+            => Regex.Matches(spec, "(?m)^  \"(.*)\",\r?$").Cast<Match>().Select(m => m.Groups[1].Value)
                 .Where(v => marks.Any(v.Contains)).Select(v => v.Replace("\\\\", "\\")).ToList();
 
         // The map's stored arc window, widened over the recorded coast's equal fragments, stops at the

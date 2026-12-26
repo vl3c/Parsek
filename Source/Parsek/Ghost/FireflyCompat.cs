@@ -101,6 +101,13 @@ namespace Parsek
             if (tryGetBodyConfig == null || tryGetBodyConfig.GetParameters().Length != 3)
                 return "ConfigManager.TryGetBodyConfig";
 
+            return ResolveMaterialAndLooks();
+        }
+
+        // Apart, so that a headless caller stopped by a missing Firefly member never compiles the Unity calls.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private string ResolveMaterialAndLooks()
+        {
             Material material = Read(assetLoader, "globalMaterial") as Material;
             if (material == null) return "flame material";
             if (material.shader == null || material.shader.name != FlameShaderName) return "flame shader";
