@@ -757,12 +757,14 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT: a looped flight from Moho's ground to a station or base round a moon needs seconds of computing for each launch [FILED 2026-12-26 from the time the simulator's trips took; mission loops and supply routes, medium; not looked at in the game]
+## ~~LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT~~: a looped flight from Moho's ground to a station or base round a moon needs seconds of computing for each launch [FILED 2026-12-26 from the time the simulator's trips took; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium; not looked at in the game]
 
 - Measured in the test run on a cloud machine, first six launches of the first ship: `Moho base > Minmus station` 73 s, about 11 s a launch; its whole row in the simulator (12 launches) 138 s, `Moho base > Gilly station` 68 s, `Moho base > Mun station` 27 s, `Moho base > Duna station` 2 s for six launches, `Moho station > Minmus station` 2.6 s. The same before the fixes of 2026-12-26 (`LOOP-STEP-AT-THE-EDGE-OF-MINMUS` and the two with it).
 - What the player may see: the game standing still for some seconds when such a loop is built and before each new launch. Not measured in the game.
 - Cause: Moho's day is 56 Kerbin days, so `GroundLaunch.Settle` tries 31 hours for each launch, and at each hour `ReaimPlaybackResolver.MeetTheMoon` flies the path again for one turn of the way in after another until one meets the moon.
-- Next: choose the hour first by the bend at Moho alone and look for the way to the moon only from the best few hours, then compare the launches with today's; or work the hours out over several frames, as `MissionRelaunchSchedule.Searched` does.
+- **Fix:** each of the 31 hours is first asked without the way in to the moon (`SolveMoonTurnAt` with `quickly`), and the whole path is worked out from the best of them on until none that is left looks better (`GroundLaunch.Settle`): a few of the 31.
+- Measured, the whole row of 12 launches on the same machine, four at once: `Moho base > Minmus station` 8 s (was 138 s), `> Gilly station` 9 s (was 68 s for six), `> Mun station` 5 s (was 27 s for six). Of 16 trips from there to Duna and to moons 13 keep every launch to the second; on the other three (to Gilly's ground, Minmus' ground and Minmus' station) 2 or 3 of 12 launches move by 1.1 to 4.5 Kerbin days, with the same edges and docks and a corner at Moho between 8 degrees blunter and 15 sharper.
+- Tests: `GroundLaunchTests.TheSlowAnswer_IsAskedOnlyOfTheBestHours`, `ALaunchFromMohoToAMoon_SearchesItsWayInFromAFewHoursOnly`.
 
 ---
 

@@ -98,6 +98,8 @@ Not released yet.
   meets its station. (LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS)
 - **A flight from Minmus to a Jool station no longer misses it on one launch in twelve.**
   (LOOP-MINMUS-TO-JOOL-STATION-MISSES-ONE-DOCK)
+- **Loops and routes from Moho's ground to a moon are worked out about ten times faster.**
+  (LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT)
 - **A flight from a moon to another planet no longer jumps on a rare launch** as it leaves
   Jool's or Kerbin's space. (LOOP-ONE-LAUNCH-LEAVES-UNTURNED)
 - **A flight from Minmus to another planet no longer steps aside** as it leaves Minmus' space.

@@ -52,27 +52,44 @@ namespace Parsek.Reaim
         /// hour near that one from which the ship changes course least, with the ground where it stands then. (A window
         /// close to half a round of the Sun has hours whose path is tilted far out of the planets' plane; the first
         /// that solves may be one.) A window that solves from none leaves at its best hour, with its reason.
-        /// <paramref name="solveFromTheGroundAt"/> answers for a departure at a live UT. Pure.
+        /// <paramref name="solveFromTheGroundAt"/> answers for a departure at a live UT. Where
+        /// <paramref name="solveQuicklyAt"/> is given every hour is asked that way first, and the way in to the target's
+        /// moon, which takes ten times as long, is looked for from the best of them on until none that is left looks
+        /// better. Pure.
         /// </summary>
         internal MoonWindowTurn Settle(
-            double wholeDepartureUT, double offBestSeconds, Func<double, MoonTurnAnswer> solveFromTheGroundAt)
+            double wholeDepartureUT, double offBestSeconds, Func<double, MoonTurnAnswer> solveFromTheGroundAt,
+            Func<double, MoonTurnAnswer> solveQuicklyAt = null)
         {
-            double bestShift = -offBestSeconds;
-            MoonTurnAnswer best = solveFromTheGroundAt(wholeDepartureUT + bestShift);
+            var shifts = new double[2 * MostSteps + 1];
+            shifts[0] = -offBestSeconds;
             for (int step = 1; step <= MostSteps; step++)
-                for (int way = -1; way <= 1; way += 2)
-                {
-                    double shift = -offBestSeconds + way * step * StepDays * Math.Abs(DaySeconds);
-                    MoonTurnAnswer a = solveFromTheGroundAt(wholeDepartureUT + shift);
-                    if (!IsBetter(a, best))
-                        continue;
-                    best = a;
-                    bestShift = shift;
-                }
+                for (int way = 0; way <= 1; way++)
+                    shifts[2 * step - 1 + way] = -offBestSeconds + (2 * way - 1) * step * StepDays * Math.Abs(DaySeconds);
+            MoonTurnAnswer[] answers = Array.ConvertAll(
+                shifts, shift => (solveQuicklyAt ?? solveFromTheGroundAt)(wholeDepartureUT + shift));
+            int at = Best(answers);
+            while (answers[at].MoonWayLeftOut)
+            {
+                answers[at] = solveFromTheGroundAt(wholeDepartureUT + shifts[at]);
+                at = Best(answers);
+            }
+            double bestShift = shifts[at];
+            MoonTurnAnswer best = answers[at];
             return new MoonWindowTurn
             {
                 TurnDegrees = TurnDegrees(bestShift), ShiftSeconds = bestShift, Decline = best.Decline, Detail = best.Detail,
             };
+        }
+
+        // The first of the best: the hours stand in the order of how far they are from the window's best one.
+        private static int Best(MoonTurnAnswer[] answers)
+        {
+            int best = 0;
+            for (int i = 1; i < answers.Length; i++)
+                if (IsBetter(answers[i], answers[best]))
+                    best = i;
+            return best;
         }
 
         // A path that meets both planets before one that jumps at the target, that one before none; then the one that
