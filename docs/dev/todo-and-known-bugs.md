@@ -658,6 +658,11 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). The list of the simulator's trips shows the few whose corner reads just under 90. Moho is looked at with its landings.
 - Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
 
+## LOOP-ONE-LAUNCH-LEAVES-UNTURNED: on three trips from a moon to a station one launch of the first five leaves in the recorded direction [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, medium; OPEN]
+
+- What the player sees: at the edge of Jool's or Kerbin's space the ship steps by one radius of that space and turns by 54 to 161 degrees, on that one launch.
+- `Bop station > Dres station` and `Bop base > Dres station`, the first launch (the first also comes in 46 radii beside Dres); `Mun base > Laythe station`, the third launch. The same as a loop and as a supply route. The other launches of these trips are clean.
+
 ## LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; mission loops and supply routes, medium]
 
 - What the player sees, at the edge of the space of the planet the ship leaves, in radii of the space it is in:
@@ -687,7 +692,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Where: every trip to another planet from a base on the ground of any planet or moon.
 - Cause: the gate of the turned way out (`OrbitDepartureTurn.MeetsLaunchStation`) counted every dock and undock at the launch planet, and every stretch recorded beside another vessel, as a station that stays where it is. A base turns with the ground, as the climb from it does. The start was refused (`launch-station`): from a planet it stayed on whole days, from a moon that turns under its base it had only the laps of a low orbit left to wait in, and without a whole lap no plan at all.
 - Fix: a dock or undock where one of the vessels stood on the ground (`MissionPeriodicity.HappensOnTheGround`), and the second beside the base after the undock (`ConstraintExtraction.BaseMeetings`, the reading that already keeps bases out of the loop's constraints), are no station. A station in orbit still counts, also when the flight met a base too.
-- Measured, the first five launches of 343 trips from every base to every place of another planet: all 343 jumped, 38 still do. The ones looked at do the same from bare ground: landings straight down to Moho (REAIM-LANDING-ARRIVAL-TURN), a small step at Minmus' edge (LOOP-STEP-AT-THE-EDGE-OF-MINMUS), and about ten that jump where they arrive, on one launch or more (`Tylo base > Minmus base`, `Eeloo base > Minmus station`).
+- Measured, the first five launches of 343 trips from every base to every place of another planet: all 343 jumped. Of all 1,892 ways to fly the simulator's trips 918 had a fault before this fix and those for stations, LOOP-JUMPS-ON-ARRIVAL and the landings at Moho; 78 do now: 56 a small step at Minmus' edge (LOOP-STEP-AT-THE-EDGE-OF-MINMUS), most others the sharp turn into the planet that the rules allow.
 - Tests: `BaseToPlanetTests` (all 14 bases, with no lap, a part of one, just over one and three), `BaseLaunchTests`, `OrbitDepartureTurnEligibilityTests.ABaseOnTheGround_...`, the rows from `gilly-base-pol-station` on in `ForgedMatrixTests`. Lane: `FFL-120-gilly-base-pol-station-loop`.
 
 ---
