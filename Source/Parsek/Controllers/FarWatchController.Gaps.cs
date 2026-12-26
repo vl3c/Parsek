@@ -452,7 +452,8 @@ namespace Parsek
                     // The watched copy's state carries the engine's loop turn-back stamp: without
                     // it a looping ghost's body-fixed stretch on an orbit-only body resolves
                     // unturned, a body rotation away from where the engine draws it (FW-5).
-                    if (host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), host.WatchedGhostStateForFarWatch(index), playbackUT, out world))
+                    if (host.Positioner.TryResolveStationSpot(host.WatchedGhostStateForFarWatch(index), out world)
+                        || host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), host.WatchedGhostStateForFarWatch(index), playbackUT, out world))
                         return true;
                     HoldUnwrittenFollow("no-position", index);
                     return false;

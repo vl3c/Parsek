@@ -28,8 +28,8 @@ Not released yet.
   the next launch after its end. (WATCH-CAMERA-ON-NEWEST-COPY)
 - **Watching a looped ship from far away follows it through its waits and down to its landing,** and
   follows a dropped stage down too. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
-- **A far watch no longer stops in empty space or shows only stars** on a looped flight to another
-  planet, nor starts tens of km off just after you close the map. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
+- **A far watch no longer stops in empty space or shows only stars** on a looped flight, starts far
+  off after you close the map or misses the station before a dock. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
 - **You can watch a ship round the Sun from the launch pad,** and a far ship that has just reached a
   new moon or planet. (FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING)
 - **Your own ship stays put while you watch:** W, A and D no longer drive a parked rover, and a
@@ -155,6 +155,8 @@ Not released yet.
   still jump once, where they enter or leave a planet or moon. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Loops and routes to a moon of another planet, and loops home from it,** no longer jump at that
   planet's edge, and meet the station there. (LOOP-JUMPS-ON-ARRIVAL)
+- **Loops and routes that dock at a tilted station of another planet and then land there** meet
+  both: the ship stays docked until the landing place comes round. (LOOP-TILTED-STATION-THEN-GROUND)
 - **Looped landings on other planets come down on their spot without waiting far out,** on moons
   like Gilly too. A few still jump, wait, or fly every second window. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes that dock at a station on the ground keep their launch time,** and one on

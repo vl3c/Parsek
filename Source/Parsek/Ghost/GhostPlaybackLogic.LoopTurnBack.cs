@@ -276,11 +276,12 @@ namespace Parsek
         /// Builds the surface-coupled body set of the replay set <paramref name="members"/>
         /// (indices into <paramref name="trajectories"/>), with <paramref name="timedToTheGroundOf"/>: a
         /// body whose ground the unit's clock waits for (<see cref="UnitGroundTarget"/>), and
-        /// <paramref name="turnsInTheAirOf"/> (<see cref="UnitAirOfThePath"/>). Pure.
+        /// <paramref name="turnsInTheAirOf"/> (<see cref="UnitAirOfThePath"/>). <paramref name="landsAfterItsWaitOn"/>: a
+        /// planet whose ground the set comes down to and is not tied to (<see cref="UnitLandsAfterItsWaitOn"/>). Pure.
         /// </summary>
         internal static LoopTurnBackBodies BuildLoopTurnBackBodies(
             IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories, string timedToTheGroundOf = null,
-            string turnsInTheAirOf = null)
+            string turnsInTheAirOf = null, string landsAfterItsWaitOn = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             AddBody(timedToTheGroundOf, coupled);
@@ -297,6 +298,8 @@ namespace Parsek
                 sections[k] = t?.TrackSections;
                 CollectSurfaceCoupledBodies(t, coupled, trajectories, turnsInTheAirOf: turnsInTheAirOf);
             }
+            if (landsAfterItsWaitOn != null)
+                coupled.Remove(landsAfterItsWaitOn);
             return new LoopTurnBackBodies(coupled, ids, sections);
         }
 
@@ -322,7 +325,7 @@ namespace Parsek
                 return cached;
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(
                 scratch, trajectories, UnitGroundTarget(index, trajectories, units),
-                UnitAirOfThePath(index, trajectories, units));
+                UnitAirOfThePath(index, trajectories, units), UnitLandsAfterItsWaitOn(index, trajectories, units));
             built.PathTurn = UnitPathTurn(index, trajectories, units);
             built.DrawnInSpace = UnitDrawsEachLaunch(index, trajectories, units);
             built.ConicsTurnFromUT = UnitConicsTurnFromUT(index, trajectories, units);
@@ -362,6 +365,22 @@ namespace Parsek
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
                 && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
                 && unit.ReaimPlan.Value.ArrivalStationPid != 0
+                ? unit.ReaimPlan.Value.TargetBody : null;
+        }
+
+        /// <summary>
+        /// The planet a flight comes down to after it waited docked at its station there for that ground
+        /// (<see cref="Parsek.Reaim.ReaimMissionPlan.LandsFromUT"/>): up to there it turns with the station, and from there on
+        /// the window's own turn says that it stands over the ground (<see cref="LaunchSideTurn.StandingFrom"/>). Null on
+        /// every other unit. Pure.
+        /// </summary>
+        private static string UnitLandsAfterItsWaitOn(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            return units != null
+                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
+                && unit.ReaimPlan.Value.LandsFromUT.HasValue
                 ? unit.ReaimPlan.Value.TargetBody : null;
         }
 

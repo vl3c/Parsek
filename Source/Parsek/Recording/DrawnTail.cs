@@ -22,6 +22,9 @@ namespace Parsek
             Orbits = orbits;
         }
 
+        /// <summary>Whether the ship leaves its recording's end on an orbit. One that ends docked stays at its port.</summary>
+        internal bool FliesOn => Orbits.Count > 0 && Of.TerminalStateValue != TerminalState.Docked;
+
         // Readers of a launch that is aimed again have only the list of orbits in hand.
         private static readonly ConditionalWeakTable<object, DrawnTail> ByOrbits = new ConditionalWeakTable<object, DrawnTail>();
 
