@@ -149,7 +149,7 @@ namespace Parsek.Tests.LoopRules
             last.ExplicitEndUT = end;
             last.TerminalStateValue = TerminalState.Orbiting;
             last.TerminalPosition = null;
-            last.EndpointBodyName = on.bodyName;
+            last.EndpointBodyName = last.TerminalOrbitBody = on.bodyName;
         }
 
         private LoopFlight Looped(ForgedFlight f)

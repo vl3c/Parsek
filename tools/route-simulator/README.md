@@ -37,9 +37,13 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 work). `1/4`, `2/4`, `3/4` and `4/4` in four runs at once, each with a `TMPDIR` of its own, share it: they write into the same file. A test run compares every 32nd trip only, so
 write the whole file, not the trips that failed.
 
-`SimulatorTripFaultsTests` then reads the paths in `src/trips.json`: a trip that jumps, turns too sharply or misses its dock and is not in
-`Source/Parsek.Tests/LoopRules/TripFaultsToday.txt` is a new fault, and a line whose fault is gone goes out with `PARSEK_TRIP_FAULTS_WRITE=1`. The page shows
-the same faults with a dot and a sentence (`wrongs` in `src/game.js`, which has the same limits).
+`SimulatorTripFaultsTests` then reads the paths in `src/trips.json`: a trip that jumps, turns too sharply, misses its dock or is out of sight and is not in
+`Source/Parsek.Tests/LoopRules/TripFaultsToday.txt` is new, and a line whose fault is gone goes out with `PARSEK_TRIP_FAULTS_WRITE=1`. The page shows
+the same with a dot and a sentence that names the launches (`wrongs` in `src/game.js`, which has the same limits). A jump on the way into a body's space is
+allowed where no better way was found, and is shown all the same. A step of 1 km and more at an edge, and a frame drawn elsewhere, are told at the part of the flight.
+
+The page draws the ship on a curve through a few points of each part. `SimulatorCurveTests` holds that curve to the game's replay, within 0.75% of the
+distance from the body.
 
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
@@ -76,7 +80,9 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
+| `src/pace.js` | How fast Play goes on, so that the ship moves over the picture at one speed |
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route. `whyBetween` writes why the time between deliveries is what it is |
+| `src/numbers.js` | How distances, times and lists are written, on every part of the page |
 | `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies. A trip between two bodies is worked out by the rules for whole routes (`whole`, set by `routes-view.js`) |
 | `src/pairs.json` | The time between deliveries of every pair of bodies, for each planet system, Ideal and Today's game, written by `check/pairs.js` |
 | `src/tours.json` | The recorded flight and the launches of the examples that pass several bodies, written by `check/tours.js` |

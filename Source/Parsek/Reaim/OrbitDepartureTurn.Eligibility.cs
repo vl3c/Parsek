@@ -165,6 +165,9 @@ namespace Parsek.Reaim
             /// <summary>Whether a dock or undock happened on the ground
             /// (<see cref="MissionPeriodicity.HappensOnTheGround"/>); null for none.</summary>
             public Func<BranchPoint, bool> HappensOnTheGround;
+            /// <summary>Whether only ships of the mission itself part or meet at a dock or undock
+            /// (<see cref="MissionTrip.IsBetweenOwnShips"/>); null for none.</summary>
+            public Func<BranchPoint, bool> IsBetweenOwnShips;
             /// <summary>Whether a Relative section of a member is a meeting with a base on the ground
             /// (<see cref="ConstraintExtraction.BaseMeetings"/>); null for none.</summary>
             public Func<Recording, TrackSection, bool> MeetsABase;
@@ -305,7 +308,9 @@ namespace Parsek.Reaim
 
         // A station at the launch planet, from the constraint extraction, a dock / undock / foreign
         // transfer of a member there, or a member recorded against a vessel outside the unit. A base on the
-        // ground is none: it turns with its planet, as the climb from it does.
+        // ground is none: it turns with its planet, as the climb from it does. Nor is a probe the flight itself let
+        // go on the way out: its orbit turns with the ship's (IdentifyLaunchPieces). A ship that comes back to it is
+        // no way out, so after the exit it counts.
         private static bool MeetsLaunchStation(in EligibilityInputs i, out string detail)
         {
             detail = null;
@@ -317,7 +322,8 @@ namespace Parsek.Reaim
                 {
                     BranchPoint bp = i.BranchPoints[b];
                     if (bp == null || !JoinsAnotherVessel(bp) || !(bp.UT >= i.SpanStartUT - ExitSlackSeconds)
-                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i) || i.HappensOnTheGround?.Invoke(bp) == true)
+                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i) || i.HappensOnTheGround?.Invoke(bp) == true
+                        || (bp.UT <= i.RecordedSoiExitUT && i.IsBetweenOwnShips?.Invoke(bp) == true))
                         continue;
                     detail = bp.Type + "@" + bp.Id;
                     return true;
@@ -357,7 +363,8 @@ namespace Parsek.Reaim
                 || (sec.anchorRecordingId != null && i.StartStationRecordings?.Contains(sec.anchorRecordingId) == true);
 
         // A dock's partner recorded in the mission's own tree is no proof that it is not a station
-        // (a depot joins the tree as a background member), so every dock and undock counts. A board
+        // (a depot joins the tree as a background member), so every dock and undock counts here; the trip,
+        // which follows who is docked to whom, says which are the mission's own (IsBetweenOwnShips). A board
         // with one parent boards a vessel the tree does not hold.
         private static bool JoinsAnotherVessel(BranchPoint bp)
         {

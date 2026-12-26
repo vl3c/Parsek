@@ -91,9 +91,33 @@ namespace Parsek
         /// <summary>The recorded undock from the start station, NaN when it never undocks.</summary>
         public double StartUndockUT = double.NaN;
         public readonly List<MissionTripStop> Stops = new List<MissionTripStop>();
+        /// <summary>The docks and undocks (branch point ids) whose every side is a ship of the mission with no station
+        /// docked to it: a probe let go, a lander taken out of its stage. Say nothing on a trip with a
+        /// <see cref="Problem"/> (<see cref="IsBetweenOwnShips"/>).</summary>
+        public readonly HashSet<string> OwnShipJoints = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>Why part of the trip could not be read, null when all of it was. A trip with a
         /// problem may miss a station and must not decide a launch.</summary>
         public string Problem;
+
+        /// <summary>True when the trip was read whole and only ships of the mission itself part or meet at
+        /// <paramref name="bp"/>. Pure.</summary>
+        internal bool IsBetweenOwnShips(BranchPoint bp)
+            => Problem == null && bp?.Id != null && OwnShipJoints.Contains(bp.Id);
+
+        /// <summary>True when the vessel <paramref name="pid"/> is a ship of the mission that came off another of its ships
+        /// (<see cref="IsBetweenOwnShips"/>) by <paramref name="untilUT"/>: the ship's first samples after it are recorded
+        /// beside it, as beside a station. Pure.</summary>
+        internal bool PartsFromOwnShip(RecordingTree tree, uint pid, double untilUT)
+        {
+            if (pid == 0 || Problem != null || OwnShipJoints.Count == 0 || tree?.Recordings == null || tree.BranchPoints == null)
+                return false;
+            foreach (BranchPoint bp in tree.BranchPoints)
+                if (bp != null && bp.Type == BranchPointType.Undock && bp.UT <= untilUT && IsBetweenOwnShips(bp))
+                    foreach (string id in bp.ChildRecordingIds ?? new List<string>())
+                        if (id != null && tree.Recordings.TryGetValue(id, out Recording child) && child?.VesselPersistentId == pid)
+                            return true;
+            return false;
+        }
 
         /// <summary>The first stop in space that is not the start station, -1 without one: the
         /// station the launch is timed to (the rule of a supply route's destination).</summary>
@@ -179,6 +203,7 @@ namespace Parsek
                 Problem = Problem,
             };
             trip.Stops.AddRange(Stops.GetRange(1, Stops.Count - 1));
+            trip.OwnShipJoints.UnionWith(OwnShipJoints);
             return trip;
         }
 
@@ -304,6 +329,7 @@ namespace Parsek
                 copy.Away.AddRange(stop.Away);
                 trip.Stops.Add(copy);
             }
+            trip.OwnShipJoints.UnionWith(OwnShipJoints);
             return trip;
         }
 
