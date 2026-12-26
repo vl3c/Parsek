@@ -125,6 +125,10 @@ namespace Parsek
             Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForColdLoad(reason);
             storesReset++;
 
+            // What the previous save's looped ships were drawn from past the ends of its recordings.
+            LoopTails.Forget();
+            storesReset++;
+
             coldLoadsThisProcess++;
             ParsekLog.Info("Scenario",
                 "Save-scoped session state reset: reason=" + (reason ?? "unspecified")

@@ -60,6 +60,7 @@ namespace Parsek.Reaim
             if (!plan.TryGetSubstitutedPiece(pieceRecordingId, out LaterPieceSet _, out ulong _, out Recording piece)
                 || piece == null)
                 return false;
+            piece = PlaybackRows.Drawn(piece);
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
                     window, out CacheEntry entry, out windowIndex))
                 return false;
@@ -81,6 +82,7 @@ namespace Parsek.Reaim
             if (piece == null || !plan.TryGetSubstitutedPiece(
                     piece.RecordingId, out LaterPieceSet set, out ulong pieceDigest, out Recording _))
                 return false;
+            pieceDigest = TailDigest(pieceDigest, piece);
             if (ReferenceEquals(set, plan.ClimbPieces))
             {
                 double ground = window >= 0 ? schedule.MoonLaunch.ClimbTurnDegrees(window) : 0.0;

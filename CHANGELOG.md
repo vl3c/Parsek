@@ -14,6 +14,14 @@ Not released yet.
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
 - **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
   a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
+  flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
+- **Watching a looped ship as it leaves its station at another planet no longer shows only stars**
+  until its next recording. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
+- **A far watch of a looped ship on its way to another planet no longer stops in empty space**
+  where one of its recordings ends. (FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END)
+- **A far watch started just after closing the map no longer begins tens of km from the ship.**
+  (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half
   a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are

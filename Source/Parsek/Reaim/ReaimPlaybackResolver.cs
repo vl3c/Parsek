@@ -268,6 +268,7 @@ namespace Parsek.Reaim
             pendingLogLines.Clear();
             failedBuilds.Clear();
             moonTurnAnswers.Clear();
+            tailed.Clear();
             useClock = 0;
         }
 
@@ -453,7 +454,8 @@ namespace Parsek.Reaim
                 // also names the member's recorded post-arrival sections on the target, so the flight
                 // ghost is placed where no assembled segment covers the UT (todo
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
-                return new ReaimedTrajectory(AimedAtItsMoon(plan, windowIndex, inner, resolved.OrbitArrivalTurnDeg), resolved.Segments,
+                return new ReaimedTrajectory(AimedAtItsMoon(plan, windowIndex, inner, resolved.OrbitArrivalTurnDeg),
+                    WithTail(member, inner.OrbitSegments, plan, schedule, windowIndex, resolved),
                     retimedPartEvents, resolved.OrbitArrivalTurnDeg, plan.ArrivalBodiesAt(windowIndex, resolved.OrbitArrivalTurnDeg),
                     SampledArrivalBodies(plan, resolved),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
@@ -505,7 +507,7 @@ namespace Parsek.Reaim
                     window, out CacheEntry entry, out windowIndex)
                 || entry.Segments == null)
                 return false; // ineligible / negative window / failed build / window miss => faithful
-            segments = entry.Segments;
+            segments = WithTail(member, memberSegments, plan, schedule, windowIndex, entry);
             return true;
         }
 
@@ -549,7 +551,8 @@ namespace Parsek.Reaim
             FlushPendingLogLinesIfVisible();
 
             string memberId = member.MemberId;
-            memberSegments = ReaimFlightRows.BuiltFrom(plan.FlightRows, memberId, memberSegments);
+            memberSegments = ReaimFlightRows.BuiltFrom(
+                plan.FlightRows, memberId, DrawnTail.RecordedOnly(memberSegments));
             var key = (memberId, member.Digest, window);
             if (cacheByKey.TryGetValue(key, out entry) && entry.Resolved)
             {

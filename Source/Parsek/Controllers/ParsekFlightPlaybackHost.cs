@@ -2916,7 +2916,7 @@ namespace Parsek
             // committed list.
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
             PlaybackRows.Refresh();
-            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            IReadOnlyList<Recording> rows = PlaybackRows.WithoutTails;
             // M-A7 render-composition PLAN capture (capture point 1). Called every frame so the
             // recorder always holds the live unit set for its per-frame clock sampling; the plan
             // RECORD itself is signature-deduped inside NotePlan, so it is appended once per builder
@@ -2927,6 +2927,7 @@ namespace Parsek
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
             host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, rows, unioned);
+            LoopTails.Show(host.cachedLoopUnits);
             host.engine.SetLoopUnits(host.cachedLoopUnits);
 
             // If the player is WATCHING a member of a mission loop and the new selection just
