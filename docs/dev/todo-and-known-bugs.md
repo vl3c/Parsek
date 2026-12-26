@@ -77,6 +77,73 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ `ForgedFlights.Entry.TakesLevel` takes such a step always (up to 1e-7 m/s dearer). Set for `tylo-vall-laythe-landing`, whose times stay as they were (FFL-26 flies them). Before, a change of 1e-14 in the solver's input moved its end by 151 s.
 - Open: a dozen other flights depend on the digits the same way, among them `kerbin-station-mun-ground-and-back` (5,040 s), `kerbin-station-mun-base-and-back` (9,134 s), `kerbin-mun-minmus-landings-and-home` (2,897 s) and `kerbin-station-mun-ground-kerbin-station` (2,590 s). The rule for all of them would move about ten flights for good, so the waits of FFL-25 and FFL-57 and the tables would have to be read again.
 
+## ~~SAVE-FREEZE-MANY-RECORDINGS~~: every save stops the game for up to a second in a career of 640 recordings [FILED and FIXED 2026-12-26 (1.0.6) from the owner's two play logs; performance only; measured in the game]
+
+- What the owner saw: a quicksave or autosave took Parsek 0.29 to 0.34 s (median), 0.8 to 1.0 s late in a long flight, and 1.7 to 2.6 s on the first save after a load. Logs on the PC: `logs/flights/steam-2026-12-26/` and `logs/flights/steam-2026-12-26_1644/`.
+- Cause and fix, by the log's own times:
+  - Finished recordings (0.1 to 0.4 s, all of them already known to be unchanged): the save asked Windows for the length and time of 1,900 files one by one. `SidecarFolderListing` reads the folder once. It only confirms a stamp; anything else is asked file by file, and only those answers are stamped. Windows only; elsewhere as before.
+  - The same loop printed about 1,300 lines, one for each detail of each recording. `TreeSaveDetailLog` counts them into one line (`OnSave: tree details written: ...`). Outside a save every line still prints.
+  - The flight in progress: its recordings were read before they were written, though they are written whatever the read says; that read is gone. Both ship snapshots were packed and written each time, although the ghost's was the same in 48 of 48 saves and the ship's in 29 of 36. `SnapshotHeadMemo` remembers what this process wrote, and an unchanged one is left on disk. The hashes and kept versions are as before.
+  - Turning a snapshot into text cost most of the packing: stock's `ConfigNode.ToString` copies the whole text for every line. `ConfigNodeText` writes the same characters into one buffer (56 parts, mono on a Linux box: 13.0 ms before, 1.4 ms after).
+  - Baselines: two of UT 0 share one mirror file, and each save wrote it twice. Only the last one writes it now; the save's own node holds both.
+  - First save after a load: all files were read and checked again right after the load had read them. The load now stamps what it read (`StampFilesReadByLoad`, only where it checked at least what the save checks), and a baseline mirror that already holds the right text is not written again.
+  - The first flight of SVC-1 (2026-12-26) still showed one save of 754 ms after its load: 166 recordings were read again. A load outside the Space Center drops the vessel snapshots of past flights from memory, and a stamp asked for the same number of expected snapshots. What is expected only matters for a file that is missing, so the stamp now looks at that alone.
+- The readable `.txt` copies (setting off by default) are on in that install and stay on: the owner debugs with them (2026-12-26). They took about 0.3 of the 0.84 s of the slowest save in flight (16:20:24), so they are cheap now, written in the same save as before:
+  - A flight in progress writes its whole trajectory copy at every save, though only its newest points are new, and turning a point's 15 numbers into text is most of the work. `TrajectoryPointTextCache` keeps the text of the points last written and compares them by value, every field bit for bit; from the first point that differs on, all are written afresh. It holds 32 MB at most and is emptied when a save is loaded from disk.
+  - `ReadableMirrorWriter` writes the file's bytes from one buffer (`ConfigNodeFileText`, the bytes of stock's `ConfigNode.Save`) instead of a node per point. One serializer feeds the node and the text (`TrajectoryNodeSink`).
+  - A ship snapshot's copy is left alone while it is the one this process wrote from the same snapshot (`SnapshotHeadMemo`).
+  - 6,300 points, mono on a Linux box: 190 to 250 ms before, 6 to 7 ms after; the first copy after a load 140 ms.
+  - The check whether the sections hold the same points as the flat list ran several times a save and built the list again each time (89 ms once, with a garbage collection). It compares in place now.
+  - A background thread was not used: Parsek starts none (`GrepAudit_SourceParsekStartsNoBackgroundThreads`), and a copy written later could be older than its recording.
+- Tests: `SaveCostManyRecordingsTests` (each shortcut and the case it must not take), `ReadableMirrorTextTests` (every copy against the bytes stock writes), `SidecarVerifiedStampTests`.
+- **Measured in the game** by lane SVC-1 on the owner's career of 551 recordings (2026-12-26, runs `2026-12-26_1708` with the change and `2026-12-26_1713` on main 8bbde7327a, readable copies on), `OnSave` in ms:
+
+| Save | main | with the change |
+|---|---|---|
+| first after the game starts | 1,529 | 256 |
+| while recording (median of 6) | 165 | 95 |
+| first after a load in flight | 1,326 | 754, then 83 with the fix above for the 166 recordings read again |
+| later ones after that load | 161 to 167 | 95 to 101 |
+
+- The first save after a load in flight spent 699 of the 754 ms in the recordings part, the saves around it 70. SVC-1 now requires that save to check fewer than 100 recordings in depth; run `2026-12-26_1727` (e9208fa8e) checked none and passed. Its slowest save after the first, 197 ms, is the one at the start of a recording, which writes the new flight's files.
+- The flight of the lane is short, so it does not show what the `.txt` copy of a long flight costs; the next log of a long play does.
+- The 100 ms frame at 15:22:36.794: 80 ms of it is one debris recording's files going to disk as it left physics range (the same step took 18 ms in the median of 112 writes, 188 ms at most), with a garbage collection in the same frame. An unchanged snapshot is no longer written there either; the rest stays.
+
+## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; open]
+
+- `OnLoad` 12.3 s at the first load of a run, 13.0 and 6.3 s at two loads from disk later, 4.4 s entering the Tracking Station with a commit.
+- First load: 5.6 s read the 648 recordings (8.6 ms each), 6.1 s read all 92 save files of the career to see which kept file versions they still name (`ParsekFileCollector.ScanReferrers`). The second part is remembered while the game runs (1.4 s with 7 changed saves), not between runs.
+- Ideas, not decided: keep the list of names per save file on disk, next to its length and time; read the recordings of finished flights only when something needs their path.
+
+## ~~FRAME-COST-MANY-RECORDINGS~~: Parsek costs about 4 ms a flight frame in a career of 637 recordings with no ghost on screen [FILED and FIXED 2026-12-26 (1.0.6) from the owner's play log; performance; measured in the game]
+
+- What the owner saw: 637 recordings in 54 trees, no ghost. `parsekFlight update` was about 3.9 ms a frame (median), 2.0 to 3.6 ms of it the flags pass (`playbackFlagsPass total`, 4 to 6 microseconds a recording), and a few single frames of 35 to 61 ms.
+- Cause: nothing was slow by itself, but every step asked each finished recording from scratch every frame. The dearest was where a recording starts and ends: `StartUT`, `EndUT`, the ghost's activation start and the predicted section's start each walked all its track sections, several times a frame, copying each section.
+- **Fix,** each step made cheaper; the answer of the whole step is not kept, because its inputs cannot be listed with certainty:
+  - `TrajectoryBoundsMemo`: a recording keeps those UTs. The memo is compared on every read with the recording's three lists and the list each section plays from: the same list object with the same change counter (`List<T>`'s own `_version`, `ListVersion`). So it needs no rule about who changes a recording. `ExplicitStartUT` / `ExplicitEndUT` are applied outside it. A runtime without that counter keeps nothing and walks. One change hides from the counter in the game and on Windows, though not on the mono the cloud tests use: `List.Sort(Comparison)` (read in the game's own mscorlib). Lists of points, segments and sections are therefore sorted with `ListVersion.SortCounted`, and `ListSortGateTests` reads the built assembly for any other sort.
+  - `CommittedChainIndex` keeps its facts between passes and compares every field it reads of each row (`RowFacts`) instead of filling its tables again.
+  - The skip line of a row whose reason did not change counts its repeat straight on the log's own state (`ParsekLog.CountOnChangeRepeat`), without asking the settings or hashing its key.
+  - The launch guids of the live vessels are read in one walk a pass (`LiveVesselGuids`), not one walk for each recording whose vessel is alive.
+  - The engine reads `EndUT` once a row and the ghost trace setting once a frame. The reason counts of the summary line are added per run of one reason.
+- Benchmark on `RealCareerShape` (660 recordings, 108 trees, 4620 sections; mono Debug on a Linux box, median ms a frame, so only the ratio counts):
+
+| Step | before | after |
+|---|---|---|
+| flags pass, every recording over | 3.3 | 1.25 |
+| flags pass, every recording in the replay scope | 3.3 | 1.5 |
+| flags pass on the frame after a change of the recordings | 5.3 | 3.65 |
+| engine loop, no row skipped | 1.7 | 0.8 |
+| engine loop with the pass's skip flags | 0.2 | 0.2 |
+| launch-site rule on one parked recording of 5000 points | 12.8 | 0.6 |
+
+- Not in the table, because it shows only in the game: the settings lookups per recording and the vessel walks.
+- The single slow frames:
+  - Fixed: after each change of the recordings the first question whether a ghost shows reads the whole path of every flight that never left a launch site (`LaunchSiteOnlyGhost`), and it looked the body up by name for every point. Now once per run of points on one body.
+  - Likely, not proven, not changed: 11 ms in `endSpawn` is a kind of work done once, the read of a dropped end snapshot from its file or the ledger lookups after a ledger change. The 36 ms on flight load for 192 past-end events (0.19 ms each) and the 59 ms first main loop go with the lines each event writes to KSP.log.
+  - Not explained: the 49.5 ms `pre` of one recording of the tree committed last (new rows write their first skip line there, but a slow log write says so only above 100 ms), and the 35 ms frame whose flags pass took 2.4.
+- Tests: `PlaybackFlagsPassHeldAnswersTests` flies one career twice through about 140 changes, once with everything kept and once with everything dropped before each pass, and compares every flag, every ghost CommNet input and every log line. `TrajectoryBoundsMemoTests`, `CommittedChainIndexTests.KeptFacts_AfterAnyChangeOfARow_AnswerAsTheWalks`, `LiveVesselGuidsTests`, `LaunchSiteOnlyGhostTests.ALongParkedRecording_AsksItsBodyOnce_AndStillReadsABodyChange`. Each term of each key was taken out in turn and a test failed.
+- **Measured in the game** by lane SVC-1 (551 recordings, no ghost on screen; same two runs as SAVE-FREEZE-MANY-RECORDINGS, five frames each): `parsekFlight update` 3.0 to 3.4 ms on main, 1.7 to 2.1 ms with the change; `playbackFlagsPass total` 1.7 to 1.9 ms and 0.7 to 0.8 ms. `listCounter=usable` is there.
+
 ## ~~MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN~~: at fast warp a replayed ship has no line on the map for one frame just after a burn [FILED and FIXED 2026-12-26 from FFL-57 `2026-12-26_0813`, one `line-blink`; map, visual, low; proven in the game, FFL-57 `2026-12-26_1023` green]
 
 - Shape: at 1000x (20 to 40 s a frame) a drawn frame fell on UT 174652.3, between the last sample of the escape burn (174651.1) and the orbit after it (174653.1). The frame before it was on the parking orbit, in the recording before.

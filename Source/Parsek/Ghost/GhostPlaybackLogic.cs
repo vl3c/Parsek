@@ -390,11 +390,39 @@ namespace Parsek
                 && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
         }
 
+        // Open only while the flight flags pass runs, which is synchronous.
+        internal static readonly LiveVesselGuids passLiveVesselGuids = new LiveVesselGuids(NoteLiveVesselGuids);
+
+        /// <summary>
+        /// From here to <see cref="EndLiveVesselGuidPass"/> the launch guids of the live vessels are
+        /// read in one walk instead of one walk per question. For a synchronous pass that changes
+        /// no vessel; the caller ends it in a finally.
+        /// </summary>
+        internal static void BeginLiveVesselGuidPass() => passLiveVesselGuids.Open();
+
+        internal static void EndLiveVesselGuidPass() => passLiveVesselGuids.Close();
+
+        // Its own method: mono runs FlightGlobals' failing initializer when it compiles the caller.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void NoteLiveVesselGuids(LiveVesselGuids into)
+        {
+            var vessels = FlightGlobals.Vessels;
+            if (vessels == null) return;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v != null && !GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                    into.Note(v.persistentId, v.id);
+            }
+        }
+
         // Resolves the launch Guid of the live vessel with the given pid (null = none / unknown).
         private static string ResolveLiveVesselGuid(uint vesselPersistentId)
         {
             if (vesselGuidResolverOverride != null)
                 return vesselGuidResolverOverride(vesselPersistentId);
+            if (passLiveVesselGuids.IsOpen)
+                return passLiveVesselGuids.Of(vesselPersistentId);
             try
             {
                 var vessels = FlightGlobals.Vessels;

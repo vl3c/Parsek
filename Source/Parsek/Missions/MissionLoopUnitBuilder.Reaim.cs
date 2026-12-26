@@ -374,7 +374,7 @@ namespace Parsek
                     continue;
                 gatheredCount += mrec.OrbitSegments.Count;
                 var msegs = new List<OrbitSegment>(mrec.OrbitSegments);
-                msegs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                msegs.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
                 ReaimMissionPlan mp = ReaimClassifier.Classify(msegs, bodyInfo, keepFirstLeg);
                 if (diagEnabled)
                     memberVerdicts.Add(new ReaimMemberVerdict

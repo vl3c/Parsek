@@ -153,7 +153,7 @@ namespace Parsek
             IReadOnlyList<OrbitSegment> segments, string bodyName, double mu, double fromUT, double untilUT)
         {
             var sorted = new List<OrbitSegment>(segments);
-            sorted.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            sorted.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             var coasts = new List<ShipCoast>();
             foreach (OrbitSegment s in sorted)
             {

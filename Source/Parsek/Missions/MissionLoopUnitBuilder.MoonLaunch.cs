@@ -91,7 +91,7 @@ namespace Parsek
             string decline = shape.Found ? null : shape.Reason;
             ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             var segments = new List<OrbitSegment>(committed[memberIndex].OrbitSegments);
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             ReaimMissionPlan moonPlan = ownPlan ? plan : shape.Plan;
             var orbits = new MoonOrbits(bodyInfo.OrbitPeriod(shape.LaunchMoon),
                 shape.OuterMoon == null ? 0.0 : bodyInfo.OrbitPeriod(shape.OuterMoon));
@@ -647,7 +647,7 @@ namespace Parsek
                 return clear;
             }
             List<OrbitSegment> line = LineSegmentsUpTo(committed, memberIndices, memberIndex, out _);
-            line.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            line.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             if (!FindParkingRevolution(
                     line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter, OnRails,
                     out double period, out double parkEndUT))

@@ -541,7 +541,7 @@ namespace Parsek
             List<TrajectoryPoint> places, double startUT, double endUT, Func<string, double> bodyRadius,
             ref string body, ref string missingBody)
         {
-            places.Sort((a, b) => a.ut.CompareTo(b.ut));
+            places.SortCounted((a, b) => a.ut.CompareTo(b.ut));
             int first = 0;
             while (first + 1 < places.Count && places[first + 1].ut <= startUT)
                 first++;

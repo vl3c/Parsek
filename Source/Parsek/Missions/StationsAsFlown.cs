@@ -417,12 +417,12 @@ namespace Parsek
                     AddOrbits(committed[i], read, orbits);
             foreach (StationMeetingCandidate c in station.Candidates)
                 AddOrbits(c.StationRecording, read, orbits);
-            orbits.Sort((a, b) => b.startUT.CompareTo(a.startUT));
+            orbits.SortCounted((a, b) => b.startUT.CompareTo(a.startUT));
             // Then the docked pair's, from the dock on: its recording may run on as the ship's own flight home.
             var docked = new List<OrbitSegment>();
             foreach (StationMeetingCandidate c in station.Candidates)
                 AddOrbits(c.DockedStack, read, docked);
-            docked.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            docked.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             orbits.AddRange(docked);
             for (int i = 0; i < orbits.Count && i < MaxOrbitsTried; i++)
                 if (Passes(orbits[i], station))
