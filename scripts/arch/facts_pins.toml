@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 396
+bound = 394
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -516,6 +516,7 @@ keys = [
     "Parsek.MissionLoopUnitBuilder::DecideWindowPaths",
     "Parsek.MissionLoopUnitBuilder::FinishesItsRun",
     "Parsek.MissionLoopUnitBuilder::ReadMoonMeeting",
+    "Parsek.MissionLoopUnitBuilder::ResolveMoonLaunch",
     "Parsek.MissionLoopUnitBuilder::TimeByBothStations",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionLoopUnitBuilder::TurnBothWays",
@@ -528,6 +529,7 @@ keys = [
     "Parsek.ParsekFlightGhostPositioner::InterpolateAndPosition",
     "Parsek.ParsekFlightGhostPositioner::TryResolvePlaybackWorldPosition",
     "Parsek.ParsekFlightMapMarkers::DrawMapMarkers",
+    "Parsek.ParsekFlightPlaybackHost::ComputePlaybackFlagsInChainScope",
     "Parsek.ParsekFlightSpawnHost::SpawnVesselOrChainTip",
     "Parsek.ParsekFlightSplitBrancher::OnPartCouple",
     "Parsek.ParsekFlightSplitBrancher::ProcessBreakupEvent",
