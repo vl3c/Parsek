@@ -80,12 +80,26 @@ name = "Parsek.PlaybackRows"
 reason = "the rows of further ships of looped flights"
 [type.fields]
 ships = "scene: the rows of further ships the flight scene plays; Clear forgets them when the flight scene loads and a cleared committed list publishes none"
+tails = "scene: the drawn-on views of this frame's rows; LoopTails.Show sets it anew in every frame of a scene that draws, Clear forgets it"
 
 [[type]]
 name = "Parsek.ShipRowId"
 reason = "the ids of the rows of further ships"
 [type.fields]
 recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
+
+[[type]]
+name = "Parsek.LoopTails"
+reason = "the views looped and route ships are drawn from past the end of their recordings"
+[type.fields]
+made = "save: LoopTails.Forget in ResetSaveScopedSessionState; an entry is made anew when its recording, its lists or its end change"
+shown = "scene: filled anew by LoopTails.Show in every frame before anything is drawn"
+
+[[type]]
+name = "Parsek.DrawnTail"
+reason = "names the list of orbits of such a view"
+[type.fields]
+ByOrbits = "process: weak keys, an entry lives as long as its list"
 
 [[type]]
 name = "Parsek.RecordingStore"

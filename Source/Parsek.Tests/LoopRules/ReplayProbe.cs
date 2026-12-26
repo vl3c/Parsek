@@ -192,6 +192,9 @@ namespace Parsek.Tests.LoopRules
                 return;
 
             const GhostPlaybackLogic.UnitMemberRenderDecision Render = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+            // GhostPlaybackEngine.UpdateNonUniformFall, for a ship that waits for the others of its flight.
+            if (GhostPlaybackLogic.StaysAfterTheSpan(unit, i))
+                GhostPlaybackLogic.TryExtendRenderIntoFall(unit, i, live, start, end, cycle, ref decision, ref loopUT);
             var ctx = new FrameContext { currentUT = live };
             bool descent = unit.HasDescentTrigger && unit.IsDescentMember(i);
             if (descent)

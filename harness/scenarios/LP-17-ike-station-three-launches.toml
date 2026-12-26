@@ -19,6 +19,8 @@ id = "LP-17-ike-station-three-launches"
 #   1. No step at the edge of Kerbin nor at Duna's.
 #   2. The docked ship is drawn within 100 m of the real station round Duna: `[GhostNearVessel]`, whose reach is 500 m.
 #   3. The same round Ike, after a docked wait of 8,278, 1,099,585 and 673,236 s: each launch waits its own time.
+#   4. On launch 0, a far watch stays with a ship through 188 s nobody recorded and goes on to its next recording
+#      (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS). Added 2026-12-26, owed a flight.
 # NOT READ: the edge of Ike, crossed by the ship that left the depot and not by the one the lane's dry flight follows.
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
@@ -89,6 +91,18 @@ steps = [
   { cmd = "MissionMark", args = { label = "lp17-stay0" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0: nobody recorded the ship from 45.2 to 232.7 s after it leaves the depot. It is watched from 8 s before that to 10 s
+  # after it, and the watch goes on to the next recording by itself.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7428880}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", rec = "1331a21bddfb49418be6ebec99dabf98", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lp17-unrecorded0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7428980}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "lp17-where-nobody-recorded" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7429086}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lp17-recorded0" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Launch 0: beside the ship from 120 s before its dock with the station round Ike, which lasts 39.7 s.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7440871}" }, expect = "OK", budget = 300 },
@@ -210,6 +224,9 @@ required = [
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+  # Watched all through the stretch nobody recorded, up to its next recording.
+  "\\[LoopTail\\] drawn past its end: recording=1331a21bddfb49418be6ebec99dabf98 ",
+  "(?s)MISSIONMARK label=lp17-unrecorded0 (?:(?!Exiting watch mode for recording|transition from=Following to=HandoverBack|MISSIONMARK label=lp17-recorded0 ).)*?follow re-keyed to the watched recording from=#[0-9]+ id=1331a21bddfb49418be6ebec99dabf98 to=#[0-9]+ id=ebc853b1-5892-4f63-b6ae-6591b36af26c(?:(?!Exiting watch mode for recording|transition from=Following to=HandoverBack).)*?MISSIONMARK label=lp17-recorded0 ",
   # The docked ship beside each real station.
   "(?s)MISSIONMARK label=lp17-depot0 (?:(?!MISSIONMARK label=lp17-stay0 ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=1413036399 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
   "(?s)MISSIONMARK label=lp17-depot1 (?:(?!MISSIONMARK label=lp17-stay1 ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=1413036399 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",

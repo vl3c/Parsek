@@ -497,15 +497,15 @@ namespace Parsek.Tests.LoopRules
             {
                 ghost = default(ProbeGhost);
                 bool any = false;
-                foreach ((int m, _, double to) in line)
+                foreach ((int m, _, _) in line)
                 {
                     scratch.Clear();
                     probe.Member(m, live, scratch, clockOnly ? (long?)null : cycle);
                     foreach (ProbeGhost g in scratch)
                         if (g.Cycle == cycle)
                         {
-                            // The ship it came with goes on in its own recording.
-                            if (f.AuditedShip != null && g.ReplayUT > to + 1e-3)
+                            // The ship it came with goes on by itself.
+                            if (f.AuditedShip != null && !OfTheShip(m) && g.ReplayUT > line.First(l => OfTheShip(l.Member)).From + 1e-3)
                                 continue;
                             if (any && !(place[g.Member] >= place[ghost.Member]))
                                 continue;
@@ -515,6 +515,8 @@ namespace Parsek.Tests.LoopRules
                 }
                 return any;
             }
+
+            private bool OfTheShip(int m) => f.Committed[m].VesselPersistentId == f.Committed[line[line.Count - 1].Member].VesselPersistentId;
 
             private Shown At(long cycle, double live)
             {

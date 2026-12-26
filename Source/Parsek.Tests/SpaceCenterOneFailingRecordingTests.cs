@@ -105,7 +105,8 @@ namespace Parsek.Tests
             string src = KscSource();
             string update = BodyOf(src, "void Update()");
             Assert.Matches(new Regex(
-                @"for \(int i = 0; i < rows\.Count; i\+\+\)\s*\{\s*var rec = rows\[i\];\s*"
+                @"for \(int i = 0; i < rows\.Count; i\+\+\)\s*\{\s*"
+                + @"(//[^\n]*\s*)*var rec = rows\[i\]\?\.ShipRowOf != null \? rows\[i\] : rows\[i\]\?\.Flown;\s*"
                 + @"if \(kscFailurePause\.Count > 0 && IsKscRecordingPaused\(rec\)\)\s*\{\s*pausedThisFrame\+\+;\s*continue;\s*\}\s*"
                 + @"try\s*\{\s*if \(rec\?\.ShipRowOf != null\)\s*UpdateKscShipRow\(i, rec, rows, currentUT, timelineInactiveIds,\s*"
                 + @"warpRate, suppressGhosts, suppressVisualFx\);\s*else\s*"

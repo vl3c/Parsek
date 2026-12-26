@@ -338,6 +338,10 @@ Looped missions:
 - 11-21, 11-24 a dropped stage's fall turns with the planet, plays in loops and does not lengthen the
   loop. 12-09 a burn near a body never landed on stays with its orbit.
 - 12-23 13:48 looped replays and route ships never offer to become real ships.
+- 2026-12-26 11:00 to 11:11, loops and routes: "we have to show the ghost rendered all through the flight, with no gaps [...] if there are jumps, the
+  ship should always be rendered, and just jump its position"; where nobody recorded it, on its orbit "just like the finalizer does". 11:22, the
+  exception: a paused, stopped, deleted or auto-paused route is "like telling the ship to abort mission; its fine if it disappears", and a watch then
+  goes back "to the original anchor". Full words: `route-and-loop-rules.md`, "The ship is always drawn".
 - 2026-12-25 18:56: a mission whose probe falls into Jool after its pass launches only every 11 to 12 years, because few launches lead back
   to that fall: "sounds right". A recorded fall stays a part of the loop (`route-and-loop-rules.md`, section 14, point 10).
 

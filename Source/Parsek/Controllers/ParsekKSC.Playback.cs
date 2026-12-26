@@ -442,6 +442,8 @@ namespace Parsek
                         tailSegment, mu, lastPoint.ut, out Vector3d anchorOffset, out _))
                 {
                     Vector3d continuity = lastPointWorld - turn.Apply(bodyPos, bodyPos + anchorOffset);
+                    if (LoopTails.JumpsTo(rec, continuity.magnitude))
+                        blendWeight = 0.0;
                     worldPos = worldPos + continuity * blendWeight;
                 }
                 else

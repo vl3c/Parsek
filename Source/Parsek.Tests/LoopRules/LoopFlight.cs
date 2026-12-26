@@ -306,12 +306,9 @@ namespace Parsek.Tests.LoopRules
 
         internal double EndUT => Unit.Parted.Select(u => u.SpanEndUT).Append(Unit.SpanEndUT).Max();
 
-        internal MissionTrip Trip()
-        {
-            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
-            foreach (int i in Members)
-                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(StartOf(i), EndOf(i));
-            return MissionTripReader.Read(Tree, windows, Committed);
-        }
+        internal Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Windows()
+            => Members.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(StartOf(i), EndOf(i)));
+
+        internal MissionTrip Trip() => MissionTripReader.Read(Tree, Windows(), Committed);
     }
 }

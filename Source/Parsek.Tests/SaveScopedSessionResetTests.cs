@@ -58,6 +58,8 @@ namespace Parsek.Tests
             typeof(ClaimedPlayerVesselLeave),
             // SCN-1: the rewind-save copies the held vessels' stand-in ghosts draw.
             typeof(ClaimedVesselHoldGhost),
+            // LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS: what looped ships are drawn from past their recordings.
+            typeof(LoopTails),
         };
 
         private readonly List<string> logLines = new List<string>();

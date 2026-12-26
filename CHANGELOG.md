@@ -14,6 +14,8 @@ Not released yet.
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
 - **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
   a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
+  flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half
   a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are

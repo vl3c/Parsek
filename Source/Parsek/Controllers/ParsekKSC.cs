@@ -1766,7 +1766,8 @@ namespace Parsek
         /// (<see cref="GhostPlaybackLogic.TryExtendRenderIntoFall"/>), and a copy still falling when the
         /// next cycle takes the slot moves into <c>kscOverlapGhosts</c>, where it plays on the fall clock
         /// to its own end and ends there with its explosion. The first run's fall is kept beside them. A
-        /// descent-driven member, an engaged launch alignment and high warp keep the single copy, which the
+        /// descent-driven member, an engaged launch alignment, a ship that waits for the others of its flight
+        /// (<see cref="GhostPlaybackLogic.StaysAfterTheSpan"/>) and high warp keep the single copy, which the
         /// next relaunch cuts. Returns true while fall copies live in the overlap list (the caller must
         /// not clear it).
         /// </summary>
@@ -1781,7 +1782,7 @@ namespace Parsek
             bool inWait = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
             GhostPlaybackLogic.TryExtendRenderIntoFall(
                 unit, i, currentUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref spanLoopUT);
-            if (unit.LaunchHoldEngaged)
+            if (unit.LaunchHoldEngaged || GhostPlaybackLogic.StaysAfterTheSpan(unit, i))
                 return false;
             kscGhosts.TryGetValue(i, out var state);
             if (suppressGhosts)

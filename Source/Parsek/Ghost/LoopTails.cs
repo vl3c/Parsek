@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -139,6 +140,17 @@ namespace Parsek
             }
             return false;
         }
+
+        /// <summary>
+        /// Above this many metres the orbit of a tail is not reached by a slide from the recording's last sample: on a launch
+        /// that is turned the two can lie far apart, and there the ship jumps (owner ruling 2026-12-26).
+        /// </summary>
+        internal const double MaxSlideMeters = 1000.0;
+
+        /// <summary>Whether <paramref name="traj"/> jumps to its tail over <paramref name="meters"/>. Never for a recording's
+        /// own predicted ending.</summary>
+        internal static bool JumpsTo(IPlaybackTrajectory traj, double meters)
+            => meters > MaxSlideMeters && (ReaimedTrajectory.UnwrapRecorded(traj) as Recording)?.Tail != null;
 
         private sealed class Made
         {

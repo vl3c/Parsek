@@ -27,8 +27,10 @@ tier = "operator"
 #   2. no step where the probes for Laythe and Pol come to Jool;
 #   3. no step at both edges of Laythe, Vall, Pol and Bop, each read on that probe's own recording. Inside a moon's space the
 #      probe flies its recorded path, so a clean edge in and out is a pass as low as the recorded one.
-# NOT COVERED: where the probes for Vall and Bop come to Jool. Nobody recorded them there, so nothing is drawn
-# (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS).
+#   4. on launch 0, a far watch of the Vall probe stays with it where nobody recorded it, and goes on to its next recording;
+#   5. at the end of launch 0, the Laythe probe and the carrier are still drawn while the last probe flies
+#      (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS). Added 2026-12-26, owed a flight.
+# NOT REQUIRED: a clean edge where the probes for Vall and Bop come to Jool, which nobody recorded; a jump there is red.
 # A RED MEANS: at `method=direct-tour`, the flight is refused again; at the edge of Kerbin, the launch itself; at one probe's
 # edges alone, the way that probe is given where it parts; at `clean=1`, the search took a launch that does not fit all four.
 #
@@ -70,6 +72,16 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+240258}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+240486}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+240498}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0, the Vall probe on its way, where nobody recorded it: watched over the ends of two such stretches, 0.9 s apart.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+8564834}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", rec = "e747b016ad87ca0600a2acfb9c3bf066", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl97-unrecorded" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ffl97-vall-probe-where-nobody-recorded" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8564858}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl97-unrecorded-end" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Launch 0, Laythe probe: 60 s before the edge Sun to Jool, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21664890}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21664902}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -124,6 +136,15 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23713808}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl97-launch0-pol-probe-past-pol" }, expect = "OK" },
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
+  # Launch 0: the Laythe probe is done for 39 days and the carrier for 1,067, and both wait on their last orbits for the Pol probe.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", rec = "1f910b91b46b370060c3d243721eb84c", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl97-laythe-probe-waits" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "612992dd7fa6de41abc012048f8e6e6b", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl97-carrier-waits" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "74c4a379a626af66032f3af2b57a49d9" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1, carrier: 60 s before the edge Kerbin to Sun, then 180 s after it.
@@ -272,6 +293,11 @@ required = [
   "MissionLoopUnit: mission='[^']*' tree=74c4a379a626af66032f3af2b57a49d9 ship=2 tour=\\(parting\\)-Jool\\*1 parts=150135113\\.9 ",
   "MissionLoopUnit: mission='[^']*' tree=74c4a379a626af66032f3af2b57a49d9 ship=3 tour=\\(parting\\)-Jool\\*1 parts=150422017\\.7 ",
   "MissionLoopUnit: mission='[^']*' tree=74c4a379a626af66032f3af2b57a49d9 ship=4 tour=\\(parting\\)-Jool\\*1 parts=150422130\\.8 ",
+  # Drawn where nobody recorded it, and after its last recording until the last ship is done.
+  "\\[LoopTail\\] drawn past its end: recording=e747b016ad87ca0600a2acfb9c3bf066 ",
+  "\\[LoopTail\\] drawn past its end: recording=1f910b91b46b370060c3d243721eb84c ",
+  "\\[LoopTail\\] drawn past its end: recording=612992dd7fa6de41abc012048f8e6e6b ",
+  "(?s)MISSIONMARK label=ffl97-unrecorded (?:(?!Exiting watch mode for recording|transition from=Following to=HandoverBack|MISSIONMARK label=ffl97-unrecorded-end ).)*?follow re-keyed to the watched recording from=#[0-9]+ id=\\w+ to=#[0-9]+ id=cfa6a7d013f9b13038aaf61ae43be8fc",
   "launch worked out: mission=\\S+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Jool ",
   "launch worked out: mission=\\S+ ship=2 launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
   "launch worked out: mission=\\S+ ship=3 launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",

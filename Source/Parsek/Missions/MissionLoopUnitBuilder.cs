@@ -780,9 +780,16 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            List<(uint Pid, string Guid)> realStations = StationsOfOtherMissions(readTrip, tree, memberWindowByIndex, committed);
+            // Where ships part, each is drawn until the last of them is there. How long that is on its own clock differs with
+            // the laps each launch leaves out: its window is long enough for all, and LaunchTimings.FlightEndUT ends it.
+            double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithDrawnTails(
+                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex);
             if (launch.Parted != null)
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
-                    ship.MemberWindows = WithDrawnTails(ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT);
+                    ship.MemberWindows = WithDrawnTails(
+                        ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex);
             AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {
@@ -792,7 +799,7 @@ namespace Parsek
                 spanEndUT = launch.SpanEndUT;
                 renderSpanEndUT = spanEndUT;
                 foreach (int index in memberIndices)
-                    renderSpanEndUT = Math.Max(renderSpanEndUT, launch.MemberWindows[index].EndUT);
+                    renderSpanEndUT = Math.Max(renderSpanEndUT, mainWindows[index].EndUT);
             }
             // The transfer member's recorded segments ride the unit so the S4 site-align offset can
             // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
@@ -816,7 +823,7 @@ namespace Parsek
                 launch.Reaim, bodyInfo, ref launch.LaunchHold.Engaged, ref launch.LaunchHold.RotationPeriodSeconds, ref launch.LaunchHold.SoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
-                launch.OverlapCadenceSeconds, WithDrawnTails(launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, spanEndUT), launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
+                launch.OverlapCadenceSeconds, mainWindows, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
                 launch.LoiterCuts, launch.ArrivalHold.HoldSeconds, launch.ArrivalHold.HoldAtUT,
                 launch.ArrivalHold.AlignPeriodSeconds, launch.ArrivalHold.AmberReason,
                 launch.LaunchHold.RotationPeriodSeconds, launch.LaunchHold.Engaged, launch.LaunchHold.SoiExitUT,

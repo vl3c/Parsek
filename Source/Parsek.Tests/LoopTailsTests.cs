@@ -250,13 +250,46 @@ namespace Parsek.Tests
         }
 
         private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Drawn(
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<Recording> recs, double spanEnd)
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<Recording> recs, double spanEnd,
+            params (uint Pid, string Guid)[] stations)
         {
             var tree = new RecordingTree { Id = "t", RootRecordingId = recs[0].RecordingId };
             foreach (Recording rec in recs)
                 tree.Recordings[rec.RecordingId] = rec;
             return MissionLoopUnitBuilder.WithDrawnTails(windows, MissionStructureBuilder.Build(tree), recs,
-                recs.Select((r, i) => (r.RecordingId, i)).ToDictionary(p => p.RecordingId, p => p.i), spanEnd);
+                recs.Select((r, i) => (r.RecordingId, i)).ToDictionary(p => p.RecordingId, p => p.i), spanEnd, stations.ToList());
+        }
+
+        // catches: a second copy of a real station flying beside it for the rest of the flight; a ship drawn on its own orbit
+        // while it is docked.
+        [Fact]
+        public void NoTail_ForARealStation_NorForADockedShip()
+        {
+            Recording a = Piece("a", 100.0, 200.0, TerminalState.Orbiting);
+            a.VesselPersistentId = 7;
+            var recs = new List<Recording> { a };
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 200.0),
+            };
+            Assert.Same(windows, Drawn(windows, recs, 900.0, (7u, null)));
+            Assert.NotSame(windows, Drawn(windows, recs, 900.0, (8u, null)));
+
+            recs = new List<Recording> { Piece("a", 100.0, 200.0, TerminalState.Docked), Piece("b", 300.0, 400.0) };
+            windows[1] = new GhostPlaybackLogic.LoopUnit.MemberWindow(300.0, 400.0);
+            Assert.Same(windows, Drawn(windows, recs, 400.0));
+        }
+
+        // catches: a ship that dashed 65 km in five seconds to the orbit of its tail, away from its map marker.
+        [Fact]
+        public void ATailFarFromTheLastSample_IsJumpedTo()
+        {
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.Orbiting, Orbit(100.0, 200.0));
+            Recording view = LoopTails.Of(rec, 9000.0, null, out _);
+            Assert.True(LoopTails.JumpsTo(view, 1001.0));
+            Assert.True(LoopTails.JumpsTo(new ReaimedTrajectory(view, view.OrbitSegments), 1001.0));
+            Assert.False(LoopTails.JumpsTo(view, 999.0));
+            Assert.False(LoopTails.JumpsTo(rec, 65000.0));
         }
 
         // ---- the rows of the scenes

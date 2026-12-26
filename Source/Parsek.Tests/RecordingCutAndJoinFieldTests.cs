@@ -243,7 +243,7 @@ namespace Parsek.Tests
             .Add("state of this session, never saved",
                 CutFate.FirstHalf, JoinFate.Earlier,
                 "RestoredFromCommittedTreeThisFrame", "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint",
-                "ShipRowOf")
+                "ShipRowOf", "Tail")
             .Add("names the path a read view holds; 0 on every stored recording",
                 CutFate.FirstHalf, JoinFate.Earlier,
                 "ViewPathKey")
@@ -448,7 +448,7 @@ namespace Parsek.Tests
             "BodyTransitionSequenceCacheTrackSectionCount", "BodyTransitionSequenceCacheSegmentBodyName",
             "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
             "RestoredFromCommittedTreeThisFrame", "cachedPreReFlyAnchorRecordingSessionId",
-            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "ViewPathKey",
+            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "Tail", "ViewPathKey",
         };
 
         private static object Value(Recording rec, string name) => Fields[name].GetValue(rec);

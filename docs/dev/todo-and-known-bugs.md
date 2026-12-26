@@ -77,7 +77,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - What the player saw: the ghost gone one second after the first piece ended, and a watch of it over after 30 s, although the next piece was still to come. The pauses found last from 1.2 s to 3 min 53 s.
 - **Fix:** the ghost coasts on its end orbit until the next piece starts, and hands a watch over there: the continuation coast that already did this between two flights of a ship (`ParsekPlaybackPolicy.TryStartChainPauseCoast`). A ship with no orbit that clears its body stands where it ended, for a pause up to 5 s (`SeamCarry.StandingSeconds`), and a watch waits for the start of the next piece, 45 s of real time at most.
-- Left: on the ground or in the air a pause over 5 s still hides an unwatched ship. A looped one is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- Left: on the ground or in the air a pause over 5 s still hides an unwatched ship. A looped one is always drawn (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS).
 - A piece whose stored end orbit belonged to a later prediction coasted in the wrong place: CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION.
 - Tests: `ChainPauseCoastTests`.
 
@@ -1071,14 +1071,15 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS: a looped or route ship is hidden for the time nobody recorded it, between two of its recordings [FILED 2026-12-24 from `duna-two-stations-recorded` (lane DSS-1); computed, not looked at in the game; loops and supply routes, low, a question for the owner; OPEN]
+## ~~LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS~~: a looped or route ship is hidden for the time nobody recorded it, between two of its recordings [FILED 2026-12-24 from `duna-two-stations-recorded` (lane DSS-1); FIXED 2026-12-26 (1.0.6); loops and supply routes, medium; flights owed]
 
-- What the player sees: 45 s after it leaves the first Duna station the ship is gone, and 188 s later it is back on its orbit.
-- Cause: the flight was committed there and taken up again later with Fly or Switch-To. Between the two recordings (UT 72353312.46 to 72353500.04) no recording holds the ship. `CoastBridgePlayback` spans a hole inside one recording, not one between two.
-- The same hole keeps the landing-side trigger off (`Reaim/DescentTrigger.cs`, contiguous=False), so this flight does not wait at Duna's edge as `duna-second-station` does.
-- To decide: draw the orbit it left on across the hole when both sides lie on one orbit, or leave it hidden. "Never leaves a part out" is about flown parts; this one was flown and not recorded.
-- Rows: `NobodyRecorded` in `SituationMatrixTests` (loop and route).
-- Since 2026-12-26 a plain replay does draw it: the ship coasts on its end orbit until the next recording starts (SHIP-GONE-IN-A-CHAIN-PAUSE). Loops and routes wait for the owner's answer.
+- What the player saw: 45 s after it leaves the first Duna station the ship is gone, and 188 s later it is back on its orbit. A probe let go on the way to Jool is gone for months, and a watch of it ends.
+- Cause: the flight was committed there and taken up again later with Fly or Switch-To. Between the two recordings no recording holds the ship. `CoastBridgePlayback` spans a hole inside one recording, not one between two.
+- **Owner, 2026-12-26:** a looped or route ship is always drawn, a jump is fine; `route-and-loop-rules.md`, "The ship is always drawn", with the exception of a paused route.
+- **Fix:** the ship is drawn on from the end of its recording on the orbit it was left on, to its next recording or to the end of the flight (`LoopTails`, `MissionLoopUnitBuilder.WithDrawnTails`, `PlaybackRows.ShowTails`; contract in `source-file-contracts.md`, "PlaybackRows.cs"). No launch time moves. Log: `[LoopTail] drawn past its end: recording= ... how=`.
+- Not timed by it: the landing-side trigger (`Reaim/DescentTrigger.cs`, contiguous=False) stays off for `duna-two-stations-recorded`, so this flight does not wait at Duna's edge as `duna-second-station` does.
+- Left, to be shown to the owner one by one: docked with no recorded place beside the station; the short moments at a dock, undock or EVA on the map, at the Space Center and for the further ships; the mother ship during a landing that waits for its ground.
+- Tests: `AlwaysDrawnTests` (every ship of every matrix flight, no gap until its launch is over, and on the map the orbit of the flight view); `LoopTailsTests`; `Meets` rows in `SituationMatrixTests` and `ProbesToJoolMatrixTests`; `MarkerMatrixTests` holds the map marker to the ship along the tails.
 
 ---
 
