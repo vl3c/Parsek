@@ -94,6 +94,8 @@ Not released yet.
   dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Those that go on from that station to a moon or second station there now wait docked** until it
   is in reach, a moon's station too, and dock with the first again. (LOOP-STATION-THEN-ITS-MOON)
+- **Those that dock at a tilted station there and then land now meet both:** the ship stays docked
+  until the landing place comes round. (LOOP-TILTED-STATION-THEN-GROUND)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol

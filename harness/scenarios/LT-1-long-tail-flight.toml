@@ -55,7 +55,7 @@ tier = "nightly"
 # 2026-12-26: SpawnTerminalOrbit gained a fifth cell (a spawn held 10 s, 10 min and 50 min
 # after the last recorded frame, todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN), and its
 # surface-relative cell's expected yaw changed with the fix: 4/4/0/0 -> 5/5/0/0, the
-# aggregate 55/48/0/7 -> 56/49/0/7. Not yet flown at this pin.
+# aggregate 55/48/0/7 -> 56/49/0/7. Flown at this pin: 2026-12-26_1504, PASS attempt 1, 296 s.
 description = "Run the 29 long-tail in-game categories as one multi-category batch at FLIGHT over the injected synthetic corpus, every constituent pinned whole."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "multi-category", "long-tail", "LT-1"]

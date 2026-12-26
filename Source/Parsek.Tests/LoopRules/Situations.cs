@@ -281,6 +281,10 @@ namespace Parsek.Tests.LoopRules
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
                             && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
                             most = MostDocked(f, audit, undock, w.Body) + undock.UT - w.ReplayUT;
+                        // "Laps until the landing place has turned under the ship", from a tilted or stretched station.
+                        if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is GroundWaitArrivalAim ground
+                            && ground.LeaveUT > w.ReplayUT && ground.LeaveUT <= undock.UT + 1.0)
+                            most = ground.LongestWaitSeconds + undock.UT - w.ReplayUT;
                         if (w.Seconds > most + 1.0)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
