@@ -4349,7 +4349,7 @@ is itself flown or about to be.
 Proof: xUnit `FlightStateGhostBudgetPatchTests`, `RaceVesselFocusTests`; in game RACE-28-older-saves-refused, which
 runs with stock's limit off and requires the line `race debris limit, MAX_VESSELS_BUDGET -1 -> 100` (green
 with the focus fix, `2026-12-26_2302`), and the new cell `FlyReachesItsVesselPastTheDebrisLimit` on
-RACE-24-rival-cells-orbit, which passed the same day in a run that was red on another cell (MP-RIVAL-HEADER).
+RACE-24-rival-cells-orbit, which passed the same day in a run that was red on another cell (MP-RIVAL-HEADER-LOADER).
 
 ## ~~MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet~~ [DONE 2026-12-24, PR 3722; multiplayer R1-29, design 7.16; lane RACE-28 green]
 
