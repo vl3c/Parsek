@@ -22,6 +22,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TEST-SUITE-SLOW-LOOP-TABLES~~: the xUnit suite took more than three times as long again within ten days, and the 10 s limit per test did not see it [FILED 2026-12-26 on the owner's question after a first test run of 24 minutes on the PC; FIXED 2026-12-26; tests, CI, medium]
+
+Measured on main `67dcf0f` on a 4-core cloud box, four shards: 67,374 tests, 3,738 s of test time, 1,133 s wall. On 2026-12-22 the same box took about 300 s for the whole suite (TEST-SUITE-SLOW-FIXTURE-SWEEPS, archived).
+
+- Cause: the loop and route tables written since 2026-12-24 (`Source/Parsek.Tests/LoopRules`) take 64% of it. Four theories go over the same 500 rows, and each case made the flight, loaded it and searched for its launches again. Each case stays under 10 s, so the limit per test passed them all.
+- The shard weights (`scripts/test-shard-weights.txt`) were made on another machine and left out what came later, so the shards ended five minutes apart.
+
+**Fix,** no test removed, no check, step or seed changed:
+
+1. A made-up flight is worked out once per process (`FlightForge.Made.cs`); every caller still gets recordings, pieces and stations of its own.
+2. A row of the matrices is loaded once and all its checks run on it (`RowChecks`); each case still reports its own result and output. A refused flight now fails the three theories that returned early on it.
+3. The launches found for a flight are kept while the bodies stay the same (`LoopFlight.KeepSearchesOf`). With every kept answer worked out again beside it: 12,066 of 12,066 alike.
+4. Product code, the same digits as before: ships of one flight share the search for the cheapest path of a window (`WindowPaths.CheapestCost`), and an orbit takes the sines and cosines of its angles once (`TwoBodyOrbit.WithRotation`). The game's own launch search gains as well.
+5. `UndockStationHalfTests` reads its craft files through `FixtureCorpus.LoadSnapshotNode`.
+6. New shard weights from the timed run.
+
+Result on the same box with the same four shards, main `90789c2a` joined: 67,443 tests, 0 failed, 3,252 s of test time, 851 s wall (1,133 before), the shards within 5% of each other. The four checks over the rows of the matrices went from 957 s to 415 s. A GitHub runner needs a little more than half the time of this box (by the class times of PR #3852).
+
+- Proof: every case of the changed classes was compared with the run before, by name, result and printed output: nothing missing, no line different. The review found that the kept flights blinded the two rounding-error theories of `ForgedFlightSteadyTests` (the shake was not in the key); it is now, and with a shake of 1e-3 in place of 1e-14 36 of their cases fail. A planted fault in `GhostRenderDirector.IsPartTheShipHasLeft` (it never says yes) fails 88 cases of `AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` and none of the other three checks of the same rows.
+- The tests added since the audit of 2026-12-22 were read for weak ones in the same pass: 54 source gates that a commented-out line fooled, and a few others (`docs/dev/done/research/test-quality-audit-2026-12-26/`).
+- Left: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`. Nothing watches the time of the whole suite, only that of a single test.
+
 ## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, LIVE-PROVEN by MRW-24 `2026-12-26_1942`]
 
 - Seen (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC, 18:33:55): `]` from the Poll probe to the Laythe probe did not start, the watch ended and was found again on the Poll probe with the default view. Afterwards `]` no longer offered the Laythe probe until its next recording began.
