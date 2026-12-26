@@ -1278,6 +1278,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   same tick (`placed-to-terminal-orbit`), since that scene drives a terminal-orbit vessel with no
   stored bounds (since step 9 it switches in place, next section). `continuation-taken-over` and
   the loop window teardown still remove; the flight chain re-point is a mode switch since step 9.
+- A flight ghost on its recorded samples (`flightStateVectorOrbitTrajectories`) goes over to its
+  conic where a coast stored as an orbit begins (`TryFindCoastSegmentForStateVectorGhost`: an
+  OrbitalCheckpoint section with a segment over the head): a state-vector update is refused there,
+  so it had no icon until the next samples (todo MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES).
 - The vessel, its pid, name and type never change across a switch, so nothing keyed on them needs
   a refresh; the target, focus and the Tracking Station row survive a gap or a threshold crossing.
   The name / type refresh of PR 3072 (`RefreshGhostProtoNamesAndTypes`) runs at the step 9 chain

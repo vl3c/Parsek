@@ -532,7 +532,7 @@ namespace Parsek
             Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);
             Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation : Quaternion.identity;
 
-            entry.ghost.transform.position = targetPosition;
+            entry.ghost.transform.position = targetPosition + entry.seamCarryOffset;
             entry.ghost.transform.rotation =
                 host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
 
@@ -2087,6 +2087,7 @@ namespace Parsek
         }
 
         private TrajectoryPlaybackFlags[] rowFlagsScratch;
+        private readonly SeamCarryTable seamCarries = new SeamCarryTable();
 
         /// <summary>
         /// The flags of every row the engine plays: the committed recordings' own, then those of the further
@@ -2142,6 +2143,7 @@ namespace Parsek
             of.needsSpawn = false;
             of.isChainSeamSuccessor = false;
             of.isSeatDismountSuccessor = false;
+            of.seamSuccessors = null;
             bool ownReason = recorded.skipReason == GhostPlaybackSkipReason.HistoricalNotReplayed
                 || recorded.skipReason == GhostPlaybackSkipReason.ExternalVesselSuppressed;
             of.skipReason = idle ? GhostPlaybackSkipReason.BeforeActivation
@@ -2265,6 +2267,7 @@ namespace Parsek
 
             // Pre-compute flags
             TrajectoryPlaybackFlags[] flags = ComputePlaybackFlags(committed, currentUT, activeReFlyMarker);
+            seamCarries.Stamp(flags, committed, RecordingStore.StateVersion);
 
             // Build frame context
             var ctx = new FrameContext

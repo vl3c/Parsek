@@ -209,6 +209,19 @@ namespace Parsek
         /// frames.
         /// </summary>
         public bool isSeatDismountSuccessor;
+
+        /// <summary>
+        /// The rows this recording's vessel goes on in within a moment of its end (<see cref="SeamCarry"/>), null
+        /// for none: its ghost is drawn on until theirs are.
+        /// </summary>
+        public int[] seamSuccessors;
+
+        /// <summary>When the last of <see cref="seamSuccessors"/>, or after a short pause the next piece of the
+        /// chain, has its first sample; 0 for none.</summary>
+        public double seamUntilUT;
+
+        /// <summary>The successors' ghosts take some frames to build, and the old one waits for them.</summary>
+        public bool seamWaitsForBuild;
     }
 
     /// <summary>

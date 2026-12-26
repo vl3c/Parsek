@@ -470,6 +470,11 @@ namespace Parsek
 
             // (3) Not in THIS member's window (the shared clock is outside [StartUT, EndUT]), or in
             // the inter-cycle tail-wait (cadence greater than span): hide / destroy THIS member's ghost.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow
+                && !approachFrame.IsActive && !descentMember && !hiddenForDescentHandoff && !hiddenAfterLanding
+                && IsUnitMemberCarriedAcrossSeam(
+                    i, traj, f, trajectories, unit, spanLoopUT, memberEndUT, unitCycle, state))
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
             {
                 HideUnitMemberOutsideWindow(

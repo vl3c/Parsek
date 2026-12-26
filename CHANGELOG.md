@@ -12,6 +12,10 @@ Not released yet.
 
 - **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
+  a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **A probe that separates is on screen from its first moment** in new recordings, no longer half
+  a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
   off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
@@ -84,6 +88,8 @@ Not released yet.
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
+- **A replayed ship keeps its icon on the flight map as it coasts away from a station** or a burn,
+  also after a time jump. (MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Loops and routes to a station on a slightly tilted orbit round a moon launch far more often,**
