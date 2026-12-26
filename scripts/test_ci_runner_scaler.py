@@ -174,7 +174,8 @@ class ScaleTests(unittest.TestCase):
             self.assertIn("DELETE actions/runners/22/labels/parsek-pc", calls)
         self.assertEqual(self.scale(12800, (2, 4), pair, limits)[0], (2, 3))
         pair[1] = runner(2, labelled=False)
-        self.assertEqual(self.scale(12700, (1, 3), pair, limits)[0], (1, 3))
+        for room in (12700, 12810, 13090):
+            self.assertEqual(self.scale(room, (1, 3), pair, limits)[0], (1, 3), "comes back with room to spare only")
         self.assertEqual(self.scale(13200, (1, 3), pair, limits)[0], (2, 3))
         pair[0] = runner(1)
         self.assertEqual(self.scale(11300, (1, 3), pair, limits)[0], (2, 3))

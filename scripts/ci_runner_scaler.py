@@ -278,7 +278,8 @@ def beside_running_jobs(plan, before, streak, busy_limits, room):
     busy units' memory.high in MB, which tells how large each was started."""
     idle = plan[0] - len(busy_limits)
     running = sum(high - UNIT_HIGH_MB for high in busy_limits)
-    if idle <= 0 or running + idle * job_mb(plan[1]) <= room:
+    spare = UP_SLACK_MB if plan[0] > before[0] else 0
+    if idle <= 0 or running + idle * job_mb(plan[1]) + spare <= room:
         return plan, streak
     if plan[0] > before[0]:
         return before, UP_READINGS - 1
