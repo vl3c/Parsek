@@ -41,11 +41,15 @@ namespace Parsek.Tests.LoopRules
                 double worst = 0.0;
                 string where = "";
                 int undrawn = 0;
+                var blank = new List<string>();
                 foreach (Decided gap in all.Where(d => d.Sample.Coverage == Coverage.InInteriorGap))
                 {
-                    if (gap.Sample.LeftOutCoast.Payload.HasConic
+                    if ((gap.Sample.LeftOutCoast.Payload.HasConic || gap.Sample.BeforeGap.Treatment == Treatment.TracedPath)
                         && !GhostRenderDirector.Decide(gap.Sample, default(GhostRenderIntent), "x").Visible)
                         undrawn++;
+                    if (gap.Sample.BeforeGap.Treatment == Treatment.TracedPath && !gap.Sample.LeftOutCoast.Payload.HasConic
+                        && NoLineAt(world, f, gap))
+                        blank.Add(FormattableString.Invariant($"member {gap.Member} at {gap.UT:R}"));
                     foreach (Decided from in conics)
                     {
                         GhostRenderIntent before = GhostRenderDirector.Decide(from.Sample, default(GhostRenderIntent), "x");
@@ -70,8 +74,21 @@ namespace Parsek.Tests.LoopRules
                     }
                 }
                 Assert.Equal(0, undrawn);
+                Assert.Equal(new string[0], blank.ToArray());
                 Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
             }
+        }
+
+        // Past a burn's last sample no line lies ahead before the next orbit starts: the burn's own must stay.
+        private static bool NoLineAt(LoopWorld world, LoopFlight f, Decided gap)
+        {
+            Recording rec = f.Committed[gap.Member];
+            GhostRenderIntent shown = GhostRenderDirector.Decide(gap.Sample, default(GhostRenderIntent), "x");
+            return !GhostPlaybackLogic.FliesOffItsSamples(gap.Member, rec, gap.Live, gap.UT, f.Units)
+                && GhostTrajectoryPolylineRenderer.FindHeadLeg(
+                    GhostTrajectoryPolylineRenderer.BuildLegsForRecording(
+                        rec, (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo s) => Surface(world, body, out s)).ToArray(),
+                    gap.UT, shown.SegmentEndUT) < 0;
         }
 
         private static double OffTheShip(LoopWorld world, OrbitSegment orbit, Decided at)
