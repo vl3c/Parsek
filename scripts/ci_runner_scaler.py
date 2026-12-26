@@ -86,6 +86,13 @@ KSP_MB = 3800
 KSP_COMMIT_MB = 9400
 # A KSP from any other folder is the game Vlad plays, with more mods.
 PLAYER_KSP_MB = 7000
+# While scripts/release.py runs on Windows (both builds, then the whole suite in
+# a Debug and a Release test host side by side): at most this many runners, so
+# its timing-sensitive tests keep their CPU, and this much memory per host, an
+# estimate from the suite's size under mono.
+RELEASE_RUNNERS = 1
+RELEASE_HOSTS = 2
+RELEASE_HOST_MB = 5000
 # Room to spare before one more runner is let in, for UP_READINGS in a row.
 UP_SLACK_MB = 300
 UP_READINGS = 2
@@ -104,6 +111,8 @@ $o = Get-CimInstance Win32_OperatingSystem
 "mem|$([int64]$o.FreePhysicalMemory)|$([int64]$o.FreeVirtualMemory)"
 Get-Process vmmemWSL -ErrorAction SilentlyContinue | ForEach-Object { "vm|$($_.WS)|$($_.PM)" }
 Get-Process KSP_x64 -ErrorAction SilentlyContinue | ForEach-Object { "ksp|$($_.WS)|$($_.Path)" }
+Get-Process testhost* -ErrorAction SilentlyContinue | ForEach-Object { "testhost|$($_.WS)" }
+if (Get-CimInstance Win32_Process -Filter "Name LIKE 'py%'" | Where-Object { $_.CommandLine -match '(^|[\\/\s"''])release\.py' }) { "release" }
 "end"
 """
 
@@ -114,7 +123,8 @@ def parse_windows(text):
     """The probe's lines as {free, commit_free, vm_resident, vm_commit, ksp:
     [(MB, path)]}, in MB. The WSL machine is `vmmemWSL`; a plain `vmmem` is
     some other virtual machine, whose memory no CI job can use."""
-    out = {"free": None, "commit_free": None, "vm_resident": 0, "vm_commit": 0, "ksp": []}
+    out = {"free": None, "commit_free": None, "vm_resident": 0, "vm_commit": 0, "ksp": [],
+           "release": False, "testhosts": 0}
     ended = False
     for line in (text or "").splitlines():
         parts = line.strip().split("|")
@@ -124,6 +134,10 @@ def parse_windows(text):
             out["vm_resident"], out["vm_commit"] = int(parts[1]) // (1 << 20), int(parts[2]) // (1 << 20)
         elif parts[0] == "ksp" and len(parts) == 3:
             out["ksp"].append((int(parts[1]) // (1 << 20), parts[2]))
+        elif parts[0] == "testhost" and len(parts) == 2:
+            out["testhosts"] += int(parts[1]) // (1 << 20)
+        elif parts[0] == "release":
+            out["release"] = True
         elif parts[0] == "end":
             ended = True
     if out["free"] is None or not ended:
@@ -176,6 +190,9 @@ def capacity(win, wsl, used):
     # (a running job, page cache, memory not yet given back) serves a job.
     other = max(0, wsl["used"] - wsl["jobs"])
     grow, commit_grow = ksp_growth(win["ksp"], used)
+    if win["release"]:
+        build = max(0, RELEASE_HOSTS * RELEASE_HOST_MB - win["testhosts"])
+        grow, commit_grow = grow + build, commit_grow + build
     rooms = {
         "memory": win["free"] + max(0, win["vm_resident"] - other) - grow - MARGIN_MB,
         "commit": win["commit_free"] + max(0, win["vm_commit"] - other) - commit_grow - COMMIT_MARGIN_MB,
@@ -336,13 +353,15 @@ def scale(dry_run):
                         read_json_files(SLOT_LOCK_GLOB, ".ksp-slot-", ".lock"), now)
     rooms, room = capacity(win, wsl, used)
     why = held(local_mode())
-    target, streak = (0, 0) if why else decide(room, len(runners), current, read_streak())
+    most = min(len(runners), RELEASE_RUNNERS) if win["release"] else len(runners)
+    target, streak = (0, 0) if why else decide(room, most, current, read_streak())
     add, remove, start = plan_labels(runners, target)
     print("runners taking jobs: %d -> %d of %d (%d busy)%s | room MB: %s | Windows free %d, commit free %d, "
-          "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s" % (
+          "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s%s" % (
               current, target, len(runners), sum(1 for r in runners if r["busy"]), " [%s]" % why if why else "",
               " ".join("%s=%d" % kv for kv in sorted(rooms.items())), win["free"], win["commit_free"],
               win["vm_resident"], wsl["used"], wsl["jobs"], len(win["ksp"]), len(used),
+              " | release.py runs (at most %d, test hosts %d)" % (most, win["testhosts"]) if win["release"] else "",
               "".join([" | +" + n for n in add] + [" | -" + n for n in remove]
                       + [" | start " + n for n in start])))
     if dry_run:

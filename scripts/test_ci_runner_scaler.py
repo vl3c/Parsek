@@ -24,7 +24,7 @@ IDLE_WSL = {"total": 15992, "used": 960, "jobs": 80}
 
 def windows(free, resident, *ksp, commit=30000):
     return {"free": free, "commit_free": commit, "vm_resident": resident, "vm_commit": resident + 900,
-            "ksp": list(ksp)}
+            "ksp": list(ksp), "release": False, "testhosts": 0}
 
 
 def runner(n, online=True, busy=False, labelled=True):
@@ -74,6 +74,14 @@ class CapacityTests(unittest.TestCase):
     def test_the_commit_limit_counts_too(self):
         self.assertEqual(self.fits(windows(20000, 990, commit=4000), IDLE_WSL, set()), 0)
 
+    def test_the_release_build_keeps_its_memory_from_the_start(self):
+        win = dict(windows(18700, 990), release=True)
+        before = scaler.capacity(win, IDLE_WSL, set())[0]["memory"]
+        self.assertEqual(before, 18700 + 110 - 10000 - 1200)
+        running = dict(win, free=18700 - 8000, testhosts=8000)
+        self.assertEqual(scaler.capacity(running, IDLE_WSL, set())[0]["memory"], before)
+        self.assertGreaterEqual(before, scaler.need(1) + scaler.UP_SLACK_MB)
+
     def test_other_work_in_wsl_is_not_room_for_a_job(self):
         busy = {"total": 15992, "used": 9000, "jobs": 80}
         self.assertEqual(self.fits(windows(12000, 9500), busy, set()), 1)
@@ -118,7 +126,10 @@ class ReadingTests(unittest.TestCase):
     def test_windows_probe(self):
         text = "mem|7116800|17510400\r\nvm|1038090240|1950351360\r\nksp|4152360960|%s\r\nend\r\n" % (AUTO % "stock-minimal-2")
         self.assertEqual(scaler.parse_windows(text), {
-            "free": 6950, "commit_free": 17100, "vm_resident": 990, "vm_commit": 1860, "ksp": [(3960, AUTO % "stock-minimal-2")]})
+            "free": 6950, "commit_free": 17100, "vm_resident": 990, "vm_commit": 1860, "ksp": [(3960, AUTO % "stock-minimal-2")],
+            "release": False, "testhosts": 0})
+        read = scaler.parse_windows(text.replace("end", "testhost|2097152000\r\ntesthost|1048576000\r\nrelease\r\nend"))
+        self.assertEqual((read["release"], read["testhosts"]), (True, 3000))
         self.assertEqual(scaler.ksp_slot(AUTO % "stock-minimal-2"), "stock-minimal-2")
         self.assertIsNone(scaler.ksp_slot(r"C:\Users\x\Code\Parsek\Kerbal Space Program\KSP_x64.exe"))
 
