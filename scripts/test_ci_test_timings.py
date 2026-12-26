@@ -435,5 +435,79 @@ class MainTests(TempDirTestCase):
             self.assertLessEqual(seconds, timings.MAX_PIN_SECONDS, name + ": split it or make it faster")
 
 
+class GrowthTests(TempDirTestCase):
+    """--growth-from: the whole suite against the class times of an older run."""
+
+    FILE = dict(("Parsek.Tests.C%02dTests" % i, 10.0) for i in range(25))
+
+    def growth(self, times, default=0.1):
+        tests = [timings.TestTiming(cls + ".T", cls, seconds, "Pass") for cls, seconds in times.items()]
+        return timings.evaluate_growth(timings.aggregate(tests), self.FILE, default)
+
+    def test_a_slow_machine_is_not_growth(self):
+        growth = self.growth({cls: seconds * 1.8 for cls, seconds in self.FILE.items()})
+        self.assertAlmostEqual(1.8, growth["speed"])
+        self.assertAlmostEqual(0.0, growth["growth"])
+        self.assertEqual("", timings.growth_annotation(growth, "w.txt"))
+        self.assertIn("(+0%, machine speed taken out)", timings.render_growth(growth, "w.txt"))
+
+    def test_a_grown_and_a_new_class_warn_on_a_slow_machine_and_are_named_most_first(self):
+        times = {cls: seconds * 2.0 for cls, seconds in self.FILE.items()}
+        times["Parsek.Tests.C03Tests"] = 60.0
+        times["Parsek.Tests.NewTests"] = 100.0
+        growth = self.growth(times)
+        self.assertEqual([("Parsek.Tests.NewTests", None, 50.0), ("Parsek.Tests.C03Tests", 10.0, 30.0)],
+                         growth["classes"])
+        text = timings.render_growth(growth, "w.txt")
+        self.assertIn("WARNING: the whole suite takes 28% longer", text)
+        self.assertIn("50.0 s, not in the file  Parsek.Tests.NewTests", text)
+        self.assertIn("30.0 s, was 10.0 s  Parsek.Tests.C03Tests", text)
+        note = timings.growth_annotation(growth, "w.txt")
+        self.assertTrue(note.startswith("::warning title="))
+        self.assertIn("28%25 longer", note)
+        self.assertEqual(1, note.count("\n"))
+
+    def test_a_class_only_the_file_holds_hides_no_growth(self):
+        times = {cls: 10.0 for cls in list(self.FILE)[:22]}
+        times["Parsek.Tests.NewTests"] = 50.0
+        self.assertGreater(self.growth(times)["growth"], timings.GROWTH_WARNING)
+
+    def test_a_filtered_run_is_not_compared(self):
+        growth = self.growth({cls: 90.0 for cls in list(self.FILE)[:5]})
+        self.assertIsNone(growth)
+        self.assertIn("not compared", timings.render_growth(growth, "w.txt"))
+        self.assertEqual("", timings.growth_annotation(growth, "w.txt"))
+
+    def test_a_grown_suite_warns_and_does_not_fail(self):
+        tests = "".join('<test name="%s.T" type="%s" time="%s" result="Pass" />' % (cls, cls, seconds)
+                        for cls, seconds in list(self.FILE.items()) + [("Parsek.Tests.NewTests", 90.0)])
+        results = self.write("r.xml", "<assemblies><assembly>%s</assembly></assemblies>" % tests)
+        weights = self.write("w.txt", "# made by hand\ndefault\t0.1\n"
+                             + "".join("%s\t%s\n" % row for row in self.FILE.items()))
+        summary = os.path.join(self.dir, "summary.md")
+        before = os.environ.get("GITHUB_ACTIONS")
+        self.addCleanup(lambda: os.environ.pop("GITHUB_ACTIONS", None) if before is None
+                        else os.environ.__setitem__("GITHUB_ACTIONS", before))
+        os.environ["GITHUB_ACTIONS"] = "true"
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = timings.main([results, "--growth-from", weights, "--summary", summary, "--budget", "1000"])
+        self.assertEqual(0, code)
+        self.assertIn("\n::warning title=", out.getvalue())
+        with open(summary, encoding="utf-8") as handle:
+            self.assertIn("Parsek.Tests.NewTests", handle.read().split("## Time of the whole suite", 1)[1])
+
+    def test_an_unreadable_weights_file_does_not_fail_the_run(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = timings.main([self.write("r.xml", XUNIT), "--growth-from", os.path.join(self.dir, "none.txt")])
+        self.assertEqual(0, code)
+        self.assertIn("not compared, cannot read", out.getvalue())
+
+    def test_the_written_weights_file_reads_back(self):
+        agg = timings.aggregate([timings.TestTiming("A.T", "A", 2.0, "Pass"), timings.TestTiming("B.T", "B", 0.1, "Pass")])
+        self.assertEqual(({"A": 2.0}, 0.1), timings.parse_shard_weights(timings.render_shard_weights(agg)))
+
+
 if __name__ == "__main__":
     unittest.main()

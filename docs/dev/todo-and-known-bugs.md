@@ -37,12 +37,13 @@ Measured on main `67dcf0f` on a 4-core cloud box, four shards: 67,374 tests, 3,7
 4. Product code, the same digits as before: ships of one flight share the search for the cheapest path of a window (`WindowPaths.CheapestCost`), and an orbit takes the sines and cosines of its angles once (`TwoBodyOrbit.WithRotation`). The game's own launch search gains as well.
 5. `UndockStationHalfTests` reads its craft files through `FixtureCorpus.LoadSnapshotNode`.
 6. New shard weights from the timed run.
+7. The xUnit job now warns, and does not fail, when the whole suite takes 15% longer than `scripts/test-shard-weights.txt` says, and names the classes that grew most (`ci_test_timings.py --growth-from`; the machine's speed is taken out by the median class). Against the weights file of before this fix it warns on the slow run above (27% longer, with the loop tables on top) and not on the fixed one (9%).
 
 Result on the same box with the same four shards, main `90789c2a` joined: 67,443 tests, 0 failed, 3,252 s of test time, 851 s wall (1,133 before), the shards within 5% of each other. The four checks over the rows of the matrices went from 957 s to 415 s. A GitHub runner needs a little more than half the time of this box (by the class times of PR #3852).
 
 - Proof: every case of the changed classes was compared with the run before, by name, result and printed output: nothing missing, no line different. The review found that the kept flights blinded the two rounding-error theories of `ForgedFlightSteadyTests` (the shake was not in the key); it is now, and with a shake of 1e-3 in place of 1e-14 36 of their cases fail. A planted fault in `GhostRenderDirector.IsPartTheShipHasLeft` (it never says yes) fails 88 cases of `AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` and none of the other three checks of the same rows.
 - The tests added since the audit of 2026-12-22 were read for weak ones in the same pass: 54 source gates that a commented-out line fooled, and a few others (`docs/dev/done/research/test-quality-audit-2026-12-26/`).
-- Left: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`. Nothing watches the time of the whole suite, only that of a single test.
+- Left: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`.
 
 ## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, LIVE-PROVEN by MRW-24 `2026-12-26_1942`]
 

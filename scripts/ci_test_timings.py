@@ -4,7 +4,7 @@
 Usage:
     python3 scripts/ci_test_timings.py RESULTS [RESULTS ...] [--top N] [--csv DIR]
         [--summary FILE] [--budget SECONDS [--allowlist FILE] [--recheck SCRIPT]]
-        [--shard-weights FILE [--shard-weights-min SECONDS]]
+        [--shard-weights FILE [--shard-weights-min SECONDS]] [--growth-from FILE]
 
 RESULTS is either the xUnit v2 console XML (`xunit.console.exe ... -xml FILE`,
 root element `assemblies`) or a VSTest `.trx` file (`dotnet test --logger trx`,
@@ -68,6 +68,18 @@ MAX_MACHINE_FACTOR, so a test that is really slow fails on every machine. A
 fast machine does not lower the budget, and without a reference time the
 budget stays as it is.
 
+`--growth-from FILE` compares the time of the whole run with a weights file
+(scripts/test-shard-weights.txt, the class times of the run it was made from)
+and warns, never fails, when the suite takes over GROWTH_WARNING more: many
+new tests that are each within the budget slow a run as much as one slow test.
+The machine's speed is taken out first: it is the median, over the classes
+both runs hold, of the time now over the time in the file, so a slow runner
+does not warn and most classes would have to grow together to hide a growth.
+The warning names the classes that grew most, and on GitHub Actions it is an
+annotation on the run. A class only the file holds (deleted, or on another
+branch) counts on neither side. Growth that is wanted is taken over by
+refreshing the file with --shard-weights.
+
 The work is split into pure functions (parse -> aggregate -> render, and
 parse_allowlist -> evaluate_budget -> apply_recheck -> render_budget) so each
 part is tested on its own.
@@ -91,6 +103,12 @@ REFERENCE_SECONDS = 1.6
 MAX_MACHINE_FACTOR = 1.5
 # The longest a pinned test may take: one that cannot be split (owner, 2026-12-24).
 MAX_PIN_SECONDS = 20.0
+# --growth-from: the growth of the whole suite that warns, the least seconds a class takes in the
+# weights file to measure the machine by, how many such classes that needs, and the classes named.
+GROWTH_WARNING = 0.15
+GROWTH_CLASS_MIN = 1.0
+GROWTH_CLASSES_NEEDED = 20
+GROWTH_TOP = 10
 TRX_NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 
@@ -282,6 +300,70 @@ def render_shard_weights(agg, min_seconds=SHARD_WEIGHT_MIN):
              "default\t%.3f" % default]
     lines += ["%s\t%.3f" % (cls, seconds) for cls, seconds in listed]
     return "\n".join(lines) + "\n"
+
+
+def parse_shard_weights(text):
+    """A weights file as ({class: seconds}, default seconds)."""
+    weights = {}
+    default = 0.0
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, _sep, seconds = line.rpartition("\t")
+        if name == "default":
+            default = float(seconds)
+        else:
+            weights[name] = float(seconds)
+    return weights, default
+
+
+def evaluate_growth(agg, weights, default):
+    """How much longer the run took than the weights file says, on the machine
+    the file was made on: speed (this machine's time over that one's), before
+    and after (seconds, both on that machine), growth (0.15 = 15% more) and
+    classes [(class, before, after)], the ones that grew, most first; before
+    is None for a class the file does not name. None when the run holds too
+    few of the file's classes to tell the machine's speed."""
+    ratios = sorted(seconds / weights[cls] for cls, _count, seconds in agg["classes"]
+                    if weights.get(cls, 0.0) >= GROWTH_CLASS_MIN)
+    if len(ratios) < GROWTH_CLASSES_NEEDED or ratios[len(ratios) // 2] <= 0:
+        return None
+    speed = ratios[len(ratios) // 2]
+    before = after = 0.0
+    grown = []
+    for cls, _count, seconds in agg["classes"]:
+        was, now = weights.get(cls), seconds / speed
+        before += default if was is None else was
+        after += now
+        if now > (default if was is None else was):
+            grown.append((cls, was, now))
+    grown.sort(key=lambda row: (-(row[2] - (default if row[1] is None else row[1])), row[0]))
+    return {"speed": speed, "before": before, "after": after,
+            "growth": after / before - 1.0 if before > 0 else 0.0, "classes": grown}
+
+
+def render_growth(growth, path):
+    if growth is None:
+        return "Whole suite: not compared, the run holds too few of the classes in %s.\n" % path
+    percent = 100.0 * growth["growth"]
+    if growth["growth"] <= GROWTH_WARNING:
+        return ("Whole suite: %.0f s of test time against %.0f s in %s (%+.0f%%, machine speed taken out).\n"
+                % (growth["after"], growth["before"], path, percent))
+    lines = ["WARNING: the whole suite takes %.0f%% longer than when %s was made: %.0f s of test time, was %.0f s "
+             "(machine speed taken out). Classes that grew most:"
+             % (percent, path, growth["after"], growth["before"])]
+    for cls, was, now in growth["classes"][:GROWTH_TOP]:
+        lines.append("  %8.1f s, %s  %s" % (now, "not in the file" if was is None else "was %.1f s" % was, cls))
+    lines.append("  Make them faster, or refresh the file with --shard-weights and say so in the pull request.")
+    return "\n".join(lines) + "\n"
+
+
+def growth_annotation(growth, path):
+    """The warning as a GitHub Actions annotation, empty when there is none."""
+    if growth is None or growth["growth"] <= GROWTH_WARNING:
+        return ""
+    text = render_growth(growth, path).strip().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return "::warning title=The unit tests got slower::%s\n" % text
 
 
 def budget_key(name):
@@ -489,6 +571,8 @@ def main(argv=None):
     parser.add_argument("--shard-weights", metavar="FILE", help="write the class weights the sharded run balances by")
     parser.add_argument("--shard-weights-min", type=float, default=SHARD_WEIGHT_MIN, metavar="SECONDS",
                         help="leave out classes under this (default %g)" % SHARD_WEIGHT_MIN)
+    parser.add_argument("--growth-from", metavar="FILE",
+                        help="warn when the whole run takes much longer than this weights file says")
     args = parser.parse_args(argv)
     top = max(args.top, 0)
     gating = args.budget is not None
@@ -522,6 +606,18 @@ def main(argv=None):
 
     agg = aggregate(tests)
     sys.stdout.write(render_text(agg, top))
+    growth_text = ""
+    if args.growth_from:
+        try:
+            with open(args.growth_from, encoding="utf-8") as handle:
+                growth = evaluate_growth(agg, *parse_shard_weights(handle.read()))
+        except (OSError, ValueError) as error:
+            growth_text = "Whole suite: not compared, cannot read %s: %s\n" % (args.growth_from, error)
+        else:
+            growth_text = render_growth(growth, args.growth_from)
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                sys.stdout.write(growth_annotation(growth, args.growth_from))
+        sys.stdout.write("\n" + growth_text)
     if args.csv:
         write_csv(agg, args.csv)
     if args.shard_weights:
@@ -536,6 +632,8 @@ def main(argv=None):
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as handle:
             handle.write(render_markdown(agg, top))
+            if growth_text:
+                handle.write("## Time of the whole suite\n\n```\n" + growth_text + "```\n\n")
             if result is not None:
                 handle.write(render_budget_markdown(result, args.allowlist))
     return 1 if result is not None and result["offenders"] else 0

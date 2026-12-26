@@ -341,11 +341,14 @@ jobs:
       # test, to 15 s at most. Runs
       # after a red test step too, so a slow test shows with the failure; a
       # missing results file (the build failed) fails this step as well.
+      # --growth-from only warns: it compares the whole suite with the class
+      # times in scripts/test-shard-weights.txt, the machine's speed taken out,
+      # and names the classes that grew most when it takes 15% longer.
       - name: Slowest tests and the 10 s budget
         if: success() || failure()
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
-        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt --recheck scripts/cloud-test.sh
+        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt --recheck scripts/cloud-test.sh --growth-from scripts/test-shard-weights.txt
 
   # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
   # Always on GitHub's hosted runners. harness/lib (about 6,000 tests, six and
