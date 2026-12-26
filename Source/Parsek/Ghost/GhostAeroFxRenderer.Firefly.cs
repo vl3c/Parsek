@@ -80,17 +80,7 @@ namespace Parsek
         private double fireflyLastUT = double.NaN;
 
         /// <summary>The loaded Firefly, or null.</summary>
-        internal static Assembly FindFireflyAssembly()
-        {
-            if (AssemblyLoader.loadedAssemblies == null) return null;
-            foreach (AssemblyLoader.LoadedAssembly loaded in AssemblyLoader.loadedAssemblies)
-            {
-                if (loaded == null || loaded.assembly == null) continue;
-                if (GhostAeroFx.MatchStockAeroFxReplacement(loaded.name, loaded.dllName) == FireflyAssemblyName)
-                    return loaded.assembly;
-            }
-            return null;
-        }
+        internal static Assembly FindFireflyAssembly() => LoadedMods.Find(FireflyAssemblyName)?.assembly;
 
         /// <summary>In-game test only: whether ghosts draw Firefly's own flames in this scene.</summary>
         internal static bool FireflyUsableForTesting

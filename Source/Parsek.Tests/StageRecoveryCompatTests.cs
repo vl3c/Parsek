@@ -110,19 +110,6 @@ namespace Parsek.Tests
 
         // ============================================================ detection
 
-        [Fact]
-        public void Detection_ByAssemblyName()
-        {
-            Assert.True(StageRecoveryCompat.ContainsStageRecoveryAssembly(
-                new[] { "Assembly-CSharp", "Parsek", "StageRecovery" }));
-            Assert.True(StageRecoveryCompat.ContainsStageRecoveryAssembly(new[] { "stagerecovery" }));
-            Assert.False(StageRecoveryCompat.ContainsStageRecoveryAssembly(
-                new[] { "Assembly-CSharp", "Parsek", "RecoveryController", "FMRS", "StageRecoveryPlus" }));
-            Assert.False(StageRecoveryCompat.ContainsStageRecoveryAssembly(new string[0]));
-            Assert.False(StageRecoveryCompat.ContainsStageRecoveryAssembly(new string[] { null, "" }));
-            Assert.False(StageRecoveryCompat.ContainsStageRecoveryAssembly(null));
-        }
-
         [Theory]
         [InlineData(true, true, true, true)]
         [InlineData(false, true, true, false)]
