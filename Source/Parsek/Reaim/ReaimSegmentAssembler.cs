@@ -538,7 +538,7 @@ namespace Parsek.Reaim
             if (!replaced)
                 return null; // no heliocentric leg in this member -> faithful (body-relative legs follow their bodies)
 
-            result.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            result.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             // Coalesce same-orbit fragments the recorder split at recording-mode transitions, so a looped
             // member never lands its playback head in a too-short fragment (the decouple-seam flash). This
             // is the LEGACY/re-aim consumer's call; the new MapRender pipeline coalesces separately in

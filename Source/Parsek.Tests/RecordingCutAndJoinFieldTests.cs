@@ -255,7 +255,7 @@ namespace Parsek.Tests
                 "SegmentBodyDisplayLabelCacheLastPointBodyName", "BodyTransitionSequenceCache",
                 "BodyTransitionSequenceCachePointCount", "BodyTransitionSequenceCacheTrackSectionCount",
                 "BodyTransitionSequenceCacheSegmentBodyName", "BodyTransitionSequenceCacheStartBodyName",
-                "BodyTransitionSequenceCacheLastPointBodyName")
+                "BodyTransitionSequenceCacheLastPointBodyName", "boundsMemo")
             .ReFlyDiffers("the cut-off half is replaced, never waiting for a flight itself",
                 CutFate.FirstHalf,
                 "SupersedeTargetId", "SwitchSegmentSessionId", "FolderMergeHold", "SettingsHold")
@@ -449,6 +449,7 @@ namespace Parsek.Tests
             "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
             "RestoredFromCommittedTreeThisFrame", "cachedPreReFlyAnchorRecordingSessionId",
             "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "Tail", "ViewPathKey",
+            "boundsMemo",
         };
 
         private static object Value(Recording rec, string name) => Fields[name].GetValue(rec);

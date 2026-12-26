@@ -160,20 +160,20 @@ namespace Parsek
         // BuildSignature must not carry it, or every held launch would rebuild all units twice.
         internal bool WaitsForLaunch;
 
-        /// <summary>The launches that stayed home by their UT (null = none), and the UT from which every launch
-        /// does (NaN = none): what a flight with several ships under way reads instead of
+        /// <summary>The launches that stayed home by their <see cref="LaunchTimings.WindowUT"/> (null = none), and that of
+        /// the launch from which on every one does (NaN = none): what a flight with several ships under way reads instead of
         /// <see cref="WaitsForLaunch"/>, ship by ship. Set and lost with it.</summary>
         internal List<double> HeldLaunchUTs;
         internal double HeldFromUT = double.NaN;
 
-        /// <summary>Whether the ship that launched at <paramref name="launchUT"/> stayed home, give or take
+        /// <summary>Whether the ship of the launch known by <paramref name="windowUT"/> stayed home, give or take
         /// <paramref name="toleranceSeconds"/>.</summary>
-        internal bool StayedHome(double launchUT, double toleranceSeconds)
+        internal bool StayedHome(double windowUT, double toleranceSeconds)
         {
-            if (launchUT >= HeldFromUT - toleranceSeconds)
+            if (windowUT >= HeldFromUT - toleranceSeconds)
                 return true;
             for (int i = 0; HeldLaunchUTs != null && i < HeldLaunchUTs.Count; i++)
-                if (Math.Abs(HeldLaunchUTs[i] - launchUT) <= toleranceSeconds)
+                if (Math.Abs(HeldLaunchUTs[i] - windowUT) <= toleranceSeconds)
                     return true;
             return false;
         }

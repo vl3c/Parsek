@@ -338,6 +338,32 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(500.0, BisectedInstant(unit, 500.0, 0, -10.0, 1900.0), 2);
         }
 
+        // catches: the last dock of a run (the span end itself) counted a whole launch late when the wait at the target
+        // or a cut of a re-aimed flight puts the parked end one rounding short of it.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void DockAtTheSpanEnd_CountsInTheWait_WhateverTheRounding(bool holds, bool cut)
+        {
+            var random = new Random(3834);
+            for (int i = 0; i < 2000; i++)
+            {
+                double start = 1e5 * (1.0 + random.NextDouble()), span = 1e7 * (0.2 + random.NextDouble()), end = start + span;
+                double anchor = 1e8 * random.NextDouble() + end, hold = holds ? 1e4 * random.NextDouble() : 0.0;
+                var unit = new GhostPlaybackLogic.LoopUnit(
+                    ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: start, spanEndUT: end,
+                    cadenceSeconds: 2.0 * span, phaseAnchorUT: anchor, overlapCadenceSeconds: 2.0 * span, memberWindows: null,
+                    relaunchSchedule: null, reaimPlan: default(Parsek.Reaim.ReaimMissionPlan), reaimSchedule: null,
+                    loiterCuts: !cut ? null : new List<GhostPlaybackLogic.LoopCut>
+                        { new GhostPlaybackLogic.LoopCut { StartUT = start + 0.3 * span, LengthSeconds = 0.1 * span * random.NextDouble() } },
+                    arrivalHoldSeconds: hold, arrivalHoldAtUT: holds ? start + 0.8 * span : double.NaN);
+                Assert.Equal(0L, RouteLoopClock.DockCycleIndexAt(unit, end, anchor + 1.2 * span));
+                Assert.Equal(-1L, RouteLoopClock.DockCycleIndexAt(unit, end, anchor + 0.8 * span));
+            }
+        }
+
         // catches: the bisection using anchor + k * cadence on a non-uniform schedule
         // (launches at 900, 1300 and 1800: the docks 25 s after each).
         [Fact]

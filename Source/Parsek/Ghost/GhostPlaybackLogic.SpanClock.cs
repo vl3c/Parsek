@@ -86,13 +86,19 @@ namespace Parsek
             {
                 internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
 
-                internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId)
+                internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId,
+                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN)
                 {
                     StartUT = startUT;
                     EndUT = endUT;
                     RecordedEndUT = recordedEndUT;
                     NextRecordingId = nextRecordingId;
+                    SeamFromUT = seamFromUT;
+                    SeamUntilUT = seamUntilUT;
                 }
+
+                internal MemberWindow Held(double seamFromUT, double seamUntilUT)
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT);
 
                 internal double StartUT { get; }
                 internal double EndUT { get; }
@@ -103,6 +109,11 @@ namespace Parsek
 
                 /// <summary>The recording that takes over at the end of the tail, null when the flight ends there.</summary>
                 internal string NextRecordingId { get; }
+
+                /// <summary>The member's last sample and the first one of the recordings that take its ship over a moment
+                /// later (<see cref="SeamCarry"/>); NaN for a member that does not end at a seam.</summary>
+                internal double SeamFromUT { get; }
+                internal double SeamUntilUT { get; }
             }
 
             // committed index -> trimmed render window. Null / absent = no trim (the member renders
@@ -659,6 +670,20 @@ namespace Parsek
             internal double MemberEndUT(int committedIndex, double fallback)
                 => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w)
                     ? w.EndUT : fallback;
+
+            /// <summary>
+            /// Is this member's ship between the last sample of its recording and the next recording of its flight at
+            /// <paramref name="loopUT"/>? The map, the Tracking Station and the Space Center draw it at that sample
+            /// (<paramref name="heldUT"/>) until the next recording starts.
+            /// </summary>
+            internal bool IsHeldAtSeam(int committedIndex, double loopUT, out double heldUT)
+            {
+                MemberWindow w = default(MemberWindow);
+                bool held = memberWindows != null && memberWindows.TryGetValue(committedIndex, out w)
+                    && loopUT > w.SeamFromUT && loopUT < w.SeamUntilUT;
+                heldUT = held ? w.SeamFromUT : double.NaN;
+                return held;
+            }
 
             /// <summary>True when a member is drawn past the end of its recording (<see cref="LoopTails"/>):
             /// until <paramref name="untilUT"/>, where <paramref name="nextRecordingId"/> takes over.</summary>
@@ -3599,7 +3624,7 @@ namespace Parsek
                         out double standaloneUT, out renderHidden, units.OwnerByIndex))
                     return standaloneUT;
                 renderHidden = false;
-                return liveUT;
+                return SeamCarryTable.TryHold(i, memberEndUT, liveUT, out double heldUT) ? heldUT : liveUT;
             }
 
             // Interval-level start/end trim: clamp to this member's trimmed render window (falls
@@ -3615,6 +3640,7 @@ namespace Parsek
             // relaunch (one copy on this seam). Inert on a unit with no fall.
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
+            HoldAtSeam(unit, i, ref decision, ref loopUT);
 
             // Station approach: the docked pair, and a timing-only carrier docked early, are
             // hidden while the live station exists, the flight engine's own rule

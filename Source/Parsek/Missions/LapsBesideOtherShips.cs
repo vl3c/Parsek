@@ -238,7 +238,7 @@ namespace Parsek
                     if (piece.endUT > piece.startUT)
                         orbits.Add(piece);
                 }
-            orbits.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            orbits.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             for (int i = 0; i < orbits.Count;)
             {
                 OrbitSegment first = orbits[i];

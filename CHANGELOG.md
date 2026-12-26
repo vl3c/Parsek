@@ -157,6 +157,8 @@ Not released yet.
   planet's edge, and meet the station there. (LOOP-JUMPS-ON-ARRIVAL)
 - **Loops and routes that dock at a tilted station of another planet and then land there** meet
   both: the ship stays docked until the landing place comes round. (LOOP-TILTED-STATION-THEN-GROUND)
+- **Loops and routes with two stops near home before another planet** no longer jump on the way out:
+  they wait at the second stop for the window. (LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET)
 - **Looped landings on other planets come down on their spot without waiting far out,** on moons
   like Gilly too. A few still jump, wait, or fly every second window. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes that dock at a station on the ground keep their launch time,** and one on
@@ -238,6 +240,8 @@ Not released yet.
   second station drawn beside yours. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Pausing a route lets the run on its way finish,** a sent run can no longer be cancelled, and a
   new interval or a moved station skips or repeats no delivery. (ROUTE-SEND-CANCELLED-MID-RUN)
+- **A supply route's last delivery no longer waits for the next launch now and then,** as on some
+  flights between planets. (ROUTE-LAST-DOCK-ROUNDS-PAST-THE-END)
 - **A supply route whose station or partner is gone says so,** and the Logistics window shows that a
   station has moved before a delivery is held up. (S7-G3)
 - **A supply route no longer waits forever for a station it wrongly took as moved,** and docks with
@@ -273,6 +277,8 @@ Not released yet.
   each EVA or placed part is one row. (PROFILE-RESULT-COLUMN)
 - **The Mission Profile reads flights better:** hand-flown orbits, long RCS burns, rover drives,
   kerbals who board a ship, and `-` for a burn not measured. (MEASURED-COAST-HOLDS-A-FIRING)
+- **The Mission Profile keeps each moon's fly-by in its own group** and shows a break-up as one row.
+  (PROFILE-FLYBY-GROUPS-AND-BREAKUP)
 - **Long missions count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the Mission
   Profile and the rewatch box. (MISSION-CLOCK-YEARS-DAYS)
 - **A ship flown on from a saved mission shows its whole flight in Missions again,** and a probe you
@@ -298,6 +304,8 @@ Not released yet.
   (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly or rewind waits when another program is using your save,** and one that cannot start
   says so and puts your career right. (REWIND-FAILURE-LEFTOVERS)
+- **Seal works on a ship that landed safely,** and Stash there brings Fly and Seal instead of a row
+  with no buttons. (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
 - **Esc on a Re-Fly, Seal or leave question no longer locks the controls** or hides map icons, and
   Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Leaving a flight or switching ships right as a stage separates keeps that stage's recording**
@@ -398,7 +406,9 @@ Not released yet.
 - **Large careers run smoother in flight, on the map and in the Tracking Station,** with fewer short
   freezes. (PER-FRAME-COSTS-2026-12-22)
 - **The Missions, Recordings and Timeline windows no longer slow the game** in a large career or a
-  save with Re-Fly points. (RECORDINGS-WINDOW-SLOW-REFLY)
+  save with Re-Fly points, and Missions scrolls smoothly. (RECORDINGS-WINDOW-SLOW-REFLY)
+- **Saving a large career stops the game for much less time,** most of all the first save after a
+  load. (SAVE-FREEZE-MANY-RECORDINGS)
 - **No more long freezes** when you recover a ship full of science, leave time warp after
   researching several techs, or cheat with Max Progression. (TECH-TREE-REFRESH-CONTRACT-FREEZE)
 - **Fewer pauses when time warp starts or passes career events.** (FAR-GHOST-REBUILT-ON-EACH-WARP)

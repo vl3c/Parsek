@@ -68,9 +68,10 @@ namespace Parsek
         public bool IsClipped;
         // The row is the Re-Fly bridge, or a line that was flown again.
         public bool IsReflown;
-        // The line a quiet placed part's row stands in for (section 3, rule R1): that line draws
-        // no row of its own, so the rewatch's current mark for it lands here. Null elsewhere.
-        public string FoldedLineId;
+        // The lines a row stands in for: a quiet placed part's (section 3, rule R1), the pieces of
+        // a ship destroyed as it broke up (rule R5). They draw no row of their own, so the
+        // rewatch's current mark for them lands here. Empty elsewhere.
+        public readonly List<string> FoldedLineIds = new List<string>();
         // A number of the row is unknown (section 4.7); the hover says why.
         public bool HasDataGap;
         // A phase no rule could name (In space).
@@ -144,6 +145,10 @@ namespace Parsek
         public int LoneEvaPhasesDropped;
         // EVA event rows folded into the kerbal's header row (design section 3, rule R4).
         public int EvasFolded;
+        // Ships that broke up as they were destroyed, drawn as one Breakup row, and the pieces'
+        // lines those rows stand for (design section 3, rule R5).
+        public int Breakups;
+        public int BreakupLinesFolded;
         public double BuildMilliseconds;
     }
 }

@@ -36,7 +36,7 @@ namespace Parsek
                         var joined = new List<OrbitSegment>();
                         foreach (int row in rows)
                             joined.AddRange(committed[row].OrbitSegments);
-                        joined.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                        joined.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
                         ReaimMissionPlan read = ReaimClassifier.Classify(joined, bodyInfo, keepFirstLeg);
                         // Between two moons the periods time the flight as recorded, and better.
                         if (!read.Supported || !OrbitArrivalTurn.IsSystemRoot(read.CommonAncestor, bodyInfo.ReferenceBodyName))
@@ -64,7 +64,7 @@ namespace Parsek
             var flight = new List<OrbitSegment>();
             foreach (int row in ship)
                 flight.AddRange(committed[row].OrbitSegments);
-            flight.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            flight.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             foreach (OrbitSegment s in flight)
             {
                 if (s.startUT < plan.RecordedArrivalUT)

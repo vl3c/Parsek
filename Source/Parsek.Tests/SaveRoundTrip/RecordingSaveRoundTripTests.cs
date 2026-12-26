@@ -67,6 +67,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 "CachedStats", "CachedStatsPointCount")
             .NotPersisted("playback-only coast bridges over unrecorded holes, rebuilt from the sections "
                 + "on demand and never written (todo REWATCH-COAST-THROUGH-BODY)", "CoastBridgeCache")
+            .NotPersisted("the bounds read from the recording's own lists, kept with their change counters and "
+                + "compared on every read (todo FRAME-COST-MANY-RECORDINGS)", "boundsMemo")
             .NotPersisted("names the path a read view of a launch aimed again holds, 0 on a stored recording",
                 "ViewPathKey")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",

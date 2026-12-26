@@ -22,6 +22,8 @@ namespace Parsek
             public double MissionStart = double.NaN;
             public bool FirstTimedRowDone;
             public readonly HashSet<string> EmittedLines = new HashSet<string>(StringComparer.Ordinal);
+            public readonly Dictionary<MissionProfileLine, ProfileBreakup> Breakups =
+                new Dictionary<MissionProfileLine, ProfileBreakup>();
             public readonly Dictionary<string, int> KeyUse = new Dictionary<string, int>(StringComparer.Ordinal);
             // The phase each Docked by another mission row sits in (null: after its line's end).
             // Keyed by the dock itself, so a child line emitted mid-parent cannot clobber it.
@@ -52,6 +54,7 @@ namespace Parsek
                 if (double.IsNaN(profile.EndUT) || l.Plan.EndUT > profile.EndUT) profile.EndUT = l.Plan.EndUT;
             }
             profile.StartUT = ctx.MissionStart;
+            FindBreakups(ctx, drawn);
             EmitSummary(ctx, drawn);
             foreach (MissionProfileLine l in profile.Lines)
                 EmitLineTree(ctx, l, 0, null);
@@ -404,6 +407,11 @@ namespace Parsek
             if (e.Kind == ProfileEventKind.Docking && phase.Kind == ProfilePhaseKind.Docked
                 && Math.Abs(e.UT - phase.StartUT) < 1e-6)
                 return;
+            if (ctx.Breakups.TryGetValue(line, out ProfileBreakup breakup) && breakup.Events.Contains(e))
+            {
+                if (e == breakup.First) EmitBreakup(ctx, line, breakup, phase, depth, parentKey);
+                return;
+            }
             string name = e.Anchor?.RefName;
             string label = ProfileLabels.EventLabel(e, name, line.Plan.EndBody,
                 ctx.Request.Calendar);
@@ -442,7 +450,7 @@ namespace Parsek
                 // the parent's trailing child walk does not draw the part's line after all.
                 ctx.EmittedLines.Add(child.LineId ?? "");
                 ctx.Profile.QuietPlacedParts++;
-                row.FoldedLineId = child.LineId;
+                row.FoldedLineIds.Add(child.LineId);
                 row.Result = QuietPartResult(child.Plan, phase);
                 row.Hover = row.Hover + " " + row.Result + ". " + ProfileLabels.QuietPartSentence;
                 ctx.Profile.Rows.Add(row);
@@ -772,13 +780,14 @@ namespace Parsek
         private static double EncounterPeriapsis(PhasePlan plan, ProfileEvent burn)
         {
             if (string.IsNullOrEmpty(burn.After.Encounter)) return double.NaN;
-            foreach (ProfilePhase p in plan.Phases)
-                foreach (ProfileEvent e in p.Events)
-                    if (e.UT > burn.UT && (e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit)
-                        && e.After.HasShape
-                        && string.Equals(e.After.Body, burn.After.Encounter, StringComparison.Ordinal))
-                        return e.After.PeriapsisAltitude;
-            return double.NaN;
+            ProfileEvent first = null;
+            foreach (ProfileEvent e in AllEvents(plan.Phases))
+                if (e.UT > burn.UT && (e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit)
+                    && e.After.HasShape
+                    && string.Equals(e.After.Body, burn.After.Encounter, StringComparison.Ordinal)
+                    && (first == null || e.UT < first.UT))
+                    first = e;
+            return first != null ? first.After.PeriapsisAltitude : double.NaN;
         }
     }
 }

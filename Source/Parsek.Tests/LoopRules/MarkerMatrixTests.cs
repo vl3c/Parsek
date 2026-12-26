@@ -98,6 +98,8 @@ namespace Parsek.Tests.LoopRules
                     if (off <= GuidedOffMetres && g.Approach != StationApproachStretch.None
                         && f.Unit.StationApproachOf(g.Member)?.FramesAlongOrbit == true)
                         continue;
+                    if (g.Body != m.Body && off <= Situations.EdgeStepSpheres * world[g.Body].sphereOfInfluence && IsTheMomentAtAnEdge(f.Committed[g.Member], g.ReplayUT))
+                        continue;
                     if (off <= worst)
                         continue;
                     worst = off;
@@ -110,6 +112,13 @@ namespace Parsek.Tests.LoopRules
             AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
             Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
         }
+
+        // The frame recorded between the orbit up to a sphere's edge and the one after it: the map still draws the first there,
+        // so the step the path is allowed at the edge comes one frame later on it.
+        private static bool IsTheMomentAtAnEdge(Recording rec, double ut)
+            => rec.OrbitSegments.Any(from => ut >= from.endUT && ut - from.endUT <= ProximityRateSelector.MidInterval
+                && rec.OrbitSegments.Any(to => to.bodyName != from.bodyName && to.startUT >= ut
+                    && to.startUT - from.endUT <= ProximityRateSelector.MidInterval));
 
         // station-trio-recorded has 0.02 s recorded over the ground (6533.992 to 6534.012) between two stretches
         // beside the same station.

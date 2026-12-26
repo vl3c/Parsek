@@ -1349,12 +1349,35 @@ namespace Parsek
         }
 
         /// <summary>The log identity of one committed index's skip line, with the recording id it
-        /// was built for.</summary>
+        /// was built for and what the last full call for it settled.</summary>
         internal struct GhostSkipReasonLogKey
         {
             internal string RecordingId;
             internal string Identity;
             internal string CompositeIdentity;
+            // The reason LogGhostSkipReasonChangeIfNeededCore last ran with: the identity is in the
+            // active set exactly when it is not None.
+            internal bool Settled;
+            internal GhostPlaybackSkipReason SettledReason;
+            internal ParsekLog.OnChangeState LogState;
+        }
+
+        /// <summary>
+        /// Whether the skip line of this index has nothing to do this frame: same recording, same
+        /// reason as the last full call, and the repeat is counted as
+        /// <see cref="LogGhostSkipReasonChangeCore"/> would count it (todo
+        /// FRAME-COST-MANY-RECORDINGS). <paramref name="verboseWritten"/>: Verbose lines are being
+        /// written this frame. The line's identity is the recording id, which one row of the list has.
+        /// </summary>
+        internal static bool IsRepeatedGhostSkipReason(
+            ref GhostSkipReasonLogKey slot, string recordingId, GhostPlaybackSkipReason reason, bool verboseWritten)
+        {
+            if (!slot.Settled || slot.SettledReason != reason
+                || !string.Equals(slot.RecordingId, recordingId, StringComparison.Ordinal))
+                return false;
+            return reason == GhostPlaybackSkipReason.None
+                || !verboseWritten
+                || ParsekLog.CountOnChangeRepeat(slot.LogState, reason.ToLogToken());
         }
 
         /// <summary>
@@ -1370,6 +1393,8 @@ namespace Parsek
                 slot.RecordingId = recordingId;
                 slot.Identity = BuildGhostSkipReasonIdentity(index, recordingId);
                 slot.CompositeIdentity = ParsekLog.ComposeKey("Flight", "ghost-skip|" + slot.Identity);
+                slot.Settled = false;
+                slot.LogState = null;
             }
             return slot;
         }
@@ -1432,6 +1457,7 @@ namespace Parsek
         internal void ClearGhostSkipReasonLogState()
         {
             activeGhostSkipReasonLogIdentities.Clear();
+            skipReasonLogKeys = new GhostSkipReasonLogKey[0];
             ParsekLog.ClearVerboseOnChangeIdentitiesWithPrefix("Flight", "ghost-skip|");
         }
 
@@ -1446,9 +1472,13 @@ namespace Parsek
             GhostPlaybackSkipReason reason,
             bool hasRenderableData,
             bool externalVesselSuppressed,
+            bool verboseWritten,
             bool supersededByRelation = false,
             bool rewindRetired = false)
         {
+            ref GhostSkipReasonLogKey slot = ref skipReasonLogKeys[index];
+            if (IsRepeatedGhostSkipReason(ref slot, rec.RecordingId, reason, verboseWritten))
+                return;
             LogGhostSkipReasonChangeIfNeededCore(
                 activeGhostSkipReasonLogIdentities,
                 index,
@@ -1458,7 +1488,11 @@ namespace Parsek
                 externalVesselSuppressed,
                 supersededByRelation,
                 rewindRetired,
-                ResolveSkipReasonLogKey(ref skipReasonLogKeys[index], index, rec.RecordingId));
+                ResolveSkipReasonLogKey(ref slot, index, rec.RecordingId));
+            slot.Settled = true;
+            slot.SettledReason = reason;
+            slot.LogState = reason == GhostPlaybackSkipReason.None
+                ? null : ParsekLog.FindOnChangeState(slot.CompositeIdentity);
         }
 
         /// <summary>
@@ -1764,6 +1798,7 @@ namespace Parsek
             finally
             {
                 CommittedChainIndexScope.End();
+                GhostPlaybackLogic.EndLiveVesselGuidPass();
             }
         }
 
@@ -1778,6 +1813,8 @@ namespace Parsek
             // play), so the index is built from that list. Nothing in this synchronous pass changes
             // the list or a recording's chain fields, loop flag, split rule version or trajectory.
             CommittedChainIndexScope.Begin(RecordingStore.CommittedRecordings, RecordingStore.StateVersion);
+            // Nor does it create, remove or re-key a vessel.
+            GhostPlaybackLogic.BeginLiveVesselGuidPass();
             if (cachedFlags == null || cachedFlags.Length != committed.Count)
                 cachedFlags = new TrajectoryPlaybackFlags[committed.Count];
             TrajectoryPlaybackFlags[] flags = cachedFlags;
@@ -1813,10 +1850,14 @@ namespace Parsek
             string liveRecorderRecordingId = ResolveLiveRecorderRecordingId();
             double continuationHoldLookahead = GhostCommNetMath.HoldPredictionLookaheadSeconds(
                 GhostCommNetMath.FlightHoldPredictionTickSeconds, TimeWarp.CurrentRate);
+            bool verboseWritten = ParsekLog.IsVerboseEnabled && !ParsekLog.SuppressLogging;
+            // Neighbours are mostly suppressed for one reason: a run of it is counted here and
+            // added to the histogram when the reason changes.
+            string tallyReason = null;
+            int tallyRun = 0;
             passTimer.MarkLoopStart();
             for (int i = 0; i < committed.Count; i++)
             {
-                passTimer.BeginIteration();
                 var rec = committed[i];
                 bool hasData = GhostPlaybackEngine.HasRenderableGhostData(rec);
 
@@ -1918,6 +1959,7 @@ namespace Parsek
                     skipReason,
                     hasData,
                     externalVesselSuppressed,
+                    verboseWritten,
                     supersededByRelation,
                     rewindRetired);
                 passTimer.MarkPre();
@@ -1968,7 +2010,13 @@ namespace Parsek
                         chainSuppressed.suppressed,
                         chainSuppressed.reason,
                         spawnHistoricalNeverReplayed);
-                    TallySpawnSuppressedReason(spawnSuppressedByReason, reason);
+                    if (tallyRun > 0 && !ReferenceEquals(reason, tallyReason))
+                    {
+                        TallySpawnSuppressedReason(spawnSuppressedByReason, tallyReason, tallyRun);
+                        tallyRun = 0;
+                    }
+                    tallyReason = reason;
+                    tallyRun++;
                     spawnSuppressedCount++;
                 }
 
@@ -2040,6 +2088,8 @@ namespace Parsek
                 };
                 passTimer.EndIteration(i, rec.RecordingId);
             }
+            if (tallyRun > 0)
+                TallySpawnSuppressedReason(spawnSuppressedByReason, tallyReason, tallyRun);
             // One batched, rate-limited summary instead of one line per suppressed
             // recording. Shared key + VerboseRateLimited hard-caps the rate so the
             // per-frame summary cannot spam even when the committed list is large or a
@@ -2087,7 +2137,6 @@ namespace Parsek
         }
 
         private TrajectoryPlaybackFlags[] rowFlagsScratch;
-        private readonly SeamCarryTable seamCarries = new SeamCarryTable();
 
         /// <summary>
         /// The flags of every row the engine plays: the committed recordings' own, then those of the further
@@ -2189,12 +2238,14 @@ namespace Parsek
                 : chainReason;
         }
 
-        /// <summary>Adds one count under the reason's histogram key ("(none)" for an empty reason).</summary>
-        internal static void TallySpawnSuppressedReason(Dictionary<string, int> byReason, string reason)
+        /// <summary>Adds <paramref name="count"/> under the reason's histogram key ("(none)" for an
+        /// empty reason).</summary>
+        internal static void TallySpawnSuppressedReason(
+            Dictionary<string, int> byReason, string reason, int count = 1)
         {
             string reasonKey = string.IsNullOrEmpty(reason) ? "(none)" : reason;
             byReason.TryGetValue(reasonKey, out int reasonCount);
-            byReason[reasonKey] = reasonCount + 1;
+            byReason[reasonKey] = reasonCount + count;
         }
 
         internal static string BuildStep2LiveBindSuppressKey(string recordingId)
@@ -2267,7 +2318,6 @@ namespace Parsek
 
             // Pre-compute flags
             TrajectoryPlaybackFlags[] flags = ComputePlaybackFlags(committed, currentUT, activeReFlyMarker);
-            seamCarries.Stamp(flags, committed, RecordingStore.StateVersion);
 
             // Build frame context
             var ctx = new FrameContext
@@ -2303,6 +2353,7 @@ namespace Parsek
             for (int i = 0; i < rows.Count; i++)
                 cachedTrajectories.Add(rows[i]);
             TrajectoryPlaybackFlags[] rowFlags = AddShipRowFlags(flags, rows);
+            SeamCarryTable.StampRows(rowFlags);
 
             // === Re-aim per-window transfer substitution (Phase 3c) ===
             // For each looping mission classified as a cross-parent single-hop interplanetary transfer,
