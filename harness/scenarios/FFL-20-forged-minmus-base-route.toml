@@ -50,6 +50,9 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The ship on the pad came out of the load a moment ago: while it settles stock allows physics warp only (4x). Here, before the
+  # route is made, because the steps after it can take a minute and a warp to a moment gone by is refused.
+  { cmd = "WarpToUT", args = { ut = "274069", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
   { cmd = "RouteCommand", args = { action = "create", tree = "07a560e7eff6639b2f12a9c9ae4e47f1", name = "FFL20 Fuel Run" }, expect = "OK", budget = 120 },
