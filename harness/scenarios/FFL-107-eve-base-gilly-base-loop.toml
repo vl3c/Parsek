@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-107-eve-base-gilly-base-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A BASE ON EVE TO A BASE ON GILLY, NO STATION IN ORBIT: TWO LAUNCHES RUNNING, A DAY APART.
-# AUTHORED 2026-12-26, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-26 on its first flight (`2026-12-26_1941`, 366 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship lifts off once Gilly's ground will be where it lands, and what is
 # left of a lap it waits in the low orbit round Eve. Gilly turns under its ships, and only the moon's place was waited for: this
@@ -35,7 +35,7 @@ id = "FFL-107-eve-base-gilly-base-loop"
 tier = "operator"
 description = "A made-up flight (preset forged-eve-base-gilly-base) from a base on Eve to a base on Gilly, looped: on two launches a day apart it waits in its tilted low orbit until Gilly's ground will be there, flies on without a jump on the map, crosses Gilly's edge clean and docks at the base."
 instanceProfile = "stock-minimal"
-tags = ["FFL-107", "forged-flight", "player-loop", "loop-playback", "low-orbit", "seam-census", "surface-base", "landing", "far-watch", "eve", "gilly", "map-render"]
+tags = ["FFL-107", "flown", "forged-flight", "player-loop", "loop-playback", "low-orbit", "seam-census", "surface-base", "landing", "far-watch", "eve", "gilly", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

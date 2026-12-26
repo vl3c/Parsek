@@ -1772,7 +1772,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Days docked at the last base are left out as before (10 seconds a stop): nothing of such a flight is timed after its last crossing, wait and change of path (`MoonMeeting.LastTimedUT`, `StayCutsAfter`). A loop that stays 400 days at Gilly leaves every 40 hours (before: 1,295).
 - Now, hours: Eve base to Gilly base 36, back 99, Minmus base to KSC 61. Both bases met within a metre, no jump.
 - Left: a flight from a tilted low orbit to a station round a moon does not use that wait yet: Eve base to Gilly station leaves every 54 hours, 48 with it.
-- Tests: `LoopRules/TwoGroundsTests`, `LowOrbitWaitTests.InATiltedOrbit_TheWaitEndsWhereThePathGoesOn`, lanes FFL-107 (loop) and FFL-108 (route), both flown dry, first flights owed.
+- Tests: `LoopRules/TwoGroundsTests`, `LowOrbitWaitTests.InATiltedOrbit_TheWaitEndsWhereThePathGoesOn`, lanes FFL-107 (loop, `2026-12-26_1941`) and FFL-108 (route, `2026-12-26_1956`), both green.
 - Measured beside it: 64 trips between Slate, Eeloo and the other places round Sarnus. None is held back by a rule as these were; the slowest are Ovok station to Eeloo base (559 hours) and Tekto station to a Slate base (214). Starts from bases on those moons cannot be made up by the test forge and are not measured.
 
 ## LOOP-STEP-AT-SARNUS-EDGE: some launches from the launch site to Slate's station and an Eeloo base step into Sarnus' space [FILED 2026-12-26 from the simulator's example of Outer Planets; mission loops and supply routes, low, computed]

@@ -3,7 +3,8 @@ id = "FFL-108-gilly-base-eve-base-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A BASE ON GILLY TO A BASE ON EVE, NO STATION IN ORBIT, DELIVERS ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-26, NEVER FLOWN. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2026-12-26. Flown dry by `RouteTimelineLaneTests`. GREEN 2026-12-26 (`2026-12-26_1956`, 222 s), at the docks it was flown dry at. The run before
+# it (`2026-12-26_1943`) warped while the ship on the pad still settled and never came to the first launch.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6; todo EVE-TO-GILLY-BASE-SELDOM): the ship waits in its low orbit round Gilly
 # and flies the way home up to 5% longer until Eve's ground is where it comes down. The route launched every 595 hours before,
@@ -31,7 +32,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-gilly-base-eve-base) from a base on Gilly to a base on Eve, run as a supply route: it waits in its low orbit round Gilly until Eve's ground will be where it lands, and leaves 10 LiquidFuel at the base on two launches running (todo EVE-TO-GILLY-BASE-SELDOM)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-108", "forged-flight", "logistics", "route", "low-orbit", "surface-base", "eve", "gilly", "docking"]
+tags = ["FFL-108", "flown", "forged-flight", "logistics", "route", "low-orbit", "surface-base", "eve", "gilly", "docking"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -50,6 +51,8 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
   { cmd = "RouteCommand", args = { action = "create", tree = "51979e8615ff64d9a4735add573d134f", name = "FFL108 Eve Run" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "FFL108 Eve Run" }, expect = "OK", budget = 120 },
+  # The ship on the pad came out of the load a moment ago: while it settles stock allows physics warp only (4x).
+  { cmd = "WarpToUT", args = { ut = "245345", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl108-active" }, expect = "OK" },
   # The first run: launch 389721.71, dock 556626.03.
   { cmd = "WarpToUT", args = { ut = "556425", maxRate = "10000" }, expect = "OK", budget = 300 },
