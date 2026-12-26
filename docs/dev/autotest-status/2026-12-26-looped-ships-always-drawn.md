@@ -16,5 +16,17 @@ FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP, fixed; the lane forbids it). FFL-97 P
 stopped at a recording's end, and the map check compared a ghost nothing drew (todo FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END, both
 fixed). Its two pictures of waiting ships now wait ten seconds for the camera; the lane forbids the drone on a recorded end orbit.
 
+Third flights: both PASS (FFL-97 2026-12-26_1431, LP-17 2026-12-26_1432), the ship in all three pictures. Two things seen in them:
+
+- LP-17's ship is watched from its recorded place while it is drawn beside the real station 5.7 to 9.7 km away, so the station is
+  not there before the dock (todo FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK, fixed); and it jumps 9 km where its recording ends 45 s
+  after the undock (todo LOOP-SHIP-JUMPS-ASIDE-AFTER-ITS-UNDOCK, fixed). The lane takes one more picture, 12 s before the first dock.
+  Its flight is owed.
+- FFL-97's waiting ships burn their engine: the made-up flight had no engine entry at all, which the replay takes for a dropped
+  booster. `ForgedSave` writes the recorder's own entry for an idle engine now. Its flight is owed.
+
+The other lanes the change touches passed on the same commit: FFL-42 (2026-12-26_1447), TP-4 (2026-12-26_1448), LSD-24
+(2026-12-26_1450) and LP-8 (2026-12-26_1510).
+
 `ReplayLaneSpecTests` flies both dry with the drawn-on rows. `AlwaysDrawnTests` reads every flight of the matrices: no ship is
 hidden before its launch is over, and past the end of a recording the map uses the orbit the flight view uses.

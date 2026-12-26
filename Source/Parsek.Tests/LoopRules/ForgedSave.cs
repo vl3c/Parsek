@@ -24,6 +24,9 @@ namespace Parsek.Tests.LoopRules
     {
         internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-";
         private const double SecondsAfterTheEnd = 100.0;
+        // The second part of VesselSnapshotBuilder.FlatProbeLander.
+        private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
+        private const uint FlatProbeLanderEnginePid = 101111;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         // Three stock parts a committed save holds as the game wrote them: an X200-16 tank as root, a docking port, a probe core.
@@ -108,10 +111,21 @@ namespace Parsek.Tests.LoopRules
             foreach (Recording r in f.Committed)
             {
                 bool station = f.Stations.Any(s => s.Pid == r.VesselPersistentId);
+                if (!station) r.PartEvents.Add(EngineOffAtTheStart(r));
                 WriteSidecars(r, station ? StationVessel(preset, f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
                     : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build(), dir);
             }
         }
+
+        /// <summary>What the recorder writes for an idle engine (<c>PartStateSeeder.EmitEngineShutdownSentinel</c>). A ghost of a
+        /// recording with no engine event at all is taken for a dropped booster, and its engines burn.</summary>
+        private static PartEvent EngineOffAtTheStart(Recording r) => new PartEvent
+        {
+            ut = r.StartUT,
+            eventType = PartEventType.EngineShutdown,
+            partPersistentId = FlatProbeLanderEnginePid,
+            partName = FlatProbeLanderEngine,
+        };
 
         /// <summary>One committed row's files, written by the product, with a ghost to look at. No vessel snapshot: the game puts
         /// no real ship at the end of a flight nobody flew.</summary>

@@ -265,7 +265,8 @@ namespace Parsek.Tests.LoopRules
                 List<double> leaving = lines.Where(l => l.Contains(f.Committed[plan.DockedHoldNextIndex].RecordingId))
                     .Select(l => Regex.Match(l, "fromStation=([0-9.]+)m")).Where(m => m.Success)
                     .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
-                Assert.True(leaving.Count >= 3 && leaving.Max() < 10.0, string.Join(" ", leaving));
+                // It goes over to its own path, about 80 m off, in the 15 s up to its recording's end, and is drawn on from there.
+                Assert.True(leaving.Count >= 3 && leaving[0] < 10.0 && leaving.Max() < 100.0, string.Join(" ", leaving));
                 Assert.Equal(2, patterns.Length);
                 Assert.All(patterns, p => Assert.Contains(lines, l => Regex.IsMatch("MISSIONMARK label=lsd25-near " + l, p)));
             }

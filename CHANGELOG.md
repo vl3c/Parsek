@@ -20,6 +20,8 @@ Not released yet.
   until its next recording. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
 - **A far watch of a looped ship on its way to another planet no longer stops in empty space**
   where one of its recordings ends. (FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END)
+- **A far watch of a looped or route ship shows its station before the dock,** not only once the
+  ship has docked. (FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK)
 - **A far watch started just after closing the map no longer begins tens of km from the ship.**
   (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half

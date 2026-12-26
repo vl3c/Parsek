@@ -647,6 +647,24 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 
 ---
 
+## ~~FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK~~: in a far watch of a looped or route ship the station is not there until the ship docks [FILED and FIXED 2026-12-26 from lane LP-17 `2026-12-26_1352`, older than that (`2026-12-25_2047` has it too); far watch, medium; flight owed]
+
+- What the player saw: the ship flies up to nothing; at the dock the station appears.
+- Cause: the last stretch before a dock is drawn on the REAL station, which is off its recorded place by 5.7 to 9.7 km on LP-17's three launches. The camera drone followed the recorded place instead (`ghostDevM=5795.9` through the whole approach), so the station was out of the 2.5 km stock loads ships in. At the dock the drone jumped over, and the station loaded.
+- **Fix:** while the ship is drawn beside a live station the drone follows it there (`LoopStationSpot`, `ParsekFlightGhostPositioner.TryResolveStationSpot`): the place beside the station of the last drawn frame, carried on at its own speed, on the station as it stands at that physics step.
+- Tests: `LoopStationSpotTests`, `FarWatchLoopTurnBackFollowTests`. LP-17 takes a picture 12 s before the first dock: the station has to be in it.
+
+---
+
+## ~~LOOP-SHIP-JUMPS-ASIDE-AFTER-ITS-UNDOCK~~: a looped ship whose recording ends soon after it leaves a station jumps kilometres aside there [FILED and FIXED 2026-12-26 from lane LP-17 `2026-12-26_1352`; mission loops and supply routes, low; flight owed]
+
+- What the player saw: 45 s after the undock the ship, still close to the station, is 9 km away in the next frame. Before LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS it vanished there.
+- Cause: a ship leaves beside the real station and goes over to its own path before the stretch ends (`StationLeaveBlend`), except when the stretch ends the recording, because that was a dock. Now the ship is drawn on from there along its orbit.
+- **Fix:** such a stretch hands over too when the ship flies on past its end (`PlaybackRows.FliesOnPastItsEnd`). The flight view, the map and the far watch ask the same rule. A recording that ends docked is left alone.
+- Tests: `AlwaysDrawnTests.AShipDrawnOnFromBesideItsStation_IsOnItsOwnPathByThen` (9,097 m in one step before the fix), `StationLeaveBlendTests.AStretchThatEndsTheRecording_HandsOverOnlyWhenTheShipIsDrawnOnFromIt`.
+
+---
+
 ## ~~FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END~~: a far watch of a looped ship on its way to another planet stopped where one of its recordings ends and never went on [FILED and FIXED 2026-12-26 (1.0.6) from lane FFL-97 `2026-12-26_1351`; far watch, medium; flight owed]
 
 - What the player saw: empty space from the end of the recording on, although the ship flies on under its next recording.

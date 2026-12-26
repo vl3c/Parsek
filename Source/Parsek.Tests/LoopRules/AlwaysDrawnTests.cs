@@ -47,6 +47,33 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // The recording of the ship that leaves the station round Duna ends 45 s after the undock, beside the station, which is
+        // 5.7 to 9.7 km off its recorded place: the ship went that far aside in one frame there (lane LP-17).
+        [Fact]
+        public void AShipDrawnOnFromBesideItsStation_IsOnItsOwnPathByThen()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = AllRows.Single(r => r.Name == "ike-station-recorded" && r.Mode == MatrixRow.Loop).Load(world);
+                int ship = f.Committed.FindIndex(r => r.RecordingId == "1331a21bddfb49418be6ebec99dabf98");
+                double endUT = f.Committed[ship].EndUT;
+                var probe = new ReplayProbe(f);
+                foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 3))
+                {
+                    double live = LandingCompanionTests.LiveAt(f, launch.Cycle, endUT);
+                    Vector3d Drawn(double at)
+                    {
+                        ProbeGhost g = probe.Flight(at).Single(s => s.Member == ship && s.Cycle == launch.Cycle);
+                        Assert.True(g.Placed, g.Reason);
+                        output.WriteLine(FormattableString.Invariant($"launch {launch.Cycle}: replay {g.ReplayUT - endUT:F3} beside={g.Beside}"));
+                        return g.Pos - world.BodyPos(g.Body, at);
+                    }
+                    double step = (Drawn(live + 0.05) - Drawn(live - 0.05)).magnitude; // 74 m of flight
+                    Assert.True(step < 200.0, FormattableString.Invariant($"launch {launch.Cycle}: {step:F0} m in 0.1 s"));
+                }
+            }
+        }
+
         private static List<string> Gaps(LoopFlight f)
         {
             var probe = new ReplayProbe(f);
