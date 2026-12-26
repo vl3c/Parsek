@@ -98,7 +98,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
 - Flown 2026-12-26 (MWS-1-missions-window-scroll-steam-career, 50 missions, 173 rows): 16.8 ms a frame with the window open at the top and in the middle, as with it closed, against 35.4 ms on main; 24 rows drawn; the picture of the top is the same as main's.
 
-## ~~LONG-LISTS-DRAW-EVERY-ROW~~: the Timeline, the Kerbals flights and the Recordings tab draw every row on every GUI pass [ASKED by the owner 2026-12-26 after the Missions window; GUI, frame rate; BUILT 2026-12-26 (after 1.0.6); live flight owed]
+## ~~LONG-LISTS-DRAW-EVERY-ROW~~: the Timeline, the Kerbals flights and the Recordings tab draw every row on every GUI pass [ASKED by the owner 2026-12-26 after the Missions window; GUI, frame rate; BUILT 2026-12-26 (1.0.6); live flight owed]
 
 - These three lists grow with the career and drew all of it, in view or not, like the Missions tab did. The Log, Profile, Route History and Logistics lists stay short and are left as they are.
 - ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
