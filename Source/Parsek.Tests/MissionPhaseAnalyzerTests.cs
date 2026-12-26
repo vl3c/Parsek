@@ -1350,7 +1350,8 @@ namespace Parsek.Tests
             Assert.Empty(Events(plan, ProfileEventKind.Touchdown));
         }
 
-        // catches: a real short hop swallowed with the bounces.
+        // catches: a real short hop swallowed with the bounces. It comes down 105 m on, so it is
+        // no low hop either (LowHop_* below).
         [Fact]
         public void Rover_InTheAirForLonger_StillFlew()
         {
@@ -1360,7 +1361,171 @@ namespace Parsek.Tests
             Assert.Single(Events(plan, ProfileEventKind.Liftoff));
             Assert.Single(Events(plan, ProfileEventKind.Touchdown));
             // On an airless body the recorder writes the low band's label for the same thing.
-            Assert.Equal("Prelaunch,Flight,SurfaceStay", Kinds(RoverOverABump(3.5, "Mun", SegmentEnvironment.Approach)));
+            // (The same arc is 35 m on the Mun, so there only the time makes it a flight.)
+            Assert.Equal("Prelaunch,Flight,SurfaceStay", Kinds(RoverOverABump(61, "Mun", SegmentEnvironment.Approach)));
+        }
+
+        // ------------------------------------------------------------------ low hops
+
+        // Kerbin's radius is 600 km: one metre along the ground, in degrees.
+        private const double MetreDeg = 1.0 / (600000.0 * Math.PI / 180.0);
+
+        private static List<TrajectoryPoint> Hop(double t0, double t1, double height, double metres,
+            string body = "Kerbin", double ground = 70)
+        {
+            var points = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 10; i++)
+            {
+                double f = i / 10.0;
+                points.Add(new TrajectoryPoint
+                {
+                    ut = t0 + (t1 - t0) * f, altitude = ground + height * 4 * f * (1 - f), latitude = 0,
+                    longitude = metres * MetreDeg * f, bodyName = body, rotation = UnityEngine.Quaternion.identity,
+                });
+            }
+            return points;
+        }
+
+        // A lander down from orbit that stands, hops once on its engine and stands again.
+        private static ProfilePiece LanderThatHops(double seconds, double height, double metres)
+            => new ProfilePiece("hopper")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.Atmospheric, 1000, 1200, alt0: 69000, alt1: 70)
+                .Sec(SegmentEnvironment.SurfaceStationary, 1200, 1300)
+                .Points(SegmentEnvironment.Atmospheric, Hop(1300, 1300 + seconds, height, metres))
+                .Sec(SegmentEnvironment.SurfaceStationary, 1300 + seconds, 2000)
+                .Ends(TerminalState.Landed, "Kerbin");
+
+        // The owner's Duna lander of 2026-12-26 hopped six times to shake a part loose: up to
+        // 26.8 s, 1.7 m up and 9 m away. catches: a Touchdown / Liftoff pair for each of them.
+        [Theory]
+        [InlineData(26.8, 1.7, 9)]
+        [InlineData(3.3, 0.1, 0)]
+        [InlineData(59, 4.9, 49)]
+        public void LowHop_IsPartOfTheStay(double seconds, double height, double metres)
+        {
+            PhasePlan plan = Analyze(LanderThatHops(seconds, height, metres).Build());
+            Assert.True(Kinds(plan).EndsWith("SurfaceStay") && !Kinds(plan).Contains("Flight"), Trace(plan));
+            Assert.Equal(1, plan.Phases.Count(p => p.Kind == ProfilePhaseKind.SurfaceStay));
+            Assert.Equal(1, plan.GroundHops);
+            Assert.Empty(Events(plan, ProfileEventKind.Liftoff));
+            Assert.Single(Events(plan, ProfileEventKind.Touchdown));
+        }
+
+        // catches: a hop that went somewhere left out with the low ones.
+        [Theory]
+        [InlineData(61, 2, 5)]
+        [InlineData(20, 5.5, 5)]
+        [InlineData(20, 2, 60)]
+        public void LongHighOrFarHop_StillFlew(double seconds, double height, double metres)
+        {
+            PhasePlan plan = Analyze(LanderThatHops(seconds, height, metres).Build());
+            Assert.True(Kinds(plan).EndsWith("SurfaceStay,Flight,SurfaceStay"), Trace(plan));
+            Assert.Equal(0, plan.GroundHops);
+        }
+
+        // catches: anchor-local offsets (metres in the lat / lon / alt fields) read as a height,
+        // and a stretch with no body-fixed points called low.
+        [Fact]
+        public void RelativeHop_ReadByItsBodyFixedPoints()
+        {
+            PhasePlan Plan(List<TrajectoryPoint> fixedPoints, List<TrajectoryPoint> local)
+            {
+                Recording r = LanderThatHops(20, 2, 5).Build();
+                int hop = r.TrackSections.FindIndex(s => s.startUT == 1300);
+                TrackSection sec = r.TrackSections[hop];
+                sec.referenceFrame = ReferenceFrame.Relative;
+                sec.frames = local;
+                sec.bodyFixedFrames = fixedPoints;
+                r.TrackSections[hop] = sec;
+                return Analyze(r);
+            }
+            List<TrajectoryPoint> far = Hop(1300, 1320, 400, 90000, ground: -200);
+            Assert.Equal(1, Plan(Hop(1300, 1320, 2, 5), far).GroundHops);
+            Assert.Equal(0, Plan(Hop(1300, 1320, 50, 5), Hop(1300, 1320, 0.1, 0, ground: 0)).GroundHops);
+            Assert.Equal(0, Plan(null, Hop(1300, 1320, 0.1, 0, ground: 0)).GroundHops);
+        }
+
+        // catches: a hop's engine firing listed as a landing burn of the stay, its delta-v lost
+        // from the stay and the vessel's total, or the real landing burn stretched over it.
+        [Fact]
+        public void LowHopFiring_NoBurnRow_SpentGoesToTheStay()
+        {
+            Recording r = LanderThatHops(20, 2, 5)
+                .Engine(1190, 1201).Engine(1299, 1318).Engine(1330, 1340)
+                .Dv(0, DeltaVTrigger.Start, 1000)
+                .Dv(1190.02, DeltaVTrigger.BurnStart, 1000).Dv(1202.25, DeltaVTrigger.BurnEnd, 900)
+                .Dv(1299.02, DeltaVTrigger.BurnStart, 900).Dv(1319.25, DeltaVTrigger.BurnEnd, 840)
+                .Dv(1330.02, DeltaVTrigger.BurnStart, 840).Dv(1341.25, DeltaVTrigger.BurnEnd, 810)
+                .Dv(2000, DeltaVTrigger.End, 810).Build();
+            PhasePlan plan = Analyze(r);
+            ProfileEvent burn = Burns(plan).Single();
+            Assert.Equal(1190, burn.UT, 3);
+            Assert.Equal(1201, burn.EndUT, 3);
+            ProfilePhase stay = plan.Phases.Single(p => p.Kind == ProfilePhaseKind.SurfaceStay);
+            Assert.Equal(90, stay.SpentRecorded, 3);
+            Assert.False(stay.SpentUnknown);
+            Assert.True(190 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
+        }
+
+        // catches: a relight just after the landing burn counted twice, in the landing burn's
+        // figures (its end reading was withdrawn, so the next one stands for both) and the stay's.
+        [Fact]
+        public void HopFiringThatSharesTheLandingBurnsReading_CountedOnce()
+        {
+            Recording r = LanderThatHops(20, 2, 5)
+                .Engine(1195, 1230).Engine(1230.8, 1236)
+                .Dv(0, DeltaVTrigger.Start, 1000)
+                .Dv(1195.02, DeltaVTrigger.BurnStart, 1000).Dv(1237.25, DeltaVTrigger.BurnEnd, 900)
+                .Dv(2000, DeltaVTrigger.End, 900).Build();
+            PhasePlan plan = Analyze(r);
+            Assert.True(100 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
+        }
+
+        // catches: a hop inside a drive counted twice, in the drive under the stay and in the stay.
+        [Fact]
+        public void HopInsideADrive_CountedOnce()
+        {
+            PhasePlan plan = Analyze(new ProfilePiece("hop-rover").StartsOn("Kerbin")
+                .Sec(SegmentEnvironment.SurfaceMobile, 0, 100)
+                .Points(SegmentEnvironment.Atmospheric, Hop(100, 110, 2, 5))
+                .Sec(SegmentEnvironment.SurfaceMobile, 110, 300)
+                .Sec(SegmentEnvironment.SurfaceStationary, 300, 400)
+                .Engine(99, 108)
+                .Dv(0, DeltaVTrigger.Start, 1000)
+                .Dv(99.02, DeltaVTrigger.BurnStart, 1000).Dv(109.25, DeltaVTrigger.BurnEnd, 940)
+                .Dv(400, DeltaVTrigger.End, 940)
+                .Ends(TerminalState.Landed, "Kerbin").Build());
+            Assert.Equal("0-300", Drives(plan));
+            Assert.True(60 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
+        }
+
+        // catches: a hop with no delta-v reading making the stay look as if it burned nothing.
+        [Fact]
+        public void LowHopFiring_NotMeasured_StaySpentUnknown()
+        {
+            Recording r = LanderThatHops(20, 2, 5).Engine(1299, 1318)
+                .Dv(0, DeltaVTrigger.Start, 1000).Build();
+            PhasePlan plan = Analyze(r);
+            Assert.True(plan.Phases.Single(p => p.Kind == ProfilePhaseKind.SurfaceStay).SpentUnknown);
+            Assert.True(plan.SpentUnknown);
+        }
+
+        // catches: a launch that only lifted a few metres and fell back left with no row, because
+        // a Prelaunch is not drawn; and one that launches later losing its Prelaunch.
+        [Fact]
+        public void LaunchThatOnlyHops_IsAStay()
+        {
+            ProfilePiece Pad() => new ProfilePiece("pad-hop").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 10)
+                .Points(SegmentEnvironment.Atmospheric, Hop(10, 20, 3, 1))
+                .Sec(SegmentEnvironment.SurfaceStationary, 20, 60).Engine(9, 18);
+            PhasePlan plan = Analyze(Pad().Ends(TerminalState.Landed, "Kerbin").Build());
+            Assert.True("SurfaceStay" == Kinds(plan), Trace(plan));
+            Assert.Equal(MissionPhaseAnalyzer.RuleLaunchHop, plan.Phases[0].Rule);
+            plan = Analyze(Pad().Points(SegmentEnvironment.Atmospheric, Hop(60, 100, 500, 900))
+                .Sec(SegmentEnvironment.SurfaceStationary, 100, 200).Ends(TerminalState.Landed, "Kerbin").Build());
+            Assert.True("Prelaunch,Flight,SurfaceStay" == Kinds(plan), Trace(plan));
         }
 
         // A rover launched on the runway: it drives up to a partner and docks, undocks (the jolt

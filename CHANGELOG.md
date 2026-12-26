@@ -32,6 +32,12 @@ Not released yet.
   (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half
   a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
+- **With KerbalFX BlastFX, a separator it removes no longer explodes in the replay,** it vanishes
+  as it did in flight. (REMOVED-SEPARATOR-EXPLODES-IN-REPLAY)
+- **The Mission Profile leaves out low hops:** a lander that only hops a few metres on its engines
+  stays "On the surface". (PROFILE-LOW-HOPS-FILL-THE-LIST)
+- **Landed ships and dropped parachute pieces appear standing on the ground,** at the height they
+  were recorded, no longer up to 2 m above it. (LANDED-SPAWN-HANGS-IN-THE-AIR)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
   off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
@@ -376,6 +382,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **When the next ship stands beside the one you watch, the view moves to it with no countdown,**
+  such as from a lander to the rover it put down. (REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP)
 - **A rewatch no longer ends when you warp over an undock** while another ship of the mission
   still flies: the camera goes on with that ship. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
 - **Switching to another ship while you watch shows it the right way up at once,** with no camera
