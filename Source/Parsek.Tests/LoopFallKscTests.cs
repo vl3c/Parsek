@@ -428,7 +428,7 @@ namespace Parsek.Tests
             AssertInOrder(body,
                 "GhostPlaybackLogic.IsDescentDrivenMember(unit, i)",
                 "GhostPlaybackLogic.TryExtendRenderIntoFall(",
-                "if (unit.LaunchHoldEngaged)",
+                "if (unit.LaunchHoldEngaged || GhostPlaybackLogic.StaysAfterTheSpan(unit, i))",
                 "if (suppressGhosts)",
                 "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: true)",
                 "GhostPlaybackLogic.NonUniformSlotFalls(state.loopCycleIndex, unitCycle, inWait)",

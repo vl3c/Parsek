@@ -195,6 +195,7 @@ namespace Parsek.Reaim
         {
             LaunchTimingEntry timing = found[index].Ships[ship].Timing;
             timing.Path = PathOf(index, ship);
+            timing.FlightEndUT = ships.Length > 1 ? found[index].EndsUT : 0.0;
             return timing;
         }
 

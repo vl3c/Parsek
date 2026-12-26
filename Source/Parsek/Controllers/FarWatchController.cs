@@ -93,6 +93,8 @@ namespace Parsek
         // True while lastVDiff came from a finite difference at one body (not a seed, a carry
         // across an SOI hop or a stale value after a re-key): only then can a target jump be read.
         private bool followVelocityFromDifference;
+        // Whether the last follow tick was a target jump (FarWatchDecisions.KeepsVelocityOverJump).
+        private bool followTargetJumpedLastTick;
         private string lastBodyMatchKey;
         private int invalidStreak;
 
@@ -794,6 +796,7 @@ namespace Parsek
             originDistSamples = 0;
             originDistMax = 0.0;
             followVelocityFromDifference = false;
+            followTargetJumpedLastTick = false;
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
             ghostDevJumpSkips = 0;
@@ -1519,7 +1522,7 @@ namespace Parsek
             // body (the first write hops the drone there); getMainBody only when the recording
             // names no body this game has.
             CelestialBody mainBody = FlightGlobals.getMainBody(world);
-            string recordingBody = ResolveRecordingBodyName(rec, playbackUT);
+            string recordingBody = ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), playbackUT);
             CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
                 ? null : FlightGlobals.GetBodyByName(recordingBody);
             FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
@@ -1551,6 +1554,7 @@ namespace Parsek
                 prevUT = ut;
                 prevBody = body;
                 followVelocityFromDifference = false;
+                followTargetJumpedLastTick = false;
                 winSkips++;
                 string droneBody = drone.orbit != null && drone.orbit.referenceBody != null
                     ? drone.orbit.referenceBody.bodyName : null;
@@ -1582,6 +1586,8 @@ namespace Parsek
                 targetJumpM = FarWatchDecisions.FollowTargetJumpMeters(r, prevR, lastVDiff, ut - prevUT);
                 targetJump = FarWatchDecisions.IsFollowTargetJump(targetJumpM, ut - prevUT);
             }
+            bool keepVelocity = FarWatchDecisions.KeepsVelocityOverJump(targetJump, followTargetJumpedLastTick);
+            followTargetJumpedLastTick = targetJump;
             if (soiHop)
             {
                 // The ghost hopped SOI this tick: its two positions are relative to different
@@ -1600,7 +1606,7 @@ namespace Parsek
                 Vector3d vDiff = lastVDiff;
                 bool fitted = false;
                 Vector3d vFit = Vector3d.zero;
-                if (canDifference && !targetJump)
+                if (canDifference && !keepVelocity)
                 {
                     // The two-body arc through the last two samples (6.3 step 1): exact for a
                     // coasting ghost at any warp rate, where the chord lags half a tick.
@@ -1612,7 +1618,7 @@ namespace Parsek
                     followVelocityFromDifference = true;
                     NoteFollowVelocitySource(fitted, ut - prevUT, index);
                 }
-                else if (!targetJump)
+                else if (!keepVelocity)
                 {
                     followVelocityFromDifference = false;
                 }
@@ -1743,10 +1749,10 @@ namespace Parsek
         }
 
         /// <summary>The watched recording's own body at <paramref name="playbackUT"/> (6.3 step 2), or null.</summary>
-        private static string ResolveRecordingBodyName(Recording rec, double playbackUT)
+        private static string ResolveRecordingBodyName(IPlaybackTrajectory drawn, double playbackUT)
         {
             InterpolationResult interp;
-            if (rec != null && GhostPlaybackEngine.TryResolvePendingPlaybackInterpolation(rec, playbackUT, out interp)
+            if (drawn != null && GhostPlaybackEngine.TryResolvePendingPlaybackInterpolation(drawn, playbackUT, out interp)
                 && !string.IsNullOrEmpty(interp.bodyName))
                 return interp.bodyName;
             return null;
@@ -2342,7 +2348,7 @@ namespace Parsek
             if (cam == null) return;
             Transform pivot = cam.GetPivot();
             if (pivot == null) return;
-            switchCameraOffset = cam.transform.position - pivot.position;
+            switchCameraOffset = SettledCameraOffset(cam, pivot);
             switchCameraMode = cam.mode;
             switchCameraCaptured = true;
             CaptureSwitchHorizon(cam);

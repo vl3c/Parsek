@@ -1041,7 +1041,7 @@ namespace Parsek
 
             if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone, hiddenByZone))
             {
-                var traj = rec as IPlaybackTrajectory;
+                IPlaybackTrajectory traj = rec != null ? host.PlaybackTrajectoryForFarWatch(index, rec) : null;
                 if (traj != null)
                 {
                     double currentUT = Planetarium.fetch != null
@@ -2045,7 +2045,7 @@ namespace Parsek
             // policy refusal), breaking the "background ghosts remain suppressed
             // unless explicitly engaged" guarantee.
             // A further ship never spawns: watching it says nothing about its recording.
-            if (rec.ShipRowOf == null && ParsekScenario.TryClearSpawnSuppressionOnWatchEntry(rec))
+            if (rec.ShipRowOf == null && ParsekScenario.TryClearSpawnSuppressionOnWatchEntry(rec.Flown))
             {
                 ParsekLog.Verbose("CameraFollow",
                     $"Watch entry cleared post-rewind spawn suppression: rec=#{index} " +
@@ -3761,6 +3761,8 @@ namespace Parsek
             // transient state, not a fault — log at rate-limited Verbose.
             var ghostStates = host.Engine.ghostStates;
             GhostPlaybackState gs = cycleCopy;
+            if (!requiredCycle.HasValue)
+                LoadFarHandOverTarget(nextIndex, committed[nextIndex]);
             if (!requiredCycle.HasValue
                 && (!ghostStates.TryGetValue(nextIndex, out gs) || gs == null || gs.ghost == null))
             {
@@ -3916,6 +3918,26 @@ namespace Parsek
             return host.Engine.EnsureGhostVisualsLoadedForWatch(
                     index, rec, ResolveWatchPlaybackUT(rec, copy, currentUT, index), currentUT: currentUT)
                 && IsCopyReadyForCamera(copy);
+        }
+
+        /// <summary>
+        /// Loads the ghost a far watch goes over to when it is out of range of the camera
+        /// (<see cref="FarWatchGapDecisions.LoadsHandOverTarget"/>): two pieces of one looped flight can be drawn
+        /// far apart, and the camera leaves the first only for a ghost that is there.
+        /// </summary>
+        private void LoadFarHandOverTarget(int index, Recording rec)
+        {
+            if (!host.IsFarWatchRunningForWatch || !host.Engine.TryGetGhostState(index, out GhostPlaybackState target)
+                || !FarWatchGapDecisions.LoadsHandOverTarget(true, target != null,
+                    IsCopyReadyForCamera(target), target != null && target.currentZone == RenderingZone.Beyond))
+                return;
+            double currentUT = CurrentUTNow();
+            bool loaded = host.Engine.EnsureGhostVisualsLoadedForWatch(index, host.PlaybackTrajectoryForFarWatch(index, rec),
+                ResolveWatchPlaybackUT(rec, target, currentUT, index), currentUT: currentUT);
+            ParsekLog.InfoRateLimited("CameraFollow", "far-hand-over-load-" + rec.RecordingId, string.Format(
+                CultureInfo.InvariantCulture,
+                "far watch loads the ghost it goes over to, out of the camera's range: #{0} id={1} loaded={2}",
+                index, rec.RecordingId, loaded), 5.0);
         }
 
         private static bool IsCopyReadyForCamera(GhostPlaybackState copy)

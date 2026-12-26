@@ -201,6 +201,57 @@ namespace Parsek.Tests
             Assert.Contains("host.Positioner.TryPositionContinuationCoast(", update);
         }
 
+        // catches: a looped ship's past-end hold sending the drone to the recording's own end orbit, which is
+        // another one when the launch was aimed anew: the camera jumped 82.6 Gm and the watch never went on.
+        [Fact]
+        public void SourceGate_ALoopedShipsHoldKeepsTheDroneOnTheDrawnOrbit()
+        {
+            string src = Read("Controllers/FarWatchController.Gaps.cs");
+            string hold = Body(src, "private void HoldPastRecordingEnd(");
+            int loop = hold.IndexOf("else if (hold == FarWatchEndSpawnHold.Inertial && host.IsLoopUnitMemberForFarWatch(index))", StringComparison.Ordinal);
+            int keep = hold.IndexOf("KeepDroneOnDrawnOrbit(index, rec, playbackUT);", StringComparison.Ordinal);
+            int place = hold.IndexOf("PlaceDroneOnEndOrbit(\"past-end\"", StringComparison.Ordinal);
+            Assert.True(loop >= 0 && keep > loop && place > keep);
+            string kept = Body(src, "private void KeepDroneOnDrawnOrbit(");
+            Assert.DoesNotContain("WriteState(", kept);
+            Assert.Contains("SetHoldPoint(", kept);
+            // The body the drone flies round is read off the path that is drawn, not off the recording.
+            Assert.Contains("ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), endUT)", src);
+            Assert.Contains("ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), playbackUT)",
+                Read("Controllers/FarWatchController.cs"));
+        }
+
+        [Fact]
+        public void KeptOnDrawnOrbitLine_NamesTheHold()
+        {
+            Assert.Equal("drone kept on the drawn orbit past the end of a looped piece: rec=#3 id=abc playbackUT=12.50 body=Sun hold=coast followed=True",
+                FarWatchGapDecisions.FormatKeptOnDrawnOrbitLine(3, "abc", 12.5, "Sun", true, true));
+            Assert.Contains("body=(none) hold=body-fixed followed=False",
+                FarWatchGapDecisions.FormatKeptOnDrawnOrbitLine(3, null, 12.5, null, false, false));
+        }
+
+        // catches: a watch that waits for ever for a ghost the distance to the camera keeps unloaded.
+        [Theory]
+        [InlineData(true, true, false, true, true)]
+        [InlineData(false, true, false, true, false)]
+        [InlineData(true, false, false, true, false)]
+        [InlineData(true, true, true, true, false)]
+        [InlineData(true, true, false, false, false)]
+        public void LoadsHandOverTarget_OnlyAnUnloadedFarGhostOfARunningFarWatch(
+            bool running, bool hasState, bool visuals, bool beyond, bool expected)
+        {
+            Assert.Equal(expected, FarWatchGapDecisions.LoadsHandOverTarget(running, hasState, visuals, beyond));
+        }
+
+        [Fact]
+        public void SourceGate_TheHandOverLoadsItsTargetBeforeItLooksForIt()
+        {
+            string transfer = Body(Read("Controllers/WatchModeController.cs"), "internal bool TransferWatchToNextSegment(");
+            int load = transfer.IndexOf("LoadFarHandOverTarget(nextIndex, committed[nextIndex]);", StringComparison.Ordinal);
+            int look = transfer.IndexOf("ghostStates.TryGetValue(nextIndex, out gs)", StringComparison.Ordinal);
+            Assert.True(load >= 0 && look > load);
+        }
+
         // ---------------------------------------------------------------- review follow-ups (1f456d430)
 
         // catches: a second past-end hold of the same recording in one watch skipping the

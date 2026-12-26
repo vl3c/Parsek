@@ -131,9 +131,13 @@ namespace Parsek
 
         /// <summary>A re-aim window carries no sections, and a turned later piece may carry
         /// turned copies of them; the recorded data of both is the wrapped recording's (its id and
-        /// section list are what the set was built from). Pure.</summary>
+        /// section list are what the set was built from). What is drawn past the end of a recording
+        /// (<see cref="Recording.Tail"/>) was not recorded either. Pure.</summary>
         internal static IPlaybackTrajectory Unwrap(IPlaybackTrajectory traj)
-            => Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj);
+        {
+            IPlaybackTrajectory recorded = Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj);
+            return recorded is Recording rec ? rec.Flown : recorded;
+        }
 
         /// <summary>
         /// True when this set was built from the same member trajectories (ids and section

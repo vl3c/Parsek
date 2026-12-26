@@ -94,8 +94,15 @@ namespace Parsek.Reaim
                 || !ReferenceEquals(made.Key, recorded))
             {
                 bool any = tour.TryGetWindow(member, out double from, out double until);
+                double lineUntilUT = tour.LineUntilUT(member);
+                if (any && DrawnTail.In(recorded) != null)
+                {
+                    // The launch's window is the recording's; what is drawn past its end flies the arcs too, as in Of.
+                    until = Math.Max(until, recorded[recorded.Count - 1].endUT);
+                    plan.Clip(lineUntilUT, ref from, ref until);
+                }
                 orbits[member] = made = new KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>(recorded,
-                    any ? SegmentsOf(tour.IdOf(member), recorded, tour.PlacesOf(member), tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
+                    any ? SegmentsOf(tour.IdOf(member), recorded, tour.PlacesOf(member), lineUntilUT, from, until) : new List<OrbitSegment>());
             }
             return made.Value;
         }
@@ -116,6 +123,8 @@ namespace Parsek.Reaim
             if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
             List<OrbitSegment> segments = SegmentsOf(recorded.RecordingId, recorded.OrbitSegments, places, lineUntilUT, from, until);
+            if (GoesOn(recorded.OrbitSegments, until))
+                until = Math.Max(until, recorded.EndUT);
             IPlaybackTrajectory flown = recorded;
             for (int i = 0; i < coasts.Length; i++)
                 flown = coasts[i]?.TrajectoryOf(flown, launch.Aim.TurnDeg[i]) ?? flown;
@@ -149,10 +158,21 @@ namespace Parsek.Reaim
                 segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
                 segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             }
+            if (segments.Count > 0 && GoesOn(recorded, until))
+            {
+                OrbitSegment last = segments[segments.Count - 1];
+                last.endUT = Math.Max(last.endUT, recorded[recorded.Count - 1].endUT);
+                segments[segments.Count - 1] = last;
+            }
             // An arc and what was flown near a planet meet within a physics frame, which is on neither of them: the ship would be
             // drawn on the recorded path for that long.
             return TrajectoryMath.CloseEdgeHoles(TrajectoryMath.BeginAtTheCut(segments, from));
         }
+
+        // A ship is drawn on where the launch has no way for it: past the end of its recording (Recording.Tail), and one that
+        // was left when the ship of the tour went on. It stays on the orbit it is on there.
+        private static bool GoesOn(List<OrbitSegment> recorded, double until)
+            => recorded != null && recorded.Count > 0 && (DrawnTail.In(recorded) != null || recorded[recorded.Count - 1].endUT > until);
 
         private static void Add(List<OrbitSegment> to, OrbitSegment s, double from, double until)
         {

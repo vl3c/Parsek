@@ -1263,8 +1263,12 @@ namespace Parsek
                 // orbit-reference checks below have no reference for it - no drive record, and a looped
                 // ghost's carrier at currentUT - loopShift is nowhere near the pose. It is judged against
                 // the record's pose instead, suppression-lift frame included.
+                bool nothingDrawn = MapRenderTrace.IsNothingDrawn(
+                    hasPlacement && placement.Mode == GhostIconMode.Hidden, lineActive, drawIcons);
                 MapRenderTrace.IconPositionCheck positionCheck = MapRenderTrace.ResolveIconPositionCheck(
-                    placedThisFrame, offOrbit != null, iconSuppressedNow, suppressionLifted);
+                    placedThisFrame, offOrbit != null, iconSuppressedNow, suppressionLifted, nothingDrawn);
+                if (nothingDrawn)
+                    CountLensSkip(faithfulParitySkipCounts, MapRenderTrace.LensSkipNothingDrawn);
                 if (positionCheck == MapRenderTrace.IconPositionCheck.PlacedPose)
                 {
                     CheckPlacedIconPose(
@@ -1291,7 +1295,7 @@ namespace Parsek
                 // place is measured against the Director's seed above (CheckUndrivenLift).
                 if (positionCheck == MapRenderTrace.IconPositionCheck.None)
                     CountSeamEndpointNotOffered(Parsek.MapRender.SeamEndpointOracle.ResolveNotOfferedReason(
-                        offOrbit != null, iconSuppressedNow));
+                        offOrbit != null, iconSuppressedNow || nothingDrawn));
                 if (positionCheck == MapRenderTrace.IconPositionCheck.OrbitReference)
                 {
                     // Compare against the UT the icon-drive ACTUALLY propagated the icon to this frame

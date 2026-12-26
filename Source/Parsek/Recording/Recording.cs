@@ -1658,6 +1658,14 @@ namespace Parsek
         /// every recording. A row is drawn and nothing else: never spawned, saved or recorded into.</summary>
         [NonSerialized] internal Recording ShipRowOf;
 
+        /// <summary>Set on a view that is drawn past the end of its recording, null on every recording
+        /// (<see cref="PlaybackRows.ShowTails"/>).</summary>
+        [NonSerialized] internal DrawnTail Tail;
+
+        /// <summary>The recording behind a drawn row: what was flown and what became of it. A row drawn past its
+        /// end is a view, and what is written on a view is lost.</summary>
+        internal Recording Flown => Tail?.Of ?? this;
+
         /// <summary>
         /// The row ship <paramref name="ship"/> of this flight is drawn by: this recording's own data under
         /// the ship's ids. Its anchors keep the recorded ids, because an anchor's recorded path is the same
@@ -1680,15 +1688,32 @@ namespace Parsek
         /// boxes, its name and data loaded later.</summary>
         internal void TakeLiveStateFrom(Recording recorded)
         {
-            PlaybackEnabled = recorded.PlaybackEnabled;
-            Hidden = recorded.Hidden;
-            VesselName = recorded.VesselName;
+            TakeLiveStateOfTailFrom(recorded);
             Points = recorded.Points;
             OrbitSegments = recorded.OrbitSegments;
             TrackSections = recorded.TrackSections;
+        }
+
+        /// <summary><see cref="TakeLiveStateFrom"/> for a view with a <see cref="Tail"/>, which has a path of its own: with
+        /// what became of the real ship, and the place of its parent in the list.</summary>
+        internal void TakeLiveStateOfTailFrom(Recording recorded)
+        {
+            PlaybackEnabled = recorded.PlaybackEnabled;
+            Hidden = recorded.Hidden;
+            VesselName = recorded.VesselName;
             PartEvents = recorded.PartEvents;
             VesselSnapshot = recorded.VesselSnapshot;
             GhostVisualSnapshot = recorded.GhostVisualSnapshot;
+            if (Tail == null)
+                return;
+            LoopSyncParentIdx = recorded.LoopSyncParentIdx;
+            LoopPlayback = recorded.LoopPlayback;
+            VesselSpawned = recorded.VesselSpawned;
+            SpawnedVesselPersistentId = recorded.SpawnedVesselPersistentId;
+            SpawnAbandoned = recorded.SpawnAbandoned;
+            SpawnedDebrisGone = recorded.SpawnedDebrisGone;
+            TerminalSpawnSupersededByRecordingId = recorded.TerminalSpawnSupersededByRecordingId;
+            MergeState = recorded.MergeState;
         }
 
         /// <summary>Not 0 on a <see cref="CreateReadViewWithPath"/> view: names the path it holds, so that

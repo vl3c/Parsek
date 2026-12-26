@@ -593,6 +593,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RSC-3-ready-spawn-room.
                                         "spawn-room",
+                                        # spawn-late-tail: THREE committed
+                                        # single-recording trees on
+                                        # eva2-lko-crewed, "Late Burn Probe",
+                                        # "Held Low Probe" (both end 120 s after
+                                        # the save's clock) and "Short Wait
+                                        # Probe" (464 s after it), each with a
+                                        # 20 m/s burn after its last stored
+                                        # orbit and ten seconds of coast frames
+                                        # behind it. `--filter
+                                        # InjectSpawnLateTail`; the injector
+                                        # refuses a target save at another UT.
+                                        # No RP. Consumer:
+                                        # SPW-12-late-spawns-on-the-flown-orbit.
+                                        "spawn-late-tail",
                                         # spawn-stack: TWO committed
                                         # single-recording trees, "Stack Probe
                                         # A" and "Stack Probe B", Landed on the
@@ -1565,7 +1579,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3173"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
