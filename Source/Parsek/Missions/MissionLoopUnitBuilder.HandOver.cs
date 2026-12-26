@@ -197,7 +197,7 @@ namespace Parsek
             {
                 Flight = flight, Unit = unit, OwnClock = unit, StationsAsRecorded = asRecorded,
                 LaunchesFromUT = last?.LaunchesFromUT ?? 0.0, Finishing = last?.Finishing,
-                Stations = betweenPlanets || TurnsWithStations(unit) ? ReadStations(unit, source) : null, FinishingStations = last?.FinishingStations,
+                Stations = ReadStations(unit, source), FinishingStations = last?.FinishingStations,
             };
             bool moved = last != null && (!SameTiming(last.Unit, unit) || !SameStations(last.StationsAsRecorded, asRecorded));
             bool changed = moved || (last != null && (betweenPlanets || TurnsWithStations(unit)));
@@ -328,9 +328,12 @@ namespace Parsek
                 : new GhostPlaybackLogic.EarlierLoopRun(run.Unit.WithStationApproach(marked), run.UntilUT, run.LaunchesFromUT);
         }
 
+        // Null for launches at which the stations are back at their recorded places: such a run finishes by those.
         private static Dictionary<uint, StationLiveOrbit> ReadStations(in GhostPlaybackLogic.LoopUnit unit, IStationGeometrySource source)
         {
             Dictionary<uint, StationLiveOrbit> stations = null;
+            if (!TurnsWithStations(unit) && !MeetsAStationInItsWindows(unit))
+                return null;
             for (LoopStationApproachPlan plan = source == null ? null : unit.StationApproach; plan != null; plan = plan.Next)
                 (stations = stations ?? new Dictionary<uint, StationLiveOrbit>())[plan.StationPid] = source.ReadStationOrbit(plan.StationPid, plan.StationGuid);
             return stations;
