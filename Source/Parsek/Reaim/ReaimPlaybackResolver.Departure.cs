@@ -78,9 +78,7 @@ namespace Parsek.Reaim
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                 usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed, arriveFixedPsiDeg,
                 out DepartureTurnSolution turn, out string detail);
-            // Laid flat, the arc misses where the ship comes in, and the best fold is next to none: the steep arc it is
-            // (OrbitArrivalTurn.KeptAsOneArc says the same of a leg from the planet's centre).
-            if (oneArcDecline == OrbitArrivalTurn.ReasonTiltRepin && turn.Solve.PlaneReason == ReaimSegmentAssembler.FoldTooSmall
+            if (OrbitArrivalTurn.IsTheLeastSteep(oneArcDecline, turn.Solve.PlaneReason)
                 && TrySolveDepartureTurn(windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                     usedCandidateIndex, centreTiltRepinned, true, exitFixed, arriveFixedPsiDeg,
                     out DepartureTurnSolution steep, out string steepDetail) == null)

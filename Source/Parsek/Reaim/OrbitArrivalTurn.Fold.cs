@@ -132,14 +132,18 @@ namespace Parsek.Reaim
         /// does.</summary>
         internal static bool LeavesSteepArcsForTesting;
 
-        /// <summary>The one-arc answer of a window whose fold is refused. Where the best fold bends by next to nothing,
-        /// the plane of the one arc is the least steep there is: laid flat it would miss where the ship comes in, so
-        /// the arc is turned after all. The tilt is the last thing one arc is asked (<see cref="SolveOneArc"/>), so
+        /// <summary>True when no arc is less steep than the one refused as too steep: the best fold bends by next to
+        /// nothing. Laid flat it would miss where the ship comes in, so it is turned after all. Pure.</summary>
+        internal static bool IsTheLeastSteep(string oneArcReason, string foldRefusal)
+            => oneArcReason == ReasonTiltRepin && foldRefusal == ReaimSegmentAssembler.FoldTooSmall && !LeavesSteepArcsForTesting;
+
+        /// <summary>The one-arc answer of a window whose fold is refused, turned where there is none less steep
+        /// (<see cref="IsTheLeastSteep"/>). The tilt is the last thing one arc is asked (<see cref="SolveOneArc"/>), so
         /// everything else fits. Pure.</summary>
         internal static ShellResult KeptAsOneArc(ShellResult one, string refusal)
         {
             one.PlaneReason = refusal;
-            if (refusal == ReaimSegmentAssembler.FoldTooSmall && one.Reason == ReasonTiltRepin && !LeavesSteepArcsForTesting)
+            if (IsTheLeastSteep(one.Reason, refusal))
             {
                 one.Turned = true;
                 one.Reason = one.Detail = null;
