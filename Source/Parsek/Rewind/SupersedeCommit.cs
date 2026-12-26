@@ -2309,8 +2309,8 @@ namespace Parsek
         // classifier resolved NewState == Immutable (the slot's effective tip
         // is the provisional fork, which FlipMergeStateAndClearTransient set to
         // Immutable above before this runs). Open/closed is read from that tip
-        // MergeState (collapse-seal-into-mergestate plan §7.3), so there is no
-        // separate slot bit to flip — this method only emits the diagnostic.
+        // MergeState (collapse-seal-into-mergestate plan §7.3). The slot bit set
+        // here (SealedForGood) only ends the Stash offer on the sealed flight.
         private static void ApplyAutoSealAfterSafetyClose(
             MergeStateClassification classification,
             Recording provisional,
@@ -2320,13 +2320,15 @@ namespace Parsek
                 || object.ReferenceEquals(null, scenario))
                 return;
 
+            int marked = UnfinishedFlightSealHandler.MarkSealedForGood(classification.Slot, scenario);
             ParsekLog.Info(Tag,
                 $"Auto-sealed re-fly slot={classification.SlotListIndex.ToString(CultureInfo.InvariantCulture)} " +
                 $"rec={provisional?.RecordingId ?? "<no-id>"} " +
                 $"rp={classification.RewindPoint?.RewindPointId ?? "<no-rp>"} " +
                 $"mergeState={classification.NewState} " +
                 $"terminal={DescribeTerminalForLogs(provisional)} " +
-                $"reason={classification.AutoSealReason ?? "<none>"}");
+                $"reason={classification.AutoSealReason ?? "<none>"} " +
+                $"slotsMarked={marked.ToString(CultureInfo.InvariantCulture)}");
         }
 
         private static bool TryResolveSlotForMergeClassification(

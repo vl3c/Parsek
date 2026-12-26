@@ -147,6 +147,157 @@ namespace Parsek.Tests
                 && l.Contains("reaperBlocked=True"));
         }
 
+        // The owner's mission of 2026-12-26 (todo SEAL-ON-A-LANDED-SHIP-DOES-NOTHING): a launch the
+        // optimizer cut in two, so the slot's origin has no branch link and no ending of its own,
+        // beside a dropped stage whose open slot keeps the rewind point.
+        private static ParsekScenario InstallCutLaunch(
+            out Recording head, out Recording tip, out Recording stage, out RewindPoint rp)
+        {
+            head = Rec("rec_head", TerminalState.Landed);
+            head.ParentBranchPointId = null;
+            head.TerminalStateValue = null;
+            head.ChainId = "chain_1";
+            head.ChainIndex = 0;
+            head.RewindSaveFileName = "parsek_rw_head";
+            tip = Rec("rec_tip", TerminalState.Landed);
+            tip.ParentBranchPointId = null;
+            tip.ChainId = "chain_1";
+            tip.ChainIndex = 1;
+            stage = Rec("rec_stage", TerminalState.Destroyed, MergeState.CommittedProvisional);
+
+            var tree = new RecordingTree
+            {
+                Id = "tree_1",
+                RootRecordingId = head.RecordingId,
+                TreeName = "Cut launch",
+            };
+            foreach (Recording rec in new[] { head, tip, stage })
+            {
+                tree.AddOrReplaceRecording(rec);
+                RecordingStore.AddCommittedInternal(rec);
+            }
+            RecordingStore.AddCommittedTreeForTesting(tree);
+
+            rp = new RewindPoint
+            {
+                RewindPointId = "rp_1",
+                BranchPointId = "bp_1",
+                FocusSlotIndex = 0,
+                ChildSlots = new List<ChildSlot> { Slot(0, "rec_head"), Slot(1, "rec_stage") }
+            };
+            return InstallScenario(rp);
+        }
+
+        [Fact]
+        public void Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow()
+        {
+            InstallCutLaunch(out Recording head, out Recording tip, out _, out _);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.StashSeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+
+            Assert.True(UnfinishedFlightStashHandler.TryStash(head, out string reason), reason);
+
+            Assert.Equal(MergeState.CommittedProvisional, tip.MergeState);
+            Assert.True(EffectiveState.IsUnfinishedFlight(head));
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+            Assert.True(RecordingsTableUI.TryResolveUnfinishedFlightRewindPoint(
+                head, out RewindPoint rp, out int slot));
+            Assert.Equal("rp_1", rp.RewindPointId);
+            Assert.Equal(0, slot);
+
+            // The row gives its own Rewind up; the mission's line and the folder keep theirs.
+            Assert.False(RecordingsTableUI.ShouldShowLegacyRewindButton(head, now: 200.0));
+            Assert.True(RecordingsTableUI.ShouldShowGroupLegacyRewindButton(head, now: 200.0));
+            Assert.True(RecordingsTableUI.MissionRewindForwardVisible(head, now: 200.0));
+        }
+
+        [Fact]
+        public void Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad()
+        {
+            ParsekScenario scenario = InstallCutLaunch(
+                out Recording head, out Recording tip, out Recording stage, out RewindPoint rp);
+            bool sealedWhenSaved = false;
+            UnfinishedFlightSealHandler.SavePersistentForTesting = () =>
+            {
+                sealedWhenSaved = rp.ChildSlots[0].SealedForGood;
+                return true;
+            };
+            try
+            {
+                Assert.True(UnfinishedFlightSealHandler.TrySeal(head, out string reason), reason);
+            }
+            finally
+            {
+                UnfinishedFlightSealHandler.ResetForTesting();
+            }
+
+            Assert.True(sealedWhenSaved);
+            Assert.Equal(MergeState.Immutable, tip.MergeState);
+            Assert.False(rp.ChildSlots[1].SealedForGood);
+            Assert.Single(scenario.RewindPoints);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(stage));
+            foreach (Recording rec in new[] { head, tip })
+                Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                    RecordingsTableUI.ResolveReFlyColumnAction(rec));
+            Assert.False(UnfinishedFlightStashHandler.TryStash(head, out string stashReason));
+            Assert.Equal("sealedForGood", stashReason);
+
+            var node = new ConfigNode("TEST");
+            foreach (ChildSlot slot in rp.ChildSlots)
+                slot.SaveInto(node);
+            ConfigNode[] saved = node.GetNodes("CHILD_SLOT");
+            Assert.True(ChildSlot.LoadFrom(saved[0]).SealedForGood);
+            Assert.False(saved[1].HasValue("sealedForGood"));
+            Assert.False(ChildSlot.LoadFrom(saved[1]).SealedForGood);
+        }
+
+        [Fact]
+        public void Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone()
+        {
+            ParsekScenario scenario = InstallCutLaunch(
+                out Recording head, out _, out Recording stage, out RewindPoint rp);
+            var relay = Rec("rec_relay", TerminalState.Destroyed, MergeState.CommittedProvisional);
+            relay.ParentBranchPointId = "bp_0";
+            RecordingStore.CommittedTrees[0].AddOrReplaceRecording(relay);
+            RecordingStore.AddCommittedInternal(relay);
+            rp.UT = 150.0;
+            rp.SessionProvisional = false;
+            scenario.RewindPoints.Insert(0, new RewindPoint
+            {
+                RewindPointId = "rp_0",
+                BranchPointId = "bp_0",
+                UT = 120.0,
+                FocusSlotIndex = 0,
+                ChildSlots = new List<ChildSlot> { Slot(0, "rec_head"), Slot(1, "rec_relay") }
+            });
+
+            Assert.True(UnfinishedFlightSealHandler.TrySeal(head, out string reason), reason);
+            Assert.True(UnfinishedFlightSealHandler.TrySeal(stage, out reason), reason);
+
+            RewindPoint left = Assert.Single(scenario.RewindPoints);
+            Assert.Equal("rp_0", left.RewindPointId);
+            Assert.False(left.ChildSlots[1].SealedForGood);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(relay));
+        }
+
+        [Fact]
+        public void Seal_AfterAStash_ClosesTheCutLaunchAgain()
+        {
+            InstallCutLaunch(out Recording head, out Recording tip, out _, out _);
+            Assert.True(UnfinishedFlightStashHandler.TryStash(head, out _));
+            Assert.True(UnfinishedFlightSealHandler.TrySeal(head, out string reason), reason);
+
+            Assert.Equal(MergeState.Immutable, tip.MergeState);
+            Assert.False(EffectiveState.IsUnfinishedFlight(head));
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+        }
+
         [Fact]
         public void TryStash_DestroyedAutoIncludedRow_ReturnsAlreadyUnfinishedFlightAndLogsWarning()
         {

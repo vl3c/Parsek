@@ -59,6 +59,24 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause: the flight went on from the committed recording, so its tree was committed a second time. The recording's three transmissions (32.9, 21.9 and 49.3) were already in the ledger, so this commit added no row for them. `ReconcileEarningsWindow` still counts their events on the one side and only the rows of this commit on the other.
 - Way out: count an event whose row is already in the ledger for the same recording on both sides, or skip a recording that this commit kept whole.
 
+## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6); live flight owed]
+
+- The Missions tab drew every row of every open mission on every GUI pass, also the hundreds outside the view, and Unity runs at least two passes a frame and more while the mouse or its wheel moves. The cost grew with the career; nothing new in 1.0.6 caused it.
+- ~~Fix:~~ only the rows in view are drawn (`UI/VisibleRowWindow.cs`, pure; `UI/MissionsWindowUI.VisibleRows.cs`), with an empty space of the exact height in place of the others. A row is left out only once its height has been measured twice the same, a row with an open text field stays drawn, and a held mouse button keeps the rows it was pressed on. The layout pass decides and every other pass of the frame repeats it, so the control numbers agree.
+- `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
+- Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
+- Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
+
+## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
+
+- Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
+- Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered for Stash. It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
+- `Stash` then worked (`tipDemoted=True`, `IsUnfinishedFlight=true reason=stashedStableLeaf`), but the row drew nothing, so the flight could be neither flown nor sealed. The launch had been cut into five pieces, and the first one, which draws the row, has no link to a separation. The check for a crashed ship allows that (`HasOriginSlotMatchForRecording`); the one for a stashed ship did not.
+- ~~Fix:~~ `IsPotentialManualStashShape` allows it too. A flight stashed before the fix gets its `Fly` and `Seal` back.
+- Found on the way: the mission's own line lost `Rewind` while its main ship was stashed or crashed. It now keeps it, as the Recordings folder does.
+- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain`.
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.

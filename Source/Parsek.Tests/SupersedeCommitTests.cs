@@ -607,6 +607,53 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData(TerminalState.Landed, true)]
+        [InlineData(TerminalState.Destroyed, false)]
+        public void ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain(
+            TerminalState terminal, bool sealedByMerge)
+        {
+            const string bpId = "bp_stage";
+            var origin = Rec("rec_origin", "tree_1", state: MergeState.CommittedProvisional,
+                terminal: TerminalState.Destroyed);
+            var other = Rec("rec_other", "tree_1", state: MergeState.CommittedProvisional,
+                terminal: TerminalState.Destroyed);
+            origin.ParentBranchPointId = bpId;
+            other.ParentBranchPointId = bpId;
+            InstallTree("tree_1",
+                new List<Recording> { origin, other },
+                new List<BranchPoint>());
+            var provisional = AddProvisional("rec_provisional", "tree_1",
+                terminal, supersedeTargetId: "rec_origin");
+            provisional.ParentBranchPointId = bpId;
+            var scenario = InstallScenario(Marker("rec_origin", "rec_provisional"));
+            var rp = new RewindPoint
+            {
+                RewindPointId = "rp_1",
+                BranchPointId = bpId,
+                FocusSlotIndex = 0,
+                ChildSlots = new List<ChildSlot>
+                {
+                    new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "rec_focus", Controllable = true },
+                    new ChildSlot { SlotIndex = 1, OriginChildRecordingId = "rec_origin", Controllable = true },
+                    new ChildSlot { SlotIndex = 2, OriginChildRecordingId = "rec_other", Controllable = true },
+                }
+            };
+            scenario.RewindPoints.Add(rp);
+
+            MergeThroughJournal(scenario.ActiveReFlySessionMarker, provisional);
+
+            Assert.Contains(rp, scenario.RewindPoints);
+            Assert.Equal(sealedByMerge, rp.ChildSlots[1].SealedForGood);
+            Assert.False(rp.ChildSlots[0].SealedForGood);
+            Assert.False(rp.ChildSlots[2].SealedForGood);
+            Assert.Equal(
+                sealedByMerge
+                    ? RecordingsTableUI.ReFlyColumnAction.None
+                    : RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(provisional));
+        }
+
+        [Theory]
         [InlineData(TerminalState.Recovered)]
         [InlineData(TerminalState.Docked)]
         [InlineData(TerminalState.Boarded)]

@@ -159,6 +159,10 @@ namespace Parsek.TestCommands
             // (WideWindowScroll); on a screen the window fits, the read-back is 0. A census
             // needs it to photograph the right-hand columns of a capped window.
             NewKey(ScrollXKey, UiStateKeyKind.Value),
+
+            // The Missions tab's list offset in pixels: only the rows in view are drawn, so a
+            // picture or a frame time of a lower stretch needs the list there.
+            NewKey(ScrollYKey, UiStateKeyKind.Value),
         };
 
         private static UiStateKeySpec NewKey(string key, UiStateKeyKind kind)
