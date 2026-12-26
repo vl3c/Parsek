@@ -1410,6 +1410,15 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
+## MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN: in high time warp the orbit line of a replayed ship goes out for one frame at a burn between two orbits [FILED 2026-12-26 from FFL-57 `2026-12-26_0813`, one `line-blink`; map, visual, low, OPEN]
+
+- Shape: at 1000x one drawn frame can fall into a burn of about a second (recorded 174652.3, the escape burn from a low Mun orbit). The ship is placed from its samples there, so stock's line is off for that frame; on the frame before it was on along the parking orbit and on the frame after along the way out. The icon stays in its place.
+- It is the mirror of MAP-LINE-FLASH-ON-A-SHORT-ORBIT-PIECE (a short orbit between two flown legs).
+- Not new and not rare to look at: the green flight `2026-12-26_0809` has the same dark frame at the same burn. There the line rule was `director-terminal-suppress`, which the trace counts as a handover between orbit and flown leg (`line-blink-suppressed`). In the red flight the director was not tracking the ship on that one frame, so the rule was `terminal-visible` and the trace called it a blink.
+- Likely fix: hold the line that was on when the flown stretch at the head ends within the trace's blink window at the clock's step, as `held-short-piece` does the other way round.
+
+---
+
 ## ~~MAP-LINE-FLASH-ON-A-SHORT-ORBIT-PIECE~~: in time warp the orbit line flashed on for one to three frames on a short orbit piece between two flown legs [FOUND 2026-12-25 with lane GS-13, `2026-12-25_1627` and `2026-12-25_1911`, one `line-blink` each; FIXED 2026-12-25 (1.0.6, never released); map, visual, low]
 
 - Shape: a 5.9 s orbit piece between two flown legs, replayed at 180x, is on screen for three frames. The stock line came on, went off and the flown leg took over.
