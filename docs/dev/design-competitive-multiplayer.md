@@ -439,7 +439,8 @@ most points wins.
 | Player presses F9 in a flight that is not merged yet | It goes back to the quicksave, as in single player. Nobody else has seen the flight |
 | Player loads a save from before a merged flight, or one made at the Space Center | Not loaded; one message says why. To fly at an earlier date they rewind (7.16) |
 | Player starts a Mission Rewatch | The replay shows the rivals as they were known when Rewatch was pressed. Sharing waits until the player is back (7.5) |
-| Player practises in teleport test mode | Allowed, and it leaves no mark. Nothing from the practice is shared or counts; the race goes on from the save loaded afterwards (7.12) |
+| Player opens the debug menu | KSP's cheats are off in a multiplayer game: a click says so and changes nothing, and one left on from another game is switched off at the load (7.12) |
+| Player practises in teleport test mode | Allowed unless the creator switched it off (7.2), and it leaves no mark. Nothing from the practice is shared or counts; the race goes on from the save loaded afterwards (7.12) |
 | The player's PC clock was wrong one evening | Only what was shared that evening can count wrong; the next share with a right clock repairs it (6.5) |
 | The end date passes | The board freezes on what was shared in time and names the winner. Everyone can keep playing |
 | Career mode | The player's own world-first rewards, contracts and funds work exactly as in single player, whatever the board says |
@@ -778,6 +779,8 @@ RaceManifest (race.cfg, written once by the creator)
                               counts and is not listed (7.2)
   allowUnscoredPlay: bool   - players who differ may play without scoring (7.2); true
                               unless the creator chose that they cannot play
+  allowTeleportTest: bool   - teleport test mode may be used in this game (7.2, 7.12, owner,
+                              2026-12-26); written only as False, absent means allowed
   testGame: bool            - a test game (7.12): written True only by the test
                               tools (the automation command seam's create step, or
                               the harness's fixture writer before the game starts);
@@ -958,7 +961,7 @@ RaceLink (the race mark; in the save, in a scenario node of its own, 7.1)
                               SaveFormat.cs as the race-link row (15.7)
   raceId, playerId, siteSlot
   siteTableId, ladderId, dateUnit, calendar, alternateSites
-  contentTableId, partSets, allowUnscoredPlay
+  contentTableId, partSets, allowUnscoredPlay, allowTeleportTest (only when False)
   gameMode, difficultyDigest
   (identity and choices that never change after the save is created, so every
    kind of load can take it from the loaded save as is; siteSlot can change once,
@@ -1431,7 +1434,8 @@ shared, so it says this and refuses nothing.
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
-- house rules: "no retakes" (7.11), off unless the creator turns it on;
+- house rules: "no retakes" (7.11), off unless the creator turns it on, and "Allow teleport test mode" (7.12), on
+  unless the creator turns it off (owner, 2026-12-26: "this should be a toggle when creating the multiplayer game");
 - their own display name, of at most 8 characters (owner, 2026-12-23), and their look: "your color and suit", a row of four pictures of the
   suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
   pictures are photographs of a kerbal in the very suit the race puts on him, taken in the main menu
@@ -1444,7 +1448,7 @@ shared, so it says this and refuses nothing.
 
 There is no player count to set: a race always has four seats. Everything above except the creator's
 own name and look is fixed for good once the race is created: the mode, the difficulty the saves
-start from, the end date, "no retakes", the shared launch sites, the gameplay mods, the counted part sets
+start from, the end date, "no retakes", teleport test mode, the shared launch sites, the gameplay mods, the counted part sets
 and whether others may play without scoring never change, and nothing can change them later. After creating, the creator
 is a player like the others. The one setting that can change later is each player's own difficulty,
 in their own game, which is disclosed (7.12), apart from the progression settings, which are locked
@@ -1478,7 +1482,7 @@ home site, all or nothing as for Create. A joiner whose gameplay mods are not th
 page that they will not score, and which mods are the reason, or that they cannot join
 ("Gameplay mods" below); one who has them all reads that too. One who finds
 other differences between their mods and the creator's list sees them named, as information. The
-summary also names the game's mods, those that are here in another version, the ticked part sets and whether play without scoring is allowed, shows
+summary also names the game's mods, those that are here in another version, the ticked part sets and whether play without scoring and teleport test mode are allowed, shows
 the race name, followed by the words "Test game" when the race is one (7.12), and a set this
 install lacks is named as
 information ("Breaking Ground counts in this game; you do not have it: you can still join,
@@ -2782,8 +2786,9 @@ when they differ from the race's:
 - **Cheat and debug tools, per flight.** Each recording entry of a standing says whether a
   tool from a fixed list was on or was used while that flight was recorded. The list is
   explicit, because "a cheat" is not one switch:
-  (Since 2026-12-26 the ruling is that Parsek blocks these tools in a race save, and that the creator chooses whether
-  teleport test mode is allowed; R7-03, not built yet. The marks below stay for what Parsek cannot refuse.)
+  (Since 2026-12-26 Parsek refuses these tools in a race save, "Blocked in a multiplayer game" below, and the creator
+  chooses whether teleport test mode is allowed. The marks stay for what Parsek cannot refuse, such as another mod
+  that does the same behind its back, and for the test games.)
   - the stock cheat options (`CheatOptions`): infinite propellant and electricity, no crash
     damage, unbreakable joints, ignore heat, ignore the EVA construction mass limit, ignore
     kerbal inventory limits, ignore the agency mindset on contracts, set position by middle
@@ -2854,9 +2859,28 @@ when they differ from the race's:
   milestone only once (7.8). Using a tool on the way to a first is therefore expensive, and
   the mark on the flight says so as soon as the flight is merged.
 
+  **Blocked in a multiplayer game** (owner, 2026-12-26: "we need to block these in multiplayer games, they're game
+  breaking"; R7-03, built). In a save with the race mark, Parsek on or off:
+  - *Switched off at every scene,* with one message when something was on: every `CheatOptions` switch but the four free
+    ones below, the armed object thrower, and the switch that stops drills and converters from heating.
+  - *Refused at the click,* with one message, the control showing what it was: those switches; the buttons for funds,
+    science, reputation, technology, facilities, experience and progress, and the console's commands for them;
+    the contract tools; create a kerbal and the kerbal material page; the comet tools; the sliders and switches of the
+    Physics pages. Hack gravity is refused in every Parsek game already.
+  - *Free:* clipping parts and the free part angles in the editor, the biome view, the pause at unpacking, everything that only
+    shows something, and the Difficulty page, whose settings stock's own window has too (they are disclosed, and the
+    progression ones are held).
+  - *The teleports* (set orbit, set position, rendezvous, `/rendezvous`) lead into teleport test mode, or are refused when
+    the creator switched it off. A save Parsek is off in after a failed load refuses them too, because there would be
+    no way back to the race from there. The middle-click position switch is a cheat option and is blocked in
+    both cases.
+  - *Not blocked:* a test game of the harness, and the practice itself, which is a copy that is thrown away.
+  - What was switched off stays off, also in a single-player save opened afterwards, where the debug menu switches it on
+    again. A physics value changed before the load is not put back; the content check compares it (7.2).
+
   **Practice does not count against you** (settled 2026-12-22 from the owner's words on teleport
-  test mode, "lets make sure we don't block it"). Teleport test mode is allowed in a race and
-  leaves no mark: not on the click, not on Cancel, not on Teleport. It plays in a copy of the game
+  test mode, "lets make sure we don't block it"). Teleport test mode is allowed in a race, unless its creator
+  switched it off (7.2), and leaves no mark: not on the click, not on Cancel, not on Teleport. It plays in a copy of the game
   that is thrown away, Parsek is off in it, and nothing from it is recorded, shared or counted. The
   player who teleports to the Mun on day 20, practises three landings, loads the return save and
   then really lands on day 26 scores day 26. The stock cheat switches are plain static fields that
@@ -3507,7 +3531,7 @@ not taken; the reasons above are the ones to answer first.
     outside the counted sets scores 0, and if I run the in-game test runner during a flight,
     that mark alone does not cost the flight its points, as for the harness's players. The
     race stays a test game for everyone, me included (7.12).
-39. **I practise in teleport test mode.** Allowed, no mark. While I practise nothing is shared and
+39. **I practise in teleport test mode.** Allowed unless the creator switched it off, no mark. While I practise nothing is shared and
     no rival shows; I load the save it left me and the race goes on (7.12). If the end date
     passes meanwhile, my last share before it counts.
 40. **I start a Mission Rewatch in a race.** My rivals are drawn as they were known when I pressed
@@ -4021,7 +4045,7 @@ so none was asked; the owner can overrule any of them.
 | Choice | Follows from | Where |
 |--------|--------------|-------|
 | A rival's ship has one map icon from the pad to the landing, on both maps, in the owner's name and color; no path line inside an atmosphere at first. This turns around what question Q-23 had assumed (nothing inside an atmosphere) | rival ghosts show "on the map and in the Tracking Station" (2026-11-15) | 7.7, 15.6 |
-| Teleport test mode is allowed in a race, leaves no mark, and nothing from it is shared or counted | "lets make sure we don't block it" (2026-12-08) | 7.12 |
+| Teleport test mode is allowed in a race unless its creator switched it off, leaves no mark, and nothing from it is shared or counted | "lets make sure we don't block it" (2026-12-08); "this should be a toggle when creating the multiplayer game" (2026-12-26) | 7.2, 7.12 |
 | A Mission Rewatch draws rivals as known when it started; no Watch, Focus or target on them; sharing waits for the return | the rewatch rules (2026-12-01); no Watch on rivals (Q-07) | 7.5, 7.7 |
 | A cheat's mark travels with the cheat through a rewind | a tool marks everything after it (2026-11-15); a cheat keeps its moment (2026-12-11) | 7.12 |
 | A standing is stamped with the PC clock as it is, and its number gives the order; no message about a wrong clock | the last standing stamped before the end counts (D2) | 6.5, 7.10 |

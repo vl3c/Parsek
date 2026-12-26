@@ -37,6 +37,7 @@ namespace Parsek.Tests
             Assert.False(request.AlternateSites);
             Assert.False(request.NoRetakes);
             Assert.True(request.AllowUnscoredPlay);
+            Assert.True(request.AllowTeleportTest);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             Assert.Equal(0, request.Look);
@@ -50,6 +51,7 @@ namespace Parsek.Tests
             form.Look = 3;
             form.NoRetakes = true;
             form.AllowUnscoredPlay = false;
+            form.AllowTeleportTest = false;
             form.AlternateSites = true;
             form.End = " 2027-01-31 20:00 ";
             form.SetCounts("restock-plus", false);
@@ -68,6 +70,7 @@ namespace Parsek.Tests
             Assert.Equal(3, plan.Look);
             Assert.True(race.NoRetakes && race.AlternateSites);
             Assert.False(race.AllowUnscoredPlay);
+            Assert.False(race.AllowTeleportTest);
             Assert.Equal(new[] { "making-history", "breaking-ground" }, race.PartSets);
             Assert.Equal(new DateTime(2027, 1, 31, 20, 0, 0, DateTimeKind.Local).ToUniversalTime(), race.EndRealTime);
         }
@@ -279,6 +282,9 @@ namespace Parsek.Tests
         {
             string rules = Shown(RaceJoinPlanTests.Shared(change: request => request.AllowUnscoredPlay = false)).Rules(mode => mode);
             Assert.EndsWith("\nA KSP with other gameplay mods, another tech tree or changed parts cannot play.", rules);
+            Assert.Contains(" Teleport test mode is allowed.", rules);
+            Assert.Contains(" Teleport test mode is off.",
+                Shown(RaceJoinPlanTests.Shared(change: request => request.AllowTeleportTest = false)).Rules(mode => mode));
         }
 
         // Vera made the race: site 0, look 2.
@@ -294,7 +300,7 @@ namespace Parsek.Tests
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
             Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
-            Assert.Equal("mode of CAREER. The game never ends.\nParts that count: the base game, Making History, ReStock+.\n"
+            Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that count: the base game, Making History, ReStock+.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
             Assert.Equal(new[]

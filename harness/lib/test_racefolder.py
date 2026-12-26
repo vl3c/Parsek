@@ -981,7 +981,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         keys.update(self._constants(self._source("RaceCore", "RaceLink.cs"), "Key"))
         text = self._source("RaceCore", "RaceManifest.cs")
         for method, allowed, more in (("WriteRace", rf.RACE, {"contentTableId", "allowUnscoredPlay",
-                                                              "MOD", "id", "version"}),
+                                                              "allowTeleportTest", "MOD", "id", "version"}),
                                       ("WritePlayer", rf.PLAYER, set())):
             with self.subTest(method=method):
                 start = text.index("static ConfigNode %s(" % method)

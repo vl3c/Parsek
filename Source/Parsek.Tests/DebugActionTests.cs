@@ -78,11 +78,10 @@ namespace Parsek.Tests
 
         /// <summary>KSP's own class has each of them, and what it has beside them marks nothing by ruling.</summary>
         [Fact]
-        public void EverySwitchOfKsp_IsWatched_OrNamedAsHarmless()
+        public void EverySwitchOfKsp_IsBlockedAndWatched_OrNamedAsFree()
         {
-            var harmless = new[] { "AllowPartClipping", "NonStrictAttachmentOrientation", "BiomesVisible", "PauseOnVesselUnpack" };
             Assert.Equal(typeof(CheatOptions).GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.FieldType == typeof(bool))
-                .Select(f => f.Name).OrderBy(n => n), CheatOptionsWatch.Switches.Concat(harmless).OrderBy(n => n));
+                .Select(f => f.Name).OrderBy(n => n), CheatOptionsWatch.Switches.Concat(CheatOptionsWatch.Free).OrderBy(n => n));
         }
 
         [Fact]
@@ -273,7 +272,7 @@ namespace Parsek.Tests
                 type.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, args);
             foreach (object target in (System.Collections.IEnumerable)patch(typeof(DebugActionPressPatch), "TargetMethods", null))
                 Assert.NotNull(target);
-            MethodBase load = DebugActionPressPatch.Resolve(new List<string>()).First(h => h.Value == DebugActions.PhysicsLoad).Key;
+            MethodBase load = DebugActionPressPatch.Resolve(DebugActionPressPatch.Handlers, new List<string>()).First(h => h.Value == DebugActions.PhysicsLoad).Key;
             var args = new object[] { load, null, null };
             patch(typeof(DebugActionPressPatch), "Prefix", args);
             Assert.NotNull(args[2]);
@@ -319,7 +318,7 @@ namespace Parsek.Tests
         public void EveryHandler_IsThere_AndNoneIsWhatTheMissionBuilderCallsToo()
         {
             var missing = new List<string>();
-            Dictionary<MethodBase, string> found = DebugActionPressPatch.Resolve(missing);
+            Dictionary<MethodBase, string> found = DebugActionPressPatch.Resolve(DebugActionPressPatch.Handlers, missing);
             Assert.Empty(missing);
             Assert.Equal(DebugActionPressPatch.Handlers.Sum(h => h.Value.Length / 2), found.Count);
             Assert.DoesNotContain(found.Keys, m => m.DeclaringType == typeof(ResearchAndDevelopment) || m.DeclaringType == typeof(ProgressNode));

@@ -1387,7 +1387,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
-    #     parts= endDate= as=], Space Center only, TWO-PHASE like NewGame: a multiplayer race
+    #     parts= teleport= endDate= as=], Space Center only, TWO-PHASE like NewGame: a multiplayer race
     #     made in the shared folder and the save it is played in, entered.
     #   RaceSetup action=join folder= name=|startOverPlayerId= [look= anyway= as=] (R1-11), the
     #     same way: a seat in the race of that folder, or a new save for a seat the player has.
@@ -6996,7 +6996,8 @@ RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
 RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "mods",
-                                            "unscored", "endDate", "as", UNSCORED_CONFIRM_KEY)
+                                            "unscored", "teleport", "endDate", "as",
+                                            UNSCORED_CONFIRM_KEY)
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
 RACESETUP_ANYWAY_KEY = "anyway"
 # Starting over (startOverPlayerId=) takes the seat's own name and look.
@@ -7071,7 +7072,7 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
                                      else RACESETUP_OPTIONAL_KEYS)
     for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
                         ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES),
-                        ("unscored", RACESETUP_SWITCH_VALUES),
+                        ("unscored", RACESETUP_SWITCH_VALUES), ("teleport", RACESETUP_SWITCH_VALUES),
                         (UNSCORED_CONFIRM_KEY, UNSCORED_CONFIRM_VALUES),
                         (RACESETUP_ANYWAY_KEY, RACESETUP_SWITCH_VALUES)):
         raw = step_args.get(key)

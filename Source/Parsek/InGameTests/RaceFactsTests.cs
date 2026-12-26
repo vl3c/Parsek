@@ -11,7 +11,8 @@ namespace Parsek.InGameTests
     /// Live proof of the facts only a race reads (multiplayer R3E-08): a recording started and
     /// cheated on in the running game holds its tools in a race save, and holds none, nor writes
     /// one, in a single-player save. Each cell reads both halves from the save it runs in: RACE-10
-    /// (a race save) and RACE-20 (a single-player save). It drops the recording it started.
+    /// (a race save) and RACE-20 (a single-player save). It drops the recording it started. The last
+    /// cell is R7-03's: the cheats a normal game keeps off.
     /// </summary>
     public class RaceFactsTests
     {
@@ -181,6 +182,47 @@ namespace Parsek.InGameTests
             {
                 UnityEngine.Object.Destroy(button);
                 RuntimeTests.DiscardActiveTreeForRuntimeTest(flight, "RaceFacts test cleanup");
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A cheat switch of the debug menu pressed on, and one that was left on when the scene loaded: a normal "
+                + "game of a race save puts both off, a single-player save leaves both on. The host is a test game, which "
+                + "keeps its cheats, so the cell answers for a normal one.")]
+        public IEnumerator CheatsStayOffInARaceOnly()
+        {
+            if (CheatOptions.NoCrashDamage || CheatOptions.UnbreakableJoints)
+            {
+                InGameAssert.Skip("requires KSP's crash damage and unbreakable joints switches to be off");
+                yield break;
+            }
+            var page = new GameObject("RaceFactsCheatSwitch");
+            page.SetActive(false);
+            try
+            {
+                ParsekRaceCheatHold.TestGameForTesting = false;
+                NoCrashDamage control = page.AddComponent<NoCrashDamage>();
+                control.toggle = page.AddComponent<UnityEngine.UI.Toggle>();
+                // Stock's own Awake listens to the switch from here on.
+                page.SetActive(true);
+                yield return null;
+                control.toggle.isOn = true;
+                bool pressed = CheatOptions.NoCrashDamage, shown = control.toggle.isOn;
+                CheatOptions.UnbreakableJoints = true;
+                List<string> swept = ParsekRaceCheatHold.Sweep("in-game test");
+                bool left = CheatOptions.UnbreakableJoints, race = RaceGate.HasRaceMark;
+                ParsekLog.Info("TestRunner", Tag + ": cheats race=" + (race ? "1" : "0")
+                    + " pressed=" + (pressed ? "on" : "off") + " left=" + (left ? "on" : "off"));
+                InGameAssert.AreEqual(!race, pressed, "a pressed cheat switch");
+                InGameAssert.AreEqual(pressed, shown, "the switch shows what it is");
+                InGameAssert.AreEqual(!race, left, "a cheat switch that was left on");
+                InGameAssert.AreEqual(race ? "UnbreakableJoints" : "", string.Join(",", swept.ToArray()), "what was switched off");
+            }
+            finally
+            {
+                ParsekRaceCheatHold.TestGameForTesting = null;
+                CheatOptions.NoCrashDamage = CheatOptions.UnbreakableJoints = false;
+                UnityEngine.Object.Destroy(page);
             }
         }
 

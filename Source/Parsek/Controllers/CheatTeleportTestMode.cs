@@ -106,6 +106,10 @@ namespace Parsek
         TreeRestore,
         TestBatch,
         NotClearToSave,
+        /// <summary>The creator of the multiplayer game switched the test mode off.</summary>
+        OffInThisRace,
+        /// <summary>A multiplayer game whose Parsek is off: no copy could be made, so the teleport would count.</summary>
+        RaceWithoutParsek,
     }
 
     /// <summary>The live facts the entry refusal reads.</summary>
@@ -122,6 +126,8 @@ namespace Parsek
         internal bool RestoringActiveTree;
         internal bool TestBatchRunning;
         internal bool ClearToSave;
+        internal bool OffInThisRace;
+        internal bool RaceWithoutParsek;
     }
 
     /// <summary>What the replay does on one frame after the entry reload.</summary>
@@ -234,6 +240,8 @@ namespace Parsek
         /// <summary>Pure: the first rule-7 refusal that applies, or None.</summary>
         internal static TeleportEntryRefusal DecideEntryRefusal(TeleportEntryFacts f)
         {
+            if (f.OffInThisRace) return TeleportEntryRefusal.OffInThisRace;
+            if (f.RaceWithoutParsek) return TeleportEntryRefusal.RaceWithoutParsek;
             if (!f.InFlightWithVessel) return TeleportEntryRefusal.NotInFlight;
             if (f.ReFlyActive) return TeleportEntryRefusal.ReFly;
             if (f.RewatchActive) return TeleportEntryRefusal.Rewatch;
@@ -263,6 +271,8 @@ namespace Parsek
                 case TeleportEntryRefusal.TreeRestore: return "Teleport is not available while Parsek restores this flight's recording: try again in a moment.";
                 case TeleportEntryRefusal.TestBatch: return "Teleport is not available while an in-game test batch runs.";
                 case TeleportEntryRefusal.NotClearToSave: return "Teleport is not available right now: the game cannot be saved here (moving over the ground, on a ladder or about to crash).";
+                case TeleportEntryRefusal.OffInThisRace: return "Teleport is off in this multiplayer game.";
+                case TeleportEntryRefusal.RaceWithoutParsek: return "Teleport is not available in a multiplayer game while Parsek is off.";
                 default: return "Teleport is not available right now.";
             }
         }

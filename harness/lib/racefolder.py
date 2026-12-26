@@ -253,7 +253,7 @@ MOD_LIST = _allowed(MOD=_allowed("id version"))
 RACE = _allowed(
     "raceFormat raceId name createdRealTime gameMode difficultyDigest ladderId dateUnit "
     "calendar alternateSites endRealTime noRetakes testGame siteTableId contentTableId "
-    "allowUnscoredPlay parsekVersion",
+    "allowUnscoredPlay allowTeleportTest parsekVersion",
     DIFFICULTY=DIFFICULTY, PART_SETS=_allowed("SET"), MOD_LIST=MOD_LIST)
 # RaceGameTable.Build, one flat list of lines.
 CONTENT = _allowed("id mod node upgrade experiment resource physics world body part values variant")

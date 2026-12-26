@@ -84,6 +84,9 @@ namespace Parsek.Tests
             Assert.Null(request.Mods);
             Assert.Null(Parse(Args("mods", "all"), out request));
             Assert.Null(request.Mods);
+            Assert.True(request.AllowTeleportTest);
+            Assert.Null(Parse(Args("teleport", "off"), out request));
+            Assert.False(request.AllowTeleportTest);
             Assert.Null(Parse(Args("mods", "none"), out request));
             Assert.Empty(request.Mods);
             Assert.Null(Parse(Args("mods", "MechJeb2,UmbraSpaceIndustries/LifeSupport"), out request));
@@ -103,6 +106,7 @@ namespace Parsek.Tests
         [InlineData("sites", "true", "racesetup-arg-invalid sites=true")]
         [InlineData("noRetakes", "On", "racesetup-arg-invalid noRetakes=On")]
         [InlineData("unscored", "yes", "racesetup-arg-invalid unscored=yes")]
+        [InlineData("teleport", "yes", "racesetup-arg-invalid teleport=yes")]
         [InlineData("parts", "", "racesetup-arg-invalid parts=")]
         [InlineData("parts", "mh,installed", "racesetup-arg-invalid parts=mh,installed")]
         [InlineData("mods", "", "racesetup-arg-invalid mods=")]
@@ -215,7 +219,7 @@ namespace Parsek.Tests
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=create raceId=" + link.RaceId + " playerId=" + link.PlayerId
                 + " slot=0 sites=off partSets=making-history,restock-plus contentTable=" + (RaceContentTables.CurrentId ?? "none")
-                + " mods=0 unscored=on mode=CAREER", line);
+                + " mods=0 unscored=on teleport=on mode=CAREER", line);
         }
 
         [Fact]
@@ -226,7 +230,7 @@ namespace Parsek.Tests
             string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, new List<KeyValuePair<string, string>>())
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=join raceId=" + plan.Link.RaceId + " playerId=" + plan.Link.PlayerId
-                + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " mods=0 unscored=on look=0 startedOver=false late=true"
+                + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " mods=0 unscored=on teleport=on look=0 startedOver=false late=true"
                 + " onlyUntouchedFirsts=true setsMissing=making-history modsMissing=Mech modsExtra=Kopernicus"
                 + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0) gameModsChanged=none", line);
         }
