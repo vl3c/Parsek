@@ -550,6 +550,7 @@ namespace Parsek.Reaim
         internal const string DeclineOtherBody = "timed-to-";
         internal const string DeclineSchedule = "no-schedule: ";
         /// <summary>No refusal of the moon's times: the station round it the flight leaves takes no part in them.</summary>
+        internal const string DeclineStationNotLevel = "station-not-level";
         internal const string DeclineStationNotFollowed = "no turn follows the station round the moon";
 
         /// <summary>

@@ -11,11 +11,6 @@ const FAULTS = [
     "Known fault of the game: a loop between stations round one body is not turned, so it waits until all of them are back at their recorded places.",
   ],
   [
-    ["Moho base straight to Kerbin station"],
-    "",
-    "Known fault of the game: it takes the base for a station and launches after whole days of Moho, not in the launch window. So the ship arrives at a wrong time and leaves with a corner in its path.",
-  ],
-  [
     ["Kerbin station to Mun station", "Kerbin station to Minmus station"],
     "",
     "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",

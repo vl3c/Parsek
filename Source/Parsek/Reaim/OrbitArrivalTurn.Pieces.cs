@@ -565,6 +565,9 @@ namespace Parsek.Reaim
             /// <summary>What the orbit it ends in turns beside the window's angle: that of a stage left round
             /// the moon an aimed launch starts on (<see cref="AimedMoonExit.ExtraDegreesOn"/>).</summary>
             public double TerminalExtraDegrees;
+            /// <summary>All of that orbit's turn when it goes about a tilted station's own
+            /// (<see cref="AimedMoonExit.WholeTurnOn"/>), else null.</summary>
+            public TrajectoryMath.AxisTurn? TerminalTurn;
         }
 
         /// <summary>
