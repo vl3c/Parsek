@@ -101,8 +101,13 @@ VM_MARGIN_MB = 0
 # A harness KSP copy once it has loaded: working set and commit.
 KSP_MB = 3800
 KSP_COMMIT_MB = 9400
-# A KSP from any other folder is the game Vlad plays, with more mods.
-PLAYER_KSP_MB = 7000
+# steam-mirror is Vlad's own install with all its mods: 9.4 GB with his Jool save
+# (2026-12-26). A KSP from any folder outside automation/ is the game he plays
+# there, so it counts the same. The modded-* copies are an estimate.
+FULL_MODS_KSP_MB = 9500
+FULL_MODS_COMMIT_MB = 16000
+MODDED_KSP_MB = 5500
+MODDED_COMMIT_MB = 11000
 # While scripts/release.py runs on Windows (both builds, then the whole suite in
 # a Debug and a Release test host side by side): at most this many runners, so
 # its timing-sensitive tests keep their CPU, and this much memory per host, an
@@ -186,20 +191,32 @@ def slots_in_use(leases, locks, now):
     return used
 
 
+def ksp_size(slot):
+    """(MB, commit MB) of a loaded game: an install copy, or None for any other."""
+    if slot is None or slot.startswith("steam-mirror"):
+        return FULL_MODS_KSP_MB, FULL_MODS_COMMIT_MB
+    if slot.startswith("modded-"):
+        return MODDED_KSP_MB, MODDED_COMMIT_MB
+    return KSP_MB, KSP_COMMIT_MB
+
+
 def ksp_growth(ksp, used):
     """(MB, commit MB) the games in use still have to grow to their full size."""
     grow = commit = 0.0
     seen = set()
     for mb, path in ksp:
         slot = ksp_slot(path)
-        full = PLAYER_KSP_MB if slot is None else KSP_MB
+        full, full_commit = ksp_size(slot)
         if slot is not None:
             seen.add(slot)
         missing = max(0.0, 1.0 - mb / float(full))
         grow += full * missing
-        commit += KSP_COMMIT_MB * missing
-    absent = len(used - seen)
-    return int(grow) + absent * KSP_MB, int(commit) + absent * KSP_COMMIT_MB
+        commit += full_commit * missing
+    for slot in used - seen:
+        full, full_commit = ksp_size(slot)
+        grow += full
+        commit += full_commit
+    return int(round(grow)), int(commit)
 
 
 def capacity(win, wsl, used):

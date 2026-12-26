@@ -69,7 +69,12 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(scaler.ksp_growth([(4800, AUTO % "stock-minimal")], set()), (0, 0))
 
     def test_the_players_game_keeps_more(self):
-        self.assertEqual(scaler.ksp_growth([(3500, r"D:\Steam\Kerbal Space Program\KSP_x64.exe")], set())[0], 3500)
+        self.assertEqual(scaler.ksp_growth([(3500, r"D:\Steam\Kerbal Space Program\KSP_x64.exe")], set())[0], 6000)
+
+    def test_the_copy_of_the_players_install_counts_at_its_own_size(self):
+        self.assertEqual(scaler.ksp_growth([], {"steam-mirror"}), (9500, 16000))
+        self.assertEqual(scaler.ksp_growth([(9500, AUTO % "steam-mirror")], {"steam-mirror"}), (0, 0))
+        self.assertEqual(scaler.ksp_growth([], {"stock-minimal", "modded-usi"})[0], 3800 + 5500)
 
     def test_the_commit_limit_counts_too(self):
         self.assertEqual(self.fits(windows(20000, 990, commit=4000), IDLE_WSL, set()), (0, 0))
