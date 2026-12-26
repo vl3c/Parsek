@@ -3,20 +3,29 @@
 
 Run by the `route` job of .github/workflows/tests.yml. The PC publishes a
 heartbeat (scripts/ci-runner-heartbeat.sh, a systemd timer in the WSL distro
-that hosts the runners): about once a minute, while GitHub lists at least one
-`parsek-pc` runner online, it writes the repository variable
-PC_RUNNER_HEARTBEAT = "<unix time> <online runners> <busy runners>". A fresh
-heartbeat sends the jobs to the PC; a missing, stale or unreadable one sends
-them to ubuntu-latest, so a PC that is off, asleep or offline costs nothing.
-So does a heartbeat with every runner busy: a job sent to the PC then waits in
-its queue, and with many pull requests open that wait passed an hour.
+that hosts the runners): every 30 s it writes the repository variable
+PC_RUNNER_HEARTBEAT = "<unix time> <online runners> <busy runners>", counting
+the runners that take jobs, which follows the PC's free memory
+(scripts/ci_runner_scaler.py). A fresh heartbeat with a free runner sends the
+xUnit job to the PC; a missing, stale or unreadable one sends it to
+ubuntu-latest, so a PC that is off, asleep or offline costs nothing. So does
+a heartbeat with no runner or with every runner busy: a job sent to the PC
+then waits in its queue, and with many pull requests open that wait passed an
+hour.
+
+The IL graph job always goes to the cloud (`force` aside). Measured
+2026-12-24 to 26: xUnit takes 7 to 8 minutes on the PC and 20 to 25 on
+GitHub, the IL graph 3 and 4 to 8. So the IL job on GitHub still ends no later
+than xUnit on the PC, and on the PC it would hold a runner that the next pull
+request's xUnit job needs.
 
 Inputs (environment): CI_LOCAL_RUNNER (`off` = always cloud, `force` = always
 the PC, anything else or unset = automatic), PC_RUNNER_HEARTBEAT, IS_FORK
 (`true` for a pull request from another repository: always cloud, it gets no
 secrets and the PC refuses it anyway), NOW (unix time; defaults to the clock).
 
-Output: `runs_on=<json>` and `reason=<text>` lines appended to $GITHUB_OUTPUT
+Output: `runs_on=<json>` (xUnit), `runs_on_il=<json>` (IL graph) and
+`reason=<text>` lines appended to $GITHUB_OUTPUT
 (printed when it is unset), for `runs-on: ${{ fromJSON(...) }}`.
 """
 
@@ -27,7 +36,8 @@ import time
 
 PC_LABELS = ["self-hosted", "parsek-pc"]
 CLOUD = "ubuntu-latest"
-# The PC beats every 60 s; three missed beats read as gone.
+FORCED = "CI_LOCAL_RUNNER=force"
+# The PC beats every 30 s; three minutes without one read as gone.
 MAX_AGE_SECONDS = 180
 # A heartbeat this far in the future means a broken clock, not a live PC.
 MAX_FUTURE_SECONDS = 60
@@ -55,7 +65,7 @@ def decide(mode, heartbeat, is_fork, now):
     if mode == "off":
         return CLOUD, "CI_LOCAL_RUNNER=off"
     if mode == "force":
-        return PC_LABELS, "CI_LOCAL_RUNNER=force"
+        return PC_LABELS, FORCED
     beat = parse_heartbeat(heartbeat)
     if beat is None:
         return CLOUD, "no readable PC heartbeat (%r)" % (heartbeat or "")
@@ -82,7 +92,9 @@ def main():
         os.environ.get("PC_RUNNER_HEARTBEAT"),
         os.environ.get("IS_FORK", "").strip().lower() == "true",
         now)
-    lines = "runs_on=%s\nreason=%s\n" % (json.dumps(runs_on), reason)
+    runs_on_il = runs_on if reason == FORCED else CLOUD
+    lines = "runs_on=%s\nruns_on_il=%s\nreason=%s\n" % (
+        json.dumps(runs_on), json.dumps(runs_on_il), reason)
     target = os.environ.get("GITHUB_OUTPUT")
     if target:
         with open(target, "a") as f:

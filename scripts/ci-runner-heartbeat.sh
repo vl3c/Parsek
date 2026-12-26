@@ -1,13 +1,14 @@
 #!/bin/bash
 # Publish the PC runners' heartbeat for scripts/ci_pick_runner.py.
 #
-# Runs about once a minute from a systemd timer in the WSL distro that hosts
+# Runs every 30 s from a systemd timer in the WSL distro that hosts
 # the self-hosted runners (scripts/ci-runner-heartbeat.service / .timer). It
-# asks GitHub how many `parsek-pc` runners are online and, when at least one
-# is, writes the repository variable PC_RUNNER_HEARTBEAT as
-# "<unix time> <online> <busy>". It writes nothing otherwise: a heartbeat that
-# stops ageing out is what sends CI to the cloud, so a PC that is off, asleep
-# or lost its network needs no action.
+# asks GitHub how many `parsek-pc` runners are online and writes the repository
+# variable PC_RUNNER_HEARTBEAT as "<unix time> <online> <busy>". Zero online is
+# written too: scripts/ci_runner_scaler.py, which runs just before this, takes
+# the label from every runner when the PC has no memory to spare, and CI must
+# know at once. A PC that is off, asleep or lost its network needs no action:
+# its last heartbeat goes stale, which also sends CI to the cloud.
 #
 # Runs as root. Its GitHub login is root's own: a token in the root-only file
 # TOKEN_FILE (mode 600) when that file exists, else root's gh login (what the
@@ -32,11 +33,6 @@ counts="$(gh api "repos/$REPO/actions/runners?per_page=100" --jq "
   | \"\(length) \([.[] | select(.busy)] | length)\"")"
 online="${counts%% *}"
 busy="${counts##* }"
-
-if [ "${online:-0}" -lt 1 ]; then
-  echo "no $LABEL runner online; heartbeat not written"
-  exit 0
-fi
 
 value="$(date +%s) $online $busy"
 gh variable set PC_RUNNER_HEARTBEAT --repo "$REPO" --body "$value"
