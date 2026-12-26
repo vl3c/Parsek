@@ -2,7 +2,7 @@ schema = 1
 id = "LP-13-minmus-station-three-launches"
 # =====================================================================================
 # 2026-12-25 RE-TIMED: its station's orbit is not level, and more launches meet it now (rules file section 6, todo
-# TILTED-MOON-STATION-FEW-LAUNCHES): other launches and waits. RE-FLIGHT OWED; what is said of flights below was on the times before.
+# TILTED-MOON-STATION-FEW-LAUNCHES): other launches and waits. RE-FLOWN GREEN `2026-12-25_1725`; what is said of flights below was on the times before.
 # A LOOPED FLIGHT TO A STATION ROUND MINMUS WAITS IN ITS LOW ORBIT AND MEETS THE MOON ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24. First flight `2026-12-24_1308` RED (38d14b4c9): launches 0 and 2 clean, launch 1 moved in the
 # air. The save's ship flies nearly on the station's orbit; at launch 1 it had the station loaded, and every jump in
@@ -41,7 +41,7 @@ id = "LP-13-minmus-station-three-launches"
 #   9 flight_efficiency.py owed; first green wall 261 s.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLIGHT OWED. Loops the recorded flight from the pad to a station round Minmus (minmus-station-recorded) for three launches running: each waits a part of a lap in the ship's low orbit and then reaches Minmus with no step, where the loop used to miss it by 0.06 to 0.23 of its space."
+description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLOWN GREEN `2026-12-25_1725`. Loops the recorded flight from the pad to a station round Minmus (minmus-station-recorded) for three launches running: each waits a part of a lap in the ship's low orbit and then reaches Minmus with no step, where the loop used to miss it by 0.06 to 0.23 of its space."
 instanceProfile = "stock-minimal"
 tags = ["LP-13", "player-loop", "loop-playback", "zero-drift", "seam-census", "station", "low-orbit", "kerbin", "minmus", "map-render", "flown"]
 

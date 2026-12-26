@@ -1,6 +1,6 @@
 schema = 1
 id = "V10-dres-loop-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLOWN GREEN `2026-12-25_2308`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
@@ -220,7 +220,7 @@ id = "V10-dres-loop-arrival"
 # ABSORBED V9-dres-player-loop 2026-12-22 (lane review): it stopped after StartLoopPlayback; its classification,
 # schedule and loiter-cut pins are below.
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). The Dres program's final measurement, ARMED -- TimeJump into the re-aimed Kerbin->Dres transfer so the per-window synthesizer runs, to read the tilt disposition at Dres's 5 deg inclination (in plane on launch 0, retained out of reach on launch 1), the seam-endpoint census at the arrival, and the cycle-0 re-aimed-transfer-ready line. ITERATION 5: both instrument blockers closed upstream, so iteration 3's escape bracket is restored and the census pair (evaluated=1 outsideSoi=0) is ARMED alongside the synth-geometry claim. Since the departure turn (2026-12-22) it also reads the clean Kerbin SOI crossing at 1x and the mid-course bend; the pre-D0 jumps lie on Kerbin's own leg and no line-blink of either kind is expected."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2308` (see the top of this file). The Dres program's final measurement, ARMED -- TimeJump into the re-aimed Kerbin->Dres transfer so the per-window synthesizer runs, to read the tilt disposition at Dres's 5 deg inclination (in plane on launch 0, retained out of reach on launch 1), the seam-endpoint census at the arrival, and the cycle-0 re-aimed-transfer-ready line. ITERATION 5: both instrument blockers closed upstream, so iteration 3's escape bracket is restored and the census pair (evaluated=1 outsideSoi=0) is ARMED alongside the synth-geometry claim. Since the departure turn (2026-12-22) it also reads the clean Kerbin SOI crossing at 1x and the mid-course bend; the pre-D0 jumps lie on Kerbin's own leg and no line-blink of either kind is expected."
 instanceProfile = "stock-minimal"
 tags = ["V10", "dres", "loop", "playback", "reaim", "tilt", "flown"]
 

@@ -57,7 +57,7 @@ tier = "nightly"
 # HISTORY: first reading `2026-10-22_1814` INVALID (the rewind landed in the latest persistent
 # world, fixed by PR #2181); `2026-10-22_1932` PASS attempt 1 on the open-penalty hold.
 #
-# STATUS: SPEC CHANGED 2026-12-09, RE-FLIGHT OWED. The repair, cancel and accept steps now
+# STATUS: SPEC CHANGED 2026-12-09, RE-FLOWN GREEN `2026-12-25_1820`. The repair, cancel and accept steps now
 # expect OK. The tokens are derived from the source and L9 / L10's measured numbers; THE
 # RE-FLIGHT MUST SETTLE:
 #   - The snapshot line `Funds(ahead=1 target=4117.96875 need=0 live=4117.96875

@@ -1,6 +1,6 @@
 schema = 1
 id = "LP-5-kerbin-jool-bop-three-launches-reload"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLOWN GREEN `2026-12-26_0107`
 # (docs/dev/route-and-loop-rules.md, G7 and "Where a wait goes"): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded, and the ship leaves at the hour at which the
 # ground has turned to point it the right way (`Reaim/GroundLaunch.cs`). The stop 60 s before Kerbin's edge stood at the
@@ -46,7 +46,7 @@ id = "LP-5-kerbin-jool-bop-three-launches-reload"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). Loops B36's recorded flight from Kerbin through Jool to Bop (jool-bop-recorded) for three launches running and stops at the edges of Kerbin, Jool and Bop: none shows a step, also after a save and an F9 on the way."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN `2026-12-26_0107` (see the top of this file). Loops B36's recorded flight from Kerbin through Jool to Bop (jool-bop-recorded) for three launches running and stops at the edges of Kerbin, Jool and Bop: none shows a step, also after a save and an F9 on the way."
 instanceProfile = "stock-minimal"
 tags = ["LP-5", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "jool", "bop", "map-render", "flown"]
 

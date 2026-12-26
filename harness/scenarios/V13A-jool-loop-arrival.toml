@@ -1,6 +1,6 @@
 schema = 1
 id = "V13A-jool-loop-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLOWN GREEN `2026-12-25_2246`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
@@ -205,7 +205,7 @@ id = "V13A-jool-loop-arrival"
 #   line.
 #
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). ARMED: the Jool program's arrival lane -- TimeJump into the re-aimed Kerbin->Jool transfer so the per-window synthesizer runs, and read the tilt disposition, the tof band, the three synth-geometry proximity checks and the seam-endpoint census at the largest SOI in the system. The seven jumps are recomputed from V13's MEASURED schedule (D0 34,417,886.418945849, tof 22,327,520.392697673 -> soiEntryUT 55,582,515.124523856 as EMITTED -- D0 + tof = 56,745,406.811643526 is the geometry line arrivalUT, not the seam) on V12A's pattern, with the coast midpoint taken as tof/2 rather than V12A's absolute offset, which would land 9.76e6 s late on a shorter coast. MEASURED and armed (all predicted in writing first, all confirmed): tilt bound=1.8040 targetInc=1.3040 with state=noop reason=in-plane (a fortiori from the Eeloo finding), band eTarget=0.0500 halfWidthFraction=0.0850 cap not engaged, SOI literal 2455985185 from the asset derivation. The candidate count 35 is NOT armable -- it is emitted only on the failure path. CANNOT DISCHARGE THE TILT DEBT: Jool's 1.304 deg is the LOWEST inclination in the V-lane ladder, below the already-covered Eve point."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2246` (see the top of this file). ARMED: the Jool program's arrival lane -- TimeJump into the re-aimed Kerbin->Jool transfer so the per-window synthesizer runs, and read the tilt disposition, the tof band, the three synth-geometry proximity checks and the seam-endpoint census at the largest SOI in the system. The seven jumps are recomputed from V13's MEASURED schedule (D0 34,417,886.418945849, tof 22,327,520.392697673 -> soiEntryUT 55,582,515.124523856 as EMITTED -- D0 + tof = 56,745,406.811643526 is the geometry line arrivalUT, not the seam) on V12A's pattern, with the coast midpoint taken as tof/2 rather than V12A's absolute offset, which would land 9.76e6 s late on a shorter coast. MEASURED and armed (all predicted in writing first, all confirmed): tilt bound=1.8040 targetInc=1.3040 with state=noop reason=in-plane (a fortiori from the Eeloo finding), band eTarget=0.0500 halfWidthFraction=0.0850 cap not engaged, SOI literal 2455985185 from the asset derivation. The candidate count 35 is NOT armable -- it is emitted only on the failure path. CANNOT DISCHARGE THE TILT DEBT: Jool's 1.304 deg is the LOWEST inclination in the V-lane ladder, below the already-covered Eve point."
 instanceProfile = "stock-minimal"
 tags = ["V13A", "jool", "loop", "playback", "reaim", "tilt", "flown"]
 
