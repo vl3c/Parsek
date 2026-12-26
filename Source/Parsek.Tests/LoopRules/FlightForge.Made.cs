@@ -59,7 +59,8 @@ namespace Parsek.Tests.LoopRules
 
         private static Made Work(LoopWorld world, double notBeforeUT, bool takesLevel, Stop[] stops)
         {
-            var key = (world.Numbers, Asked(notBeforeUT, takesLevel, stops));
+            // A test shakes the edge places by a rounding error: another flight.
+            var key = (world.Numbers + " " + ForgeTransfer.ShakeForTesting.ToString("R", CultureInfo.InvariantCulture), Asked(notBeforeUT, takesLevel, stops));
             if (!made.TryGetValue(key, out Made m))
             {
                 if (!worldOf.TryGetValue(world.Numbers, out LoopWorld bodies))
