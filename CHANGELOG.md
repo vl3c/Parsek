@@ -18,6 +18,8 @@ Not released yet.
   flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **Watching a looped ship as it leaves its station at another planet no longer shows only stars**
   until its next recording. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
+- **A far watch of a looped ship on its way to another planet no longer stops in empty space**
+  where one of its recordings ends. (FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END)
 - **A far watch started just after closing the map no longer begins tens of km from the ship.**
   (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half

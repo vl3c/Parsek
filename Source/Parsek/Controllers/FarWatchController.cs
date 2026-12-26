@@ -1522,7 +1522,7 @@ namespace Parsek
             // body (the first write hops the drone there); getMainBody only when the recording
             // names no body this game has.
             CelestialBody mainBody = FlightGlobals.getMainBody(world);
-            string recordingBody = ResolveRecordingBodyName(rec, playbackUT);
+            string recordingBody = ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), playbackUT);
             CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
                 ? null : FlightGlobals.GetBodyByName(recordingBody);
             FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
@@ -1749,10 +1749,10 @@ namespace Parsek
         }
 
         /// <summary>The watched recording's own body at <paramref name="playbackUT"/> (6.3 step 2), or null.</summary>
-        private static string ResolveRecordingBodyName(Recording rec, double playbackUT)
+        private static string ResolveRecordingBodyName(IPlaybackTrajectory drawn, double playbackUT)
         {
             InterpolationResult interp;
-            if (rec != null && GhostPlaybackEngine.TryResolvePendingPlaybackInterpolation(rec, playbackUT, out interp)
+            if (drawn != null && GhostPlaybackEngine.TryResolvePendingPlaybackInterpolation(drawn, playbackUT, out interp)
                 && !string.IsNullOrEmpty(interp.bodyName))
                 return interp.bodyName;
             return null;

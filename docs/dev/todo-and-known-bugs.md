@@ -629,6 +629,17 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 
 ---
 
+## ~~FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END~~: a far watch of a looped ship on its way to another planet stopped where one of its recordings ends and never went on [FILED and FIXED 2026-12-26 (1.0.6) from lane FFL-97 `2026-12-26_1351`; far watch, medium; flight owed]
+
+- What the player saw: empty space from the end of the recording on, although the ship flies on under its next recording.
+- Cause: past the end the camera drone went to the orbit the RECORDING ends on. This launch was aimed anew, so the ship is drawn on another orbit, 82.6 million km away. The next ghost was then too far from the camera to be loaded, and the watch goes over only to a loaded ghost.
+- **Fix:** past the end of a looped or route piece the drone stays on the orbit its last follow write gave it, the drawn one (`FarWatchController.KeepDroneOnDrawnOrbit`). And a far watch loads the ghost it goes over to when only the distance keeps it unloaded (`WatchModeController.LoadFarHandOverTarget`), so two pieces drawn far apart do not stop it either.
+- Looked for in the same way: every other reader of a recording's end or orbit behind a drawn tail. One more: the body the drone flies round was read off the recording, not off the path that is drawn (`ResolveRecordingBodyName`, and the watch button's same-body term); fixed. The coasts, map parks and held ghosts on a recorded end orbit all leave looped ships out.
+- Same run, the map: 72 `parity-drift` lines for the carrier while neither its icon nor its line was drawn. A looped ship keeps its map vessel between two launches on the orbit of the last one; it gets the new one in the step it is shown. With the longer drawn window the check compared the two. A ghost nothing draws is not checked any more (`MapRenderTrace.IsNothingDrawn`, `skip.nothing-drawn`).
+- Tests: `FarWatchMunFixTests.SourceGate_ALoopedShipsHoldKeepsTheDroneOnTheDrawnOrbit`, `LoadsHandOverTarget_*`, `MapRenderTraceTests.IsNothingDrawn_*`. FFL-97 forbids the placement on a recorded end orbit.
+
+---
+
 ## FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104, not measured; low]
 
 - What was seen: run `2026-12-26_0040`, launch 1, at 10x: `maxGhostDevM` rose from 0.5 m to 591.2 m as the followed recording ended (36.8 km over Moho, 1,508 m/s). The log has `follow past the recording end: drone hold=BodyFixed` and the re-key to the next recording 0.017 s later. Launch 0 crossed the same change with 0.7 m.

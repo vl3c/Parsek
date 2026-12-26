@@ -137,11 +137,14 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "ffl97-launch0-pol-probe-past-pol" }, expect = "OK" },
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
   # Launch 0: the Laythe probe is done for 39 days and the carrier for 1,067, and both wait on their last orbits for the Pol probe.
+  # The camera moves to the ship a few frames after a watch starts, so each picture waits ten seconds or more.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", rec = "1f910b91b46b370060c3d243721eb84c", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23713822}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl97-laythe-probe-waits" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "start", rec = "612992dd7fa6de41abc012048f8e6e6b", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23713842}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl97-carrier-waits" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -350,6 +353,7 @@ forbidden = [
   "warptout refused",
   "FORCED FAITHFUL",
   "drone follow target jumped kind=.* jump=[0-9]{2,};",
+  "drone placed on the end orbit",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "from=Sun to=Jool verdict=(jump|unmeasured (?!why=recorded-gap))",
   "from=Jool to=Laythe verdict=(jump|unmeasured)",
