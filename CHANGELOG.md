@@ -25,6 +25,8 @@ Not released yet.
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
 - **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** on the map too,
   nor vanish over a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **A replayed stage no longer jumps about 300 m from the probe it just let go,** far from the Sun,
+  nor drifts away over a pause of days. (PROBE-JUMPS-300M-FROM-ITS-STAGE)
 - **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
   flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **Watching a looped ship as it leaves its station at another planet no longer shows only stars**

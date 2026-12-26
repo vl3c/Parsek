@@ -32,6 +32,16 @@ namespace Parsek
         internal const double SameOrbitMaxMeters = 1000.0;
         internal const double SameOrbitMaxMetersPerSecond = 2.0;
 
+        /// <summary>How much faster or slower a stored orbit may be than the last recorded frame. A difference in
+        /// speed grows with the time that passes, about three metres a second for each metre a second: the push of a
+        /// probe let go changed a stage's speed by 0.12 m/s and put it 36 km off after a pause of three days
+        /// (todo STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT). The recorded speed is good to 0.001 m/s over
+        /// every fixture and that mission; its direction, found from two frames, is not, and does not add up.</summary>
+        internal const double SameOrbitMaxSpeedDifference = 0.005;
+
+        /// <summary>The same as a share of the speed: a recorded velocity is kept in single precision.</summary>
+        internal const double SameOrbitMaxSpeedShare = 5e-7;
+
         internal const string SourceSegment = "recorded-end-segment";
         internal const string SourceLastSegment = "recorded-last-segment";
         internal const string SourceFrames = "recorded-end-frames";
@@ -149,7 +159,8 @@ namespace Parsek
             };
         }
 
-        /// <summary>Do two orbits round one body put a vessel at the same place with the same speed at <paramref name="ut"/>?</summary>
+        /// <summary>Do two orbits round one body put a vessel at the same place with the same speed at <paramref name="ut"/>?
+        /// <paramref name="b"/> is the one read from recorded frames.</summary>
         internal static bool IsSameOrbitAt(OrbitSegment a, OrbitSegment b, double gravParameter, double ut)
             => IsSameOrbitAt(a, b, gravParameter, ut, SameOrbitMaxMeters, SameOrbitMaxMetersPerSecond);
 
@@ -161,8 +172,10 @@ namespace Parsek
                 return false;
             first.GetStateAtUT(ut, out Vector3d posA, out Vector3d velA);
             second.GetStateAtUT(ut, out Vector3d posB, out Vector3d velB);
+            double speed = velB.magnitude;
             return (posA - posB).magnitude <= maxMeters
-                && (velA - velB).magnitude <= maxMetersPerSecond;
+                && (velA - velB).magnitude <= maxMetersPerSecond
+                && Math.Abs(velA.magnitude - speed) <= Math.Max(SameOrbitMaxSpeedDifference, speed * SameOrbitMaxSpeedShare);
         }
 
         // Approach hides thrust, but a coast through that band is the common case, so it does not count.

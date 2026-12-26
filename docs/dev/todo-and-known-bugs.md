@@ -22,19 +22,29 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~LONG-LISTS-DRAW-EVERY-ROW~~: the Timeline, the Kerbals flights and the Recordings tab draw every row on every GUI pass [ASKED by the owner 2026-12-26 after the Missions window; GUI, frame rate; BUILT 2026-12-26 (after 1.0.6); live flight owed]
+## ~~PROBE-JUMPS-300M-FROM-ITS-STAGE~~: right after a separation far out round the Sun the replayed stage jumped about 300 m from its probe [REPORTED 2026-12-26 by the owner from a Mission Rewatch of a flight to Jool's moons, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-4 `2026-12-26_1742`]
 
-- These three lists grow with the career and drew all of it, in view or not, like the Missions tab did. The Log, Profile, Route History and Logistics lists stay short and are left as they are.
-- ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
-- The Timeline's `Warp to` boxes are drawn after its list, and IMGUI knows the focused box only by its number in the draw order. While a box is open every row is drawn, and the box gets the focus and its caret back on the pass where the rows change (`UI/MovingFieldFocus.cs`).
-- The Recordings tab's folder, block and STASH headers have a draw method each (`DrawGroupHeaderRow`, `DrawRecordingBlockHeaderRow`, `DrawVirtualUnfinishedFlightsHeaderRow`), so a closed folder out of view costs nothing. The `Watch button` log line of a row comes when the row is next in view.
-- Owed: lane LLS-1-long-lists-scroll-steam-career, on the change and on main.
+- What the player saw: four probes leave a common stage one after the other. A few seconds after each split the two are suddenly about 300 m apart.
+- Which side is wrong: the stage in the replay, not the recording and not the probe. The player flew on with the probe, so the stage's recording ends 2 to 10 s after the split. Its ghost then goes on along its stored orbit while the probe's is still drawn from recorded points beside it.
+- Cause: that orbit lies 284 to 356 m aside of the stage's own last recorded point. Taking one small angle about the Sun's pole away (2.1e-8 rad in one game session, 2.5e-8 in the next) leaves 0.2 to 2.3 m. The gap grows with the distance from the Sun (276 m to 1,798 m in the same flight), is under 80 m near Jool and about 1 m near a moon or Kerbin.
+- Not found: which stock value gives the angle. The stock code sets the frames of the bodies and the orbits in one place, in doubles (`CelestialBody.CBUpdate`, `Planetarium`), and the gap was there while the flight was recorded: the probe's recorded distance from the stage's orbit was already 353 m right after the split.
+- **Fix:** a ghost on an orbit is drawn moved by what that orbit is off at the last recorded point before it and at the first one after it, and by a share of both in between (`OrbitPointJoin`, `ParsekFlightGhostPositioner.OrbitJoin.cs`). Past a recording's end up to 1000 m; between recorded points up to 1e-7 of the distance to the body, which leaves coasts near a planet or a moon exactly as they were. The far watch's camera takes the same. Nothing is written, an anchor's pose and a real ship's orbit stay as recorded. Log: `Orbit joined to its recorded points`.
+- Left: a re-aimed loop launch flies other orbits than its points and is not joined. The map's orbit line and icon stay on the stored orbit (300 m cannot be seen there). A real ship at the end of a recording appears on its orbit, up to a few hundred metres from its ghost that far out. One probe's recording has a first sample 229 m aside for one frame; a replay shows it for that frame.
+- Also left, both found by the review and seen in no recording: a place query over a hole that a coast bridge spans round the Sun does not take the gap the bridge is drawn with (`ParsekFlightGhostPositioner.WorldPosition.cs`), which touches only distance and level of detail; and a ship recorded beside another one that was on rails keeps its place from the stored orbit, while that other ship is drawn with the gap.
+- Not new in 1.0.6: the coast on the stored orbit is in 1.0.4.
+- Tests: `OrbitPointJoinTests`; in-game `StageBesideProbe` (lane SGH-4). V's log and save are on the PC in `logs\flights\steam-2026-12-26-jool-probes-jump\`.
 
-## LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; cause not proven; OPEN]
+---
 
-- MWS-1 on the fix: `passMsMax` 128 to 130 in each of three 5 s windows, `frameMsMax` 139 in 600 frames, everything else at 17 ms.
-- Likely the game's memory clean-up: `gcGen0=1` in that reading and in main's (120 frames, longest 81.5 ms), none with the window closed, on a heap of about 2.4 GB. Unity's own GUI calls take memory for every control on every pass.
-- The `Missions tab:` line and its three siblings now say the memory a pass takes (`passKbAvg`) and how many clean-ups ran inside one (`passGcs`). Read them in the LLS-1 flight before changing anything.
+## ~~STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT~~: over a pause of days a replayed stage drifted tens of kilometres from where its next recording begins [FOUND 2026-12-26 in the same log, FIXED 2026-12-26 (1.0.6, before its release); ghosts, watch and map icon, medium; LIVE-PROVEN by SGH-4 `2026-12-26_1742`]
+
+- What the player saw: the stage stepped back at the start of its next recording, 3 days after the first probe had left. The two orbits are 36.4 km apart there.
+- Cause: a ship in a pause coasts on its last stored orbit when its last recorded points still fly it, within 1000 m and 2 m/s (`RecordedEndOrbit`). The probe's push had changed the stage's speed by 0.12 m/s since that orbit was stored. A change in speed adds up, about three metres for each second and each metre a second.
+- **Fix:** the two speeds must also agree within 0.005 m/s, or 5e-7 of the speed. Else the ship takes the orbit of its last recorded points, which meets the next recording 0.4 km off in that flight; the join of PROBE-JUMPS-300M-FROM-ITS-STAGE takes that away. Measured over the fixture saves and that flight: where nothing pushed the ship the recorded speed is within 0.001 m/s of the stored orbit's. The direction is not (up to 1.8 m/s, it is found from two points), but it does not add up.
+- Also a real ship's spawn (`VesselSpawner.PreferStoredOrbitOverTail`, 50 m and 0.25 m/s) uses the same comparison, so its ghost and it take the same orbit. No Orbiting recording of the fixtures changes its choice.
+- Tests: `RecordedEndOrbitTests.APushAfterTheLastSegment_TakesTheConicOfTheLastFrames`; in-game `StageBesideProbe` (lane SGH-4).
+
+---
 
 ## ~~PROFILE-FLYBY-GROUPS-AND-BREAKUP~~: a probe's fly-by of Bop lost its group in the Mission Profile, and a probe that burned up at Jool read as two separations [FOUND by the owner and FIXED 2026-12-26; Mission Profile, display only, low]
 
@@ -50,6 +60,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ only the rows in view are drawn (`UI/VisibleRowWindow.cs`, pure; `UI/MissionsWindowUI.VisibleRows.cs`), with an empty space of the exact height in place of the others. A row is left out only once its height has been measured twice the same, a row with an open text field stays drawn, and a held mouse button keeps the rows it was pressed on. The layout pass decides and every other pass of the frame repeats it, so the control numbers agree.
 - `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
 - Flown 2026-12-26 (MWS-1-missions-window-scroll-steam-career, 50 missions, 173 rows): 16.8 ms a frame with the window open at the top and in the middle, as with it closed, against 35.4 ms on main; 24 rows drawn; the picture of the top is the same as main's.
+
+## ~~LONG-LISTS-DRAW-EVERY-ROW~~: the Timeline, the Kerbals flights and the Recordings tab draw every row on every GUI pass [ASKED by the owner 2026-12-26 after the Missions window; GUI, frame rate; BUILT 2026-12-26 (after 1.0.6); live flight owed]
+
+- These three lists grow with the career and drew all of it, in view or not, like the Missions tab did. The Log, Profile, Route History and Logistics lists stay short and are left as they are.
+- ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
+- The Timeline's `Warp to` boxes are drawn after its list, and IMGUI knows the focused box only by its number in the draw order. While a box is open every row is drawn, and the box gets the focus and its caret back on the pass where the rows change (`UI/MovingFieldFocus.cs`).
+- The Recordings tab's folder, block and STASH headers have a draw method each (`DrawGroupHeaderRow`, `DrawRecordingBlockHeaderRow`, `DrawVirtualUnfinishedFlightsHeaderRow`), so a closed folder out of view costs nothing. The `Watch button` log line of a row comes when the row is next in view.
+- Owed: lane LLS-1-long-lists-scroll-steam-career, on the change and on main.
+
+## LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; cause not proven; OPEN]
+
+- MWS-1 on the fix: `passMsMax` 128 to 130 in each of three 5 s windows, `frameMsMax` 139 in 600 frames, everything else at 17 ms.
+- Likely the game's memory clean-up: `gcGen0=1` in that reading and in main's (120 frames, longest 81.5 ms), none with the window closed, on a heap of about 2.4 GB. Unity's own GUI calls take memory for every control on every pass.
+- The `Missions tab:` line and its three siblings now say the memory a pass takes (`passKbAvg`) and how many clean-ups ran inside one (`passGcs`). Read them in the LLS-1 flight before changing anything.
 
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 
