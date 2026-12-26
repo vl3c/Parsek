@@ -24,8 +24,8 @@ Not released yet.
   you create, join or load it. (MP-RACE-CONTENT-CHECK)
 - **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
-- **In a multiplayer game, the new Space Race window shows who holds each first,** when every
-  player got there, and the points, one per 1,000 funds stock pays. (MP-SPACE-RACE-WINDOW)
+- **In a multiplayer game, the new Space Race window shows who got where first,** and the points:
+  one per 1,000 funds stock pays, 75, 50 and 25% for 2nd to 4th place. (MP-SPACE-RACE-WINDOW)
 - **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take

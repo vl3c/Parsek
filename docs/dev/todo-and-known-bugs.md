@@ -4073,6 +4073,11 @@ shows or hides that rival's flights. It wears the look of stock's own dialogs
 (`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
 each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
 
+Points for the later places (R7-13, 2026-12-26, branch `mp/r7-13-later-places`; owner ruling, design 7.8, 7.11): 2nd, 3rd and 4th
+get 75, 50 and 25% of a row, whole points, a half up. Under "no retakes" an overtaker stands behind every date it had seen. Level
+dates share the points of the places they take. Two choices there are the builder's and easy to change: the rounding, and that two
+level firsts share 1st and 2nd place's points (21 each of a row of 24) and not 1st place's alone (12 each, as before).
+
 Owed:
 - a look at it in the game (the copied skin, the switch, long names at the smallest width): the
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);

@@ -464,9 +464,10 @@ In the order to build them.
 | R7-03 | Debug cheats are blocked in a multiplayer game | M | - | - | - | sees the list | in-game | - | merged #3862 |
 | R7-04 | The points follow stock's own payments | S-M | - | - | - | sees the list | in-game, lanes | - | merged #3864 |
 | R7-05 | A fly-by reached outside a flight counts | M | - | - | - | sees the list | flight | - | merged #3863 |
+| R7-13 | Points for 2nd, 3rd and 4th place | S-M | R7-04 | - | - | ruled | lanes | - | in review |
 | R7-06 | The Space Race window: Ranking and Timeline tabs | L | R7-04 | - | - | sees the list | in-game | - | 1 |
 | R7-07 | Launches in the timeline | M | R7-06 | - | - | sees the list | lanes | - | 2 |
-| R7-08 | "Shared 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
+| R7-08 | "Synced 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 2 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | 1 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | lanes | - | 0 |

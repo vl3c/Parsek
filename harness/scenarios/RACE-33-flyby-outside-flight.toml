@@ -4,13 +4,20 @@ tier = "operator"
 # =====================================================================================
 # A SHIP PASSES THE MUN WHILE THE PLAYER IS IN THE TRACKING STATION, AND THE FIRST IS HERS
 # (multiplayer R7-05; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.8). AUTHORED 2026-12-26, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.8). AUTHORED 2026-12-26.
 #
 # WHAT IT PROVES. Stock tells of a first fly-by for every ship in the game, also with nobody at the controls, and
 # Parsek's ledger then has no flight for it. Ana flies CS-5's ship to where it coasts into the Mun's sphere of
 # influence by itself, leaves it, and warps past the encounter in the Tracking Station. Her game has to know
 # which ship it was (`Fly-by noted`), date it by the orbit its flight ended on and not by the end of the time step
-# (`how=on-its-orbit`), and give her the point; and it is the same date after the save was loaded.
+# (`crossed=`), and give her the point; and it is the same date after the save was loaded.
+#
+# FIRST FULL FLIGHT 2026-12-26_2342 (32c5c821e6): the game was right (crossed=17129.883, stock's own transition
+# time; Ana 1st with 26 points, before and after the load) and two patterns were wrong. (1) `how=` read
+# `during-its-flight`: the course correction leaves the ship on a way that ends on Kerbin, so its recording keeps that
+# ending, and the encounter lies inside it. `on-its-orbit` is a ship left on a way with no end. Both are her flight, so
+# the lane takes both. (2) The board takes the point while she is still in the Tracking Station, before the
+# mark `race33-passed`.
 #
 # WHY IT IS FLOWN. The date is worked out from the orbit the recorder kept of a ship that was still in physics,
 # after a real burn. How well that orbit gives the second stock saw is what no test without the game can say. A
@@ -183,15 +190,15 @@ required = [
   # ---- stock tells of the passage in the Tracking Station, at the end of a long time step; the ledger names no flight ----
   "MISSIONMARK label=race33-in-ts ut=(?:(?!MISSIONMARK )[\\s\\S])*?\\[FactCapture\\] Fly-by noted: id=Mun/Flyby ut=(\\d+)\\.\\d+ crossed=(?!\\1\\.)\\d+\\.\\d+ recordedNow=False flight=[0-9a-f]{32} pid=\\d+ vessel='CS Mun Flyby'\\s(?:(?!MISSIONMARK )[\\s\\S])*?AddEvent: MilestoneAchieved key='Mun/Flyby' tag='' ut=\\1\\.\\d (?:(?!MISSIONMARK )[\\s\\S])*?MISSIONMARK label=race33-passed ut=",
   # ---- the share books it to the ship's last flight, with the date of its orbit, and the board gives her the point ----
-  "\\[RaceExport\\] Fly-by of a ship nobody was flying: id=Mun/Flyby reported=\\S+ date=(\\d+)\\.\\d+ flight=[0-9a-f]{32} how=on-its-orbit\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1(?:\\.\\d+)? points=26\\.00 marks='(?:p_1{32}@[0-9.]+:test-tools)?'\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
-  "MISSIONMARK label=race33-passed ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_1{32} ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
+  "\\[RaceExport\\] Fly-by of a ship nobody was flying: id=Mun/Flyby reported=\\S+ date=(\\d+)\\.\\d+ flight=[0-9a-f]{32} how=(?:on-its-orbit|during-its-flight)\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1(?:\\.\\d+)? points=26\\.00 marks='(?:p_1{32}@[0-9.]+:test-tools)?'\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
+  "MISSIONMARK label=race33-in-ts ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_1{32} ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
   # ---- after a load it is the same date ----
   "listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=(\\S+) points=26\\.00 [\\s\\S]*?MISSIONMARK label=race33-shared ut=[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1 points=26\\.00 [\\s\\S]*?MISSIONMARK label=race33-loaded ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "id=Mun/Flyby [^\\n]*:(?:unverified|tool|bad-date|seen-first)",
-  "Fly-by of a ship nobody was flying: [^\\n]*how=(?!on-its-orbit\\s)",
+  "Fly-by of a ship nobody was flying: [^\\n]*how=(?!(?:on-its-orbit|during-its-flight)\\s)",
   "\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby ",
   "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
   "\\[RaceSync\\] (?:not copied out|standing passed over): ",
