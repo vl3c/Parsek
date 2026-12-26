@@ -304,6 +304,8 @@ decisions behind it.
   landing place, "basically identical to how it was recorded, but rotated to align"; no wait at the edge.
   21:20, 21:21 its corner at the edge is "easy to hide"; no path that goes through the planet.
   21:22 from the opposite side the icon jumps at the edge to where the turned way in begins.
+  12-26 12:14, on the list of all jumps of the simulator's trips: "jumps at SOI transitions for cases where we did not
+  find a better solution are accepted". 12:15 "make sure the simulator reflects what the code does correctly".
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 23:15 to

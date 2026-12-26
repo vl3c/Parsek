@@ -33,8 +33,7 @@ function tripGame(t, replay, P = t.S().map((s, i) => ({ ...s, o: { no: i + 1 } }
   if (g.none) return { no: "No test flight of this trip could be made." };
   const G = gameOf(t.key.replace(" > ", " to "), replay, P, g, g.way || []);
   if (G.no) return G;
-  G.wrong = wrongs(g, t.z.b);
-  G.note = [wrongSay(G.wrong, t.a), G.note].filter(Boolean).join(" ");
+  G.wrong = wrongs(g);
   const l = G.Q[G.Q.length - 1],
     S = g.starts,
     later = (d) => ({ ...l, L: l.L + d, got: l.got + d, end: l.end + d, ph: l.ph.map((p) => ({ ...p, a: p.a + d, b: p.b + d })), drawn: false });
@@ -132,7 +131,7 @@ function tripDraw(f) {
   f.querySelector("em").textContent = k == ONCE ? "only once today" : k > UNLIKE ? `${nf(k, k < 10 ? 1 : 0)} times rarer today` : k && k < 1 / UNLIKE ? `${nf(1 / k, 1)} times as often today` : "";
 }
 // how bad the faults of a trip are, for the order: a missed dock first, then the largest jump, then a corner
-const wrongest = (w = []) => Math.max(0, ...w.map(([k, v]) => (k.includes("dock") ? 1e9 + v : k.startsWith("turns") ? v / 1e4 : v)));
+const wrongest = (w = []) => Math.max(0, ...w.map(([k, v]) => (k.includes("dock") || k.startsWith("hidden") ? 1e9 + v : k.startsWith("turns") ? v / 1e4 : v)));
 // the trips that the two lists of places leave
 function tripsLeft() {
   const is = (p, v) => !v || v == p.b || v == placeName2(p);
