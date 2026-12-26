@@ -361,7 +361,7 @@ namespace Parsek
             Quaternion attitude = TrajectoryMath.PureMultiply(
                 ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation(a), surface);
             turnBack.ShadowSections = true;
-            BodyFixedTurn shift = turnBack.BodyFixedShiftFor(a.bodyName);
+            BodyFixedTurn shift = turnBack.AsHandedOut(turnBack.BodyFixedShiftFor(a.bodyName), a.bodyName);
             if (!shift.IsNone
                 && GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
             {

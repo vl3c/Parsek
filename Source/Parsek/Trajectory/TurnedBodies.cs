@@ -26,6 +26,10 @@ namespace Parsek
         /// <summary>What the orbits are turned about when that is not each body's pole: the normal of the tilted orbit
         /// of the station an arrival is timed to; else null.</summary>
         public LaunchTurnAxis Axis;
+        /// <summary>By body, how the trajectory hands out everything flown round it already turned into the orbit of a
+        /// station there (<c>MoonTurn.TiltsOf</c>), before the path's own turn about the pole; null for nothing. A reader of
+        /// the recording itself adds it (<c>LoopTurnBack.AsHandedOut</c>). No part of <see cref="Covers"/>.</summary>
+        public IReadOnlyDictionary<string, ITiltedTurn> Tilts;
 
         internal TurnedBodies(
             string planet, string moon, double moonExtraDegrees = 0.0, string outerMoon = null, double outerExtraDegrees = 0.0,
@@ -39,6 +43,7 @@ namespace Parsek
             OuterExtraDegrees = outerExtraDegrees;
             OtherMoons = otherMoons;
             Axis = null;
+            Tilts = null;
         }
 
         /// <summary>Every body but <paramref name="body"/>.</summary>

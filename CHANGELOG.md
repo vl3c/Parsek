@@ -10,6 +10,10 @@ Not released yet.
 
 ### Ghosts
 
+- **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
+  ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
+  off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
   trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
@@ -86,6 +90,8 @@ Not released yet.
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
+- **Loops and routes to a station on a slightly tilted orbit round a moon launch far more often,**
+  about as often as to a level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits

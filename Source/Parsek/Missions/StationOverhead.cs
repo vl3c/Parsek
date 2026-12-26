@@ -19,7 +19,7 @@ namespace Parsek
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure, and
     // nothing here reads a supply route: a looped mission asks the same questions.
-    internal sealed class StationOverhead : ITurnedLaunchGrid
+    internal sealed class StationOverhead : ITurnedLaunchGrid, ITurnsIntoOrbit
     {
         /// <summary>The largest share of the station's speed the ship may need to move across to
         /// the station on its way to it: the owner's 2% rule for extra fuel, read as a speed.</summary>
@@ -231,8 +231,48 @@ namespace Parsek
         /// whatever the ground does meanwhile. Pure.</summary>
         internal double LeftoverOrNaN(double offsetSeconds, double angleRadians)
             => TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
-                && miss <= MissLimitMeters && slant <= SlantLimit
+                && (IsNear(miss, slant) || (TurnsIntoOrbit && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out _)))
                 ? leftover : double.NaN;
+
+        private bool IsNear(double missMeters, double slant) => missMeters <= MissLimitMeters && slant <= SlantLimit;
+
+        /// <summary>True when what is flown round the station's body may be turned into the station's orbit on a launch
+        /// where the turn about the pole alone leads past it (<see cref="TiltAt"/>).</summary>
+        internal bool TurnsIntoOrbit { get; private set; }
+
+        public bool TryAllowTurnIntoOrbit()
+        {
+            // Not by UsableShare, which counts the even steps that are in time: a tilted station is late or early on most.
+            TurnsIntoOrbit = true;
+            bool any = false;
+            for (int i = 0; i < ShareSamples && !any; i++)
+                any = TiltAt(PassOffset(i), TurnRadians(PassOffset(i))).HasValue;
+            TurnsIntoOrbit = any;
+            UsableShare = ReadUsableShare();
+            return any;
+        }
+
+        /// <summary>
+        /// What is left to turn, after the turn by <paramref name="angleRadians"/> about the pole, to bring the recorded
+        /// meeting onto the station as it passes: a tilted orbit does not turn with the path, so the meeting is turned
+        /// about the orbit's own axis instead. Said about the path as it was before that turn. Null where the turn about the
+        /// pole is near enough, and where no turn does it (a stretched orbit). Pure.
+        /// </summary>
+        public TrajectoryMath.AxisTurn? TiltAt(double offsetSeconds, double angleRadians)
+            => TurnsIntoOrbit && TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
+                && !IsNear(miss, slant) && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out TrajectoryMath.AxisTurn tilt)
+                ? tilt : (TrajectoryMath.AxisTurn?)null;
+
+        // The turn that lays the recorded meeting on the station as it stands then: place on place, orbit in orbit. A
+        // station that is at another height there, or climbs where it sank, is not met by any.
+        private bool TryTurnIntoOrbit(double offsetSeconds, double angle, out TrajectoryMath.AxisTurn tilt)
+        {
+            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
+            tilt = TrajectoryMath.AxisTurn.Onto(meeting, meetingVelocity, position, velocity);
+            double miss = Length(position - tilt.Rotate(meeting)), slant = Length(velocity - tilt.Rotate(meetingVelocity)) / Length(meetingVelocity);
+            tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -angle * 180.0 / Math.PI).After(tilt);
+            return IsNear(miss, slant);
+        }
 
         // Early or late by no more than the station may be.
         internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;

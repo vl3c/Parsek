@@ -78,11 +78,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-minmus-base", true, 475261.78, 647101.63, 651175.99, 823015.84)] // FFL-20
         [InlineData("kerbin-ground-duna-base", true, 24872709.84, 31081007.86, 44571767.58, 51271703.54)] // FFL-24
         [InlineData("kerbin-station-duna-station", true, 24754430.56, 44398555.26, 49984866.33)] // FFL-34
-        [InlineData("mun-station-minmus-station", true, 2395441.75, 3352874.99, 3543528.94)] // FFL-57
+        [InlineData("mun-station-minmus-station", true, 478028.92, 803963.63, 994617.64)] // FFL-57
         [InlineData("mun-two-stations-tug", true, 182041.54)] // FFL-61
         [InlineData("kerbin-station-mun-station", true, 133698.46, 160396.8, 164799.3, 191866.7)] // FFL-63
         [InlineData("mun-station-kerbin-station", true, 241003.90, 274874.6, 379471.5, 413632.3)] // FFL-64
-        [InlineData("kerbin-ground-station-mun-station", true, 225580.07, 265081.4, 266635.1, 306483.9)] // FFL-65
+        [InlineData("kerbin-ground-station-mun-station", true, 141055.02, 182110.0, 221091.2)] // FFL-65
         [InlineData("kerbin-ground-minmus-station-base", false, 1162340.24, 2241798.14)] // FFL-67
         [InlineData("minmus-base-kerbin-station-and-back", false, 1146989.97, 2237062.07)] // FFL-68
         public void TheLaunches_AreThoseOfTheLanesFlownInKsp(string flight, bool route, params double[] flown)

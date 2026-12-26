@@ -37,7 +37,8 @@ namespace Parsek
         {
             offsetSeconds = double.NaN;
             return unit.Launches.TryGetStationTurn(cycle, out offsetSeconds, out double turnedSeconds, out double leftover)
-                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover) : null;
+                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover,
+                    unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch) ? moon.Of(launch) : null) : null;
         }
 
         /// <summary>Whether the aimed coasts of launch <paramref name="cycle"/> bring the ship to

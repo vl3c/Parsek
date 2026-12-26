@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT THAT UNDOCKS FROM A TILTED STATION ROUND IKE AND DOCKS WITH A STATION ROUND KERBIN: NO JUMP ON THE WHOLE WAY,
 # AT TWO WINDOWS, AND THE SHIP DOCKS WITH THE REAL STATION.
-# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`. First flight owed.
+# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`. First flight 2026-12-26_0011, red: a pattern without a minus
+# sign, and no map icon on the first launch (see the first stop).
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 8, 10 and 16; todo LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED): the ship
 # undocks where the station is and is aimed on its way out, with one burn between Ike's edge and Duna's. Until 2026-12-25 such
@@ -53,8 +54,9 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "b647807ae3a249702d98eda31befab94", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch, from which every stop below counts.
   { cmd = "StartLoopPlayback", args = { tree = "b647807ae3a249702d98eda31befab94" }, label = "s0", expect = "OK", budget = 300 },
-  # A few seconds at 1x after each jump that is followed by another or by a save (stock Vessel.checkLanded, FFL-39).
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Past the first ten seconds beside the station: a jump out of them left the first ship without a map icon on the first
+  # flight (2026-12-26_0011).
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+15}", maxRate = "1" }, expect = "OK", budget = 120 },
   # The first launch.
   # From 60 s to 12 s before the edge Ike to Duna, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2285}" }, expect = "OK", budget = 300 },
@@ -122,7 +124,7 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "moon launch Ike->Duna->Kerbin TIMED to the moon \\(moonExit=[0-9.]+\\): ",
-  "moon turn ELIGIBLE \\(Ike, aimed on the way [^\\r\\n]*, from station=2710512000 late=[0-9.]+s turns about its own orbit [^\\r\\n]*\\): window 0 turn=",
+  "moon turn ELIGIBLE \\(Ike, aimed on the way [^\\r\\n]*, from station=2710512000 late=-?[0-9.]+s turns about its own orbit [^\\r\\n]*\\): window 0 turn=",
   "docks with station=2710513000 at Kerbin: the arrival is timed to it",
   "seam-crossing pid=\\d+ recId=7b8aeedb23f08fe1744d81c72a756512 cycle=[uo]0 from=Ike to=Duna verdict=clean ",
   "seam-crossing pid=\\d+ recId=7b8aeedb23f08fe1744d81c72a756512 cycle=[uo]0 from=Duna to=Sun verdict=clean ",

@@ -43,7 +43,10 @@ namespace Parsek
         /// of at most <see cref="SectionSeamMaxGapSeconds"/> to the next section, or to the
         /// recording's own end after the last one. Playback draws
         /// it from the flat points across the seam (Relative endpoints through their body-fixed
-        /// shadow, <see cref="FlatPointFrameDispatch"/>), so the ghost does not blink out.
+        /// shadow, <see cref="FlatPointFrameDispatch"/>), so the ghost does not blink out. Also set,
+        /// with the section's index kept, inside a Relative section past its last sample or before
+        /// its first (<see cref="TryGetRelativeSectionEdgeSeam"/>), where the seam's own two samples
+        /// draw it.
         /// </summary>
         internal const string CoveredBySectionSeamReason = "covered-by-section-seam";
 
@@ -70,6 +73,11 @@ namespace Parsek
             internal string Reason;
             internal bool RelativeFramesCoverUT;
             internal bool BodyFixedFramesCoverUT;
+
+            /// <summary>The section's body-fixed samples draw the UT: they cover it, or the edge seam
+            /// carries on from them.</summary>
+            internal bool SectionSurfaceDrawsUT => BodyFixedFramesCoverUT
+                || (SectionIndex >= 0 && Reason == CoveredBySectionSeamReason);
 
             internal static ParentAnchoredDebrisCoverageDiagnostic Create(string reason)
             {
@@ -269,6 +277,9 @@ namespace Parsek
 
             if (diagnostic.BodyFixedFramesCoverUT)
                 diagnostic.Reason = "covered-by-body-fixed-primary";
+            else if (TryGetRelativeSectionEdgeSeam(
+                    traj.TrackSections, sectionIndex, playbackUT, out _, out _, out _, out _))
+                diagnostic.Reason = CoveredBySectionSeamReason;
             else if (diagnostic.RelativeFramesCoverUT)
                 diagnostic.Reason = "relative-only-without-body-fixed-primary";
             else
@@ -395,7 +406,8 @@ namespace Parsek
         /// are the only surface and they stop short (todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL).
         /// Past the last sample with no neighbour, or one without samples (an orbit-only one), the
         /// section carries on along its own last stretch to its end (<see cref="CarryOn"/>), within
-        /// the same bound. Pure.
+        /// the same bound or, on a coast sampled further apart, one of its own sample intervals
+        /// (<see cref="CarryOnMaxSeconds"/> at most). Pure.
         /// </summary>
         internal static bool TryGetRelativeSectionEdgeSeam(
             IList<TrackSection> sections, int sectionIndex, double playbackUT,
@@ -423,6 +435,7 @@ namespace Parsek
             }
 
             bool found = false;
+            double maxGapSeconds = SectionSeamMaxGapSeconds;
             if (playbackUT > own[own.Count - 1].ut)
             {
                 before = own[own.Count - 1];
@@ -442,7 +455,7 @@ namespace Parsek
                     }
                 }
                 if (next == null || next.Count == 0)
-                    found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after);
+                    found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after, out maxGapSeconds);
             }
             else if (playbackUT < own[0].ut)
             {
@@ -468,8 +481,12 @@ namespace Parsek
             return found
                 && (neighbourCovers
                     || after.ut - before.ut
-                        <= SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
+                        <= maxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
         }
+
+        /// <summary>The longest stretch <see cref="CarryOn"/> draws: the recorder's sample interval on
+        /// a coast (<c>ParsekSettings.maxSampleInterval</c> at medium density).</summary>
+        internal const double CarryOnMaxSeconds = 3.0;
 
         /// <summary>The shortest stretch <see cref="CarryOn"/> reads the motion from; two samples of
         /// one instant hold none.</summary>
@@ -479,10 +496,13 @@ namespace Parsek
         /// Where the last stretch of <paramref name="samples"/> leads at <paramref name="ut"/>: the
         /// last sample moved on at the speed between it and the nearest one at least
         /// <see cref="CarryOnMinBaselineSeconds"/> before it (or the first), its attitude kept. False
-        /// when those two are one instant or lie on two bodies. Pure.
+        /// when those two are one instant or lie on two bodies. <paramref name="maxSeconds"/>: how far
+        /// it may lead, the interval between those two within its bounds. Pure.
         /// </summary>
-        private static bool CarryOn(List<TrajectoryPoint> samples, double ut, out TrajectoryPoint carried)
+        private static bool CarryOn(
+            List<TrajectoryPoint> samples, double ut, out TrajectoryPoint carried, out double maxSeconds)
         {
+            maxSeconds = SectionSeamMaxGapSeconds;
             TrajectoryPoint last = samples[samples.Count - 1];
             carried = last;
             int i = samples.Count - 2;
@@ -491,6 +511,7 @@ namespace Parsek
             if (!(last.ut > from.ut)
                 || !string.Equals(from.bodyName, last.bodyName, StringComparison.Ordinal))
                 return false;
+            maxSeconds = Math.Min(Math.Max(last.ut - from.ut, SectionSeamMaxGapSeconds), CarryOnMaxSeconds);
             double t = (ut - from.ut) / (last.ut - from.ut);
             carried.ut = ut;
             carried.latitude = from.latitude + (last.latitude - from.latitude) * t;
@@ -503,14 +524,13 @@ namespace Parsek
         /// The body-fixed samples that draw a Relative section past its last own one or before its
         /// first (<see cref="TryGetRelativeSectionEdgeSeam"/>), for the map icon and the Space Center:
         /// the neighbour's list where it covers the UT (<paramref name="drawnIndex"/>), else the two
-        /// around the gap. Null when it is no seam, and for a parent-anchored recording, which keeps
-        /// its own coverage contract. Pure.
+        /// around the gap. Null when it is no seam. Pure.
         /// </summary>
         internal static List<TrajectoryPoint> RelativeEdgeSeamSamples(
-            Recording rec, int sectionIndex, double playbackUT, out int drawnIndex)
+            IPlaybackTrajectory rec, int sectionIndex, double playbackUT, out int drawnIndex)
         {
             drawnIndex = sectionIndex;
-            if (rec == null || rec.ParentAnchorRecordingId != null
+            if (rec == null
                 || !TryGetRelativeSectionEdgeSeam(
                     rec.TrackSections, sectionIndex, playbackUT, out int neighbourIndex,
                     out bool neighbourCovers, out TrajectoryPoint before, out TrajectoryPoint after))

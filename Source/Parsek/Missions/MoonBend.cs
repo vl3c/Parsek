@@ -124,24 +124,19 @@ namespace Parsek
         /// edge, on a path turned by <paramref name="pathTurnRadians"/> whose part at the moon is turned by
         /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
         /// the planet than the recorded one, within <see cref="ClearRadius"/> of it. <paramref name="way"/> is how
-        /// the coast itself and the planet's side of it differ from that. The part at the moon turns about the planet's
-        /// pole, or about <paramref name="moonSideAxis"/>.
+        /// the coast itself and the planet's side of it differ from that, <paramref name="tilt"/> how the part at the moon
+        /// is turned besides, before all of that (<see cref="StationOverhead.TiltAt"/>).
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
-            out Aim aim, MoonLaunch.Way way = default, LaunchTurnAxis moonSideAxis = null)
+            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null)
         {
             aim = default;
+            Vector3d edgePosition = tilt?.Rotate(this.edgePosition) ?? this.edgePosition;
+            Vector3d edgeVelocity = tilt?.Rotate(this.edgeVelocity) ?? this.edgeVelocity;
             Vector3d jointPosition = Turn(this.jointPosition, way.PlanetSideTurn), jointVelocity = Turn(this.jointVelocity, way.PlanetSideTurn);
             aim.ExtraSeconds = way.ExtraSeconds;
-            double sideTurn = moonSideAxis == null ? moonSideTurnRadians - pathTurnRadians : -pathTurnRadians;
-            Vector3d edgePosition = this.edgePosition, edgeVelocity = this.edgeVelocity;
-            if (moonSideAxis != null)
-            {
-                TrajectoryMath.AxisTurn side = TrajectoryMath.AxisTurn.About(moonSideAxis.Normal, moonSideTurnRadians * 180.0 / Math.PI);
-                edgePosition = side.Rotate(edgePosition);
-                edgeVelocity = side.Rotate(edgeVelocity);
-            }
+            double sideTurn = moonSideTurnRadians - pathTurnRadians;
             Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
             Vector3d wanted = Turn(moonVelocity, -pathTurnRadians) + Turn(edgeVelocity, sideTurn);
             Vector3d from = Arrives ? jointPosition : edge, to = Arrives ? edge : jointPosition;

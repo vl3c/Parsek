@@ -423,8 +423,11 @@ namespace Parsek.Reaim
             // inner moon it is a whole orbit of that one, and this one is past its place by what is left over.
             double past = Inner == null ? 0.0 : Math.IEEERemainder(wholeShift, lapSeconds);
             moon.GetStateAtUT(Bends.All[bend].CrossingUT + past + shift, out Vector3d position, out Vector3d velocity);
-            return Bends.All[bend].TryAim(psiDeg * Math.PI / 180.0,
-                    MoonSideDegrees(psiDeg, wholeShift + shift) * Math.PI / 180.0, position, velocity, out aim, moonSideAxis: station?.Axis)
+            // A tilted station turns the part at the moon about the normal of its own orbit, and about the pole not at all.
+            double side = MoonSideDegrees(psiDeg, wholeShift + shift);
+            LaunchTurnAxis axis = station?.Axis;
+            return Bends.All[bend].TryAim(psiDeg * Math.PI / 180.0, axis != null ? 0.0 : side * Math.PI / 180.0, position, velocity, out aim,
+                    tilt: axis != null ? TrajectoryMath.AxisTurn.About(axis.Normal, side) : (TrajectoryMath.AxisTurn?)null)
                 && Bends.Limit.Allow(aim);
         }
 

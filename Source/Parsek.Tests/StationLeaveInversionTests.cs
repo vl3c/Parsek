@@ -213,6 +213,21 @@ namespace Parsek.Tests
             Assert.InRange(after, 2.5, 3.5); // recorded 3.0 m away, both
         }
 
+        // catches: samples turned into a tilted station's orbit are another list than the recorded one, so the turned
+        // leave is not found and the ship jumps 98 m off the station's port (LSD-24, 2026-12-25).
+        [Fact]
+        public void ALaunchTurnedIntoTheStationsOrbit_LeavesBesideItToo()
+        {
+            LoopFlight l = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();
+            MoonTurn moon = ((LowOrbitMeeting)l.Unit.RelaunchSchedule.LadderGrid).Moon;
+            int tilted = LaunchTable.First(l.Unit, 4).Count(launch =>
+                l.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out _, out MoonLaunch flown) && moon.TiltsOf(flown) != null);
+            List<AuditRow> undocks = RuleAudit.Run(l, 4).Rows.Where(r => r.Event.Kind == LoopEventKind.Undock).ToList();
+            output.WriteLine(tilted + " turned; " + string.Join(" ", undocks.Select(r => r.MissMeters)));
+            Assert.True(tilted > 0 && undocks.Count >= 4, tilted + " turned, " + undocks.Count + " undocks");
+            Assert.All(undocks, r => Assert.InRange(r.MissMeters, 2.5, 3.5));
+        }
+
         private static (Recording, StationLeaveStretch) Turned(List<Recording> committed)
         {
             foreach (Recording rec in committed)
