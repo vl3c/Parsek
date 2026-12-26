@@ -22,6 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6); live flight owed]
+
+- The Missions tab drew every row of every open mission on every GUI pass, also the hundreds outside the view, and Unity runs at least two passes a frame and more while the mouse or its wheel moves. The cost grew with the career; nothing new in 1.0.6 caused it.
+- ~~Fix:~~ only the rows in view are drawn (`UI/VisibleRowWindow.cs`, pure; `UI/MissionsWindowUI.VisibleRows.cs`), with an empty space of the exact height in place of the others. A row is left out only once its height has been measured twice the same, a row with an open text field stays drawn, and a held mouse button keeps the rows it was pressed on. The layout pass decides and every other pass of the frame repeats it, so the control numbers agree.
+- `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
+- Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
+- Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
