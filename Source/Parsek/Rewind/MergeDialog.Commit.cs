@@ -418,7 +418,7 @@ namespace Parsek
                     ? provisional.MergeState
                     : MergeState.NotCommitted;
                 string disposition = resultState == MergeState.Immutable
-                    ? "tip auto-sealed to Immutable by terminal classification"
+                    ? "the attempt's own recording is closed (Immutable)"
                     : $"slot left open at {resultState}";
                 ParsekLog.Info("MergeDialog",
                     $"Re-Fly merge committed WITHOUT player seal (player chose Commit-don't-seal); " +

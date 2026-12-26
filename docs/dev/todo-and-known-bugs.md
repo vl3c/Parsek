@@ -99,15 +99,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
 - Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
 
+## ~~STASH-BUTTON-BECOMES-FLY~~: the row of a ship that ended safely shows Fly instead of Stash [DECIDED by the owner and BUILT 2026-12-26 (1.0.6); Re-Fly buttons; lane RF-25]
+
+- The owner did not know what `Stash` was for. Its one use was flying a landed or orbiting ship again from its separation, in two presses. The owner chose `Fly` on the row at once; the chance can no longer be kept for later. Item 21 (S5-G4) of the 2026-12-23 design review.
+- `Fly` does not open the slot, so a Discard changes nothing and no supply route is held back. The Re-Fly dialog says first that a merge replaces the good ending, even with a crash. A launch cut in pieces shows the buttons on one row, as Unfinished Flights do.
+- The Rewind Point of a Re-Fly that is starting is kept through that load: with every slot closed the load's own sweep would have deleted it.
+- A crash merged over the good landing of a launch cut in pieces is listed as unfinished on the launch's first piece (`UnfinishedFlightClassifier.HoldsOpenReFlight`): that piece's own walk still read the replaced landing.
+- A Re-Fly merged before it recorded anything took `Fly` away for good, although it replaced nothing (found by RF-25; it came with SEAL-ON-A-LANDED-SHIP-DOES-NOTHING and was never released). It now seals nothing (`SupersedeCommitTests.ReFlyMerge_OfAnAttemptThatRecordedNothing_KeepsFlyOnTheSafeShip`). Left as is: the merge button of such an attempt still says `Merge & Seal`.
+- `Stash` lives on as the slot state of older saves and as the `StashSlot` test command, which lanes use to hold a Rewind Point. The `STASH` folder is now called `Unfinished Flights`. Design: `docs/parsek-rewind-to-separation-design.md` 6.25.3.
+- Tests: `UnfinishedFlightStashHandlerTests` (`SafelyEndedCutLaunch_ShowsFlyAndSealOnItsFirstPieceOnly`, `SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement`, `CutLaunch_WhoseGoodEndingACrashReplaced_IsUnfinishedOnItsFirstPiece`), `ReFlyPreInvokeAdvisoryTests`, `RewindPointReaperTests.Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds`.
+
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 
 - Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
 - Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
-- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered for Stash. It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered (for Stash then, for Fly since STASH-BUTTON-BECOMES-FLY). It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
 - `Stash` then worked (`tipDemoted=True`, `IsUnfinishedFlight=true reason=stashedStableLeaf`), but the row drew nothing, so the flight could be neither flown nor sealed. The launch had been cut into five pieces, and the first one, which draws the row, has no link to a separation. The check for a crashed ship allows that (`HasOriginSlotMatchForRecording`); the one for a stashed ship did not.
 - ~~Fix:~~ `IsPotentialManualStashShape` allows it too. A flight stashed before the fix gets its `Fly` and `Seal` back.
 - Found on the way: the mission's own line lost `Rewind` while its main ship was stashed or crashed. It now keeps it, as the Recordings folder does.
-- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain`.
+- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheOfferOfFlyForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedAgain`.
 
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
@@ -115,6 +125,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Nothing was lost: the unfinished copy is deleted, the save and the rewatch's own copy stay as they are, and the next click on Load or the next start puts the save back.
 - ~~Fix:~~ the rename waits a short hold out like the other steps (about a quarter of a second). `RewatchPutBackTests`: `AShortHoldOfTheFinishedCopy_IsWaitedOut`, `ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack`.
 - The red test was `AnOlderMarkersPutBackKeepsTheWorldItReplaces(rule: 2)`, once, with nothing logged. Holding a file for 60 ms at that step gives the same failure; 1,473 undisturbed repeats give none. Which program held it then is not known.
+
+## EMPTY-REFLY-LEAVES-A-ROW: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
+
+- After such a merge the Recordings tab shows a closed block, `<ship> (2)`, with the ship's own row (and its `Fly`) inside and a recording with no points beside it. Its span runs from UT 0 to the merge. The attempt replaced nothing, and the Rewind Point and `Fly` stay.
+- Cause: `PruneZeroPointLeaves` takes the empty attempt out of the tree, and `MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree` puts it back 0.2 s later, because the attempt is still in the committed list. It also gets one crew row in the ledger, for UT 0 to the merge.
+- Fix: conclude a retired empty attempt through `SupersedeCommit.ConcludeRetiredProvisional`, as when it is missing from the committed list, instead of the journaled merge. That changes which steps the merge runs, so it waits for the version after 1.0.6. Then RF-25 expects four recordings and can read the button after act 3.
+
+## MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
+
+- Seen on the injected B9 split: the upper stage is drawn on the launch's row, `B9 Stack`, and that row asks for the buttons of the launch's first recording (`MissionVesselRow.InteractHeadId`), which is no slot of the Rewind Point. The Recordings tab has the ship's own row and shows both buttons.
+- Not affected: a launch that keeps its recording through the separation, also when it was cut in pieces. An undock at another mission's station already hands the row to the ship's own run. By the code a crashed main ship of this shape has the same gap.
+- To decide: point the row at the run it ends on, and check first which real separations record this way.
 
 ## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
 

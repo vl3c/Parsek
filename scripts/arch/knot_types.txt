@@ -634,7 +634,6 @@ TurnedStationsLaunch                    cut 1
 UndockStationHalf                       core
 UnfinishedFlightClassifier              core
 UnfinishedFlightSealHandler             core
-UnfinishedFlightStashHandler            core
 UnfinishedFlightsGroup                  core
 UnitTiming                              cut 1
 VesselFinalizationView                  core
