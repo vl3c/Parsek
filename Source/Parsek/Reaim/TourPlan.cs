@@ -114,9 +114,13 @@ namespace Parsek.Reaim
         internal bool SameAs(TourStation other, double nowUT, double metres = double.NaN)
             => Body != null ? other?.Body != null && Pid == other.Pid && (PlaceAt(nowUT) - other.PlaceAt(nowUT)).magnitude <= metres
                 : other != null && other.Body == null && Pid == other.Pid && Math.Abs(LapSeconds - other.LapSeconds) <= SameLapShare * LapSeconds
-                && Axis.HasValue == other.Axis.HasValue && (!Axis.HasValue || (Axis.Value - other.Axis.Value).magnitude <= SameAxis)
+                && IsSameAxis(Axis, other.Axis)
                 && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 0.0) - other.LagDeg(nowUT, 0.0))) <= SamePlaceDeg
                 && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 90.0) - other.LagDeg(nowUT, 90.0))) <= SamePlaceDeg;
+
+        /// <summary>True for two axes read of one orbit, at two docks or at two times. Pure.</summary>
+        internal static bool IsSameAxis(Vector3d? a, Vector3d? b)
+            => a.HasValue == b.HasValue && (!a.HasValue || (a.Value - b.Value).magnitude <= SameAxis);
 
         private const double SameLapShare = 1e-6, SamePlaceDeg = 0.2, SameAxis = 0.002;
 
@@ -950,8 +954,8 @@ namespace Parsek.Reaim
             if (before.Ties.Count > 0 && after.Ties.Count > 0)
             {
                 stay.Round = null;
-                if (before.Axis.HasValue != after.Axis.HasValue
-                    || before.Axis.HasValue && (before.Axis.Value - after.Axis.Value).sqrMagnitude > 0.0)
+                // One station read at two docks has two axes that differ in the last digits.
+                if (!TourStation.IsSameAxis(before.Axis, after.Axis))
                     return false;
             }
             before.AtARoundOrbit = after.AtARoundOrbit = stay.Round.HasValue;

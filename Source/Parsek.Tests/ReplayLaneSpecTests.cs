@@ -216,15 +216,20 @@ namespace Parsek.Tests
                 return labels[x.Groups[1].Value] + double.Parse(x.Groups[3].Value, IC);
             }
 
+            // The game measures no edge that a jump in time leaves far behind: it never drew the ship on the leg before it (FFL-102's
+            // first flight, 2026-12-26_0050, whose dry run read such an edge as clean).
+            private bool IsMeasured(SeamCrossingTracker.Crossing c) => c.Verdict != SeamCrossingTracker.VerdictClean
+                || now - (c.RecordedUT + c.Shift) <= SeamCrossingTracker.MaxReadPastLegSeconds;
+
             private void MoveTo(double ut, string why)
             {
                 Assert.True(ut > now, why + " goes back: " + ut.ToString("R", IC) + " from " + now.ToString("R", IC));
                 now = ut;
                 NoteWaits(now);
-                foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
+                foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now).Where(IsMeasured))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
                 for (int i = 0; i < shipCensus.Count; i++)
-                    foreach (SeamCrossingTracker.Crossing c in m.FurtherShips[i].ObserveAt(shipCensus[i], now))
+                    foreach (SeamCrossingTracker.Crossing c in m.FurtherShips[i].ObserveAt(shipCensus[i], now).Where(IsMeasured))
                         log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
                 foreach (ReplayLaneModel ship in atSpaceCenter ? EveryShip : Enumerable.Empty<ReplayLaneModel>())
                 {

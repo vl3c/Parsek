@@ -180,11 +180,12 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(row.MissMeters < 5.0, audit.Table());
         }
 
-        // Beside its station a ship is drawn by that, wherever it is, and docked only while it is there.
+        // Beside its station a ship is drawn by that, wherever it is, and docked only while it is there; the coast up to it
+        // (StationApproachCoast), here the last 950 s, goes to where it is.
         private static bool IsAtAStation(LoopFlight f, double recordedUT)
         {
             List<BranchPoint> at = f.Trees.SelectMany(t => t.BranchPoints).OrderBy(b => b.UT).ToList();
-            return at.Where(b => b.Type == BranchPointType.Dock).Any(dock => recordedUT > dock.UT - 600.0
+            return at.Where(b => b.Type == BranchPointType.Dock).Any(dock => recordedUT > dock.UT - 960.0
                 && recordedUT < (at.FirstOrDefault(b => b.Type == BranchPointType.Undock && b.UT > dock.UT)?.UT ?? double.MaxValue) + 60.0);
         }
 

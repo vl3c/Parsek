@@ -105,20 +105,30 @@ namespace Parsek
         private static LowOrbitWait OrbitOfTheStation(
             List<MoonTrip.Piece> pieces, StationEnd met, uint lander, in TrajectoryMath.BoundaryFrame.BodyRotation body, double landsUT, out string reason)
         {
+            return TryFindOrbitOfTheStation(pieces, met, lander, body, landsUT, out OrbitSegment last, out uint ship, out reason)
+                ? LowOrbitWait.OverGroundAtTheEndOf(last, ship, body, out reason) : null;
+        }
+
+        // That piece, and the ship that flew it.
+        private static bool TryFindOrbitOfTheStation(
+            List<MoonTrip.Piece> pieces, StationEnd met, uint lander, in TrajectoryMath.BoundaryFrame.BodyRotation body, double beforeUT,
+            out OrbitSegment orbit, out uint ship, out string reason)
+        {
+            orbit = default;
+            ship = 0u;
             StationMeetingPoint meeting = met.Lock.Meeting;
             reason = "the station's orbit is not known";
             double lap = RecordedLapSeconds(meeting, body.GravParameter);
             if (double.IsNaN(lap))
-                return null;
+                return false;
             OrbitSegment? last = null;
-            uint ship = 0u;
             foreach (MoonTrip.Piece piece in pieces)
                 for (int s = 0; !piece.Recording.IsDebris && s < (piece.Recording.OrbitSegments?.Count ?? 0); s++)
                 {
                     OrbitSegment at = piece.Recording.OrbitSegments[s];
                     uint flownBy = piece.Recording.VesselPersistentId;
                     double endUT = Math.Min(at.endUT, piece.ToUT);
-                    if (at.isPredicted || !string.Equals(at.bodyName, body.BodyName, StringComparison.Ordinal) || !(endUT < landsUT)
+                    if (at.isPredicted || !string.Equals(at.bodyName, body.BodyName, StringComparison.Ordinal) || !(endUT < beforeUT)
                         || !(endUT > Math.Max(meeting.UT, Math.Max(at.startUT, piece.FromUT)))
                         || !(Math.Abs(ReaimLoiterCompressor.OrbitalPeriod(at.semiMajorAxis, body.GravParameter) / lap - 1.0) <= SameOrbitAsStationShare)
                         || (last.HasValue && (flownBy == lander) == (ship == lander) ? !(endUT > last.Value.endUT) : last.HasValue && ship == lander))
@@ -128,7 +138,8 @@ namespace Parsek
                     ship = flownBy;
                 }
             reason = "the ship was on no recorded orbit beside the station before its way down";
-            return last.HasValue ? LowOrbitWait.OverGroundAtTheEndOf(last.Value, ship, body, out reason) : null;
+            orbit = last ?? default;
+            return last.HasValue;
         }
     }
 }

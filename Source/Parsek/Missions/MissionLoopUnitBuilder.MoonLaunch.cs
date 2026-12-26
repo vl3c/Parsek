@@ -362,21 +362,26 @@ namespace Parsek
                 if (decline == null && axis != null)
                     decline = MoonLaunchPlanner.DecideTiltedTurnDecline(
                         surfaceCoupled, timing.LaunchMoon, plan.LaunchBody, atTheMoon, out detail);
-                if (decline == null && axis != null && atTheMoon)
+                string notAimed = null;
+                // Turned with this moon's ground, the ship passes the edge of its space a little off its path past it: there it is
+                // aimed where it can be. And no turn carries some moons along, or none this flight can take: it is aimed too.
+                if (decline != null || (axis != null && atTheMoon))
+                    aim = ReadMoonLaunchAim(request, inputs, timing, surfaceCoupled, plan, out notAimed);
+                if (aim != null)
+                {
+                    axis = null;
+                    decline = null;
+                }
+                else if (decline == null && axis != null && atTheMoon)
                 {
                     axis = ReaimPlaybackResolver.MoonTurnAxisFromGround(axis, timing.LaunchMoon, plan.LaunchBody,
                         timing.MoonExitUT, FirstOrbitAfterMoon(inputs.Members, plan.LaunchBody, timing.MoonExitUT));
                     decline = axis == null ? MoonLaunchPlanner.DeclineNoExitOrbit : null;
                 }
-                // No turn carries this moon along, or none this flight can take: the ships are aimed on the way.
                 if (decline != null)
                 {
                     axis = null;
-                    aim = ReadMoonLaunchAim(request, inputs, timing, surfaceCoupled, plan, out string notAimed);
-                    if (aim != null)
-                        decline = null;
-                    else
-                        detail = (detail != null ? detail + "; " : string.Empty) + "not aimed: " + notAimed;
+                    detail = (detail != null ? detail + "; " : string.Empty) + "not aimed: " + notAimed;
                 }
             }
             LaterPieceSet pieces = null;

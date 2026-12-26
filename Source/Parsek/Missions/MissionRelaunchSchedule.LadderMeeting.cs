@@ -231,10 +231,12 @@ namespace Parsek
         }
 
         // What such a launch puts on its clock: the waits in a low orbit are circled, a longer coast is waited on,
-        // a shorter one skipped into.
+        // a shorter one skipped into. The docked time every launch leaves out stays left out.
         private LaunchTimingEntry LadderMeetingTiming(in LadderLaunch launch)
         {
-            List<GhostPlaybackLogic.LoopCut> cuts = null;
+            var cuts = new List<GhostPlaybackLogic.LoopCut>();
+            if (stayCuts != null)
+                cuts.AddRange(stayCuts.Cuts);
             var inserts = new List<LoopInsert>();
             foreach (PathChange c in launch.Meeting.Changes)
             {
@@ -244,12 +246,12 @@ namespace Parsek
                 else if (c.Seconds > 0.0)
                     inserts.Add(new LoopInsert { AtUT = c.AtUT, Seconds = c.Seconds, LapSeconds = c.LapSeconds > 0.0 ? c.LapSeconds : c.Seconds, Holds = true });
                 else
-                    (cuts = cuts ?? new List<GhostPlaybackLogic.LoopCut>()).Add(
-                        new GhostPlaybackLogic.LoopCut { StartUT = c.AtUT, LengthSeconds = -c.Seconds });
+                    cuts.Add(new GhostPlaybackLogic.LoopCut { StartUT = c.AtUT, LengthSeconds = -c.Seconds });
             }
+            cuts.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             double error = Math.Abs(launch.DestinationErrorSeconds);
             return MakeTimingEntry(0, error, error <= ladder.Strict[0].ToleranceSeconds,
-                cuts, inserts.Count > 0 ? inserts : null, ladder.SpanSeconds);
+                cuts.Count > 0 ? cuts : null, inserts.Count > 0 ? inserts : null, ladder.SpanSeconds);
         }
     }
 }

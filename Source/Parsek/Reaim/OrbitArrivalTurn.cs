@@ -576,8 +576,7 @@ namespace Parsek.Reaim
                 detail = "sane";
                 return false;
             }
-            double inc = conic.Inclination * 180.0 / Math.PI;
-            if (ReaimTransferSynthesizer.IsRetrogradeTransfer(inc) != !i.Prograde)
+            if (ReaimTransferSynthesizer.GoesAgainst(normal, i.R1, v1) != !i.Prograde)
             {
                 detail = "direction";
                 return false;

@@ -1,80 +1,21 @@
 # What the game gets wrong today on the trips of the simulator's tab "All trips", the worst of the first five launches of each: SimulatorTripFaultsTests.
 # trip | way of replaying it: what: size; what: size. A jump is measured in radii of the body's space, a corner in degrees, a miss at a dock in km.
-# The causes, in docs/dev/todo-and-known-bugs.md: out of Minmus LOOP-STEP-AT-THE-EDGE-OF-MINMUS; into a body the sharp turns LOOP-JUMPS-ON-ARRIVAL and
-# REAIM-LANDING-ARRIVAL-TURN leave; to Dres station and to Laythe station LOOP-ONE-LAUNCH-LEAVES-UNTURNED.
-Bop base > Dres station | loop: jumps out of Jool, radii of its space: 1
-Bop base > Dres station | route: jumps out of Jool, radii of its space: 1
-Bop station > Dres station | loop: corner out of Jool, degrees: 96; jumps into Dres, radii of its space: 46; jumps out of Jool, radii of its space: 1
-Bop station > Dres station | route: corner out of Jool, degrees: 96; jumps into Dres, radii of its space: 46; jumps out of Jool, radii of its space: 1
+# The causes, in docs/dev/todo-and-known-bugs.md: into a body the sharp turns LOOP-JUMPS-ON-ARRIVAL and REAIM-LANDING-ARRIVAL-TURN leave.
 Bop station > Duna station | loop: jumps into Duna, radii of its space: 1
 Bop station > Duna station | route: jumps into Duna, radii of its space: 1
-Minmus base > Bop base | loop: jumps out of Minmus, radii of its space: 0.061
-Minmus base > Bop base | route: jumps out of Minmus, radii of its space: 0.061
-Minmus base > Dres base | loop: jumps out of Minmus, radii of its space: 0.063
-Minmus base > Dres base | route: jumps out of Minmus, radii of its space: 0.063
-Minmus base > Dres station | loop: jumps out of Minmus, radii of its space: 0.093
-Minmus base > Dres station | route: jumps out of Minmus, radii of its space: 0.093
-Minmus base > Eve base | loop: jumps out of Minmus, radii of its space: 0.079
-Minmus base > Eve base | route: jumps out of Minmus, radii of its space: 0.079
-Minmus base > Gilly base | loop: jumps into Eve, radii of its space: 1.2; jumps out of Minmus, radii of its space: 0.07
-Minmus base > Gilly base | route: jumps into Eve, radii of its space: 1.2; jumps out of Minmus, radii of its space: 0.07
-Minmus base > Gilly station | loop: jumps out of Minmus, radii of its space: 0.075
-Minmus base > Gilly station | route: jumps out of Minmus, radii of its space: 0.075
-Minmus base > Laythe base | loop: jumps out of Minmus, radii of its space: 0.065
-Minmus base > Laythe base | route: jumps out of Minmus, radii of its space: 0.065
-Minmus base > Moho base | loop: jumps into Moho, radii of its space: 1.3; jumps out of Minmus, radii of its space: 0.07
-Minmus base > Moho base | route: jumps into Moho, radii of its space: 1.3; jumps out of Minmus, radii of its space: 0.07
-Minmus base > Moho station | loop: jumps out of Minmus, radii of its space: 0.078
-Minmus base > Moho station | route: jumps out of Minmus, radii of its space: 0.078
-Minmus base > Pol base | loop: jumps out of Minmus, radii of its space: 0.056
-Minmus base > Pol base | route: jumps out of Minmus, radii of its space: 0.056
-Minmus base > Tylo base | loop: jumps out of Minmus, radii of its space: 0.065
-Minmus base > Tylo base | route: jumps out of Minmus, radii of its space: 0.065
-Minmus base > Tylo station | loop: jumps out of Minmus, radii of its space: 0.053
-Minmus base > Tylo station | route: jumps out of Minmus, radii of its space: 0.053
-Minmus base > Vall base | loop: jumps out of Minmus, radii of its space: 0.065
-Minmus base > Vall base | route: jumps out of Minmus, radii of its space: 0.065
-Minmus base > Vall station | loop: jumps out of Minmus, radii of its space: 0.059
-Minmus base > Vall station | route: jumps out of Minmus, radii of its space: 0.059
-Minmus station > Bop base | loop: jumps out of Minmus, radii of its space: 0.061
-Minmus station > Bop base | route: jumps out of Minmus, radii of its space: 0.061
-Minmus station > Dres base | loop: jumps out of Minmus, radii of its space: 0.064
-Minmus station > Dres base | route: jumps out of Minmus, radii of its space: 0.064
-Minmus station > Dres station | loop: jumps out of Minmus, radii of its space: 0.095
-Minmus station > Dres station | route: jumps out of Minmus, radii of its space: 0.095
-Minmus station > Eve base | loop: jumps out of Minmus, radii of its space: 0.079
-Minmus station > Eve base | route: jumps out of Minmus, radii of its space: 0.079
-Minmus station > Gilly base | loop: jumps into Eve, radii of its space: 1.2; jumps out of Minmus, radii of its space: 0.07
-Minmus station > Gilly base | route: jumps into Eve, radii of its space: 1.2; jumps out of Minmus, radii of its space: 0.07
-Minmus station > Gilly station | loop: jumps out of Minmus, radii of its space: 0.075
-Minmus station > Gilly station | route: jumps out of Minmus, radii of its space: 0.075
-Minmus station > Laythe base | loop: jumps out of Minmus, radii of its space: 0.064
-Minmus station > Laythe base | route: jumps out of Minmus, radii of its space: 0.064
-Minmus station > Moho base | loop: jumps into Moho, radii of its space: 1.4; jumps out of Minmus, radii of its space: 0.071
-Minmus station > Moho base | route: jumps into Moho, radii of its space: 1.4; jumps out of Minmus, radii of its space: 0.071
-Minmus station > Moho station | loop: jumps out of Minmus, radii of its space: 0.078
-Minmus station > Moho station | route: jumps out of Minmus, radii of its space: 0.078
-Minmus station > Pol base | loop: jumps out of Minmus, radii of its space: 0.056
-Minmus station > Pol base | route: jumps out of Minmus, radii of its space: 0.056
-Minmus station > Tylo base | loop: jumps out of Minmus, radii of its space: 0.068
-Minmus station > Tylo base | route: jumps out of Minmus, radii of its space: 0.068
-Minmus station > Tylo station | loop: jumps out of Minmus, radii of its space: 0.055
-Minmus station > Tylo station | route: jumps out of Minmus, radii of its space: 0.055
-Minmus station > Vall base | loop: jumps out of Minmus, radii of its space: 0.065
-Minmus station > Vall base | route: jumps out of Minmus, radii of its space: 0.065
-Minmus station > Vall station | loop: jumps out of Minmus, radii of its space: 0.058
-Minmus station > Vall station | route: jumps out of Minmus, radii of its space: 0.058
+Minmus base > Gilly base | loop: jumps into Eve, radii of its space: 1.2
+Minmus base > Gilly base | route: jumps into Eve, radii of its space: 1.2
+Minmus station > Gilly base | loop: jumps into Eve, radii of its space: 1.2
+Minmus station > Gilly base | route: jumps into Eve, radii of its space: 1.2
 Mun base > Gilly base | loop: jumps into Eve, radii of its space: 1.3
 Mun base > Gilly base | route: jumps into Eve, radii of its space: 1.3
-Mun base > Laythe station | loop: corner out of Kerbin, degrees: 161; jumps out of Kerbin, radii of its space: 1
-Mun base > Laythe station | route: corner out of Kerbin, degrees: 161; jumps out of Kerbin, radii of its space: 1
 Mun base > Moho base | loop: jumps into Moho, radii of its space: 1.4
 Mun base > Moho base | route: jumps into Moho, radii of its space: 1.4
 Mun station > Moho base | loop: jumps into Moho, radii of its space: 1.4
 Mun station > Moho base | route: jumps into Moho, radii of its space: 1.4
 Tylo base > Minmus base | loop: jumps into Kerbin, radii of its space: 1.7
 Tylo base > Minmus base | route: jumps into Kerbin, radii of its space: 1.7
-Tylo station > Duna station | loop: jumps into Duna, radii of its space: 1
+Tylo station > Duna station | route: jumps into Duna, radii of its space: 1
 Tylo station > Moho base | loop: jumps into Moho, radii of its space: 1.4
 Tylo station > Moho base | route: jumps into Moho, radii of its space: 1.4
 Vall base > Eve base | loop: jumps into Eve, radii of its space: 1.4

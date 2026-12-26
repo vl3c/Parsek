@@ -195,6 +195,53 @@ namespace Parsek.Tests
             Assert.Equal(v1.z, vd.z, 9);
         }
 
+        // catches: a plane next to 90 degrees off, whose turning part leans to the other side of the wanted plane, pinned backwards
+        // (178.9 degrees) although the caller knows the way round. Told the way, both leanings end the same, and without it the
+        // sense of the input is kept.
+        [Theory]
+        [InlineData(89.4)]
+        [InlineData(90.6)]
+        public void ConstrainTransferPlane_ToldTheWay_GoesThatWayFromASteepPlane(double steepDeg)
+        {
+            var nIntended = new Vector3d(0, 1, 0);
+            var r1 = new Vector3d(7.0e9, 0, 0);
+            double steep = steepDeg * System.Math.PI / 180.0;
+            var v1 = new Vector3d(800.0, 9000.0 * System.Math.Sin(steep), -9000.0 * System.Math.Cos(steep));
+            double Inc(Vector3d v) => Vector3d.Angle(Vector3d.Cross(r1, v), nIntended);
+            Assert.Equal(steepDeg, Inc(v1), 3);
+
+            Assert.True(ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nIntended, out Vector3d forward, true));
+            Assert.Equal(0.0, Inc(forward), 3);
+            Assert.Equal(v1.magnitude, forward.magnitude, 3);
+            Assert.True(ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nIntended, out Vector3d backward, false));
+            Assert.Equal(180.0, Inc(backward), 3);
+            Assert.True(ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nIntended, out Vector3d kept));
+            Assert.Equal(steepDeg < 90.0 ? 0.0 : 180.0, Inc(kept), 3);
+        }
+
+        // catches: a flight home from Geito (Minor Planets, 102.26 degrees: it goes round the Sun backwards) along Geito's own way
+        // taken for one against it, for its path stands 157 degrees off the reference plane; and a steep window from a tilted
+        // planet (Jool, 1.3 degrees) taken for one flown backwards.
+        [Theory]
+        [InlineData(102.26, 58.42, 156.7, 60.0, true)]
+        [InlineData(102.26, 58.42, 24.0, 238.0, false)]
+        [InlineData(0.0, 0.0, 5.0, 40.0, true)]
+        [InlineData(0.0, 0.0, 175.0, 40.0, false)]
+        [InlineData(1.304, 52.0, 90.6, 52.0, true)]
+        public void RecordedLegGoesWith_IsSaidOfTheOrbitOfTheBodyItLeaves(double launchInc, double launchLan, double inc, double lan, bool goesWith)
+        {
+            var legs = new List<OrbitSegment> { new OrbitSegment { bodyName = "Sun", startUT = 100.0, endUT = 200.0, inclination = inc, longitudeOfAscendingNode = lan } };
+            Assert.Equal(goesWith, ReaimPlaybackResolver.RecordedLegGoesWith(launchInc, launchLan, legs, "Sun", 100.0, 200.0));
+            Assert.True(ReaimPlaybackResolver.RecordedLegGoesWith(launchInc, launchLan, legs, "Sun", 300.0, 400.0));
+
+            // The window's own leg is judged by the same axis, and laid flat the same way round.
+            Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(launchInc, launchLan), of = TrajectoryMath.AxisTurn.OrbitNormal(inc, lan);
+            Vector3d r1 = Vector3d.Cross(of, new Vector3d(0.3, 0.8, 0.1)).normalized;
+            Assert.Equal(!goesWith, ReaimTransferSynthesizer.GoesAgainst(normal, r1, Vector3d.Cross(of, r1)));
+            var level = new Vector3d(0, 0, 1);
+            Assert.Equal(launchInc > 90.0 ? !goesWith : goesWith, ReaimTransferSynthesizer.AlongTarget(goesWith, normal, level));
+        }
+
         // #3 (the over-determination test the naive draft would hide): with r1 OFF the nIntended node, the
         // result inclination equals AchievablePlaneInclinationDegrees(r1, nIntended) (n_ach), NOT exact
         // nIntended; it collapses to 0 at phi=90 deg. This pins that the result is the ACHIEVABLE plane.
@@ -624,7 +671,7 @@ namespace Parsek.Tests
         // Design D would raise the tilt bound to the RECORDED transfer's own inclination - but the player
         // did not fly one plane: they flew a FLAT Sun leg (inc 0.0021 deg), then a mid-course plane change
         // onto Eve's own plane (2.0627), then approached at 2.0689. The resolver's
-        // RecordedHeliocentricInclination reads the FIRST in-window Sun segment, so a recorded-inclination
+        // RecordedLegGoesWith reads the FIRST in-window Sun segment, so a recorded-inclination
         // bound would read 0.0021 and barely move the 2.6 bound - Eve would still decline. And a single
         // center-to-center conic structurally cannot reproduce a two-conic broken-plane profile, so
         // matching the recorded STYLE (Design C) is a multi-leg-synthesis feature, not this branch.

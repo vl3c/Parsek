@@ -87,7 +87,8 @@ When a route ship leaves (routes only; a loop delivers nothing):
 
 **A flight that comes home** (12-25 21:13): "we have to assume that it means that we come back to the space center and dock to some kind of depot
 there". So a supply route that ends at the Space Center, or anywhere on Kerbin's ground, ends docked with a depot that stands there and hands its
-cargo over, like at a base anywhere else. It is timed like a flight to a base. A flight that only lands and hands nothing over is still no route.
+cargo over, like at a base anywhere else. It is timed like a flight to a base. A loop that ends docked at such a depot is timed like the same loop
+that only lands there (built 2026-12-26, `HomeToADepotTests`). A flight that only lands and hands nothing over is still no route.
 The simulator's test flights that end on Kerbin all dock at such a depot. Where the way home does not come down at the Space Center, the depot stands
 where it does.
 
@@ -487,7 +488,12 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   the station has to stand over the recorded ground, which it does once per pass (every 40 minutes at 200 km over Kerbin). The arrival at the moon
   is fixed first, as always. Then the launch takes the last pass that leaves time for it, or up to 8 passes before that. The ship circles after the dock in the low orbit it flew
   until it stands at the point the turned path starts from, and the coast takes the rest, up to 5%. No fuel but a small burn on the way. Home is the same the other way round.
-  A second station round the planet before the moon is not timed yet.
+- A flight that docks with two stations round the planet on its way to the moon, or after its way home (12-25): the way between the two is flown when the
+  second stands to the first as recorded, once each time the lower one gains a lap on the higher (every 2.5 hours at 150 and 300 km over Kerbin). The ship waits for that docked beside the
+  first, in the low orbit flown there, and beside the second for the way to the moon to begin. From the ground it leaves on a pass of the first station over the launch site. No fuel but the small burn
+  on the way. When the first station's orbit is tilted by over some 2 degrees, or its orbit seen from a tilted moon is (home from Minmus), the second one hardly ever stands to it as
+  recorded: the flight is then timed by the first alone. So is one that starts docked at a station whose orbit is tilted or stretched now. A ship that has left the
+  first station flies on as drawn when that station is moved after. Three stations round the planet on one way, and two at the same height, are not timed yet.
 - A flight that meets a station round the moon and the moon's own ground (12-25). The Mun takes its ground along; Minmus and Gilly turn under the
   ship. There the station is met first, and the ship then goes round until the ground fits, or the other way round after a start on that ground: less than a lap from a level orbit,
   from a tilted or stretched one as long as it takes, as in `orbit-to-landing` (section 5): at most 5 degrees off the recorded
@@ -497,7 +503,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   burn. A moon's ground that turns under the ship (Minmus, Gilly) is waited for in the low orbit round the moon, after the launch and before the landing. With no such orbit the part of
   the flight at the moon turns with that ground, and the ship passes the edge of the moon's space at an angle; a launch where that is more than some 44 degrees is left out.
   From a base on Minmus a ship leaves every 12 to 50 days, from the Mun every 3 to 6. The same from a station round the moon, or back to one (12-25): the ship leaves when that station
-  stands where the way begins, and docks on a pass of the one it comes back to. The waits are the same two, and one more small burn. A second station round the planet is not timed yet: such a loop keeps the interval the player set.
+  stands where the way begins, and docks on a pass of the one it comes back to. The waits are the same two, and one more small burn. A second station round the planet between the two visits is not timed yet: such a loop keeps the interval the player set.
 - A flight that goes down from its station round the moon to a base or the ground and comes back to that station on the same visit (12-25) docks with it both times: all that is flown
   at the Mun is turned with it as one, so the station is there again without a timing of its own. At Minmus and Gilly the ground
   turns under the station: there the ship goes on round the moon beside its station until the ground is where it was recorded (up to some 10 hours at Minmus), flies down and back, and waits once more in its last level
@@ -539,7 +545,7 @@ in the low orbit before the landing. 2. A flight that starts at a station round 
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Leaves when the moon is back in place near a window, one launch per window. The path is turned. Where the hour and the turn keep asking for each other it leaves between the last two hours, and a small corner at the edge of the planet's space is left (2026-12-25). From the ground of a moon that turns under it (Minmus) it leaves when that ground is back too, whether or not it circles the moon first. A start docked at a base on the ground is the same, on every moon (2026-12-25). From a moon on a stretched orbit (Ike, Gilly, Bop, Pol) the ship is aimed on its way out instead: one burn between the moon and the edge of the planet's space (section 16). At the other planet it meets a station as in section 8, without a wait, and waits for one or more of its moons, or its landing place. A dock and then a landing have both in place. From a moon of a moon (Tal) the ship is aimed the same way past both moons, one small burn after each, at the launch near the window where the two cost least. A flight that passes a third planet or moon on the way is not timed to its moon. A station it leaves round the moon is timed since 2026-12-24: the launch stands where the moon and the station have gone round by the same angle, once per lap of the station as the planet sees it. From a station on a tilted or stretched orbit, and from any round Ike, Gilly, Bop and Pol, the ship is aimed on its way out too (2026-12-25, section 16): it always undocks where the station is, and what is left is a corner at the edge of the moon's space, small from a level orbit and sharp on some launches from one tilted by more than about 30 degrees. | Same. |
+| **Today** | Leaves when the moon is back in place near a window, one launch per window. The path is turned. Where the hour and the turn keep asking for each other it leaves between the last two hours, and a small corner at the edge of the planet's space is left (2026-12-25). From a base, a station or the ground of Minmus, which turns under the ship on a tilted orbit, it is aimed on its way out like from the moons named next (2026-12-26; before, it stepped by up to a tenth of Minmus' space at its edge). A start docked at a base on the ground is the same, on every moon (2026-12-25). From a moon on a stretched orbit (Ike, Gilly, Bop, Pol) the ship is aimed on its way out instead: one burn between the moon and the edge of the planet's space (section 16). At the other planet it meets a station as in section 8, without a wait, and waits for one or more of its moons, or its landing place. A dock and then a landing have both in place. From a moon of a moon (Tal) the ship is aimed the same way past both moons, one small burn after each, at the launch near the window where the two cost least. A flight that passes a third planet or moon on the way is not timed to its moon. A station it leaves round the moon is timed since 2026-12-24: the launch stands where the moon and the station have gone round by the same angle, once per lap of the station as the planet sees it. From a station on a tilted or stretched orbit, and from any round Ike, Gilly, Bop and Pol, the ship is aimed on its way out too (2026-12-25, section 16): it always undocks where the station is, and what is left is a corner at the edge of the moon's space, small from a level orbit and sharp on some launches from one tilted by more than about 30 degrees. | Same. |
 | **Decided** | From Minmus: leaves when Minmus is back in place, one launch per window (12-22 18:03). | Same as loops (12-23 21:04). Built. |
 
 ## 11. `planet-to-far-moon`: to a moon of another planet
@@ -695,6 +701,10 @@ So such a launch flies, with its large burn. The limits are 45 degrees of course
 leaves the planet with) and 60 degrees at the moon's edge (the ship's own speed there); past them, or when no flight time is found
 (about 1 launch in 1,000), a window is flown the old way, on a whole lap of the moon with a jump at the planet's edge.
 These limits, and paying Gilly's burns rather than leaving such launches out, are choices of the build, not rulings.
+
+**From Minmus** (12-26). The same from its ground, a base there or a level station round it, though its orbit is round: turned instead, the ship
+passed the edge of its space up to 220 km off its path. On 50 trips to every other planet, 12 launches each, the corner at Minmus' edge is at most
+15 degrees and launches come as often as before. A flight that starts in an orbit round Minmus is turned with it as a whole, with no burn.
 
 **From a station round a moon** (12-25). The same: the station stands in the place of the ground, for every moon and every orbit the
 station is on. Only a level, round station round a moon on a round orbit is timed by one turn instead (section 10). The ship undocks
