@@ -135,6 +135,9 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(RecordingSidecarStore.LoadRecordingFilesFromPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft"), "sidecars of " + r.RecordingId);
                 Assert.NotNull(r.GhostVisualSnapshot);
                 Assert.Null(r.VesselSnapshot);
+                foreach (ConfigNode part in r.GhostVisualSnapshot.GetNodes("PART").Where(n => n.GetValue("name").Contains("Engine")))
+                    Assert.Contains(r.PartEvents, e => e.eventType == PartEventType.EngineShutdown && e.ut == r.StartUT
+                        && e.partPersistentId.ToString(IC) == part.GetValue("persistentId"));
                 // A height of 0 above the ground makes the ghost stand on it, wherever the sample is.
                 foreach (TrajectoryPoint p in r.Points.Concat(r.TrackSections.SelectMany(s => (s.frames ?? new List<TrajectoryPoint>()).Concat(s.bodyFixedFrames ?? new List<TrajectoryPoint>()))))
                     Assert.True(double.IsNaN(p.recordedGroundClearance), "a clearance of " + p.recordedGroundClearance.ToString("R", IC) + " at " + p.ut.ToString("R", IC));

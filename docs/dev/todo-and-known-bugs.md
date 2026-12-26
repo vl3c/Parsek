@@ -56,6 +56,24 @@ save read the new way too. Design: `design-mission-profile.md` 4.3. Tests: `Miss
 - ~~Fix:~~ no "Next: <ship> in N" text when the old ship is still drawn and the next one is on the same body within 250 m (`RewatchDecisions.IsQuietNextShip`). The camera moves at the same moment as before. After a crash and to a ship farther away the countdown stays (design-mission-rewatch.md 14.1 rule 3).
 - Tests: `MissionRewatchNextShipTests` (`S1d_`, `QuietNextShip_`).
 
+## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6); live flight owed]
+
+- The Missions tab drew every row of every open mission on every GUI pass, also the hundreds outside the view, and Unity runs at least two passes a frame and more while the mouse or its wheel moves. The cost grew with the career; nothing new in 1.0.6 caused it.
+- ~~Fix:~~ only the rows in view are drawn (`UI/VisibleRowWindow.cs`, pure; `UI/MissionsWindowUI.VisibleRows.cs`), with an empty space of the exact height in place of the others. A row is left out only once its height has been measured twice the same, a row with an open text field stays drawn, and a held mouse button keeps the rows it was pressed on. The layout pass decides and every other pass of the frame repeats it, so the control numbers agree.
+- `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
+- Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
+- Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
+
+## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
+
+- Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
+- Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered for Stash. It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
+- `Stash` then worked (`tipDemoted=True`, `IsUnfinishedFlight=true reason=stashedStableLeaf`), but the row drew nothing, so the flight could be neither flown nor sealed. The launch had been cut into five pieces, and the first one, which draws the row, has no link to a separation. The check for a crashed ship allows that (`HasOriginSlotMatchForRecording`); the one for a stashed ship did not.
+- ~~Fix:~~ `IsPotentialManualStashShape` allows it too. A flight stashed before the fix gets its `Fly` and `Seal` back.
+- Found on the way: the mission's own line lost `Rewind` while its main ship was stashed or crashed. It now keeps it, as the Recordings folder does.
+- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain`.
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
@@ -684,6 +702,24 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 - Cause: stock parks the flight camera at its maximum distance while the map is open and eases it back over about a second once it closes (`FlightCamera.LateUpdate` lerps `localPosition` to `distance`). The far watch read where the camera was, not the distance it was going to: LP-17 closed the map 0.08 s before, the camera was 58,015 m out and its set distance was 30 m. The takeover then wrote 58,015 m as the new distance.
 - **Fix:** the view a far watch carries is read no farther out than the camera's set distance (`FarWatchCameraCarry.SettledOffset`): at the takeover, before a jump of the camera drone, and when the held frame takes over.
 - Tests: `SettledOffset_ACameraStillComingInFromTheMap_CountsAtItsSetDistance`. LP-17 forbids a view of 1 km or more at a switch.
+
+---
+
+## ~~FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK~~: in a far watch of a looped or route ship the station is not there until the ship docks [FILED and FIXED 2026-12-26 from lane LP-17 `2026-12-26_1352`, older than that (`2026-12-25_2047` has it too); far watch, medium; LP-17 green `2026-12-26_1531`]
+
+- What the player saw: the ship flies up to nothing; at the dock the station appears.
+- Cause: the last stretch before a dock is drawn on the REAL station, which is off its recorded place by 5.7 to 9.7 km on LP-17's three launches. The camera drone followed the recorded place instead (`ghostDevM=5795.9` through the whole approach), so the station was out of the 2.5 km stock loads ships in. At the dock the drone jumped over, and the station loaded.
+- **Fix:** while the ship is drawn beside a live station the drone follows it there (`LoopStationSpot`, `ParsekFlightGhostPositioner.TryResolveStationSpot`): the place beside the station of the last drawn frame, carried on at its own speed, on the station as it stands at that physics step.
+- Tests: `LoopStationSpotTests`, `FarWatchLoopTurnBackFollowTests`. LP-17 takes a picture 12 s before the first dock: the station is in it, and the drone stays within 11.5 m of the ship.
+
+---
+
+## ~~LOOP-SHIP-JUMPS-ASIDE-AFTER-ITS-UNDOCK~~: a looped ship whose recording ends soon after it leaves a station jumps kilometres aside there [FILED and FIXED 2026-12-26 from lane LP-17 `2026-12-26_1352`; mission loops and supply routes, low; LP-17 green `2026-12-26_1531`]
+
+- What the player saw: 45 s after the undock the ship, still close to the station, is 9 km away in the next frame. Before LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS it vanished there.
+- Cause: a ship leaves beside the real station and goes over to its own path before the stretch ends (`StationLeaveBlend`), except when the stretch ends the recording, because that was a dock. Now the ship is drawn on from there along its orbit.
+- **Fix:** such a stretch hands over too when the ship flies on past its end (`PlaybackRows.FliesOnPastItsEnd`). The flight view, the map and the far watch ask the same rule. A recording that ends docked is left alone.
+- Tests: `AlwaysDrawnTests.AShipDrawnOnFromBesideItsStation_IsOnItsOwnPathByThen` (9,097 m in one step before the fix), `StationLeaveBlendTests.AStretchThatEndsTheRecording_HandsOverOnlyWhenTheShipIsDrawnOnFromIt`.
 
 ---
 

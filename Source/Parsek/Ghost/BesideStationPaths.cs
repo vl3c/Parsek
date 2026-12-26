@@ -52,6 +52,7 @@ namespace Parsek
         {
             internal List<TrackSection> Own;
             internal LoopStationApproachPlan Approach;
+            internal bool FliesOn;
             internal List<Piece> List;
             internal string LogKey;
         }
@@ -196,12 +197,13 @@ namespace Parsek
 
         private Pieces PiecesOf(Recording rec, LoopStationApproachPlan approach)
         {
+            bool fliesOn = PlaybackRows.FliesOnPastItsEnd(rec.RecordingId);
             if (piecesById.TryGetValue(rec.RecordingId ?? "", out Pieces known) && ReferenceEquals(known.Own, rec.TrackSections)
-                && ReferenceEquals(known.Approach, approach))
+                && ReferenceEquals(known.Approach, approach) && known.FliesOn == fliesOn)
                 return known;
             var found = new Pieces
             {
-                Own = rec.TrackSections, Approach = approach,
+                Own = rec.TrackSections, Approach = approach, FliesOn = fliesOn,
                 LogKey = ParsekLog.ComposeKey(LoopStationAnchor.Tag, "map-beside|" + rec.RecordingId),
             };
             piecesById[rec.RecordingId ?? ""] = found;
@@ -276,7 +278,8 @@ namespace Parsek
                 StartUT = s.startUT, EndUT = s.endUT,
                 StretchStartUT = StationLeaveBlend.StretchStartUT(sections, k, tree.Recordings),
             };
-            if (!StationLeaveBlend.TryFindHandOver(sections, k, tree.Recordings, out piece.HandOverStartUT, out piece.HandOverEndUT))
+            if (!StationLeaveBlend.TryFindHandOver(sections, k, tree.Recordings, out piece.HandOverStartUT, out piece.HandOverEndUT,
+                    to.FliesOn))
                 piece.HandOverStartUT = piece.HandOverEndUT = double.PositiveInfinity;
             foreach (TrajectoryPoint p in s.frames) // metres along the station's own axes
                 piece.FarthestMeters = Math.Max(piece.FarthestMeters,

@@ -91,7 +91,7 @@ namespace Parsek
             RecordingsTableUI table = ParsekWindowSet.Of(parentUI).GetRecordingsTableUI();
 
             BeginInteractCell();
-            if (table.MissionRewindForwardVisible(rootRec, now))
+            if (RecordingsTableUI.MissionRewindForwardVisible(rootRec, now))
                 table.DrawMissionRewindForwardButton(rootRec, rootIdx, now, parentUI.Flight,
                     InteractButtonWidth, interactButtonStyle);
             else
