@@ -2362,6 +2362,10 @@ namespace Parsek.Display
                     bool circles = GhostPlaybackLogic.FliesOffItsSamples(
                         recordingIndex, rec, currentUT, headUT, loopUnits);
 
+                    // In the gap after a burn the leg just flown stays drawn until the next orbit starts.
+                    int gapLeg = hasDeorbitHead ? -1 : FindGapLeg(set.legs, headUT,
+                        Parsek.MapRender.ShadowRenderDriver.TracedPathEndUTThisFrame(ghostPid, drawFrame));
+
                     for (int li = 0; li < set.legs.Length && !circles; li++)
                     {
                         var leg = set.legs[li];
@@ -2384,7 +2388,7 @@ namespace Parsek.Display
                             && leg.endUT > deorbitConicEndUT;
                         double legHeadUT = Parsek.MapRender.CrossMemberSeamStitcher.ResolveDeorbitTailLegHead(
                             leg.endUT, deorbitSeamUT, 1.0, headUT, deorbitHead, deorbitTailLeg);
-                        if (!ShouldDrawLegAtHeadUT(leg.startUT, leg.endUT, legHeadUT))
+                        if (li != gapLeg && !ShouldDrawLegAtHeadUT(leg.startUT, leg.endUT, legHeadUT))
                         {
                             frameLegsHeadUtGated++;
                             continue;
@@ -2564,15 +2568,8 @@ namespace Parsek.Display
                     // leg (if any) contains the head and the first/last leg spans. Rate-limited per rec.
                     if (set.legs.Length > 1)
                     {
-                        int activeLeg = -1;
-                        for (int li = 0; li < set.legs.Length; li++)
-                        {
-                            if (ShouldDrawLegAtHeadUT(set.legs[li].startUT, set.legs[li].endUT, headUT))
-                            {
-                                activeLeg = li;
-                                break;
-                            }
-                        }
+                        int activeLeg = FindHeadLeg(set.legs, headUT,
+                            Parsek.MapRender.ShadowRenderDriver.TracedPathEndUTThisFrame(ghostPid, drawFrame));
 
                         // LOGGING GAP FILL: the DRAWN leg's span, length, body, and its body-relative
                         // WORLD longitude (where the polyline actually renders). A long isolated segment
@@ -4042,7 +4039,7 @@ namespace Parsek.Display
                 // ghost may already ride a later piece's burn).
                 AddHeadLegBridgeCandidate(
                     recordingIndex, rec, set, currentUT, headUT, loopUnits, runWindow,
-                    boundaryOverlapSecondary, surface, suppressedIds);
+                    boundaryOverlapSecondary, surface, suppressedIds, drawFrame);
 
                 // FORWARD SEAM TURN (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): a body-fixed stretch
                 // ahead of the head that starts where an orbit ends is drawn in the planet's
@@ -5088,7 +5085,8 @@ namespace Parsek.Display
             private void AddHeadLegBridgeCandidate(
                 int recordingIndex, Recording rec, LegPolylineSet set, double currentUT, double headUT,
                 GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,
-                bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds)
+                bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds,
+                int drawFrame)
             {
                 headLegHoldsScratch.Clear();
                 if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
@@ -5099,6 +5097,11 @@ namespace Parsek.Display
                 bool otherMembersEligible = !boundaryOverlapSecondary
                     && (loopUnits == null || !loopUnits.IsMember(recordingIndex));
                 int driverMember = -1;
+                // The secondary's head is another flight than the one the Director decided on.
+                double PathEnd(int index) => boundaryOverlapSecondary
+                    ? double.NaN
+                    : Parsek.MapRender.ShadowRenderDriver.TracedPathEndUTThisFrame(
+                        GhostMapPresence.GetGhostVesselPidForRecording(index), drawFrame);
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
                     var member = chainRunMemberScratch[mi];
@@ -5106,14 +5109,14 @@ namespace Parsek.Display
                     if (isDriver) driverMember = mi;
                     bool holds = false;
                     if (isDriver)
-                        holds = LegSetHoldsHead(set, headUT);
+                        holds = FindHeadLeg(set.legs, headUT, PathEnd(member.index)) >= 0;
                     else if (otherMembersEligible
                         && ClassifyPolylineStaticSkip(member.rec, suppressedIds) == PolylineStaticSkipReason.None
                         && member.rec.StartUT <= headUT && member.rec.EndUT >= headUT)
                     {
                         RefreshForRecording(member.rec, surface, liveGapSampler);
                         holds = polylineCache.TryGetValue(member.rec.RecordingId, out var memberSet)
-                            && LegSetHoldsHead(memberSet, headUT);
+                            && FindHeadLeg(memberSet.legs, headUT, PathEnd(member.index)) >= 0;
                     }
                     headLegHoldsScratch.Add(holds);
                 }
@@ -5144,16 +5147,16 @@ namespace Parsek.Display
                 if (ownerSet.legs == null || IsDescentTriggerMember(ownerIndex, loopUnits)) return;
                 bool reaimLegFilter = TryResolveReaimedLegFilter(
                     ownerIndex, ownerRec, currentUT, loopUnits, out ReaimedLegFilter reaimLegs, runCopyCycle);
-                for (int li = 0; li < ownerSet.legs.Length; li++)
+                int li = FindHeadLeg(ownerSet.legs, headUT, PathEnd(ownerIndex));
+                if (li >= 0)
                 {
                     var hl = ownerSet.legs[li];
-                    if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
                     if (reaimLegFilter
                         && reaimLegs.Supersedes(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
-                        break;
+                        return;
                     if (IsRunLegAnchorCandidate(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
-                        break;
-                    if (!WillLegDraw(hl.PointCount, true)) break;
+                        return;
+                    if (!WillLegDraw(hl.PointCount, true)) return;
                     // The clip ApplyHeadLegClips gives this leg after the walk (none for the
                     // boundary-overlap secondary, which stores no run answer).
                     MapLegClip headBridgeClip = DecideRunLegClip(runWindow, true, hl.startUT, hl.endUT, headUT);
@@ -5169,17 +5172,7 @@ namespace Parsek.Display
                         clipFromUT = headBridgeClip.From,
                         clipToUT = headBridgeClip.To,
                     });
-                    break;
                 }
-            }
-
-            private static bool LegSetHoldsHead(LegPolylineSet legSet, double headUT)
-            {
-                if (legSet.legs == null) return false;
-                for (int li = 0; li < legSet.legs.Length; li++)
-                    if (ShouldDrawLegAtHeadUT(legSet.legs[li].startUT, legSet.legs[li].endUT, headUT))
-                        return true;
-                return false;
             }
 
             /// <summary>

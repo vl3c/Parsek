@@ -30,13 +30,17 @@ namespace Parsek.MapRender
         /// (<see cref="GhostRenderChain.LeftOutCoasts"/>); a default segment when there is none.</summary>
         internal RenderSegment LeftOutCoast { get; }
 
+        /// <summary>In a gap, the part of the flight it begins after; its treatment is None when nothing
+        /// comes first, or nothing after it.</summary>
+        internal RenderSegment BeforeGap { get; }
+
         /// <summary>Is the orbit or path this sample stands for the one the ship is on, and not one held over a gap?</summary>
         internal bool HasOwnGeometry => Coverage == Coverage.InSegment || LeftOutCoast.Payload.HasConic;
 
         private GhostSample(
             Coverage coverage, RenderSegment segment, int segmentIndex,
             Treatment treatment, string frameBodyName, double driveUT, double gapStartUT = double.NaN,
-            RenderSegment leftOutCoast = default(RenderSegment))
+            RenderSegment leftOutCoast = default(RenderSegment), RenderSegment beforeGap = default(RenderSegment))
         {
             Coverage = coverage;
             Segment = segment;
@@ -46,6 +50,7 @@ namespace Parsek.MapRender
             DriveUT = driveUT;
             GapStartUT = gapStartUT;
             LeftOutCoast = leftOutCoast;
+            BeforeGap = beforeGap;
         }
 
         internal static GhostSample InSegment(RenderSegment segment, int index, double driveUT)
@@ -53,11 +58,13 @@ namespace Parsek.MapRender
 
         /// <summary>Mid-chain gap (e.g. a flexible SOI seam the clock landed inside). The director holds the
         /// last intent, a conic only when it runs up to <paramref name="gapStartUT"/>, and drives
-        /// <paramref name="leftOutCoast"/> where the ship is on one.</summary>
+        /// <paramref name="leftOutCoast"/> where the ship is on one. With nothing to hold it draws
+        /// <paramref name="beforeGap"/> when that is a flown leg.</summary>
         internal static GhostSample Gap(
-            double driveUT, double gapStartUT, RenderSegment leftOutCoast = default(RenderSegment))
+            double driveUT, double gapStartUT, RenderSegment leftOutCoast = default(RenderSegment),
+            RenderSegment beforeGap = default(RenderSegment))
             => new GhostSample(
-                Coverage.InInteriorGap, default(RenderSegment), -1, Treatment.None, null, driveUT, gapStartUT, leftOutCoast);
+                Coverage.InInteriorGap, default(RenderSegment), -1, Treatment.None, null, driveUT, gapStartUT, leftOutCoast, beforeGap);
 
         /// <summary>Before launch / past end / inter-cycle tail. The director renders nothing.</summary>
         internal static GhostSample Outside()
