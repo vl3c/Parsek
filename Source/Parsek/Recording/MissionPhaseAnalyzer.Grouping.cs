@@ -24,6 +24,7 @@ namespace Parsek
         internal const string RuleTouchdown = "touchdown";
         // A launch that drove away from its pad or runway and did not take off.
         internal const string RuleLaunchDrive = "launch-drive";
+        internal const string RuleLaunchHop = "launch-hop";
 
         private sealed class Mark
         {
@@ -621,9 +622,12 @@ namespace Parsek
                 // to hang under, so what it did there is a stay on the surface. A launch that
                 // takes off keeps its Prelaunch, taxi and takeoff roll included.
                 AddDrives(ctx, p, docksNext);
-                if (p.SubPhases.Count == 0) continue;
+                // A launch whose engines only lifted it a few metres reads the same way: its hop is
+                // part of a stay, and a Prelaunch would leave the vessel with no row at all.
+                bool hopped = HoldsGroundHop(ctx, p.StartUT, p.EndUT) && EngineFiredIn(ctx, p.StartUT, p.EndUT);
+                if (p.SubPhases.Count == 0 && !hopped) continue;
                 p.Kind = ProfilePhaseKind.SurfaceStay;
-                p.Rule = RuleLaunchDrive;
+                p.Rule = p.SubPhases.Count > 0 ? RuleLaunchDrive : RuleLaunchHop;
             }
             foreach (ProfileSpan span in st.AtmosphericFlybys)
             {
@@ -713,11 +717,16 @@ namespace Parsek
             TrajectoryPoint a = first.S.frames[0], b = last.S.frames[last.S.frames.Count - 1];
             var f = ctx.Facts(first.Body);
             if (!f.Known) return double.NaN;
+            return SurfaceMeters(f.Radius, a, b);
+        }
+
+        private static double SurfaceMeters(double radius, TrajectoryPoint a, TrajectoryPoint b)
+        {
             double rad = Math.PI / 180.0;
             double dLat = (b.latitude - a.latitude) * rad, dLon = (b.longitude - a.longitude) * rad;
             double h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
                 + Math.Cos(a.latitude * rad) * Math.Cos(b.latitude * rad) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-            return 2 * f.Radius * Math.Asin(Math.Min(1.0, Math.Sqrt(h)));
+            return 2 * radius * Math.Asin(Math.Min(1.0, Math.Sqrt(h)));
         }
 
         private static string BodyAt(Ctx ctx, double ut)

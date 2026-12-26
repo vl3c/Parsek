@@ -496,10 +496,42 @@ namespace Parsek
                 phaseSpent = SpentAcross(ctx, phase.StartUT, phase.EndUT, phase);
                 unknown = double.IsNaN(phaseSpent) && EngineFiredIn(ctx, phase.StartUT, phase.EndUT);
             }
+            else if (HoldsGroundHop(ctx, phase.StartUT, phase.EndUT))
+                AddHopSpent(ctx, phase, ref phaseSpent, ref unknown);
             phase.SpentUnknown = unknown;
             phase.SpentRecorded = unknown ? double.NaN : phaseSpent;
             if (DeltaVSnapshotList.TryGetLeftAt(ctx.Snapshots, phase.EndUT + SnapshotToleranceSeconds, out DeltaVSnapshot left))
                 phase.LeftAtEnd = left.TotalVacuum;
+        }
+
+        // The engines of a stay's hops have no burn rows (AttachFloorBurns), so their Spent is
+        // added here, firing by firing: a stay may last for days, with the tanks refilled in it.
+        // Firings that share a reading are counted once.
+        private static void AddHopSpent(Ctx ctx, ProfilePhase phase, ref double spent, ref bool unknown)
+        {
+            DeltaVSnapshot read = null;
+            foreach (EngineFiring f in ctx.Firings)
+            {
+                if (f.Start < phase.StartUT || f.Start >= phase.EndUT) continue;
+                if (Math.Min(f.End, phase.EndUT) - f.Start < RcsTapSeconds) continue;
+                Item floor = FloorItemAt(ctx, 0.5 * (f.Start + f.End));
+                if (floor == null || !IsHopFiring(ctx, floor, f)) continue;
+                bool known = DeltaVSnapshotList.TryGetBurnSpent(ctx.Snapshots, f.Start, f.End, SnapshotToleranceSeconds,
+                    out double _, out double _, out DeltaVSnapshot from, out DeltaVSnapshot to);
+                // A firing that goes on into the takeoff, or whose end was read after it: the next
+                // phase counts from its own start.
+                if (known && (f.End > phase.EndUT || to.UT > phase.EndUT + SnapshotToleranceSeconds))
+                    known = DeltaVSnapshotList.TryGetLeftAt(ctx.Snapshots, phase.EndUT + SnapshotToleranceSeconds, out to);
+                if (known && read != null && read.UT > from.UT) from = read;
+                double one = !known ? double.NaN : to.UT <= from.UT ? 0 : SpentBetween(ctx, from, to);
+                if (double.IsNaN(one))
+                {
+                    unknown = true;
+                    continue;
+                }
+                spent = (double.IsNaN(spent) ? 0 : spent) + one;
+                read = to;
+            }
         }
 
         // An engine burned inside the span for longer than a tap.

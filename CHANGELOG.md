@@ -26,6 +26,8 @@ Not released yet.
   a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **With KerbalFX BlastFX, a separator it removes no longer explodes in the replay,** it vanishes
   as it did in flight. (REMOVED-SEPARATOR-EXPLODES-IN-REPLAY)
+- **The Mission Profile leaves out low hops:** a lander that only hops a few metres on its engines
+  stays "On the surface". (PROFILE-LOW-HOPS-FILL-THE-LIST)
 - **Landed ships and dropped parachute pieces appear standing on the ground,** at the height they
   were recorded, no longer up to 2 m above it. (LANDED-SPAWN-HANGS-IN-THE-AIR)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are

@@ -30,6 +30,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Not covered: the ship the player flies, if a mod removes it whole.
 - Tests: `RemovedPieceQuietEndTests`.
 
+## ~~PROFILE-LOW-HOPS-FILL-THE-LIST~~: every engine hop of a lander was a Liftoff and a Touchdown in the Mission Profile [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; Mission Profile, low]
+
+The owner's lander hopped on its engines to shake a part loose: six hops of 3 to 27 s, at most 1.7 m
+up and 9 m away. Only a stretch of up to 3 s off the ground was read as ground, so each hop was a
+Flight between two surface stays.
+
+**Owner ruling (2026-12-26):** "Leave low hops out".
+
+**Fix:** `MissionPhaseAnalyzer.IsLowHop`: under 60 s, within 5 m of height and under 50 m from the
+takeoff is part of the stay. The hops' engine firings have no `Landing burn` rows; their delta-v is
+the stay's Spent. The Profile's reading only: nothing recorded changes, and flights already in a
+save read the new way too. Design: `design-mission-profile.md` 4.3. Tests: `MissionPhaseAnalyzerTests`
+(`LowHop*`, `LongHighOrFarHop_StillFlew`, `RelativeHop_ReadByItsBodyFixedPoints`, `LaunchThatOnlyHops_IsAStay`).
+
 ## ~~LANDED-SPAWN-HANGS-IN-THE-AIR~~: landed ships and dropped pieces appeared up to 2 m above the ground [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; spawn at the end of a recording, medium]
 
 - The owner's parachute debris rested 0.27 m above the terrain height and hung 1.7 m up. A real ship that appears at the end of its recording was raised to at least 2 m over the terrain (`UndergroundSafetyFloorMeters`, item 282), whatever it was recorded at. Near the player stock then settles it; during a rewatch every real ship is far from the active one and stays packed, so it kept hanging. The same rule as PLACED-PART-SPAWN-FLOATS, which exempted placed ground parts only.
