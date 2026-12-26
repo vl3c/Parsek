@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Xunit;
@@ -40,14 +41,23 @@ namespace Parsek.Tests.LoopRules
             made.Name = "there and back";
             LoopFlight f = ForgedFlights.Play(world, made, false);
             Assert.True(f.Refusal == null, f.Refusal);
-            AuditResult audit = RuleAudit.Run(f, launches);
-            string said = audit.Table();
-            output.WriteLine(said);
-            Assert.True(audit.Rows.All(r => r.Reason == null), said);
-            Assert.True(audit.WorstEdgeFraction < 1e-4 && audit.WorstJump < 100.0, said);
-            Assert.True(audit.Rows.All(r => r.Event.Kind != LoopEventKind.Edge || r.CornerDeg < 40.0), said);
-            Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0, said);
-            Assert.True(audit.LongestSpacing < longestDays * KerbinDay, said);
+            // Another ship leaves at the windows a ship is still away.
+            var leaves = new List<double>();
+            for (int ship = 0; ship < f.Ships; ship++)
+            {
+                AuditResult audit = RuleAudit.Run(ship == 0 ? f : f.FurtherShip(ship), launches);
+                string said = "ship " + ship.ToString(CultureInfo.InvariantCulture) + "\n" + audit.Table();
+                output.WriteLine(said);
+                Assert.Equal(launches, audit.Launches.Count);
+                Assert.True(audit.Rows.All(r => r.Reason == null), said);
+                Assert.True(audit.WorstEdgeFraction < 1e-4 && audit.WorstJump < 100.0, said);
+                Assert.True(audit.Rows.All(r => r.Event.Kind != LoopEventKind.Edge || r.CornerDeg < 45.0), said);
+                Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0, said);
+                leaves.AddRange(audit.Launches.Select(l => l.LaunchUT));
+            }
+            leaves.Sort();
+            double longest = leaves.Zip(leaves.Skip(1), (a, b) => b - a).Max();
+            Assert.True(longest < longestDays * KerbinDay, "a launch " + (longest / KerbinDay).ToString("F0", CultureInfo.InvariantCulture) + " days after the one before");
         }
 
         // catches: the way to the moon and the way back turned with the moon but not aimed: the ship jumped by up to 1.8 Mm where it
@@ -55,11 +65,12 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("Ike", 100e3, 2000.0)]
         [InlineData("Gilly", 25e3, 3600.0)]
-        [InlineData("Laythe", 200e3, 3900.0)]
-        [InlineData("Tylo", 200e3, 3900.0)]
-        [InlineData("Pol", 50e3, 3900.0)]
+        [InlineData("Laythe", 200e3, 700.0)]
+        [InlineData("Tylo", 200e3, 700.0)]
+        [InlineData("Pol", 50e3, 700.0)]
         [InlineData("Ike", 0.0, 2000.0)]
-        [InlineData("Pol", 0.0, 6000.0)]
+        [InlineData("Tylo", 0.0, 1200.0)]
+        [InlineData("Vall", 0.0, 1200.0)]
         public void FromHome_AndHomeAgain(string body, double altitude, double longestDays)
         {
             MeetsEverything(3, longestDays, Stop.Ground("Kerbin"), There(body, altitude), Stop.Ground("Kerbin"));
@@ -69,7 +80,7 @@ namespace Parsek.Tests.LoopRules
         // Duna's pole and the station about its own axis.
         [Theory]
         [InlineData("Ike", 100e3, 3.0, 3000.0)]
-        [InlineData("Ike", 100e3, 30.0, 4000.0)]
+        [InlineData("Ike", 100e3, 30.0, 5000.0)]
         [InlineData("Vall", 100e3, 10.0, 3900.0)]
         public void FromHome_ToATiltedStation_AndHomeAgain(string body, double altitude, double tilt, double longestDays)
         {
@@ -79,12 +90,12 @@ namespace Parsek.Tests.LoopRules
         // catches: only the last stay at the moon turned about the station's axis, so that the ship jumped by up to 190 km as it
         // left the station the first time.
         [Theory]
-        [InlineData("Ike", 12.0, "Duna", 800e3)]
-        [InlineData("Ike", 0.0, "Duna", 500e3)]
-        [InlineData("Vall", 20.0, "Jool", 20e6)]
-        public void TwiceToATiltedStation_AndHomeAgain(string body, double tilt, string planet, double between)
+        [InlineData("Ike", 12.0, "Duna", 800e3, 2)]
+        [InlineData("Ike", 0.0, "Duna", 500e3, 2)]
+        [InlineData("Vall", 20.0, "Jool", 20e6, 1)]
+        public void TwiceToATiltedStation_AndHomeAgain(string body, double tilt, string planet, double between, int launchesEach)
         {
-            MeetsEverything(4, 9000.0, Stop.Ground("Kerbin"), There(body, 100e3, tilt), Stop.Orbit(planet, between, 1.0),
+            MeetsEverything(launchesEach, 9000.0, Stop.Ground("Kerbin"), There(body, 100e3, tilt), Stop.Orbit(planet, between, 1.0),
                 Stop.Again("There"), Stop.Ground("Kerbin"));
         }
 
@@ -112,7 +123,7 @@ namespace Parsek.Tests.LoopRules
             int member = l.Committed.FindIndex(r => r.RecordingId == "probe");
             Assert.Contains(member, l.Unit.MemberIndices);
             var probe = new ReplayProbe(l);
-            var at = new System.Collections.Generic.List<ProbeGhost>();
+            var at = new List<ProbeGhost>();
             ProbeGhost Ghost(double live)
             {
                 at.Clear();

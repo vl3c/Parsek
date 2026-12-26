@@ -16,6 +16,8 @@ namespace Parsek.Reaim
         private readonly Func<Func<double, double>, IMoonWindowAim> coasts;
         private readonly IMoonWindowAim overTheWay;
         private readonly Func<double, double> clockDegrees;
+        // A search asks one turn at hundreds of times in a row.
+        private double askedTurnDeg = double.NaN, askedClockDeg;
 
         /// <param name="clockDegrees">How far the moon goes on in its lap until it stands over a way turned by so much.</param>
         internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees)
@@ -33,6 +35,13 @@ namespace Parsek.Reaim
         /// <summary>How far the moon has still to go, in degrees of its lap, <paramref name="laterSeconds"/> later than
         /// recorded. Pure.</summary>
         internal double LagDeg(double turnDeg, double laterSeconds, double lapSeconds)
-            => OrbitArrivalTurn.Wrap180(clockDegrees(turnDeg) - 360.0 * Math.IEEERemainder(laterSeconds / lapSeconds, 1.0));
+        {
+            if (turnDeg != askedTurnDeg)
+            {
+                askedClockDeg = clockDegrees(turnDeg);
+                askedTurnDeg = turnDeg;
+            }
+            return OrbitArrivalTurn.Wrap180(askedClockDeg - 360.0 * Math.IEEERemainder(laterSeconds / lapSeconds, 1.0));
+        }
     }
 }

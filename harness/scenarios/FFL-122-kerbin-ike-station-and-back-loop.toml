@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A TILTED STATION ROUND IKE AND HOME: EVERY EDGE, THOSE OF IKE TOO, AND THE DOCK WITH THE REAL
 # STATION, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`; not flown in the game yet.
+# AUTHORED 2026-12-26, flown green on its first flight (`2026-12-26_0851`, 439 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; todo LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS): the coasts from
 # Duna's edge to Ike and back are aimed anew for each launch, and what is flown at Ike is turned about the axis of the
@@ -32,12 +32,12 @@ tier = "operator"
 #   1 reuse: no lane flies to a moon of another planet and home; one boot, two launches.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 26 s at each dock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 600 s.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 440 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-ike-tilted-station-and-back) from the pad to a station on a tilted orbit round Ike and home, looped for two launches running: no step at any edge, those of Ike included, and a dock with the real station each time (todo LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-122", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "there-and-back", "kerbin", "duna", "ike", "map-render"]
+tags = ["FFL-122", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "there-and-back", "kerbin", "duna", "ike", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
