@@ -4,6 +4,15 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
+- **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
+  the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
+
+---
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch

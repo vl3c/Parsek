@@ -922,6 +922,7 @@ namespace Parsek
                 + " absorbed; its destroy is no unrecorded departure");
             // It now leaves the world with whatever vessel holds its root part.
             ParsekScenario.NoteUnrecordedDockAbsorption(from, to);
+            ParsekScenario.NoteStockFateVesselMerged(from, to, "couple");
         }
 
         private bool IsDockAbsorption(uint pid)

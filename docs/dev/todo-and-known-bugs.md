@@ -720,11 +720,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
+## ~~DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED~~: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FIXED 2026-12-27, not flown yet: unit tests only; FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
 
-- While the live flight holds the dock, `PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree` keeps the crash and touchdown checks off the partner. Discarding the flight drops that evidence. When the partner was the vessel the dock merged away, no vessel carries its launch guid any more, and with a `StockHeldVesselUT` the touchdown check ends in `StockDeleted` (Destroyed, crew dead) although the craft is part of the docked ship.
-- It could happen before at the next commit or FLIGHT entry; since the owner trigger it can come about 2.5 s after the discard.
-- To do first: check in the decompiled dock code which of the two vessels keeps its `Vessel.id`, then show it with a test or a lane.
+- It could happen, and not only after a discard: also when the flight that docked recorded nothing. Stock (decompiled, 1.12.5): `ModuleDockingNode.DockToVessel` couples the port of the ship that is not dominant (`Vessel.GetDominantVessel`: the higher vessel type, then the heavier, then the higher id) to the other, and `Part.Couple` moves its parts over and destroys its `Vessel`, with the `Vessel.id`. An undock gives the piece a new id (`Part.Undock`, `Guid.NewGuid`). So a partner that was absorbed is never seen by its launch guid again, and the fate check ended in `StockDeleted`. The same held for a kerbal under a predicted ending who boards a ship.
+- It reaches further than the entry said: a predicted final orbit (a probe left coasting) runs through the same check, and that is the common ship to dock with.
+- Fix: the couple and boarding events stamp the merged vessel's predicted endings (`Recording.MergedAwayUT`, key `mergedAwayUT`, written only when set), whatever the recorder does. The check then answers `MergedIntoAnotherShip` and leaves the recording as committed; the end spawn stays refused, so no second copy appears beside the merged ship. A rewind or quickload to before the merge forgets the stamp.
+- Tests: `PredictedTouchdownStockFateTests` (`DiscardedDock_AbsorbedCraft_IsNotReadAsStockDeleted` and four beside it), `RecordingCutAndJoinFieldTests`.
+- Left: a ship with a predicted crash that another ship catches before it crashes, in a flight that is then dropped, still ends as the crash. A recording that was wrongly turned to Destroyed by an older version stays so. A lane would dock with a coasting probe that a committed flight left, discard, and read the probe's ending.
 
 ---
 
