@@ -37,18 +37,34 @@ function flight(name, r, end) {
     round = r.ph.reduce((m, p) => {
       const lap = game ? (p.game.kind == "c" ? p.game.lap : 0) : p.k == "circ" ? p.r.Tp : p.k == "circ2" && !p.r.hold ? p.r.Tb : 0,
         t = p.b - p.a;
-      return m + (game && (p.game.kind == "w orbit" || moreLaps(p)) ? t : lap && t > 0.97 * lap ? t : 0);
+      return m + (game && ((p.game.kind == "w orbit" && addsLaps(p.game)) || moreLaps(p)) ? t : lap && t > 0.97 * lap ? t : 0);
     }, 0);
   if (s.e > most + wide) err(name, "the engine is on for", Math.round(s.e), "s, at most", Math.round(most));
   if (s.o > round + wide) err(name, "circles for", Math.round(s.o), "s, on parts of", Math.round(round));
   if (game && s.s > STOPS * r.ph.filter((p) => "lg".includes(p.game.kind)).length + wide) err(name, "a wait is called a stop");
+  // a wait in the middle of a part goes round for whole laps, or is a small piece of one: its way tells which
+  if (game)
+    for (const { game: z } of r.ph)
+      if (z.kind == "w orbit" && z.way && O[z.b].par) {
+        const laps = Math.max(...curves(z).map((c) => Math.abs(c.w[c.w.length - 1] - c.w[2]))) / 1e3 / TAU;
+        if (addsLaps(z) ? laps < 0.97 : laps > 0.5) err(name, "goes round", laps.toFixed(2), "times in a wait, called", addsLaps(z) ? "circling" : "coasting");
+      }
   return s;
+}
+// the words about today's game: where its own launches are shown, none may tell of the older game that today.js estimates
+function words(name, R) {
+  for (const m of methods(R)) {
+    const { old, st } = asPlayed(m);
+    if (!old || /back at (its|their) recorded place|not timed\.$|Not worked out|older game|Shown as if/.test(old) || /than shown here|Not built\./.test(st)) err(name, "tells of an older game:", old, st);
+    if (O[m.l.X.b].par == m.l.Y.b && /the moon is in place on arrival/.test(old)) err(name, "leaves the moon that it is told to meet");
+  }
 }
 function rows(name, S, replay, played) {
   useReplay(replay);
   const R = build(S, false);
   if (!R) return;
   setEnds(R, S);
+  if (replay == "route") words(name, R);
   const Q = runsNew(R, 4),
     G = played(R.P);
   const what = `${name}, ${replay}`;
@@ -75,19 +91,6 @@ for (const key of Object.keys(TRIPS).filter((k) => k.includes(" > "))) {
       both.forEach((s, i) => {
         if (s.o || s.w || s.c < 5 * s.e) err(key, ["Ideal", "Today"][i], "does not coast most of the way", JSON.stringify(s));
       });
-  }
-}
-// the words about today's game: where its own launches are shown, none may tell of the older game that today.js estimates
-for (const [name, stops, system = STOCK] of EXR) {
-  if (!stops) continue;
-  useSystem(system);
-  useReplay("route");
-  const S = stops(),
-    R = build(S, false);
-  setEnds(R, S);
-  for (const m of methods(R)) {
-    const { old, st } = asPlayed(m);
-    if (!old || /recorded places?\. The station it leaves|back at (its|their) recorded place|not timed\.$|Not worked out|older game|Shown as if/.test(old) || /than shown here/.test(st)) err(name, "tells of an older game:", old, st);
   }
 }
 console.log("flights", flights, "bad", bad);

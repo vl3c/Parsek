@@ -302,10 +302,10 @@ function whatGame(p) {
 function whyGame(p) {
   const z = p.game,
     say = [];
-  if (z.kind[0] == "w") say.push(z.kind == "w ground" ? "until the game launches it" : z.kind == "w orbit" ? "the recording stands still meanwhile" : z.kind == "w on" ? "the way takes that much longer than in your flight" : "until the next part of the flight fits");
+  if (z.kind[0] == "w") say.push(z.kind == "w ground" ? "until the game launches it" : z.kind == "w orbit" && addsLaps(z) ? "laps that your flight did not have" : z.kind == "w orbit" || z.kind == "w on" ? "the way takes that much longer than in your flight" : "until the next part of the flight fits");
   else if (z.was != null) {
     const d = z.all - z.was;
-    if (Math.abs(d) > Math.max(30, 0.02 * z.was)) say.push(`${dur(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than in your flight`);
+    if (Math.abs(d) > Math.max(30, 0.02 * z.was)) say.push(moreLaps(p) ? `${dur(d)} of it on added laps` : `${dur(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than in your flight`);
   }
   if (z.burn >= 20 || (z.kind == "c" && z.burn >= 1)) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
   if (z.jump) say.push(`the ship jumps ${km(Math.round(z.jump / 1e3))} before it`);
@@ -334,10 +334,14 @@ function whyGameFlies(G, Q) {
 }
 // ---- "How each trip is timed", where the launches are the game's own. The words of today.js tell what its estimate does, and that is behind the game
 // in places: there it waits for a moon to come back, or does not time a trip at all. m: a trip of methods() (methods.js). Gives { old, st } anew.
-const SEEN = "Timed by the game itself: its waits are in the list of parts above.",
+const SEEN = "Timed by the game itself: any wait is in the list of parts above.",
   AHEAD = [
     ["Waits until both moons are back at their recorded places.", (m) => GAME[m.id].turned],
-    ["Waits until the moon is back at its recorded place.", () => "Leaves so that the moon is in place on arrival. The whole flight is turned to where the moon is now, with one burn on the way when the moon is tilted."],
+    ["Waits until the moon is back at its recorded place.", ({ l }) =>
+      O[l.X.b].par == l.Y.b
+        ? "Leaves the moon when the place it flies to will be there on arrival, or takes a little longer on the way for that. The way is turned to where the moon is when the ship leaves it."
+        : "Leaves so that the moon is in place on arrival. The whole flight is turned to where the moon is now, with one burn on the way when the moon is tilted."],
+    ["Waits far out until the other moon is back at its recorded place.", () => "Arrives when the other moon is in place: the way there takes longer for that, or the ship waits far out."],
     ["As recorded, not timed.", () => SEEN],
     ["Not worked out.", () => SEEN],
     ["Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves", () => "A new path for every launch window. Leaves"],
@@ -345,5 +349,5 @@ const SEEN = "Timed by the game itself: its waits are in the list of parts above
   ],
   asPlayed = (m) => ({
     old: AHEAD.reduce((s, [a, b]) => (s.includes(a) ? s.replace(a, b(m)).replace(" The station it leaves is not timed.", "") : s), m.old),
-    st: m.st.replace(", more often than shown here", ""),
+    st: m.st.replace(", more often than shown here", "").replace("Not built.", "Built, without circling at either end."),
   });

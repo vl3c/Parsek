@@ -94,7 +94,7 @@ function doingGame(r) {
     if (z.kind == "u") part(z.b, a, b, true);
     else if (z.kind == "d") part(z.b, a, b, false);
     else if (z.kind == "c") laps(z.lap, a, b);
-    else if (z.kind == "w orbit") add(O[z.b].par ? "o" : "c", a, b);
+    else if (z.kind == "w orbit") add(addsLaps(z) ? "o" : "c", a, b);
     else {
       const m = Math.min(b - a, z.on ? 0 : moreLaps(p));
       add("o", a, a + m);
@@ -105,6 +105,9 @@ function doingGame(r) {
 }
 // The game adds laps to a stretched orbit without a word: then that part takes far longer than in the recorded flight. How much longer, else 0.
 const moreLaps = ({ game: z }) => (z.kind == "t" && O[z.b].par && z.was && z.all > 1.5 * z.was ? z.all - z.was : 0);
+// A flight that goes on for longer in the middle of a part: on the way from one station to another round the same body that is whole laps, on any
+// other way it is only a stretch of the coast. check/kinds.js holds this to the ways that are in the files.
+const addsLaps = (z) => !!O[z.b].par && [z.at, z.next].every((s) => s && !s.g && s.b == z.b);
 // the station in orbit at which this part of a flight of the game ends, else nothing. A ship of a route is gone when it docks.
 const docksAt = ({ game: z }) => {
   const s = z.next;
