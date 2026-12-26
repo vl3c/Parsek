@@ -808,6 +808,8 @@ Not released yet.
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**
   (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
+- **Hundreds of past flights slow each frame of a new one much less,** by about half when no ghost
+  is on screen. (FRAME-COST-MANY-RECORDINGS)
 - **Recovering a ship full of science no longer freezes the game for seconds,** and a deployed
   experiment's result costs half the hitch. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 - **No more freezes of 10 seconds or more when time warp ends** after you researched several

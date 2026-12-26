@@ -51,6 +51,35 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ `ForgedFlights.Entry.TakesLevel` takes such a step always (up to 1e-7 m/s dearer). Set for `tylo-vall-laythe-landing`, whose times stay as they were (FFL-26 flies them). Before, a change of 1e-14 in the solver's input moved its end by 151 s.
 - Open: a dozen other flights depend on the digits the same way, among them `kerbin-station-mun-ground-and-back` (5,040 s), `kerbin-station-mun-base-and-back` (9,134 s), `kerbin-mun-minmus-landings-and-home` (2,897 s) and `kerbin-station-mun-ground-kerbin-station` (2,590 s). The rule for all of them would move about ten flights for good, so the waits of FFL-25 and FFL-57 and the tables would have to be read again.
 
+## ~~FRAME-COST-MANY-RECORDINGS~~: Parsek costs about 4 ms a flight frame in a career of 637 recordings with no ghost on screen [FILED and FIXED 2026-12-26 (1.0.6) from the owner's play log; performance; live flight owed]
+
+- What the owner saw: 637 recordings in 54 trees, no ghost. `parsekFlight update` was about 3.9 ms a frame (median), 2.0 to 3.6 ms of it the flags pass (`playbackFlagsPass total`, 4 to 6 microseconds a recording), and a few single frames of 35 to 61 ms.
+- Cause: nothing was slow by itself, but every step asked each finished recording from scratch every frame. The dearest was where a recording starts and ends: `StartUT`, `EndUT`, the ghost's activation start and the predicted section's start each walked all its track sections, several times a frame, copying each section.
+- **Fix,** each step made cheaper; the answer of the whole step is not kept, because its inputs cannot be listed with certainty:
+  - `TrajectoryBoundsMemo`: a recording keeps those UTs. The memo is compared on every read with the recording's three lists and the list each section plays from: the same list object with the same change counter (`List<T>`'s own `_version`, `ListVersion`). So it needs no rule about who changes a recording. `ExplicitStartUT` / `ExplicitEndUT` are applied outside it. A runtime without that counter keeps nothing and walks.
+  - `CommittedChainIndex` keeps its facts between passes and compares every field it reads of each row (`RowFacts`) instead of filling its tables again.
+  - The skip line of a row whose reason did not change counts its repeat straight on the log's own state (`ParsekLog.CountOnChangeRepeat`), without asking the settings or hashing its key.
+  - The launch guids of the live vessels are read in one walk a pass (`LiveVesselGuids`), not one walk for each recording whose vessel is alive.
+  - The engine reads `EndUT` once a row and the ghost trace setting once a frame. The reason counts of the summary line are added per run of one reason.
+- Benchmark on `RealCareerShape` (660 recordings, 108 trees, 4620 sections; mono Debug on a Linux box, median ms a frame, so only the ratio counts):
+
+| Step | before | after |
+|---|---|---|
+| flags pass, every recording over | 3.3 | 1.25 |
+| flags pass, every recording in the replay scope | 3.3 | 1.5 |
+| flags pass on the frame after a change of the recordings | 5.3 | 3.65 |
+| engine loop, no row skipped | 1.7 | 0.8 |
+| engine loop with the pass's skip flags | 0.2 | 0.2 |
+| launch-site rule on one parked recording of 5000 points | 12.8 | 0.6 |
+
+- Not in the table, because it shows only in the game: the settings lookups per recording and the vessel walks.
+- The single slow frames:
+  - Fixed: after each change of the recordings the first question whether a ghost shows reads the whole path of every flight that never left a launch site (`LaunchSiteOnlyGhost`), and it looked the body up by name for every point. Now once per run of points on one body.
+  - Likely, not proven, not changed: 11 ms in `endSpawn` is a kind of work done once, the read of a dropped end snapshot from its file or the ledger lookups after a ledger change. The 36 ms on flight load for 192 past-end events (0.19 ms each) and the 59 ms first main loop go with the lines each event writes to KSP.log.
+  - Not explained: the 49.5 ms `pre` of one recording of the tree committed last (new rows write their first skip line there, but a slow log write says so only above 100 ms), and the 35 ms frame whose flags pass took 2.4.
+- Tests: `PlaybackFlagsPassHeldAnswersTests` flies one career twice through about 140 changes, once with everything kept and once with everything dropped before each pass, and compares every flag, every ghost CommNet input and every log line. `TrajectoryBoundsMemoTests`, `CommittedChainIndexTests.KeptFacts_AfterAnyChangeOfARow_AnswerAsTheWalks`, `LiveVesselGuidsTests`, `LaunchSiteOnlyGhostTests.ALongParkedRecording_AsksItsBodyOnce_AndStillReadsABodyChange`. Each term of each key was taken out in turn and a test failed.
+- **Live flight owed:** the same career in flight; compare `parsekFlight update` and `playbackFlagsPass total` in KSP.log with the numbers above.
+
 ## ~~MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN~~: at fast warp a replayed ship has no line on the map for one frame just after a burn [FILED and FIXED 2026-12-26 from FFL-57 `2026-12-26_0813`, one `line-blink`; map, visual, low; proven in the game, FFL-57 `2026-12-26_1023` green]
 
 - Shape: at 1000x (20 to 40 s a frame) a drawn frame fell on UT 174652.3, between the last sample of the escape burn (174651.1) and the orbit after it (174653.1). The frame before it was on the parking orbit, in the recording before.
