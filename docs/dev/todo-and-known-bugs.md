@@ -94,6 +94,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause: `PruneZeroPointLeaves` takes the empty attempt out of the tree, and `MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree` puts it back 0.2 s later, because the attempt is still in the committed list. It also gets one crew row in the ledger, for UT 0 to the merge.
 - Fix: conclude a retired empty attempt through `SupersedeCommit.ConcludeRetiredProvisional`, as when it is missing from the committed list, instead of the journaled merge. That changes which steps the merge runs, so it waits for the version after 1.0.6. Then RF-25 expects four recordings and can read the button after act 3.
 
+## MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
+
+- Seen on the injected B9 split: the upper stage is drawn on the launch's row, `B9 Stack`, and that row asks for the buttons of the launch's first recording (`MissionVesselRow.InteractHeadId`), which is no slot of the Rewind Point. The Recordings tab has the ship's own row and shows both buttons.
+- Not affected: a launch that keeps its recording through the separation, also when it was cut in pieces. An undock at another mission's station already hands the row to the ship's own run. By the code a crashed main ship of this shape has the same gap.
+- To decide: point the row at the run it ends on, and check first which real separations record this way.
+
 ## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
 
 - `MoonBends.Aimed` tries several places on an orbit for the corrected burn and keeps the cheapest. On a round, level orbit they all cost about 0 m/s, so the rounding picks one.

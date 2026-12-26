@@ -35,7 +35,7 @@ tier = "operator"
 description = "RF-25: the Recordings tab shows Fly + Seal on the orbiting upper stage of the B9 split; a Discard, and a merge of an attempt that recorded nothing, keep the rewind point and the button; a flown Re-Fly is merged, which ends the offer while the crashed booster keeps its own."
 instanceProfile = "stock-minimal"
 tags = ["RF-25", "rewind", "refly", "discard-refly", "safe-ending", "ui", "D9",
-        "scene-ksc", "reading-run", "pending-flight"]
+        "scene-ksc"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
