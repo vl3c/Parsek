@@ -10,6 +10,16 @@ namespace Parsek
     /// </summary>
     internal static class RaceSetupText
     {
+        /// <summary>
+        /// The first lines of the Create and the Join page (owner, 2026-12-26: "we need to explain it clearly in the
+        /// first lines"). A folder no program shares looks like any other, so this is said and nothing is refused.
+        /// </summary>
+        private const string SameFolder = "Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. ";
+        internal const string ConnectCreate = SameFolder
+            + "In that program, share it with your friends. Each of them picks Join a game and types where it is on their own PC.";
+        internal const string ConnectJoin = SameFolder + "Your friend shares it with you in that program. Type or paste where it is on this PC.";
+        /// <summary>Short enough for one line of a page.</summary>
+        internal const string HowToWin = "A first goes to the earliest date in the game: rewind and fly earlier to win it.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
         internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";

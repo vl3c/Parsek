@@ -1199,9 +1199,9 @@ Singleplayer / Multiplayer before the career type selection".
     |---|---|---|---|
     | 1 Start New Game | 190 high | Singleplayer, Multiplayer, Cancel | R1-14 |
     | 2 Multiplayer | 230 high | Create a game, Join a game, Continue a game, Back, Cancel | R1-14 |
-    | 3, 4 New Multiplayer Game (1/3), (3/3) | 460, 470 high | the creator's choices | R1-15 |
+    | 3, 4 New Multiplayer Game (1/3), (3/3) | 545 (460 before R7-02), 470 high | the creator's choices | R1-15 |
     | between them (2/3) | 460 high | the gameplay mods of the game (since 2026-12-24) | R1-28 |
-    | 5, 6 Join (1/2), (2/2) | 180, 480 high and more with notes | the folder, then the race and your seat | R1-17 |
+    | 5, 6 Join (1/2), (2/2) | 220 (180 before R7-02), 480 high and more with notes | the folder, then the race and your seat | R1-17 |
     | 7 Continue | 400 high | the saved multiplayer games | R1-26 |
 
     More than one page for Create and for Join, because one of about 650 would leave a 1080p screen at 200%

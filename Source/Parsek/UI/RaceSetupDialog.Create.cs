@@ -61,6 +61,8 @@ namespace Parsek
             bool answerBelow = CreateGameHeight > Room();
             var parts = new List<DialogGUIBase>
             {
+                WhiteLabel(RaceSetupText.ConnectCreate),
+                WhiteLabel(RaceSetupText.HowToWin),
                 FieldRow("Name of the game:", create.RaceName, null, RaceText.MaxGameNameLength, text => create.RaceName = text),
                 PlayerNameRow(create.DisplayName, text => create.DisplayName = text),
                 Row(Localizer.Format("#autoLOC_190702"), new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
@@ -502,8 +504,11 @@ namespace Parsek
         /// <summary>The height of the screen in the window's own units, which follow KSP's UI Scale.</summary>
         private static float Room() => Screen.height / UIMasterController.Instance.uiScale;
 
-        /// <summary>The height of the first Create page, which has its answer beside Check while it does not scroll.</summary>
-        private const float CreateGameHeight = 460f;
+        /// <summary>
+        /// The height of the first Create page with its two texts and the end of a long path, rounded up. It has its answer
+        /// beside Check while it does not scroll.
+        /// </summary>
+        private const float CreateGameHeight = 545f;
 
         /// <summary>
         /// The parts with the page's answer above the buttons, as they are when a window of <paramref name="height"/>

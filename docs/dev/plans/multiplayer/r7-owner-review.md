@@ -44,6 +44,15 @@ Owner: "we need to explain it clearly in the first lines of the feature descript
   so the page says it and refuses nothing.
 - **Proof:** the page texts in the length and wording tests of R1-14; pictures at UI Scale 1 and 2.
 - **Size:** S. **Depends on:** nothing open. **PC:** lanes (RACE-21, the pictures).
+- **As built (2026-12-26):** `RaceSetupText.ConnectCreate`, `ConnectJoin` and `HowToWin`, the first two texts of
+  `New Multiplayer Game (1/3)` and of `Join a Multiplayer Game (1/2)`; the Multiplayer page says "Start a new game and
+  share its folder." where it said "invite your friends". The release notes are the CHANGELOG entry of the setup pages.
+  - **Height:** the texts take three lines and one. The first Create page counts as 545 units high (was 460), so in a
+    1280x720 window it now scrolls at UI Scale 1.5 as it already did at 2, with its answer above the buttons; at 1 nothing changes. The
+    first Join page is 220 high (was 180) and fits at 2.
+  - The line on winning is the same in a game with "No retakes"; that switch and the Join page's rules say what it changes.
+  - Proof: `RaceSetupTextTests.HowToConnectIsSaidFirst`; RACE-21 reads the texts, counts their lines, measures
+    both pages at UI Scale 1, 1.5 and 2 and photographs them. Not flown yet.
 
 ### R7-03 Debug cheats are blocked in a multiplayer game
 

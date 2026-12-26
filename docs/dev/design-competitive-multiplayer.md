@@ -344,7 +344,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01;
   built).
 - How to connect is said first: "we need to explain it clearly in the first lines of the feature description etc."
-  (7.2, R7-02).
+  (7.2, R7-02; built).
 - The debug cheats are blocked in a multiplayer game: "we need to block these in multiplayer games, they're game
   breaking", on Infinite Propellant and No Crash Damage. This replaces "marked, worth nothing" of 2026-11-14 for
   every tool Parsek can refuse; the marks stay for what it cannot (7.12, R7-03).
@@ -1380,6 +1380,13 @@ window, like the window that opens it: multiplayer screens look like stock KSP
 (owner, 2026-12-22). Create has three pages (the game, its gameplay mods, the rules) and Join two, so
 that a page still fits the screen at the largest UI scale. A stock popup shows no Parsek hover text, so whatever a player
 must know stands on the page.
+
+The first page of Create and that of Join begin with how to connect (owner, 2026-12-26: "we need to explain it clearly in
+the first lines of the feature description etc."; built): every player needs the same folder, kept in step by a program
+such as Dropbox, OneDrive or Syncthing; the creator shares it in that program, and each player types where it is on their
+own PC. One line below says how a first is won: the earliest date in the game holds it. The user guide's chapter "Play
+with Friends", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
+shared, so it says this and refuses nothing.
 
 **Create a race.** The creator sets (owner, 2026-11-15):
 
