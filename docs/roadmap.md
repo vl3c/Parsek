@@ -14,8 +14,8 @@ Time travel paradoxes are avoided by two invariants: **causality** (events are a
 
 Three lines of work run side by side:
 
-- **Fixes after 1.0.6, on `main`:** supply routes, looped missions and the paths they fly (below),
-  fixes from play testing, and support for more mods (Phase 16).
+- **Version 1.0.7, on `main`:** supply routes, looped missions and the paths they fly (below), fixes
+  from play testing, and support for more mods (Phase 16).
 - **Multiplayer, the Space Race (Phase 15):** being built on its own branch, `multiplayer`, since
   the owner resumed it in 2026-12. Nothing of it reaches `main` or a release before version 1.1.0.
 - **Tests:** live proof for fixes that so far have only unit tests, and the gaps the harness finds.
@@ -29,7 +29,7 @@ repair code is gone (older test saves load best effort). Policy:
 [`docs/dev/design-save-format-policy.md`](dev/design-save-format-policy.md).
 
 The latest release is **v1.0.6** (2026-12-27); its changes are listed under `## 1.0.6` in the
-CHANGELOG. 1.1.0 is kept for multiplayer. Every release loads
+CHANGELOG. The next release is **1.0.7**. 1.1.0 is kept for multiplayer. Every release loads
 every save from 0.10.7 on. Parsek depends on Harmony, ClickThroughBlocker and ToolbarControl;
 Module Manager is no longer listed, since Parsek ships no Module Manager patches.
 
