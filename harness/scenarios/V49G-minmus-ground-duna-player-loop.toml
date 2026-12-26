@@ -3,7 +3,7 @@ id = "V49G-minmus-ground-duna-player-loop"
 # =====================================================================================
 # A LOOPED FLIGHT THAT LIFTS OFF FROM MINMUS'S GROUND TURNS WITH THAT GROUND AND REACHES DUNA.
 #
-# FLOWN TWICE, NOT GREEN YET; RE-FLIGHT OWED. Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
+# LIVE-PROVEN with the aimed way out: `2026-12-26_0422` PASS (12edd3d425, 322 s). Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
 # sections 11 to 14, todo REAIM-MOON-LAUNCH, owner rulings 2026-12-22.
 #   `2026-12-23_0924` (0cc6514495, the older design that waited in orbit): PARSEK-FAIL, no watch of the
 #     capture burn (it had picked the climb's row, already over), a step at Kerbin's edge on both launches.
@@ -17,7 +17,7 @@ id = "V49G-minmus-ground-duna-player-loop"
 # 1.9 revolutions on rails, burn, Kerbin periapsis burn, Duna orbit. Three rows: ground #0, climb #1,
 # space #2.
 #
-# WHAT THE LOOP DOES (since 2026-12-26, todo LOOP-STEP-AT-THE-EDGE-OF-MINMUS; RE-FLIGHT OWED). The way past Kerbin turns by
+# WHAT THE LOOP DOES (since 2026-12-26, todo LOOP-STEP-AT-THE-EDGE-OF-MINMUS). The way past Kerbin turns by
 # what the window needs (62 degrees on launch 0, 110 on launch 1), and the ship leaves Minmus at the hour at which one burn on
 # the way to Kerbin's edge costs least. The ground and the climb are drawn where flown, the ship never waits, and no edge has a
 # step: what is left is a bend of at most 18 degrees at Minmus's edge and 4 at Kerbin's.

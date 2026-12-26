@@ -4,7 +4,8 @@ id = "FFL-7-minmus-ground-duna-orbit"
 # A LOOPED FLIGHT FROM THE GROUND OF MINMUS STRAIGHT TO DUNA, WITH NO ORBIT ROUND MINMUS FIRST: ALL THREE EDGES ON
 # THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN
-# the same day: `2026-12-24_0727` PASS (6e5d7b508, first flight). RE-FLIGHT OWED for the aimed way out of 2026-12-26.
+# the same day: `2026-12-24_0727` PASS (6e5d7b508, first flight). With the aimed way out:
+# `2026-12-26_0426` PASS (12edd3d425, 276 s, nine edges clean).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 10): the ship leaves when Minmus stands where the path needs it, one
 # launch per window. The ground of Minmus turns under the pad (40,400 s) while Minmus goes round Kerbin (1,077,311 s),

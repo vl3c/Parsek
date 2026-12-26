@@ -22,7 +22,8 @@ tier = "operator"
 # makes of it, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
 #
 # Since 2026-12-26 the ship is aimed on its way from Minmus to Kerbin's edge (todo LOOP-STEP-AT-THE-EDGE-OF-MINMUS), so it leaves
-# at another hour and the edge of Minmus has no step either: it is gated by the build's own line. RE-FLIGHT OWED.
+# at another hour and the edge of Minmus has no step either: it is gated by the build's own line, as the
+# game does not measure that edge here (`unmeasured why=reaimed-seam-instant-unknown`). `2026-12-26_0427` PASS (12edd3d425, 292 s).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane flies from Minmus to a moon of Jool; one boot.
