@@ -744,7 +744,7 @@ namespace Parsek.InGameTests
             // M-MIS-3 behavioural closure). The three walking departures (scan indices 24, 25, 26) left
             // step 0 because a fired tilt re-pin then missed Eeloo (in the headless model; there the
             // Newton iteration of UvLambert also fails to converge at 25 and 26); the two repairs of
-            // docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md (the bracketed Lambert fallback and
+            // docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md (the bracketed Lambert fallback and
             // the re-pin-miss retain) remove both causes, and the headless model then accepts step 0 at all
             // 48 pinned departures, so nothing walks. Whether the widened band is still reached on the
             // direct path is exactly the plan's step-3 reading: the next flight of M2 prints this cell's

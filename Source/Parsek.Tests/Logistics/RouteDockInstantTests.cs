@@ -7,7 +7,7 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Warp catch-up step 1 (docs/dev/plans/plan-route-warp-catch-up.md 4.1): a window's
+    /// Warp catch-up step 1 (docs/dev/done/plans/plan-route-warp-catch-up.md 4.1): a window's
     /// INSTANT, the clock inverted. Pins the precondition the bisection rests on (the dock
     /// cycle index never decreases in UT, per unit kind), the closed form equal to the
     /// bisection on flat units, the bisection's instant on the non-flat kinds, and every

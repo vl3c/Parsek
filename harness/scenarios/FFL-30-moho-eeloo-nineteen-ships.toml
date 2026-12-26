@@ -7,7 +7,7 @@ id = "FFL-30-moho-eeloo-nineteen-ships"
 # RULES (docs/dev/route-and-loop-rules.md): one ship at every transfer window, at most 20 of one flight at once. Eeloo comes
 # into place for Moho every 2.2 million s and the flight takes about 40 million, some
 # windows less (rule G7), so at most sixteen of the nineteen are under way at once. Design:
-# docs/dev/plans/plan-ships-at-every-window.md.
+# docs/dev/done/plans/plan-ships-at-every-window.md.
 #
 # THE FLIGHT IS MADE UP. `moho-eeloo-landing` of `ForgedFlights`: the ground of Moho, straight to the ground of Eeloo, a stay, 7 rows.
 # The preset `forged-moho-eeloo-landing` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's

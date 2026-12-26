@@ -2,7 +2,7 @@ schema = 1
 id = "DSI-1-duna-station-ike-orbit-record"
 # =====================================================================================
 # DSI-1: a flight between planets with a docked stop that goes on to a MOON of that planet
-# (plan row T5.0d, docs/dev/plans/plan-routes-1-0-6.md; situation "station with one moon" of
+# (plan row T5.0d, docs/dev/done/plans/plan-routes-1-0-6.md; situation "station with one moon" of
 # docs/dev/plans/plan-one-wait-schedule.md commit 6). THE RECORDING IS THE PRODUCT.
 #
 # THE WHOLE FLIGHT, one tree: ground at Kerbin -> Duna -> dock with `Depot Station Duna I`

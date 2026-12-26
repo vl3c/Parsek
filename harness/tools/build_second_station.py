@@ -2,7 +2,7 @@
 """Put a station a few metres in front of a recorded ship's docking port, BY CONSTRUCTION.
 
 WHY. Several routes and loops need one recorded flight that docks somewhere far away (plan rows
-T5.0d and T5.7b of docs/dev/plans/plan-routes-1-0-6.md). A committed save often holds the hard
+T5.0d and T5.7b of docs/dev/done/plans/plan-routes-1-0-6.md). A committed save often holds the hard
 part already: a flight in a committed tree whose ship, with a free docking port, stands in orbit
 at the far world. A station that drifts onto that port lets a lane of a few minutes, with no
 burn and no autopilot, take the tree up again and record the dock, the delivery and the undock.

@@ -2,7 +2,7 @@
 """Build the committed `miner-rover-pad` fixture BY CONSTRUCTION (a miner that starts as a launch).
 
 WHY THIS FIXTURE EXISTS. The clamp half of the mining start (todo ROUTES-FINISH-1-0-6 B11,
-`docs/dev/plans/plan-routes-1-0-6.md` T5.0e and T5.11) needs a flight that starts at the space
+`docs/dev/done/plans/plan-routes-1-0-6.md` T5.0e and T5.11) needs a flight that starts at the space
 center with cargo aboard, mines more of it and delivers both: its route starts at the KSC, and
 trimmed to the mining site it may deliver only what the drills brought up. Every committed miner
 starts LANDED with empty tanks, so its route has a harvest origin from the start.

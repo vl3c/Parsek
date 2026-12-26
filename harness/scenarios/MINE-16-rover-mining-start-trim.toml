@@ -3,7 +3,7 @@ id = "MINE-16-rover-mining-start-trim"
 tier = "nightly"
 # =====================================================================================
 # MINE-16: A HARVEST ROUTE TRIMMED TO START AT THE MINING SITE (todo ROUTE-LOOP-TRIM, plan
-# `docs/dev/plans/plan-route-loop-start-choice.md` 2.4 / Step C, owner ruling R3: "the
+# `docs/dev/done/plans/plan-route-loop-start-choice.md` 2.4 / Step C, owner ruling R3: "the
 # start is the FIRST mining start ... that began adding resources to the tanks that get
 # delivered"; R4: the mining stretch stays in every loop).
 #

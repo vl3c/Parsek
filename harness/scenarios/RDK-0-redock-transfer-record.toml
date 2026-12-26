@@ -6,7 +6,7 @@ tier = "operator"
 # =====================================================================================
 # RDK-0: RECORD A REPEATED DOCK AT ONE STATION WITH TRANSFERS BOTH WAYS, the fixture
 # `bdock-redock-transfer-recorded` lane RDK-1 builds its supply route from (todo
-# ROUTES-FINISH-1-0-6 item A7, docs/dev/plans/plan-route-repeated-docking.md section 6
+# ROUTES-FINISH-1-0-6 item A7, docs/dev/done/plans/plan-route-repeated-docking.md section 6
 # PR 5; the fold itself shipped in PR #3297 and is proven there by xUnit only).
 #
 # NOT YET GREEN (authored 2026-12-18). Every log pattern was dry-checked against a line

@@ -25,7 +25,7 @@ namespace Parsek
     // MeasuredOrbit refuses the pair (`no-convergence`) and, when a point lies far enough from
     // both ends, checks the solve against two half-arc solves.
     //
-    // BRACKETED FALLBACK (docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md, step 1). The
+    // BRACKETED FALLBACK (docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md, step 1). The
     // Newton iteration starts at z = 0; on a long-way arc (swept angle over 180 degrees, A<0, the
     // recorded Kerbin->Eeloo transfer sweeps 242) its first step can jump past z = (2 pi)^2 and
     // wander, and whether it comes back depends on the last bits of the inputs. A single-revolution

@@ -133,7 +133,7 @@ count = { min = 0, max = 0 }
 # 62) are exactly three of the five the model named - the model's error was additive, not
 # directional.
 # RE-PINNED 2026-12-18 (+1 total, +1 passed), NOT YET FLOWN, for the re-aim repairs of
-# docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md (steps 1 and 2: UvLambert's bracketed
+# docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md (steps 1 and 2: UvLambert's bracketed
 # fallback and the re-pin-miss retain, todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH). ONE new
 # batch-eligible SPACECENTER cell, ReaimEccentricLoopWindowsInGameTest's
 # Reaim_EccentricTargets_LoopWindows_TakeRecordedTofAndArriveInSoi: the real synthesizer over
