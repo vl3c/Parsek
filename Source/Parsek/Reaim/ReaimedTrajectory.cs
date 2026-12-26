@@ -219,7 +219,7 @@ namespace Parsek.Reaim
                 terminalInclination = inner.TerminalOrbitInclination;
                 terminalLan = inner.TerminalOrbitLAN;
                 terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
-                atEnd.Whole.TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
+                atEnd.WholeOn(inner.TerminalOrbitBody).TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
             }
         }
 

@@ -235,11 +235,11 @@ namespace Parsek.Reaim
         /// meets.</summary>
         internal Vector3d? Axis;
 
-        /// <summary>The same where the station goes round a moon: the axis that what is flown at the moon, between
-        /// <see cref="AtMoonFromUT"/> and <see cref="AtMoonUntilUT"/>, is turned about. The rest turns about the pole, and the coasts
-        /// between the two are aimed (<see cref="TourMoonAim"/>).</summary>
+        /// <summary>The same where the station goes round a moon, <see cref="MoonOfTheAxis"/>: the axis that everything any
+        /// ship flies there is turned about. The rest turns about the pole, and the coasts between the two are aimed
+        /// (<see cref="TourMoonAim"/>).</summary>
         internal Vector3d? MoonAxis;
-        internal double AtMoonFromUT, AtMoonUntilUT;
+        internal string MoonOfTheAxis;
 
         internal TrajectoryMath.AxisTurn TurnBy(double deg) => TrajectoryMath.AxisTurn.About(Axis ?? TourAimer.Pole, deg);
 
@@ -1138,7 +1138,7 @@ namespace Parsek.Reaim
                 station = stations[i].Station.Pid;
                 if (stations[i].Body == piece.Planet)
                     piece.Axis = stations[i].Station.Axis;
-                else if (stations[i].Station.Axis.HasValue && !TurnsAtTheMoon(piece, run, stations[i]))
+                else if (stations[i].Station.Axis.HasValue && !TurnsAtTheMoon(piece, run, stations[i], partings))
                     return ReasonStationAndMore;
                 piece.Ties.Add(stations[i]);
             }
@@ -1183,25 +1183,16 @@ namespace Parsek.Reaim
             return grounds;
         }
 
-        // Notes when the ship is in the space of the moon its tilted station goes round. False when that is not known.
-        private static bool TurnsAtTheMoon(TourPiece piece, List<OrbitSegment> run, in TourTie dock)
+        // Has the piece turn about the axis of the tilted station at its moon. False where a ship goes its own way from there:
+        // its piece begins with one turn, the pole's.
+        private static bool TurnsAtTheMoon(TourPiece piece, List<OrbitSegment> run, in TourTie dock, TourPartings partings)
         {
             string moon = dock.Body;
-            double atUT = dock.RecordedUT;
-            bool IsThere(int i) => i >= 0 && i < run.Count && run[i].bodyName == moon;
-            int first = run.FindLastIndex(s => s.startUT <= atUT);
-            if (!IsThere(first))
-                first++;
-            if (!IsThere(first))
-                return false;
-            int last = first;
-            while (IsThere(first - 1))
-                first--;
-            while (IsThere(last + 1))
-                last++;
+            foreach (OrbitSegment s in run)
+                if (s.bodyName == moon && partings.AnyIn(s.startUT, s.endUT))
+                    return false;
             piece.MoonAxis = dock.Station.Axis;
-            piece.AtMoonFromUT = first == 0 ? double.NegativeInfinity : run[first].startUT;
-            piece.AtMoonUntilUT = last == run.Count - 1 ? double.PositiveInfinity : run[last].endUT;
+            piece.MoonOfTheAxis = moon;
             return true;
         }
 

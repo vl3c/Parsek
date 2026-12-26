@@ -37,7 +37,8 @@ namespace Parsek.Reaim
                 if (link.Stay != null && link.Stay.OnTheGround)
                     turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
             foreach (TourLaunch.TurnedPart part in launch.Parts)
-                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg));
+                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg,
+                    part.Moon, part.AtTheMoon));
             Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
 
@@ -49,12 +50,12 @@ namespace Parsek.Reaim
         private bool IsTurned(double recordedUT) => plan.PieceAt(recordedUT) is int at && at >= 0 && plan.Pieces[at].Station == null
             && recordedUT <= plan.Pieces[at].EdgeUT;
 
-        internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
+        internal bool TryGetTurnAt(double recordedUT, string bodyName, out TrajectoryMath.AxisTurn turn)
         {
             foreach (TourLaunch.TurnedPart part in launch.Parts)
                 if (recordedUT >= part.FromUT && recordedUT <= part.UntilUT)
                 {
-                    turn = part.Turn;
+                    turn = part.TurnOn(bodyName);
                     return true;
                 }
             turn = default(TrajectoryMath.AxisTurn);
@@ -124,7 +125,7 @@ namespace Parsek.Reaim
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
                 foreach (TourLaunch.TurnedPart part in launch.Parts)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
-                        Add(segments, part.Turn.Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
+                        Add(segments, part.TurnOn(s.bodyName).Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
             if (lineUntilUT > from)
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))

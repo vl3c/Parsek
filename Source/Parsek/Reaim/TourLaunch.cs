@@ -32,6 +32,12 @@ namespace Parsek.Reaim
             internal double FromUT, UntilUT;
             internal string Planet;
             internal TrajectoryMath.AxisTurn Turn;
+            /// <summary>The moon where everything is turned by <see cref="AtTheMoon"/> instead; null for none.</summary>
+            internal string Moon;
+            internal TrajectoryMath.AxisTurn AtTheMoon;
+
+            internal TrajectoryMath.AxisTurn TurnOn(string bodyName)
+                => Moon != null && string.Equals(bodyName, Moon, StringComparison.Ordinal) ? AtTheMoon : Turn;
         }
         internal IReadOnlyList<TurnedPart> Parts { get; private set; }
 
@@ -53,7 +59,7 @@ namespace Parsek.Reaim
             foreach (TurnedPart part in parts)
                 foreach (OrbitSegment s in plan.Recorded)
                     if (s.startUT >= part.FromUT && s.startUT < part.UntilUT)
-                        drawn.Add(part.Turn.Turn(s));
+                        drawn.Add(part.TurnOn(s.bodyName).Turn(s));
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 TourPiece piece = plan.Pieces[i];
@@ -161,23 +167,10 @@ namespace Parsek.Reaim
                         Turn = TrajectoryMath.AxisTurn.About(TourAimer.Pole, aim.TurnDeg[i] - aim.LowOrbitDeg) });
                     from = plan.LowOrbit.LeaveUT;
                 }
-                double until = plan.Pieces[i].EdgeUT;
-                void Add(double start, double end, TrajectoryMath.AxisTurn turn)
-                {
-                    start = Math.Max(start, from);
-                    end = Math.Min(end, until);
-                    if (end > start)
-                        parts.Add(new TurnedPart { FromUT = start, UntilUT = end, Planet = plan.Pieces[i].Planet, Turn = turn });
-                }
                 TourPiece at = plan.Pieces[i];
-                if (at.MoonAxis.HasValue)
-                {
-                    Add(from, at.AtMoonFromUT, aim.Turn[i]);
-                    Add(at.AtMoonFromUT, at.AtMoonUntilUT, TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, aim.TurnDeg[i]));
-                    Add(at.AtMoonUntilUT, until, aim.Turn[i]);
-                }
-                else
-                    parts.Add(new TurnedPart { FromUT = from, UntilUT = until, Planet = at.Planet, Turn = aim.Turn[i] });
+                parts.Add(new TurnedPart { FromUT = from, UntilUT = at.EdgeUT, Planet = at.Planet, Turn = aim.Turn[i],
+                    Moon = at.MoonOfTheAxis,
+                    AtTheMoon = at.MoonAxis.HasValue ? TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, aim.TurnDeg[i]) : aim.Turn[i] });
             }
             return parts;
         }

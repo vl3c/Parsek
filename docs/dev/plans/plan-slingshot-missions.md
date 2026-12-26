@@ -103,13 +103,14 @@ There and back in one recording, or on to a third planet (todo `LOOP-THERE-AND-B
 
 - **Who says the time.** The station or the ground at the moon is the piece's exact tie, as at the planet. The moon itself is then
   up to half a lap from where the turned piece leads, so the coasts to it and from it are aimed (`TourPlan.MoonToAimAt`,
-  `TourMoonAim.AtItsOwnTime`, `MoonArrivalAim.MetAt`): one burn between the planet's edge and the moon's, within the limits of
+  `TourMoonAim`, `MoonArrivalAim.MetAt`): one burn between the planet's edge and the moon's, within the limits of
   section 16 of the rules. Each piece has its own (`TourPlan.MoonAims`).
 - **The way out has to end where it was recorded**, for the arc round the Sun begins there: `MoonBends.Ways.GoesOn`. Only a flight
   that ends on that coast goes where the moon sends it.
 - **A tilted station** comes back into place about the normal of its own orbit and the moon about the pole. So what is flown in the
-  moon's space turns about the one and the rest about the other, by one angle (`TourPiece.MoonAxis`, `TourLaunch.PartsOf`,
-  `MoonArrivalAim.TiltAt`), and the aimed coasts join the two.
+  moon's space, by any ship and at any time of the piece, turns about the one and the rest about the other, by one angle
+  (`TourPiece.MoonAxis`, `TourLaunch.TurnedPart.TurnOn`, `MoonArrivalAim.TiltAt`), and the aimed coasts join the two. A ship that
+  goes its own way round the Sun from that moon's space is not built (`a-station-and-more-in-one-piece`).
 - **A ship that burns all the way down** from the moon's edge has no orbit there that names the moon: its landing does
   (`ReadTiesAndCuts`).
 - **A launch whose coasts cannot be aimed** within the limits is passed over (`TourAimer.ReachesItsMoons`).

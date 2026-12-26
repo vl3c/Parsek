@@ -114,12 +114,12 @@ namespace Parsek.Tests
                 for (int k = 1; k < 400; k++)
                 {
                     double ut = rec.StartUT + (rec.EndUT - rec.StartUT) * k / 400.0;
-                    if (!path.TryGetTurnAt(ut, out TrajectoryMath.AxisTurn turn) || IsCut(ut))
+                    Vector3d flown = forged.TruePlace(ut, out string body);
+                    if (!path.TryGetTurnAt(ut, body, out TrajectoryMath.AxisTurn turn) || IsCut(ut))
                         continue;
                     // The way to or from a moon the launch meets at its own hour is another path than the flown one.
                     if (drawn.OrbitSegments.Any(s => s.isAimedCoast && ut >= s.startUT && ut <= s.endUT))
                         continue;
-                    Vector3d flown = forged.TruePlace(ut, out string body);
                     Vector3d recorded = world.BodyPos(body, ut) + flown, seenThen = At(rec, i, ut);
                     Vector3d expected = world.BodyPos(body, LiveAt(ut)) + turn.Rotate(seenThen - world.BodyPos(body, ut));
                     Vector3d? at = Drawn(i, drawn, ut);
@@ -253,7 +253,7 @@ namespace Parsek.Tests
             Assert.Equal(eve.ExitUT, drawn.EndUT);
             OrbitSegment only = Assert.Single(drawn.OrbitSegments);
             Assert.Equal("Eve", only.bodyName);
-            Assert.True(path.TryGetTurnAt(eve.EntryUT, out TrajectoryMath.AxisTurn turn));
+            Assert.True(path.TryGetTurnAt(eve.EntryUT, "Eve", out TrajectoryMath.AxisTurn turn));
             double ut = eve.EntryUT + 200;
             Assert.True((world.OrbitPos(only, ut) - turn.Rotate(world.OrbitPos(atEve, ut))).magnitude < 1.0);
 
