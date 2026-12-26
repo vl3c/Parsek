@@ -31,6 +31,8 @@ namespace Parsek
         // A later place is taken only when its burn is this much cheaper. To a moon that is not tilted every place costs next to
         // nothing, and the last digits, which differ from one build to the next, would pick one.
         private const double CheaperMetersPerSecond = 0.1;
+        /// <summary>The most a coast is flown longer or shorter, as a share of it (<see cref="MoonWay.MaxStretch"/>).</summary>
+        internal const double MaxStretch = 0.05;
         private const int LapSamples = 24;
         private const int HoldTries = 60;
 
@@ -52,6 +54,12 @@ namespace Parsek
             /// <summary>The flight's part at the moon turns with the moon's ground there: before its way home, and
             /// after its way out.</summary>
             public bool HomeFromGround, OutToGround;
+            /// <summary>The flight goes on from the end of what is read, so a coast that ends there has to end where it was
+            /// recorded.</summary>
+            public bool GoesOn;
+            /// <summary>The moon the flight ends at, where the coast to it is its way home (<see cref="MoonTour.EndsAt"/>);
+            /// null for every other flight.</summary>
+            public string EndsAt;
             /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
             public double? GroundRadius;
         }
@@ -204,6 +212,9 @@ namespace Parsek
             }
             result.NameLegs(ways.ComesBack);
             foreach (MoonBend b in result.bends)
+                if (ways.EndsAt != null)
+                    b.Leg = b.Moon == ways.EndsAt ? MoonLeg.Home : MoonLeg.Between;
+            foreach (MoonBend b in result.bends)
                 b.EndsWithGround = b.Leg == MoonLeg.Home ? ways.HomeFromGround : b.Leg == MoonLeg.Out && ways.OutToGround;
             for (int i = 0; i < result.bends.Count; i++)
             {
@@ -269,6 +280,17 @@ namespace Parsek
                 if (b.Leg == leg && !(leg == MoonLeg.Home ? b.JointUT >= at : b.JointUT <= at))
                     at = b.JointUT;
             return at;
+        }
+
+        /// <summary>The most the coasts of <paramref name="leg"/> are flown longer or shorter (seconds); 0 where the clock
+        /// has no place to change at.</summary>
+        internal double MostExtraSeconds(MoonLeg leg)
+        {
+            double shortest = double.PositiveInfinity;
+            foreach (MoonBend b in bends)
+                if (b.Leg == leg)
+                    shortest = Math.Min(shortest, double.IsNaN(b.HoldUT) ? 0.0 : b.EndUT - b.StartUT);
+            return double.IsPositiveInfinity(shortest) ? 0.0 : MaxStretch * shortest;
         }
 
         // One instant for all ships of the leg at which each stands on a recorded orbit, for the clock to change at:
@@ -436,7 +458,7 @@ namespace Parsek
             }
 
             double nearest = NearestOnTheRecordedPath(crossing, halfWayUT, ship, arrives, orbits, flown, beside, aimed);
-            if (!arrives && double.IsPositiveInfinity(nearest) && double.IsNaN(onlyAtUT) && !ways.HomeTurnsAlone && !ways.HomeStretches
+            if (!arrives && double.IsPositiveInfinity(nearest) && double.IsNaN(onlyAtUT) && !ways.HomeTurnsAlone && !ways.HomeStretches && !ways.GoesOn
                 && EndsOnTheCoastFrom(crossing, ship, planetSide, pieces, gravParameter, out double endUT))
             {
                 ship[planetSide].Orbit.GetStateAtUT(endUT, out Vector3d endPosition, out Vector3d endVelocity);

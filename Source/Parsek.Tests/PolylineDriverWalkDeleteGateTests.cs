@@ -83,6 +83,18 @@ namespace Parsek.Tests
             Assert.Contains("scene == GameScenes.FLIGHT ? RefreshFlightSuppressedIds() : null", src);
         }
 
+        // catches: the walk dropping the leg just flown again, so that nothing is painted between a burn's last
+        // sample and the next orbit while the Director says the ghost is on that leg (FFL-57K 2026-12-26_0937).
+        [Fact]
+        public void DriverWalk_DrawsTheLegBeforeAGap()
+        {
+            string src = StripComments(ReadParsekSource(RendererPath));
+            int leg = src.IndexOf("FindGapLeg(set.legs, headUT,", StringComparison.Ordinal);
+            int gate = src.IndexOf("if (li != gapLeg && !ShouldDrawLegAtHeadUT(", StringComparison.Ordinal);
+            int draw = src.IndexOf("pendingDraws.Add(", StringComparison.Ordinal);
+            Assert.True(leg >= 0 && gate > leg && draw > gate);
+        }
+
         [Fact]
         public void DriverWalk_RetainedFallbackMechanisms_StayWired()
         {

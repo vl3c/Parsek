@@ -81,8 +81,7 @@ namespace Parsek.Reaim
                 return one;
             if (!TryFold(i, one, out ShellResult folded, out string refusal))
             {
-                one.PlaneReason = refusal;
-                return one;
+                return KeptAsOneArc(one, refusal);
             }
             if (one.Turned && !(LargestCorner(folded) < LargestCorner(one)))
             {
@@ -127,6 +126,29 @@ namespace Parsek.Reaim
             if (policy == TransferFoldPolicy.WhereArrivalWouldJump)
                 return PlaneArrivalTurns;
             return LargestCorner(one) <= KeepOneArcDeg ? PlaneCornersSmall : null;
+        }
+
+        /// <summary>Test-only: such an arc jumps where it arrives, as an arc that cannot be turned for another reason
+        /// does.</summary>
+        internal static bool LeavesSteepArcsForTesting;
+
+        /// <summary>True when no arc is less steep than the one refused as too steep: the best fold bends by next to
+        /// nothing. Laid flat it would miss where the ship comes in, so it is turned after all. Pure.</summary>
+        internal static bool IsTheLeastSteep(string oneArcReason, string foldRefusal)
+            => oneArcReason == ReasonTiltRepin && foldRefusal == ReaimSegmentAssembler.FoldTooSmall && !LeavesSteepArcsForTesting;
+
+        /// <summary>The one-arc answer of a window whose fold is refused, turned where there is none less steep
+        /// (<see cref="IsTheLeastSteep"/>). The tilt is the last thing one arc is asked (<see cref="SolveOneArc"/>), so
+        /// everything else fits. Pure.</summary>
+        internal static ShellResult KeptAsOneArc(ShellResult one, string refusal)
+        {
+            one.PlaneReason = refusal;
+            if (IsTheLeastSteep(one.Reason, refusal))
+            {
+                one.Turned = true;
+                one.Reason = one.Detail = null;
+            }
+            return one;
         }
 
         // NaN (no recorded state to compare with) is left out of the largest corner.

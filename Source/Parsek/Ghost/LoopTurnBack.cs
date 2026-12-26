@@ -269,7 +269,7 @@ namespace Parsek
         /// <summary>A recorded orbit as the launch flies it at the drawn time: turned with its part of a tour, as
         /// recorded on every other placement. Pure.</summary>
         internal OrbitSegment InSpace(OrbitSegment recorded)
-            => ConicsTurned && LaunchTurn != null && !LaunchTurn.Stands ? LaunchTurn.Whole.Turn(recorded) : recorded;
+            => ConicsTurned && LaunchTurn != null && !LaunchTurn.Stands ? LaunchTurn.WholeOn(recorded.bodyName).Turn(recorded) : recorded;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;

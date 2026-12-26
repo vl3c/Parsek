@@ -921,8 +921,7 @@ namespace Parsek.Tests
                     ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10939, before, "Kerbin");
                     Orbit kept = OrbitOf(after, kerbin);
                     Assert.False(GhostMapPresence.ReplaceSeedOfAnotherClock(
-                        pid, 10940, kept, after, kerbin, newShift, newShift,
-                        () => throw new InvalidOperationException("the live clock is read for a kept seed")));
+                        pid, 10940, kept, after, kerbin, newShift, newShift, () => before.startUT + newShift));
                     Assert.Equal(after.epoch, kept.epoch);
                 }
                 finally

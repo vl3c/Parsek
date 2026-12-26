@@ -78,6 +78,15 @@ namespace Parsek.Reaim
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                 usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed, arriveFixedPsiDeg,
                 out DepartureTurnSolution turn, out string detail);
+            if (OrbitArrivalTurn.IsTheLeastSteep(oneArcDecline, turn.Solve.PlaneReason)
+                && TrySolveDepartureTurn(windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
+                    usedCandidateIndex, centreTiltRepinned, true, exitFixed, arriveFixedPsiDeg,
+                    out DepartureTurnSolution steep, out string steepDetail) == null)
+            {
+                turn = steep;
+                detail = steepDetail;
+                decline = null;
+            }
             shell.DepartureDecline = decline;
             if (decline != null)
             {
@@ -269,6 +278,7 @@ namespace Parsek.Reaim
                         r.PlaneReason = refusal;
                     }
                 }
+                solution.Solve = r;
                 if (!r.Turned)
                 {
                     detail = r.Detail;
@@ -289,7 +299,6 @@ namespace Parsek.Reaim
                     return OrbitDepartureTurn.ReasonEndpoint;
                 solution.Transfer = orbit;
                 solution.Second = second;
-                solution.Solve = r;
                 solution.DepartPsiDeg = r.DepartPsiDeg;
                 solution.ArrivePsiDeg = r.ArrivalTurned ? r.ArrivePsiDeg : 0.0;
                 solution.ResidualDeg = r.ResidualDeg;

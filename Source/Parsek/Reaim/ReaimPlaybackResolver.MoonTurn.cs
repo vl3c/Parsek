@@ -17,32 +17,37 @@ namespace Parsek.Reaim
 
         // Answers by (member, digest of the unturned unit, departure UT): the flight, the map and the
         // Missions window each build their own unit of one mission and ask the same instants.
-        private readonly Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed), MoonTurnAnswer> moonTurnAnswers
-            = new Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed), MoonTurnAnswer>();
+        private readonly Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed, bool quickly), MoonTurnAnswer> moonTurnAnswers
+            = new Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed, bool quickly), MoonTurnAnswer>();
         // A launch from the ground of a slow planet asks for 31 hours, a flight may have 20 ships, and each is asked
         // for the launch under way and the next: with less room every rebuild of the units solves them all again.
         private const int MaxMoonTurnAnswers = 8192;
 
         /// <summary>Whole windows worked out for <see cref="SolveMoonTurnAt"/> since the start, the kept answers not counted.</summary>
         internal int MoonTurnSolves { get; private set; }
+        /// <summary>How many of them left out the way in to the target's moon.</summary>
+        internal int QuickMoonTurnSolves { get; private set; }
 
         /// <summary>
         /// The departure turn window geometry asks for when the ship leaves the planet at
         /// <paramref name="departureUT"/>: the whole window build at that instant, so the angle is the one
         /// the window built for that launch time turns by. With <paramref name="exitFixed"/> the turn is where
         /// the moon stands then, and the question is only whether the window solves from there. <paramref name="window"/> says how
-        /// long the ship flies (<see cref="WindowPaths"/>). Never throws. Logs nothing: the window that is
+        /// long the ship flies (<see cref="WindowPaths"/>). Asked <paramref name="quickly"/> no other way in to the target's
+        /// moon is looked for (<see cref="MoonTurnAnswer.MoonWayLeftOut"/>). Never throws. Logs nothing: the window that is
         /// flown logs its own build.
         /// </summary>
         internal MoonTurnAnswer SolveMoonTurnAt(
             in ReaimMemberKey member, IReadOnlyList<OrbitSegment> segments,
             ReaimMissionPlan plan, ReaimWindowPlanner.ReaimWindowSchedule schedule, double departureUT,
-            bool exitFixed = false, long window = 0)
+            bool exitFixed = false, long window = 0, bool quickly = false)
         {
-            var key = (member.MemberId, member.Digest, departureUT, exitFixed);
+            var key = (member.MemberId, member.Digest, departureUT, exitFixed, quickly);
             if (moonTurnAnswers.TryGetValue(key, out MoonTurnAnswer known))
                 return known;
             MoonTurnSolves++;
+            if (quickly)
+                QuickMoonTurnSolves++;
             ReaimWindowPlanner.ReaimWindowSchedule trial = schedule;
             trial.MoonLaunch = null;
             trial.FirstDepartureUT = departureUT;
@@ -51,6 +56,7 @@ namespace Parsek.Reaim
             // The unturned launches are whole moon orbits from the recorded one, so this is where the moon
             // stands past its recorded place.
             plan.MoonTurnFixed = exitFixed;
+            plan.LeavesOutTheMoonWay = quickly ? new MoonWayLeftOut() : null;
             if ((plan.MoonTurnAxis != null || exitFixed) && schedule.MoonLaunch != null)
                 plan.MoonStandsDegrees = 360.0
                     * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.TurnPeriodSeconds % 1.0);
@@ -81,6 +87,7 @@ namespace Parsek.Reaim
                 answer.Decline = MoonTurnNoWindow;
                 answer.Detail = ex.GetType().Name;
             }
+            answer.MoonWayLeftOut = plan.LeavesOutTheMoonWay?.Asked == true;
             answer.Detail = answer.Detail
                 ?? "departure=" + departureUT.ToString("R", CultureInfo.InvariantCulture);
             if (moonTurnAnswers.Count >= MaxMoonTurnAnswers)

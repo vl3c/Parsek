@@ -182,6 +182,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Route, "mun-base-duna-station").Meets(),
             Row(Situations.StationToPlanet, Loop, "duna-base-kerbin-station").Meets(),
             Row(Situations.StationToPlanet, Route, "duna-base-kerbin-station").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-ike-tilted-station-and-back").Meets(),
+            Row(Situations.PlanetToFarMoon, Route, "kerbin-ike-tilted-station-and-back").Meets(),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-tylo-jool-station").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tylo-jool-station").Meets(),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-eve-duna-station").Meets(),

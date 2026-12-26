@@ -54,5 +54,25 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0, said);
             }
         }
+
+        // catches: the one launch in twelve whose way to Jool is one steep arc: laid flat, it led to Jool's centre, and the ship was
+        // in no place when it should have docked.
+        [Theory]
+        [InlineData("Minmus station > Jool station", false)]
+        [InlineData("Minmus base > Jool station", true)]
+        public void TheLaunchOnASteepArc_MeetsItsStation(string trip, bool route)
+        {
+            using LoopWorld world = LoopWorld.Stock();
+            ForgedFlight made = SimulatorGame.Forge(world, SimulatorGame.Trips().Single(t => t.Name == trip));
+            made.Name = trip;
+            LoopFlight f = ForgedFlights.Play(world, made, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            AuditResult audit = RuleAudit.Run(f, 1, 4.2e8);
+            string said = audit.Table();
+            output.WriteLine(said);
+            Assert.True(audit.Rows.All(r => r.Reason == null) && audit.Launches.Count == 1 && audit.WorstEdgeFraction < 1e-4, said);
+            Assert.True(audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge).All(r => r.CornerDeg < 40.0), said);
+            Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0, said);
+        }
     }
 }

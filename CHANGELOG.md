@@ -149,8 +149,8 @@ Not released yet.
   a second one there or a round trip, and wait docked, not far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Looped flights between planets no longer jump where they leave, arrive, brake or land.** A few
   still jump once, where they enter or leave a planet or moon. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
-- **Loops and routes from another planet to Minmus, Gilly and other moons** no longer jump as they
-  reach that moon's planet. (LOOP-JUMPS-ON-ARRIVAL)
+- **Loops and routes to a moon of another planet, and loops home from it,** no longer jump at that
+  planet's edge, and meet the station there. (LOOP-JUMPS-ON-ARRIVAL)
 - **Looped landings on other planets come down on their spot without waiting far out,** on moons
   like Gilly too. A few still jump, wait, or fly every second window. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes that dock at a station on the ground keep their launch time,** and one on
@@ -170,7 +170,7 @@ Not released yet.
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
 - **Loops and routes from moons and to far moons launch far more often:** Mun to a Kerbin station
-  every 2 days, Eve to a site on Gilly about every 6. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
+  every 2 days, Laythe to Tylo every 4, Eve to Gilly every 6. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
 - **Loops and routes from Minmus or the Mun, ground or station, to a Kerbin station and back** meet
   each of them, and so do those to a Minmus station and then the ground there. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
