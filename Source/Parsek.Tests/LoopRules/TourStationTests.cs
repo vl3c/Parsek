@@ -109,7 +109,11 @@ namespace Parsek.Tests.LoopRules
         {
             const int left = 6;
             LoopFlight f = Play(name, true);
+            // When it leaves, and how much longer it is on its way to the last moon.
+            (double, double) Flown(LaunchTable.Launch l) => (Math.Round(l.UT, 3),
+                f.Unit.Launches.TryGetAimedLaunch(l.Cycle, out _, out MoonLaunch flown) ? Math.Round(flown.Home.ExtraSeconds, 3) : 0.0);
             List<LaunchTable.Launch> before = LaunchTable.First(f.Unit, left + 4);
+            (double, double) next = Flown(before[left]);
             double now = before[left - 1].UT + 100.0;
             world.DriftStation(world.StationPids.First(p => !world.StationOnSurface(p)), degrees);
             f.Mission = RouteBackingMission.BuildMission(f.Route, now);
@@ -121,7 +125,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(before[i].Cycle, after[i].Cycle);
                 Assert.Equal(before[i].UT, after[i].UT, 3);
             }
-            Assert.NotEqual(before[left].UT, after[left].UT, 3);
+            Assert.NotEqual(next, Flown(after[left]));
             Assert.True(after[left].UT > now);
         }
 

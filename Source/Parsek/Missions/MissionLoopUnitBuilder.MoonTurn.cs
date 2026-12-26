@@ -211,11 +211,12 @@ namespace Parsek
 
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at. With `aimedWays` its
         // ships are aimed whatever the moon does: the planet's end asks for more, or the part at the moon is turned into the orbit
-        // of its station (`tilt`), or the way home ends at a station on the turned path (`homeStation`).
+        // of its station (`tilt`), or the way home ends at a station on the turned path (`homeStation`). `endsAt`: the last of
+        // several moons, where the way to it is flown longer or shorter (MoonTour.EndsAt).
         private static MoonTurn TurnToMoon(
             in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
             IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null,
-            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null)
+            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -238,6 +239,11 @@ namespace Parsek
                 if (moons != null && stops != null && !moons.TryTimeTo(stops, out reason))
                 {
                     refusal = LaunchRefusals.StationOutOfReach;
+                    return null;
+                }
+                if (moons != null && endsAt != null && !moons.TryEndAt(endsAt))
+                {
+                    reason = "no station times the way to " + endsAt;
                     return null;
                 }
                 moons?.TurnIntoStationOrbits();

@@ -39,16 +39,13 @@ namespace Parsek
             List<MoonTour.StationStop> stops = null;
             if (several)
             {
-                // One that touches nothing of the planet has no low orbit to wait in: ReadMoonTurn times it.
-                refusal = LaunchRefusals.NoLowOrbit;
-                reason = "the flight touches nothing of the planet";
-                if (!trip.TouchesPlanet)
-                    return null;
                 refusal = LaunchRefusals.NoDestinationStation;
                 reason = "a flight to several moons that docks with no station is timed by them";
                 if (!request.Settings.UsesTripStations || !stations.Exists(e => e.IsDestination)
                     || !ReadTourStations(request, out stops, out next, out refusal, out reason))
                     return null;
+                if (!trip.TouchesPlanet)
+                    return ReadMeetingBetweenMoons(request, trip, pieces, riders, stations, stops, out station, out refusal, out reason);
             }
             else
                 AddNextStation(request, stations, out next);
