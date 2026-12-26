@@ -178,7 +178,7 @@ namespace Parsek.Tests
             try
             {
                 ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, drawn.Payload.Conic, drawn.FrameBodyName);
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, stay, shift, shift + 0.5));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, stay, shift, shift + 0.5, () => live));
                 Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 11, out _, out _));
             }
             finally { ShadowRenderDriver.Reset(); }
@@ -217,15 +217,46 @@ namespace Parsek.Tests
             try
             {
                 Seed();
-                Assert.True(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(past)));
+                Assert.True(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(past), () => past));
                 Assert.False(Seeded(11));
-                // One clock over both legs, and a clock that moves on one leg: the seed stays.
+                // A clock that moves on one leg: the seed stays.
                 Seed();
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(before)));
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, sun, Shift(before), Shift(past)));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, sun, Shift(before), Shift(past), () => past));
                 // This frame's own seed is never dropped.
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 10, target, Shift(before), Shift(past)));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 10, target, Shift(before), Shift(past), () => past));
                 Assert.True(Seeded(11));
+            }
+            finally { ShadowRenderDriver.Reset(); }
+        }
+
+        // catches: the icon on the orbit the ship has just left for one frame, where two orbits share one clock (V3M
+        // 2026-12-26_0819: the first frame of the transfer after extra laps, 4,357 km at 100000x).
+        [Fact]
+        public void PastAJoinOnOneClock_LastFramesOrbitIsNotDrawn()
+        {
+            const uint pid = 4245;
+            const double shift = 11725306.7, join = 2653438.5, live = 14380674.5;
+            OrbitSegment laps = SunLeg(LoopUT(entry - 5.0));
+            laps.startUT = 434377.5;
+            laps.endUT = join;
+            OrbitSegment transfer = laps;
+            transfer.startUT = join;
+            transfer.endUT = join + 340000.0;
+            transfer.inclination += 7.0;
+            bool Dropped(int frame, OrbitSegment applied, double at)
+                => ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, frame, applied, shift, shift, () => at);
+            ShadowRenderDriver.Reset();
+            try
+            {
+                ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, laps, laps.bodyName);
+                Assert.False(Dropped(11, transfer, join + shift - 1.0));            // still on the laps
+                Assert.False(Dropped(11, transfer, transfer.endUT + shift + 1.0));  // on neither: the seed is as good
+                OrbitSegment longer = laps;
+                longer.endUT = transfer.endUT;
+                Assert.False(Dropped(11, longer, live));                            // the same orbit, recorded in pieces
+                Assert.False(Dropped(10, transfer, live));                          // this frame's own seed
+                Assert.True(Dropped(11, transfer, live));
+                Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 11, out _, out _));
             }
             finally { ShadowRenderDriver.Reset(); }
         }

@@ -22,6 +22,23 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN~~: at fast warp a replayed ship has no line on the map for one frame just after a burn [FILED and FIXED 2026-12-26 from FFL-57 `2026-12-26_0813`, one `line-blink`; map, visual, low; new since PR 3768, never released; FFL-57 to fly on the fix]
+
+- Shape: at 1000x (20 to 40 s a frame) a drawn frame fell on UT 174652.3, between the last sample of the escape burn (174651.1) and the orbit after it (174653.1). The frame before it was on the parking orbit, in the recording before.
+- That frame was dark altogether: stock's orbit line was off, and Parsek's own line, the flown path and the way ahead, was not drawn either (`Forward pass skipped (Director gap-hold)`, `offWindowCovered=False`). So it is not the dark frame of the green flight `2026-12-26_0809`, which fell just before the burn: there the Director held the orbit, only stock's line was off and Parsek's was painted.
+- Cause: in a gap the Director holds what the frame before drew. PR 3768 (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP) rightly drops an orbit the ship has left, and then had nothing to draw.
+- **Fix:** a gap that begins after a flown leg draws that leg when there is nothing to hold, as it does at 1x (`GhostSample.BeforeGap`, `GhostRenderDirector.Decide`). The same holds for a jump in time or a scene load into such a gap. An orbit before the gap is not drawn that way: tried, and it was up to 1,337 km off in 4 situation rows with long gaps.
+- Tests: `ShadowRenderDriverTests.AFrameJustPastABurn_IsStillOnTheBurnsPath`; `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` now also asks every gap after a flown leg, over all situation rows.
+
+## ~~MAP-ICON-ONE-FRAME-LATE-AFTER-EXTRA-LAPS~~: the map icon of a replayed ship stands on the orbit it has just left for one frame [FILED and FIXED 2026-12-26 from V3M `2026-12-26_0819`, one `icon-teleport`; map, visual, low; V3M to fly on the fix]
+
+- Shape: a direct hop to Moho flies extra laps round the Sun and then its transfer, two orbits of one size in planes about 7 degrees apart that meet where the transfer begins. At 100000x, on the first frame of the transfer, the icon was still on the laps, 4,357 km off. The game clock stood still to the next frame, so the trace saw a step it cannot see when the ship moves millions of km a frame (green flight `2026-12-25_2344`).
+- Cause: the map pass puts the vessel on the new orbit and drives its icon at once, but that drive reads the Director's seed of the frame before, still the old orbit; the Director's new seed comes later in the frame. A seed was dropped there only when the orbit's clock changed too. Any two orbits that follow each other on one clock did it, looped or not.
+- **Fix:** the seed is also dropped when the ship is past its span and on the new orbit's (`ShadowRenderDriver.DropStockConicSeedOfAnotherClock`).
+- Test: `AimedArrivalClockTests.PastAJoinOnOneClock_LastFramesOrbitIsNotDrawn`.
+
+---
+
 ## ~~CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION~~: in a pause nobody recorded the ship was drawn round the wrong body, and the watch never went on [FILED 2026-12-26 from a private flight on the fix of SHIP-GONE-IN-A-CHAIN-PAUSE, FIXED 2026-12-26 (1.0.6); ghosts, watch, map and CommNet, medium]
 
 - What the player saw: a probe left beside a moon or a planet drawn on an orbit round the Sun until its next piece, and a watch of it that ended 30 s after that piece began.

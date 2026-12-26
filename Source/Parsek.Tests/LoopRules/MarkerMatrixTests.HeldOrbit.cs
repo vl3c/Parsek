@@ -43,7 +43,7 @@ namespace Parsek.Tests.LoopRules
                 int undrawn = 0;
                 foreach (Decided gap in all.Where(d => d.Sample.Coverage == Coverage.InInteriorGap))
                 {
-                    if (gap.Sample.LeftOutCoast.Payload.HasConic
+                    if ((gap.Sample.LeftOutCoast.Payload.HasConic || gap.Sample.BeforeGap.Treatment == Treatment.TracedPath)
                         && !GhostRenderDirector.Decide(gap.Sample, default(GhostRenderIntent), "x").Visible)
                         undrawn++;
                     foreach (Decided from in conics)

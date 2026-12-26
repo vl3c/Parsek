@@ -35,10 +35,14 @@ namespace Parsek.MapRender
                     if (sample.LeftOutCoast.Payload.HasConic
                         && !(priorIntent.Visible && priorIntent.Treatment == Treatment.TracedPath))
                         return Drawn(sample.LeftOutCoast, Treatment.StockConic, sample.DriveUT, label);
-                    // Hold the last intent: no blink, no retire, no icon jump. With nothing drawn yet,
-                    // stay hidden.
-                    return priorIntent.Visible && !IsConicTheShipHasLeft(sample, priorIntent)
-                        ? priorIntent
+                    // Hold the last intent: no blink, no retire, no icon jump.
+                    if (priorIntent.Visible && !IsConicTheShipHasLeft(sample, priorIntent))
+                        return priorIntent;
+                    // No frame fell on the flown leg before the gap (fast warp, a jump, a scene load): it is
+                    // drawn as if one had, or the map shows no line at all here. An orbit before the gap is
+                    // not: the ship can have left it for hours.
+                    return sample.BeforeGap.Treatment == Treatment.TracedPath
+                        ? Drawn(sample.BeforeGap, sample.BeforeGap.Treatment, sample.BeforeGap.EndUT, label)
                         : GhostRenderIntent.Hidden(label);
 
                 default: // OutsideWindow → pre-launch / past end / inter-cycle tail → render nothing

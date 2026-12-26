@@ -288,23 +288,28 @@ namespace Parsek.MapRender
         /// that leg (<paramref name="shiftBefore"/> to <paramref name="shiftNow"/>: a landing that arrives later
         /// takes its whole hold at the edge). The drive reads the seed's elements on the clock stored now, so
         /// for one frame it would place the old leg's orbit by the hold away. Legs that share one clock keep
-        /// the seed, and so does a clock that moves on one orbit (a wait), but for the halves of an aimed arc, which
-        /// are read on two clocks. The orbits are compared by
-        /// the rule the seed joined their recorded pieces by, never the spans or epochs: a ship that stands through a
+        /// the seed until the ship has left it: with the recorded instant (<paramref name="liveUT"/> on
+        /// <paramref name="shiftNow"/>) outside the seed's span and inside the new leg's, the old orbit would be drawn
+        /// for one more frame, which time warp shows. The seed stays also for a clock that moves on one orbit
+        /// (a wait), but for the halves of an aimed arc, which are read on two clocks. The orbits are compared by
+        /// the rule the seed joined their recorded pieces by, never by spans or epochs: a ship that stands through a
         /// wait gets a new clock at every refresh, where a dropped seed throws its icon off for a frame.
         /// A vessel that had no clock (<paramref name="shiftBefore"/> NaN: it was placed by its samples in between)
         /// takes one now, which is a clock that moved.
         /// </summary>
         internal static bool DropStockConicSeedOfAnotherClock(
-            uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow)
+            uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow,
+            System.Func<double> liveUT)
         {
             if (!seedByPid.TryGetValue(pid, out StockConicSeed s)
-                || System.Math.Abs(shiftNow - shiftBefore) <= SeedClockMovedSeconds
+                || s.Frame >= currentFrame
                 || (s.Seg.aimedClockSeconds == applied.aimedClockSeconds
-                    && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied)))
+                    && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied))
+                || (System.Math.Abs(shiftNow - shiftBefore) <= SeedClockMovedSeconds
+                    && !HasGoneOnTo(applied, s.Seg, liveUT() - shiftNow)))
                 return false;
             DropStockConicSeedOfEarlierFrame(pid, currentFrame);
-            return !seedByPid.ContainsKey(pid);
+            return true;
         }
 
         /// <summary>
@@ -324,6 +329,9 @@ namespace Parsek.MapRender
                 "Held orbit left behind: pid={0} rec={1} driveUT={2:F1} body={3} orbitEndUT={4:F1} gapStartUT={5:F1} seedDropped={6}",
                 pid, recordingId ?? "?", sample.DriveUT, prior.FrameBodyName ?? "?", prior.SegmentEndUT, sample.GapStartUT, dropped));
         }
+
+        private static bool HasGoneOnTo(in OrbitSegment applied, in OrbitSegment last, double ut)
+            => ut >= applied.startUT && ut <= applied.endUT && (ut < last.startUT || ut > last.endUT);
 
         // Above the noise of a shift worked out anew each frame, below any step an icon shows.
         private const double SeedClockMovedSeconds = 0.01;

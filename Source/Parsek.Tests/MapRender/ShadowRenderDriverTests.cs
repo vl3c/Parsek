@@ -275,8 +275,44 @@ namespace Parsek.Tests
         [Fact]
         public void DecideForGhost_InInteriorGap_NoPrior_IsHidden()
         {
-            var intent = Decide(31.0);          // gap, nothing drawn yet
+            var intent = Decide(31.0);          // gap after an orbit, nothing drawn yet
             Assert.False(intent.Visible);
+        }
+
+        // catches: no line at all, orbit or flown path, for a frame of fast warp that comes from the orbit before a
+        // burn into the moment between the burn's last sample and the next orbit (FFL-57 2026-12-26_0813: the burn is
+        // a recording of its own, with samples to 174651.1 and an orbit from 174653.1; the frame fell on 174652.3).
+        [Fact]
+        public void AFrameJustPastABurn_IsStillOnTheBurnsPath()
+        {
+            const uint pid = 4016u;
+            RenderSegment Seg(Treatment t, double s, double e) => new RenderSegment(
+                SegmentKind.Other, t, s, e, "Mun", t == Treatment.StockConic
+                    ? SegmentPayload.ForConic(new OrbitSegment { bodyName = "Mun", semiMajorAxis = 220000 })
+                    : SegmentPayload.Traced);
+            var burn = new GhostRenderChain("rec-burn", 0, 0,
+                new[] { Seg(Treatment.TracedPath, 174643.1, 174651.1), Seg(Treatment.StockConic, 174653.1, 180428.9) },
+                174643.1, 180428.9);
+            try
+            {
+                GhostRenderIntent orbit = GhostRenderDirector.Decide(
+                    GhostSample.InSegment(Seg(Treatment.StockConic, 172475.1, 174633.1), 0, 174632.3),
+                    default(GhostRenderIntent), "X");
+                ShadowRenderDriver.StampIntent(pid, 8600, orbit, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                GhostSample gap = ChainSampler.Sample(burn, 174652.3, GhostPlaybackLogic.LoopUnitSet.Empty);
+                Assert.Equal(Coverage.InInteriorGap, gap.Coverage);
+                GhostRenderIntent now = GhostRenderDirector.Decide(gap, orbit, "X");
+                ShadowRenderDriver.DropConicLeftBehind(pid, "rec-burn", in gap, in orbit, in now);
+                ShadowRenderDriver.StampIntent(pid, 8601, now, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                Assert.Equal(Treatment.TracedPath, now.Treatment);
+                Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 8601));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
         }
 
         // ---- Integration #2: an OVERLAP member is now PROCESSED (no longer skipped to legacy) ----
