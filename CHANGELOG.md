@@ -729,6 +729,8 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
+- **A supply route's last delivery no longer waits for the next launch now and then,** which it did
+  on some flights between planets. (ROUTE-LAST-DOCK-ROUNDS-PAST-THE-END)
 - **A supply route no longer waits forever because the recorded flight itself pushed its station**
   or it misread its speed. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it, also

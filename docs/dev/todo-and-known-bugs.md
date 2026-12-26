@@ -883,7 +883,17 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Measured: all ships of the three trips leave within a millionth of the space. What is left is one launch from the Bop base that comes in at Dres at 101 degrees and may step there by the owner's rule of 2026-12-23. The Minor Planets loop `ervo-ground-kerbin-orbit` lost a jump of 856 radii with it.
 - Tests: `SteepWindowTests` (every ship under way), `ReaimTransferSynthesizerTests.ConstrainTransferPlane_ToldTheWay_GoesThatWayFromASteepPlane` and `RecordedLegGoesWith_IsSaidOfTheOrbitOfTheBodyItLeaves`, the row in `MinorPlanetsMatrixTests`.
 
-## ~~LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET~~: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; FIXED 2026-12-26 (1.0.6 or later); mission loops and supply routes, medium; lanes FFL-130 and FFL-131 green, FFL-132 owed]
+## ~~ROUTE-LAST-DOCK-ROUNDS-PAST-THE-END~~: a route's last delivery waited for the next launch when its flight has a wait at the target or a cut [FOUND and FIXED 2026-12-26 (1.0.6), by GitHub's run of `TwoShipsThatLeaveTogether_AreCheckedOneAfterTheOther`; supply routes, medium]
+
+- What the player saw: a ship of a route between planets docks at its last stop and brings nothing; the delivery comes when the next ship leaves. It depends on the last digits of the flight's own times, so most launches were fine.
+- Cause: a route's run ends at its last dock, and after it the clock stands at the end of the flight. That end was worked out back through the waits and cuts, and its last digit could come out just short of the dock. Only flights whose cuts are the same at every launch were read at the end itself.
+- **Fix:** once the clock stands at the end, a route reads the end itself, whatever the flight has (`RouteLoopClock.TryGetRouteLoopState`).
+- Why only GitHub saw it: its mono (6.14) rounds one term of that flight the other way than the older one of the cloud sessions (6.8).
+- Test: `RouteDockInstantTests.DockAtTheSpanEnd_CountsInTheWait_WhateverTheRounding`, 2,000 flights each with a wait, a cut, both and neither; red without the fix for the first three.
+
+---
+
+## ~~LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET~~: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium; lanes FFL-130, FFL-131 and FFL-132 green]
 
 - What the player saw, at the edge of the space of the planet the ship leaves, in radii of the space it is in:
   - from a station round a moon down to that moon's ground, then to another planet: 1 (Mun, Ike), 418 to 820 (Minmus, Gilly);

@@ -328,10 +328,10 @@ namespace Parsek.Logistics
                 return TryGetNewestShipState(unit.Ships, currentUT, out loopUT, out cycleIndex, out isInInterCycleTail);
             bool ok = GhostPlaybackLogic.TryComputeUnitLoopUT(
                 unit, currentUT, out loopUT, out cycleIndex, out isInInterCycleTail);
-            // The parked tail is the span end put back through the cuts, whose rounding can land
-            // just short of it; a dock that IS the span end (a route's last one) would then not
-            // count until the next launch.
-            if (ok && isInInterCycleTail && GhostPlaybackLogic.CarriesStaticCuts(unit))
+            // The parked tail is the span end put back through the cuts and holds, whose rounding
+            // can land just short of it; a dock that IS the span end (a route's last one) would
+            // then not count until the next launch.
+            if (ok && isInInterCycleTail)
                 loopUT = unit.SpanEndUT;
             if (!ok || !unit.HasDescentTrigger)
                 return ok;
