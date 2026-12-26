@@ -363,7 +363,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## ~~LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS~~: a looped flight to another planet that lets a probe go in its parking orbit jumped at the edge of Kerbin's space [FILED 2026-12-24 from `StationThenItsMoonTests`, FIXED 2026-12-26; mission loops and supply routes, medium; lane FFL-123 owes its first flight]
+## ~~LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS~~: a looped flight to another planet that lets a probe go in its parking orbit jumped at the edge of Kerbin's space [FILED 2026-12-24 from `StationThenItsMoonTests`, FIXED 2026-12-26; mission loops and supply routes, medium; lane FFL-123 green `2026-12-26_1254`]
 
 - What the player saw: every launch left Kerbin the recorded way, on whole days, and jumped by the size of Kerbin's sphere (84,159 km) at its edge, to every target, as a loop and as a route.
 - Cause, two readings of the flight's own probe as a station: its undock (`OrbitDepartureTurn.MeetsLaunchStation`, log `reason=launch-station at=Undock@...`), and the ship's first samples after it, which the recorder writes relative to the probe, so the loop's constraints named the probe as the station to wait for.
@@ -371,6 +371,15 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - After it: 1.3 to 2.4 m off at Kerbin's edge, ship and probe under 1 m apart where they part, for a probe on record for seconds, for part of the stay or until the ship is at Duna.
 - The second jump filed here, at the target, was a fault of the test (its probe was written as one that ended at Duna). A probe let go AT the target by a ship that also stays in orbit does jump there: REAIM-LANDING-ARRIVAL-TURN, last list.
 - Tests: `ProbeLeftAtHomeTests`, `MissionTripReaderTests`, `OrbitDepartureTurnEligibilityTests.AJointOfTheFlightsOwnShips_...`, the two `kerbin-probe-duna-*` flights of `ForgedMatrixTests`. Lane: `FFL-123-kerbin-probe-duna-orbit-loop`.
+
+---
+
+## MAP-ICON-BESIDE-A-TRIMMED-RECORDING: a ship recorded beside a station or probe gets no map updates once the other one's recording has ended [FILED 2026-12-26 from lane FFL-123's first flight `2026-12-26_1254`; replays, loops and routes on the map, low; OPEN]
+
+- The recording of a ship that only coasts is cut to about its first 10 s (`RecordingOptimizer.TrimBoringTail`), also when another ship's recording is written relative to it for longer. The map pass then finds no place for the anchor (`relative-anchor-unresolved: reason=anchor-out-of-recorded-range`, `update-state-vector-skip ... reason=anchor-not-found`) and skips the update.
+- Real recordings have it: after the undock from a station in `station-direct-recorded` (98 s), `station-phasing-recorded` (100 s), `station-stay-recorded` (69 s), `station-trio-recorded` (165 s and 71 s), `interbody-route-recorded` (13 to 36 s). FFL-123: 48 s, on both launches.
+- What the player sees, read from the code and not looked at in the game: the icon should not stand still. A skipped update leaves the map ghost on the orbit it had (`UpdateGhostOrbitFromStateVectors`), and it coasts on along it. It can be wrong when the ship burns in those seconds (the icon stays on the old orbit until the section ends), and missing when the map ghost is first made in them (`CreateGhostVesselFromStateVectors` finds no place either). The ship in the flight view is drawn from its body-fixed samples and is not touched.
+- Fix: in `ResolveStateVectorWorldPosition`, when the anchor does not resolve, take the section's own `bodyFixedFrames`, as is done for parent-anchored debris and sections beside another tree's ship.
 
 ---
 

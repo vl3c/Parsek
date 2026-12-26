@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-123-kerbin-probe-duna-orbit-loop"
 # =====================================================================================
 # A LOOPED FLIGHT TO DUNA THAT LETS A PROBE GO IN ITS PARKING ORBIT: IT LEAVES KERBIN WITHOUT THE JUMP IT USED TO MAKE AT THE
-# EDGE OF KERBIN'S SPACE, ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-26, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+# EDGE OF KERBIN'S SPACE, ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-26, flown green on its first flight
+# (`2026-12-26_1254`, 250 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 8): from the ground of a planet the ship leaves at the hour its ground
 # points it the right way, with its way out turned to each window. A station met there stops that turn, because the ship would
@@ -35,7 +36,7 @@ id = "FFL-123-kerbin-probe-duna-orbit-loop"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-probe-duna-orbit) from the pad to an orbit round Duna that lets a probe go in its parking orbit round Kerbin, looped for two launches: watched as the probe leaves, and no step at the edge of Kerbin or Duna (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-123", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "far-watch", "kerbin", "duna", "map-render"]
+tags = ["FFL-123", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "far-watch", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
