@@ -116,7 +116,7 @@ namespace Parsek.Tests
         }
 
         // The owner's Interact sizing rule: Watch, Rewind / Forward, Go to and Log share ONE
-        // single-button width; the one two-button pair left (Fly / Stash + Seal) spans exactly
+        // single-button width; the one two-button pair left (Fly + Seal) spans exactly
         // one single with the usual gap, so the column's button edges line up on every row; and
         // the column is that single plus its inset on both sides.
         [Fact]

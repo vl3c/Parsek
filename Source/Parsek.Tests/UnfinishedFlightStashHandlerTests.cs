@@ -239,6 +239,65 @@ namespace Parsek.Tests
                 RecordingsTableUI.ResolveReFlyColumnAction(stage));
         }
 
+        // A Re-Fly merged over the good ending of a launch that began before the separation
+        // replaces only its later piece; the first one still draws the slot's row.
+        [Theory]
+        [InlineData(TerminalState.Destroyed, false)]
+        [InlineData(TerminalState.SubOrbital, false)]
+        [InlineData(TerminalState.Destroyed, true)]
+        public void CutLaunch_WhoseGoodEndingACrashReplaced_IsUnfinishedOnItsFirstPiece(
+            TerminalState ending, bool reFlightCutToo)
+        {
+            ParsekScenario scenario = InstallCutLaunch(
+                out Recording head, out Recording tip, out _, out RewindPoint rp);
+            Recording crash = Rec("rec_crash", ending, MergeState.CommittedProvisional);
+            Recording open = crash;
+            if (reFlightCutToo)
+            {
+                crash.TerminalStateValue = null;
+                crash.ChainId = "chain_2";
+                crash.ChainIndex = 0;
+                open = Rec("rec_crash_2", ending, MergeState.CommittedProvisional);
+                open.ParentBranchPointId = null;
+                open.ChainId = "chain_2";
+                open.ChainIndex = 1;
+            }
+            foreach (Recording rec in reFlightCutToo ? new[] { crash, open } : new[] { crash })
+            {
+                RecordingStore.CommittedTrees[0].AddOrReplaceRecording(rec);
+                RecordingStore.AddCommittedInternal(rec);
+            }
+            scenario.RecordingSupersedes.Add(new RecordingSupersedeRelation
+            {
+                RelationId = "sup_1",
+                OldRecordingId = tip.RecordingId,
+                NewRecordingId = crash.RecordingId
+            });
+            scenario.BumpSupersedeStateVersion();
+            EffectiveState.ResetCachesForTesting();
+
+            Assert.True(EffectiveState.IsUnfinishedFlight(head));
+            Assert.Contains(head, UnfinishedFlightsGroup.ComputeMembers());
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+            foreach (Recording rec in new[] { crash, open })
+            {
+                Assert.False(EffectiveState.IsUnfinishedFlight(rec));
+                Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                    RecordingsTableUI.ResolveReFlyColumnAction(rec));
+            }
+            Assert.True(RecordingsTableUI.TryResolveUnfinishedFlightRewindPoint(
+                head, out RewindPoint resolved, out int slot));
+            Assert.Same(rp, resolved);
+            Assert.Equal(0, slot);
+
+            Assert.True(UnfinishedFlightSealHandler.TrySeal(head, out string reason), reason);
+            Assert.Equal(MergeState.Immutable, open.MergeState);
+            Assert.False(EffectiveState.IsUnfinishedFlight(head));
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+        }
+
         [Fact]
         public void SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement()
         {

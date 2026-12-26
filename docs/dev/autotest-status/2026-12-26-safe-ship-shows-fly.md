@@ -7,4 +7,4 @@ The slot is never opened. `StashSlot` stays a test command: the lanes that use i
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RF-25-safe-ship-shows-fly | operator by the calibration discipline (stock-minimal; tag `pending-flight`) | **AUTHORED 2026-12-26, NEVER FLOWN.** Fly + Seal on a closed safe slot, the dialog's `replacesSafeEnding=Orbiting`, the point and the offer after a Discard, no offer after the merge | D9 rewind-to-separation, refly-gate, revert-during-refly-dialog |
+| RF-25-safe-ship-shows-fly | operator by the calibration discipline (stock-minimal; tag `pending-flight`) | **AUTHORED 2026-12-26, NEVER FLOWN.** Fly + Seal on a closed safe slot, the point and the offer after a Discard, no offer after the merge | D9 rewind-to-separation, refly-gate, revert-during-refly-dialog |

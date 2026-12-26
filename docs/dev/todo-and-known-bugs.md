@@ -27,8 +27,9 @@ When referencing prior item numbers from source comments or plans, consult the r
 - The owner did not know what `Stash` was for. Its one use was flying a landed or orbiting ship again from its separation, in two presses. The owner chose `Fly` on the row at once; the chance can no longer be kept for later. Item 21 (S5-G4) of the 2026-12-23 design review.
 - `Fly` does not open the slot, so a Discard changes nothing and no supply route is held back. The Re-Fly dialog says first that a merge replaces the good ending, even with a crash. A launch cut in pieces shows the buttons on one row, as Unfinished Flights do.
 - The Rewind Point of a Re-Fly that is starting is kept through that load: with every slot closed the load's own sweep would have deleted it.
+- A crash merged over the good landing of a launch cut in pieces is listed as unfinished on the launch's first piece (`UnfinishedFlightClassifier.HoldsOpenReFlight`): that piece's own walk still read the replaced landing.
 - `Stash` lives on as the slot state of older saves and as the `StashSlot` test command, which lanes use to hold a Rewind Point. The folder is still named `STASH`. Design: `docs/parsek-rewind-to-separation-design.md` 6.25.3.
-- Tests: `UnfinishedFlightStashHandlerTests` (`SafelyEndedCutLaunch_ShowsFlyAndSealOnItsFirstPieceOnly`, `SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement`), `ReFlyPreInvokeAdvisoryTests`, `RewindPointReaperTests.Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds`.
+- Tests: `UnfinishedFlightStashHandlerTests` (`SafelyEndedCutLaunch_ShowsFlyAndSealOnItsFirstPieceOnly`, `SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement`, `CutLaunch_WhoseGoodEndingACrashReplaced_IsUnfinishedOnItsFirstPiece`), `ReFlyPreInvokeAdvisoryTests`, `RewindPointReaperTests.Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds`.
 
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 

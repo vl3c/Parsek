@@ -421,11 +421,6 @@ namespace Parsek.Tests
                     tip.Length, budget, tip));
         }
 
-        // catches: the Timeline's Contracts / Strategies category hover growing past the
-        // SINGLE-line Timeline strip once the Career-mode slot counts are appended. The
-        // hover is composed at runtime from a const base plus
-        // CareerSlotSummary.FormatSlotSentence, so the literal scan cannot see it; the
-        // worst case is two-digit counts with a reservation.
         [Fact]
         public void FlySealHovers_FitTheRecordingsStrip()
         {
@@ -441,6 +436,11 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: the Timeline's Contracts / Strategies category hover growing past the
+        // SINGLE-line Timeline strip once the Career-mode slot counts are appended. The
+        // hover is composed at runtime from a const base plus
+        // CareerSlotSummary.FormatSlotSentence, so the literal scan cannot see it; the
+        // worst case is two-digit counts with a reservation.
         [Fact]
         public void CareerSlotHovers_FitTheTimelineStrip()
         {

@@ -1306,6 +1306,16 @@ namespace Parsek
             string qualifyReason;
             bool qualifies = UnfinishedFlightClassifier.TryQualify(
                 rec, slot, rp, out qualifyReason);
+            Recording openReFlight;
+            if (!qualifies && UnfinishedFlightClassifier.HoldsOpenReFlight(rec, slot, rp, out openReFlight))
+            {
+                qualifies = true;
+                LogUnfinishedFlightVerdict(recId, "openReFlight",
+                    $"IsUnfinishedFlight=true rec={recId} reason=openReFlight " +
+                    $"replaced={qualifyReason} reFlight={openReFlight.RecordingId} " +
+                    $"terminal={(openReFlight.TerminalStateValue.HasValue ? openReFlight.TerminalStateValue.Value.ToString() : "<none>")} " +
+                    $"rp={rp.RewindPointId ?? "<no-rp>"} slot={slotListIndex}");
+            }
             if (!qualifies)
             {
                 rp = null;
