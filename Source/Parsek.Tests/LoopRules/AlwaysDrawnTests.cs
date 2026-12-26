@@ -9,7 +9,8 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// The owner's ruling of 2026-12-26 over the rows of the matrices: from the moment a ship of the flight is there, it is drawn
     /// until the launch is over, with no gap (docs/dev/route-and-loop-rules.md, "The ship is always drawn"). One that was
-    /// destroyed, recovered, docked or boarded is drawn until then.
+    /// destroyed, recovered, docked or boarded is drawn until then. The moments between two recordings, too short for the
+    /// instants read here, are asked for by <see cref="SeamHoldMatrixTests.Check"/>.
     /// </summary>
     [Collection("Sequential")]
     public class AlwaysDrawnTests : IDisposable
@@ -43,6 +44,7 @@ namespace Parsek.Tests.LoopRules
                 if (f.Refusal != null)
                     return;
                 List<string> gaps = Gaps(f);
+                SeamHoldMatrixTests.Check(f, gaps);
                 Assert.True(gaps.Count == 0, string.Join("\n", gaps));
             }
         }

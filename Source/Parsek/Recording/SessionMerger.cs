@@ -970,7 +970,7 @@ namespace Parsek
 
             // Sort by startUT, then by priority (lower source value = higher priority = first)
             var sorted = new List<TrackSection>(sections);
-            sorted.Sort((a, b) =>
+            sorted.SortCounted((a, b) =>
             {
                 int cmp = a.startUT.CompareTo(b.startUT);
                 if (cmp != 0) return cmp;
@@ -1140,7 +1140,7 @@ namespace Parsek
             }
 
             // Sort final output by startUT
-            output.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            output.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
 
             boundaryMeasurements =
                 RecomputeBoundaryDiscontinuities(output, recordingFormatVersion);

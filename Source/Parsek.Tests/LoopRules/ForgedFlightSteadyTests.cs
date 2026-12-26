@@ -96,6 +96,44 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // Flights that wait for two places and a moon to line up: a line-up just outside what is allowed is taken with the gravity
+        // the game has, whose last digits are not those of the table here (FFL-132, 2026-12-26_1518: the station round Ike, then at
+        // 25 km, 23.6 s late where 23.5 s are allowed, and both ships left three days later than the lane said).
+        // Not held: the second launch of mun-station-kerbin-station-duna-station, which is as near to an edge and which the game
+        // takes as the lane says (FFL-131, 2026-12-26_1510).
+        [Theory]
+        [InlineData("mun-station-ground-duna-station", "Kerbin", "Mun", false)]
+        [InlineData("duna-station-ike-station-kerbin-station", "Duna", "Ike", true)]
+        public void TheLastDigitsOfGravityChangeNoLineUp(string name, string planet, string moon, bool route)
+        {
+            List<double> plan = LineUps(name, planet, moon, route, 0.0);
+            foreach (double shake in new[] { 3e-8, -3e-8 })
+            {
+                List<double> shaken = LineUps(name, planet, moon, route, shake);
+                Assert.Equal(plan.Count, shaken.Count);
+                for (int i = 0; i < plan.Count; i++)
+                    Assert.InRange(shaken[i] - plan[i], -5.0, 5.0);
+            }
+        }
+
+        // When the first two flights leave, played from the save the lane flies in.
+        private static List<double> LineUps(string name, string planet, string moon, bool route, double shake)
+        {
+            LoopFlight.ResetProduct();
+            using (var lane = new ReplayLaneModel("pad-runway-pair", forged: "forged-" + name))
+            {
+                lane.World[planet].gravParameter *= 1.0 + shake;
+                lane.World[moon].gravParameter *= 1.0 - shake;
+                LoopFlight f = LoopFlight.FromStore(lane.World, name);
+                f.NowUT = lane.SwitchOnUT + 55.0;
+                f = route ? f.AsRoute() : f.Loop();
+                Assert.True(f.Refusal == null && f.Unit.MoonLaunch?.Climb != null, "is not timed to both: " + f.Refusal);
+                // Of a route the first launch of each of its ships.
+                return Enumerable.Range(0, f.Ships).SelectMany(ship => LaunchTable.First((ship == 0 ? f : f.FurtherShip(ship)).Unit, f.Ships > 1 ? 1 : 2))
+                    .Select(l => l.UT).ToList();
+            }
+        }
+
         [Fact]
         public void TheLanesAreFound() => Assert.True(Flown().Count() > 40);
     }

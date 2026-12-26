@@ -395,6 +395,26 @@ namespace Parsek.Tests
             Assert.False(GhostTrajectoryPolylineRenderer.IsPublishedHeadDraw(forward: true, headClipped: false));
         }
 
+        // catches: the icon standing at the end of a burn while the ship flies on (lane LCO-2, 1,522 km off over Dres). The
+        // burn stays drawn through the gap after it.
+        [Theory]
+        [InlineData(200.0, true)]
+        [InlineData(200.02, false)]
+        [InlineData(15400.0, false)]
+        public void PastTheEndOfItsLeg_TheShipHasNoHeadThere(double headUT, bool onLeg)
+        {
+            Assert.Equal(onLeg, GhostTrajectoryPolylineRenderer.IsHeadOnLeg(headUT, legEndUT: 200.0));
+        }
+
+        [Fact]
+        public void ThePublish_AsksWhetherTheShipIsStillOnTheLeg()
+        {
+            string source = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs"));
+            int asked = source.IndexOf("|| !IsHeadOnLeg(p.clipHeadUT, set.legs[p.legIndex].endUT))", StringComparison.Ordinal);
+            Assert.True(asked > 0 && asked < source.IndexOf("PolylineHeadPoint head = ComputeLegHead(", StringComparison.Ordinal));
+        }
+
         [Fact]
         public void PublishSummaryLine_CarriesTheFrameCounts()
         {

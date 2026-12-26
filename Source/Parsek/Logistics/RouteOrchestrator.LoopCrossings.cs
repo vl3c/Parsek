@@ -556,7 +556,7 @@ namespace Parsek.Logistics
             // carry the cycle-stable carrier stop index. A ship that stayed home takes over none.
             bool dispatchAlready = open || (IsDispatchAlreadyLogged(route.Id, cycleId, dispatchCarrierStopIndex)
                 && !(route.DroppedRunIds != null
-                    && IsHeldLaunch(route, run.Unit, run.Unit.Launches.LaunchUT(cycle))));
+                    && IsHeldLaunch(route, run.Unit, cycle)));
 
             if (!dispatchAlready)
             {

@@ -145,6 +145,9 @@ namespace Parsek
             => launch < 0 ? double.NaN
                 : anchorUT + (launch * cadenceSeconds + moon.LaunchOffsetSeconds(launch));
 
+        internal override double WaitSeconds(long launch)
+            => launch >= 0 && moon.Climb?.Moon != null ? moon.WindowAt(launch).WaitSeconds : 0.0;
+
         internal override double NextLaunchUT(double nowUT)
             => double.IsNaN(anchorUT) || double.IsInfinity(anchorUT)
                 ? double.NaN : moon.NextLaunchUT(anchorUT, nowUT);
@@ -175,9 +178,33 @@ namespace Parsek
             return launch >= 0L;
         }
 
+        /// <summary>Between two launches that leave their station together
+        /// (<see cref="Parsek.Reaim.ClimbToStation.Moon"/>): whoever counts them has one after the other, in the order of
+        /// their windows. Each ship is drawn at its own unit's time.</summary>
+        internal const double TogetherSeconds = 0.01;
+
         internal override double LaunchUT(long launch)
+        {
+            double ut = OwnLaunchUT(launch);
+            if (double.IsNaN(ut) || ships[0].MoonLaunch?.Climb?.Moon == null)
+                return ut;
+            double before = double.NegativeInfinity;
+            for (long earlier = launch - ships.Count + 1; earlier < launch; earlier++)
+            {
+                double own = OwnLaunchUT(earlier);
+                if (!double.IsNaN(own))
+                    before = Math.Max(own, before + TogetherSeconds);
+            }
+            return Math.Max(ut, before + TogetherSeconds);
+        }
+
+        private double OwnLaunchUT(long launch)
             => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
                 ? ships[ship].Launches.LaunchUT(own) : double.NaN;
+
+        internal override double WaitSeconds(long launch)
+            => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
+                ? ships[ship].Launches.WaitSeconds(own) : 0.0;
 
         internal override bool LeavesOut(long launch)
             => ships.TryGetShip(launch, out int ship, out long own) && ships[ship].Launches.LeavesOut(own);

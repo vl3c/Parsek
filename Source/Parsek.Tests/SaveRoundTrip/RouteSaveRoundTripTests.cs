@@ -65,7 +65,7 @@ namespace Parsek.Tests.SaveRoundTrip
                     .NotPersisted("set while a launch is checked, inside one tick",
                         "PendingRoomClaims", "JudgesLaunch")
                     .NotPersisted("looked at again by the next tick",
-                        "NextLaunchUT", "NextLaunchHeld")
+                        "NextLaunchUT", "NextLaunchWaitSeconds", "NextLaunchHeld")
                     .NotPersisted("read again from the loop unit at the first cursor stamp after a load",
                         "BackingLaunches")
                     .Fill("BackingLaunches", () => new EvenLaunches())
