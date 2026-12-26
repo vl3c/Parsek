@@ -270,6 +270,8 @@ namespace Parsek.Logistics
             {
                 ConfigNode held = node.AddNode(HeldLaunchNode);
                 held.AddValue("launchUT", route.HeldLaunches[i].LaunchUT.ToString("R", ic));
+                if (route.HeldLaunches[i].WaitSeconds != 0.0)
+                    held.AddValue("waitSeconds", route.HeldLaunches[i].WaitSeconds.ToString("R", ic));
                 RouteDispatchEvaluator.EligibilityResult hold = route.HeldLaunches[i].Hold;
                 held.AddValue("kind", hold.Kind.ToString());
                 held.AddValue("reason", hold.Reason ?? string.Empty);
@@ -564,6 +566,7 @@ namespace Parsek.Logistics
                 TryParseDoubleWithDefault(held.GetValue("launchUT"), inv, ic, double.NaN, out double heldUT);
                 if (double.IsNaN(heldUT))
                     continue;
+                TryParseDoubleWithDefault(held.GetValue("waitSeconds"), inv, ic, 0.0, out double waitSeconds);
                 TryParseDoubleWithDefault(held.GetValue("shortfall"), inv, ic, 0.0, out double shortfall);
                 // A kind this build does not know keeps the ship home all the same.
                 if (!Enum.TryParse(held.GetValue("kind"), out RouteDispatchEvaluator.EligibilityFailureKind kind)
@@ -575,6 +578,7 @@ namespace Parsek.Logistics
                 (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(new HeldLaunch
                 {
                     LaunchUT = heldUT,
+                    WaitSeconds = waitSeconds,
                     Hold = new RouteDispatchEvaluator.EligibilityResult(
                         kind, held.GetValue("reason") ?? string.Empty, shortfall),
                     Counted = counted,

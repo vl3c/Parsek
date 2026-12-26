@@ -1526,6 +1526,12 @@ sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
 
 [[type]]
+name = "Parsek.Reaim.MoonCarriedLeg"
+reason = "when two stations and a moon line up for a flight that waits for that: the last such launch before a moment, and the longest and mean time between two"
+[type.fields]
+known = "process: at most 16, found again only by equal terms (the two stations' orbits and meetings, the moon's orbit), so a load can never read another save's"
+
+[[type]]
 name = "Parsek.Reaim.WindowPaths"
 reason = "the paths of a unit's windows, worked out from the terms they are asked with"
 [type.fields]
