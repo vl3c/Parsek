@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A STATION ROUND KERBIN TO ONE ROUND THE MUN DOCKS ON TWO LAUNCHES.
 # LIVE-PROVEN 2026-12-24_2357 PASS at cb949aa09, 469 s (todo MOON-TURN). Since 2026-12-26 its first launch leaves one
-# lap of the station earlier, on a coast 873 s shorter (todo MOON-TURN, "no plan hangs on the last digits"): the
-# flight of the new numbers is owed.
+# lap of the station earlier, on a coast 873 s shorter (todo MOON-TURN, "no plan hangs on the last digits"):
+# LIVE-PROVEN 2026-12-26_0215 PASS at 181aaf5de4, 499 s.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the arrival is timed to the station round the Mun, the ship
 # leaves when the station round Kerbin is where it was undocked from, and what does not fit is waited out in the

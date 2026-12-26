@@ -11,7 +11,8 @@ flight (`2026-12-25_0005`) was red on the map check itself; on the corrected che
 
 Since 2026-12-26 FFL-63's first ship leaves one lap of the station earlier (the place to aim its coast is no longer
 picked by the last digits, `2026-12-25-two-stations-on-the-way.md`): launch 131306.1, wait 487 s, a coast 873 s
-shorter, dock 157249.8; the second is as before. Its flight with these numbers is owed.
+shorter, dock 157249.8; the second is as before. LIVE-PROVEN
+with these numbers 2026-12-26_0215 (499 s, at `181aaf5de4`).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
