@@ -176,7 +176,7 @@ required = [
   "MISSIONMARK label=race30-lights ut=6[0-9]{2}\\.[\\s\\S]*?Recording started[\\s\\S]*?partaction [^\\n]*activate[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\2 rivals=1 [\\s\\S]*?MISSIONMARK label=race30-flew ut=",
 
   # ---- the other's flight is here with all its files before its date comes ----
-  "racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\d+ rivals=1 rival1=p_[0-9a-f]{32},\\d+,([1-9]\\d*),([1-9]\\d*)/\\2\\s[\\s\\S]*?launchfromeditor complete [\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\1 unplayable=0 [^\\n]*\\n[\\s\\S]*?MISSIONMARK label=race30-saw ut=",
+  "racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\d+ rivals=1 rival1=p_[0-9a-f]{32},\\d+,([1-9]\\d*),([1-9]\\d*)/\\2\\s[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\1 unplayable=0 [^\\n]*\\n[\\s\\S]*?MISSIONMARK label=race30-saw ut=",
 
   # ---- and climbs while this player stands on the pad: two readings, two heights ----
   "launchfromeditor complete [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=[1-9]\\d*\\s[\\s\\S]*?listhandles rivalGhost index=\\d+ rec=(\\S+) player=p_[0-9a-f]{6} body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=(\\d{2,5})\\s[\\s\\S]*?listhandles rivalGhost index=\\d+ rec=\\1 player=p_[0-9a-f]{6} body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=(?!\\2\\s)[1-9]\\d{3,4}\\s[\\s\\S]*?MISSIONMARK label=race30-saw ut=12[12]",

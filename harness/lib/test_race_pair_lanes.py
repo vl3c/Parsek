@@ -220,8 +220,8 @@ def flew(ut, own, rival, rival_seq, rival_flights, files):
 def saw(player, own_flights, seq, ut):
     return "\n".join([
         sync(2, own_flights, player, seq, 1, "3/3"),
-        "[TestCommands] launchfromeditor complete scene=FLIGHT vessel=Jumping_Flea pid=7 site=LaunchPad situation=PRELAUNCH elapsed=9.1s",
         "[RivalStore] built rivals=1 flights=1 unplayable=0 ms=1.5 leftovers=0 flags=0",
+        "[TestCommands] launchfromeditor complete scene=FLIGHT vessel=Jumping_Flea pid=7 site=LaunchPad situation=PRELAUNCH elapsed=9.1s",
         rival_ship(player, 412), rival_ship(player, 3127), mark("race30-saw", ut)])
 
 
