@@ -640,8 +640,8 @@ namespace Parsek.Tests
             MissionProfile p = Build(PlacedPartsShape());
             MissionProfileRow first = p.Rows.Single(r => r.Element == "Part placed: Panel" && r.UT == 150);
             MissionProfileRow second = p.Rows.Single(r => r.Element == "Part placed: Panel" && r.UT == 300);
-            Assert.Equal("panel", first.FoldedLineId);
-            Assert.Equal("panel2", second.FoldedLineId);
+            Assert.Equal(new[] { "panel" }, first.FoldedLineIds);
+            Assert.Equal(new[] { "panel2" }, second.FoldedLineIds);
 
             Assert.Equal("panel", RewatchJumpRows.ResolveMarkedLineId(p, "panel"));
             Assert.Equal(first.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel", 160));
@@ -650,7 +650,7 @@ namespace Parsek.Tests
             // Watching the kerbal still marks his own rows, and the row's jump still watches him.
             Assert.Equal(second.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "jeb", 310));
             Assert.Equal("jeb", RewatchJumpRows.BuildRequest(p.Rows, first, "test").LineId);
-            Assert.Null(p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb").FoldedLineId);
+            Assert.Empty(p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb").FoldedLineIds);
         }
 
         // catches: R1 swallowing a placed part that did something after its placement (it was
@@ -701,6 +701,103 @@ namespace Parsek.Tests
             Assert.False(MissionProfileBuilder.IsQuietPlacedPart(part));
             part.Reflown = false;
             Assert.True(MissionProfileBuilder.IsQuietPlacedPart(part));
+        }
+
+        // A probe that burns up from 500: at 505 a piece splits off, which splits again at 506,
+        // whose own last part goes at 507. shipEnd: when the probe's own recording ends.
+        private static RecordingTree BreakupShape(double shipEnd = 505, TerminalState shipTerminal = TerminalState.Destroyed,
+            double secondPieceEnd = 507, TerminalState secondPieceTerminal = TerminalState.Destroyed,
+            BranchPointType split = BranchPointType.JointBreak)
+        {
+            Recording ship = Leg(new ProfilePiece("ship", "Probe").Cp(0, 500, "Kerbin", 640000, 0.1)
+                .Sec(SegmentEnvironment.Atmospheric, 500, shipEnd, alt0: 69000, alt1: 60000), 0, shipEnd, 1, shipTerminal);
+            Recording half = Leg(new ProfilePiece("half", "Probe")
+                .Sec(SegmentEnvironment.Atmospheric, 505, 506, alt0: 60000, alt1: 58000), 505, 506, 2, TerminalState.Destroyed);
+            Recording core = Leg(new ProfilePiece("core", "Probe")
+                .Sec(SegmentEnvironment.Atmospheric, 506, secondPieceEnd, alt0: 58000, alt1: 1000),
+                506, secondPieceEnd, 3, secondPieceTerminal);
+            Recording tank = Leg(new ProfilePiece("tank", "Probe Debris")
+                .Sec(SegmentEnvironment.Atmospheric, secondPieceEnd - 0.1, secondPieceEnd), secondPieceEnd - 0.1,
+                secondPieceEnd, 4, TerminalState.Destroyed);
+            tank.IsDebris = true;
+            // As the recorder writes a piece that comes off: anchored to what it came off.
+            half.ParentAnchorRecordingId = "ship";
+            core.ParentAnchorRecordingId = "half";
+            tank.ParentAnchorRecordingId = "core";
+            return Tree("ship", new[] { ship, half, core, tank }, new[]
+            {
+                BP("b1", split, 505, new[] { "ship" }, new[] { "half" }, "DECOUPLE"),
+                BP("b2", BranchPointType.JointBreak, 506, new[] { "half" }, new[] { "core" }, "DECOUPLE"),
+                BP("b3", BranchPointType.JointBreak, secondPieceEnd - 0.1, new[] { "core" }, new[] { "tank" }, "DECOUPLE"),
+            });
+        }
+
+        // catches (rule R5, owner 2026-12-26): a probe that came apart as it burned up drawn as a
+        // chain of separations, each piece with its own header, Flight and End: Destroyed; the
+        // pieces listed as vessels in the Summary; or a watched piece marking no row.
+        [Theory]
+        [InlineData(BranchPointType.JointBreak)]
+        [InlineData(BranchPointType.Breakup)]
+        public void ShipDestroyedAsItBrokeUp_IsOneBreakupAndOneEnd(BranchPointType split)
+        {
+            MissionProfile p = Build(BreakupShape(split: split));
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+
+            MissionProfileRow breakup = p.Rows.Single(r => r.EventKind == ProfileEventKind.Breakup);
+            Assert.Equal("Breakup (3 pieces)", breakup.Element);
+            Assert.Equal("Breakup (3 pieces): the ship came apart as it was destroyed, and no piece survived.", breakup.Hover);
+            Assert.Equal(505, breakup.UT);
+            Assert.False(breakup.HasCaret);
+            Assert.Equal(new[] { "half", "core" }, breakup.FoldedLineIds);
+            Assert.True(p.Rows.Count(r => r.Element == "End: Destroyed") == 1, rows);
+            Assert.True(p.Rows.IndexOf(breakup) < p.Rows.FindIndex(r => r.Element == "End: Destroyed"), rows);
+            Assert.DoesNotContain(p.Rows, r => r.EventKind == ProfileEventKind.Separation
+                || r.EventKind == ProfileEventKind.StageSeparation || r.LineId == "half" || r.LineId == "core");
+            Assert.Equal("Vessels: Probe (Destroyed)", p.SummaryFacts.Single(f => f.StartsWith("Vessels:", StringComparison.Ordinal)));
+
+            Assert.Equal(breakup.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "half", 505.5));
+            Assert.Equal(breakup.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "core", 506.5));
+            Assert.Equal("ship", RewatchJumpRows.BuildRequest(p.Rows, breakup, "test").LineId);
+            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("breakups=1 breakupLinesFolded=2"));
+        }
+
+        // catches: R5 swallowing a separation that was one. The ship flew on after it (or was not
+        // destroyed at all), or a piece came down alive or outlived the ship by more than a
+        // moment: every separation, header and end stays.
+        [Theory]
+        [InlineData(508.0, TerminalState.Destroyed, 507.0, TerminalState.Destroyed, true)]
+        [InlineData(505.0, TerminalState.SubOrbital, 507.0, TerminalState.Destroyed, true)]
+        [InlineData(505.0, TerminalState.Destroyed, 507.0, TerminalState.Landed, false)]
+        [InlineData(505.0, TerminalState.Destroyed, 520.0, TerminalState.Destroyed, false)]
+        public void SeparationThatIsNoBreakup_KeepsItsRows(double shipEnd, TerminalState shipTerminal,
+            double pieceEnd, TerminalState pieceTerminal, bool halfBrokeUp)
+        {
+            MissionProfile p = Build(BreakupShape(shipEnd, shipTerminal, pieceEnd, pieceTerminal));
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+            MissionProfileLine ship = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "ship");
+            Assert.Null(MissionProfileBuilder.FindBreakup(ship));
+            Assert.Contains(p.Rows, r => r.EventKind == ProfileEventKind.Separation && r.LineId == "ship");
+            Assert.Contains(p.Rows, r => r.Kind == MissionProfileRowKind.Line && r.LineId == "half");
+            // The piece itself still reads as a break-up when that is how it ended.
+            List<string> brokeUp = p.Rows.Where(r => r.EventKind == ProfileEventKind.Breakup).Select(r => r.LineId).ToList();
+            Assert.True(brokeUp.SequenceEqual(halfBrokeUp ? new[] { "half" } : new string[0]), rows);
+            Assert.Equal(!halfBrokeUp, p.Rows.Any(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "core"));
+        }
+
+        // catches: a kerbal who left the ship in its last second folded with the pieces, or
+        // keeping the break-up from being read as one.
+        [Fact]
+        public void KerbalWhoLeftAsTheShipBrokeUp_KeepsTheEvaRows()
+        {
+            RecordingTree tree = BreakupShape();
+            Recording jeb = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(SegmentEnvironment.Atmospheric, 504.5, 600, alt0: 60000, alt1: 100), 504.5, 600, 9, TerminalState.Landed);
+            jeb.EvaCrewName = "Jebediah Kerman";
+            tree.AddOrReplaceRecording(jeb);
+            tree.BranchPoints.Add(BP("eva", BranchPointType.EVA, 504.5, new[] { "ship" }, new[] { "jeb" }));
+            MissionProfile p = Build(tree);
+            Assert.Contains(p.Rows, r => r.EventKind == ProfileEventKind.Breakup && r.Element == "Breakup (3 pieces)");
+            Assert.Contains(p.Rows, r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb");
         }
 
         // catches (rule R3): a kerbal line in space drawn as header + a bare `EVA` phase row that

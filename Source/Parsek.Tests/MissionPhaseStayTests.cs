@@ -431,5 +431,90 @@ namespace Parsek.Tests
             Assert.True(plan.Phases[plan.Phases.IndexOf(leg) + 1].Kind == ProfilePhaseKind.Reentry, Trace(plan));
             Assert.Equal("Mun free return", ProfileLabels.PhaseLabel(leg, "Kerbin", null));
         }
+
+        // A burn out of a solar orbit, then Jool's SOI on a hyperbola.
+        private static ProfilePiece ToJool(string id)
+            => Fire(new ProfilePiece(id).StartsOn("Sun").Cp(0, 1000, "Sun", 40000000000, 0.66), 1000, 25, "Sun", 14000000000)
+                .Cp(1025, 5000, "Sun", 41000000000, 0.67);
+
+        private static string Tree(ProfilePhase p)
+            => ProfileLabels.PhaseLabel(p, "Kerbin", null) + "[" + string.Join(", ",
+                p.SubPhases.Select(s => (s.StartUT, Tree(s)))
+                    .Concat(p.Events.Where(e => e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit)
+                        .Select(e => (e.UT, ProfileLabels.EventLabel(e, null, null, default(GameCalendar)))))
+                    .OrderBy(x => x.Item1).Select(x => x.Item2)) + "]";
+
+        // catches (V, 2026-12-26, Jool 2 - Fly-By): a moon passed so low that the pass has a
+        // low-band stretch had no flyby of its own (its entry sat in Jool's, its exit outside
+        // both), Jool's flyby ended at the moon's entry, its exit opened the solar orbit after
+        // it, and the leg read `Jool free return` on a probe that never came back to a planet.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Leg_PastJoolAndBop_EachFlybyHoldsItsOwnEntryAndExit(bool low)
+        {
+            ProfilePiece p = ToJool("bop" + low).Cp(5000, 9000, "Jool", -200000000, 1.2);
+            p = low
+                ? p.Cp(9000, 9200, "Bop", -134, 666).Sec(SegmentEnvironment.Approach, 9200, 9230, "Bop", 33000, 24000)
+                    .Cp(9230, 9400, "Bop", -134, 666)
+                : p.Cp(9000, 9400, "Bop", -134, 666);
+            p = p.Cp(9400, 20000, "Jool", -200000000, 1.2).Cp(20000, 30000, "Sun", 100000000000, 0.4);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Orbiting, "Sun", 100000000000, 0.4, 30000).Build());
+            Assert.True("Orbit,Transfer,Orbit" == string.Join(",", plan.Phases.Select(x => x.Kind)), Trace(plan));
+            Assert.Equal("Transfer to Jool[Jool flyby[Entered Jool SOI, Bop flyby[Entered Bop SOI, Left Bop SOI], Left Jool SOI]]",
+                Tree(plan.Phases[1]));
+            Assert.Equal("Sun orbit[]", Tree(plan.Phases[2]));
+        }
+
+        // catches: `Jool flyby` on a probe that passed Pol and then fell into Jool (V's Poll 1):
+        // it never left Jool, so only Pol has a flyby.
+        [Fact]
+        public void Leg_PastPolThenIntoJool_OnlyPolIsAFlyby()
+        {
+            ProfilePiece p = ToJool("pol").Cp(5000, 9000, "Jool", -200000000, 1.01).Cp(9000, 9400, "Pol", -100, 523)
+                .Cp(9400, 20000, "Jool", -200000000, 1.002)
+                .Sec(SegmentEnvironment.Atmospheric, 20000, 20006, "Jool", 200000, 133000);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Destroyed).Build());
+            Assert.True("Orbit,Transfer,Reentry" == string.Join(",", plan.Phases.Select(x => x.Kind)), Trace(plan));
+            Assert.Equal("Transfer to Jool[Entered Jool SOI, Pol flyby[Entered Pol SOI, Left Pol SOI]]", Tree(plan.Phases[1]));
+        }
+
+        // catches: two moons passed one after the other, the first one's exit left outside its
+        // flyby (only the last sub-phase kept its closing event).
+        [Fact]
+        public void Leg_PastTwoMoons_EachKeepsItsExit()
+        {
+            ProfilePiece p = ToJool("two").Cp(5000, 9000, "Jool", -200000000, 1.2).Cp(9000, 9400, "Bop", -134, 666)
+                .Cp(9400, 12000, "Jool", -200000000, 1.2).Cp(12000, 12400, "Pol", -100, 523)
+                .Cp(12400, 20000, "Jool", -200000000, 1.2).Cp(20000, 30000, "Sun", 100000000000, 0.4);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Orbiting, "Sun", 100000000000, 0.4, 30000).Build());
+            Assert.Equal("Transfer to Jool[Jool flyby[Entered Jool SOI, Bop flyby[Entered Bop SOI, Left Bop SOI], "
+                + "Pol flyby[Entered Pol SOI, Left Pol SOI], Left Jool SOI]]", Tree(plan.Phases[1]));
+        }
+
+        // catches: a pass through a planet's air on the way read outside that planet's flyby.
+        [Fact]
+        public void Leg_ThroughJoolsAirAndOut_AtmosphericFlybyInsideTheFlyby()
+        {
+            ProfilePiece p = ToJool("air").Cp(5000, 9000, "Jool", -200000000, 1.03)
+                .Sec(SegmentEnvironment.Atmospheric, 9000, 9100, "Jool", 200000, 190000)
+                .Cp(9100, 20000, "Jool", -210000000, 1.03).Cp(20000, 30000, "Sun", 100000000000, 0.4);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Orbiting, "Sun", 100000000000, 0.4, 30000).Build());
+            Assert.True("Transfer to Jool[Jool flyby[Entered Jool SOI, Atmospheric flyby[], Left Jool SOI]]"
+                == Tree(plan.Phases[1]), Trace(plan));
+        }
+
+        // catches: the exit moved into the stay it ended when the ship left with no burn (the
+        // transfer starts at the exit, so the exit is its first row).
+        [Fact]
+        public void SoiExit_WithNoBurn_OpensTheTransferItStarts()
+        {
+            ProfilePiece p = new ProfilePiece("drift").StartsOn("Mun")
+                .Sec(SegmentEnvironment.ExoBallistic, 0, 100, "Mun", 100000, 400000)
+                .Cp(100, 5000, "Kerbin", -3000000, 4);
+            PhasePlan plan = Analyze(p.Ends(TerminalState.Orbiting, "Kerbin", -3000000, 4, 5000).Build());
+            ProfilePhase leg = Single(plan, ProfilePhaseKind.Transfer);
+            Assert.True(leg.Events.Any(e => e.Kind == ProfileEventKind.SoiExit), Trace(plan));
+        }
     }
 }
