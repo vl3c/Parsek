@@ -34,15 +34,17 @@ concurrency:
 #   passed, and it is the check branch protection requires.
 #
 # Where the two C# jobs run: the `route` job decides (scripts/ci_pick_runner.py).
-# Vlad's PC hosts self-hosted Linux runners in WSL (label `parsek-pc`) and
-# publishes a heartbeat about once a minute while GitHub sees one of them
-# online (scripts/ci-runner-heartbeat.sh writes the repository variable
-# PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old sends both C# jobs
-# to the PC; a stale or missing one, or one with every runner busy, sends them
-# to GitHub's ubuntu-latest, so a PC that is off, asleep or full needs no
-# action. The repository variable
-# CI_LOCAL_RUNNER overrides it: `off` always uses the cloud, `force` always
-# the PC.
+# Vlad's PC hosts self-hosted Linux runners in WSL. How many of them take jobs
+# (carry the label `parsek-pc`) follows the PC's free memory
+# (scripts/ci_runner_scaler.py), and the PC publishes the count every 30 s
+# (scripts/ci-runner-heartbeat.sh writes the repository variable
+# PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old with a free runner
+# sends the xUnit job to the PC; anything else sends it to GitHub's
+# ubuntu-latest, so a PC that is off, asleep or full needs no action. The IL
+# graph job always runs on GitHub: there it still ends before the xUnit job
+# does on the PC, so a PC runner is worth more to the next pull request's
+# xUnit job. The repository variable CI_LOCAL_RUNNER overrides it: `off`
+# always uses the cloud, `force` always the PC, for both jobs.
 #
 # Whether the two C# jobs run at all: the `route` job also asks
 # scripts/ci_docs_merge.py about a pull request head. When the head only
@@ -82,6 +84,7 @@ jobs:
       checks: read
     outputs:
       runs_on: ${{ steps.pick.outputs.runs_on }}
+      runs_on_il: ${{ steps.pick.outputs.runs_on_il }}
       # `skip` only from the doc-only merge check below; anything else runs.
       csharp: ${{ steps.docs_merge.outputs.csharp || 'run' }}
       csharp_reason: ${{ steps.docs_merge.outputs.csharp_reason }}
@@ -110,6 +113,7 @@ jobs:
           if ! python3 scripts/ci_pick_runner.py; then
             echo "the pick failed; using the cloud"
             echo 'runs_on="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+            echo 'runs_on_il="ubuntu-latest"' >> "$GITHUB_OUTPUT"
           fi
 
       # Pull requests from this repository only: a push to main and a manual
@@ -131,7 +135,7 @@ jobs:
     name: tests (C# IL graph)
     needs: route
     if: needs.route.outputs.csharp != 'skip'
-    runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
+    runs-on: ${{ fromJSON(needs.route.outputs.runs_on_il) }}
     timeout-minutes: 30
     steps:
       # Fork PRs get no repo secrets, so the private DLL checkout below cannot
@@ -256,8 +260,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The xUnit suite, in parallel with the IL graph above: same runner choice,
-  # its own build. The suite runs as several xunit.console processes at once,
+  # The xUnit suite, in parallel with the IL graph above: on the PC
+  # when it has a free runner, its own build. The suite runs as several xunit.console processes at once,
   # each a disjoint set of test classes (Source/Parsek.Tests/TestShardFramework.cs),
   # and scripts/ci_test_shards.py proves every discovered test ran in exactly
   # one of them, so the job still runs the whole suite. The limit leaves room

@@ -83,6 +83,14 @@ class PickRunnerTests(unittest.TestCase):
             with open(out) as f:
                 text = f.read()
         self.assertIn('runs_on=["self-hosted", "parsek-pc"]\n', text)
+        self.assertIn('runs_on_il="ubuntu-latest"\n', text)
+        env["CI_LOCAL_RUNNER"] = "force"
+        with tempfile.TemporaryDirectory() as tmp:
+            env["GITHUB_OUTPUT"] = os.path.join(tmp, "out")
+            with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
+                pick.main()
+            with open(env["GITHUB_OUTPUT"]) as f:
+                self.assertIn('runs_on_il=["self-hosted", "parsek-pc"]\n', f.read())
         env["IS_FORK"] = "true"
         with tempfile.TemporaryDirectory() as tmp:
             env["GITHUB_OUTPUT"] = os.path.join(tmp, "out")
