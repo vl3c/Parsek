@@ -229,7 +229,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryResolveStashableUnfinishedFlightRewindPoint_LandedChildFindsRpSlot()
+        public void TryResolveSafeEndingRewindPoint_LandedChildFindsRpSlot()
         {
             var landed = new Recording
             {
@@ -247,7 +247,7 @@ namespace Parsek.Tests
             };
             InstallScenarioWithRp(rp);
 
-            bool resolved = RecordingsTableUI.TryResolveStashableUnfinishedFlightRewindPoint(
+            bool resolved = RecordingsTableUI.TryResolveSafeEndingRewindPoint(
                 landed, out RewindPoint resolvedRp, out int slotListIndex, out string reason);
 
             Assert.True(resolved);
@@ -260,7 +260,7 @@ namespace Parsek.Tests
         [InlineData(TerminalState.Recovered)]
         [InlineData(TerminalState.Docked)]
         [InlineData(TerminalState.Boarded)]
-        public void TryResolveStashableUnfinishedFlightRewindPoint_WorldInteractingTerminalRejected(
+        public void TryResolveSafeEndingRewindPoint_WorldInteractingTerminalRejected(
             TerminalState terminal)
         {
             var rec = new Recording
@@ -278,7 +278,7 @@ namespace Parsek.Tests
                 ChildSlots = new List<ChildSlot> { MakeSlot(0, "rec_unsafe") }
             });
 
-            bool resolved = RecordingsTableUI.TryResolveStashableUnfinishedFlightRewindPoint(
+            bool resolved = RecordingsTableUI.TryResolveSafeEndingRewindPoint(
                 rec, out RewindPoint rp, out int slotListIndex, out string reason);
 
             Assert.False(resolved);
@@ -288,11 +288,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void StashedLandedChildResolvesAsUnfinishedFlightAndNoLongerStashable()
+        public void StashedLandedChildResolvesAsUnfinishedFlightAndNotAsSafeEnding()
         {
             // A stashed-and-opened stable leaf: stash demoted its tip to
             // CommittedProvisional (open), so it resolves as an Unfinished
-            // Flight and the monotonic Stashed bit blocks a re-stash.
+            // Flight, never as a closed safe ending.
             var landed = new Recording
             {
                 RecordingId = "rec_landed",
@@ -311,20 +311,20 @@ namespace Parsek.Tests
 
             bool ufResolved = RecordingsTableUI.TryResolveUnfinishedFlightRewindPoint(
                 landed, out RewindPoint ufRp, out int ufSlot);
-            bool stashResolved = RecordingsTableUI.TryResolveStashableUnfinishedFlightRewindPoint(
-                landed, out RewindPoint stashRp, out int stashSlot, out string reason);
+            bool safeResolved = RecordingsTableUI.TryResolveSafeEndingRewindPoint(
+                landed, out RewindPoint safeRp, out int safeSlot, out string reason);
 
             Assert.True(ufResolved);
             Assert.Same(rp, ufRp);
             Assert.Equal(0, ufSlot);
-            Assert.False(stashResolved);
-            Assert.Null(stashRp);
-            Assert.Equal(-1, stashSlot);
+            Assert.False(safeResolved);
+            Assert.Null(safeRp);
+            Assert.Equal(-1, safeSlot);
             Assert.Equal("alreadyStashed", reason);
         }
 
         [Fact]
-        public void TryResolveStashableUnfinishedFlightRewindPoint_AlreadyUnfinishedFlightReturnsFalse()
+        public void TryResolveSafeEndingRewindPoint_AlreadyUnfinishedFlightReturnsFalse()
         {
             var crash = new Recording
             {
@@ -341,7 +341,7 @@ namespace Parsek.Tests
                 ChildSlots = new List<ChildSlot> { MakeSlot(0, "rec_crash") }
             });
 
-            bool resolved = RecordingsTableUI.TryResolveStashableUnfinishedFlightRewindPoint(
+            bool resolved = RecordingsTableUI.TryResolveSafeEndingRewindPoint(
                 crash, out RewindPoint rp, out int slotListIndex, out string reason);
 
             Assert.False(resolved);
@@ -727,10 +727,10 @@ namespace Parsek.Tests
             string resolverBlock = SourceScanText.StripCSharpComments(rewindSrc).Substring(resolverStart, resolverEnd - resolverStart);
 
             int rpRoute = resolverBlock.IndexOf("ResolveUnfinishedFlightRewindRoute(", StringComparison.Ordinal);
-            int stashRoute = resolverBlock.IndexOf("TryResolveStashableUnfinishedFlightRewindPoint(", StringComparison.Ordinal);
+            int safeRoute = resolverBlock.IndexOf("TryResolveSafeEndingRewindPoint(", StringComparison.Ordinal);
 
             Assert.True(rpRoute >= 0, "Re-Fly decision should check RP-backed unfinished-flight rewind.");
-            Assert.True(stashRoute > rpRoute, "Fly/Seal routing must take precedence over Stash/Seal routing.");
+            Assert.True(safeRoute > rpRoute, "An unfinished flight must be read before a safely ended ship.");
             Assert.DoesNotContain("unfinishedFlightRowDepth > 0 && DrawUnfinishedFlightRewindButton", rowBlock);
             Assert.Contains("DrawDisabledUnfinishedFlightRewindButton(", uiSrc);
             Assert.Contains("ResolveUnfinishedFlightRewindRoute(", uiSrc);

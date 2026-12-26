@@ -295,13 +295,13 @@ namespace Parsek
             {
                 discardLine =
                     "- Discard Re-Fly: abandon this attempt, restore the rewind-point save, " +
-                    "and return to the VAB or SPH. The STASH entry stays available.\n";
+                    "and return to the VAB or SPH. You can fly it again later.\n";
             }
             else
             {
                 discardLine =
                     "- Discard Re-Fly: abandon this attempt, restore the rewind-point save, " +
-                    "and return to the Space Center. The STASH entry stays available.\n";
+                    "and return to the Space Center. You can fly it again later.\n";
             }
 
             return

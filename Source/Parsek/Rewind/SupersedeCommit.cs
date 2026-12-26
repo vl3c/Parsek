@@ -944,6 +944,19 @@ namespace Parsek
                     marker, provisional, scenario, logFallback: true,
                     isPrediction: false);
 
+            // An attempt that recorded nothing replaces nothing (AppendRelations refuses it), so the
+            // slot still holds the flight it held before and the player's chance to fly it stays.
+            if (classification.AutoSealSlot
+                && !SlotHoldsAttempt(classification.Slot, provisional, scenario, out string slotTipId))
+            {
+                classification.AutoSealSlot = false;
+                ParsekLog.Info(Tag,
+                    $"Auto-seal skipped slot={classification.SlotListIndex.ToString(CultureInfo.InvariantCulture)} " +
+                    $"rec={provisional.RecordingId ?? "<no-id>"} rp={classification.RewindPointId ?? "<no-rp>"} " +
+                    $"slotTip={slotTipId} reason={classification.AutoSealReason ?? "<none>"}: " +
+                    "the attempt replaced nothing");
+            }
+
             provisional.MergeState = classification.NewState;
             // Open/closed is read from the slot's WALKED tip (the same recording
             // CommitTree's Site A demotes, Seal / Stash flip and the reaper read). When
@@ -2310,7 +2323,7 @@ namespace Parsek
         // is the provisional fork, which FlipMergeStateAndClearTransient set to
         // Immutable above before this runs). Open/closed is read from that tip
         // MergeState (collapse-seal-into-mergestate plan §7.3). The slot bit set
-        // here (SealedForGood) only ends the Stash offer on the sealed flight.
+        // here (SealedForGood) only ends the offer of Fly on the sealed flight.
         private static void ApplyAutoSealAfterSafetyClose(
             MergeStateClassification classification,
             Recording provisional,
@@ -2329,6 +2342,19 @@ namespace Parsek
                 $"terminal={DescribeTerminalForLogs(provisional)} " +
                 $"reason={classification.AutoSealReason ?? "<none>"} " +
                 $"slotsMarked={marked.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>True when the merged attempt is what the slot now leads to: both walk to one
+        /// recording. A slot that leads nowhere counts as held, so an unreadable slot seals as
+        /// before.</summary>
+        private static bool SlotHoldsAttempt(
+            ChildSlot slot, Recording attempt, ParsekScenario scenario, out string slotTipId)
+        {
+            slotTipId = slot?.EffectiveRecordingId(scenario.RecordingSupersedes);
+            return string.IsNullOrEmpty(slotTipId)
+                || string.Equals(slotTipId,
+                    EffectiveState.EffectiveTipRecordingId(attempt.RecordingId, scenario.RecordingSupersedes),
+                    StringComparison.Ordinal);
         }
 
         private static bool TryResolveSlotForMergeClassification(

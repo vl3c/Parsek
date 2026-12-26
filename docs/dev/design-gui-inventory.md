@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-26, Fly instead of Stash (owner ruling, todo STASH-BUTTON-BECOMES-FLY,
+`docs/parsek-rewind-to-separation-design.md` 6.25.3). The `Stash` button, its hover and its refusal
+message (3.14, **107** producers) are gone. The row of a ship that ended safely shows `Fly` + `Seal`, in both tabs, on one row
+per ship. Its `Fly` hover: `Fly this ship again from the separation moment. A merge replaces how it
+ended here.` The Re-Fly dialog opens with what a merge replaces. The `STASH` folder is
+now called `Unfinished Flights` (the label alone: it is not saved), and the Discard line of the
+Re-Fly exit dialog ends `You can fly it again later.` The Timeline is unchanged.
+
 SURFACE CHANGE 2026-12-26, Stash and Seal on a ship that ended safely (todo
 SEAL-ON-A-LANDED-SHIP-DOES-NOTHING). No new control. `Seal` on a row that offers `Stash` + `Seal`
 now takes both buttons off that row for good. After `Stash`, a launch recorded in several pieces
@@ -992,7 +1000,7 @@ describes the first row under it:
 | 5 | `Start event` | `ColW_StartEvent` 110 | the first vessel row's start event (`MissionPresentation.MissionStartEventText`) | blank | event word |
 | 6 | `End event` | `ColW_EndEvent` 85 | the primary vessel's outcome | blank | terminal word |
 | 7 | `End time` | `ColW_EndTime` 120 | the mission span's end date | blank | date |
-| 8 | `Interact` (centred plain label) | `ColW_Interact` 116 | `Watch` / `W*` | `Rewind` or `Forward` when one applies, else a reserved button-sized slot | `Stash` + `Seal` or `Fly` + `Seal` (vessel rows), `Go to` (Docked partner rows), blank (chapter and partner-journey rows, and an interval detail row whose recording is its vessel row's own target: owner decision 2026-11-22, it repeated that button; `IntervalRowDrawsReFly`) |
+| 8 | `Interact` (centred plain label) | `ColW_Interact` 116 | `Watch` / `W*` | `Rewind` or `Forward` when one applies, else a reserved button-sized slot | `Fly` + `Seal` (vessel rows), `Go to` (Docked partner rows), blank (chapter and partner-journey rows, and an interval detail row whose recording is its vessel row's own target: owner decision 2026-11-22, it repeated that button; `IntervalRowDrawsReFly`) |
 
 `MissionsTabColumnSequenceTests` pins the column sequence of the header against both bar
 lines, the vessel row, the interval row, the chapter header row and both Docked partner row
@@ -1008,7 +1016,7 @@ right padding (`IndexHeaderRightPadding`), so the cell keeps its width and no ot
 The Interact column carries every per-row action, on one width system:
 `InteractButtonWidth` 100 for a single button (`Watch` on line 1 and `Rewind` / `Forward` on
 line 2 at the same x, `Go to`), `InteractPairButtonWidth` 48 for
-each half of a pair (`Fly` / `Stash` + `Seal`), `InteractButtonGap` 4, so
+each half of a pair (`Fly` + `Seal`), `InteractButtonGap` 4, so
 `2 * pair + gap == single`;
 the column is the single plus an 8 px inset each side (`InteractCellInset`). The Re-Fly pair
 is the Recordings tab's own cell drawn at that geometry
@@ -1120,7 +1128,7 @@ expanded `after undock: Depot Station Duna I (mission 'Kerbal X #5') left - (pod
 and the partner's half is a partner row beside it
 (`Depot Station Duna I (mission 'Kerbal X #5')   Undocked (Duna Supply 1) -> Orbiting`); when
 the ship kept the identity, the partner's half is likewise a partner row beside it. A vessel
-row's Interact `Fly` / `Stash` + `Seal` resolves off the run the row ENDS on
+row's Interact `Fly` + `Seal` resolves off the run the row ENDS on
 (`MissionVesselRow.InteractHeadId`): across an own-side undock that is the ship's own
 post-undock recording (an Undock is a Re-Fly split, so it is a real slot), and a split partner
 half carries its own leg's. A double-click on one of the mission's own ship rows (both
@@ -1175,7 +1183,7 @@ green while it flies, then its ending word.
 
 Row kinds and what each blanks: GROUP HEADER (`DrawGroupTree`; Period and Re-Fly always blank),
 CHAIN BLOCK and GROUPED BLOCK (`DrawRecordingBlock`; Phase, Period, Watch, Re-Fly, Archive
-blank), the virtual STASH group (the Unfinished Flights group, `UI/UnfinishedFlightsGroup.cs`;
+blank), the virtual `Unfinished Flights` group (`UI/UnfinishedFlightsGroup.cs`;
 Loop, Period, Watch, Rewind, Re-Fly blank), and the RECORDING leaf (all columns). There
 is no separate detail row: expansion is a caret that renders CHILD rows of the same kinds,
 with box-drawing connectors and per-level indents.
@@ -1220,7 +1228,7 @@ Notable control semantics in the body:
 | folder header double-click | inline rename through `MissionGroupLink.RenameMissionGroup` | only a mission's root folder (`CanRenameFolder`); any other header only expands or collapses. No `G`, `S` or `X` since 2026-12-09, and recordings are never player-deletable |
 | `W` / `W*` | `flight.EnterWatchMode(ri)` | `IsWatchButtonEnabled`; the column draws only in flight |
 | `FF` / `R` | `ShowFastForwardConfirmation` / `ShowRewindConfirmation` | `RewindLauncher.CanFastForward` / `CanRewind`, refusal as the hover; `R` is suppressed entirely on an unfinished-flight row. SHOWN ONCE: a row under a folder / block that DREW the same target (same committed index) draws a blank cell (`IsTimeTargetShownByEnclosingRow`, `ResolveChildEnclosingTimeTargets`); STASH resets the inherited targets, so its rows keep theirs |
-| `Fly` + `Seal` / `Stash` + `Seal` | `RewindInvoker.ShowDialog` / `UnfinishedFlightSealHandler.ShowConfirmation` / `UnfinishedFlightStashHandler.TryStash` | `ResolveReFlyColumnAction` |
+| `Fly` + `Seal` | `RewindInvoker.ShowDialog` / `UnfinishedFlightSealHandler.ShowConfirmation` | `ResolveReFlyColumnAction` |
 
 Pictures: `ksc-missions-recordings-advanced`, `ksc-missions-recordings-collapsed-advanced`,
 `ksc-missions-recordings-chain-advanced` (one group folder open with one chain block expanded)
@@ -2165,7 +2173,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (110 producers)
+### 3.14 Screen messages (107 producers)
 
 The whole non-window notification budget, grouped by trigger class: 110 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -2235,6 +2243,7 @@ todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One
 2026-12-23, S14-G1): a saved ship waits for parts that are not installed, once per ship and game start.
 Two have left (108, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `Loop stopped: ...` /
 `Loop resumed: ...`; a loop no longer stops for its station.
+One has left (107, 2026-12-26, todo STASH-BUTTON-BECOMES-FLY): `Cannot stash ...`, with its button.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2250,7 +2259,7 @@ Two have left (108, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `L
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
-| Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
+| Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |

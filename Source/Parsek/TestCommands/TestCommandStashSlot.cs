@@ -22,10 +22,11 @@ namespace Parsek.TestCommands
     /// <c>UnfinishedFlightStashHandler.TryStash</c> call; everything decidable without KSP
     /// lives here so it is xUnit-covered.
     ///
-    /// <para><b>What it reproduces.</b> The per-row Stash button in the Recordings table's
-    /// Re-Fly column (<c>RecordingsTableUI.HandleStashUnfinishedFlightClick</c>), which the
-    /// table draws only on a stable Rewind Point leaf the default Unfinished Flights
-    /// predicate excluded, and which calls <c>UnfinishedFlightStashHandler.TryStash</c>:
+    /// <para><b>What it reproduces.</b> The per-row Stash button of 1.0.5 and older, which the Recordings
+    /// table drew on a stable Rewind Point leaf the default Unfinished Flights predicate
+    /// excluded. The button is gone (owner, 2026-12-26: the row shows Fly instead); the verb
+    /// stays, to hold a rewind point through a lane and to stand for saves that carry a
+    /// stashed slot. It calls <c>UnfinishedFlightStashHandler.TryStash</c>:
     /// set the monotonic <c>ChildSlot.Stashed</c> bit and open the slot by demoting its
     /// effective chain+supersede tip <c>Immutable -&gt; CommittedProvisional</c>. After it the
     /// row reads as an Unfinished Flight and offers Fly (the re-fly, which the seam drives
@@ -34,8 +35,8 @@ namespace Parsek.TestCommands
     /// <para><b>One addressing spelling: <c>rp=</c> + <c>slot=</c></b>, <c>SealSlot</c>'s slot
     /// mode verbatim, including its <c>unknown-rp</c> / <c>unknown-slot</c> vocabulary and
     /// the "an absent slot is just an unresolvable target" choice. There is no
-    /// <c>tree=</c> mode: stashing is a per-slot player intent, and a tree-wide stash would
-    /// open slots no player asked for.</para>
+    /// <c>tree=</c> mode: stashing is per slot, and a tree-wide stash would
+    /// open slots no lane asked for.</para>
     /// </summary>
     internal static class TestCommandStashSlot
     {

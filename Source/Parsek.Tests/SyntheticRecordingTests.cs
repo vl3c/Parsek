@@ -9163,6 +9163,108 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- landed-piece-no-sample: a dropped piece that kept no ground sample -----
+        //
+        // The subject of TSS-5 (todo LANDED-SPAWN-HANGS-IN-THE-AIR). One committed
+        // single-recording tree, "Dropped Stage", Landed 310 m from the launch pad. Spot, height
+        // and stored ground height are those of the stage lane KSS-1 dropped there (2026-12-26_1748),
+        // whose stored ground height is the one the end spawn read, so the lane knows the ground.
+        // No point carries a ground clearance: that stage left physics range 0.7 s after it landed.
+
+        internal const string LandedPieceVesselName = "Dropped Stage";
+        internal const string LandedPieceRecordingId = "landed-piece-no-sample-a";
+        internal const double LandedPieceLat = -0.0869510456698222;
+        internal const double LandedPieceLon = -74.528141744227369;
+        internal const double LandedPieceAlt = 63.907537650782615;
+        internal const double LandedPieceGroundAtEnd = 63.32245324307587;
+        internal const double LandedPieceStartOffsetSeconds = 60.0;
+        internal const double LandedPieceWindowSeconds = 60.0;
+
+        internal static RecordingBuilder LandedPieceRecording(double baseUT)
+        {
+            const string id = LandedPieceRecordingId;
+            double t0 = baseUT + LandedPieceStartOffsetSeconds;
+            double tEnd = t0 + LandedPieceWindowSeconds;
+            var b = new RecordingBuilder(LandedPieceVesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            b.AddPoint(t0, LandedPieceLat, LandedPieceLon, LandedPieceAlt + 200.0);
+            b.AddPoint((t0 + tEnd) * 0.5, LandedPieceLat, LandedPieceLon, LandedPieceAlt + 100.0);
+            b.AddPoint(tEnd, LandedPieceLat, LandedPieceLon, LandedPieceAlt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", LandedPieceLat, LandedPieceLon, LandedPieceAlt);
+            b.WithTerrainHeightAtEnd(LandedPieceGroundAtEnd);
+            b.WithGhostVisualSnapshot(LandedPieceShip());
+            b.WithVesselSnapshot(LandedPieceShip());
+            return b;
+        }
+
+        private static VesselSnapshotBuilder LandedPieceShip() =>
+            VesselSnapshotBuilder.FlatProbeLander(LandedPieceVesselName,
+                    pid: ScenarioWriter.DeriveVesselPersistentId(LandedPieceRecordingId))
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(LandedPieceRecordingId))
+                .AsLanded(LandedPieceLat, LandedPieceLon, LandedPieceAlt);
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LandedPiece_KeepsItsHeightAndPrintsTheLanesLine(bool groundStored)
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            try
+            {
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    LandedPieceRecording(21.16), LandedPieceRecordingId);
+                Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+                Assert.All(rec.Points, p => Assert.True(double.IsNaN(p.recordedGroundClearance)));
+                if (!groundStored) // As every build before the fix read it.
+                    rec.TerrainHeightAtEnd = double.NaN;
+
+                VesselSpawner.SelectSpawnCoordinates(rec, rec.Points[rec.Points.Count - 1],
+                    out _, out double lat, out double lon, out double alt);
+                double put = VesselSpawner.ClampAltitudeForLanded(alt, LandedPieceGroundAtEnd, 0, rec.VesselName,
+                    VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt));
+                Assert.Equal(groundStored ? LandedPieceAlt : LandedPieceGroundAtEnd + 2.0, put, 6);
+
+                string spec = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "harness", "scenarios",
+                    "TSS-5-dropped-piece-keeps-its-height.toml"));
+                Match keeps = Regex.Match(spec, "\"(LANDED spawn [^\\r\\n]*keeps its recorded height[^\\r\\n]*)\",");
+                Match raised = Regex.Match(spec, "\"(Clamped altitude for LANDED spawn [^\\r\\n]*)\",");
+                Assert.True(keeps.Success && raised.Success, "the lane pins both height lines");
+                string line = Assert.Single(logLines, l => l.Contains("LANDED spawn #0 (Dropped Stage)"));
+                Assert.Equal(groundStored, Regex.IsMatch(line, keeps.Groups[1].Value.Replace("\\\\", "\\")));
+                Assert.Equal(!groundStored, Regex.IsMatch(line, raised.Groups[1].Value.Replace("\\\\", "\\")));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>landed-piece-no-sample</c> preset behind <c>TSS-5</c>:
+        /// <see cref="LandedPieceRecording"/> as one committed single-recording tree, no
+        /// RewindPoint sidecar. Same env contract and guarded purge as every sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("landed-piece-no-sample-fixture")]
+        public void InjectLandedPieceNoSample()
+        {
+            InjectSingleSubjectPreset("landed-piece-no-sample-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(LandedPieceRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + LandedPieceVesselName, content);
+                    Assert.Contains(LandedPieceRecordingId, content);
+                    Assert.Contains("terrainHeightAtEnd", content);
+                    Assert.Contains("TERMINAL_POSITION", content);
+                });
+        }
+
         // ----- resumed-spawn-dock (CI-14) and hold-copy-refly (CI-15): DriftDockPresets -----
 
         /// <summary>

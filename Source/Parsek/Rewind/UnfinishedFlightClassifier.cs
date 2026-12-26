@@ -129,10 +129,16 @@ namespace Parsek
             out string reason,
             RecordingTree treeContext = null,
             bool allowNotCommitted = false,
-            int? focusSlotOverride = null)
+            int? focusSlotOverride = null,
+            string askedForRecordingId = null)
         {
             reason = null;
+            // Log lines only. A recording judged on behalf of another row may be asked about with
+            // another rewind point than its own row uses, so it gets a line of its own: under one
+            // key the two verdicts would replace each other at every draw.
             string recId = rec?.RecordingId ?? "<no-id>";
+            if (askedForRecordingId != null)
+                recId += " for=" + askedForRecordingId;
 
             if (rec == null)
             {
@@ -638,6 +644,11 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The closed slot of a safely ended ship that can still be flown again: the row's Fly
+        /// (<c>RecordingsTableUI.TryResolveSafeEndingRewindPoint</c>, one row per slot) and the
+        /// StashSlot test command, which opens the slot, both read it.
+        /// </summary>
         internal static bool TryResolveStashableRewindPointForRecording(
             Recording rec,
             out RewindPoint rp,
@@ -703,9 +714,21 @@ namespace Parsek
             }
 
             string defaultReason;
-            if (TryQualify(rec, slot, rp, out defaultReason))
+            Recording openReFlight;
+            if (TryQualify(rec, slot, rp, out defaultReason)
+                || HoldsOpenReFlight(rec, slot, rp, out openReFlight))
             {
                 reason = "alreadyUnfinishedFlight";
+                rp = null;
+                slotListIndex = -1;
+                return false;
+            }
+
+            // The good ending is no longer the ship's: the Re-Fly that replaced it has its own row,
+            // and a Seal here would close that flight's slot.
+            if (OwnEndingWasReplaced(rec, supersedes))
+            {
+                reason = "endingReplaced";
                 rp = null;
                 slotListIndex = -1;
                 return false;
@@ -1117,7 +1140,7 @@ namespace Parsek
                 && AnySlotStashed()
                 && IsPotentialManualStashShape(rec)
                 && HasStashedResolvedSlot(rec);
-            if (!defaultCandidate && !stashedCandidate)
+            if (!defaultCandidate && !stashedCandidate && !OriginSlotHoldsOpenReFlight(rec))
             {
                 reason = "not an unfinished flight";
                 return false;
@@ -1140,6 +1163,82 @@ namespace Parsek
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/> is the slot's origin, still visible in front of a good
+        /// ending that a merged Re-Fly replaced, and that Re-Fly left the slot open (it crashed, or
+        /// ended sub-orbital). A merge cuts an origin that began before the separation: its first
+        /// piece stays, and only the later one is superseded. That piece draws the slot's row, but
+        /// its own walk (<see cref="EffectiveState.WalkSlotVessel"/>) follows no supersede and
+        /// still reads the replaced ending, so the row is judged by the Re-Fly.
+        /// </summary>
+        internal static bool HoldsOpenReFlight(
+            Recording rec, ChildSlot slot, RewindPoint rp, out Recording reFlight)
+        {
+            reFlight = null;
+            if (rec == null || slot == null || rp == null
+                || !string.Equals(rec.RecordingId, slot.OriginChildRecordingId, StringComparison.Ordinal))
+                return false;
+
+            var supersedes = GetScenarioSupersedes(ParsekScenario.Instance);
+            if (supersedes.Count == 0 || !EffectiveState.IsVisible(rec, supersedes))
+                return false;
+            string tipId = slot.EffectiveRecordingId(supersedes);
+            if (string.IsNullOrEmpty(tipId)
+                || string.Equals(tipId, rec.RecordingId, StringComparison.Ordinal))
+                return false;
+            Recording tip = EffectiveState.FindCommittedRecordingByIdRaw(tipId);
+            if (tip == null || tip.MergeState != MergeState.CommittedProvisional)
+                return false;
+            if (!OwnEndingWasReplaced(rec, supersedes))
+                return false;
+
+            string reason;
+            if (!TryQualify(tip, slot, rp, out reason, askedForRecordingId: rec.RecordingId))
+                return false;
+            reFlight = tip;
+            return true;
+        }
+
+        /// <summary>True when a merged Re-Fly replaced the ending that the recording's own walk
+        /// reads.</summary>
+        private static bool OwnEndingWasReplaced(
+            Recording rec, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (supersedes == null || supersedes.Count == 0)
+                return false;
+            Recording ownEnding = EffectiveState.ResolveTerminalRecordingAcrossSwitchContinuations(rec, null);
+            return ownEnding != null && !EffectiveState.IsVisible(ownEnding, supersedes);
+        }
+
+        private static bool IsSlotOrigin(Recording rec)
+        {
+            var scenario = ParsekScenario.Instance;
+            List<RewindPoint> points = object.ReferenceEquals(null, scenario) ? null : scenario.RewindPoints;
+            for (int i = 0; points != null && i < points.Count; i++)
+            {
+                List<ChildSlot> slots = points[i]?.ChildSlots;
+                for (int s = 0; slots != null && s < slots.Count; s++)
+                    if (string.Equals(slots[s]?.OriginChildRecordingId, rec.RecordingId, StringComparison.Ordinal))
+                        return true;
+            }
+            return false;
+        }
+
+        private static bool OriginSlotHoldsOpenReFlight(Recording rec)
+        {
+            RewindPoint rp;
+            int slotListIndex;
+            string reason;
+            Recording reFlight;
+            return rec != null
+                && GetScenarioSupersedes(ParsekScenario.Instance).Count > 0
+                && IsSlotOrigin(rec)
+                && TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out reason)
+                && rp?.ChildSlots != null
+                && slotListIndex >= 0 && slotListIndex < rp.ChildSlots.Count
+                && HoldsOpenReFlight(rec, rp.ChildSlots[slotListIndex], rp, out reFlight);
         }
 
         /// <summary>Whether any slot of the save is stashed: most saves have none, and then no
@@ -1278,7 +1377,7 @@ namespace Parsek
 
         private static bool StashedTerminalQualifies(TerminalState terminal)
         {
-            // Manual Stash is intentionally narrower than "stable terminal":
+            // The offer of a closed slot is intentionally narrower than "stable terminal":
             // recovery, dock/merge, and board/absorb outcomes have already
             // changed career state or another vessel and are not safe to re-fly.
             return terminal == TerminalState.Landed
@@ -1289,10 +1388,9 @@ namespace Parsek
 
         private static bool IsManualStashOverrideReason(string reason)
         {
-            // Stash only covers default-excluded stable leaves. Crashed rows are
-            // already Unfinished Flights, so they reject earlier as
-            // alreadyUnfinishedFlight instead of becoming stashable. An EVA kerbal
-            // (evaNotSeparation) is never stashable either.
+            // Only default-excluded stable leaves. Crashed rows are already
+            // Unfinished Flights, so they reject earlier as alreadyUnfinishedFlight.
+            // An EVA kerbal (evaNotSeparation) never qualifies either.
             return string.Equals(reason, "stableTerminal", StringComparison.Ordinal)
                 || string.Equals(reason, "stableTerminalFocusSlot", StringComparison.Ordinal)
                 || string.Equals(reason, "noFocusSignalOrbiting", StringComparison.Ordinal);

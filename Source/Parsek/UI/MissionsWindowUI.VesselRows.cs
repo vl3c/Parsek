@@ -183,7 +183,7 @@ namespace Parsek
 
             GUI.color = prevColor;
 
-            // Interact: the vessel's head recording's Fly / Stash + Seal (the only interval key
+            // Interact: the vessel's head recording's Fly + Seal (the only interval key
             // that IS a real recording id - same resolution the first interval row had in the
             // staircase), or a blank cell.
             // The run the row ends on carries it (MissionVesselRow.InteractHeadId): across an

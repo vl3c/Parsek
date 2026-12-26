@@ -609,7 +609,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(TerminalState.Landed, true)]
         [InlineData(TerminalState.Destroyed, false)]
-        public void ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain(
+        public void ReFlyMerge_ThatSealsItself_IsNotOfferedAgain(
             TerminalState terminal, bool sealedByMerge)
         {
             const string bpId = "bp_stage";
@@ -651,6 +651,48 @@ namespace Parsek.Tests
                     ? RecordingsTableUI.ReFlyColumnAction.None
                     : RecordingsTableUI.ReFlyColumnAction.FlySeal,
                 RecordingsTableUI.ResolveReFlyColumnAction(provisional));
+        }
+
+        [Fact]
+        public void ReFlyMerge_OfAnAttemptThatRecordedNothing_KeepsFlyOnTheSafeShip()
+        {
+            const string bpId = "bp_stage";
+            var origin = Rec("rec_origin", "tree_1", terminal: TerminalState.Orbiting);
+            var other = Rec("rec_other", "tree_1", state: MergeState.CommittedProvisional,
+                terminal: TerminalState.Destroyed);
+            origin.ParentBranchPointId = bpId;
+            other.ParentBranchPointId = bpId;
+            InstallTree("tree_1",
+                new List<Recording> { origin, other },
+                new List<BranchPoint>());
+            var provisional = AddProvisional("rec_provisional", "tree_1",
+                TerminalState.Landed, supersedeTargetId: "rec_origin");
+            provisional.ParentBranchPointId = bpId;
+            provisional.Points.Clear();
+            var scenario = InstallScenario(Marker("rec_origin", "rec_provisional"));
+            var rp = new RewindPoint
+            {
+                RewindPointId = "rp_1",
+                BranchPointId = bpId,
+                FocusSlotIndex = 0,
+                ChildSlots = new List<ChildSlot>
+                {
+                    new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "rec_origin", Controllable = true },
+                    new ChildSlot { SlotIndex = 1, OriginChildRecordingId = "rec_other", Controllable = true },
+                }
+            };
+            scenario.RewindPoints.Add(rp);
+
+            MergeThroughJournal(scenario.ActiveReFlySessionMarker, provisional);
+
+            Assert.Empty(scenario.RecordingSupersedes);
+            Assert.Contains(rp, scenario.RewindPoints);
+            Assert.False(rp.ChildSlots[0].SealedForGood);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySealSafeEnding,
+                RecordingsTableUI.ResolveReFlyColumnAction(origin));
+            Assert.Contains(logLines, l => l.Contains("[Supersede]")
+                && l.Contains("Auto-seal skipped slot=0") && l.Contains("slotTip=rec_origin"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Auto-sealed re-fly"));
         }
 
         [Theory]
