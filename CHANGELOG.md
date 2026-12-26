@@ -167,8 +167,8 @@ Not released yet.
   meet the planet they fly to. (REAIM-MOON-LAUNCH)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
-- **Loops and routes from the ground of Minmus or the Mun to a Kerbin station and back** meet both
-  now, and so do those to a Minmus station and then the ground there. (MOON-TURN)
+- **Loops and routes from Minmus or the Mun, ground or station, to a Kerbin station and back** meet
+  each of them, and so do those to a Minmus station and then the ground there. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew. (LONGER-LOW-ORBIT)
 - **Loops and routes dock with a station round the Sun** on every launch: on the way, at the end or
