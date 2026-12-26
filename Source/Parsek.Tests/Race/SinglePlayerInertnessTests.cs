@@ -284,6 +284,9 @@ namespace Parsek.Tests.Race
             { "RaceSuitPickerInitPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceSuitPickerInitPatch.Prefix(null))) } },
             { "RaceSuitPickerChoicePatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceSuitPickerChoicePatch.Prefix("another suit", null))) } },
             { "RaceSuitPickerLabelPatch.Postfix", new Entry { Invoke = v => WithoutAMark(v, () => RaceSuitPickerLabelPatch.Postfix(null)) } },
+            { "RaceVesselFocusSavedFilePatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => { int index = 7; RaceVesselFocusSavedFilePatch.Prefix("persistent", ref index); Assert.Equal(7, index); }) } },
+            { "RaceVesselFocusGamePatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => { int index = 7; RaceVesselFocusGamePatch.Prefix(null, ref index); Assert.Equal(7, index); }) } },
+            { "RaceVesselFocusLaunchSitePatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => RaceVesselFocusLaunchSitePatch.Prefix(null, true)) } },
             {
                 "RaceSitesWorld.TintNewBuilding", new Entry
                 {

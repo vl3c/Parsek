@@ -1844,6 +1844,8 @@ namespace Parsek.Tests
                 "the same payload"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceSetup.cs", "IsRaceActive",
                 "RaceSetup answers OK only when the race it made a save for is the one running"),
+            new RaceGateReader("Source/Parsek/Patches/RaceVesselFocusPatch.cs", "HasRaceMark",
+                "the debris limit holds while Parsek is inert, and so does the focus it would move"),
             new RaceGateReader("Source/Parsek/Patches/RaceSuitPickerPatches.cs", "HasRaceMark",
                 "the suit choice stays locked while Parsek is inert: nobody would dress the kerbal back until it runs again"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "HasRaceMark",
@@ -1860,6 +1862,8 @@ namespace Parsek.Tests
                 "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
+            new RaceGateReader("Source/Parsek/Patches/FlightStateGhostBudgetPatch.cs", "HasRaceMark",
+                "the debris limit: a save written while Parsek is inert is still a save of the race"),
             new RaceGateReader("Source/Parsek/Patches/RaceSaveLoadGuardPatch.cs", "HasRaceMark",
                 "which saves F9 and the Load windows open: a load would take back what the others have seen also while Parsek is inert"),
         };

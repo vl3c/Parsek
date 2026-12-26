@@ -238,6 +238,7 @@ went.
 | R1-27 | The later of two same-moment joiners moves | S | R1-09, R2-04, R3E-18, T-18 | - | - | r1 Q4 (answered 2026-12-22: a) | in-game | - | merged #3587 |
 | R1-28 | The creator picks the gameplay mods of a game | L | R1-15, R1-17, R1-19, R1-20 | - | - | - | flight (RACE-29, and RACE-17, 19, 21, SITES-2 again) | - | merged #3724 |
 | R1-29 | Only a flight that is not merged yet can be loaded | S | R1-04 | - | - | r1 Q8 (answered 2026-12-24: a) | RACE-28 | - | merged #3722 |
+| R1-30 | The debris limit | S | R1-04 | - | - | - | RACE-28 and RACE-24 again | - | merged #3848 |
 
 ### A.6 `r2-sites.md` (16 tasks, 1 dropped, 15 merged, 0 pull requests left)
 
@@ -957,6 +958,7 @@ lanes, green.
 | R1-23 | The test game key in the race manifest | merged #3504 |
 | R1-24 | A race save is not the same as an active race | merged #3411 |
 | R1-29 | Only a flight that is not merged yet can be loaded | merged #3722 |
+| R1-30 | The debris limit | merged #3848 |
 | R1-25 | The race freeze: nothing is written during a Mission Rewatch or while Parsek is off | merged #3447 |
 | R3W-02 | `RivalFlight` value type | merged #3406 |
 | T-10 | Single-player inertness test (15.8) | merged #3448 |

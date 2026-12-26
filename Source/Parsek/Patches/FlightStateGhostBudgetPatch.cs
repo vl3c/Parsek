@@ -6,7 +6,8 @@ using HarmonyLib;
 namespace Parsek.Patches
 {
     /// <summary>
-    /// Keeps ghost map ProtoVessels out of stock's save-time vessel budget.
+    /// Keeps ghost map ProtoVessels out of stock's save-time vessel budget, and holds that budget
+    /// to <see cref="RaceDebrisLimit"/> in a race save.
     ///
     /// <para>
     /// Stock <c>FlightState()</c> (the parameterless constructor <c>Game.Updated</c> calls
@@ -27,6 +28,13 @@ namespace Parsek.Patches
     /// synchronous build (and so can never be written to settings.cfg). A budget of -1
     /// (no limit) is left alone.
     /// </para>
+    ///
+    /// <para>
+    /// The race limit is applied here and not by a patch of its own: it lowers the same global for
+    /// the same build, and the ghosts are added on top of the lowered number. It follows
+    /// <see cref="RaceGate.HasRaceMark"/>, so it holds while Parsek is inert. Two vessels are never
+    /// dropped by it: the debris piece the player is flying, and the one of <see cref="BuildKeeping"/>.
+    /// </para>
     /// </summary>
     [HarmonyPatch(typeof(FlightState), MethodType.Constructor, new Type[0])]
     internal static class FlightStateGhostBudgetPatch
@@ -39,6 +47,27 @@ namespace Parsek.Patches
             public int OriginalBudget;
             public int AdjustedBudget;
             public int GhostCount;
+            /// <summary>The budget real vessels get: the player's, or the race limit when that is lower.</summary>
+            public int HeldBudget;
+            /// <summary>The debris vessel this build must hold; null when there is none.</summary>
+            public Vessel Kept;
+        }
+
+        // The debris vessel about to be flown, for the length of BuildKeeping; otherwise null.
+        private static Vessel keptDebris;
+
+        /// <summary>Runs a save whose build keeps <paramref name="vessel"/> although it is debris.</summary>
+        internal static void BuildKeeping(Vessel vessel, Action save)
+        {
+            keptDebris = vessel;
+            try
+            {
+                save();
+            }
+            finally
+            {
+                keptDebris = null;
+            }
         }
 
         /// <summary>Test seam: replaces the live ghost-vessel count.</summary>
@@ -99,32 +128,47 @@ namespace Parsek.Patches
                 "FlightState vessel budget: excluded {0} ghost map vessel(s) from the stock " +
                 "save budget, MAX_VESSELS_BUDGET {1} -> {2} for this build (restored after)",
                 adjustment.GhostCount,
-                adjustment.OriginalBudget,
+                adjustment.HeldBudget,
                 adjustment.AdjustedBudget);
         }
 
-        /// <summary>
-        /// Captures the current budget, raises it when ghosts would count, and returns what
-        /// was done. Split from the Harmony prefix so an in-game test can drive the same
-        /// prefix/finalizer pair around a real <c>new FlightState()</c>.
-        /// </summary>
-        internal static BudgetAdjustment Apply(int ghostCount)
+        internal static string FormatRaceLimitLog(BudgetAdjustment adjustment)
         {
+            return string.Format(CultureInfo.InvariantCulture,
+                "FlightState vessel budget: race debris limit, MAX_VESSELS_BUDGET {0} -> {1} " +
+                "for this build (restored after)",
+                adjustment.OriginalBudget,
+                adjustment.HeldBudget);
+        }
+
+        /// <summary>
+        /// Captures the current budget, holds it to the race limit in a race save, raises it when
+        /// ghosts would count, and returns what was done. Split from the Harmony prefix so an
+        /// in-game test can drive the same prefix/finalizer pair around a real
+        /// <c>new FlightState()</c>.
+        /// </summary>
+        internal static BudgetAdjustment Apply(int ghostCount, bool raceSave)
+        {
+            int original = GameSettings.MAX_VESSELS_BUDGET;
+            int held = raceSave ? RaceDebrisLimit.Hold(original) : original;
             var adjustment = new BudgetAdjustment
             {
-                Applied = false,
-                OriginalBudget = GameSettings.MAX_VESSELS_BUDGET,
+                OriginalBudget = original,
+                HeldBudget = held,
+                AdjustedBudget = ComputeAdjustedBudget(held, ghostCount),
                 GhostCount = ghostCount
             };
-            adjustment.AdjustedBudget = adjustment.OriginalBudget;
-            if (!ShouldAdjust(adjustment.OriginalBudget, ghostCount))
+            bool ghostsExcluded = ShouldAdjust(held, ghostCount);
+            adjustment.Applied = held != original || ghostsExcluded;
+            if (!adjustment.Applied)
                 return adjustment;
 
-            adjustment.AdjustedBudget = ComputeAdjustedBudget(adjustment.OriginalBudget, ghostCount);
-            adjustment.Applied = true;
             // Log BEFORE the write: nothing after the write may throw, or the prefix would
             // lose the captured state and the finalizer could not restore the budget.
-            ParsekLog.Info("GhostMap", FormatAdjustmentLog(adjustment));
+            if (held != original)
+                ParsekLog.Info("Race", FormatRaceLimitLog(adjustment));
+            if (ghostsExcluded)
+                ParsekLog.Info("GhostMap", FormatAdjustmentLog(adjustment));
             GameSettings.MAX_VESSELS_BUDGET = adjustment.AdjustedBudget;
             return adjustment;
         }
@@ -134,6 +178,28 @@ namespace Parsek.Patches
             if (!adjustment.Applied)
                 return;
             GameSettings.MAX_VESSELS_BUDGET = adjustment.OriginalBudget;
+        }
+
+        /// <summary>
+        /// Stock never drops a vessel whose type is above Debris (<c>Vessel.isCommandable</c>), and the
+        /// type is a plain field the snapshot copies, so a debris vessel is kept by another type for
+        /// the length of the build. Returns the vessel to give its type back, or null.
+        /// </summary>
+        internal static Vessel Keep(Vessel vessel)
+        {
+            if (ReferenceEquals(vessel, null) || vessel.vesselType != VesselType.Debris)
+                return null;
+            vessel.vesselType = VesselType.Unknown;
+            return vessel;
+        }
+
+        internal static void GiveTypeBack(Vessel kept)
+        {
+            if (ReferenceEquals(kept, null))
+                return;
+            kept.vesselType = VesselType.Debris;
+            if (kept.protoVessel != null)
+                kept.protoVessel.vesselType = VesselType.Debris;
         }
 
         private static int CountLiveGhostMapVessels()
@@ -162,23 +228,29 @@ namespace Parsek.Patches
         static void Prefix(out BudgetAdjustment __state)
         {
             __state = default(BudgetAdjustment);
+            int ghostCount = 0;
             try
             {
-                __state = Apply(CountLiveGhostMapVessels());
+                ghostCount = CountLiveGhostMapVessels();
             }
             catch (Exception ex)
             {
-                // Never block a save: on any failure stock runs with whatever budget is set,
-                // and the finalizer restores it if Apply got as far as raising it.
+                // Never block a save: without a ghost count the ghosts are counted as stock
+                // counts them, and the race limit still holds.
                 ParsekLog.Warn("GhostMap",
-                    "FlightState vessel budget: ghost exclusion failed, stock budget used as-is: " +
+                    "FlightState vessel budget: ghost exclusion failed, ghosts count against the budget: " +
                     ex.GetType().Name + ": " + ex.Message);
             }
+            bool raceSave = RaceGate.HasRaceMark;
+            __state = Apply(ghostCount, raceSave);
+            if (raceSave)
+                __state.Kept = Keep(keptDebris ?? FarWatchPlayerVessel.Resolve());
         }
 
         static void Finalizer(BudgetAdjustment __state)
         {
             Restore(__state);
+            GiveTypeBack(__state.Kept);
         }
     }
 }

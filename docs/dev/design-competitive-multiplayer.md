@@ -182,6 +182,8 @@ These are binding. Quotes are the owner's words.
   points, and do not show in the Space Center view in the first build (6.4, 7.7).
 - Only flyable vessels a rival left behind (landers, stations, rovers, bases) stay as scenery;
   rival debris is not shown (7.7).
+- A multiplayer game keeps at most 100 vessels before stock's debris clean-up drops the player's
+  oldest debris, whatever their own KSP setting says (2026-12-26; 7.12).
 - Anyone with the shared folder may join; there is no join password. A player who stops
   playing keeps their seat and points, and nobody can remove a player (7.2; 8, cases 6, 7a).
 - The Space Race window opens in the Flight and Space Center scenes, not in the Tracking
@@ -2705,6 +2707,24 @@ when they differ from the race's:
   thirty-four stay free and are shown by the mark, apart from "allow other launch sites", which is
   held the same way in a race created without the shared launch sites (7.3). The starting funds,
   science and reputation act only when a save is created, so they need no lock.
+- **The debris limit is held** (owner, 2026-12-26). It is no difficulty setting: "Max Persistent
+  Debris" belongs to the KSP install (`GameSettings.MAX_VESSELS_BUDGET`, 250 in a new one), and each
+  player can raise it or turn it off. In a race save it is at most 100, for everybody, so that a long
+  game does not slow down under dropped stages; a player's own lower number stays. What the number
+  means is stock's: it counts every vessel of the save, ships, flags and asteroids too, and while there are more, each save drops
+  the oldest vessels of type Debris and no other. A stage dropped a moment ago is therefore the last to go. Everything with a
+  command part or a crew cabin, a flag, a kerbal and a contract's vessel is no debris; a station
+  module without either can be, and the player keeps it by giving it another type in stock's rename
+  window. A vessel left out of a save is gone when that save is next loaded; its recording stays and
+  replays as before. Map ghosts do not count, the rivals' neither. The limit is applied only while
+  stock builds the save (`RaceDebrisLimit`, `FlightStateGhostBudgetPatch`), so the player's setting is
+  never changed and their single-player games keep it, and it holds while Parsek is off. The players'
+  boards and skies cannot differ by it: debris is not shared as a leftover (7.7), so each player only
+  ever has their own. Nothing says it on screen.
+  Fly and Switch-To still reach the vessel they were asked for. Stock saves, then names the vessel by its
+  place in the live list, where the debris it has just left out of that save still counts, and so lands in
+  a later vessel; it does that at its own 250 too. In a race save the place is looked up in the saved list
+  (`RaceVesselFocusPatch`). A debris piece the player flies, or asks to fly, is never the one left out.
 - **Cheat and debug tools, per flight.** Each recording entry of a standing says whether a
   tool from a fixed list was on or was used while that flight was recorded. The list is
   explicit, because "a cheat" is not one switch:
@@ -3885,6 +3905,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window, the setup dialog and the Space Race window. The first two are stock popup windows; the Space Race window is drawn with a copy of stock's skin (7.2, 7.13) |
 | Reopening | Where is a saved multiplayer game reopened? | DECIDED 2026-12-22 (decision card "Also under Start New, Multiplayer"): from stock's Resume Saved, and from a Continue page under Start New, Multiplayer (7.2) |
 | Loading | Which saves may a player load in a running multiplayer game? | DECIDED 2026-12-24 (in words, on a decision card): only one of the current flight, as long as it is not merged; no creator's option. A load of an older state would take back flights, flags and firsts that the others already have, and loading back and forth would make every board jump (7.16) |
+| Debris | May debris pile up in a long game? | DECIDED 2026-12-26 ("we should enforce having the auto-deletion of debris option on, so that the game does not slow down"; decision card "100 for everyone"): stock's Max Persistent Debris is at most 100 in a multiplayer game, no creator's option; a player's lower number stays (7.12) |
 | Same-moment joins | Two friends join at the same moment and get the same space center? | DECIDED 2026-12-22 (decision card "The later one moves before first launch"): the later one, by an order every game agrees on, moves to the next free site before their first launch; after it both keep the site (7.3) |
 
 ### 13.B Chosen by the designer, for the owner to overrule

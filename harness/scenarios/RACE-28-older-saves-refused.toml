@@ -14,6 +14,10 @@ tier = "operator"
 #               loaded; the same save without it is turned back with the flight's name, and so is a Space
 #               Center save. The game goes on as it was.
 #
+# AND, since 2026-12-26 (R1-30, todo MP-DEBRIS-LIMIT): the lane runs with stock's debris limit turned off, as a
+# player can have it, and the saves of the race hold it to 100 all the same. That stock then drops debris is
+# stock's own code; no save here has 100 vessels.
+#
 # WHAT IT DOES NOT SHOW: a load that is let in. That would end the cell's scene; from the check on it is
 # stock's own code and every other load lane's. The rule's cases are RaceLoadRuleTests (xUnit).
 # The seam's `LoadGame` goes another way and meets no rule: so RACE-6 can still open an older save, as a
@@ -97,6 +101,8 @@ required = [
   "\\[Race\\] Create: raceId=race_[0-9a-f]{32} [\\s\\S]*?MISSIONMARK label=race28-on-pad ut=[\\s\\S]*?Load rule: save refused from=flight reason=not-in-flight [\\s\\S]*?FlightLoadsOnlyItsOwnQuicksaves: own let in, other refused\\s[\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=RaceSaveLoad scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race28-merged ut=",
   # ---- merged: the flight that is missing is named, and the game keeps it ----
   "listhandles kind=committed count=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race28-merged ut=[\\s\\S]*?Load rule: save refused from=space-center reason=lacks-flight:\\S+ flight=Jumping Flea\\s[\\s\\S]*?Load rule: save refused from=space-center reason=not-in-flight [\\s\\S]*?SpaceCenterLoadsNothingOlderThanAMergedFlight: merged=\\1 older and Space Center refused\\s[\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=RaceSaveLoad scene=SPACECENTER[\\s\\S]*?listhandles kind=committed count=\\1 [\\s\\S]*?MISSIONMARK label=race28-done ut=",
+  # ---- the debris limit, over a setting that has none ----
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} [\\s\\S]*?\\[Race\\] FlightState vessel budget: race debris limit, MAX_VESSELS_BUDGET -1 -> 100 for this build[\\s\\S]*?MISSIONMARK label=race28-done ut=",
   # ---- the same race runs on ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race28-merged ut=[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 [\\s\\S]*?MISSIONMARK label=race28-done ut=",
 ]
@@ -110,6 +116,7 @@ forbidden = [
 
 [runtime]
 budgetSeconds = 1900
+kspSettings = { MAX_VESSELS_BUDGET = -1 }
 
 [retry]
 policy = "none"

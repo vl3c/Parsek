@@ -2313,6 +2313,36 @@ the page of permitted mods, which is planned on a branch of its own.
 - **Risk:** low; a wrong refusal would cost the player his F9, so the cell first checks that the quicksave of the
   flight in the air is let in.
 
+### R1-30 The debris limit
+
+New 2026-12-26, on the owner's ruling of that day (design 0, 7.12 and 13.A).
+
+- **Rule for the player:** in a race save stock's "Max Persistent Debris" is at most 100 (vessels in all, and
+  only debris is dropped, the oldest first); their own lower number stays, and their settings are not changed.
+- **Change:** `RaceCore/RaceDebrisLimit.cs` (pure: the player's number in, the held one out; stock's -1, no
+  limit, is over the limit) and `Patches/FlightStateGhostBudgetPatch.cs`, which already adds the map ghosts to
+  that number for the one `FlightState()` build: the limit first, the ghosts on top. The debris piece being
+  flown is kept by lending it another vessel type for the build. `Patches/RaceVesselFocusPatch.cs`: stock's
+  Fly, far Switch-To, alarm and launch site "go to" save and then pass the vessel's place in the live list to
+  `FlightDriver.StartAndFocusVessel`; in a race save that number is changed to the vessel's place in the saved
+  list, found by its guid, and a debris target the save left out is saved again with it. A game read from a
+  file, and the Mission Rewatch's with the camera drone put in front, pass their own number and are left alone.
+- **Not taken:**
+  - removing the dropped debris from the scene, or moving it to the end of the live list: a save would change
+    the flight that is under way;
+  - writing the setting: it would reach `settings.cfg` and the player's single-player games;
+  - a patch of its own: two patches that change and restore one global can restore in the wrong order;
+  - holding stock's `DECLUTTER_KSC` on as well: it is on unless `settings.cfg` was edited by hand, it pays funds
+    for what it clears, and debris at a space center is not what piles up;
+  - a count of debris alone: the setting would mean another thing than in stock.
+- **Proof:** xUnit `FlightStateGhostBudgetPatchTests` and `RaceVesselFocusTests`; in game a required line on
+  RACE-28, which runs with stock's limit turned off, and the cell `FlyReachesItsVesselPastTheDebrisLimit` on
+  RACE-24 (stock's own save with debris left out, then the number Fly gets); RACE-20 forbids every line of the
+  race's tag in single player. Two rows in `GrepAuditTests.RaceGateReaders`.
+- **Size:** S. **Depends on:** R1-04. **PC:** yes, RACE-28 and RACE-24 again.
+- **Risk:** medium: the focus number is changed on every stock way to another vessel, so a failure leaves
+  stock's number and warns. A save made before with more vessels loses its oldest debris at its next save.
+
 ## 5. Parallel tracks
 
 | Track | Tasks, in order | Files it owns |
