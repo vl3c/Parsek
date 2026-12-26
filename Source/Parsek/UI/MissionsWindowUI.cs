@@ -511,7 +511,7 @@ namespace Parsek
         //
         // ONE right-hand column carries every per-row action: Watch on a mission's first line,
         // Rewind / Forward on its second (a reserved slot of the same size when neither
-        // applies), Stash / Fly + Seal on vessel and interval rows, Go to on Docked partner
+        // applies), Fly + Seal on vessel and interval rows, Go to on Docked partner
         // rows. Every button in it is either a SINGLE (full width) or half of a PAIR, and a pair
         // spans exactly one single, so the column's button edges line up on every row. Log (in
         // the name cell of a mission's first line) takes the single width too.
@@ -519,9 +519,9 @@ namespace Parsek
         // 2 * InteractPairButtonWidth + InteractButtonGap == InteractButtonWidth.
         //
         // Sizing: the owner asked for the single width at the old Watch width (70) + 10 and for
-        // the pairs to span one single with wider buttons than today's cramped Stash. Those two
-        // cannot both hold at 80 (a pair of 80 is 38 + 4 + 38, exactly today's Stash), so the
-        // single is 100 and each pair half 48 - wide enough for "Forward" and "Stash".
+        // the pairs to span one single with wider buttons than the cramped 38 px halves of the time. Those two
+        // cannot both hold at 80 (a pair of 80 is 38 + 4 + 38), so the single is 100 and each
+        // pair half 48 - wide enough for "Forward".
         internal const float InteractButtonWidth = 100f;
         internal const float InteractButtonGap = 4f;
         internal const float InteractPairButtonWidth = (InteractButtonWidth - InteractButtonGap) / 2f;
@@ -1601,7 +1601,7 @@ namespace Parsek
             GUILayout.Label("End time", colHdr, GUILayout.Width(ColW_EndTime), GUILayout.Height(ColHeaderHeight));
 
             // Interact column header: a plain label over the one right-hand column that carries
-            // every per-row action (Watch, Rewind / Forward, Fly / Stash + Seal, Go to). The
+            // every per-row action (Watch, Rewind / Forward, Fly + Seal, Go to). The
             // dark box (colHdrCellContainerStyle, zero horizontal margin) spans exactly
             // ColW_Interact, like each row's margin-0 Interact cell below it, so the data columns
             // left of it line up with their headers.

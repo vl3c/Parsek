@@ -22,15 +22,23 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~STASH-BUTTON-BECOMES-FLY~~: the row of a ship that ended safely shows Fly instead of Stash [DECIDED by the owner and BUILT 2026-12-26 (1.0.6); Re-Fly buttons; lane RF-25]
+
+- The owner did not know what `Stash` was for. Its one use was flying a landed or orbiting ship again from its separation, in two presses. The owner chose `Fly` on the row at once; the chance can no longer be kept for later. Item 21 (S5-G4) of the 2026-12-23 design review.
+- `Fly` does not open the slot, so a Discard changes nothing and no supply route is held back. The Re-Fly dialog says first that a merge replaces the good ending, even with a crash. A launch cut in pieces shows the buttons on one row, as Unfinished Flights do.
+- The Rewind Point of a Re-Fly that is starting is kept through that load: with every slot closed the load's own sweep would have deleted it.
+- `Stash` lives on as the slot state of older saves and as the `StashSlot` test command, which lanes use to hold a Rewind Point. The folder is still named `STASH`. Design: `docs/parsek-rewind-to-separation-design.md` 6.25.3.
+- Tests: `UnfinishedFlightStashHandlerTests` (`SafelyEndedCutLaunch_ShowsFlyAndSealOnItsFirstPieceOnly`, `SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement`), `ReFlyPreInvokeAdvisoryTests`, `RewindPointReaperTests.Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds`.
+
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 
 - Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
 - Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
-- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered for Stash. It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered (for Stash then, for Fly since STASH-BUTTON-BECOMES-FLY). It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
 - `Stash` then worked (`tipDemoted=True`, `IsUnfinishedFlight=true reason=stashedStableLeaf`), but the row drew nothing, so the flight could be neither flown nor sealed. The launch had been cut into five pieces, and the first one, which draws the row, has no link to a separation. The check for a crashed ship allows that (`HasOriginSlotMatchForRecording`); the one for a stashed ship did not.
 - ~~Fix:~~ `IsPotentialManualStashShape` allows it too. A flight stashed before the fix gets its `Fly` and `Seal` back.
 - Found on the way: the mission's own line lost `Rewind` while its main ship was stashed or crashed. It now keeps it, as the Recordings folder does.
-- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain`.
+- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheOfferOfFlyForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedAgain`.
 
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 

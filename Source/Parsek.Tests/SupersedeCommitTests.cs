@@ -609,7 +609,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(TerminalState.Landed, true)]
         [InlineData(TerminalState.Destroyed, false)]
-        public void ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain(
+        public void ReFlyMerge_ThatSealsItself_IsNotOfferedAgain(
             TerminalState terminal, bool sealedByMerge)
         {
             const string bpId = "bp_stage";

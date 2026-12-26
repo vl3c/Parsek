@@ -11,7 +11,7 @@ namespace Parsek
     /// MergeState from CommittedProvisional to Immutable (the single
     /// open/closed source of truth). A slot whose ship ended safely is closed
     /// already, so the seal is also recorded on the slot
-    /// (<see cref="MarkSealedForGood"/>), which ends its Stash offer.
+    /// (<see cref="MarkSealedForGood"/>), which ends the offer of Fly on its row.
     /// This cannot be undone.
     /// </summary>
     internal static class UnfinishedFlightSealHandler

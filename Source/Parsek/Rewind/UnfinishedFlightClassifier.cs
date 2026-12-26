@@ -638,6 +638,11 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The closed slot of a safely ended ship that can still be flown again: the row's Fly
+        /// (<c>RecordingsTableUI.TryResolveSafeEndingRewindPoint</c>, one row per slot) and the
+        /// StashSlot test command, which opens the slot, both read it.
+        /// </summary>
         internal static bool TryResolveStashableRewindPointForRecording(
             Recording rec,
             out RewindPoint rp,
@@ -1278,7 +1283,7 @@ namespace Parsek
 
         private static bool StashedTerminalQualifies(TerminalState terminal)
         {
-            // Manual Stash is intentionally narrower than "stable terminal":
+            // The offer of a closed slot is intentionally narrower than "stable terminal":
             // recovery, dock/merge, and board/absorb outcomes have already
             // changed career state or another vessel and are not safe to re-fly.
             return terminal == TerminalState.Landed
@@ -1289,10 +1294,9 @@ namespace Parsek
 
         private static bool IsManualStashOverrideReason(string reason)
         {
-            // Stash only covers default-excluded stable leaves. Crashed rows are
-            // already Unfinished Flights, so they reject earlier as
-            // alreadyUnfinishedFlight instead of becoming stashable. An EVA kerbal
-            // (evaNotSeparation) is never stashable either.
+            // Only default-excluded stable leaves. Crashed rows are already
+            // Unfinished Flights, so they reject earlier as alreadyUnfinishedFlight.
+            // An EVA kerbal (evaNotSeparation) never qualifies either.
             return string.Equals(reason, "stableTerminal", StringComparison.Ordinal)
                 || string.Equals(reason, "stableTerminalFocusSlot", StringComparison.Ordinal)
                 || string.Equals(reason, "noFocusSignalOrbiting", StringComparison.Ordinal);

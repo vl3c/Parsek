@@ -1165,38 +1165,12 @@ namespace Parsek
             if (!TryResolveUnfinishedFlightRaw(rec, claims, out rp, out slotListIndex))
                 return false;
 
-            // Slot-anchor dedupe: choose one row per (RP, slot) regardless
-            // of how many ERS-visible recordings map to it. Anchor =
-            // slot.OriginChildRecordingId when that recording is itself
-            // ERS-visible (it IS the launch / origin row), else the
-            // chain+supersede walker tip from that origin (the visible
-            // effective head when the origin has been superseded).
-            var slot = rp != null && rp.ChildSlots != null
-                && slotListIndex >= 0 && slotListIndex < rp.ChildSlots.Count
-                ? rp.ChildSlots[slotListIndex]
-                : null;
-            string origin = slot?.OriginChildRecordingId;
-            if (string.IsNullOrEmpty(origin))
-                return true; // origin-less slot — no anchor to dedupe against
-
-            var supersedes = ParsekScenario.Instance?.RecordingSupersedes
-                ?? (IReadOnlyList<RecordingSupersedeRelation>)Array.Empty<RecordingSupersedeRelation>();
-
-            string anchorId = IsRecordingIdErsVisible(origin, supersedes)
-                ? origin
-                : EffectiveTipRecordingId(origin, supersedes);
-
-            // Admit when rec IS the anchor, or when the anchor cannot be
-            // resolved to a visible recording at all (malformed slot —
-            // origin id has no matching recording, or the walker tip is
-            // hidden / NotCommitted). Suppressing all peers in that case
-            // would silently hide the entire slot from the UI, which is
-            // worse than showing a (possibly duplicate) row.
-            if (string.IsNullOrEmpty(anchorId)
-                || string.Equals(rec.RecordingId, anchorId, StringComparison.Ordinal))
+            string origin, anchorId;
+            SlotRowAnchor anchor = ClassifySlotRowAnchor(rec, rp, slotListIndex, out origin, out anchorId);
+            if (anchor == SlotRowAnchor.IsAnchor)
                 return true;
 
-            if (!IsRecordingIdErsVisible(anchorId, supersedes))
+            if (anchor == SlotRowAnchor.AnchorUnresolved)
             {
                 LogUnfinishedFlightVerdict(rec.RecordingId ?? "<no-id>", "slotAnchorUnresolved",
                     $"IsUnfinishedFlight=true rec={rec.RecordingId ?? "<no-id>"} " +
@@ -1213,6 +1187,53 @@ namespace Parsek
             rp = null;
             slotListIndex = -1;
             return false;
+        }
+
+        /// <summary>What <see cref="ClassifySlotRowAnchor"/> found about a recording.</summary>
+        internal enum SlotRowAnchor
+        {
+            /// <summary>The recording's row carries the slot's Fly and Seal.</summary>
+            IsAnchor,
+            /// <summary>No visible recording can carry them, so every peer is admitted.</summary>
+            AnchorUnresolved,
+            /// <summary>Another visible recording's row carries them.</summary>
+            PeerAnchored
+        }
+
+        /// <summary>
+        /// One row per (rewind point, slot) carries the slot's Fly and Seal, however many
+        /// ERS-visible recordings map to it: the slot's origin recording when it is itself
+        /// ERS-visible (the launch / origin row), else the chain-and-supersede-walked tip from
+        /// it. When that anchor is not a visible recording (a malformed slot: the origin id
+        /// matches no recording, or the tip is hidden / NotCommitted), suppressing every peer
+        /// would hide the slot from the UI, so the caller admits the recording.
+        /// </summary>
+        internal static SlotRowAnchor ClassifySlotRowAnchor(
+            Recording rec, RewindPoint rp, int slotListIndex,
+            out string originId, out string anchorId)
+        {
+            var slot = rp != null && rp.ChildSlots != null
+                && slotListIndex >= 0 && slotListIndex < rp.ChildSlots.Count
+                ? rp.ChildSlots[slotListIndex]
+                : null;
+            originId = slot?.OriginChildRecordingId;
+            anchorId = null;
+            if (string.IsNullOrEmpty(originId))
+                return SlotRowAnchor.IsAnchor; // origin-less slot: nothing to dedupe against
+
+            var supersedes = ParsekScenario.Instance?.RecordingSupersedes
+                ?? (IReadOnlyList<RecordingSupersedeRelation>)Array.Empty<RecordingSupersedeRelation>();
+            anchorId = IsRecordingIdErsVisible(originId, supersedes)
+                ? originId
+                : EffectiveTipRecordingId(originId, supersedes);
+
+            if (string.IsNullOrEmpty(anchorId)
+                || string.Equals(rec?.RecordingId, anchorId, StringComparison.Ordinal))
+                return SlotRowAnchor.IsAnchor;
+
+            return IsRecordingIdErsVisible(anchorId, supersedes)
+                ? SlotRowAnchor.PeerAnchored
+                : SlotRowAnchor.AnchorUnresolved;
         }
 
         /// <summary>

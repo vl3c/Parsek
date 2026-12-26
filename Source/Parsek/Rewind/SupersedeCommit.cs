@@ -2310,7 +2310,7 @@ namespace Parsek
         // is the provisional fork, which FlipMergeStateAndClearTransient set to
         // Immutable above before this runs). Open/closed is read from that tip
         // MergeState (collapse-seal-into-mergestate plan §7.3). The slot bit set
-        // here (SealedForGood) only ends the Stash offer on the sealed flight.
+        // here (SealedForGood) only ends the offer of Fly on the sealed flight.
         private static void ApplyAutoSealAfterSafetyClose(
             MergeStateClassification classification,
             Recording provisional,
