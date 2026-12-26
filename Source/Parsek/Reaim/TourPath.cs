@@ -135,7 +135,7 @@ namespace Parsek.Reaim
                         Add(segments, s, from, until);
             if (!(lineUntilUT >= until))
                 launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             for (int i = 0; i < coasts.Length; i++)
             {
                 if (coasts[i] == null)
@@ -147,7 +147,7 @@ namespace Parsek.Reaim
                 List<OrbitSegment> there = segments.FindAll(IsThere);
                 segments.RemoveAll(IsThere);
                 segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
-                segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             }
             return segments;
         }

@@ -175,7 +175,7 @@ namespace Parsek
                     foreach (OrbitSegment at in pieces[i].Recording.OrbitSegments)
                         if (!at.isPredicted && at.endUT > pieces[i].FromUT && at.startUT < pieces[i].ToUT)
                             flown.Add(at);
-            flown.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            flown.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             int first = flown.FindIndex(s => IsRound(s) && IsLevel(s) && string.Equals(s.bodyName, planet, StringComparison.Ordinal));
             for (int i = first + 1; first >= 0 && i < flown.Count; i++)
                 if (flown[i].bodyName != planet || !IsRound(flown[i]) || !IsLevel(flown[i])

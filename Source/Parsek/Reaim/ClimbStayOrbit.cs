@@ -92,13 +92,13 @@ namespace Parsek.Reaim
                 minAltitude = float.NaN,
                 maxAltitude = float.NaN,
             });
-            kept.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            kept.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             sections = kept;
             var orbits = new List<OrbitSegment>();
             if (segments != null)
                 orbits.AddRange(segments);
             orbits.Add(orbit);
-            orbits.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            orbits.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             segments = orbits;
             points = points?.FindAll(p => p.ut <= orbit.startUT || p.ut >= orbit.endUT);
             return true;

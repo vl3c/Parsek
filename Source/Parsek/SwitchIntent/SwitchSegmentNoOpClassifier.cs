@@ -496,7 +496,7 @@ namespace Parsek
             if (samples.Count == 0)
                 return true; // no orbital data — nothing to compare
 
-            samples.Sort((a, b) => a.ut.CompareTo(b.ut));
+            samples.SortCounted((a, b) => a.ut.CompareTo(b.ut));
             OrbitSample first = samples[0].s;
             OrbitSample last = samples[samples.Count - 1].s;
 
@@ -870,7 +870,7 @@ namespace Parsek
                     continue;
                 frames.AddRange(sec.frames);
             }
-            frames.Sort((a, b) => a.ut.CompareTo(b.ut));
+            frames.SortCounted((a, b) => a.ut.CompareTo(b.ut));
 
             int refIndex = -1;
             int firstInWindow = -1;

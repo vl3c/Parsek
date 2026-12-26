@@ -6,10 +6,15 @@ namespace Parsek
 {
     /// <summary>
     /// Reads the change counter every <see cref="List{T}"/> keeps for its enumerators
-    /// (<c>_version</c>: it moves on Add, Insert, Remove, Clear, Sort, Reverse and on every write
-    /// through the indexer). For a list of structs, the same list object with the same counter holds
-    /// the same content, so a fact worked out from the list can be kept without a rule about who
+    /// (<c>_version</c>: it moves on Add, Insert, Remove, Clear, Reverse and on every write through
+    /// the indexer). For a list of structs, the same list object with the same counter holds the
+    /// same content, so a fact worked out from the list can be kept without a rule about who
     /// changes it.
+    ///
+    /// <para><b>One change does not move it:</b> <c>List.Sort(Comparison)</c>, in the game's
+    /// mscorlib and in .NET Framework (the mono the cloud tests run on does move it). A list of
+    /// points, segments or sections is therefore sorted with <see cref="SortCounted"/>;
+    /// <c>ListSortGateTests</c> reads the built assembly for any other sort.</para>
     /// </summary>
     internal static class ListVersion
     {
@@ -26,6 +31,15 @@ namespace Parsek
             {
                 return null;
             }
+        }
+
+        /// <summary><c>List.Sort(Comparison)</c>, same order for equal items, and the counter
+        /// moves.</summary>
+        internal static void SortCounted<T>(this List<T> list, Comparison<T> comparison) where T : struct
+        {
+            list.Sort(comparison);
+            if (list.Count > 0)
+                list[0] = list[0];
         }
 
         private static bool MovesOnEveryChange<T>(AccessTools.FieldRef<List<T>, int> versionOf) where T : struct
@@ -52,7 +66,7 @@ namespace Parsek
             if (!Moved()) return false;
             list.Reverse();
             if (!Moved()) return false;
-            list.Sort((a, b) => 0);
+            list.SortCounted((a, b) => 0);
             if (!Moved()) return false;
             list.RemoveAt(0);
             if (!Moved()) return false;

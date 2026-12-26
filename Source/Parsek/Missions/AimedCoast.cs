@@ -34,7 +34,7 @@ namespace Parsek
                 for (int i = 0; recorded != null && i < recorded.Count; i++)
                     if (recorded[i].endUT > coast.startUT && recorded[i].startUT < coast.endUT)
                         starts.Add(recorded[i]);
-                starts.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                starts.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
                 double from = coast.startUT;
                 for (int i = 0; i < starts.Count || i == 0; i++)
                 {
@@ -52,7 +52,7 @@ namespace Parsek
                         result.Add(part);
                 }
             }
-            result.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            result.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             return result;
         }
 

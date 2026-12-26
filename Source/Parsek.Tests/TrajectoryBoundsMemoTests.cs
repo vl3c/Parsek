@@ -98,7 +98,7 @@ namespace Parsek.Tests
             Add("point inserted", () => rec.Points.Insert(0, Point(5)));
             Add("point removed", () => rec.Points.RemoveAt(0));
             Add("tail range removed", () => rec.Points.RemoveRange(2, 2));
-            Add("points sorted backwards", () => rec.Points.Sort((a, b) => b.ut.CompareTo(a.ut)));
+            Add("points sorted backwards", () => rec.Points.SortCounted((a, b) => b.ut.CompareTo(a.ut)));
             Add("points reversed", () => rec.Points.Reverse());
             Add("points list swapped for one of the same count", () =>
                 rec.Points = new List<TrajectoryPoint> { Point(11), Point(22) });
@@ -134,7 +134,7 @@ namespace Parsek.Tests
                 s.frames = null;
                 rec.TrackSections[0] = s;
             });
-            Add("sections sorted", () => rec.TrackSections.Sort((a, b) => b.startUT.CompareTo(a.startUT)));
+            Add("sections sorted", () => rec.TrackSections.SortCounted((a, b) => b.startUT.CompareTo(a.startUT)));
             Add("section list swapped", () => rec.TrackSections = new List<TrackSection>
             {
                 Section(ReferenceFrame.Absolute, 7, 8), Section(ReferenceFrame.Absolute, 200, 210),
