@@ -441,7 +441,7 @@ namespace Parsek.Tests
         public void OptimizationPass_HoldsKeptRecordingsBeforeItsRounds()
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Recording", "CommittedListOptimizer.cs"));
+            string src = SourceScanText.ReadCode(Path.Combine(root, "Source", "Parsek", "Recording", "CommittedListOptimizer.cs"));
             int pass = src.IndexOf("internal static void RunOptimizationPass(string liveContinuationRecordingId)", StringComparison.Ordinal);
             Assert.True(pass >= 0, "RunOptimizationPass not found");
             int hold = src.IndexOf("routeSourceIds = HoldUnreadableKeptRecordingsForOptimizer(routeSourceIds, recordings);", pass, StringComparison.Ordinal);

@@ -119,7 +119,7 @@ namespace Parsek.Tests
 
         // ---- wiring that only the source shows ----
 
-        private static string Source(params string[] path) => Regex.Replace(SourceTextCache.ReadAllText(
+        private static string Source(params string[] path) => Regex.Replace(SourceScanText.ReadCode(
             Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek" }
                 .Concat(path).ToArray())), @"\s+", " ");
 
@@ -156,7 +156,7 @@ namespace Parsek.Tests
             int seen = 0;
             foreach (string file in Directory.GetFiles(dir, "GhostMapPresence*.cs"))
             {
-                string text = SourceTextCache.ReadAllText(file);
+                string text = SourceScanText.ReadCode(file);
                 foreach (string call in new[] { ".Remove(", ".Clear(" })
                 {
                     int shifts = Count(text, "ghostOrbitEpochShift" + call);

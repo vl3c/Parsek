@@ -298,7 +298,7 @@ namespace Parsek.Tests
         [Fact]
         public void Window_DrawsNoResultColumn()
         {
-            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+            string source = SourceScanText.ReadCode(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "UI", "MissionProfileWindowUI.cs")));
             Assert.DoesNotContain("Orbit / result", source);
             Assert.DoesNotContain("ColW_Result", source);

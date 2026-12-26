@@ -1374,7 +1374,8 @@ namespace Parsek.Tests
             {
                 string norm = file.Replace('\\', '/');
                 if (norm.Contains("/obj/") || norm.Contains("/InGameTests/")) continue;
-                string src = SourceTextCache.ReadAllText(file);
+                if (!SourceTextCache.ReadAllText(file).Contains("SetControlLock(ControlTypes.All,")) continue;
+                string src = SourceScanText.ReadCode(file);
                 if (!src.Contains("SetControlLock(ControlTypes.All,")) continue;
                 owners.Add(System.IO.Path.GetFileName(file));
                 Assert.Equal(Count(src, "= PopupDialog.SpawnPopupDialog("), Count(src, "popup.OnDismiss +="));
@@ -1508,7 +1509,7 @@ namespace Parsek.Tests
         [Fact]
         public void EveryEarlyReturnOfRetryAndDiscard_ClosesThePauseMenu()
         {
-            string src = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory,
+            string src = SourceScanText.ReadCode(System.IO.Path.Combine(AppContext.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Rewind", "RevertInterceptor.cs"));
             int retry = src.IndexOf("internal static void RetryHandler(", StringComparison.Ordinal);
             int discard = src.IndexOf("internal static void DiscardReFlyHandler(", StringComparison.Ordinal);

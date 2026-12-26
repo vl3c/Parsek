@@ -251,7 +251,7 @@ namespace Parsek.Tests
             string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers");
             void Reads(string file, int count, string text)
-                => Assert.True(count == SourceTextCache.ReadAllText(Path.Combine(dir, file))
+                => Assert.True(count == SourceScanText.ReadCode(Path.Combine(dir, file))
                     .Split(new[] { text }, StringSplitOptions.None).Length - 1, file + ": " + text);
             Reads("ParsekFlightGhostPositioner.Orbit.cs", 1, "double drawUT = activeLoopTurnBack.OrbitUT(ut);");
             Reads("ParsekFlightGhostPositioner.Orbit.cs", 1, "orbit.getPositionAtUT(drawUT)");

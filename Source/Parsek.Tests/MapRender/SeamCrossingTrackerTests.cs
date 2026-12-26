@@ -1142,7 +1142,7 @@ namespace Parsek.Tests.MapRender
         {
             string folder = Path.Combine(
                 FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "Source", "Parsek", "MapRender");
-            string probe = SourceTextCache.ReadAllText(Path.Combine(folder, "MapRenderProbe.cs"));
+            string probe = SourceScanText.ReadCode(Path.Combine(folder, "MapRenderProbe.cs"));
             int settle = probe.IndexOf("            BeginSeamCrossingFrame(pids);", StringComparison.Ordinal);
             int observe = probe.IndexOf(" ObserveSeamCrossing(v, pid, frame, currentUT);", StringComparison.Ordinal);
             Assert.InRange(settle, 0, observe);
@@ -1150,7 +1150,7 @@ namespace Parsek.Tests.MapRender
             Assert.Contains("string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);", probe);
             // An orbit with only a stand-in shift is never one to read.
             Assert.Contains("OnConic = IsOnConic(placed, standIn, ",
-                SourceTextCache.ReadAllText(Path.Combine(folder, "MapRenderProbe.SeamCrossing.cs")));
+                SourceScanText.ReadCode(Path.Combine(folder, "MapRenderProbe.SeamCrossing.cs")));
             Assert.False(MapRenderProbe.IsOnConic(
                 placed: false, standIn: true, iconSuppressed: false, lineActive: true, heldFadedOut: true));
         }

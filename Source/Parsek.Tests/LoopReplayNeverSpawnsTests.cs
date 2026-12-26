@@ -117,7 +117,7 @@ namespace Parsek.Tests
         [Fact]
         public void TrackingStationMarkerClick_PassesItsCopysCycle()
         {
-            string station = SourceTextCache.ReadAllText(Path.Combine(
+            string station = SourceScanText.ReadCode(Path.Combine(
                 ProjectRoot(), "Source", "Parsek", "Controllers", "ParsekTrackingStation.cs"));
             int copy = station.IndexOf("private bool DrawOneTsOverlapInstanceMarker(", System.StringComparison.Ordinal);
             int click = station.IndexOf("OnAtmosphericMarkerClicked(", copy, System.StringComparison.Ordinal);
@@ -130,8 +130,8 @@ namespace Parsek.Tests
         public void BothSpawnControls_AskTheRule()
         {
             string root = Path.Combine(ProjectRoot(), "Source", "Parsek", "Controllers");
-            string flight = SourceTextCache.ReadAllText(Path.Combine(root, "ParsekFlightSpawnHost.cs"));
-            string station = SourceTextCache.ReadAllText(Path.Combine(root, "ParsekTrackingStation.cs"));
+            string flight = SourceScanText.ReadCode(Path.Combine(root, "ParsekFlightSpawnHost.cs"));
+            string station = SourceScanText.ReadCode(Path.Combine(root, "ParsekTrackingStation.cs"));
             Assert.Contains("GhostPlaybackLogic.IsLoopReplay(", flight);
             Assert.Contains("GhostPlaybackLogic.IsLoopReplay(", station);
             int press = station.IndexOf("private void MaterializeSelectedGhost(", System.StringComparison.Ordinal);

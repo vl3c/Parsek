@@ -98,7 +98,8 @@ namespace Parsek.Tests
         {
             string root = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek");
             string[] scans = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Contains("InGameTests") && SourceTextCache.ReadAllText(f).Contains("AssemblyLoader.loadedAssemblies"))
+                .Where(f => !f.Contains("InGameTests") && SourceTextCache.ReadAllText(f).Contains("AssemblyLoader.loadedAssemblies")
+                    && SourceScanText.ReadCode(f).Contains("AssemblyLoader.loadedAssemblies"))
                 .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             // ParsekHarmony reads where Parsek's own DLL sits.
             Assert.Equal(new[] { "LoadedMods.cs", "ParsekHarmony.cs" }, scans);

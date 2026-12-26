@@ -171,7 +171,7 @@ namespace Parsek.Tests
         [InlineData("VesselSpawner.Respawn.cs", "public static uint RespawnVessel(")]
         public void Wiring_BothMaterializers_RefuseACrewlessEvaAfterTheLastCrewPass(string file, string signature)
         {
-            string source = ControllerSource(file);
+            string source = SourceScanText.StripCSharpComments(ControllerSource(file));
             int start = source.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(start >= 0, signature + " not found");
             int crewPass = source.IndexOf("RemoveDuplicateCrewFromSnapshot(spawnNode);", start, StringComparison.Ordinal);

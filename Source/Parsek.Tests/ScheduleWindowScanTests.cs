@@ -336,10 +336,12 @@ namespace Parsek.Tests
                 "scored " + sched.ScoredStepCount.ToString(IC) + " of " + elapsed.ToString("F0", IC));
         }
 
-        // The cost table of the todo entry: printed, never asserted (a machine's clock).
+        // The cost table of the todo entry: printed, never asserted (a machine's clock). Runs only with PARSEK_SCHEDULE_COST=1.
         [Fact]
         public void CostOfReachingALateYear_Printed()
         {
+            if (Environment.GetEnvironmentVariable("PARSEK_SCHEDULE_COST") != "1")
+                return;
             foreach (Shape s in new[] { PadToStation(), VallToTylo() })
                 foreach (double years in new[] { 20.0, 100.0 })
                 {

@@ -54,11 +54,11 @@ namespace Parsek.Tests
         {
             string ui = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "UI"));
-            string[] captures = Directory.GetFiles(ui, "*.cs").SelectMany(File.ReadAllLines)
+            string[] captures = Directory.GetFiles(ui, "*.cs").SelectMany(p => SourceScanText.ReadCode(p).Split('\n'))
                 .Where(l => l.Contains("EditFieldClickAway.CaptureLastControl(ref ")).ToArray();
             Assert.True(captures.Length >= 9, "edit fields captured: " + captures.Length);
             string[] raw = Directory.GetFiles(ui, "*.cs")
-                .SelectMany(p => File.ReadAllLines(p).Select(l => Path.GetFileName(p) + ": " + l.Trim()))
+                .SelectMany(p => SourceScanText.ReadCode(p).Split('\n').Select(l => Path.GetFileName(p) + ": " + l.Trim()))
                 .Where(l => (l.Contains("EditRect =") || l.Contains("RenameRect ="))
                     && l.Contains("GetLastRect()"))
                 .ToArray();

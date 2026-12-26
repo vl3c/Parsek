@@ -83,7 +83,7 @@ namespace Parsek.Tests
         [Fact]
         public void PartBuild_ClonesThePacksBeforeFlagsAndParachute()
         {
-            string source = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(),
+            string source = SourceScanText.ReadCode(Path.Combine(FixtureCorpus.RepoRoot(),
                 "Source", "Parsek", "Ghost", "GhostVisualBuilder.cs"));
             int packs = source.IndexOf("AddEvaPackModels(prefab, partNode", StringComparison.Ordinal);
             int flags = source.IndexOf("ApplyFlagDecals(partConfig, partNode, prefab.transform.Find(\"model\"), modelRoot", StringComparison.Ordinal);
