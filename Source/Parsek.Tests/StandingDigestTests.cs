@@ -97,7 +97,11 @@ namespace Parsek.Tests
             var landing = new StandingMilestone { MilestoneId = "Mun/Landing", UT = -50, RecordingId = "a", Since = 1 };
             s.Milestones.Add(landing);
             string landed = StandingCodec.Digest(s);
-            Assert.Equal(4, new[] { digest, marked, withTool, landed }.Distinct().Count());
+            landing.InOrbit = true;
+            s.Milestones[0] = landing;
+            string onTheGround = landed;
+            landed = StandingCodec.Digest(s);
+            Assert.Equal(5, new[] { digest, marked, withTool, onTheGround, landed }.Distinct().Count());
             var station = new StandingLeftover { RecordingId = "a", FromUT = 10, TypeName = "Station" };
             var texts = new List<string> { landed };
             Action<Action> with = change =>
@@ -140,7 +144,7 @@ namespace Parsek.Tests
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
             Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools Uncounted", fields(typeof(PublicRecording)));
-            Assert.Equal("MilestoneId UT RecordingId NeverShown", fields(typeof(PublicMilestone)));
+            Assert.Equal("MilestoneId UT RecordingId NeverShown InOrbit", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason CanPass Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));

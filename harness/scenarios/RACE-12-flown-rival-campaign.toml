@@ -173,10 +173,10 @@ required = [
   # ---- he sits beside her and has all of it: two missions of seven flights, sixteen files ----
   "\\[Race\\] Join: raceId=race_0123456789abcdef0123456789abcdef playerId=p_[0-9a-f]{32} save=fresh-career-d slot=1 look=2 [\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_1{32} seq=3 flights=7 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},3,7,16/16\\s[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=none ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race12-joined ut=",
 
-  # ---- the board has her two firsts at the seconds she flew them, and he has none ----
+  # ---- the board has her three firsts at the seconds she flew them, and he has none ----
   # (The board lists the players by id, and his is a new one in every run.)
   "listhandles board player index=\\d id=\\S+ name='Dan' seq=1 points=0\\.00 held=0\\s[\\s\\S]*?MISSIONMARK label=race12-joined ut=",
-  "listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=2\\.00 held=2\\s[\\s\\S]*?board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' ut=43742\\.0\\d* [\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43820\\.4\\d* [\\s\\S]*?MISSIONMARK label=race12-joined ut=",
+  "listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=3 held=3\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=64\\.00 held=3\\s[\\s\\S]*?board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' ut=43742\\.0\\d* [\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43820\\.4\\d* [\\s\\S]*?board row index=\\d id=Kerbin/ReturnFromOrbit holders=p_1{32} names='Ana' ut=44714\\.5\\d* [\\s\\S]*?MISSIONMARK label=race12-joined ut=",
 
   # ---- in the flight all seven are known; the ship climbs, its boosters gone ----
   "MISSIONMARK label=race12-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=7 unplayable=0 [^\\n]* leftovers=0 flags=0\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=7 [\\s\\S]*?listhandles rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 player=p_111111 body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=[34]\\d{3}\\s[\\s\\S]*?MISSIONMARK label=race12-climb ut=",
@@ -192,7 +192,7 @@ required = [
   "MISSIONMARK label=race12-parachute ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race12-gone ut=",
 
   # ---- and she still has everything ----
-  "MISSIONMARK label=race12-gone ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=p_1{32},3,7,16/16\\s[\\s\\S]*?listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=2\\.00 held=2\\s[\\s\\S]*?MISSIONMARK label=race12-end ut=",
+  "MISSIONMARK label=race12-gone ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=p_1{32},3,7,16/16\\s[\\s\\S]*?listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=3 held=3\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=64\\.00 held=3\\s[\\s\\S]*?MISSIONMARK label=race12-end ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

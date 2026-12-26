@@ -2186,7 +2186,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   `held` counts the rows that have a holder. The marks: `bad-date`, `unverified:<why>`
   (`no-flight`, `flight-not-listed`, `not-covered`), `tool:<kind>` (a `ToolKind` name; R6-01),
   `parts:<part names, comma-joined, "=changed" behind one with changed values>` and
-  `save-mark:<kind>@<its ut>` (R6-12), and
+  `save-mark:<kind>@<its ut>` (R6-12), `not-in-orbit` (a docking, R7-04), and
   `seen-first:<rival's player id>@<the rival's ut>` (no retakes; R6-02), which
   take the score from that date, and `test-tools` (the test tools in a test game), `history-incomplete`
   (no retakes cannot be checked), `after-the-end` (R6-03), `arrived-late` (R6-04), `not-checked-here`

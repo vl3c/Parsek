@@ -57,7 +57,7 @@ def mark(label, ut):
 
 
 BOTH = ("synced", "shared")
-ORBIT = {"ReachedSpace": 1, "Kerbin/Orbit": 1}
+ORBIT = {"ReachedSpace": 16, "Kerbin/Orbit": 24}
 
 
 def held(by, rows=ORBIT):
@@ -104,15 +104,15 @@ class OracleTests(unittest.TestCase):
                  "shared: ReachedSpace is held by Ana (%s), should be Bob (%s)" % (ANA, BOB)),
                 ("taken too early", bobs_turn(before=held(BOB)), "synced: ReachedSpace is held by Bob"),
                 ("nobody holds it", bobs_turn(after=held(None)), "held by nobody, should be Bob"),
-                ("a row is missing", bobs_turn(after=held(BOB, {"ReachedSpace": 1})),
+                ("a row is missing", bobs_turn(after=held(BOB, {"ReachedSpace": 16})),
                  "shared: Kerbin/Orbit is not on the board, Bob (%s) reached it" % BOB),
-                ("a row too many", bobs_turn(after=held(BOB, dict(ORBIT, **{"Mun/Flyby": 1}))),
+                ("a row too many", bobs_turn(after=held(BOB, dict(ORBIT, **{"Mun/Flyby": 26}))),
                  "Mun/Flyby is on the board as held by Bob (%s), and stock awarded it to nobody" % BOB),
                 ("other points", bobs_turn(after=held(BOB, dict(ORBIT, **{"Kerbin/Orbit": 2}))),
-                 "Kerbin/Orbit gives 2.00, the ladder says 1.00"),
-                ("a wrong sum", bobs_turn().replace("name='Bob' seq=1 points=2.00 held=2",
-                                                    "name='Bob' seq=1 points=3.00 held=2"),
-                 "Bob (%s) has 3.00 points for 2 firsts, should have 2.00 for 2" % BOB)):
+                 "Kerbin/Orbit gives 2.00, the ladder says 24.00"),
+                ("a wrong sum", bobs_turn().replace("name='Bob' seq=1 points=40.00 held=2",
+                                                    "name='Bob' seq=1 points=41.00 held=2"),
+                 "Bob (%s) has 41.00 points for 2 firsts, should have 40.00 for 2" % BOB)):
             with self.subTest(what=what):
                 res = self.judge(log)
                 self.assertEqual((rb.STATUS_FAIL, ()), (res.status, res.errors))
@@ -130,9 +130,10 @@ class OracleTests(unittest.TestCase):
             self.assertEqual(rb.STATUS_PASS, self.judge(bobs_turn(after=held(holder)), close).status)
         res = self.judge(bobs_turn(after=held(None)), close)
         self.assertIn("should be Bob (%s) or Ana (%s)" % (BOB, ANA), res.mismatches[0])
-        both = re.sub("holders=%s (.*) points=1.00" % BOB,
-                      r"holders=%s,%s \1 points=0.50" % (ANA, BOB), bobs_turn())
-        self.assertEqual(4, both.count(ANA + "," + BOB) + both.count("points=0.50"))
+        both = re.sub("holders=%s (.*) points=(16|24).00" % BOB, lambda m: "holders=%s,%s %s points=%.2f"
+                      % (ANA, BOB, m.group(1), int(m.group(2)) / 2), bobs_turn())
+        self.assertEqual((2, 1, 1), tuple(map(both.count, (
+            ANA + "," + BOB, "points=8.00", "points=12.00"))))
         self.assertEqual(rb.STATUS_PASS, self.judge(both, close).status)
         # Two seconds are enough.
         apart = [dict(a, ut=a["ut"] + 1) for a in close]
@@ -141,7 +142,7 @@ class OracleTests(unittest.TestCase):
     def test_two_milestones_of_one_row_count_as_one(self):
         log = "\n".join([gate(ANA)] + reached("Mun/Splashdown", 50 * DAY)
                         + reached("Mun/Landing", 51 * DAY)
-                        + board({"Mun/Landing": (ANA, 3)}) + mark("shared", 51 * DAY)) + "\n"
+                        + board({"Mun/Landing": (ANA, 31)}) + mark("shared", 51 * DAY)) + "\n"
         res = self.judge(log, (), block(readings=("shared",)))
         self.assertEqual((rb.STATUS_PASS, 1), (res.status, res.judged))
 
@@ -182,7 +183,7 @@ class OracleTests(unittest.TestCase):
             + ["[Parsek][INFO][Race] Gate: cleared at main menu"] + reached("Mun/Flyby", 9 * DAY)
             + [gate(ANA)] + ["[Parsek][INFO][Race] Gate: not a race save reason=no-mark scene=FLIGHT"]
             + reached("Minmus/Flyby", 9 * DAY) + [gate(BOB)]
-            + board({"ReachedSpace": (ANA, 1)}) + mark("synced", 100)) + "\n"
+            + board({"ReachedSpace": (ANA, 16)}) + mark("synced", 100)) + "\n"
         res = self.judge(log, (), block(readings=("synced",)))
         self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
 
@@ -306,31 +307,28 @@ class SourceSyncTests(unittest.TestCase):
     def test_the_ladder_is_the_games(self):
         text = self._source("RaceCore", "LadderStandard1.cs")
         build, add_body = text.split("private static void AddBody", 1)
-        rows = [((name,), int(points)) for points, name in
-                re.findall(r'new LadderMilestone\((\d+), "([^"]+)"\)', build)]
-        steps, conditional = [], False
+        rows = [((name,), int(points)) for points, name in re.findall(
+            r'(?:new LadderMilestone|LadderMilestone\.InOrbitOnly)\((\d+), "([^"]+)"\)', build)]
+        steps, asked = [], None
         for line in add_body.splitlines():
-            if "if (surface)" in line:
-                conditional = True
-            m = re.search(r"new LadderMilestone\((\d+) \* (.+?), (body \+ .+)\)\);", line)
+            condition = re.search(r"if \((\w+) > 0\)", line)
+            if condition:
+                asked = condition.group(1)
+            m = re.search(r"new LadderMilestone\((\w+), (body \+ .+)\)\);", line)
             if m:
-                self.assertIn(m.group(2), ("times",
-                                           "(surfaceReturnTimes > 0 ? surfaceReturnTimes : times)"))
-                steps.append((int(m.group(1)), m.group(2) != "times", conditional,
-                              re.findall(r'body \+ "([^"]+)"', m.group(3))))
-            if line.strip() == "}":
-                conditional = False
-        bodies = re.findall(r'AddBody\(rows, "(\w+)", (\d+)(, surface: false)?'
-                            r'(?:, surfaceReturnTimes: (\d+))?\);', build)
+                self.assertIn(asked, (None, m.group(1)))
+                steps.append((m.group(1), asked is not None, re.findall(r'body \+ "([^"]+)"', m.group(2))))
+                asked = None
+        order = re.findall(r"int (\w+)", add_body.split(")", 1)[0])
+        self.assertEqual(order, [name for name, _, _ in steps])
+        bodies = re.findall(r'AddBody\(rows, "(\w+)", ([\d, ]+)\);', build)
         self.assertEqual(build.count("AddBody(rows"), len(bodies))
-        for body, times, no_surface, surface_return in bodies:
-            for points, is_return, surface_only, names in steps:
-                if surface_only and no_surface:
-                    continue
-                by = int(surface_return or times) if is_return else int(times)
-                rows.append((tuple(body + n for n in names), points * by))
+        for body, numbers in bodies:
+            for points, (_, may_miss, names) in zip(map(int, numbers.split(", ")), steps):
+                if points or not may_miss:
+                    rows.append((tuple(body + n for n in names), points))
         self.assertEqual(rows, [(row.ids, row.points) for row in rb.LADDER])
-        self.assertEqual((89, 488), (len(rows), sum(p for _, p in rows)))
+        self.assertEqual((93, 4560), (len(rows), sum(p for _, p in rows)))
         self.assertIn('LadderStandard1 = "%s"' % rb.LADDER_ID, self._source("RaceCore", "RaceFormat.cs"))
 
     def test_the_lines_of_the_board(self):

@@ -51,6 +51,9 @@ there. The summary line of the Route Trim window (3.7c), create and trim form, e
 gap is over 1.5 times the usual one, or `No launch that meets its station was found yet.` The Every
 hover of a running route on launch windows (both modes) says the same after the window's name. No new
 control, window or column.
+SURFACE CHANGE 2026-12-26, the points follow stock (owner ruling, multiplayer R7-04): the Space Race window (3.7d) has four
+more rows near Kerbin (spacewalk, rendezvous, docking in orbit, return from orbit) and other points, and marks a docking that was
+not in orbit with `o`. No new control, window or message.
 SURFACE CHANGE 2026-12-23, what does not score (owner rulings 2026-11-15, multiplayer R6-12, todo
 MP-NOT-SCORING-IN-WINDOW): the Space Race window (3.7d) marks a date with `p` (parts that do not count) and `m` (after
 something done to the whole save), says `not scoring` under a player whose KSP is not the game's, and counts the

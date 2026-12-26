@@ -476,7 +476,7 @@ Real day 12   Carol wants the first back. A save from before her Mun flight does
               40 lander is still there in everyone's game, as Ana's rewind
               left Ana's flights.
 Real day 21   The end date passes. The board counts each player's last
-              standing shared before it: Ana 11 points, Bogdan 9, Carol 9.
+              standing shared before it: Ana 167 points, Carol 99, Bogdan 93.
 ```
 
 Ana's ledger never saw a row of Bogdan's or Carol's. In her own game she was paid her own
@@ -898,7 +898,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               terminal orbit, end position, endpoint body,
                               isDebris) that leftovers are built from (7.6). No
                               other key of the save leaves it
-  MILESTONES { M id ut recordingId since ... }
+  MILESTONES { M id ut recordingId since inOrbit ... }
                             - the player's milestone table (7.8): every once-ever
                               stock milestone, by its stock qualified id
                               (Mun/Landing, ReachedSpace); the board maps the ids
@@ -910,7 +910,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               and an earlier re-earn; since = the seq of this
                               player's standing in which this exact date first
                               appeared, carried forward unchanged while the date
-                              stands (7.10, 7.11)
+                              stands (7.10, 7.11); inOrbit = True only on a
+                              docking that was in orbit (7.9), absent otherwise
   LEFTOVERS { L recordingId fromUT untilUT vtype ... }
                             - what the player's flights left in the world and for
                               how long (7.7); untilUT empty = still there; vtype =
@@ -2495,7 +2496,8 @@ window's hover (7.13) read:
   funds or reputation or unlocks technology used outside a flight, or a tech node bought
   while the tree differed (7.2, 7.12);
 - no part outside the game's counted part sets, and no counted part with changed values,
-  was on the path to the vessel that reached it at or before it (7.12).
+  was on the path to the vessel that reached it at or before it (7.12);
+- a docking was in orbit (7.9).
 
 A date that fails the test is shown on the board with its mark and every reason in its
 hover, at 0 points, and is skipped when the holder is decided: it takes no points and it
@@ -2568,9 +2570,8 @@ depend on the game's language. A ladder row may unite two stock ids (a landing o
 splashdown); a standing's milestone entries keep the stock id and the board maps it to its
 row (7.8).
 
-**The points follow stock** (owner, 2026-12-26: "Exactly stock's proportions"; R7-04, not built yet; until then the
-shape below is what the build has). One point per 1,000 funds that stock pays for the milestone in a Career game on
-Normal, rounded. Stock's formula (`ProgressUtilities.WorldFirstStandardReward`, 1.12.5, with the values of its
+**The points follow stock** (owner, 2026-12-26: "Exactly stock's proportions"; R7-04, built 2026-12-26).
+One point per 1,000 funds that stock pays for the milestone in a Career game on Normal, rounded. Stock's formula (`ProgressUtilities.WorldFirstStandardReward`, 1.12.5, with the values of its
 `Contracts.cfg`) gives at a body other than Kerbin: fly-by 20,000, orbit 19,200, landing 24,000, surface EVA or flag 9,600,
 return from orbit 19,200, return from the surface 24,000 (36,000 with an atmosphere), each times 1 + 0.3 x (R - 1), where R is the
 body's recovery value: Mun 2, Minmus 2.5, Duna, Ike and Eve 5, Gilly, Dres and Jool 6, Moho 7, the moons of Jool 8,
@@ -2593,14 +2594,18 @@ for almost every one.
 Kerbin: reaching space 16, orbit 24, and four rows that are new on the ladder: return from orbit 24, rendezvous 24, spacewalk 12,
 docking 5. A docking counts in orbit only; stock's own node also takes one on the ground.
 
-The shape before that ruling:
+The table is written in `LadderStandard1` (93 rows, 4560 points), so a mod that changes what stock pays changes no board.
+It keeps the id `standard-1`: no player has a game with the points of before. From the release on, a change of points is a
+new id beside the old table.
 
-- **Steps**, with base points: flyby 1, orbit 2, landing 3, a kerbal on the surface (a
-  surface EVA or a planted flag, whichever came first: one step) 1 more, return from orbit
-  2, return from the surface 4, plus the Kerbin firsts (reach space, orbit) at 1 each.
-- **Bodies**, with a multiplier: Kerbin, Mun and Minmus 1; Duna, Ike, Eve orbit and Gilly 2;
-  Moho, Dres, Jool (flyby, orbit, return from orbit) and the Jool moons 3; Eeloo 4; the Eve
-  surface return 6. The Sun is not on the ladder.
+A docking's proof is a key of its own in the standing, `inOrbit` on its milestone (6.1): the docked ship starts a new
+piece of the recording at that second, and the exporter writes the key when that piece began in orbit. A date without it, on
+the ground or on a path that ends in the air, is on the board at 0 points and the hover says why. Stock completes the
+node once in a career, so a player whose first docking was on the ground gets the row only by going back to before it.
+
+- **Steps:** fly-by, orbit, landing, a kerbal on the surface (a surface EVA or a planted flag, whichever came first:
+  one step), return from orbit and return from the surface at each body, and the six rows near Kerbin. The Sun is not
+  on the ladder.
 - **Left out:** the stock altitude, speed, distance and depth records (continuous values that
   reward grinding); first launch (everyone has it in the first minute);
   and, by choice, a landing, splashdown or surface return on Jool and every step at the Sun,
@@ -2608,8 +2613,8 @@ The shape before that ruling:
 
 Points the review raised, for the play test to settle rather than this document:
 
-- **Flybys are cheap in bulk.** One tour of the Jool system collects five flybys. The
-  multiplier makes that 15 points for one flight; the play test decides whether flybys of
+- **Flybys are cheap in bulk.** One tour of the Jool system collects five moon flybys: 310 points
+  for one flight, about what every step at the Mun and Minmus gives together; the play test decides whether flybys of
   moons count less.
 - **Water.** On a body with seas (Laythe, Eve) stock has a separate splashdown step. The
   ladder counts "landing or splashdown, whichever came first" as the landing.
@@ -3006,7 +3011,8 @@ Station (owner, 2026-11-15).
   says why. A date reached with parts outside the counted sets is listed at its date with
   0 points and its own mark, and its hover names the parts ("0 points: flown with parts
   outside this game's list: <part names>"; owner, 2026-11-15), or says "changed values"
-  for a counted part whose values differ. A date that fails the test of 7.8 for several
+  for a counted part whose values differ. A docking on the ground has a mark too ("0 points: a docking
+  counts in orbit only."). A date that fails the test of 7.8 for several
   reasons lists every one. A player whose game differs from the race content table, in a
   race that allows play without scoring, shows "not scoring" in their header block, with
   what differs in its hover (7.2). So does a player whose game has come to a mark on the whole
@@ -4031,10 +4037,9 @@ so none was asked; the owner can overrule any of them.
 
 ### 13.C For the play test and the phase plans
 
-1. **The ladder's numbers.** The steps, the body multipliers, moon flybys, and whether crewed
-   and uncrewed firsts differ (7.9). They want a play test before they are frozen under a
-   `ladderId`. The first table assumes Jool at 3 (flyby, orbit, return from orbit), the Sun
-   left out, and one "kerbal on the surface" step worth 1.
+1. **The ladder's numbers.** The points follow stock (7.9). Open for the play test: moon flybys, and whether crewed
+   and uncrewed firsts differ. The table leaves out the Sun and the surface of Jool, and has one "kerbal on the
+   surface" step.
 2. **The exact coordinates of the three new sites.** Decided 2026-12-23 by spike S1b's scan: the
    table in 7.3.
 3. **Targeting rival ghosts.** Decided: allowed, like the player's own ghosts (owner,

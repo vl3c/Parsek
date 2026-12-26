@@ -8,8 +8,9 @@ tier = "operator"
 #
 # WHAT IT PROVES: RACE-25 in a race with the house rule. Bob's game has Ana's orbit of day 3 before he
 # flies. He goes back to day 2 and is in orbit a day before her, and Ana keeps both firsts: his dates stay
-# on the board with the mark "seen first" and the date of hers that he had seen. No change of hands and
-# no message.
+# on the board with the mark "seen first" and the date of hers that he had seen. Neither changes hands
+# and there is no message. Ana's flight of the folder never comes back, so the first return from orbit is
+# Bob's: the rule takes nothing from him that she had not done.
 #
 # THE HOST is RACE-25's, with the overlay `cs-career-noretakes` and the folder `campaign-noretakes`, whose
 # flight of Ana's is built.
@@ -18,7 +19,7 @@ tier = "operator"
 #
 # PRE-REGISTERED READINGS:
 #   - MISSION-FLAKE or ASSERT-FAIL: the ship did not fly. Not a finding about the race.
-#   - Bob holds a row: read `seenFirst=` in `Board computed:`. 0 means that his share does not say what
+#   - Bob holds a row of hers: read `seenFirst=` in `Board computed:`. 0 means that his share does not say what
 #     his game had seen, or that the board does not ask.
 #   - `history-incomplete` in the marks: the share that first had his orbit is not in his folder.
 #
@@ -186,11 +187,12 @@ required = [
   "MISSIONMARK label=race26-synced ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_1{32} names='Ana' ut=43720 [^\\n]*[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43760 [^\\n]*[\\s\\S]*?MISSIONMARK label=race26-late ut=",
   # ---- back to his launch ----
   "MISSIONMARK label=race26-late ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind [\\s\\S]*?MISSIONMARK label=race26-rewound ut=219[0-9]{2}\\.",
-  # ---- stock pays him both, and he shares them ----
-  "MISSIONMARK label=race26-rewound ut=[\\s\\S]*?Game state: MilestoneAchieved 'ReachedSpace'[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit'[\\s\\S]*?MISSIONMARK label=race26-shared ut=",
+  # ---- stock pays him all three, and he shares them ----
+  "MISSIONMARK label=race26-rewound ut=[\\s\\S]*?Game state: MilestoneAchieved 'ReachedSpace'[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit'[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/ReturnFromOrbit'[\\s\\S]*?MISSIONMARK label=race26-shared ut=",
   "MISSIONMARK label=race26-rewound ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race26-shared ut=",
-  # ---- his dates are earlier, and marked: Ana keeps both ----
-  "MISSIONMARK label=race26-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=89 held=2 seenFirst=2 historyIncomplete=0\\s[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_1{32} name='Ana' [^\\n]* held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_2{32} name='Bob' [^\\n]* held=0\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_1{32} names='Ana' ut=43720 [^\\n]*marks='[^'\\n]*p_2{32}@22[0-9.]+:seen-first:p_1{32}@43720(?![0-9])[^'\\n]*'[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43760 [^\\n]*marks='[^'\\n]*p_2{32}@22[0-9.]+:seen-first:p_1{32}@43760(?![0-9])[^'\\n]*'[\\s\\S]*?MISSIONMARK label=race26-shared ut=",
+  # ---- his dates are earlier, and marked: Ana keeps both. She never came back, so that one is his ----
+  "MISSIONMARK label=race26-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=93 held=3 seenFirst=2 historyIncomplete=0\\s[\\s\\S]*?listhandles kind=board count=3 [^\\n]* players=2 held=3\\s[\\s\\S]*?listhandles board player index=\\d id=p_1{32} name='Ana' [^\\n]* held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_2{32} name='Bob' [^\\n]* held=1\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_1{32} names='Ana' ut=43720 [^\\n]*marks='[^'\\n]*p_2{32}@22[0-9.]+:seen-first:p_1{32}@43720(?![0-9])[^'\\n]*'[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43760 [^\\n]*marks='[^'\\n]*p_2{32}@22[0-9.]+:seen-first:p_1{32}@43760(?![0-9])[^'\\n]*'[\\s\\S]*?listhandles board row index=2 id=Kerbin/ReturnFromOrbit holders=p_2{32} names='Bob' ut=2[23][0-9]{3}\\.[^\\n]*[\\s\\S]*?MISSIONMARK label=race26-shared ut=",
+  "MISSIONMARK label=race26-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit from=none to=p_2{32} ut=2[23][0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race26-shared ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -202,8 +204,8 @@ forbidden = [
   "\\[RaceSync\\] Message posted: [^\\n]*left the game",
   "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
   "invokerewindtolaunch refused",
-  # Nothing changes hands.
-  "\\[RaceBoard\\] Holder changed: ",
+  # Nothing of hers changes hands.
+  "\\[RaceBoard\\] Holder changed: milestone=(?!Kerbin/ReturnFromOrbit from=none )",
 ]
 
 [runtime]

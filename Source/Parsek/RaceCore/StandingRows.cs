@@ -46,6 +46,8 @@ namespace Parsek
         internal string RecordingId;
         /// <summary>The share number of the player's first standing with this date.</summary>
         internal int Since;
+        /// <summary>Of a docking: the flight's record has the docked ship in orbit at that moment.</summary>
+        internal bool InOrbit;
     }
 
     /// <summary>

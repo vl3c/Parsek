@@ -15,6 +15,8 @@ namespace Parsek
         /// <summary>No flight shows it, whatever covers its date: Parsek was not installed, or the flight that
         /// earned it was discarded.</summary>
         internal bool NeverShown;
+        /// <summary><see cref="StandingMilestone.InOrbit"/>.</summary>
+        internal bool InOrbit;
     }
 
     /// <summary>
@@ -97,7 +99,7 @@ namespace Parsek
                         table.LeftOut++;
                     continue;
                 }
-                var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight };
+                var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight, InOrbit = row.InOrbit };
                 found.Since = firstShared.TryGetValue(KeyOf(found), out int since) ? since : nextSeq;
                 string date = DateOf(found);
                 StandingMilestone there;

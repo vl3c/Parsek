@@ -1760,8 +1760,9 @@ so it is flown last, and only in such a window (2026-12-22).
   - Twins do share something: the Flea flight in `cs-career-mc1`, with its recording and mission id. Both
     export it, so the leak scan read it as the rival's. It leaves out the flights of the fixture an
     overlay is laid over (`raceparse.host_flight_ids`).
-  - `Kerbin/ReturnFromOrbit` and `Mun/ReturnFromFlyBy` are no rows of `standard-1`; section 4b's table
-    no longer has them, and the generator refuses a schedule that names one.
+  - `Mun/ReturnFromFlyBy` is no row of `standard-1`; section 4b's table
+    no longer has it, and the generator refuses a schedule that names it. `Kerbin/ReturnFromOrbit` is one since R7-04, and
+    RCA-1 and RCB-1 take it.
   - The gate column has two values, `synced` and `shared`: up to the board after the load, or the one
     after the flight as well. The structure facets are written report-only.
   - Player B is at seat 2 from the first lane (stage S3 with S1 and S2).

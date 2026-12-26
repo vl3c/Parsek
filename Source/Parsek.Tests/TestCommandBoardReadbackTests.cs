@@ -33,12 +33,12 @@ namespace Parsek.Tests
             List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(race.Board(), new RaceManifest { TestGame = true });
             Assert.Equal(new[]
             {
-                "listhandles board player index=0 id=ana name='Ana' seq=1 points=5.50 held=3",
-                "listhandles board player index=1 id=bogdan name='Bo Jr' seq=7 points=0.50 held=1",
-                "listhandles board row index=0 id=ReachedSpace holders=ana,bogdan names='Ana,Bo Jr' ut=100.25 points=0.50 marks=''",
+                "listhandles board player index=0 id=ana name='Ana' seq=1 points=83.00 held=3",
+                "listhandles board player index=1 id=bogdan name='Bo Jr' seq=7 points=8.00 held=1",
+                "listhandles board row index=0 id=ReachedSpace holders=ana,bogdan names='Ana,Bo Jr' ut=100.25 points=8.00 marks=''",
                 "listhandles board row index=1 id=Mun/Orbit holders=none names='' ut=none points=0.00 marks='bogdan@700:unverified:no-flight'",
-                "listhandles board row index=2 id=Mun/Landing holders=ana names='Ana' ut=900 points=3.00 marks='bogdan@-1:bad-date bogdan@-1:unverified:flight-not-listed bogdan@800:unverified:no-flight'",
-                "listhandles board row index=3 id=Duna/Flyby holders=ana names='Ana' ut=2000 points=2.00 marks='ana@2000:cannot-watch-here'",
+                "listhandles board row index=2 id=Mun/Landing holders=ana names='Ana' ut=900 points=31.00 marks='bogdan@-1:bad-date bogdan@-1:unverified:flight-not-listed bogdan@800:unverified:no-flight'",
+                "listhandles board row index=3 id=Duna/Flyby holders=ana names='Ana' ut=2000 points=44.00 marks='ana@2000:cannot-watch-here'",
             }, TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board));
             Assert.Equal(" ladder=standard-1 testGame=true players=2 held=3", TestCommandListHandles.ChainsLogTail(payload, ListHandlesKind.Board));
             Assert.Equal("4", TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Board));
@@ -47,7 +47,7 @@ namespace Parsek.Tests
 
             race.Of(Bogdan).FormatClass = RaceFormatClass.Newer;
             Assert.Contains(TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board),
-                l => l.EndsWith("id=Mun/Orbit holders=bogdan names='Bo Jr' ut=700 points=2.00 marks='bogdan@700:not-checked-here'"));
+                l => l.EndsWith("id=Mun/Orbit holders=bogdan names='Bo Jr' ut=700 points=25.00 marks='bogdan@700:not-checked-here'"));
         }
 
         [Theory]
@@ -73,9 +73,9 @@ namespace Parsek.Tests
                 .ReachedSince(Bogdan, "Mun/Flyby", 700, 2).Lost(Bogdan, 2).Reached(Bogdan, "Mun/Flyby", 990).Reached(Ana, "Mun/Flyby", 800).Board();
             RaceFinal.NoteShares(board, null);
             string[] lines = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).ToArray();
-            Assert.Equal("listhandles board row index=0 id=Mun/Flyby holders=bogdan names='Bogdan' ut=700 points=1.00 marks='ana@800:after-the-end "
+            Assert.Equal("listhandles board row index=0 id=Mun/Flyby holders=bogdan names='Bogdan' ut=700 points=26.00 marks='ana@800:after-the-end "
                 + "bogdan@700:history-incomplete bogdan@700:after-the-end bogdan@990:after-the-end'", lines[2]);
-            Assert.Equal("listhandles board row index=1 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950.5 points=2.00 marks='ana@900:seen-first:bogdan@950.5 "
+            Assert.Equal("listhandles board row index=1 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950.5 points=25.00 marks='ana@900:seen-first:bogdan@950.5 "
                 + "ana@900:after-the-end bogdan@950.5:after-the-end'", lines[3]);
         }
 
@@ -102,7 +102,7 @@ namespace Parsek.Tests
             }
             RaceFinal.NoteShares(board, end);
             string[] lines = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).ToArray();
-            Assert.Equal("listhandles board row index=0 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950 points=2.00 "
+            Assert.Equal("listhandles board row index=0 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950 points=25.00 "
                 + "marks='ana@900:parts:mod.engine,tank=changed bogdan@950:arrived-late'", lines[2]);
             Assert.Equal("listhandles board row index=1 id=Mun/Landing holders=none names='' ut=none points=0.00 "
                 + "marks='bogdan@990:save-mark:debug-progression@960.5 bogdan@990:arrived-late'", lines[3]);

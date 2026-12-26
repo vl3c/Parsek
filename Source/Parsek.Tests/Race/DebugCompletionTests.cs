@@ -23,7 +23,7 @@ namespace Parsek.Tests.Race
             BoardFixture race = new BoardFixture().Reached(Ana, Landing, Day(20)).Reached(Bogdan, Landing, Day(12)).Reached(Bogdan, Orbit, Day(11));
             Completed(race, Bogdan, Landing, Day(12) + 0.4);
             RaceBoard board = race.Board();
-            Assert.Equal("Mun/Orbit: Bogdan @219600 2.00; Mun/Landing: Ana @414000 3.00", Held(board));
+            Assert.Equal("Mun/Orbit: Bogdan @219600 25.00; Mun/Landing: Ana @414000 31.00", Held(board));
             Assert.Empty(Cell(board, Landing, Bogdan).Entries);
             Assert.Equal(new[] { 0, 1 }, board.DebugDrops);
         }
@@ -34,9 +34,9 @@ namespace Parsek.Tests.Race
         public void ByTheMilestoneAndItsSecond(string id, int day)
         {
             BoardFixture race = new BoardFixture().Reached(Ana, Landing, Day(20)).Reached(Bogdan, Landing, Day(12));
-            Assert.Equal("Mun/Landing: Bogdan @241200 3.00", Held(Completed(race, Bogdan, id, Day(day)).Board()));
+            Assert.Equal("Mun/Landing: Bogdan @241200 31.00", Held(Completed(race, Bogdan, id, Day(day)).Board()));
             // A rival's list says nothing of one's own dates.
-            Assert.Equal("Mun/Landing: Bogdan @241200 3.00", Held(Completed(race, Ana, Landing, Day(12)).Board()));
+            Assert.Equal("Mun/Landing: Bogdan @241200 31.00", Held(Completed(race, Ana, Landing, Day(12)).Board()));
         }
 
         /// <summary>After a rewind: completed by the button on day 12, flown on day 10.</summary>
@@ -44,7 +44,7 @@ namespace Parsek.Tests.Race
         public void AnHonestDateOfTheSameMilestone_Counts()
         {
             BoardFixture race = new BoardFixture().Reached(Bogdan, Landing, Day(12)).Reached(Bogdan, Landing, Day(10));
-            Assert.Equal("Mun/Landing: Bogdan @198000 3.00", Held(Completed(race, Bogdan, Landing, Day(12)).Board()));
+            Assert.Equal("Mun/Landing: Bogdan @198000 31.00", Held(Completed(race, Bogdan, Landing, Day(12)).Board()));
         }
 
         [Fact]
@@ -54,7 +54,7 @@ namespace Parsek.Tests.Race
             race.NoRetakes = true;
             race.Of(Bogdan).Seq = 4;
             race.Saw(Ana, 1, Bogdan, 4);
-            Assert.Equal("Mun/Landing: Ana @414000 3.00", Held(Completed(race, Bogdan, Landing, Day(12)).Board()));
+            Assert.Equal("Mun/Landing: Ana @414000 31.00", Held(Completed(race, Bogdan, Landing, Day(12)).Board()));
         }
 
         [Theory]

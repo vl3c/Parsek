@@ -30,6 +30,8 @@ CS6, CS6B, CS6C, CS7 = ("CS-6-career-mun-orbit", "CS-6b-career-astronaut-complex
                         "CS-6c-career-mun-science", "CS-7-career-mun-landing")
 STAGES = (CS4, CS4B, CS5, CS6, CS6B, CS6C, CS7)
 UNFLOWN = "AUTHORED 2026-12-23, NEVER FLOWN"
+# What the flight of the first two lanes reaches.
+KERBIN = ("ReachedSpace", "Kerbin/Orbit", "Kerbin/ReturnFromOrbit")
 
 
 def _table():
@@ -230,7 +232,7 @@ class BoardTests(unittest.TestCase):
 
     def test_the_earlier_day_takes_the_row_and_the_change_is_told_once(self):
         _, views, _ = _build()
-        orbit = {"ReachedSpace", "Kerbin/Orbit"}
+        orbit = set(KERBIN)
         first, earlier, flyby = views[FIRST], views[EARLIER], views[FLYBY]
         self.assertEqual({}, first.synced)
         self.assertEqual(dict.fromkeys(orbit, "Ana"), self._held(first.shared))
@@ -240,16 +242,16 @@ class BoardTests(unittest.TestCase):
         self.assertEqual((dict.fromkeys(orbit, "Ana"), ()),
                          (self._held(earlier.synced), earlier.synced_changes))
         self.assertEqual(dict.fromkeys(orbit, "Bob"), self._held(earlier.shared))
-        # Ana's save was told her own, so her next load tells her she lost both.
+        # Ana's save was told her own, so her next load tells her she lost them.
         self.assertEqual({(r, "Ana", "Bob") for r in orbit},
                          {(r, had.name, has.name) for r, had, has in flyby.synced_changes})
-        self.assertEqual({"ReachedSpace": "Bob", "Kerbin/Orbit": "Bob", "Mun/Flyby": "Ana"},
+        self.assertEqual({**dict.fromkeys(KERBIN, "Bob"), "Mun/Flyby": "Ana"},
                          self._held(flyby.shared))
         # Bob comes to the Mun after her: his next load tells him that it is taken.
         self.assertEqual((("Mun/Flyby", None, "Ana"),),
                          tuple((r, had, has.name) for r, had, has in views[LATER].synced_changes))
         self.assertEqual((), views[LATER].shared_changes)
-        self.assertEqual({"Bob": 2, "Ana": 6}, {
+        self.assertEqual({"Bob": 3, "Ana": 6}, {
             n: list(self._held(views[LAST].synced).values()).count(n) for n in ("Ana", "Bob")})
 
     def test_a_later_day_takes_nothing(self):
@@ -283,7 +285,7 @@ class PatternTests(unittest.TestCase):
             % (i, row, ids[n], n) for i, (row, n) in enumerate(names.items())]
 
     def _log(self, after="Bob", told=1):
-        both = lambda n: {"ReachedSpace": n, "Kerbin/Orbit": n}  # noqa: E731
+        both = lambda n: dict.fromkeys(KERBIN, n)  # noqa: E731
         lines = [
             "[Parsek][INFO][Race] Gate: race save raceId=race_0 playerId=%s slot=2 x" % self.BOB,
             "[Parsek][INFO][RaceSites] Sites applied: table=kerbin-equator-1 home=2 x",
@@ -327,11 +329,11 @@ class PatternTests(unittest.TestCase):
 
     def test_a_board_that_did_not_change_hands_is_missed(self):
         missed = [p for p in self._race("required") if not re.search(p, self._log(after="Ana"))]
-        self.assertEqual(2, len(missed), missed)
+        self.assertEqual(len(KERBIN), len(missed), missed)
 
     def test_a_change_told_twice_and_a_solid_ghost_are_forbidden(self):
-        self.assertEqual(2, sum(1 for p in self._race("forbidden")
-                                if re.search(p, self._log(told=2))))
+        self.assertEqual(len(KERBIN), sum(1 for p in self._race("forbidden")
+                                          if re.search(p, self._log(told=2))))
         solid = self._log().replace("colliders=0", "colliders=3")
         self.assertEqual(1, sum(1 for p in self._race("forbidden") if re.search(p, solid)))
 
@@ -367,7 +369,7 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("a time of that day", lane(0, second=21600)),
                 ("the first lane starts from 'start'", lane(1, folder="start")),
                 ("or an earlier lane", lane(1, folder=FLYBY)),
-                ("rows of the ladder", lane(0, takes=["Kerbin/ReturnFromOrbit"])),
+                ("rows of the ladder", lane(0, takes=["Mun/ReturnFromFlyBy"])),
                 ("gate is one of", lane(0, gate="all")),
                 ("status is required", lane(0, status="")),
                 ("has ReachedSpace already", lane(2, takes=["ReachedSpace"])),

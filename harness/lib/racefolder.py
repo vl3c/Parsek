@@ -270,7 +270,7 @@ STANDING = _allowed(STANDING=_allowed(
         "id tree startUT endUT prec ghost recordingFormatVersion recordingSchemaGeneration",
         TOOL=_MARK, UNCOUNTED=_allowed("why name ut"))),
     TREES=_allowed(TREE=_allowed("id hash proof")),
-    MILESTONES=_allowed(M=_allowed("id ut recordingId since")),
+    MILESTONES=_allowed(M=_allowed("id ut recordingId since inOrbit")),
     LEFTOVERS=_allowed(L=_allowed("recordingId fromUT untilUT vtype")),
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),

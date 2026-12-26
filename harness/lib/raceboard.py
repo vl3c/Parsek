@@ -18,8 +18,8 @@ board, the points of each row and each player's sum.
 
 What it cannot judge, so a lane that does it must not declare the block: a flight that was
 taken back (a reload, a rewind, a Re-Fly), a date that does not score (a debug tool in a normal
-game, uncounted parts, the end of the race, a game without retakes), and a start folder that
-already holds flights of a committed fixture. The first is noticed (the clock of a mark runs
+game, uncounted parts, the end of the race, a game without retakes, a docking on the ground),
+and a start folder that already holds flights of a committed fixture. The first is noticed (the clock of a mark runs
 back behind an award, or stock awards one milestone twice) and reads ERROR; the others read as
 a wrong board. The dates are the measured ones, good to a tenth of a second, so two players
 are told apart from two seconds on; closer than that either may hold the row, or both.
@@ -56,10 +56,21 @@ TOO_CLOSE_SECONDS = 2.0
 # The ladder
 # ---------------------------------------------------------------------------
 
-# (body, times, times of the return from the surface); None: no surface rows.
-_BODIES = (("Mun", 1, 1), ("Minmus", 1, 1), ("Moho", 3, 3), ("Eve", 2, 6), ("Gilly", 2, 2),
-           ("Duna", 2, 2), ("Ike", 2, 2), ("Dres", 3, 3), ("Jool", 3, None), ("Laythe", 3, 3),
-           ("Vall", 3, 3), ("Tylo", 3, 3), ("Bop", 3, 3), ("Pol", 3, 3), ("Eeloo", 4, 4))
+_KERBIN = (("ReachedSpace", 16), ("Kerbin/Orbit", 24), ("Kerbin/Spacewalk", 12),
+           ("Kerbin/Rendezvous", 24), ("Kerbin/Docking", 5), ("Kerbin/ReturnFromOrbit", 24))
+
+_STEPS = (("Flyby",), ("Orbit",), ("Landing", "Splashdown"), ("SurfaceEVA", "FlagPlant"),
+          ("ReturnFromOrbit",), ("ReturnFromSurface",))
+
+# The points of _STEPS at each body; None: not on the ladder.
+_BODIES = (("Mun", 26, 25, 31, 12, 25, 31), ("Minmus", 29, 28, 35, 14, 28, 35),
+           ("Moho", 56, 54, 67, 27, 54, 67), ("Eve", 44, 42, 53, 21, 42, 79),
+           ("Gilly", 50, 48, 60, 24, 48, 60), ("Duna", 44, 42, 53, 21, 42, 79),
+           ("Ike", 44, 42, 53, 21, 42, 53), ("Dres", 50, 48, 60, 24, 48, 60),
+           ("Jool", 50, 48, None, None, 48, None), ("Laythe", 62, 60, 74, 30, 60, 112),
+           ("Vall", 62, 60, 74, 30, 60, 74), ("Tylo", 62, 60, 74, 30, 60, 74),
+           ("Bop", 62, 60, 74, 30, 60, 74), ("Pol", 62, 60, 74, 30, 60, 74),
+           ("Eeloo", 74, 71, 89, 36, 71, 89))
 
 
 @dataclass(frozen=True)
@@ -70,19 +81,10 @@ class LadderRow:
 
 
 def _build_ladder() -> Tuple[LadderRow, ...]:
-    rows = [LadderRow(("ReachedSpace",), 1), LadderRow(("Kerbin/Orbit",), 1)]
-    for body, times, surface_return in _BODIES:
-        def add(points: int, *steps: str) -> None:
-            rows.append(LadderRow(tuple("%s/%s" % (body, s) for s in steps), points))
-
-        add(times, "Flyby")
-        add(2 * times, "Orbit")
-        if surface_return is not None:
-            add(3 * times, "Landing", "Splashdown")
-            add(times, "SurfaceEVA", "FlagPlant")
-        add(2 * times, "ReturnFromOrbit")
-        if surface_return is not None:
-            add(4 * surface_return, "ReturnFromSurface")
+    rows = [LadderRow((row_id,), points) for row_id, points in _KERBIN]
+    for body, *points in _BODIES:
+        rows += [LadderRow(tuple("%s/%s" % (body, name) for name in names), worth)
+                 for names, worth in zip(_STEPS, points) if worth is not None]
     return tuple(rows)
 
 
