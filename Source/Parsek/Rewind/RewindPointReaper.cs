@@ -95,6 +95,12 @@ namespace Parsek
                 scenario.RecordingSupersedes
                 ?? (IReadOnlyList<RecordingSupersedeRelation>)new List<RecordingSupersedeRelation>();
             string markerRewindPointId = scenario.ActiveReFlySessionMarker?.RewindPointId;
+            // A Re-Fly being started has no marker until its flight scene is ready, and its own
+            // load runs this sweep first: the point it flies from may have every slot closed
+            // (Fly is offered on a safely ended ship, whose slot is closed).
+            string startingRewindPointId = RewindInvokeContext.Pending
+                ? RewindInvokeContext.RewindPointId
+                : null;
 
             // Snapshot of eligible RPs + matching indices so we don't mutate
             // while iterating.
@@ -111,6 +117,14 @@ namespace Parsek
                     ParsekLog.Verbose(Tag,
                         $"ReapOrphanedRPs: keeping marker rp={rp.RewindPointId ?? "<no-id>"} " +
                         $"while re-fly session {scenario.ActiveReFlySessionMarker?.SessionId ?? "<no-id>"} is active");
+                    continue;
+                }
+                if (!string.IsNullOrEmpty(startingRewindPointId)
+                    && string.Equals(rp.RewindPointId, startingRewindPointId, StringComparison.Ordinal))
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"ReapOrphanedRPs: keeping rp={rp.RewindPointId} " +
+                        $"while re-fly session {RewindInvokeContext.SessionId ?? "<no-id>"} is starting");
                     continue;
                 }
                 if (!IsReapEligible(rp, supersedes))
