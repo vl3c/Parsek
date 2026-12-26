@@ -16,7 +16,8 @@ namespace Parsek
         private const float RowWidth = 440f, FieldWidth = 300f;
         /// <summary>The page of the mods without its list, with a refusal of three lines (RACE-21 measured 285 with a line that is empty).</summary>
         private const float ModsPageRest = 315f;
-        private const int MaxPathTyped = 400, PathShown = 46;
+        // A pasted link has up to nine characters for one of the path, and one cut short would name another folder.
+        private const int MaxPathTyped = 1200, PathShown = 46;
         internal const string PathEndsIn = "\nIt ends in ";
         // Stock's text on the picture of a career is longer and has a style of its own.
         private const int WhiteTextCareer = 7;
@@ -28,6 +29,8 @@ namespace Parsek
 
         private readonly List<KeyValuePair<DialogGUITextInput, Action<string>>> fields =
             new List<KeyValuePair<DialogGUITextInput, Action<string>>>();
+        /// <summary>The page's field of the shared folder: what is read from it is corrected in it.</summary>
+        private DialogGUITextInput folderField;
 
         private RaceSetupForm create;
         private Game.Modes mode = Game.Modes.CAREER;
@@ -351,9 +354,11 @@ namespace Parsek
         /// <summary>The shared folder: its field, what to do with it, where a long path ends, and Check with its answer.</summary>
         private DialogGUIBase[] FolderParts(string typed, Action<string> store, Func<string> now, Func<bool> check, Func<string> answer)
         {
+            DialogGUIBase row = FieldRow("Shared folder:", typed, null, MaxPathTyped, store);
+            folderField = fields[fields.Count - 1].Key;
             return new DialogGUIBase[]
             {
-                FieldRow("Shared folder:", typed, null, MaxPathTyped, store),
+                row,
                 WhiteLabel(() => RaceSetupText.StayOnThisPc
                     + (now().Length > PathShown ? PathEndsIn + RaceSetupText.EndOfPath(now(), PathShown) : "")),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
@@ -462,9 +467,23 @@ namespace Parsek
         {
             foreach (KeyValuePair<DialogGUITextInput, Action<string>> field in fields)
             {
-                if (field.Key.uiItem != null)
-                    field.Value(TextIn(field.Key.uiItem));
+                if (field.Key.uiItem == null)
+                    continue;
+                string text = TextIn(field.Key.uiItem);
+                field.Value(field.Key == folderField ? CorrectFolder(text) : text);
             }
+        }
+
+        /// <summary>The path as it is checked and kept, put into the field too, so the player sees what was taken.</summary>
+        private string CorrectFolder(string typed)
+        {
+            string path = RaceSavePlan.CleanFolderPath(typed);
+            if (path == typed)
+                return path;
+            // Never the path itself: it holds the player's user name.
+            ParsekLog.Info(Tag, "Shared folder path corrected: characters=" + typed.Length + " kept=" + path.Length);
+            PutText(folderField.uiItem, path);
+            return path;
         }
 
         /// <summary>Apart from <see cref="ReadFields"/>, which a unit test runs without a window: Windows .NET compiles no Unity call there.</summary>
@@ -472,6 +491,12 @@ namespace Parsek
         private static string TextIn(GameObject field)
         {
             return field.GetComponent<TMP_InputField>().text;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PutText(GameObject field, string text)
+        {
+            field.GetComponent<TMP_InputField>().text = text;
         }
 
         /// <summary>The height of the screen in the window's own units, which follow KSP's UI Scale.</summary>

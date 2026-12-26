@@ -22,6 +22,14 @@ Owner: "string should auto correct", on a path from Windows' "Copy as path" bein
   Settings, so all four behave alike. Only the path is corrected, never a player's or a game's name.
 - **Proof:** a table test over pasted forms, each also under `de-DE`; a path that is still wrong keeps today's reason.
 - **Size:** S. **Depends on:** nothing open. **PC:** no.
+- **As built (2026-12-26):** `RaceSavePlan.CleanFolderPath`, called by `CheckFolderPath`. The setup dialog calls it
+  too when a button reads the fields (`RaceSetupDialog.CorrectFolder`), because stock's text field drops what its
+  own callback returns; it logs `[StartNew] Shared folder path corrected: characters=.. kept=..`, never the path. A link to a drive
+  gets backslashes. An invisible direction mark in front, which Windows adds in the properties of a file, goes too. The root of a
+  drive keeps its separator. The field takes 1,200 characters: a link has up to nine for one of the path.
+  - Continue has no field and does not call `CheckFolderPath`: it reads what Create, Join or Settings kept.
+  - Proof: `RaceFolderPathTests`; in game the cells `CreatePagesOpen` and `JoinPagesOpen` (RACE-21) and
+    `SettingsPagesOpenAndClose` (RACE-9) paste a path in quotes and read the field. Not flown yet.
 
 ### R7-02 How to connect, said first
 

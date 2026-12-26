@@ -3724,6 +3724,8 @@ Decided in it:
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
+- **A pasted folder path corrects itself** (owner, 2026-12-26: "string should auto correct"; multiplayer R7-01):
+  quotes, blanks, `file:///` and a separator at the end go, and the field shows what was taken. Owed on the PC: RACE-9, RACE-21.
 - **A page higher than the screen scrolls, its buttons do not.**
 - **A label stands level with its input box or its first choice, and the text in a box or beside a choice
   is in the middle of it** (owner, 2026-12-23: "make sure input boxes and text align properly"). Stock puts a

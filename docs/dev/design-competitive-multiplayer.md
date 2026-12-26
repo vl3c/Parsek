@@ -337,11 +337,12 @@ These are binding. Quotes are the owner's words.
   offered and not taken. This replaces "a player may quickload to before a shared flight" of the first
   design (1.2, 7.5); what 7.5 says about older saves stays, for a save that comes back in another way.
 
-**2026-12-26**, after six reviews of the whole mode from the players' side. None of these is built yet; where a
+**2026-12-26**, after six reviews of the whole mode from the players' side. Those that are built say so; where a
 section below still describes today's build, it names the ruling. The tasks are in
 `plans/multiplayer/r7-owner-review.md`.
 
-- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01).
+- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01;
+  built).
 - How to connect is said first: "we need to explain it clearly in the first lines of the feature description etc."
   (7.2, R7-02).
 - The debug cheats are blocked in a multiplayer game: "we need to block these in multiplayer games, they're game
@@ -1394,7 +1395,11 @@ must know stands on the page.
 - the shared folder's location, in the same dialog as the name and the look: a path field
   (typed or pasted; there is no folder picker) and a Validate button (exists, writable,
   empty of any race, short enough for the longest paths in the folder and in the local
-  copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). Under the field, here
+  copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). A pasted path corrects itself (owner,
+  2026-12-26; built): blanks and line breaks around it, one pair of straight or curly quotes, as Windows' "Copy as
+  path" adds them, the `file:///` and `%20` of a link and a separator at the end go when a button is pressed. The
+  field then shows the path that is checked and kept. Create, Join and Settings do the same; Continue opens
+  the path one of them kept. No name is corrected. Under the field, here
   and in Join, always stands the sentence "Set this folder to always stay on this PC.", because
   a file a sync program keeps online only has to be downloaded when the game opens it (15.9);
 - whether the shared launch sites are in use (7.3): off unless the creator turns it on. Stock's

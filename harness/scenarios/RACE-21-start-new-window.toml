@@ -13,7 +13,8 @@ tier = "operator"
 # 758 px high at UI scale 1.5 on a 720 px screen. Its list is shorter there now, and gone into the page's own at 2;
 # green again (`2026-12-24_2214` at 522bb5a88, 63 s). CHANGED since: a page that scrolls shows its answer above the
 # buttons, outside the list, and the cell reads that a refusal is in sight; green
-# (`2026-12-25_0127` at 19f20a0f9, 74 s).
+# (`2026-12-25_0127` at 19f20a0f9, 74 s). CHANGED 2026-12-26, NOT FLOWN: a path pasted in quotes is corrected in
+# its field on Create and on Join (R7-01).
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
@@ -88,7 +89,7 @@ required = [
   "\\[RaceSetupMenuInGame\\] CreatePagesOpen: the pages opened, refused in words and kept what was typed",
   "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first",
   "\\[StartNew\\] Suit pictures: Base=default_male_2/276x348 Slim=slim_male_2/276x348 Vintage=(vintage|default)_male_0/276x348 Future=(future_male_1|default_male_3)/276x348",
-  "\\[StartNew\\] Setup page: from=CreateGame to=CreateMods act=Next",
+  "\\[StartNew\\] Shared folder path corrected: characters=[0-9]+ kept=[0-9]+[\\s\\S]*?\\[StartNew\\] Setup page: from=CreateGame to=CreateMods act=Next",
   "\\[RaceSetupMenuInGame\\] mods page: rows=2 mods=CommunityTechTree,ProbesBeforeCrew\\s",
   "\\[StartNew\\] Setup page: from=CreateMods to=CreateRules act=Next",
   "\\[StartNew\\] Setup page: from=JoinFolder to=JoinSeat act=Next",

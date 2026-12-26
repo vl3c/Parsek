@@ -231,6 +231,7 @@ namespace Parsek
             playerColors.Clear();
             rowLabels.Clear();
             fields.Clear();
+            folderField = null;
             InputLockManager.SetControlLock(session == null ? ControlTypes.MAIN_MENU : ControlTypes.All, LockId);
             art = session == null ? host.ReadArt() : readArtInGame();
             if (Page == RaceSetupPage.Continue && scan == null)

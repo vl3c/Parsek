@@ -144,7 +144,7 @@ namespace Parsek.InGameTests
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Create pages over a folder of the cell's own: a bad folder is refused in words, stock's "
                 + "difficulty panel comes back to the page, the four suits are shown as pictures with their colors, "
-                + "the gameplay mods here are listed and ticked, what was typed is kept, and nothing is made. Photographs "
+                + "the gameplay mods here are listed and ticked, what was typed is kept, a path pasted in quotes corrects itself, and nothing is made. Photographs "
                 + "the three pages, also at UI scale 1.5 and 2.")]
         public IEnumerator CreatePagesOpen()
         {
@@ -192,7 +192,10 @@ namespace Parsek.InGameTests
                         "field " + filled + " would not look empty once it is cleared: " + hint);
                 }
 
+                // As Windows' "Copy as path" gives it: the field shows what was taken (R7-01).
+                Type(3, Pasted(empty));
                 yield return Click("Check");
+                InGameAssert.AreEqual(empty, Field(3).text, "the pasted path is corrected in its field");
                 InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "an empty folder is ready");
                 yield return Shot("r115-create-1");
                 yield return Click("Next");
@@ -282,8 +285,9 @@ namespace Parsek.InGameTests
                 yield return Click("Next");
                 InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinFolder && Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderNoRace]),
                     "a folder without a game is refused in words");
-                Type(0, race);
+                Type(0, Pasted(race));
                 yield return Click("Check");
+                InGameAssert.AreEqual(race, Field(0).text, "the pasted path is corrected in its field");
                 InGameAssert.IsTrue(Shows("1 player found."), "the players are counted");
                 CheckFits();
                 yield return Shot("r117-join-1");
@@ -465,6 +469,11 @@ namespace Parsek.InGameTests
         private static void Type(int field, string text)
         {
             Field(field).text = text;
+        }
+
+        internal static string Pasted(string path)
+        {
+            return "\"" + path + Path.DirectorySeparatorChar + "\" ";
         }
 
         private static bool Shows(string text)
