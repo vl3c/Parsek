@@ -1211,7 +1211,7 @@ namespace Parsek
                 return false;
             if (laterDock > 1)
                 return laterDock - 2 < ladder.FurtherLegs.Length
-                    && LadderMeetsFurtherDock(l, ladder.FurtherLegs[laterDock - 2].Station, out leftoverSeconds);
+                    && LadderMeetsFurtherDock(l, laterDock - 2, out leftoverSeconds);
             StationRole role = double.IsNaN(l.NextErrorSeconds) ? StationRole.Return : StationRole.Next;
             double error = role == StationRole.Next ? l.NextErrorSeconds : l.ReturnErrorSeconds;
             for (int j = 1; j < ladder.Strict.Length; j++)

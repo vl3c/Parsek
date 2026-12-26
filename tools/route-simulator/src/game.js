@@ -6,11 +6,6 @@
 // Take a line out with the PR that corrects the game.
 const FAULTS = [
   [
-    ["Kerbin station to a higher station", "Kerbin station to a lower station", "Three Kerbin stations"],
-    "loop",
-    "Known fault of the game: a loop between stations round one body is not turned, so it waits until all of them are back at their recorded places.",
-  ],
-  [
     ["Kerbin station to Mun station", "Kerbin station to Minmus station"],
     "",
     "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",

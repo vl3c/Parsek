@@ -240,6 +240,18 @@ namespace Parsek
             HoldUT = coast.HoldUT,
         };
 
+        // The later docks of a launch that settles by itself how long it waits before each (TurnedStationsLaunch):
+        // what is left at them is asked by their number, and none of them is a place of the wait search.
+        private static void AddLaterStations(StationLadderInput input, IReadOnlyList<PhaseConstraint> later)
+        {
+            if (later.Count == 0)
+                return;
+            input.Strict = new[] { input.Strict[0], ToStrict(later[0], input.UT0) };
+            input.FurtherLegs = new LadderFurtherLeg[later.Count - 1];
+            for (int n = 0; n < input.FurtherLegs.Length; n++)
+                input.FurtherLegs[n].Station = ToStrict(later[n + 1], input.UT0);
+        }
+
         /// <summary>
         /// Puts the legs after the first later one on the input, in recorded order. A place that does not lie
         /// between the dock before its leg and the leg's own is left out: the leg then waits where it still
