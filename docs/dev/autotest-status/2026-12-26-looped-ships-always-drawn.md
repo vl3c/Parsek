@@ -21,7 +21,11 @@ Third flights: both PASS (FFL-97 2026-12-26_1431, LP-17 2026-12-26_1432), the sh
 - LP-17's ship is watched from its recorded place while it is drawn beside the real station 5.7 to 9.7 km away, so the station is
   not there before the dock (todo FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK, fixed); and it jumps 9 km where its recording ends 45 s
   after the undock (todo LOOP-SHIP-JUMPS-ASIDE-AFTER-ITS-UNDOCK, fixed). The lane takes one more picture, 12 s before the first dock.
-  Its flight is owed.
+  Fourth flight PASS (2026-12-26_1531): the station is in that picture, the drone at most 11.5 m from the ship on the three
+  approaches (5,796 to 10,485 m before), no jump after the undock. The drone still moves over once at the start of a watch, in the
+  frame before the ship is first drawn.
+- LSD-25 was red on that build (2026-12-26_1531): its pattern wanted the ship under 10 m from the station up to the end of its
+  recording, where it is about 100 m off on its own path now. Pattern and header corrected; its flight is owed.
 - FFL-97's waiting ships burn their engine: the made-up flight had no engine entry at all, which the replay takes for a dropped
   booster. `ForgedSave` writes the recorder's own entry for an idle engine now. Its flight is owed.
 
