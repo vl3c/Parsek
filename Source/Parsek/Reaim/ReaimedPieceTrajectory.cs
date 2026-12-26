@@ -20,6 +20,7 @@ namespace Parsek.Reaim
         private readonly List<TrajectoryPoint> pointsOverride;  // null => delegated
         private readonly double turnDeg;
         private readonly double terminalTurnDeg;
+        private readonly TrajectoryMath.AxisTurn? terminalTurn;
         private readonly TurnedBodies turnedBodies;
         private readonly LaunchTurnAxis axis; // null => about the pole
 
@@ -32,6 +33,7 @@ namespace Parsek.Reaim
             pointsOverride = surface.Points;
             this.turnDeg = turnDeg;
             terminalTurnDeg = turnDeg + surface.TerminalExtraDegrees;
+            terminalTurn = surface.TerminalTurn;
             this.turnedBodies = turnedBodies;
             axis = surface.Axis;
         }
@@ -66,6 +68,11 @@ namespace Parsek.Reaim
             inclination = inner.TerminalOrbitInclination;
             lan = inner.TerminalOrbitLAN;
             argPe = inner.TerminalOrbitArgumentOfPeriapsis;
+            if (terminalTurn.HasValue)
+            {
+                terminalTurn.Value.TurnElements(ref inclination, ref lan, ref argPe);
+                return;
+            }
             if (turnedBodies.Tilts != null && inner.TerminalOrbitBody != null
                 && turnedBodies.Tilts.TryGetValue(inner.TerminalOrbitBody, out ITiltedTurn tilt))
                 tilt.Whole.TurnElements(ref inclination, ref lan, ref argPe);

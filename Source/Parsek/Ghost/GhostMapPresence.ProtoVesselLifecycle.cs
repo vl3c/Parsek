@@ -1912,6 +1912,33 @@ namespace Parsek
             out string bodyName,
             out GhostProtoOrbitSeedDiagnostics diagnostics)
         {
+            // The stored end is a dropped prediction's: the icon takes the orbit the piece ended on.
+            if (RecordedEndOrbit.StoredOrbitIsPastEnd(traj))
+            {
+                bool built = RecordedEndOrbit.TryBuild(traj, out OrbitSegment end, out _, out string endSource);
+                inclination = end.inclination;
+                eccentricity = end.eccentricity;
+                semiMajorAxis = end.semiMajorAxis;
+                lan = end.longitudeOfAscendingNode;
+                argumentOfPeriapsis = end.argumentOfPeriapsis;
+                meanAnomalyAtEpoch = end.meanAnomalyAtEpoch;
+                epoch = end.epoch;
+                bodyName = end.bodyName;
+                diagnostics = new GhostProtoOrbitSeedDiagnostics
+                {
+                    Source = built ? endSource : "none",
+                    EndpointBodyName = RecordedEndOrbit.LastRecordedBody(traj),
+                    FailureReason = built ? null : endSource,
+                    TailUT = double.NaN,
+                    TailSma = double.NaN,
+                    TailEcc = double.NaN,
+                    LatestSegmentEndUT = double.NaN,
+                    RotationDriftSeconds = double.NaN
+                };
+                PopulateTailSeedDiagnostics(traj, double.NaN, ref diagnostics);
+                return built;
+            }
+
             // PREDICTED-TAIL defect B: the endpoint seed walks the recording's OWN segments, and a
             // chain HEAD has none - the scene-exit predicted tail lives on the TIP. Hand it the
             // effective tip's list so `endpoint-segment` can seed the ghost instead of the resolver

@@ -6,11 +6,6 @@
 // Take a line out with the PR that corrects the game.
 const FAULTS = [
   [
-    ["Moho base straight to Kerbin station"],
-    "",
-    "Known fault of the game: it takes the base for a station and launches after whole days of Moho, not in the launch window. So the ship arrives at a wrong time and leaves with a corner in its path.",
-  ],
-  [
     ["Kerbin station to Mun station", "Kerbin station to Minmus station"],
     "",
     "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",

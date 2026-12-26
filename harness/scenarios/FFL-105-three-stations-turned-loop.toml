@@ -3,7 +3,7 @@ id = "FFL-105-three-stations-turned-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM ONE STATION OVER A SECOND TO A THIRD, ALL ROUND KERBIN, LEAVES EACH ONE WHERE IT STANDS THEN, ON TWO
 # LAUNCHES RUNNING, WITH THE SAVE LOADED AGAIN BETWEEN THEM.
-# AUTHORED 2026-12-26, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-26, LIVE-PROVEN 2026-12-26 (2026-12-26_0132, on 82b1f82114). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, `station-to-station` and `next-station`; todo LOOPS-FOLLOW-STATIONS): the flown path
 # is turned with the station the ship leaves, so it launches once per beat of Station A and Station B, and it waits docked at B,
@@ -49,7 +49,7 @@ id = "FFL-105-three-stations-turned-loop"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-three-stations) from one station round Kerbin over a second to a third, looped: the path is turned with each station it leaves, on two launches running it docks at the live second and third stations after a different wait at the second, and it leaves the live first and second ones beside the player (todo LOOPS-FOLLOW-STATIONS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-103", "forged-flight", "player-loop", "loop-playback", "three-stations", "low-orbit", "station", "docking", "kerbin", "far-watch"]
+tags = ["FFL-105", "forged-flight", "player-loop", "loop-playback", "three-stations", "low-orbit", "station", "docking", "kerbin", "far-watch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

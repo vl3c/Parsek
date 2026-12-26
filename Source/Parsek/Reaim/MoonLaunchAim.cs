@@ -12,6 +12,8 @@ namespace Parsek.Reaim
         private readonly TrajectoryMath.BoundaryFrame.BodyRotation planet;
         private readonly string moonName;
         private readonly double moonSideDegrees;
+        // What was flown round the moon turns by this and then with the path; the pole's turn by moonSideDegrees for null.
+        private readonly TrajectoryMath.AxisTurn? moonSide;
         private readonly MoonBends bends;
         // By the number of the bend, each with the burn and the step at the moon's edge it costs.
         private readonly OrbitSegment[] coasts;
@@ -23,9 +25,13 @@ namespace Parsek.Reaim
 
         internal AimedMoonExit(
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, string moonName, double moonSideDegrees,
-            MoonBends bends, OrbitSegment[] coasts, MoonBend.Aim[] aims, AimedMoonExit inner = null)
+            MoonBends bends, OrbitSegment[] coasts, MoonBend.Aim[] aims, AimedMoonExit inner = null,
+            TrajectoryMath.AxisTurn? atTheMoon = null, double pathDegrees = 0.0)
         {
             Inner = inner;
+            AtTheMoon = atTheMoon;
+            if (atTheMoon.HasValue)
+                moonSide = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -pathDegrees).After(atTheMoon.Value);
             this.planet = planet;
             this.moonName = moonName;
             this.moonSideDegrees = moonSideDegrees;
@@ -39,6 +45,13 @@ namespace Parsek.Reaim
         /// own ground from there. Pure.</summary>
         internal double ExtraDegreesOn(string bodyName)
             => (IsAtMoon(bodyName) ? moonSideDegrees : 0.0) + (Inner?.ExtraDegreesOn(bodyName) ?? 0.0);
+
+        /// <summary>All of the turn, the path's included, of what was flown round a moon whose station goes round on a tilted
+        /// orbit; null on every other flight.</summary>
+        internal TrajectoryMath.AxisTurn? AtTheMoon { get; }
+
+        /// <summary>The same on <paramref name="bodyName"/>; null on another body. Pure.</summary>
+        internal TrajectoryMath.AxisTurn? WholeTurnOn(string bodyName) => IsAtMoon(bodyName) ? AtTheMoon : null;
 
         internal MoonBend.Aim AimOf(int bend) => aims[bend];
 
@@ -64,7 +77,7 @@ namespace Parsek.Reaim
             List<TrackSection> result = recorded;
             if (bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
                 result = AimedCoast.Replace(recorded, CoastsOf(drawn), planet) ?? recorded;
-            if (moonSideDegrees == 0.0 || result == null)
+            if (!TurnsAtMoon || result == null)
                 return result;
             for (int i = 0; i < result.Count; i++)
             {
@@ -96,6 +109,8 @@ namespace Parsek.Reaim
             return own;
         }
 
+        private bool TurnsAtMoon => moonSideDegrees != 0.0 || moonSide.HasValue;
+
         private bool IsAtMoon(OrbitSegment s) => IsAtMoon(s.bodyName);
 
         // Round the moon, or round the moon of it the flight starts at.
@@ -104,13 +119,14 @@ namespace Parsek.Reaim
 
         private IReadOnlyList<OrbitSegment> TurnAtMoon(IReadOnlyList<OrbitSegment> segments, string groundTailBody)
         {
-            if (moonSideDegrees == 0.0 || segments == null)
+            if (!TurnsAtMoon || segments == null)
                 return segments;
             var turned = new List<OrbitSegment>(segments.Count);
             for (int i = 0; i < segments.Count; i++)
                 turned.Add(IsAtMoon(segments[i])
                         && (groundTailBody == null || !OrbitArrivalTurn.IsGroundTailSegment(segments[i], groundTailBody))
-                    ? ReaimSegmentAssembler.TurnLaunchConic(segments[i], moonSideDegrees, null) : segments[i]);
+                    ? moonSide?.Turn(segments[i]) ?? ReaimSegmentAssembler.TurnLaunchConic(segments[i], moonSideDegrees, null)
+                    : segments[i]);
             return turned;
         }
 
@@ -123,7 +139,7 @@ namespace Parsek.Reaim
                 parts[i] = (bends.All[i].Arrives ? "to" : "from") + " ship=" + bends.All[i].Ship.ToString(ic)
                     + " ut=" + bends.All[i].StartUT.ToString("F1", ic) + "-" + bends.All[i].EndUT.ToString("F1", ic)
                     + " burn=" + AimOf(i).BurnMetersPerSecond.ToString("F1", ic) + "m/s edgeStep=" + AimOf(i).EdgeStep.ToString("F2", ic);
-            return "moonSide=" + moonSideDegrees.ToString("F2", ic) + "deg " + string.Join("; ", parts)
+            return "moonSide=" + (AtTheMoon.HasValue ? "tilted" : moonSideDegrees.ToString("F2", ic) + "deg") + " " + string.Join("; ", parts)
                 + (Inner == null ? string.Empty : " | " + Inner.moonName + " round " + moonName + ": " + Inner.Describe());
         }
     }
@@ -146,6 +162,8 @@ namespace Parsek.Reaim
         private const double SettledSeconds = 1.0;
         private const int SamplesPerTurn = 48;
         private const int MaxSamples = 1440;
+        // The way out of the moon turns with the station; a third of its lap suits at most.
+        private const int SamplesPerStationLap = 16;
         /// <summary>What a course change may cost, as a share of the ship's speed at the planet's edge: about 45
         /// degrees. A window has no other launch, and the one it stands in for leaves the moon where the moon is
         /// not, so this is far above what a flight to a moon may pay (<see cref="MoonBends.BurnLimitFor"/>).</summary>
@@ -153,6 +171,10 @@ namespace Parsek.Reaim
         /// <summary>The step at the moon's edge, as a share of the ship's speed there: 60 degrees. From Bop to
         /// Dres it reaches 0.87, which is Bop's own stretched orbit.</summary>
         internal const double MaxEdgeStep = 1.0;
+        /// <summary>The same for a ship that leaves a station on a tilted orbit, or on whole laps of a stretched one. The first
+        /// leads it out of the moon's space in that orbit's plane only and the second in the recorded direction only: any turn
+        /// there, for the launch in its place would jump by the planet's whole sphere.</summary>
+        private const double AnyEdgeStep = 3.0;
 
         // A path this many planet radii out is clear of the planet and of any air.
         private const double ClearRadii = 2.0;
@@ -165,6 +187,8 @@ namespace Parsek.Reaim
         private readonly double lapSeconds;
         // The signed day of the moon whose ground the flight touches, else NaN.
         private readonly double groundDaySeconds;
+        // The station round the moon the flight leaves, else null.
+        private readonly LaunchStation station;
         private readonly double exitUT;
         /// <summary>The coasts that are aimed for each launch.</summary>
         internal readonly MoonBends Bends;
@@ -202,13 +226,14 @@ namespace Parsek.Reaim
 
         private MoonLaunchAim(
             in TwoBodyOrbit moon, in TrajectoryMath.BoundaryFrame.BodyRotation planet, string moonName,
-            double lapSeconds, double groundDaySeconds, double exitUT, MoonBends bends)
+            double lapSeconds, double groundDaySeconds, LaunchStation station, double exitUT, MoonBends bends)
         {
             this.moon = moon;
             this.planet = planet;
             this.moonName = moonName;
             this.lapSeconds = lapSeconds;
             this.groundDaySeconds = groundDaySeconds;
+            this.station = station;
             this.exitUT = exitUT;
             Bends = bends;
         }
@@ -218,13 +243,14 @@ namespace Parsek.Reaim
         /// <paramref name="moonExitUT"/> and the planet's space at <paramref name="planetExitUT"/>, or null with
         /// <paramref name="reason"/>. Another ship may leave the moon later, up to <paramref name="lastCrossingUT"/>.
         /// <paramref name="pieces"/> is every recording the flight draws, <paramref name="moonOfTheMoon"/> as in
-        /// <see cref="MoonTrip.ReadNear"/>. Pure.
+        /// <see cref="MoonTrip.ReadNear"/>. What was flown round the moon of <paramref name="station"/>
+        /// turns with that, about its own orbit when it is tilted. Pure.
         /// </summary>
         internal static MoonLaunchAim TryRead(
             string moonName, in StationLiveOrbit moonOrbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
             double moonGravParameter, double moonReachMeters, double lapSeconds, double groundDaySeconds,
             double moonExitUT, double planetExitUT, OrbitSegment atPlanetExit, double lastCrossingUT,
-            IReadOnlyList<MoonTrip.Piece> pieces, out string reason, string moonOfTheMoon = null)
+            IReadOnlyList<MoonTrip.Piece> pieces, out string reason, string moonOfTheMoon = null, LaunchStation station = null)
         {
             if (!moonOrbit.Found || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
@@ -246,10 +272,10 @@ namespace Parsek.Reaim
                 path.GetStateAtUT(crossingUT + share * lapSeconds, out position, out velocity);
             }
             MoonBends bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
-                _ => moonGravParameter, moonReachMeters, new MoonBend.Limits(MaxBurnShare * exitVelocity.magnitude, MaxEdgeStep), PlaceOnLap, out reason,
+                _ => moonGravParameter, moonReachMeters, new MoonBend.Limits(MaxBurnShare * exitVelocity.magnitude, station != null && (station.WholeLapsOnly || station.Axis != null) ? AnyEdgeStep : MaxEdgeStep), PlaceOnLap, out reason,
                 ClearRadii * planet.Radius);
             return bends == null ? null
-                : new MoonLaunchAim(moon, planet, moonName, lapSeconds, groundDaySeconds, moonExitUT, bends);
+                : new MoonLaunchAim(moon, planet, moonName, lapSeconds, groundDaySeconds, station, moonExitUT, bends);
         }
 
         /// <summary>
@@ -300,9 +326,12 @@ namespace Parsek.Reaim
         // The cheapest launch time from one shift to another; NaN when the ships can be aimed at none.
         private double Cheapest(double psiDeg, double wholeShift, double from, double to)
         {
-            double turns = double.IsNaN(groundDaySeconds)
-                ? 1.0 : Math.Max(1.0, Math.Abs(lapSeconds / groundDaySeconds - 1.0));
-            int samples = (int)Math.Min(MaxSamples, Math.Ceiling(SamplesPerTurn * turns * ((to - from) / lapSeconds)));
+            if (station != null && station.WholeLapsOnly)
+                return CheapestLap(psiDeg, wholeShift, from, to);
+            double underIt = station?.LapSeconds ?? groundDaySeconds;
+            double turns = double.IsNaN(underIt) ? 1.0 : Math.Max(1.0, Math.Abs(lapSeconds / underIt - 1.0));
+            int samples = station != null ? (int)Math.Ceiling(SamplesPerStationLap * turns * ((to - from) / lapSeconds))
+                : (int)Math.Min(MaxSamples, Math.Ceiling(SamplesPerTurn * turns * ((to - from) / lapSeconds)));
             samples = Math.Max(samples, 8);
             double step = (to - from) / samples;
             var costs = new double[samples + 1];
@@ -338,6 +367,22 @@ namespace Parsek.Reaim
             return best;
         }
 
+        // The same for a station the flight leaves on whole laps only.
+        private double CheapestLap(double psiDeg, double wholeShift, double from, double to)
+        {
+            double best = double.NaN, bestCost = double.PositiveInfinity;
+            double first = station.LateSeconds - wholeShift;
+            for (double k = Math.Ceiling((from - first) / station.LapSeconds); first + k * station.LapSeconds <= to; k++)
+            {
+                double cost = Cost(psiDeg, wholeShift, first + k * station.LapSeconds);
+                if (!(cost < bestCost))
+                    continue;
+                bestCost = cost;
+                best = first + k * station.LapSeconds;
+            }
+            return best;
+        }
+
         // All the steps in the ships' velocities together (m/s).
         private double Cost(double psiDeg, double wholeShift, double shift)
         {
@@ -363,9 +408,12 @@ namespace Parsek.Reaim
                 if (!TryAim(i, psiDeg, wholeShift, shift, out aims[i])
                     || !Bends.All[i].TryWriteSegment(aims[i], planet.BodyName, out coasts[i]))
                     return null;
+            double side = MoonSideDegrees(psiDeg, wholeShift + shift);
+            if (station?.Axis != null)
+                return new AimedMoonExit(planet, moonName, 0.0, Bends, coasts, aims, inner,
+                    station.Axis.Turn(side, moonName), psiDeg);
             return new AimedMoonExit(planet, moonName,
-                double.IsNaN(groundDaySeconds)
-                    ? 0.0 : OrbitArrivalTurn.Wrap180(MoonSideDegrees(psiDeg, wholeShift + shift) - psiDeg),
+                station == null && double.IsNaN(groundDaySeconds) ? 0.0 : OrbitArrivalTurn.Wrap180(side - psiDeg),
                 Bends, coasts, aims, inner);
         }
 
@@ -375,13 +423,17 @@ namespace Parsek.Reaim
             // inner moon it is a whole orbit of that one, and this one is past its place by what is left over.
             double past = Inner == null ? 0.0 : Math.IEEERemainder(wholeShift, lapSeconds);
             moon.GetStateAtUT(Bends.All[bend].CrossingUT + past + shift, out Vector3d position, out Vector3d velocity);
-            return Bends.All[bend].TryAim(psiDeg * Math.PI / 180.0,
-                    MoonSideDegrees(psiDeg, wholeShift + shift) * Math.PI / 180.0, position, velocity, out aim)
+            // A tilted station turns the part at the moon about the normal of its own orbit, and about the pole not at all.
+            double side = MoonSideDegrees(psiDeg, wholeShift + shift);
+            LaunchTurnAxis axis = station?.Axis;
+            return Bends.All[bend].TryAim(psiDeg * Math.PI / 180.0, axis != null ? 0.0 : side * Math.PI / 180.0, position, velocity, out aim,
+                    tilt: axis != null ? TrajectoryMath.AxisTurn.About(axis.Normal, side) : (TrajectoryMath.AxisTurn?)null)
                 && Bends.Limit.Allow(aim);
         }
 
         private double MoonSideDegrees(double psiDeg, double launchShift)
-            => double.IsNaN(groundDaySeconds) ? psiDeg : 360.0 * (launchShift / groundDaySeconds % 1.0);
+            => station != null ? station.DegreesSince(launchShift)
+                : double.IsNaN(groundDaySeconds) ? psiDeg : 360.0 * (launchShift / groundDaySeconds % 1.0);
 
         /// <summary>Everything a window's answer depends on beside the transfer member's own orbits.</summary>
         internal IEnumerable<double> DigestValues()
