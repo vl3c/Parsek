@@ -541,8 +541,10 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
+StationsLaunch                          cut 1
 StatusCell                              cut 2
 StayCuts                                cut 1
 SteppedLaunches                         cut 1
@@ -613,6 +615,7 @@ TreeDiscardService                      core
 TrimOfferCache                          core
 TrimOfferSearch                         core
 TripTiming                              core
+TurnedStationsLaunch                    cut 1
 UndockStationHalf                       core
 UnfinishedFlightClassifier              core
 UnfinishedFlightSealHandler             core

@@ -1,0 +1,7 @@
+# FFL-105: a loop over three stations round Kerbin, turned with each it leaves
+
+Also 2026-12-26 (**FFL-105 AUTHORED, NEVER FLOWN: A LOOPED FLIGHT FROM ONE STATION OVER A SECOND TO A THIRD LEAVES EACH WHERE IT STANDS**, todo LOOPS-FOLLOW-STATIONS). The flight is made up (`ForgedFlights` on `pad-runway-pair`). Flown dry by `ReplayLaneSpecTests`: launches 106946.08 and 119338.44, two beats of the first two stations apart where the loop waited 57 hours on the average before; it stays 1,141 and 3,424 s longer at the second station than recorded, and every stop is missed by about 0.1 m.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| FFL-105-three-stations-turned-loop | operator (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-three-stations`; AUTHORED 2026-12-26, never flown, calibration discipline) | Seam only. `Launch plan: ... method=both-stations`, `turned with the stations it leaves`; on launch 0, from Station B, `dock reached` there, `docked hold end` and `leaving a station: ... gap=` under 100 m between the marks round the changed undock, the ship measured beside the station (`[GhostNearVessel]`), and `dock reached` at Station C on a far watch; then the save loaded again on Station A, and on launch 1 the undock beside it and both docks on a far watch. Expected wall 600 s. | D9 fast-forward; D11 zero-drift-schedule; D14 kerbin, sandbox, scene-flight, warp-rails |

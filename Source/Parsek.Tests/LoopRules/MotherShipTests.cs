@@ -271,14 +271,17 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The docked pair keeps the ship's identity and what undocks from it, station and ship, get new ones.
-        // catches: the pair and the station asked as if they were other ships of the launch.
+        // catches: the pair and the station asked as if they were other ships of the launch, on a path that turns with level
+        // stations and in the laps docked at tilted ones.
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void TheDockedPair_IsNoOtherShip(bool pairKeepsTheShipsIdentity)
+        [InlineData(false, double.NaN)]
+        [InlineData(true, double.NaN)]
+        [InlineData(false, 10.0)]
+        [InlineData(true, 10.0)]
+        public void TheDockedPair_IsNoOtherShip(bool pairKeepsTheShipsIdentity, double inc)
         {
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT,
-                S(Stop.Station("A", "Mun", 20e3), Stop.Station("B", "Mun", 200e3), Low("Mun", 60e3, 10), Stop.Station("C", "Mun", 100e3)));
+                S(Stop.Station("A", "Mun", 20e3, inc), Stop.Station("B", "Mun", 200e3, inc), Low("Mun", 60e3, 10), Stop.Station("C", "Mun", 100e3, inc)));
             f.Name = "a pair";
             uint pid = f.Stations[1].Pid;
             if (pairKeepsTheShipsIdentity)
@@ -297,7 +300,9 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.TestSinkForTesting = log.Add;
             LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
             Assert.True(l.Refusal == null, l.Refusal);
-            Assert.Contains(log, s => s.Contains("stay=[") && !s.Contains("stay=[none"));
+            bool turned = l.Unit.RelaunchSchedule.LadderGrid is TurnedStationsLaunch;
+            Assert.Equal(double.IsNaN(inc), turned);
+            Assert.True(turned || log.Any(s => s.Contains("stay=[") && !s.Contains("stay=[none")));
             Assert.DoesNotContain(log, s => s.Contains("asked beside"));
         }
 

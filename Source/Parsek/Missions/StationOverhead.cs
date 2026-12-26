@@ -135,7 +135,8 @@ namespace Parsek
             {
                 PeriodSeconds = period,
                 passStepsPerSecondLate = stationRate / rate,
-                BiasSeconds = biasSeconds * (stationRate / rate),
+                // A path that goes with a station out of step with the recording is turned already when nothing is late.
+                BiasSeconds = biasSeconds * (stationRate / rate) - (turnRadians?.Invoke(0.0) ?? 0.0) / rate,
                 StationRate = stationRate,
                 MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
                     live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
@@ -316,7 +317,8 @@ namespace Parsek
             return Math.Atan2(meeting.x * p.y - meeting.y * p.x, meeting.x * p.x + meeting.y * p.y);
         }
 
-        private static Vector3d Turned(in Vector3d recorded, double radians)
+        /// <summary><paramref name="recorded"/> turned about the body's axis. Pure.</summary>
+        internal static Vector3d Turned(in Vector3d recorded, double radians)
         {
             double angle = radians % TwoPi;
             double c = Math.Cos(angle), s = Math.Sin(angle);

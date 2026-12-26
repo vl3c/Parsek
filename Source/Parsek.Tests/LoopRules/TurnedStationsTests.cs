@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// A loop between stations round one body leaves once per beat of the two, its path turned with the station it leaves
+    /// (<see cref="TurnedStationsLaunch"/>, <see cref="StationTurn"/>; docs/dev/route-and-loop-rules.md, sections 3 and 4).
+    /// On made-up flights, played through the product and measured by <see cref="RuleAudit"/>, and on made-up orbits.
+    /// </summary>
+    [Collection("Sequential")]
+    public class TurnedStationsTests : IDisposable
+    {
+        private const double KerbinDay = 21549.425, Tau = 2.0 * Math.PI;
+        private readonly LoopWorld world;
+        private readonly List<string> log = new List<string>();
+
+        public TurnedStationsTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+        }
+
+        public void Dispose()
+        {
+            MissionLoopUnitBuilder.KeepsRecordedPlacesForTesting = false;
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static string F(double x) => x.ToString("F1", CultureInfo.InvariantCulture);
+
+        private LoopFlight Play(params Stop[] stops)
+        {
+            LoopFlight l = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, stops), false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            return l;
+        }
+
+        private static TurnedStationsLaunch GridOf(LoopFlight l) => l.Unit.RelaunchSchedule?.LadderGrid as TurnedStationsLaunch;
+
+        // Station A at `a` km, then B at `b`, tilted by `inc`, and on to C at `c` or back to A for 0.
+        private static Stop[] Stations(double a, double b, double c = double.NaN, double inc = double.NaN, string body = "Kerbin")
+        {
+            var s = new List<Stop> { Stop.Station("A", body, a * 1e3, inc), Stop.Station("B", body, b * 1e3, inc) };
+            if (c == 0.0)
+                s.Add(Stop.Again("A"));
+            else if (!double.IsNaN(c))
+                s.Add(Stop.Station("C", body, c * 1e3, inc));
+            return s.ToArray();
+        }
+
+        private double Lap(uint pid)
+        {
+            OrbitSegment o = world.StationOrbit(pid);
+            return Tau * Math.Sqrt(Math.Pow(o.semiMajorAxis, 3) / world.Row(o.bodyName).Mu);
+        }
+
+        private double Beat(uint one, uint other) => 1.0 / Math.Abs(1.0 / Lap(one) - 1.0 / Lap(other));
+
+        // The mean time between the first 40 launches, in hours.
+        private static double MeanGapHours(LoopFlight l)
+        {
+            List<LaunchTable.Launch> at = LaunchTable.First(l.Unit, 40);
+            return (at[at.Count - 1].UT - at[0].UT) / (at.Count - 1) / 3600.0;
+        }
+
+        // The start station (0), or the one of stop `which`.
+        private static uint PidOf(LoopFlight l, int which)
+        {
+            Assert.True(l.Unit.Launches.TryGetStartStation(out uint start, out _, out _));
+            return which == 0 ? start : l.Trip().Stops[which - 1].StationPid;
+        }
+
+        // catches: a loop that waits until both stations are back at their recorded places, every 53 hours on the average
+        // for the first pair instead of every 1.72; one that leaves the station it starts at, or meets the next, beside its place; and one that jumps.
+        [Theory]
+        [InlineData(150, 400, double.NaN, double.NaN, "Kerbin")]
+        [InlineData(400, 120, double.NaN, double.NaN, "Kerbin")]
+        [InlineData(150, 400, double.NaN, 180.0, "Kerbin")]
+        [InlineData(40, 200, double.NaN, double.NaN, "Mun")]
+        [InlineData(150, 400, 900, double.NaN, "Kerbin")]
+        [InlineData(150, 400, 0, double.NaN, "Kerbin")]
+        public void ALaunchComes_OncePerBeatOfTheTwoStations(double a, double b, double c, double inc, string body)
+        {
+            LoopFlight l = Play(Stations(a, b, c, inc, body));
+            Assert.True(GridOf(l) != null, string.Join("\n", log.Where(x => x.Contains("recorded places"))));
+            List<uint> pids = l.Trip().Stops.Select(s => s.StationPid).ToList();
+            // Drawn beside the station as it stands, not where the recording had it.
+            Assert.True(l.Unit.Launches.TryGetStartStation(out uint start, out double bias, out double lap));
+            Assert.False(new StartStationPhase(start, bias, lap).IsSet);
+            double beat = Beat(start, pids[0]);
+            AuditResult audit = RuleAudit.Run(l, 6);
+            Assert.Equal(6, audit.Launches.Count);
+            Assert.True(audit.Worst(LoopEventKind.Undock) < 1.0 && audit.Worst(LoopEventKind.Dock) < 1.0, audit.Table());
+            Assert.True(audit.WorstJump < 1.0, audit.Table());
+            for (int i = 1; i < audit.Launches.Count; i++)
+            {
+                AuditLaunch was = audit.Launches[i - 1], now = audit.Launches[i];
+                double beats = (now.LaunchUT - was.LaunchUT) / beat;
+                Assert.True(Math.Abs(beats - Math.Round(beats)) < 0.001, F(beats) + " beats\n" + audit.Table());
+                // One ship at a time, and no beat left out for another reason.
+                Assert.True(now.LaunchUT >= was.EndUT - 1.0 && now.LaunchUT - beat < was.EndUT + 1.0, audit.Table());
+            }
+        }
+
+        // catches: launches stepped as if the station the ship leaves were in step with the recording: with any of them 10
+        // seconds or more ahead or behind, no turned path fitted and the loop went back to waiting for days.
+        [Theory]
+        [InlineData("Kerbin", 150, 400, double.NaN, 0, 10.0)]
+        [InlineData("Kerbin", 150, 400, double.NaN, 0, -30.0)]
+        [InlineData("Kerbin", 150, 400, double.NaN, 0, 1000.0)]
+        [InlineData("Kerbin", 150, 400, double.NaN, 1, 300.0)]
+        [InlineData("Mun", 40, 200, double.NaN, 0, 300.0)]
+        [InlineData("Kerbin", 150, 400, 900, 0, 300.0)]
+        [InlineData("Kerbin", 150, 400, 900, 1, 300.0)]
+        [InlineData("Kerbin", 150, 400, 900, 1, -20.0)]
+        [InlineData("Kerbin", 150, 400, 900, 2, 300.0)]
+        public void WithAStationOutOfStepWithTheRecording_LaunchesComeAsOften(
+            string body, double a, double b, double c, int which, double aheadSeconds)
+        {
+            LoopFlight l = Play(Stations(a, b, c, body: body));
+            double often = MeanGapHours(l);
+            world.PushStationsAlong(aheadSeconds, PidOf(l, which));
+            l.Rebuild();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.True(GridOf(l) != null, string.Join("\n", log.Where(x => x.Contains("recorded places"))));
+            Assert.InRange(MeanGapHours(l), 0.9 * often, 1.1 * often);
+            AuditResult audit = RuleAudit.Run(l, 4);
+            Assert.True(audit.Worst(LoopEventKind.Undock) < 1.0 && audit.Worst(LoopEventKind.Dock) < 1.0 && audit.WorstJump < 1.0, audit.Table());
+        }
+
+        // catches: a ship that jumps after its last undock, by 67 to 79 km: what it flies then was still turned with the
+        // station before, and a tilted or stretched last one stands beside that path.
+        [Theory]
+        [InlineData(2.0, 0.0, double.NaN)]
+        [InlineData(3.0, 0.0, double.NaN)]
+        [InlineData(double.NaN, 0.03, double.NaN)]
+        [InlineData(2.0, 0.0, 900)]
+        public void AfterTheLastUndock_TheShipLeavesTheStationAsItStands(double inc, double e, double c)
+        {
+            var stops = new List<Stop> { Stop.Station("A", "Kerbin", 150e3) };
+            if (!double.IsNaN(c))
+                stops.Add(Stop.Station("B", "Kerbin", 400e3));
+            stops.Add(Stop.Station("Z", "Kerbin", double.IsNaN(c) ? 400e3 : c * 1e3, inc, e));
+            LoopFlight l = Play(stops.ToArray());
+            Assert.True(GridOf(l) != null, string.Join("\n", log.Where(x => x.Contains("recorded places"))));
+            AuditResult audit = RuleAudit.Run(l, 12);
+            Assert.True(audit.Worst(LoopEventKind.Undock) < 1.0 && audit.Worst(LoopEventKind.Dock) < 1.0 && audit.WorstJump < 2.0, audit.Table());
+            // It waits docked for that, less than a lap of the station.
+            MissionTripStop last = l.Trip().Stops.Last();
+            double longest = 0.0;
+            for (int k = 1; k <= 60; k++)
+                if (GridOf(l).TryReadLaunch(k, out LowOrbitMeeting.Launch launch))
+                    longest = Math.Max(longest, launch.Changes.Where(x => x.AtUT > last.DockUT).Sum(x => x.Seconds));
+            Assert.InRange(longest, 10.0, Lap(last.StationPid));
+        }
+
+        // catches: a turned path taken where the old timing launches as often or more: the two are counted alike, with the
+        // ship back before it leaves again.
+        [Theory]
+        [InlineData(0.5, 0.5, double.NaN)]
+        [InlineData(1.0, 1.0, double.NaN)]
+        [InlineData(0.5, 0.5, 0.5)]
+        [InlineData(double.NaN, 2.0, double.NaN)]
+        [InlineData(double.NaN, 4.0, double.NaN)]
+        public void ALoop_NeverLaunchesLessOftenThanWithItsStationsBackInPlace(double incA, double incB, double incC)
+        {
+            var stops = new List<Stop> { Stop.Station("A", "Kerbin", 150e3, incA), Stop.Station("B", "Kerbin", 400e3, incB) };
+            if (!double.IsNaN(incC))
+                stops.Add(Stop.Station("C", "Kerbin", 900e3, incC));
+            LoopFlight l = Play(stops.ToArray());
+            double often = MeanGapHours(l);
+            MissionLoopUnitBuilder.KeepsRecordedPlacesForTesting = true;
+            l.Rebuild();
+            Assert.Null(GridOf(l));
+            Assert.True(often <= 1.05 * MeanGapHours(l), F(often) + " h, waiting " + F(MeanGapHours(l)));
+        }
+
+        // Where the ship is at `now`, by the unit whose clock runs then.
+        private static Vector3d PlaceAt(LoopFlight l, double now)
+        {
+            GhostPlaybackLogic.LoopUnit built = l.Unit;
+            l.SetUnit(built.At(now));
+            List<ProbeGhost> shown = new ReplayProbe(l).Flight(now).Where(x => x.Placed).ToList();
+            l.SetUnit(built);
+            Assert.True(shown.Count == 1, shown.Count + " ships at " + F(now));
+            return shown[0].Pos;
+        }
+
+        // catches: a ship on its way that jumps when a station is nudged, or when the loop goes over to the other timing: it is
+        // seen on the path it left on until its run is over, and the launches after it are by the new reading.
+        [Theory]
+        [InlineData(double.NaN, 0, 200.0, 0.0, false)]
+        [InlineData(double.NaN, 0, 0.0, 60.0, false)]
+        [InlineData(double.NaN, 1, 200.0, 0.0, false)]
+        [InlineData(double.NaN, 1, 0.0, 60.0, false)]
+        [InlineData(double.NaN, 0, 0.0, 0.0, true)]
+        [InlineData(double.NaN, 0, 200.0, 0.0, true)]
+        [InlineData(900, 2, 0.0, 60.0, false)]
+        public void AShipOnItsWay_FliesOnAsItLeft(double c, int which, double higherMeters, double aheadSeconds, bool otherTiming)
+        {
+            LoopFlight l = Play(Stations(150, 400, c));
+            LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
+            double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT, now = third.UT + 0.3 * span;
+            double[] at = { now, now + 0.1 * span, now + 0.2 * span };
+            Vector3d[] was = at.Select(t => PlaceAt(l, t)).ToArray();
+
+            MissionLoopUnitBuilder.KeepsRecordedPlacesForTesting = otherTiming;
+            uint pid = PidOf(l, which);
+            OrbitSegment orbit = world.StationOrbit(pid);
+            orbit.semiMajorAxis += higherMeters;
+            world.RemoveStation(pid);
+            world.AddStation(pid, null, "nudged", orbit);
+            world.PushStationsAlong(aheadSeconds, pid);
+            for (int i = 0; i < at.Length; i++)
+            {
+                world.ClockUT = at[i];
+                l.BuildAgain(at[i]);
+                Assert.True(l.Refusal == null, l.Refusal);
+                Assert.Equal(otherTiming, GridOf(l) == null);
+                double moved = (PlaceAt(l, at[i]) - was[i]).magnitude;
+                Assert.True(moved < 5.0, "moved by " + F(moved) + " m at build " + i);
+            }
+            // The next ship leaves when this one is back, not before.
+            LaunchTable.Launch next = LaunchTable.First(l.Unit, 1, now)[0];
+            Assert.True(next.UT >= third.UT + span - 1.0, F(next.UT - third.UT) + " s after it");
+        }
+
+        // catches: a ship past its last station that is carried along when that one is pushed. The launch is the same by both
+        // readings, only the path after that station is turned otherwise.
+        [Fact]
+        public void AShipPastItsLastStation_IsNotMovedWithIt()
+        {
+            LoopFlight l = Play(Stations(150, 400, 900).Concat(new[] { Stop.Orbit("Kerbin", 1300e3) }).ToArray());
+            Assert.NotNull(GridOf(l));
+            LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, third.UT + 100.0, out _, out double endUT));
+            double now = endUT - 2000.0;
+            Vector3d was = PlaceAt(l, now);
+            world.PushStationsAlong(60.0, PidOf(l, 2));
+            world.ClockUT = now;
+            l.BuildAgain(now);
+            Assert.NotNull(GridOf(l));
+            double moved = (PlaceAt(l, now) - was).magnitude;
+            Assert.True(moved < 5.0, "moved by " + F(moved) + " m");
+        }
+
+        // catches: a run that ends docked and does not know that the station it ends at was pushed: the ship then meets nothing
+        // and is gone from its dock on, hundreds of km from the real station.
+        [Theory]
+        [InlineData(double.NaN, 60.0)]
+        [InlineData(double.NaN, 400.0)]
+        [InlineData(900, 60.0)]
+        public void AShipWhoseLastStationIsPushed_IsSeenToTheEnd(double c, double aheadSeconds)
+        {
+            LoopFlight l = Play(Stations(150, 400, c));
+            LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, third.UT + 100.0, out _, out double endUT));
+            double now = third.UT + 0.3 * (endUT - third.UT);
+            Vector3d was = PlaceAt(l, now);
+            world.PushStationsAlong(aheadSeconds, PidOf(l, double.IsNaN(c) ? 1 : 2));
+            world.ClockUT = now;
+            l.BuildAgain(now);
+            Assert.NotNull(GridOf(l));
+            double moved = (PlaceAt(l, now) - was).magnitude;
+            Assert.True(moved < 5.0, "moved by " + F(moved) + " m");
+            for (double t = now; t < endUT - 1.0; t += 20.0)
+                PlaceAt(l, t);
+        }
+
+        // catches: whole laps docked at B, or a wait of more than one beat of the two stations of the way on.
+        [Fact]
+        public void BeforeTheThirdStation_TheShipWaitsDocked_LessThanOneBeat()
+        {
+            LoopFlight l = Play(Stations(150, 400, 900));
+            List<uint> pids = l.Trip().Stops.Select(s => s.StationPid).ToList();
+            double beat = Beat(pids[0], pids[1]);
+            TurnedStationsLaunch grid = GridOf(l);
+            Assert.Single(grid.LaterStations);
+            int waited = 0;
+            for (int k = 1; k <= 20; k++)
+            {
+                Assert.True(grid.TryReadLaunch(k, out LowOrbitMeeting.Launch launch));
+                Assert.InRange(launch.ExtraSeconds, 0.0, beat);
+                Assert.InRange(Math.Abs(launch.LeftoverAtLaterDock(1)), 0.0, 0.01);
+                waited += launch.Changes.Length;
+            }
+            Assert.True(waited >= 15, waited + " of 20 launches wait");
+        }
+
+        // catches: a launch that comes back from the save without its docked wait, or with one the recording has no place for.
+        [Fact]
+        public void ALaunch_IsReadBackAsItWasSaved()
+        {
+            TurnedStationsLaunch grid = GridOf(Play(Stations(150, 400, 900)));
+            LowOrbitMeeting.Launch launch = null;
+            for (int k = 1; launch?.ToWaits() == null; k++)
+                Assert.True(k < 20 && grid.TryReadLaunch(k, out launch));
+            LadderWait[] waits = launch.ToWaits();
+            LowOrbitMeeting.Launch again = grid.Restore(launch.LeavesAfterSeconds, null, waits, out string problem);
+            Assert.Null(problem);
+            Assert.Equal(launch.LeavesAfterSeconds, again.LeavesAfterSeconds);
+            Assert.Equal(launch.ExtraSeconds, again.ExtraSeconds, 6);
+            Assert.Equal(grid.StepOf(launch.LeavesAfterSeconds, launch.ArrivesAfterSeconds), grid.StepOf(again.LeavesAfterSeconds, again.ArrivesAfterSeconds));
+
+            waits[0].AtUT += 1.0;
+            Assert.Null(grid.Restore(launch.LeavesAfterSeconds, null, waits, out problem));
+            Assert.Contains(StationLadder.WaitPlaceGone, problem);
+            waits[0].AtUT -= 1.0;
+            waits[0].Kind = WaitKind.CoastLaps;
+            Assert.Null(grid.Restore(launch.LeavesAfterSeconds, null, waits, out problem));
+        }
+
+        // catches: a turned path taken where it fits its stations more rarely than the recorded one, so that a loop between
+        // tilted or stretched stations would launch less often than before.
+        [Theory]
+        [InlineData(10.0, 0.0)]
+        [InlineData(double.NaN, 0.05)]
+        public void WhereATurnFitsMoreRarely_TheLoopKeepsItsTiming(double inc, double e)
+        {
+            LoopFlight l = Play(Stop.Station("A", "Kerbin", 150e3, inc, e), Stop.Station("B", "Kerbin", 400e3, inc));
+            Assert.Null(GridOf(l));
+            Assert.Contains(log, x => x.Contains("waits for its stations at their recorded places: a turned path fits its stations more rarely"));
+        }
+
+        // catches: a loop that stops, or changes its launches, when the player moves or loses one of its stations.
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(1, true)]
+        [InlineData(0, false)]
+        [InlineData(1, false)]
+        [InlineData(2, false)]
+        public void WithAStationMovedOrGone_TheLaunchesStay(int which, bool moved)
+        {
+            LoopFlight l = Play(Stations(150, 400, 900));
+            uint pid = PidOf(l, which);
+            List<double> was = LaunchTable.First(l.Unit, 6).Select(x => x.UT).ToList();
+            double now = was[1] + 100.0;
+            OrbitSegment higher = world.StationOrbit(pid);
+            world.RemoveStation(pid);
+            if (moved)
+            {
+                higher.semiMajorAxis += 5e4;
+                world.AddStation(pid, null, "moved", higher);
+            }
+            world.ClockUT = now;
+            l.BuildAgain(now);
+            Assert.True(l.Refusal == null, l.Refusal);
+            List<double> then = LaunchTable.First(l.Unit, 4, now).Select(x => x.UT).ToList();
+            Assert.True(then.Zip(was.Skip(2), (a, b) => Math.Abs(a - b)).Max() < 0.1,
+                string.Join(" ", was.Select(F)) + "\n" + string.Join(" ", then.Select(F)));
+        }
+
+        // ---- made-up orbits ----
+
+        private static StationLiveOrbit Orbit(double altitude, double inclination = 0.0, double e = 0.0)
+            => new StationLiveOrbit
+            {
+                Found = true, LaunchGuid = "g", Packed = true, BodyGravParameter = StationMeetingPointTests.KerbinMu,
+                BodyRadius = StationMeetingPointTests.KerbinRadius,
+                Elements = new OrbitSegment
+                {
+                    bodyName = "Kerbin", semiMajorAxis = StationMeetingPointTests.KerbinRadius + altitude, eccentricity = e,
+                    inclination = inclination, longitudeOfAscendingNode = 40.0, argumentOfPeriapsis = 25.0, meanAnomalyAtEpoch = 0.7, epoch = 100.0,
+                },
+            };
+
+        private static StationTurn Turn(StationLiveOrbit o)
+        {
+            StationTurn t = StationTurn.TryBuild(o, 0.0, 5000.0, out string reason);
+            Assert.True(t != null, reason);
+            return t;
+        }
+
+        // catches: a turn the wrong way for a station that goes round westward, one that forgets whole laps, and one read
+        // off the ground's own turn.
+        [Theory]
+        [InlineData(0.0, 1.0)]
+        [InlineData(180.0, -1.0)]
+        public void ALevelRoundStation_TakesTheShipAlong_AnywhereOnItsOrbit(double inclination, double way)
+        {
+            StationTurn t = Turn(Orbit(150e3, inclination));
+            foreach (double laps in new[] { 0.0, 0.3, 0.5, 1.0, 7.8, 400.25 })
+            {
+                double offset = laps * t.PeriodSeconds;
+                Assert.Equal(way * laps * Tau, t.Radians(offset), 5);
+                Assert.True(t.TakesTheShipAlong(offset));
+                Assert.Equal(way * KerbinDay / t.PeriodSeconds, t.ShareOfTheGround(offset, KerbinDay), 5);
+            }
+        }
+
+        // catches: a ship that leaves a tilted or stretched station from where the station is not.
+        [Theory]
+        [InlineData(10.0, 0.0)]
+        [InlineData(0.0, 0.05)]
+        public void ATiltedOrStretchedStation_TakesTheShipAlong_AtItsRecordedPlaceAlone(double inclination, double e)
+        {
+            StationTurn t = Turn(Orbit(150e3, inclination, e));
+            Assert.True(t.TakesTheShipAlong(3.0 * t.PeriodSeconds));
+            Assert.False(t.TakesTheShipAlong(3.25 * t.PeriodSeconds));
+        }
+
+        [Fact]
+        public void AStationWithNoOrbitRoundTheAxis_HasNoTurn()
+        {
+            StationLiveOrbit gone = Orbit(150e3), landed = Orbit(150e3), leaves = Orbit(150e3);
+            gone.Found = false;
+            landed.OnSurface = true;
+            leaves.Elements.eccentricity = 1.2;
+            foreach (StationLiveOrbit o in new[] { gone, landed, leaves })
+            {
+                Assert.Null(StationTurn.TryBuild(o, 0.0, 5000.0, out string reason));
+                Assert.Contains("no orbit to read", reason);
+            }
+            Assert.Null(StationTurn.TryBuild(Orbit(150e3), double.NaN, 5000.0, out _));
+        }
+
+        // catches: the two laps taken for unrelated, where 2 to 3 line up every other lap or never.
+        [Theory]
+        [InlineData(2000.0, 3000.0, 10.0, 6000.0)]
+        [InlineData(2000.0, 4000.0, 10.0, 4000.0)]
+        [InlineData(3000.0, 3000.0, 10.0, 3000.0)]
+        [InlineData(2000.0, 3000.0, 6000.0, 2000.0)]
+        public void TheLineUpsOfTwoStations_AreCounted(double first, double next, double window, double every)
+            => Assert.InRange(TurnedStationsLaunch.UnturnedMeanGapSeconds(first, next, window), every, every * 1.001);
+
+        // catches: launches counted that find the ship still on its way.
+        [Theory]
+        [InlineData(5000.0, 6000.0)]
+        [InlineData(6500.0, 12000.0)]
+        public void ALineUpWithTheShipStillAway_IsNotCounted(double spacing, double every)
+            => Assert.InRange(TurnedStationsLaunch.UnturnedMeanGapSeconds(2000.0, 3000.0, 10.0, spacing), 0.999 * every, 1.001 * every);
+
+        [Fact]
+        public void TwoUnrelatedLaps_LineUpAsOftenAsTheWindowIsWide()
+            => Assert.InRange(TurnedStationsLaunch.UnturnedMeanGapSeconds(2000.0, 2000.0 * Math.PI, 100.0), 0.98 * 125663.7, 1.02 * 125663.7);
+    }
+}

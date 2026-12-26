@@ -198,18 +198,18 @@ namespace Parsek
                 Flight = flight, Unit = unit, OwnClock = unit, StationsAsRecorded = asRecorded,
                 LaunchesFromUT = last?.LaunchesFromUT ?? 0.0, Finishing = last?.Finishing,
             };
-            bool changed = last != null
-                && (betweenPlanets || IsTimedByItsStations(last.Unit) != IsTimedByItsStations(unit) || !SameStations(last.StationsAsRecorded, asRecorded));
+            bool moved = last != null && (!SameTiming(last.Unit, unit) || !SameStations(last.StationsAsRecorded, asRecorded));
+            bool changed = moved || (last != null && (betweenPlanets || TurnedWithStations(unit) != null));
             double nowUT = changed ? ReadClock(MeetsAStationInItsWindows(unit) ? unit : last.Unit, source) : double.NaN;
             GhostPlaybackLogic.LoopUnit flying = default;
             if (nowUT > 0.0)
             {
                 flying = last.Finishing != null && nowUT < last.Finishing.UntilUT ? last.Finishing.Unit : last.Unit.At(nowUT);
-                changed = IsTimedByItsStations(last.Unit) != IsTimedByItsStations(unit) || !SameRunAt(flying, unit.At(nowUT), nowUT)
+                changed = !SameTiming(last.Unit, unit) || !SameRunAt(flying, unit.At(nowUT), nowUT) || !SameTurnAt(flying, unit.At(nowUT), nowUT)
                     || (betweenPlanets && !SameArrivalStation(flying, unit));
             }
-            else if (betweenPlanets)
-                changed = changed && !SameArrivalStation(last.Unit, unit);
+            else
+                changed = betweenPlanets ? changed && !SameArrivalStation(last.Unit, unit) : moved;
             // With no ship in the air by either build there is nothing to finish, and a date to launch from would take
             // the next launch with it: from the ground it goes up to a day before the best time its window is counted by.
             double untilUT = double.NaN, launchUT = double.NaN;
@@ -285,6 +285,18 @@ namespace Parsek
             bool flew = TryGetRunUnderWay(flying, nowUT, out double launchUT, out _);
             bool flies = TryGetRunUnderWay(unit, nowUT, out double nextUT, out _);
             return flew == flies && (!flew || Math.Abs(launchUT - nextUT) <= SameLaunchSeconds);
+        }
+
+        // Past this one path read twice is another one (radians, some 300 m in a low orbit round Kerbin).
+        private const double SameTurnRadians = 3e-4;
+
+        // The run in the air is turned alike by both builds: a path that goes with its stations is read off their orbits,
+        // so one that was pushed since would carry a ship along that is on its way already.
+        private static bool SameTurnAt(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
+        {
+            TurnedStationsLaunch flew = TurnedWithStations(flying), flies = TurnedWithStations(unit);
+            return flew == null || flies == null || !TryGetRunUnderWay(flying, nowUT, out double launchUT, out _)
+                || TurnedStationsLaunch.TurnAlike(flew, flies, launchUT - flying.SpanStartUT, SameTurnRadians);
         }
 
         // The run being finished is drawn by its stations as they are now, not as they were at its launch: one
@@ -380,6 +392,13 @@ namespace Parsek
         // Its launches are not evenly spaced, so one equal launch and spacing never makes it another clock's equal.
         private static bool IsTimedByItsStations(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.IsLoopChain == true;
+
+        // Both launch when their stations are back at their recorded places, or both turn the path with them.
+        private static bool SameTiming(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
+            => IsTimedByItsStations(a) == IsTimedByItsStations(b) && (TurnedWithStations(a) != null) == (TurnedWithStations(b) != null);
+
+        private static TurnedStationsLaunch TurnedWithStations(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.RelaunchSchedule?.LadderGrid as TurnedStationsLaunch;
 
         private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.LadderGrid is MoonTurn || (unit.RelaunchSchedule?.LadderGrid as LowOrbitMeeting)?.Moon != null;
