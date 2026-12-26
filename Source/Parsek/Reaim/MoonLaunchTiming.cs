@@ -214,14 +214,19 @@ namespace Parsek.Reaim
         /// <see cref="LaunchMoon"/>: that ground, whose days are the "orbits" its launches are counted in.</summary>
         internal GroundLaunch Ground { get; }
 
-        /// <summary>The way up to <see cref="Station"/> for a flight that starts on the planet's ground and docks there
-        /// first; null on every other. The flight without it is timed the same: the launch goes earlier by the wait at
-        /// the station.</summary>
+        /// <summary>The way to the place the flight waits at for its window, when it has another stop before that near home;
+        /// null on every other. The flight without it is timed the same: the launch goes earlier by the wait there.</summary>
         internal ClimbToStation Climb { get; }
 
-        /// <summary>How long after the recorded undock window <paramref name="window"/> leaves <see cref="Station"/>.</summary>
+        /// <summary>How long after the recorded undock, or liftoff, window <paramref name="window"/> leaves the place it
+        /// waits at.</summary>
         internal double UndockShiftSeconds(long window)
-            => FirstExitShiftSeconds + window * CadenceSeconds + ToWholeOrbits(window) + (Turns?.For(window).ShiftSeconds ?? 0.0);
+        {
+            if (Pad == null)
+                return FirstExitShiftSeconds + window * CadenceSeconds + ToWholeOrbits(window) + (Turns?.For(window).ShiftSeconds ?? 0.0);
+            FromTheGround(window, out double liftoffShift);
+            return liftoffShift;
+        }
 
         /// <summary>How far everything drawn before that undock is turned (<see cref="ClimbToStation.TurnDegrees"/>); 0
         /// without a <see cref="Climb"/>.</summary>
@@ -233,7 +238,7 @@ namespace Parsek.Reaim
         private double DockedWaitSeconds(long window) => Climb?.WaitSeconds(UndockShiftSeconds(window)) ?? 0.0;
 
         /// <summary>What the flight starts at, for the log.</summary>
-        internal string StartsAt => Climb?.Planet ?? Ground?.Planet ?? LaunchMoon ?? Station?.Name ?? "?";
+        internal string StartsAt => Climb?.First?.Name ?? Climb?.Body ?? Ground?.Planet ?? LaunchMoon ?? Station?.Name ?? "?";
 
         /// <summary>The time in which everything drawn up to the planet's edge comes round once with the launch time,
         /// negative on ground that turns backwards.</summary>
@@ -496,7 +501,7 @@ namespace Parsek.Reaim
                 + "s offBest0=" + OffBestSeconds(0).ToString("F1", ic)
                 + "s maxOffBest=" + ((Ground?.SpreadSeconds ?? Orbits.SpreadSeconds) * 0.5).ToString("F1", ic) + "s"
                 + (Turns == null ? string.Empty : " turn0=" + WindowAt(0).TurnDegrees.ToString("F3", ic) + "deg")
-                + (Climb == null ? string.Empty : " wait0=" + FirstWaitSeconds.ToString("F1", ic) + "s " + Climb.Describe())
+                + (Climb == null ? string.Empty : " wait0=" + FirstWaitSeconds.ToString("F1", ic) + "s " + Climb.DescribeWithLineUp(UndockShiftSeconds(0)))
                 + (Pad == null ? string.Empty
                     : Pad.NoParkingReason != null ? " padDay=" + Pad.PadDaySeconds.ToString("F1", ic) + "s parkOrbit=none"
                     : " padDay=" + Pad.PadDaySeconds.ToString("F1", ic)
@@ -544,6 +549,7 @@ namespace Parsek.Reaim
         internal const string DeclineTiltedGround = "touches-ground-a-tilted-turn-would-move";
         /// <summary>The ship's orbit round the planet as it left the moon is not in the recording.</summary>
         internal const string DeclineNoExitOrbit = "moon-exit-orbit-not-recorded";
+        internal const string WaitsOnTheGround = "it waits on the ground";
         internal const string DeclineNoParkingOrbit = "launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit";
         internal const string DeclineSampledParking = "no-parking-revolution-at-the-moon-flown-on-rails-all-the-way";
         internal const string DeclineGroundAfterParking = "ground-part-after-the-parking-orbit-at-the-moon";
@@ -639,6 +645,10 @@ namespace Parsek.Reaim
             return orbitSeconds > 0.0 && rot > 0.0 && Math.Abs(rot - orbitSeconds) <= 1e-6 * orbitSeconds;
         }
 
+        /// <summary>The most windows one ship lets go by while it waits docked for a flight that goes with a moon
+        /// (<see cref="ClimbToStation.Moon"/>).</summary>
+        private const int MostWindowsWaited = 2;
+
         /// <summary>
         /// The schedule of a moon launch. Window j's best planet departure is the recorded one plus j
         /// synodic periods; the flown one is the nearest that keeps the moon exit a whole number of moon
@@ -684,7 +694,7 @@ namespace Parsek.Reaim
             if (pad != null && (!(pad.PadDaySeconds > 0.0) || (pad.NoParkingReason == null && !(pad.ParkPeriodSeconds > 0.0))
                 || double.IsInfinity(pad.PadDaySeconds) || double.IsInfinity(pad.ParkPeriodSeconds)
                 || !(pad.RevolutionStartUT >= spanStartUT) || !(pad.ParkEndUT <= pad.MoonExitUT)
-                || cutBeforeDepartureSeconds != cutAfterMoonExitSeconds))
+                || Math.Abs(cutBeforeDepartureSeconds - cutAfterMoonExitSeconds - (climb?.StayCutSeconds ?? 0.0)) > 1e-6))
                 return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate pad wait");
 
             double synodic = even.SynodicPeriodSeconds;
@@ -694,9 +704,15 @@ namespace Parsek.Reaim
             if (playedSpanSeconds > 0.0 && climb == null)
                 span = played = playedSpanSeconds;
             double cadence = Math.Max(1.0, Math.Ceiling(Math.Max(span, played + room) / synodic - 1e-9)) * synodic;
+            // Two stations and a moon line up seldom: a ship then flies every second or third window, and others the ones between.
+            for (int more = 0; climb?.Moon != null && more < MostWindowsWaited && !WaitFits(cadence); more++)
+                cadence += synodic;
             // A wait docked never costs a window. It takes the place of the stay the launch leaves out.
-            if (climb != null && !(span - climb.StayCutSeconds + room + climb.LongestWaitSeconds <= cadence * (1.0 + 1e-9)))
-                return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_(ClimbToStation.TooRare);
+            if (climb != null && !WaitFits(cadence))
+                return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_(ClimbToStation.TooRare + " (" + climb.Describe() + ")");
+            bool WaitFits(double between)
+                => span - climb.StayCutSeconds + room + climb.LongestWaitSeconds <= between * (1.0 + 1e-9);
+
             double windowsFromUT = recordedDepartureUT + (stayCutSeconds > 0.0
                 ? ReaimWindowPlanner.WindowOffsetSeconds(planetPeriodSeconds, targetPeriodSeconds, stayCutSeconds) : 0.0);
             // The departure the recorded moon exit leads to once the parking after it is cut.

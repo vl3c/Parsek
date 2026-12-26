@@ -27,8 +27,9 @@ namespace Parsek
                 entry.AddValue("state", ((int)kvp.Value).ToString(CultureInfo.InvariantCulture));
                 count++;
             }
-            ParsekLog.Verbose("RecordingStore",
-                $"SerializeCrewEndStates: wrote {count} entries for recording={rec.RecordingId}");
+            if (!TreeSaveDetailLog.Counted(TreeSaveDetail.CrewEndStates))
+                ParsekLog.Verbose("RecordingStore",
+                    $"SerializeCrewEndStates: wrote {count} entries for recording={rec.RecordingId}");
         }
 
         /// <summary>
@@ -124,8 +125,9 @@ namespace Parsek
                 count++;
             }
 
-            ParsekLog.Verbose("RecordingStore",
-                $"SerializeResourceManifest: wrote {count} resource(s) for recording={rec.RecordingId}");
+            if (!TreeSaveDetailLog.Counted(TreeSaveDetail.ResourceManifest))
+                ParsekLog.Verbose("RecordingStore",
+                    $"SerializeResourceManifest: wrote {count} resource(s) for recording={rec.RecordingId}");
         }
 
         /// <summary>
@@ -241,8 +243,9 @@ namespace Parsek
                 count++;
             }
 
-            ParsekLog.Verbose("RecordingStore",
-                $"SerializeInventoryManifest: wrote {count} item(s) for recording={rec.RecordingId}");
+            if (!TreeSaveDetailLog.Counted(TreeSaveDetail.InventoryManifest))
+                ParsekLog.Verbose("RecordingStore",
+                    $"SerializeInventoryManifest: wrote {count} item(s) for recording={rec.RecordingId}");
         }
 
         /// <summary>
@@ -356,8 +359,9 @@ namespace Parsek
                 count++;
             }
 
-            ParsekLog.Verbose("RecordingStore",
-                $"SerializeCrewManifest: wrote {count} trait(s) for recording={rec.RecordingId}");
+            if (!TreeSaveDetailLog.Counted(TreeSaveDetail.CrewManifest))
+                ParsekLog.Verbose("RecordingStore",
+                    $"SerializeCrewManifest: wrote {count} trait(s) for recording={rec.RecordingId}");
         }
 
         /// <summary>

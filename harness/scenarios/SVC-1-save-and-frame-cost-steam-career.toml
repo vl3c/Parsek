@@ -1,0 +1,108 @@
+schema = 1
+id = "SVC-1-save-and-frame-cost-steam-career"
+# =====================================================================================
+# WHAT A SAVE AND A FLIGHT FRAME COST PARSEK IN A CAREER OF 551 RECORDINGS.
+#
+# AUTHORED 2026-12-26 (todos SAVE-FREEZE-MANY-RECORDINGS and FRAME-COST-MANY-RECORDINGS, PR
+# #3833). The unit cells prove that each shortcut answers as the work it replaces; this lane
+# proves that the shortcuts are taken in the game, where three of them only exist: the
+# Windows folder listing, the change counter of the game's own List, and the settings lookups.
+#
+# HOST: the operator-local fixture `steam-c1-save42` (GITIGNORED, the owner's Steam career at
+# his save 42, 551 recordings; TSG-1's host), on the steam-mirror install (his mods).
+#
+# THE FLIGHT: load the career at the Space Center, launch the stock Jumping Flea, record it
+# standing on the pad, save it four times ten seconds apart while recording, stop, save once
+# more, load that save, then save twice (the first of them is the first save after a load).
+# The readable .txt copies are ON, as the owner plays (they are read when debugging, 2026-12-26). This
+# recording is short, so the lane shows that the copies are written and the unchanged ones left
+# alone, not what they cost in a long flight.
+#
+# READ BY HAND, never gated (a time in a modded game with a 2.5 GB heap is not a contract), and
+# compared with the same lane on a build without the change, which reds on the required lines:
+#   `[Diagnostics] OnSave: <n>ms`, `OnSave: sidecar gate ... in <n>ms`, the phase times at the end
+#   of `OnSave: wrote external game-state files`, and in every `Frame gap:` line `parsekFlight
+#   update` and `playbackFlagsPass total=`.
+#
+# Fast-lane checklist: 1 reuse: CQI-1 never saves and must not record; 2 waits: explicit-UT
+# WarpToUT; 3 dwell: ten seconds between saves, so each has new samples to write; 4 burns: none;
+# 5 b5 coasts: none; 6 fail fast: every verb refuses in one frame, retry none; 7 count windows:
+# a career's count is three digits; 8 tier: operator (local fixture).
+#
+# FLOWN 2026-12-26: 2026-12-26_1708 PASS (263 s); on main 2026-12-26_1713 red as meant. The last
+# required line was tightened after it: it must hold for the FIRST save after the load,
+# and does in 2026-12-26_1727 PASS (deepChecked=0).
+# =====================================================================================
+tier = "operator"
+description = "Save and frame cost on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): record the Jumping Flea on the pad, save four times while recording and once after, load, save twice; every save lists the recordings folder once, the first save after the load reads no recording again, and the bounds kept between frames are usable in the game."
+instanceProfile = "steam-mirror"
+tags = ["SVC-1", "save", "performance", "career", "steam-mirror", "operator-local-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/steam-c1-save42"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 540 + editor 180 + launch 300 + StartRecording 180 + 5 waits 120 + 7 saves 120
+# + LoadGame 540 = 3180 at worst; the expected wall is under 700 s.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 540 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "writeReadableSidecarMirrors", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },         expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor",                                           label = "fl",      expect = "OK", budget = 300 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "svc1-recording" },      label = "rec",     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${rec.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "${rec.ut+20}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "${rec.ut+30}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "${rec.ut+40}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "svc1-stopped" },                           expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "svc1", playerLoad = "true" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark",      args = { label = "svc1-loaded" },         label = "ld",      expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "${ld.ut+10}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "svc1" },                                    expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "Recording bounds are kept between frames: listCounter=usable",
+  "OnSave: sidecar gate checked=[1-9][0-9]{2} [^\\n]*folderListing=[1-9][0-9]{2,}\\)",
+  "OnSave: tree details written: ",
+  "SaveRecordingFiles: id=[^\\n]* readableMirrorsEnabled=True wroteReadableTrajectory=True [^\\n]*unchangedReadableGhost=True",
+  "coldReason=save-file (?:(?!OnSave: sidecar gate)[\\s\\S])*OnSave: sidecar gate checked=[1-9][0-9]{2} current=[0-9]+ skippedByStamp=[1-9][0-9]{2} deepChecked=[0-9]{1,2} ",
+]
+forbidden = [
+  "folderListing=none",
+  "listCounter=unusable",
+  "Playback flags pass slow:",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

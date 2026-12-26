@@ -308,6 +308,26 @@ RacyWindowOverrideForTesting = "test-hook"
 UtcNowProviderForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.SnapshotHeadMemo"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); what this process last wrote to each snapshot file and to its readable copy"
+
+[[type]]
+name = "Parsek.TrajectoryPointTextCache"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the text of the points last written to each readable copy, compared by value"
+
+[[type]]
+name = "Parsek.ReadableMirrorWriter"
+default = "process"
+reason = "one write buffer, cleared before every use"
+
+[[type]]
+name = "Parsek.TreeSaveDetailLog"
+default = "scoped"
+reason = "the per-recording line counts of one save's tree writes: opened by Begin and closed by End in the finally of SaveTreeRecordings; null between saves"
+
+[[type]]
 name = "Parsek.RecordingFileJanitor"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
@@ -1524,6 +1544,12 @@ reason = "the screen messages that wait for the next settled scene"
 pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
 sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
+
+[[type]]
+name = "Parsek.Reaim.MoonCarriedLeg"
+reason = "when two stations and a moon line up for a flight that waits for that: the last such launch before a moment, and the longest and mean time between two"
+[type.fields]
+known = "process: at most 16, found again only by equal terms (the two stations' orbits and meetings, the moon's orbit), so a load can never read another save's"
 
 [[type]]
 name = "Parsek.Reaim.WindowPaths"

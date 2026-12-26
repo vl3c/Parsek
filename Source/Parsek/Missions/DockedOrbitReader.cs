@@ -121,7 +121,7 @@ namespace Parsek
         private static void ReadOnRailsStretch(
             List<OrbitSegment> segments, double dockUT, double undockUT, double mu, ref DockedOrbit orbit)
         {
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             double best = 0.0;
             int i = 0;
             while (i < segments.Count)

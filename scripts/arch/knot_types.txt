@@ -39,6 +39,7 @@ ClaimedVesselRemoval                    core
 ClickReservation                        core
 ClickReservationGate                    core
 ClickReservationSnapshot                core
+ClimbToStation                          with ClimbToStation
 CoexistingTreeSiblingSpawn              core
 CommittedFutureIndex                    core
 CommittedFutureIndexCache               core
@@ -82,6 +83,7 @@ DrawnTail                               with DrawnTail
 Driver                                  core
 EarlierLoopRun                          cut 1
 EffectiveState                          core
+EligibilityInputs                       with ClimbToStation
 EndpointOwner                           cut 4
 EndpointPartScope                       core
 EndpointScopedCache                     core
@@ -273,6 +275,7 @@ ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3
 MoonArrivalAim                          cut 1
+MoonCarriedLeg                          cut 1
 MoonMeeting                             cut 1
 MoonOfAMoonArrivalAim                   cut 1
 MoonRoundTrip                           cut 1
@@ -282,6 +285,7 @@ MoonTurn                                cut 1
 MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
 OneLaunch                               cut 1
+OrbitArrivalTurn                        with ClimbToStation
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitWaitArrivalAim                     core
@@ -498,6 +502,7 @@ SceneStationLiveQuery                   cut 1
 ScienceHoldingsTracker                  cut 2
 ScienceLabCreditCapture                 cut 3
 ScienceModule                           core
+SeamCarryTable                          core
 SeamCrossingTracker                     core
 SeamMarkerEvent                         cut 1
 SecondWaitAtTarget                      with ArrivalTurnSource

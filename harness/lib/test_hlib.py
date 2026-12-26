@@ -26501,6 +26501,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # LLS-1, 2026-12-26. MWS-1's sibling on the same save, for the Timeline, the Kerbals
         # flights and the Recordings tab.
         "LLS-1-long-lists-scroll-steam-career.toml",
+        # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
+        # a flight frame cost in that career.
+        "SVC-1-save-and-frame-cost-steam-career.toml",
         # MWS-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what the open
         # Missions window costs a frame in that career.
         "MWS-1-missions-window-scroll-steam-career.toml",

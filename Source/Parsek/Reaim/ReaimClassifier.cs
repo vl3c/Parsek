@@ -365,7 +365,7 @@ namespace Parsek.Reaim
             }
             if (segs.Count == 0)
                 return ReaimMissionPlan.Unsupported(null, "no usable orbit segments");
-            segs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segs.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
 
             string launchBody = segs[0].bodyName;
 

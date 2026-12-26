@@ -981,19 +981,20 @@ namespace Parsek
             if (!string.IsNullOrEmpty(bp.RewindPointId))
                 bpNode.AddValue("rewindPointId", bp.RewindPointId);
 
-            ParsekLog.Verbose("RecordingTree",
-                $"SaveBranchPoint: id={bp.Id} type={bp.Type} ut={bp.UT.ToString("F1", ic)}" +
-                (bp.SplitCause != null ? $" splitCause={bp.SplitCause}" : "") +
-                (bp.DecouplerPartId != 0 ? $" decouplerPartId={bp.DecouplerPartId}" : "") +
-                (bp.BreakupCause != null ? $" breakupCause={bp.BreakupCause}" : "") +
-                (bp.BreakupDuration != 0 ? $" breakupDuration={bp.BreakupDuration.ToString("F3", ic)}" : "") +
-                (bp.DebrisCount != 0 ? $" debrisCount={bp.DebrisCount}" : "") +
-                (bp.CoalesceWindow != 0 ? $" coalesceWindow={bp.CoalesceWindow.ToString("F3", ic)}" : "") +
-                (bp.MergeCause != null ? $" mergeCause={bp.MergeCause}" : "") +
-                (bp.TargetVesselPersistentId != 0 ? $" targetVesselPid={bp.TargetVesselPersistentId}" : "") +
-                (!string.IsNullOrEmpty(bp.TargetVesselGuid) ? $" targetVesselGuid={bp.TargetVesselGuid}" : "") +
-                (bp.ParentContinues ? " parentContinues=True" : "") +
-                (bp.TerminalCause != null ? $" terminalCause={bp.TerminalCause}" : ""));
+            if (!TreeSaveDetailLog.Counted(TreeSaveDetail.BranchPoint))
+                ParsekLog.Verbose("RecordingTree",
+                    $"SaveBranchPoint: id={bp.Id} type={bp.Type} ut={bp.UT.ToString("F1", ic)}" +
+                    (bp.SplitCause != null ? $" splitCause={bp.SplitCause}" : "") +
+                    (bp.DecouplerPartId != 0 ? $" decouplerPartId={bp.DecouplerPartId}" : "") +
+                    (bp.BreakupCause != null ? $" breakupCause={bp.BreakupCause}" : "") +
+                    (bp.BreakupDuration != 0 ? $" breakupDuration={bp.BreakupDuration.ToString("F3", ic)}" : "") +
+                    (bp.DebrisCount != 0 ? $" debrisCount={bp.DebrisCount}" : "") +
+                    (bp.CoalesceWindow != 0 ? $" coalesceWindow={bp.CoalesceWindow.ToString("F3", ic)}" : "") +
+                    (bp.MergeCause != null ? $" mergeCause={bp.MergeCause}" : "") +
+                    (bp.TargetVesselPersistentId != 0 ? $" targetVesselPid={bp.TargetVesselPersistentId}" : "") +
+                    (!string.IsNullOrEmpty(bp.TargetVesselGuid) ? $" targetVesselGuid={bp.TargetVesselGuid}" : "") +
+                    (bp.ParentContinues ? " parentContinues=True" : "") +
+                    (bp.TerminalCause != null ? $" terminalCause={bp.TerminalCause}" : ""));
         }
 
         internal static BranchPoint LoadBranchPointFrom(ConfigNode bpNode)
