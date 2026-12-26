@@ -22,6 +22,29 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PROBE-JUMPS-300M-FROM-ITS-STAGE~~: right after a separation far out round the Sun the replayed stage jumped about 300 m from its probe [REPORTED 2026-12-26 by the owner from a Mission Rewatch of a flight to Jool's moons, FIXED 2026-12-26 (1.0.6); ghosts, medium; lane SGH-4 owed]
+
+- What the player saw: four probes leave a common stage one after the other. A few seconds after each split the two are suddenly about 300 m apart.
+- Which side is wrong: the stage in the replay, not the recording and not the probe. The player flew on with the probe, so the stage's recording ends 2 to 10 s after the split. Its ghost then goes on along its stored orbit while the probe's is still drawn from recorded points beside it.
+- Cause: that orbit lies 284 to 356 m aside of the stage's own last recorded point. Taking one small angle about the Sun's pole away (2.1e-8 rad in one game session, 2.5e-8 in the next) leaves 0.2 to 2.3 m. The gap grows with the distance from the Sun (276 m to 1,798 m in the same flight), is under 80 m near Jool and about 1 m near a moon or Kerbin.
+- Not found: which stock value gives the angle. The stock code sets the frames of the bodies and the orbits in one place, in doubles (`CelestialBody.CBUpdate`, `Planetarium`), and the gap was there while the flight was recorded: the probe's recorded distance from the stage's orbit was already 353 m right after the split.
+- **Fix:** a ghost on an orbit is drawn moved by what that orbit is off at the last recorded point before it and at the first one after it, and by a share of both in between (`OrbitPointJoin`, `ParsekFlightGhostPositioner.OrbitJoin.cs`). Past a recording's end up to 1000 m; between recorded points up to 1e-7 of the distance to the body, which leaves coasts near a planet or a moon exactly as they were. The far watch's camera takes the same. Nothing is written, an anchor's pose and a real ship's orbit stay as recorded. Log: `Orbit joined to its recorded points`.
+- Left: a re-aimed loop launch flies other orbits than its points and is not joined. The map's orbit line and icon stay on the stored orbit (300 m cannot be seen there). A real ship at the end of a recording appears on its orbit, up to a few hundred metres from its ghost that far out. One probe's recording has a first sample 229 m aside for one frame; a replay shows it for that frame.
+- Not new in 1.0.6: the coast on the stored orbit is in 1.0.4.
+- Tests: `OrbitPointJoinTests`; in-game `StageBesideProbe` (lane SGH-4). V's log and save are on the PC in `logs\flights\steam-2026-12-26-jool-probes-jump\`.
+
+---
+
+## ~~STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT~~: over a pause of days a replayed stage drifted tens of kilometres from where its next recording begins [FOUND 2026-12-26 in the same log, FIXED 2026-12-26 (1.0.6, before its release); ghosts, watch and map icon, medium; lane SGH-4 owed]
+
+- What the player saw: the stage stepped back at the start of its next recording, 3 days after the first probe had left. The two orbits are 36.4 km apart there.
+- Cause: a ship in a pause coasts on its last stored orbit when its last recorded points still fly it, within 1000 m and 2 m/s (`RecordedEndOrbit`). The probe's push had changed the stage's speed by 0.12 m/s since that orbit was stored. A change in speed adds up, about three metres for each second and each metre a second.
+- **Fix:** the two speeds must also agree within 0.005 m/s, or 5e-7 of the speed. Else the ship takes the orbit of its last recorded points, which meets the next recording 0.4 km off in that flight; the join of PROBE-JUMPS-300M-FROM-ITS-STAGE takes that away. Measured over the fixture saves and that flight: where nothing pushed the ship the recorded speed is within 0.001 m/s of the stored orbit's. The direction is not (up to 1.8 m/s, it is found from two points), but it does not add up.
+- Also a real ship's spawn (`VesselSpawner.PreferStoredOrbitOverTail`, 50 m and 0.25 m/s) uses the same comparison, so its ghost and it take the same orbit. No Orbiting recording of the fixtures changes its choice.
+- Tests: `RecordedEndOrbitTests.APushAfterTheLastSegment_TakesTheConicOfTheLastFrames`; in-game `StageBesideProbe` (lane SGH-4).
+
+---
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
