@@ -317,8 +317,8 @@ def stranded_runs(runs, jobs_of, now):
     out, seen = [], set()
     for run in runs:
         # A pending run has no jobs yet: on main it waits behind the run
-        # that may be the stranded one.
-        if run["status"] == "pending":
+        # that may be the stranded one, and the next push cancels it there.
+        if run["status"] == "pending" or run["status"] == "completed" and run["event"] != "pull_request":
             continue
         key = (run["event"], run["head_branch"])
         if key in seen:

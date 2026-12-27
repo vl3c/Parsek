@@ -274,6 +274,9 @@ class RerouteTests(unittest.TestCase):
     def test_a_pending_run_does_not_hide_the_stranded_one_before_it(self):
         runs = [self.run_of(8, "main", "pending"), self.run_of(7, "main")]
         self.assertEqual(scaler.stranded_runs(runs, lambda i: [self.job(600)], NOW), [7])
+        runs = [dict(self.run_of(i, "main", status), event="push")
+                for i, status in ((9, "pending"), (8, "completed"), (7, "in_progress"))]
+        self.assertEqual(scaler.stranded_runs(runs, lambda i: [self.job(600)], NOW), [7])
 
     def test_when_a_cancelled_run_runs_again(self):
         def after(status, conclusion, event="pull_request", newer=False):
