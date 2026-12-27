@@ -182,11 +182,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss is charged a second time [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; OPEN]
+## ~~PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN~~: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss still comes at its date [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; WON'T FIX, owner ruling 2026-12-27]
 
-- Seen (`2026-12-27_0450`): a pod blown up on the pad with Jebediah aboard. The recording is thrown away (`tree idle on pad`, nothing moved 30 m), the kerbal stays dead and the 10 reputation stay lost, as stock left them. That part is right: a thrown-away flight leaves the world as it is.
-- The loss is kept as an untagged `StockPoolAdjustment` row at the time of the discard (the rule for money the ledger does not know, game actions design 3.13). A later rewind to before the crash brings the kerbal back alive, since no recording holds his death, while the row stays ahead of the clock and takes the 10 reputation again when the clock reaches it (`committed-value-rule-implementation.md` 2.4, known limits).
-- Ways out: do not throw away a flight in which a kerbal died (a veto beside `TreeMovesHeldKerbalForIdle` in `ParsekFlight.PadEvidence.cs`, and in the pad-failure rule), so that the death and its loss both belong to the flight; or drop such a row together with the death on a rewind. The first changes what a failed launch on the pad leaves in the Missions list, so it is the owner's choice.
+- Seen (`2026-12-27_0450`): a capsule blown up on the pad with Jebediah aboard. The recording starts and holds the explosion, then is thrown away (`tree idle on pad`, nothing moved 30 m). The kerbal stays dead and the 10 reputation stay lost, as stock left them.
+- After a rewind to before it the kerbal is alive, since no recording holds his death, while the loss (an untagged `StockPoolAdjustment` row) is taken once when the clock reaches its date.
+- **Owner ruling 2026-12-27:** "we don't save or commit that event". A flight that never left the pad stays thrown away, a kerbal's death in it included; no veto is added to the pad rules. The loss follows the rule for every thrown-away flight: what stock paid or took during it (its launch cost, contract rewards, science, losses) stays on the ledger under no recording. Written in the flight recorder design 14.1 and game actions design 3.13.
 
 ---
 
