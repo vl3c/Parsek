@@ -282,6 +282,9 @@ Owner: "we need notification messages in the color of the player when they do so
 - **As built** (2026-12-27, branch `mp/r7-14-leftovers`):
   - *One wording for a milestone:* `RaceCore/MilestoneWords.cs`, for the window and the messages. "Bogdan took Mun landing", "Ana: Home from
     Mun orbit, day 31 (2nd)". Space is "Reach space" in both. Flags and the messages of the end name no milestone. RACE-7 has the new words.
+  - *A docking found to have been in orbit* is a change of its own. The date alone was compared, so such a share could be
+    dated by an older change that went out with it (`StandingCodec.MilestoneText`, for the proof of a fly-by too). It was shared before as well,
+    and it keeps the number it was first shared under.
 
 ### R7-11 A multiplayer save opens only with Parsek
 
