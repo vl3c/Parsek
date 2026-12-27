@@ -58,6 +58,18 @@ namespace Parsek.Tests.Race
             Assert.True(Reds(Played).Count == 0, string.Join("\n", Reds(Played)) + "\n----\n" + Played);
         }
 
+        /// <summary>The ship is there in every frame of its landing and its dock.</summary>
+        [Fact]
+        public void TheShipGoesOn_WhereItsLandingAndItsDockEnd()
+        {
+            Join("Dan", "fresh-career-d");
+            Sync();
+            Scene(flight: true);
+            Assert.Equal("", GoesOnIn(117299));
+            Assert.Equal("piece=4cdb/again,none,after", GoesOnIn(117300.41));
+            Assert.Equal("ship=4cdb/again>67ab/again", GoesOnIn(117330.41));
+        }
+
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
         [InlineData("the route is not drawn", " loopShips=8", " loopShips=0 notLooped[listed]=1")]
@@ -69,6 +81,7 @@ namespace Parsek.Tests.Race
         [InlineData("the ship is gone where its landing ends", "blank=0", "blank=3")]
         [InlineData("the ship docks beside the base", " from=99 docked=0\\.02", " from=99 docked=3.10")]
         [InlineData("the landing was not watched", "handovers=2", "handovers=0")]
+        [InlineData("the ship is gone where it docks", "handovers=2", "handovers=1")]
         [InlineData("the ship is not at the base in the middle of its stay", "RaceRivalDock OK: [^\n]* from=0 .*\n", "")]
         [InlineData("the ship leaves too early", "(race51-stays ut=[\\s\\S]*?)rec=" + Docked + "/again", "$1rec=x")]
         [InlineData("the ship never goes up", "(race51-still-there ut=[\\s\\S]*?rec=" + GoesUp + "/again [^\n]*iconAlt=)\\d+", "${1}135")]

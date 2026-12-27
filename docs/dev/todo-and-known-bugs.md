@@ -988,7 +988,7 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 7, 2026-12-27): routes to and from bases on the ground, and routes that dock more than once (`HIDES` in a `LOOP`). 146 of the 167 routes are told.
 - Built too (part 8, 2026-12-27): ships that stay docked for long (`RivalFlight.KeepNear`). 150 of the 167 routes are told. Open: 2 routes with two turns at one body (`tilted-turn`), 6 led along the station's orbit, 4 whose ship flies faster or slower to its station at every launch (`bdock-origin-redock`, `bdock-redock-transfer`,
   `bdock-station-flown`, `station-trio`), 2 that fly beside another ship (`station-stay`, a made-up one), 2 tours. A launch from a base that was moved since is left out.
-- Open: loops whose ship flies faster or slower to its station (5 committed) or is led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) and RACE-51 (a base) are written and not flown. RACE-46 (a ship docks
+- Open: loops whose ship flies faster or slower to its station (5 committed) or is led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is written and not flown. RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
@@ -1446,16 +1446,22 @@ Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m. Fix:
 An own ship whose recording ended in orbit coasts on until the recording that takes it over begins (`ContinuationCoast`,
 the policy of the own lane). A rival's ship in orbit is a leftover between its flights: on the map and in the Tracking Station at once, and
 near by only once the leftover is built (`RivalLeftover`), so a short blank is possible where one flight ends and the
-next begins. Fix together with MP-RIVAL-SEAM-BLANK, which needs the same link from one flight to the next.
+next begins. The link from one flight to the next is there since MP-RIVAL-SEAM-BLANK (`RivalSeams`).
 
 ---
 
-## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
+## ~~MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat~~ [FIXED 2026-12-27, multiplayer R7-12; found building R3W-07, R3W-09]
 
-The own lane hands the ghost over at both places (`isChainSeamSuccessor`, `isSeatDismountSuccessor`). A
-rival's header names no previous piece, so the next ghost is built over some frames and settles hidden first:
-a short blank, never a wrong picture. Closing it needs the chain id, index and branch of the shared tree file
-(R3E-02) in `RivalFlightHeader`. Design 7.7 says it.
+A rival's ship was gone for a few frames where one recording ends and the next begins: at a cut in the flight, a
+landing, a dock, an undock, an EVA. Its next ghost was built only then and settled hidden first.
+
+**Fix:** `RivalFlightHeader` carries the chain and the branch points of the shared tree file, and `RivalSeams` tells the
+rival engine what the own lane tells its own: a piece of the same craft takes over the ghost (`PairOf`,
+`GhostSeamHandover`), at a dock or an undock the ending ghost is drawn on until the next ones are built
+(`seamSuccessors`, `SeamCarry`). `RivalPlaces` keeps its slots in order of time, so the ending one comes first.
+Looped ships go on in their own launch. A pause of over half a second in a chain is still blank (the own lane holds the
+ship there), and under a fast warp a dock may be. Tests: `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks`),
+`Race51LaneLogTests`. Lane: RACE-51 watches a landing and a dock frame by frame.
 
 ---
 

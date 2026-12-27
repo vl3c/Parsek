@@ -395,6 +395,11 @@ namespace Parsek
             header.TerminalOrbitArgumentOfPeriapsis = rec.TerminalOrbitArgumentOfPeriapsis;
             header.TerminalOrbitMeanAnomalyAtEpoch = rec.TerminalOrbitMeanAnomalyAtEpoch;
             header.TerminalOrbitEpoch = rec.TerminalOrbitEpoch;
+            header.ChainId = rec.ChainId;
+            header.ChainIndex = rec.ChainIndex;
+            header.ChainBranch = rec.ChainBranch;
+            header.ParentBranchPointId = rec.ParentBranchPointId;
+            header.ChildBranchPointId = rec.ChildBranchPointId;
             return header;
         }
 

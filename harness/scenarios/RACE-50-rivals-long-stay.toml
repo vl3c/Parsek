@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S SUPPLY ROUTE THAT STARTS AT ONE STATION, STAYS DOCKED AT ANOTHER FOR 34 MINUTES AND FLIES ON TO A THIRD
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, stations at the start", "bases and several docks",
-# "long stays docked"; design docs/dev/design-competitive-multiplayer.md 7.7). NOT FLOWN YET.
+# "long stays docked"; design docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1959, 501 s); since
+# then the first cell begins 20 s later, at 326145 s.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-long-stay`). Her route goes from a station 150 km over Kerbin to
 # one at 400 km, where the ship stays, and on to a third at 700 km; all three orbits are tilted by 20 degrees. Her first ship leaves
@@ -35,7 +36,7 @@ tier = "operator"
 #   - the second one skipped: the docked ship is not drawn after the warp. A product defect, as is `docked=` over 1.
 #   - `launch is shown in part only`: the stay found no room in the ship's samples. A product defect.
 #
-# TIME. One boot, one new game, one launch, a warp of 322000 s on the pad, about 200 s at normal speed around the readings: about 350 s.
+# TIME. One boot, one new game, one launch, a warp of 322000 s on the pad, about 200 s at normal speed around the readings: 501 s.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a ship that stays docked or starts at a station; the cell is
 # RACE-46's; (2) explicit UTs; (3)-(5) no burns, normal speed only around the readings, a jump to the end; (6) retry none, nothing in it is
@@ -79,9 +80,9 @@ steps = [
   { cmd = "MissionMark",      args = { label = "race50-left-first" },                               expect = "OK" },
 
   # ---- beside the second: it docks; the cell takes the picture `rival-dock` with the two 100 m apart ----
-  { cmd = "WarpToUT",         args = { ut = "326105" },                                             expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "326125" },                                             expect = "OK", budget = 180 },
   { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "1000000", inc = "20", axisUT = "319926.1902" }, expect = "OK" },
-  { cmd = "WarpToUT",         args = { ut = "326125", maxRate = "1" },                              expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "326145", maxRate = "1" },                              expect = "OK", budget = 120 },
   { cmd = "RunTests",         args = { category = "RaceRivalDock" },                                expect = "OK", budget = 240 },
   { cmd = "MissionMark",      args = { label = "race50-dock" },                                     expect = "OK" },
 

@@ -598,7 +598,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   further on, a launch stays docked for 31 minutes, and the rival's ship vanished for the whole stay: its copy has a limit of samples of its own. Both limits are one now
   (`LoopStationAnchor.MostBesideSamples`), asked for each launch: a lap docked, up to 1,300 km over Kerbin. Such a copy takes 60 ms once (mono, in the tests).
 - *How exact:* three launches, 50 dates: 0.4 m at most, at the dock within 0.1 m of where the ship was beside its station; the same with the first station moved by 0.6 and 20 degrees, and by 60 for a loop.
-- *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`. *Lanes, not flown:* RACE-50 and RACE-51, both routes that start at a station.
+- *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`. *Lanes:* RACE-50 (green 2026-12-27) and RACE-51 (not flown), both routes that start at a station.
 
 **As built, bases on the ground and docks on the way** (2026-12-27; pull request 7; design 6.1, 7.7)
 
@@ -627,9 +627,16 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   the station's middle, and it may be turned another way, since a ghost on an orbit flies nose first. The first frame after a jump in time shows the same.
 - *Nothing new in the file.* `stays-long-at-its-station` is left for a ship that flies BESIDE a station for longer than a lap without docking.
 - *Told now:* 150 of the 167 routes, the four new ones within 7 cm. Two more with a long stay (`kerbin-duna-tilted-station-base`, `duna-station-ike-station-kerbin-station`) turn a body's recording twice in one launch (`tilted-turn`).
-- *Lane, not flown:* `RACE-50-rivals-long-stay`: a made-up route between three stations on orbits tilted by 20 degrees, whose ship stays docked at the second for 34 minutes. The player's ship flies along on the
+- *Lane, green 2026-12-27:* `RACE-50-rivals-long-stay`: a made-up route between three stations on orbits tilted by 20 degrees, whose ship stays docked at the second for 34 minutes. The player's ship flies along on the
   station's own orbit (`CheatTeleport` takes `inc` and `lan`), and the cell of RACE-46 watches the dock, and the two docked after a warp.
 - *Proof:* `RivalListedLaunchTests` (`DockedForWeeks_...`, `WithAFastClock_...`, `AfterItsStays_...`, `AShortStay_IsWrittenAtOnce`, `InTheScene_AShipDockedForWeeks_...`), `LoopRules/LaunchListTests` (`ToldRoutes`).
+
+**As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
+
+- *What was seen:* a rival's ship was gone for some frames wherever one of its recordings ends and the next begins. On a route that is at every landing, dock and undock.
+- *Now* `RivalSeams` tells the rival engine what the player's own lane tells its own: a piece of one craft takes over the ghost as it stands, and at a dock, an undock or an EVA the ending ghost is drawn on until
+  the next ones are built. It reads the chain and the branch points of the shared tree file, so nothing in the files is new and flights shared before gain by it too.
+- *Proof:* `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks` over one list of recordings), `Race51LaneLogTests.TheShipGoesOn_WhereItsLandingAndItsDockEnd`. *Lane, not flown:* RACE-51 counts every frame without the ship.
 
 ## 5. Two copies in place of a second person
 

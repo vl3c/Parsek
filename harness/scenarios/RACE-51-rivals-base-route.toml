@@ -30,9 +30,10 @@ tier = "operator"
 #   - `fromShip` of the base far from 314: Dan's space center is not where the base was put (the lane's own), or the base is not drawn
 #     where it stands (a product defect).
 #   - the first `RaceRivalDock` skipped or `from=` under 80: the batch began too late or over 90 s too early (the lane's own).
-#   - `blank=` over 0: ship or base is missing for a frame, likely where one recording follows another. A product defect.
+#   - `blank=` over 0: ship or base is missing for a frame, likely where one recording follows another (RivalSeams). A product defect.
 #   - `docked=` over 1 or `jump=` over 1: the two are placed for different grounds or moments. A product defect.
-#   - `handovers=0`: the cell did not see the landing's recording end; it began after the touchdown (the lane's own).
+#   - `handovers=0`: the cell did not see the landing's recording end; it began after the touchdown (the lane's own). `handovers=1`: the ship
+#     was gone where it docks. A product defect.
 #
 # TIME. One boot, one new game, one launch, a warp of 115000 s on the pad, about 150 s at normal speed: about 300 s.
 #
@@ -125,7 +126,7 @@ required = [
   "MISSIONMARK label=race51-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=1270717b7f8b4c803b9f33a174cd96b9/again player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=none\\s[\\s\\S]*?MISSIONMARK label=race51-leaves ut=",
 
   # ---- it comes down to the base and docks with it, and in the middle of its stay it is in one place with it ----
-  "MISSIONMARK label=race51-leaves ut=[\\s\\S]*?RaceRivalDock OK: ship=99ac30b80ea55f84316fb958b634d73d station=580b9f4e4cbb8c04e8a48764411974bd from=(?:[89]\\d|100) docked=(?:0\\.\\d\\d|1\\.00) frames=\\d+ handovers=[12] blank=0 [^\\n]*own=2905720181 away=3[01]\\d\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT\\s[\\s\\S]*?MISSIONMARK label=race51-dock ut=",
+  "MISSIONMARK label=race51-leaves ut=[\\s\\S]*?RaceRivalDock OK: ship=99ac30b80ea55f84316fb958b634d73d station=580b9f4e4cbb8c04e8a48764411974bd from=(?:[89]\\d|100) docked=(?:0\\.\\d\\d|1\\.00) frames=\\d+ handovers=2 blank=0 [^\\n]*own=2905720181 away=3[01]\\d\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT\\s[\\s\\S]*?MISSIONMARK label=race51-dock ut=",
   "MISSIONMARK label=race51-dock ut=[\\s\\S]*?RaceRivalDock OK: ship=67abe3555ce4dfb2851f3e54a035d4e3 station=580b9f4e4cbb8c04e8a48764411974bd from=[01] docked=(?:0\\.\\d\\d|1\\.00) frames=\\d+ handovers=0 blank=0 [^\\n]*own=2905720181 away=3[01]\\d\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT\\s[\\s\\S]*?MISSIONMARK label=race51-stays ut=",
 
   # ---- just before it leaves it still is; then it is on its way up, and the base is not ----

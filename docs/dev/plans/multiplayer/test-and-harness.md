@@ -2430,7 +2430,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-47-friends-supply-route | R7-12 | operator | no (launch) | 357 s, green 2026-12-27 | A rival's supply route: two of its ships dock with the rival's station, one 120 m from mine; the one that stayed home is not drawn; after the pause the ship under way is gone and no other comes |
 | RACE-48-friends-duna-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A rival's loop to Duna: two ships under way at once, each on the arc of its own launch, at Duna, and gone after the last one listed |
 | RACE-49-friends-mun-station | R7-12 | operator | no (launch) | 414 s, green 2026-12-27 | A rival's looped ship comes over to the rival's station round the Mun in the plane of its orbit, docks 590 m from mine and is gone when the launch is over |
-| RACE-50-rivals-long-stay | R7-12 | operator | no (launch) | 350 s expected, not flown | A rival's route between three tilted stations, my ship flying along: hers leaves the first, docks with the second, stays 34 minutes in one place with it and leaves |
+| RACE-50-rivals-long-stay | R7-12 | operator | no (launch) | 501 s, green 2026-12-27 | A rival's route between three tilted stations, my ship flying along: hers leaves the first, docks with the second, stays 34 minutes in one place with it and leaves |
 | RACE-51-rivals-base-route | R7-12 | operator | no (launch) | 300 s expected, not flown | A rival's route from a station to a base beside my launch pad and back: the ship lands, docks, stays and goes up; the base stays |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 

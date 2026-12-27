@@ -79,13 +79,10 @@ namespace Parsek
                 //   Re-Fly replaces only rows of the player's own tree.
                 // - anchorReFlyUnstable: no rival flight is placed beside a live vessel
                 //   (a Relative section is refused at attach).
-                // - isChainSeamSuccessor, isSeatDismountSuccessor: these are losses, not answers. The
-                //   header names no previous piece, so the ghost that follows one is built over some
-                //   frames and settles hidden first, as any new ghost does: a short blank at the seam,
-                //   never a wrong picture. The camera hand-over they also serve needs a watched
-                //   rival.
-                // - seamSuccessors, seamUntilUT, seamWaitsForBuild: the same loss. They hold the ending
-                //   ghost until the next piece is drawn, and the header names no next piece either.
+                // - isChainSeamSuccessor, seamSuccessors, seamUntilUT, seamWaitsForBuild: RivalSeams.Stamp
+                //   writes them after this.
+                // - isSeatDismountSuccessor: the ghost of the seat is drawn on until the kerbal's is there
+                //   (seamSuccessors), and the camera hand-over it also serves needs a watched rival.
                 bool skip = verdict != RivalLaneVerdict.Play;
                 flags[i] = new TrajectoryPlaybackFlags
                 {

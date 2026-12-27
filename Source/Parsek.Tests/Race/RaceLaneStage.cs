@@ -563,6 +563,21 @@ namespace Parsek.Tests.Race
                 TryPlace(flight, ut, out _, out _);
         }
 
+        /// <summary>The flights that a ship under way goes on in at that date (<see cref="RivalSeams"/>), each with how: its ghost is
+        /// handed on, or drawn on until the next ones are there.</summary>
+        protected string GoesOnIn(double ut)
+        {
+            IReadOnlyList<RivalFlight> flights = DrawnAt(ut);
+            var seams = new RivalSeams(flights, places.ShipOf, RecordingSidecarStore.ConfigNodesEquivalent);
+            var flags = new TrajectoryPlaybackFlags[flights.Count];
+            seams.Stamp(ut, flags, slot => flights[slot].HasPayload && flights[slot].StartUT < ut - 0.02 && flights[slot].EndUT >= ut - 0.02);
+            string Name(int slot) => flights[slot].Header.RecordingId.Substring(0, 4) + (places.IsLoop(slot) ? "/again" : "");
+            return string.Join(" ", Enumerable.Range(0, flights.Count).Where(i => flags[i].isChainSeamSuccessor)
+                .Select(i => "piece=" + Name(i) + "," + GhostSeamHandover.Token(seams.PairOf(i).refusal) + "," + (seams.PairOf(i).predecessorIndex < i ? "after" : "BEFORE"))
+                .Concat(Enumerable.Range(0, flights.Count).Where(i => flags[i].seamSuccessors != null)
+                    .Select(i => "ship=" + Name(i) + ">" + string.Join(",", flags[i].seamSuccessors.Select(Name)))));
+        }
+
         private RivalPlaces places;
         // The real seconds that a lane's warps take, by which the log leaves lines out.
         private double warped;

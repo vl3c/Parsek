@@ -33,6 +33,7 @@ namespace Parsek.Tests
             "Source/Parsek/RaceWorld/RivalMapPresence.cs",
             "Source/Parsek/RaceWorld/RivalPlaces.cs",
             PolicyFile,
+            "Source/Parsek/RaceWorld/RivalSeams.cs",
             "Source/Parsek/RaceWorld/RivalStyleSource.cs",
         };
 
@@ -88,6 +89,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheRivalLane_TellsTheEngineWhereAShipGoesOn()
+        {
+            string lane = Read(LaneFile);
+            Assert.Contains("engine.ResolveSeamHandoverPair = seams.PairOf;", lane);
+            int judged = lane.IndexOf("RivalLaneFrame.ComputeFlags(", StringComparison.Ordinal), told = lane.IndexOf("seams.Stamp(ut, flags, hasGhost);", StringComparison.Ordinal);
+            Assert.True(judged >= 0 && judged < told && told < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
+        }
+
+        [Fact]
         public void TheRivalLane_AsksTheRoomBeforeAGhostIsBuilt()
         {
             string lane = Read(LaneFile);
@@ -113,7 +123,7 @@ namespace Parsek.Tests
             string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
             string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Select(f => f.Substring(source.Length).Replace('\\', '/'))
-                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*|RivalFlight\.(Beside|Launch)|RivalLoop[\w.]*|RivalPlaces[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*|RivalFlight\.(Beside|Launch)|RivalLoop[\w.]*|RivalPlaces[\w.]*|RivalSeams[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
                 .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(Files, lane);
         }

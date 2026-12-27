@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -27,9 +28,11 @@ namespace Parsek
         internal RivalPlaces(RivalStore store, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             this.bodies = bodies;
-            loops = store.LoopShips;
+            // In order of time: the engine goes through the slots in turn, and where a ship goes on in its next recording the one
+            // that ends comes first (GhostPlaybackEngine.TryHandOverSeamGhost).
+            loops = store.LoopShips.OrderBy(ship => ship.AsFlown.StartUT).ToArray();
             flights = store.Flights.Count;
-            shown = new List<RivalFlight>(store.Flights);
+            shown = store.Flights.OrderBy(flight => flight.StartUT).ToList();
             foreach (RivalFlight flight in store.Flights)
                 flightsById[(flight.Header.PlayerId, flight.Header.RecordingId)] = flight;
             launches = new RivalLaunch[loops.Count];
@@ -45,6 +48,9 @@ namespace Parsek
 
         /// <summary>Whether the slot is the place of a ship that flies again and again.</summary>
         internal bool IsLoop(int slot) => slot >= flights;
+
+        /// <summary>Which ship of its recording the slot is: -1 for the flight itself, else the number of the looped ship.</summary>
+        internal int ShipOf(int slot) => slot < flights ? -1 : loops[slot - flights].Number;
 
         /// <summary>
         /// Once a frame, before anything is drawn or opened: gives each place the flight the date asks for. At most

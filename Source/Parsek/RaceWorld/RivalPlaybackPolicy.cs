@@ -6,9 +6,9 @@ namespace Parsek
     /// <summary>
     /// What happens around a rival ghost's life: the rival lane's counterpart of the own lane's
     /// playback policy, and much smaller. A rival is only seen (design 7.7), so when its flight is
-    /// over its ghost goes and nothing else follows: no vessel, no hold at the last pose, no next
-    /// piece to hand over to, no loop. A craft a rival left behind is not a hold either; its flight's
-    /// end is moved to the end of the leftover.
+    /// over its ghost goes and nothing else follows: no vessel, no hold at the last pose, no loop. The
+    /// engine itself hands the ghost on where the ship goes on in the next flight (<see cref="RivalSeams"/>).
+    /// A craft a rival left behind is not a hold either; its flight's end is moved to the end of the leftover.
     /// </summary>
     internal sealed class RivalPlaybackPolicy
     {

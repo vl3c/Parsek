@@ -2430,9 +2430,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
     copy a frame is moved on. The copy of a launch that is told by itself is put together from its parts (`RivalFlight.Launch.cs`): each part of the
     recording with later dates and turned in space about its body's axis, an orbit of the launch's own where it has one, a ship that waits on the
     ground where it stands, one that waits in space at that place, and nothing in a gap. All of it, samples, orbits, events and the map, goes through one turn. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
-- **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
-  when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
-  only then. The player's own ghosts are handed over there without a gap.
+- **From one recording to the next** a rival's ship is drawn without a gap, as the player's own ghosts are
+  (`RivalSeams`): where a flight was cut the next piece takes over the ghost, and at a dock, an undock or an EVA the ending
+  ghost is drawn on until the next ones are built. Left: a pause of more than half a second that nobody recorded.
 - **Leftovers.** After a flight ends, what it left stays visible from that game date on: a
   vessel left in orbit stays on its orbit with an orbit line and a map icon in the rival's
   color; a vessel left on a surface stays where it stood. A recovered or destroyed vessel
