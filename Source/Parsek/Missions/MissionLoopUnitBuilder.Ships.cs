@@ -5,7 +5,7 @@ using System.Globalization;
 namespace Parsek
 {
     // A flight between planets that is longer than the time between two transfer windows leaves at every
-    // window, several ships at once (owner ruling 2026-12-24, docs/dev/plans/plan-ships-at-every-window.md).
+    // window, several ships at once (owner ruling 2026-12-24, docs/dev/done/plans/plan-ships-at-every-window.md).
     // The unit built for the recorded flight leaves at every k-th window; the ships in between are the same
     // build on rows of their own, each counted from its own first window. A tour there and back finds its launches by a
     // search, one of each window: its ships take them in turn.

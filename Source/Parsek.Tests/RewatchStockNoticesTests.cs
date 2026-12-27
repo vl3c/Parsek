@@ -100,9 +100,9 @@ namespace Parsek.Tests
         public void Patches_ReadTheVisitGate()
         {
             string dir = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Patches");
-            string screen = SourceTextCache.ReadAllText(Path.Combine(dir, "RewatchModNoticePatch.cs"));
+            string screen = SourceScanText.ReadCode(Path.Combine(dir, "RewatchModNoticePatch.cs"));
             Assert.Contains("RewatchStockNotices.ShouldHideScreen(__1, RewatchHooks.CallIsInVisitFlight(), source)", screen);
-            string rest = SourceTextCache.ReadAllText(Path.Combine(dir, "RewatchStockNoticePatches.cs"));
+            string rest = SourceScanText.ReadCode(Path.Combine(dir, "RewatchStockNoticePatches.cs"));
             Assert.Contains("RewatchStockNotices.ShouldHideMail(RewatchHooks.CallIsInVisitFlight())", rest);
         }
 

@@ -87,14 +87,17 @@
         <p class="note" id="rswn"></p>
         <h2 style="margin-top: 44px">Launch after launch</h2>
         <div class="key sq" style="margin: 0 auto 12px">
-          <span><i style="background: var(--ship)"></i>Flying</span
-          ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
+          <span><i style="background: var(--ship)"></i>Engine on: climb, burn or landing</span
+          ><span><i style="background: var(--ship); opacity: 0.6"></i>Coasting</span
+          ><span><i style="background: var(--ship); opacity: 0.28"></i>Circling: whole laps until something is in place</span
           ><span><i style="background: var(--ink)"></i>At a stop</span
-          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
-          ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span>
+          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked, on the ground or held far out</span
+          ><span><i style="background: var(--soft)"></i>A flight that misses a stop</span>
         </div>
         <svg id="rtl" role="img" aria-label="Timeline of the launches under both ways of timing"></svg>
-        <p class="note" style="margin-top: 8px">Click a bar to look at that ship, at that moment.</p>
+        <p class="note" style="margin-top: 8px">
+          A burn is drawn wider than it lasts, and only on bars with room for it. Click a bar to look at that ship, at that moment.
+        </p>
         <h2 style="margin-top: 44px">How each trip is timed</h2>
         <div class="scroll"><table id="rhow" class="how"></table></div>
       </section>
@@ -134,7 +137,13 @@
                 With Outer Planets Mod: Thatmo flies backwards round Neidon. Here it is drawn forwards, and its ground
                 turns the other way. The real orbits of Nissee and Plock are far from round.
               </li>
-              <li>Takeoff and landing take a quarter of a low orbit.</li>
+              <li>
+                Takeoff and landing take a quarter of a low orbit. The engine is on for the first or last few minutes of it.
+              </li>
+              <li>
+                The Ideal of a looped mission ends at its last dock or landing. A loop of today's game goes on to the end of its test flight, up to
+                about 11 minutes more.
+              </li>
               <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
               <li>
                 Real orbits are tilted, so even a perfectly timed flight bends a little where the space of a planet begins
@@ -182,11 +191,12 @@
           </fieldset>
         </div>
         <div class="key sq">
-          <span><i style="background: var(--ship)"></i>Flying</span
-          ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
+          <span><i style="background: var(--ship)"></i>Engine on: climb, burn or landing</span
+          ><span><i style="background: var(--ship); opacity: 0.6"></i>Coasting</span
+          ><span><i style="background: var(--ship); opacity: 0.28"></i>Circling: whole laps until something is in place</span
           ><span><i style="background: var(--ink)"></i>At a stop</span
-          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
-          ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span
+          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked, on the ground or held far out</span
+          ><span><i style="background: var(--soft)"></i>A flight that misses a stop</span
           ><span><i style="background: var(--b); width: 8px; height: 8px; border-radius: 50%"></i>Today's game: a jump or another fault on some launch</span>
         </div>
         <p class="note" style="margin-top: 14px">
@@ -205,7 +215,7 @@
           <span
             ><b>This tab is for one trip between two stations, also on stretched and tilted orbits.</b> The rules for whole
             routes, with landings, stops and slingshots, are in the first tab. Between two bodies this tab flies by the same
-            rules.</span
+            rules. How today's game flies is in the tab "All trips".</span
           >
         </p>
         <p>
@@ -261,10 +271,13 @@
         <div class="tw">
           <svg id="tl" viewBox="0 0 1160 190" role="img" aria-label="Timeline of the launches under each rule"></svg>
         </div>
-        <p class="note">
-          Pale: the ship circles. Full colour: the trip. Grey: a ship of today's game that misses a station. All rows have
-          the same length of time. Click the timeline to jump to a moment.
-        </p>
+        <div class="key sq">
+          <span><i style="background: var(--ship)"></i>Engine on: climb, burn or landing</span
+          ><span><i style="background: var(--ship); opacity: 0.6"></i>Coasting</span
+          ><span><i style="background: var(--ship); opacity: 0.28"></i>Circling until something is in place</span
+          ><span><i style="background: var(--soft)"></i>A flight that misses a station</span>
+        </div>
+        <p class="note">All rows have the same length of time. Click the timeline to jump to a moment.</p>
       </section>
       <section class="band sea" id="manysec">
         <h2 id="manyh"></h2>
@@ -281,7 +294,8 @@
         <p>
           <span
             >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = days of 6 hours, y =
-            years of 426 days. "None" means that no launch fits. Click a number to see that flight above.</span
+            years of 426 days. "None" means that no launch fits. The numbers of today's game come from its own test flights;
+            those in italics are only an estimate. Click a number to see that flight above.</span
           >
         </p>
         <div class="ctl">
@@ -303,16 +317,14 @@
           </p>
           <p>
             <span
-              ><b>Between a planet and its moon.</b> Today the flight meets the moon at one place in space, so there
-              is one departure per lap of the moon: 6.4 days for the Mun, 50 days for Minmus. Ideal turns the flight to
-              where the moon is, so ships leave much more often.</span
+              ><b>Between a planet and its moon.</b> The flight is turned to where the moon is now, so a ship can leave
+              every few hours. How long one flight takes decides the rest: near one planet one ship flies at a time.</span
             >
           </p>
           <p>
             <span
-              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies. The game
-              does this for planets today. Between two moons it still waits until both are back at their recorded places. There is one departure each time the two bodies are in the right position to each
-              other.</span
+              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies.
+              There is one departure each time the two bodies are in the right position to each other.</span
             >
           </p>
           <p>

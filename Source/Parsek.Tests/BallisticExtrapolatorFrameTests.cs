@@ -53,7 +53,7 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// The defining property of the reference plane. <c>RotateFromPerifocal</c> builds
+        /// The defining property of the reference plane. <c>WithRotation</c> builds
         /// the z component as <c>sin(argPe) sin(inc) x + cos(argPe) sin(inc) y</c>, so at
         /// <c>inc == 0</c> both coefficients are EXACTLY zero for every LAN / argPe /
         /// eccentricity / epoch — hence the exact comparison rather than a tolerance. If a

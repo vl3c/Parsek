@@ -1049,7 +1049,7 @@ namespace Parsek
         /// not stock <c>Orbit</c>'s" (FINDING A).
         /// <para>
         /// WHAT THE ANGLE IS. Stock <c>Orbit</c> builds its state from elements through exactly
-        /// the same 3-1-3 perifocal rotation <c>TwoBodyOrbit.RotateFromPerifocal</c> does, then
+        /// the same 3-1-3 perifocal rotation <c>TwoBodyOrbit.WithRotation</c> does, then
         /// passes EVERY state vector it returns through <c>Planetarium.Zup.WorldToLocal</c>.
         /// <c>Planetarium.Zup</c> is <c>PlanetaryFrame(0, 90, inverseRotAngle)</c>, whose
         /// declination argument collapses the 3-1-3 to a PURE ROTATION ABOUT THE POLAR (z) AXIS by
@@ -2978,17 +2978,18 @@ namespace Parsek
         {
             public double BodyRadius;
             public double GravitationalParameter;
-            public double Inclination;
+            public double Inclination { get; private set; }
             public double Eccentricity;
             public double SemiMajorAxis;
-            public double LongitudeOfAscendingNode;
-            public double ArgumentOfPeriapsis;
+            public double LongitudeOfAscendingNode { get; private set; }
+            public double ArgumentOfPeriapsis { get; private set; }
             public double MeanAnomalyAtEpoch;
             public double Epoch;
             public double PeriapsisRadius;
             public double ApoapsisRadius;
             public double Period;
             public bool IsElliptic;
+            private double r11, r12, r21, r22, r31, r32;
 
             public double GetMeanMotion()
             {
@@ -3144,7 +3145,7 @@ namespace Parsek
                             (semiMajorAxis * semiMajorAxis * semiMajorAxis) / gravParameter)
                         : double.PositiveInfinity,
                     IsElliptic = isElliptic
-                };
+                }.WithRotation();
                 return true;
             }
 
@@ -3232,7 +3233,7 @@ namespace Parsek
                             (segment.semiMajorAxis * segment.semiMajorAxis * segment.semiMajorAxis) / gravParameter)
                         : double.PositiveInfinity,
                     IsElliptic = isElliptic
-                };
+                }.WithRotation();
             }
 
             /// <summary>
@@ -3354,11 +3355,19 @@ namespace Parsek
                     velocityScale * (Eccentricity + cosTrue),
                     0.0);
 
-                RotateFromPerifocal(perifocalPosition, out position);
-                RotateFromPerifocal(perifocalVelocity, out velocity);
+                position = new Vector3d(
+                    r11 * perifocalPosition.x + r12 * perifocalPosition.y,
+                    r21 * perifocalPosition.x + r22 * perifocalPosition.y,
+                    r31 * perifocalPosition.x + r32 * perifocalPosition.y);
+                velocity = new Vector3d(
+                    r11 * perifocalVelocity.x + r12 * perifocalVelocity.y,
+                    r21 * perifocalVelocity.x + r22 * perifocalVelocity.y,
+                    r31 * perifocalVelocity.x + r32 * perifocalVelocity.y);
             }
 
-            private void RotateFromPerifocal(Vector3d perifocal, out Vector3d inertial)
+            // The three angles never change after the orbit is made, and their sines and cosines cost more than
+            // the rest of a state, so they are taken once.
+            private TwoBodyOrbit WithRotation()
             {
                 double cosLan = Math.Cos(LongitudeOfAscendingNode);
                 double sinLan = Math.Sin(LongitudeOfAscendingNode);
@@ -3367,17 +3376,14 @@ namespace Parsek
                 double cosInc = Math.Cos(Inclination);
                 double sinInc = Math.Sin(Inclination);
 
-                double r11 = cosLan * cosArgPe - sinLan * sinArgPe * cosInc;
-                double r12 = -cosLan * sinArgPe - sinLan * cosArgPe * cosInc;
-                double r21 = sinLan * cosArgPe + cosLan * sinArgPe * cosInc;
-                double r22 = -sinLan * sinArgPe + cosLan * cosArgPe * cosInc;
-                double r31 = sinArgPe * sinInc;
-                double r32 = cosArgPe * sinInc;
-
-                inertial = new Vector3d(
-                    r11 * perifocal.x + r12 * perifocal.y,
-                    r21 * perifocal.x + r22 * perifocal.y,
-                    r31 * perifocal.x + r32 * perifocal.y);
+                TwoBodyOrbit orbit = this;
+                orbit.r11 = cosLan * cosArgPe - sinLan * sinArgPe * cosInc;
+                orbit.r12 = -cosLan * sinArgPe - sinLan * cosArgPe * cosInc;
+                orbit.r21 = sinLan * cosArgPe + cosLan * sinArgPe * cosInc;
+                orbit.r22 = -sinLan * sinArgPe + cosLan * cosArgPe * cosInc;
+                orbit.r31 = sinArgPe * sinInc;
+                orbit.r32 = cosArgPe * sinInc;
+                return orbit;
             }
 
             /// <summary>

@@ -33,8 +33,8 @@ namespace Parsek
             EndInteractCell();
         }
 
-        // Fly / Stash + Seal for an unfinished-flight recording, drawn by the Recordings tab's
-        // own Re-Fly cell at the Interact geometry: the pair spans one single button width.
+        // Fly + Seal for an unfinished flight or a safely ended ship, drawn by the Recordings
+        // tab's own Re-Fly cell at the Interact geometry: the pair spans one single button width.
         private void DrawInteractReFly(Recording rec, int committedIndex)
         {
             BeginInteractCell();

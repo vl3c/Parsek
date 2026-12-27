@@ -123,7 +123,7 @@ namespace Parsek
 
     /// <summary>
     /// The rows a scene draws ghosts by: the committed list, then the rows of further ships of looped
-    /// flights that have several under way at once (docs/dev/plans/plan-ships-at-every-window.md). A row of
+    /// flights that have several under way at once (docs/dev/done/plans/plan-ships-at-every-window.md). A row of
     /// a further ship shares the recorded flight's data under ids of its own, so state kept by row index,
     /// recording id or chain id stays apart for every ship.
     ///

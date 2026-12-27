@@ -40,6 +40,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-minmus-base", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), Base("Minmus")));
             // Its path from Eve to Gilly is an open one.
             Add("eve-station-gilly-base", "planet-to-tilted-moon", () => S(At("E", "Eve", 110e3), Base("Gilly")));
+            // Between two grounds, one of them that of a moon which turns under its ships, with no station in orbit.
+            Add("eve-base-gilly-base", "planet-to-tilted-moon", () => S(Base("Eve", 5.0, 40.0), Base("Gilly")));
+            Add("gilly-base-eve-base", "planet-to-tilted-moon", () => S(Base("Gilly", 5.0, 40.0), Base("Eve")));
             Add("kerbin-station-duna-base", "station-to-planet", () => S(At("K", "Kerbin", 150e3), Base("Duna")));
             Add("mun-base-mun-station", "station-to-station long-wait", () => S(Base("Mun", 10.0, 20.0), At("M", "Mun", 20e3)));
             Add("mun-station-mun-base", "station-to-station", () => S(At("M", "Mun", 20e3), Base("Mun")));
@@ -129,6 +132,7 @@ namespace Parsek.Tests.LoopRules
             Add("gilly-station-kerbin-station", "moon-to-planet", () => S(At("G", "Gilly", 10e3), At("K", "Kerbin", 150e3)));
             Add("bop-station-three-laps-kerbin-station", "moon-to-planet", () => S(At("B", "Bop", 30e3), Low("Bop", 30e3, 3), At("K", "Kerbin", 150e3)));
             Add("pol-station-duna-station", "moon-to-planet", () => S(At("P", "Pol", 10e3), At("D", "Duna", 60e3)));
+            Add("bop-station-duna-station", "moon-to-planet", () => S(At("B", "Bop", 30e3), At("D", "Duna", 60e3)));
             Add("mun-base-duna-station", "moon-to-planet", () => S(Base("Mun", 10.0, 20.0), At("D", "Duna", 60e3)));
             Add("duna-base-kerbin-station", "station-to-planet", () => S(Base("Duna", 10.0, 40.0), At("K", "Kerbin", 150e3)));
 

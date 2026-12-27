@@ -578,6 +578,41 @@ namespace Parsek.Tests
             Assert.Equal(1, screenMessages.Count(m => m.Contains("Lander in 1")));
         }
 
+        // catches: the countdown text shown when the lander hands over to the rover beside it
+        // (owner 2026-12-26), or the quiet change moving the camera at another moment.
+        [Fact]
+        public void S1d_TheNextShipStandsBesideTheOldOne_NoCountdownText_SameMoment()
+        {
+            TwoShips();
+            rows = rows.Select(r =>
+            {
+                if (r.RecordingId == "rec-lander")
+                    r.Distance = 19.0;
+                return r;
+            }).ToList();
+            Watching();
+            ut = EndUT - 30.0;
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+            Assert.InRange(ut, EndUT - 1.05, EndUT - 0.5);
+            Assert.Empty(screenMessages);
+            Assert.Equal(new[] { true, false }, locks.ToArray());
+            Assert.Contains(logLines, l => l.Contains("NextShip countdown start target=rec-lander") && l.Contains("text=none-beside"));
+        }
+
+        [Theory]
+        [InlineData(true, true, 19.0, true)]
+        [InlineData(true, true, 250.0, true)]
+        [InlineData(true, true, 250.1, false)]
+        [InlineData(true, true, double.NaN, false)]
+        [InlineData(true, false, 19.0, false)]
+        // After a crash the countdown stays (owner D6).
+        [InlineData(false, true, 19.0, false)]
+        public void QuietNextShip_OnlyBesideTheStillDrawnShip(bool drawn, bool sameBody, double distance, bool expected)
+        {
+            Assert.Equal(expected, RewatchDecisions.IsQuietNextShip(drawn, sameBody, distance));
+        }
+
         // catches (S3): the last ship's end jumping nowhere or ending later than today.
         [Fact]
         public void S3_NoOtherShip_EndsAsBefore_AtTheEndMinusFive()
@@ -752,7 +787,8 @@ namespace Parsek.Tests
 
         private void PlaceTheShipsGhost()
         {
-            rows[1] = Ship("rec-lander", "Mun", 40.0, name: "Ship");
+            // Too far off for the quiet hand-over, so the count is shown.
+            rows[1] = Ship("rec-lander", "Mun", 400.0, name: "Ship");
         }
 
         // catches (REWATCH-ENDS-AT-A-WARPED-UNDOCK): the warp hide's missing ghost read as "no

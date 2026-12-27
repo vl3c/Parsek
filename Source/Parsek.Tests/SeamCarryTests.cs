@@ -366,7 +366,7 @@ namespace Parsek.Tests
         [Fact]
         public void SpaceCenter_AsksBothAnswers()
         {
-            string source = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+            string source = SourceScanText.ReadCode(System.IO.Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
             Assert.Contains("GhostPlaybackLogic.HoldAtSeam(unit, i, ref decision, ref spanLoopUT);", source);
             Assert.Contains("SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) ? heldUT : currentUT;", source);

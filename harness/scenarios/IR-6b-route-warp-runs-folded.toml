@@ -3,8 +3,8 @@ id = "IR-6b-route-warp-runs-folded"
 tier = "operator"
 # =====================================================================================
 # IR-6b: A WARP, AND THEN ONE TIME JUMP, OVER FOUR RUNS OF A ROUTE WHOSE DESTINATION HAS ROOM
-# FOR ALL OF THEM (docs/dev/plans/plan-route-warp-catch-up.md section 6 step 5,
-# docs/dev/plans/plan-routes-1-0-6.md T1.5; owner rulings R7 and "one row for a long warp").
+# FOR ALL OF THEM (docs/dev/done/plans/plan-route-warp-catch-up.md section 6 step 5,
+# docs/dev/done/plans/plan-routes-1-0-6.md T1.5; owner rulings R7 and "one row for a long warp").
 #
 # LIVE-PROVEN on its first flight, 2026-12-22_0502 (PASS attempt 1, 345 s, 1e2c88e): the warp's
 # runs at 4547.63, 6504.46, 8461.28 and 10418.10 are one table of 2 rows, the jump's four too.

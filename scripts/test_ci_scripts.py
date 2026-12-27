@@ -20,6 +20,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ci_pick_runner as pick  # noqa: E402
+import ci_test_parts as parts  # noqa: E402
 import ci_unittest_shard as shard  # noqa: E402
 
 NOW = 1_764_550_000
@@ -108,13 +109,24 @@ class PickRunnerTests(unittest.TestCase):
             with open(out) as f:
                 text = f.read()
         self.assertIn('runs_on=["self-hosted", "parsek-pc"]\n', text)
+        self.assertIn('runs_on_il="ubuntu-latest"\n', text)
+        self.assertIn('xunit_parts=[1]\nxunit_machines=1\n', text)
+        env["CI_LOCAL_RUNNER"] = "force"
+        with tempfile.TemporaryDirectory() as tmp:
+            env["GITHUB_OUTPUT"] = os.path.join(tmp, "out")
+            with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
+                pick.main()
+            with open(env["GITHUB_OUTPUT"]) as f:
+                self.assertIn('runs_on_il=["self-hosted", "parsek-pc"]\n', f.read())
         env["IS_FORK"] = "true"
         with tempfile.TemporaryDirectory() as tmp:
             env["GITHUB_OUTPUT"] = os.path.join(tmp, "out")
             with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
                 pick.main()
             with open(env["GITHUB_OUTPUT"]) as f:
-                self.assertIn('runs_on="ubuntu-latest"\n', f.read())
+                text = f.read()
+        self.assertIn('runs_on="ubuntu-latest"\n', text)
+        self.assertIn('xunit_parts=[1, 2, 3]\nxunit_machines=3\n', text)
 
 
 class ShardTests(unittest.TestCase):
@@ -328,6 +340,7 @@ class CloudTestShardTests(unittest.TestCase):
                    RUNNER_TEMP=job_temp, PATH=os.path.join(root, "bin") + os.pathsep + os.environ["PATH"],
                    CLOUD_TEST_SHARDS=shards)
         env.pop("CLOUD_TEST_BUILD_ONLY", None)
+        env.pop("CLOUD_TEST_PART", None)
         env.update(extra_env or {})
         done = subprocess.run(["bash", os.path.join(root, "repo", "scripts", "cloud-test.sh")] + (args or []),
                               env=env, capture_output=True, text=True)
@@ -366,6 +379,38 @@ class CloudTestShardTests(unittest.TestCase):
             done, _ = self._run(root, "2", {"STUB_DISCOVERED": "3"})
             self.assertNotEqual(done.returncode, 0)
             self.assertIn("COVERAGE", done.stdout)
+
+    def test_machines_that_share_the_suite_run_every_shard_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            uploads = os.path.join(root, "parts")
+            for part in (1, 2):
+                folder = os.path.join(uploads, "xunit-part-%d" % part)
+                os.makedirs(folder)
+                with tempfile.TemporaryDirectory() as machine:
+                    out = os.path.join(folder, "r.xml")
+                    done, _ = self._run(machine, "2", {"CLOUD_TEST_PART": "%d/2" % part, "STUB_DISCOVERED": "4"},
+                                        args=["-xml", out])
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                for index in (2 * part - 1, 2 * part):
+                    self.assertIn("[shard %d/4] ran shard %d/4" % (index, index), done.stdout)
+                    self.assertTrue(os.path.isfile("%s.shard%d.report.txt" % (out, index)))
+                    self.assertTrue(os.path.isfile("%s.shard%d.xml" % (out, index)))
+                self.assertNotIn("every discovered case was in", done.stdout)
+            with redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(parts.main([uploads, "--parts", "2", "--shards", "2"]), 0, said.getvalue())
+
+    def test_a_failed_shard_of_a_later_machine_fails_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            done, _ = self._run(root, "2", {"CLOUD_TEST_PART": "2/2", "STUB_DISCOVERED": "4", "STUB_EXIT_4": "1"})
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("shard 4/4: exit 1", done.stdout)
+
+    def test_a_bad_part_is_refused(self):
+        for part in ("3/2", "0/2", "2", "a/b", "1/2/3"):
+            with self.subTest(part=part), tempfile.TemporaryDirectory() as root:
+                done, _ = self._run(root, "2", {"CLOUD_TEST_PART": part})
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("CLOUD_TEST_PART must be P/M", done.stderr)
 
     def test_a_bad_shard_count_or_result_format_is_refused(self):
         with tempfile.TemporaryDirectory() as root:

@@ -6,7 +6,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Repeated docking at one route stop (todo ROUTES-FINISH-1-0-6 item A7,
-    /// <c>docs/dev/plans/plan-route-repeated-docking.md</c> section 2). Production-shaped
+    /// <c>docs/dev/done/plans/plan-route-repeated-docking.md</c> section 2). Production-shaped
     /// windows: each carries its endpoint root part id, the two recorded part sets and a
     /// landed endpoint, so "same vessel" is decided by identity, never by a shared
     /// synthetic pid.

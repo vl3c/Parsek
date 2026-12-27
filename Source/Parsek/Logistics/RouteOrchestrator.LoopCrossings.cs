@@ -53,7 +53,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// One loop route's state for one tick of the run queue
-        /// (docs/dev/plans/plan-route-warp-catch-up.md 4.3): the unit resolved once at the
+        /// (docs/dev/done/plans/plan-route-warp-catch-up.md 4.3): the unit resolved once at the
         /// tick, the basis and residual cadence derived from it, the route's place in the tick
         /// order (the tie-break of two windows at one instant) and the window it owes next.
         /// Instances are pooled by the tick (one per loop route), so a tick allocates none on

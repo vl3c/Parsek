@@ -42,8 +42,9 @@ namespace Parsek
         public string DisabledReason;
 
         /// <summary>
-        /// True when the player explicitly stashed a default-excluded stable
-        /// slot into Unfinished Flights. Stash opens the slot by demoting its
+        /// True when a default-excluded stable slot was stashed into Unfinished
+        /// Flights: by the player's Stash button of 1.0.5 and older, or by the
+        /// StashSlot test command. Stash opens the slot by demoting its
         /// effective tip recording to CommittedProvisional; this bit is the
         /// monotonic re-stash guard. Recovered, docked/merged, boarded, and
         /// downstream-branch outcomes still use the classifier's normal
@@ -61,8 +62,8 @@ namespace Parsek
         /// <summary>
         /// True once this slot was sealed: the player pressed Seal, or a Re-Fly merge sealed it
         /// by itself. A slot whose ship ended safely is already closed, so there the seal
-        /// changes no MergeState: this bit is what records it, and it ends the Stash offer for
-        /// good. Written only through <see cref="UnfinishedFlightSealHandler.MarkSealedForGood"/>,
+        /// changes no MergeState: this bit is what records it, and it ends the offer of
+        /// Fly for good. Written only through <see cref="UnfinishedFlightSealHandler.MarkSealedForGood"/>,
         /// because one ship can hold a slot in several rewind points. It never says whether the
         /// slot is open; that is read from the slot's effective tip MergeState.
         /// </summary>

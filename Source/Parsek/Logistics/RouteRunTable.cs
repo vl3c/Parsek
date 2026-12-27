@@ -7,7 +7,7 @@ namespace Parsek.Logistics
 {
     /// <summary>
     /// The runs of one warp catch-up that moved the same cargo, kept as ONE stored row of the
-    /// route event log (docs/dev/plans/plan-route-warp-catch-up.md 4.7): the rows of the first
+    /// route event log (docs/dev/done/plans/plan-route-warp-catch-up.md 4.7): the rows of the first
     /// run, how far each later run lies after it (cycles and game seconds) and the UT every row
     /// was written at. It stands for exactly the rows it replaced, in their order:
     /// <see cref="RowAt"/> gives any of them back, so every reader of

@@ -1702,4 +1702,5 @@ known = "process: at most 16, found again only by equal terms (the two stations'
 name = "Parsek.Reaim.WindowPaths"
 reason = "the paths of a unit's windows, worked out from the terms they are asked with"
 [type.fields]
-kept = "process: at most 64, found again only by equal terms (orbits, times and room), so a load can never read another save's"
+kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
+keptInOrder = "process: the terms of kept in the order they came, for which one goes first"

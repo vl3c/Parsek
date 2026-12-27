@@ -387,6 +387,30 @@ namespace Parsek.Tests
             Assert.DoesNotContain("removed from your save", body);
         }
 
+        [Theory]
+        [InlineData(TerminalState.Landed, "This ship ended safely: it landed.")]
+        [InlineData(TerminalState.Splashed, "This ship ended safely: it splashed down.")]
+        [InlineData(TerminalState.Orbiting, "This ship ended safely: it stayed in orbit.")]
+        public void ComposeAdvisoryBody_SafeEnding_OpensWithWhatAMergeReplaces(
+            TerminalState ending, string opening)
+        {
+            string body = RewindInvoker.ComposeReFlyAdvisoryBody(new List<string>(), ending);
+
+            Assert.StartsWith(opening, body);
+            Assert.Contains("replaces that ending, even if the ship crashes this time", body);
+            Assert.EndsWith(RewindInvoker.ComposeReFlyAdvisoryBody(new List<string>()), body);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(TerminalState.Destroyed)]
+        [InlineData(TerminalState.SubOrbital)]
+        public void ComposeAdvisoryBody_NoSafeEnding_SaysNothingAboutReplacing(TerminalState? ending)
+        {
+            Assert.StartsWith("The world goes back",
+                RewindInvoker.ComposeReFlyAdvisoryBody(new List<string>(), ending));
+        }
+
         [Fact]
         public void ComposeAdvisoryBody_MoreSiblingsThanTheCap_CapsAndReportsTheOverflow()
         {
@@ -484,6 +508,15 @@ namespace Parsek.Tests
             Assert.Contains("siblingSlotsPutAway=2", line);
             Assert.Contains("[Kerbal X Booster, Kerbal X]", line);
             Assert.Contains("preserved=unrelated-vessels+stations+asteroids+comets+flags", line);
+        }
+
+        [Fact]
+        public void FormatAdvisoryLogLine_NamesTheSafeEndingAMergeReplaces()
+        {
+            Assert.Contains("replacesSafeEnding=Landed", RewindInvoker.FormatReFlyAdvisoryLogLine(
+                "rp_abc", 0, 0.0, null, TerminalState.Landed));
+            Assert.Contains("replacesSafeEnding=none", RewindInvoker.FormatReFlyAdvisoryLogLine(
+                "rp_abc", 0, 0.0, null));
         }
 
         [Fact]

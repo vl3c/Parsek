@@ -253,6 +253,13 @@ namespace Parsek.Reaim
             Clear();
         }
 
+        /// <summary>The same with the answers of <see cref="SolveMoonTurnAt"/> kept: they hold for every flight with that digest
+        /// among the same bodies, and are most of the work of a test that builds one again.</summary>
+        internal void ForgetWindowsForTesting()
+        {
+            ClearWindows();
+        }
+
         internal void ClearOverridesForTesting()
         {
             BuilderOverrideForTesting = null;
@@ -263,11 +270,16 @@ namespace Parsek.Reaim
 
         private void Clear()
         {
+            ClearWindows();
+            moonTurnAnswers.Clear();
+        }
+
+        private void ClearWindows()
+        {
             cacheByKey.Clear();
             entryCountByMember.Clear();
             pendingLogLines.Clear();
             failedBuilds.Clear();
-            moonTurnAnswers.Clear();
             tailed.Clear();
             useClock = 0;
         }
@@ -439,6 +451,12 @@ namespace Parsek.Reaim
                     window, out CacheEntry resolved, out windowIndex)
                 && resolved.Segments != null)
             {
+                List<OrbitSegment> whole = TrajectoryMath.BeginAtTheCut(resolved.Segments, inner.StartUT);
+                if (!ReferenceEquals(whole, resolved.Segments))
+                {
+                    resolved.Segments = whole;
+                    cacheByKey[(member.MemberId, member.Digest, window)] = resolved;
+                }
                 // Re-time the in-capture PartEvents by the SAME shift the capture OrbitSegment moved (review
                 // FIX #2): the parking-departure F2 path arrives on the shorter Hohmann tof, so the capture
                 // leg + a capture-phase event (capture-burn / staging / decouple) move earlier together. The
@@ -602,12 +620,13 @@ namespace Parsek.Reaim
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
                             out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
                             out thrustTurn, out arrivesLaterSeconds, out _);
-                        built = TrajectoryMath.CloseEdgeHoles(built);
                     }
                     if (built == null)
-                        built = TrajectoryMath.CloseEdgeHoles(
-                            TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg));
-                    built = AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg);
+                        built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
+                    // The aimed coast begins where the recorded one did, so a hole closed before it is put in would
+                    // leave the last frame of the coast it replaces.
+                    built = TrajectoryMath.CloseEdgeHoles(
+                        AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg));
                     if (plan.LandingHold.WaitsInOrbit && orbitArrivalTurnDeg != 0.0)
                         arrivesLaterSeconds = plan.LandingHold.HoldSeconds(window, orbitArrivalTurnDeg);
                     built = ReaimFlightRows.PartOf(plan.FlightRows, memberId, built);

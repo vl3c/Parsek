@@ -3,7 +3,7 @@ id = "RVR-24-rover-relay-c-depot-start"
 tier = "nightly"
 # =====================================================================================
 # RVR-24: A SUPPLY ROUTE TRIMMED TO START AT ITS FIRST DEPOT delivers only what it loaded
-# there (todo ROUTE-LOOP-TRIM, plan `docs/dev/plans/plan-route-loop-start-choice.md`
+# there (todo ROUTE-LOOP-TRIM, plan `docs/dev/done/plans/plan-route-loop-start-choice.md`
 # Step E, owner ruling R2: "we deliver what we got from each route start point").
 #
 # RE-PINNED 2026-12-23 to the owner ruling of that day (a run fills each stop up to its room,

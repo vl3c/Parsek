@@ -672,7 +672,7 @@ namespace Parsek.Logistics
         public bool ReaimWindowBasisEngaged;
 
         /// <summary>
-        /// The warp catch-up's seed request (docs/dev/plans/plan-route-warp-catch-up.md 4.2):
+        /// The warp catch-up's seed request (docs/dev/done/plans/plan-route-warp-catch-up.md 4.2):
         /// true after a cursor reset that KEEPS the loop anchor (a cadence change, a rewind
         /// whose save cursors are not restored, the tick that finds no loop unit). The first
         /// tick with a unit raises every loop cursor to the newest passed dock cycle minus one
@@ -772,7 +772,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The UT from which the further ships of a flight between planets leave
-        /// (docs/dev/plans/plan-ships-at-every-window.md): set, the cursors count the launches of all its
+        /// (docs/dev/done/plans/plan-ships-at-every-window.md): set, the cursors count the launches of all its
         /// ships, and <see cref="BackingCadenceSeconds"/> is the whole flight's. The loop anchor on a route
         /// that starts, later on one that had one ship until then, so that none appears in the middle of a
         /// flight it never started. NaN on every other route. Sparse in the codec (omitted when NaN;

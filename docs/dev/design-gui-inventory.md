@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-26, Fly instead of Stash (owner ruling, todo STASH-BUTTON-BECOMES-FLY,
+`docs/parsek-rewind-to-separation-design.md` 6.25.3). The `Stash` button, its hover and its refusal
+message (3.14, **118** producers with multiplayer's) are gone. The row of a ship that ended safely shows `Fly` + `Seal`, in both tabs, on one row
+per ship. Its `Fly` hover: `Fly this ship again from the separation moment. A merge replaces how it
+ended here.` The Re-Fly dialog opens with what a merge replaces. The `STASH` folder is
+now called `Unfinished Flights` (the label alone: it is not saved), and the Discard line of the
+Re-Fly exit dialog ends `You can fly it again later.` The Timeline is unchanged.
+
 SURFACE CHANGE 2026-12-26, Stash and Seal on a ship that ended safely (todo
 SEAL-ON-A-LANDED-SHIP-DOES-NOTHING). No new control. `Seal` on a row that offers `Stash` + `Seal`
 now takes both buttons off that row for good. After `Stash`, a launch recorded in several pieces
@@ -365,7 +373,7 @@ table, the hosts' `HideParsekWindows` / `ShowParsekWindowsFromToolbar`, `Control
 No window, dialog, overlay or screen message is added: the populations do not change.
 
 STRUCTURAL CHANGE 2026-12-12, the supply route Trim window (owner rulings 2026-12-12, plan
-`docs/dev/plans/plan-route-loop-start-choice.md` 2.7; owner ruling 2026-12-12 23:05Z: it ships in
+`docs/dev/done/plans/plan-route-loop-start-choice.md` 2.7; owner ruling 2026-12-12 23:05Z: it ships in
 1.0.5): a route's `Trim...` button (3.6, directly under Log) opens `Parsek - Trim Route: <route>`,
 and a candidate's `Create route` opens the same window as `Parsek - Create Route: <name>` (3.7c,
 row 8d), which replaced the `Create Supply Route?` confirm (owner card 2026-12-12 "Trim window
@@ -975,7 +983,7 @@ numbers kept so the rows other sections cite keep their numbers, and so is row 1
 group picker's removal (2026-12-09); the Route History is row 8b,
 the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2026-11-22,
 `docs/dev/design-mission-profile.md` section 0) and the Route Trim window row 8d (owner rulings
-2026-12-12, `docs/dev/plans/plan-route-loop-start-choice.md` 2.7).
+2026-12-12, `docs/dev/done/plans/plan-route-loop-start-choice.md` 2.7).
 
 | # | title | class + host line | scenes | seam token | census labels |
 |---|---|---|---|---|---|
@@ -1096,7 +1104,8 @@ house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every w
 
 Only the rows in view are drawn, with an empty space of the exact height for the rest
 (`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
-`BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`).
+`BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
+Timeline's list and the Kerbals window's Flights tab do the same (`VisibleRowList`).
 
 The header row sits outside the scroll view and every header cell is 32 px tall
 (`ColHeaderHeight`). Each mission is a two-line BAR whose lines lay out the same columns as
@@ -1112,7 +1121,7 @@ describes the first row under it:
 | 5 | `Start event` | `ColW_StartEvent` 110 | the first vessel row's start event (`MissionPresentation.MissionStartEventText`) | blank | event word |
 | 6 | `End event` | `ColW_EndEvent` 85 | the primary vessel's outcome | blank | terminal word |
 | 7 | `End time` | `ColW_EndTime` 120 | the mission span's end date | blank | date |
-| 8 | `Interact` (centred plain label) | `ColW_Interact` 116 | `Watch` / `W*` | `Rewind` or `Forward` when one applies, else a reserved button-sized slot | `Stash` + `Seal` or `Fly` + `Seal` (vessel rows), `Go to` (Docked partner rows), blank (chapter and partner-journey rows, and an interval detail row whose recording is its vessel row's own target: owner decision 2026-11-22, it repeated that button; `IntervalRowDrawsReFly`) |
+| 8 | `Interact` (centred plain label) | `ColW_Interact` 116 | `Watch` / `W*` | `Rewind` or `Forward` when one applies, else a reserved button-sized slot | `Fly` + `Seal` (vessel rows), `Go to` (Docked partner rows), blank (chapter and partner-journey rows, and an interval detail row whose recording is its vessel row's own target: owner decision 2026-11-22, it repeated that button; `IntervalRowDrawsReFly`) |
 
 `MissionsTabColumnSequenceTests` pins the column sequence of the header against both bar
 lines, the vessel row, the interval row, the chapter header row and both Docked partner row
@@ -1128,7 +1137,7 @@ right padding (`IndexHeaderRightPadding`), so the cell keeps its width and no ot
 The Interact column carries every per-row action, on one width system:
 `InteractButtonWidth` 100 for a single button (`Watch` on line 1 and `Rewind` / `Forward` on
 line 2 at the same x, `Go to`), `InteractPairButtonWidth` 48 for
-each half of a pair (`Fly` / `Stash` + `Seal`), `InteractButtonGap` 4, so
+each half of a pair (`Fly` + `Seal`), `InteractButtonGap` 4, so
 `2 * pair + gap == single`;
 the column is the single plus an 8 px inset each side (`InteractCellInset`). The Re-Fly pair
 is the Recordings tab's own cell drawn at that geometry
@@ -1240,7 +1249,7 @@ expanded `after undock: Depot Station Duna I (mission 'Kerbal X #5') left - (pod
 and the partner's half is a partner row beside it
 (`Depot Station Duna I (mission 'Kerbal X #5')   Undocked (Duna Supply 1) -> Orbiting`); when
 the ship kept the identity, the partner's half is likewise a partner row beside it. A vessel
-row's Interact `Fly` / `Stash` + `Seal` resolves off the run the row ENDS on
+row's Interact `Fly` + `Seal` resolves off the run the row ENDS on
 (`MissionVesselRow.InteractHeadId`): across an own-side undock that is the ship's own
 post-undock recording (an Undock is a Re-Fly split, so it is a real slot), and a split partner
 half carries its own leg's. A double-click on one of the mission's own ship rows (both
@@ -1295,7 +1304,7 @@ green while it flies, then its ending word.
 
 Row kinds and what each blanks: GROUP HEADER (`DrawGroupTree`; Period and Re-Fly always blank),
 CHAIN BLOCK and GROUPED BLOCK (`DrawRecordingBlock`; Phase, Period, Watch, Re-Fly, Archive
-blank), the virtual STASH group (the Unfinished Flights group, `UI/UnfinishedFlightsGroup.cs`;
+blank), the virtual `Unfinished Flights` group (`UI/UnfinishedFlightsGroup.cs`;
 Loop, Period, Watch, Rewind, Re-Fly blank), and the RECORDING leaf (all columns). There
 is no separate detail row: expansion is a caret that renders CHILD rows of the same kinds,
 with box-drawing connectors and per-level indents.
@@ -1340,7 +1349,7 @@ Notable control semantics in the body:
 | folder header double-click | inline rename through `MissionGroupLink.RenameMissionGroup` | only a mission's root folder (`CanRenameFolder`); any other header only expands or collapses. No `G`, `S` or `X` since 2026-12-09, and recordings are never player-deletable |
 | `W` / `W*` | `flight.EnterWatchMode(ri)` | `IsWatchButtonEnabled`; the column draws only in flight |
 | `FF` / `R` | `ShowFastForwardConfirmation` / `ShowRewindConfirmation` | `RewindLauncher.CanFastForward` / `CanRewind`, refusal as the hover; `R` is suppressed entirely on an unfinished-flight row. SHOWN ONCE: a row under a folder / block that DREW the same target (same committed index) draws a blank cell (`IsTimeTargetShownByEnclosingRow`, `ResolveChildEnclosingTimeTargets`); STASH resets the inherited targets, so its rows keep theirs |
-| `Fly` + `Seal` / `Stash` + `Seal` | `RewindInvoker.ShowDialog` / `UnfinishedFlightSealHandler.ShowConfirmation` / `UnfinishedFlightStashHandler.TryStash` | `ResolveReFlyColumnAction` |
+| `Fly` + `Seal` | `RewindInvoker.ShowDialog` / `UnfinishedFlightSealHandler.ShowConfirmation` | `ResolveReFlyColumnAction` |
 
 Pictures: `ksc-missions-recordings-advanced`, `ksc-missions-recordings-collapsed-advanced`,
 `ksc-missions-recordings-chain-advanced` (one group folder open with one chain block expanded)
@@ -1970,7 +1979,7 @@ frame (`LogTableWindowFrame`: position log `RouteTrim`, input lock `Parsek_Route
 first opens 120 px right of and below the Mission Log, 980 x 400, floor 684 x 240), drawn by
 `ParsekUI.DrawStructureWindowIfOpen` after the Profile, released in `ParsekUI.Cleanup`, not in
 the Basic close set (both modes), closed by Esc (row `route-trim`). Owner rulings 2026-12-12,
-plan `docs/dev/plans/plan-route-loop-start-choice.md` 2.7. Two forms:
+plan `docs/dev/done/plans/plan-route-loop-start-choice.md` 2.7. Two forms:
 
 | form | title | opened by | buttons |
 |---|---|---|---|
@@ -2391,9 +2400,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (119 producers)
+### 3.14 Screen messages (118 producers)
 
-The whole non-window notification budget, grouped by trigger class: 119 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 118 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2479,6 +2488,7 @@ or a Load window may not open (`Patches/RaceSaveLoadGuardPatch.cs`), one per ref
 Two have left (117, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `Loop stopped: ...` /
 `Loop resumed: ...`; a loop no longer stops for its station. Two have joined (119, 2026-12-26, multiplayer R7-03):
 the two messages of `ParsekRaceCheatHold`, in a race save only.
+One has left (118, 2026-12-26, todo STASH-BUTTON-BECOMES-FLY): `Cannot stash ...`, with its button.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2494,7 +2504,7 @@ the two messages of `ParsekRaceCheatHold`, in a race save only.
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
-| Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
+| Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Multiplayer, the race is over | the same 1 | once, at the first look after the end date that could see the rivals: `The race is over: Bogdan wins`, `you win`, `you and Bogdan are joint winners`, `nobody has points`; later only when a share from before the end that came late changes who holds what: `A late share changed the final board: Carol wins now` (owner, 2026-11-15). No change of hands is told after the end. Never in flight |
 | Multiplayer, the player's own files | the same 1 | `Files you shared were missing or changed in the shared folder. This game has put them back.`, once for each time it did; `Another computer shared results in your name. The results of this game count from now on.`; and `Two computers are writing your files in the shared folder, so this game has stopped sharing. Close the game on the other computer, then press Sync now in Settings.`, once for each stop (owner, 2026-11-15). A copy of the save that shares nothing says nothing: that is a standing condition. Never in flight (R3E-20, 2026-12-23) |
@@ -3297,7 +3307,7 @@ annotation exception (D1) stays in CLAUDE.md in full. A new exception is added t
 - **Exception: the currency reservation tooltip** (owner ruling 2026-10-24). `CurrencyReservationOverlay`'s Parsek-drawn hover over the stock funds / science widgets (Total / Reserved / Short by / Debt) stays, in SPACECENTER, FLIGHT and EDITOR. It is the one Parsek-drawn hover on a stock screen, not a precedent for others.
 - **Exception: the Route History window** (owner ruling 2026-10-03). A supply route's Log button opens "Parsek - Route History: <route>", a second instance of the Mission Log's log-table window (`StructureListWindowUI`, same columns, styles, hover strip and Close) whose rows are the route's ledger actions. It reuses that template; it is not a precedent for other new windows.
 - **Exception: the Mission Profile window** (owner ruling 2026-11-22, `docs/dev/design-mission-profile.md` section 0). A mission's Profile button (above Log, both modes) opens "Parsek - Profile: <mission>" (`UI/MissionProfileWindowUI.cs`): the mission's phases, burns and events as a read-only tree over the pure `MissionProfileBuilder.BuildProfile`, drawn in the Mission Log's log-table chrome (`LogTableWindowFrame`, the same header row, body box, hover strip and Close). In a Mission Rewatch of its mission only (owner rulings 2026-12-01, `docs/dev/design-mission-rewatch.md` 13, design-mission-profile.md 6.1) the F key toggles it and a first column `Warp to...` carries each row's jump button (`>>>` warps there, `1x` stops); everywhere else it is unchanged. It is not a precedent for other new windows.
-- **Exception: the supply route Trim window** (owner ruling 2026-12-12, 23:05Z for 1.0.5, `docs/parsek-logistics-supply-routes-design.md` 6.8 "The UI", plan `docs/dev/plans/plan-route-loop-start-choice.md` 2.7). In the Logistics window (FLIGHT and SPACECENTER), a supply route's `Trim...` button, directly under Log in the route's detail block (both modes; greyed with its reason from `RouteTrimService.LiveApplyGate` unless the route is Paused with no Send or Pause armed, no run under way, not dormant and its mission present), opens "Parsek - Trim Route: <route>" (Apply / Cancel; Apply runs `RouteTrimService.Apply`, closes the window and posts no screen message, a refusal shows in the window), and a supply route candidate's `Create route` button opens the same window as "Parsek - Create Route: <name>" (Create Paused / Create and Activate / Cancel), which replaced the removed `Create Supply Route?` confirm dialog (owner card 2026-12-12 "Trim window only"; a new route starts with every leg ticked, which builds the untrimmed route; a flight that qualifies only in part starts with that part ticked). `UI/RouteTrimWindowUI.cs` over the pure `UI/RouteTrimPresentation.cs`, in the Mission Log's log-table chrome (`LogTableWindowFrame`, the same header row, body box and hover strip): the route's recorded flight as rows (owner ruling R15, 2026-12-13: a leg per flight that ends at a cargo stop, named by what it does there, a mining row, a grey docked row at each stop a leg leaves again and the grey tail from the last dock) in the columns Use (a tick box on the legs and the mining row only; a docked row and the tail have none and are never chosen), Section, Starts, Takes and Cargo; under them the current route (`Now:`, trim form), the result of the ticks (`After trim:` / `Route:` or the refusal) and at most one amber warning, and an invalid selection or a trim equal to the current one greys the confirm buttons with the reason. It closes when its route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is gone, and on a scene change. It is not a precedent for other new windows.
+- **Exception: the supply route Trim window** (owner ruling 2026-12-12, 23:05Z for 1.0.5, `docs/parsek-logistics-supply-routes-design.md` 6.8 "The UI", plan `docs/dev/done/plans/plan-route-loop-start-choice.md` 2.7). In the Logistics window (FLIGHT and SPACECENTER), a supply route's `Trim...` button, directly under Log in the route's detail block (both modes; greyed with its reason from `RouteTrimService.LiveApplyGate` unless the route is Paused with no Send or Pause armed, no run under way, not dormant and its mission present), opens "Parsek - Trim Route: <route>" (Apply / Cancel; Apply runs `RouteTrimService.Apply`, closes the window and posts no screen message, a refusal shows in the window), and a supply route candidate's `Create route` button opens the same window as "Parsek - Create Route: <name>" (Create Paused / Create and Activate / Cancel), which replaced the removed `Create Supply Route?` confirm dialog (owner card 2026-12-12 "Trim window only"; a new route starts with every leg ticked, which builds the untrimmed route; a flight that qualifies only in part starts with that part ticked). `UI/RouteTrimWindowUI.cs` over the pure `UI/RouteTrimPresentation.cs`, in the Mission Log's log-table chrome (`LogTableWindowFrame`, the same header row, body box and hover strip): the route's recorded flight as rows (owner ruling R15, 2026-12-13: a leg per flight that ends at a cargo stop, named by what it does there, a mining row, a grey docked row at each stop a leg leaves again and the grey tail from the last dock) in the columns Use (a tick box on the legs and the mining row only; a docked row and the tail have none and are never chosen), Section, Starts, Takes and Cargo; under them the current route (`Now:`, trim form), the result of the ticks (`After trim:` / `Route:` or the refusal) and at most one amber warning, and an invalid selection or a trim equal to the current one greys the confirm buttons with the reason. It closes when its route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is gone, and on a scene change. It is not a precedent for other new windows.
 - **Exception: the flight map ghost marker menu** (owner ruling 2026-11-29, todo MAP-MARKER-GHOST-MENU). A left click on a Parsek-drawn ghost marker in the flight map (a ghost with no map ProtoVessel) opens `ParsekFlightGhostMarkerMenu` (`Controllers/ParsekFlightMapMarkers.GhostMenu.cs`): the ghost's name and one Watch entry, the ProtoVessel ghost menu's own (`GhostMapWatchHelper`: same label, greyed reason and `HandleWatchRequest` press), in the Tracking Station ghost popup's chrome (`Controllers/GhostMarkerPopup.cs`). It is not a precedent for other new popups or menus.
 - **Exception: the Mission Rewatch confirm dialog** (owner ruling 2026-12-01 16:48Z, `docs/dev/design-mission-rewatch.md` 9 and 11.15). The Space Center Missions window's Rewatch button opens `ParsekMissionRewatchConfirm` ("Confirm: Rewatch Mission", Rewatch / Cancel; `MissionsWindowUI.ShowMissionRewatchConfirmation`), because a rewatch takes time to load and set up and a misclick should not start one; the seam's `Rewatch op=start` presses past it. It is not a precedent for other new dialogs.
 - **Exception: the leave-rewatch confirm dialog** (owner request 2026-12-03, `docs/dev/design-mission-rewatch.md` 11.17). In a Mission Rewatch visit the flight pause menu's Space Center, Tracking Station, Main Menu and scenario Quit, the only player controls that leave one (owner ruling 2026-12-09: `[` `]` step through the mission's vessels), open `ParsekRewatchLeaveConfirm` ("Confirm: Leave Rewatch", Leave / Cancel; `RewatchLeaveConfirmDialog.Show`, from `FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation`) before the leave starts. It is not a precedent for other new dialogs.

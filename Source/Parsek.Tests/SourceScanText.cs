@@ -39,6 +39,11 @@ namespace Parsek.Tests
         internal static string ReadSourceText(string path)
             => NormalizeLineEndings(SourceTextCache.ReadAllText(path));
 
+        /// <summary>The code of a source file, its comments blanked (<see cref="StripCSharpComments"/>): what a gate reads that
+        /// asserts a call is there, so that a call commented out is a call that is gone.</summary>
+        internal static string ReadCode(string path)
+            => StripCSharpComments(SourceTextCache.ReadAllText(path));
+
         /// <summary>
         /// Returns <paramref name="source"/> with every <c>//</c> line comment (<c>///</c>
         /// doc comments included) and every <c>/* */</c> block comment replaced by spaces,

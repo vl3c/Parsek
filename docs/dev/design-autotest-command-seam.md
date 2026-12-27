@@ -1803,7 +1803,7 @@ action=rescan route= name= match= stops= resolved=N/M allResolved= recovered= st
 status=". It dirties the window's legibility cache like the other actions.
 
 **`action=trim route=<sel> start=<s> [end=<n>]` and `action=sections route=<sel>`
-(added 2026-12-12, plan `docs/dev/plans/plan-route-loop-start-choice.md` step B).** `trim`
+(added 2026-12-12, plan `docs/dev/done/plans/plan-route-loop-start-choice.md` step B).** `trim`
 is the Trim window's Apply button: `RouteTrimService.Apply`, which re-runs the route
 analysis and builder for the chosen start and end and copies the definition fields onto
 the stored route (identity and runtime fields kept, caches reset, escrow dropped, a
@@ -1830,7 +1830,7 @@ the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
 (`trim` only).
 
 **`action=goto route=<sel>` and `action=watch route=<sel>` (added 2026-12-23, plan
-`docs/dev/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
+`docs/dev/done/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
 the press bodies the drawn buttons call. Refused `logistics-window-closed` while the Logistics
 window is closed, and `press-greyed <reason>` where the row draws the button greyed (Watch is
 live in flight only, while the route's ghost flies). Payload `action`, `route`, `name`, `match`,
@@ -1863,10 +1863,13 @@ supersede list and tip `MergeState`), and NO `recording-active` reject (a player
 Stash with a recorder running). SINGLE-PHASE on the 60 s default budget: `TryStash` is
 synchronous, so the read-back is a final answer.
 
+**The button is gone (owner, 2026-12-26).** A safely ended ship's row shows `Fly`, which needs
+no open slot, so nothing a player can press reaches this path any more. The verb stays because
+lanes use it to hold a rewind point and to stand for saves that carry a stashed slot.
+
 **It drives the production path.** The stash goes through
-`UnfinishedFlightStashHandler.TryStash`, which is what the Recordings table's per-row Stash
-button calls (`RecordingsTableUI.HandleStashUnfinishedFlightClick`). The handler re-runs the
-stash resolver the table used to decide the button exists
+`UnfinishedFlightStashHandler.TryStash`, which the per-row Stash button called. The handler
+re-runs the resolver that now decides the row's `Fly`
 (`UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording`: visibility, slot
 resolution, the not-yet-stashed guard, a default verdict that must be a stash override -
 `stableTerminal`, `stableTerminalFocusSlot` or `noFocusSignalOrbiting` - a terminal in
@@ -1874,7 +1877,7 @@ resolution, the not-yet-stashed guard, a default verdict that must be a stash ov
 the monotonic `ChildSlot.Stashed` bit and `StashedRealTime`, demotes the slot's effective
 chain+supersede tip `Immutable -> CommittedProvisional` with its sidecars dirty, and bumps
 `ParsekScenario.BumpSupersedeStateVersionLive()`. Every resolver refusal precedes the first
-write. Like the button, the verb persists NOTHING: a lane that reloads from disk after it
+write. The verb persists NOTHING: a lane that reloads from disk after it
 must take an explicit `SaveGame` step, as a player would have to save.
 
 **Arguments - one spelling.**
@@ -3808,7 +3811,7 @@ window states against about 150 captured, and found the gap concentrated in auth
 controls, filters and in-progress states rather than spread evenly. Three of the four ops
 below are pure view state; the fourth writes mission selection and says so.
 
-`op=state window=<timeline|missions> key=<name> state=|value=` drives a window's SCALAR
+`op=state window=<timeline|missions|kerbals> key=<name> state=|value=` drives a window's SCALAR
 view state - the sibling of `op=expand` for the states that are a single named field with
 no enumeration behind them, so there is nothing for `key=all` to mean and nothing for a
 candidate list to list. ONE op rather than the three the audit proposed (`op=columns`,
@@ -4060,7 +4063,7 @@ unchanged `parsek-gui-tree/1`. The value was already being recorded and mislabel
 index was absent; buttongrid now emits `selectedIndex` and no `controlId`. Contract:
 `docs/dev/design-gui-tree-dump.md`.
 
-REFUSAL VOCABULARY. `op=state`: `REJECTED state-unsupported-window` (message names the two
+REFUSAL VOCABULARY. `op=state`: `REJECTED state-unsupported-window` (message names the
 windows that have scalar state) / `state-key-arg-missing` / `state-key-invalid` (message
 carries that window's key list) / `state-value-arg-not-for-key` /
 `state-bool-arg-not-for-key` / `state-value-arg-missing` / `state-value-arg-invalid`

@@ -129,7 +129,7 @@ namespace Parsek.Tests
                 ("MissionPeriodicity.cs", "public bool TryGetVesselOrbit("),
             })
             {
-                string code = SourceTextCache.ReadAllText(Path.Combine(dir, file));
+                string code = SourceScanText.ReadCode(Path.Combine(dir, file));
                 int start = code.IndexOf(method, StringComparison.Ordinal);
                 int hold = code.IndexOf("TryHoldBetweenScenes(", start, StringComparison.Ordinal);
                 int scan = code.IndexOf("Vessel v = FindStationVessel(", start, StringComparison.Ordinal);

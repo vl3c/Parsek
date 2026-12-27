@@ -409,7 +409,7 @@ namespace Parsek.Tests
         [Fact]
         public void ThePublish_AsksWhetherTheShipIsStillOnTheLeg()
         {
-            string source = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            string source = SourceScanText.ReadCode(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs"));
             int asked = source.IndexOf("|| !IsHeadOnLeg(p.clipHeadUT, set.legs[p.legIndex].endUT))", StringComparison.Ordinal);
             Assert.True(asked > 0 && asked < source.IndexOf("PolylineHeadPoint head = ComputeLegHead(", StringComparison.Ordinal));

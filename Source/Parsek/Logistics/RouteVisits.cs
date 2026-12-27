@@ -6,7 +6,7 @@ namespace Parsek.Logistics
 {
     /// <summary>
     /// One visit of a route's transport at a vessel (todo ROUTES-FINISH-1-0-6 item A7,
-    /// <c>docs/dev/plans/plan-route-repeated-docking.md</c> 5.1): a run of consecutive
+    /// <c>docs/dev/done/plans/plan-route-repeated-docking.md</c> 5.1): a run of consecutive
     /// cargo windows, in dock order, at the same vessel with no other cargo window and no
     /// mining between them. <see cref="Members"/> are indices into the ordered window list
     /// the visit was grouped from; a visit always has at least one.

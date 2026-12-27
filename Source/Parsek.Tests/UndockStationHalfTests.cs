@@ -285,9 +285,6 @@ namespace Parsek.Tests
         }
 
         private static ConfigNode LoadSnapshot(string saveDir, Recording rec, string suffix)
-        {
-            string path = Path.Combine(saveDir, "Parsek", "Recordings", rec.RecordingId + suffix);
-            return File.Exists(path) && SnapshotSidecarCodec.TryLoad(path, out ConfigNode node, out _) ? node : null;
-        }
+            => FixtureCorpus.LoadSnapshotNode(Path.Combine(saveDir, "Parsek", "Recordings", rec.RecordingId + suffix));
     }
 }

@@ -515,6 +515,9 @@ th.l {
   cursor: pointer;
   padding: 0 3px;
 }
+#mx button.est {
+  font-style: italic;
+}
 #mx button:hover {
   outline: 2px solid var(--ink);
 }
@@ -920,6 +923,8 @@ select:focus-visible {
   gap: 12px 30px;
 }
 .tg figure {
+  stroke: none; /* the names on the map have the same class, with a dark edge that would eat into the bars */
+  stroke-width: 1px;
   margin: 0;
   min-height: 86px;
   cursor: pointer;

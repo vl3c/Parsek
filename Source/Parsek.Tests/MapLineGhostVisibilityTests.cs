@@ -176,9 +176,9 @@ namespace Parsek.Tests
         [Fact]
         public void Walk_AsksForANotStartedRun_BeforeTheHash_OnlyOnceItsLegsAreBuilt()
         {
-            string walk = GhostTrajectoryPolylineRendererSourceFiles.ReadAll(System.IO.Path.GetFullPath(
+            string walk = SourceScanText.StripCSharpComments(GhostTrajectoryPolylineRendererSourceFiles.ReadAll(System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                    "..", "..", "..", "..", "Parsek", "Display"))).Replace("\r\n", "\n");
+                    "..", "..", "..", "..", "Parsek", "Display")))).Replace("\r\n", "\n");
             int gate = walk.IndexOf(
                 "if (!hasSecondaryHead && polylineCache.ContainsKey(rec.RecordingId)\n"
                 + "                        && (loopUnits == null || !loopUnits.IsMember(recordingIndex)))",

@@ -3,7 +3,7 @@ id = "RDK-4-station-flown-redock-record"
 tier = "operator"
 # =====================================================================================
 # RDK-4: RECORD A SECOND DOCK FLOWN BY THE STATION, the fixture `bdock-station-flown-recorded`
-# (todo ROUTES-FINISH-1-0-6, docs/dev/plans/plan-routes-1-0-6.md T6.6). After the delivery the
+# (todo ROUTES-FINISH-1-0-6, docs/dev/done/plans/plan-routes-1-0-6.md T6.6). After the delivery the
 # player switches to the station and flies it back onto the ship: the dock window is then
 # recorded from the station's side, so its two halves are swapped against the first dock's.
 # RDK-0 recorded the same two docks with the ship flying both; the swapped window is proven by

@@ -1254,7 +1254,7 @@ class SpecValidationRejectTests(unittest.TestCase):
         # carried a physics verb.
         # 43 / 5 after DeleteRecording's removal (2026-09-26), a REMOVAL by one.
         # 44 / 4 after StashSlot, a PROMOTION by one (both numbers move, in opposite
-        # directions): the Recordings table's Stash button, consumed by RF-20.
+        # directions), first consumed by RF-20.
         # 46 / 4 after the D18 player-action pair (RealSpawn / Recover), an ADDITION
         # by two: the reserved envelope never carried a spawn or a recovery verb.
         # 47 / 4 after TrackingStationRecover, an ADDITION by one: the Tracking
@@ -27107,6 +27107,10 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-23, 2026-12-23. The same local fixture; its subject is a ghost past a section's last
         # sample and careerCompare.
         "MRW-23-rewatch-ghost-past-section-tail.toml",
+        # MRW-24, 2026-12-26. The operator-local `jool-probes` (V's Steam career with his Jool
+        # mission); its subject is the step to a coasting probe and the reentry effects of a
+        # break-up's pieces, which no recording-invariant finding of that career speaks to.
+        "MRW-24-rewatch-coasting-probe-and-breakup.toml",
         # MRW-18, 2026-12-21. The same local fixture on steam-mirror; its subject is the terrain
         # sphere of a body the watch left, and careerCompare.
         "MRW-18-rewatch-return-terrain-steam-mods.toml",
@@ -27117,6 +27121,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # Steam career, months of recordings); its subject is the playback flags pass's chain
         # index and pass time, which no recording-invariant finding of that career speaks to.
         "CQI-1-chain-index-steam-career.toml",
+        # LLS-1, 2026-12-26. MWS-1's sibling on the same save, for the Timeline, the Kerbals
+        # flights and the Recordings tab.
+        "LLS-1-long-lists-scroll-steam-career.toml",
         # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
         # a flight frame cost in that career.
         "SVC-1-save-and-frame-cost-steam-career.toml",

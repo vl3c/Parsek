@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Derive `duna-depot-undocked` from `interbody-route-recorded` BY CONSTRUCTION.
 
-WHY THIS FIXTURE EXISTS. Plan row T5.0d (docs/dev/plans/plan-routes-1-0-6.md) needs one
+WHY THIS FIXTURE EXISTS. Plan row T5.0d (docs/dev/done/plans/plan-routes-1-0-6.md) needs one
 recorded flight that leaves the pad at Kerbin, docks with a station round Duna, moves
 cargo, undocks and GOES ON. The first four parts are already recorded: the tree
 `Duna Supply 1` of the owner's save `interbody-route-recorded` (launch UT 63825684.6, dock

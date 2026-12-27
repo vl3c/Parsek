@@ -204,6 +204,43 @@ namespace Parsek.Tests
             Assert.Equal(OrbitDepartureTurn.ReasonEndpoint, OrbitDepartureTurn.Solve(i).Reason);
         }
 
+        // catches: a steep way in turned without the gates of a turned way in, which the refusal for its steepness came
+        // before; and those gates asked of the arrivals that passed them already.
+        [Fact]
+        public void ASteepArrival_PassesTheGatesOfATurnedWayIn()
+        {
+            OrbitDepartureTurn.Inputs good = DunaWindow0();
+            good.TurnArrival = true;
+            OrbitDepartureTurn.Result r = OrbitDepartureTurn.Solve(good);
+            Assert.True(r.Turned && r.ArrivalTurned, r.Reason);
+            good.SteepArrival = true;
+            Assert.True(OrbitDepartureTurn.Solve(good).Turned);
+
+            // Straight down on the pole: no bearing is left to turn to.
+            OrbitDepartureTurn.Inputs i = good;
+            i.TargetVel = r.V2 + new Vector3d(0, 3000, 0);
+            Assert.Equal(OrbitArrivalTurn.ReasonVinfLatitude, OrbitDepartureTurn.Solve(i).Reason);
+            i.SteepArrival = false;
+            Assert.NotEqual(OrbitArrivalTurn.ReasonVinfLatitude, OrbitDepartureTurn.Solve(i).Reason);
+
+            // A target that keeps pace with the ship has it inside the entry radius before it comes in.
+            i = good;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r.R1.xzy, r.V1.xzy, good.Mu, good.DepartureUT, out var leg));
+            i.TargetPositionAtUT = ut => leg.GetPositionAtUT(ut).xzy;
+            Assert.Equal(OrbitArrivalTurn.ReasonInsideEntryRadius, OrbitDepartureTurn.Solve(i).Reason);
+            i.SteepArrival = false;
+            Assert.True(OrbitDepartureTurn.Solve(i).Turned);
+        }
+
+        [Theory]
+        [InlineData(OrbitArrivalTurn.ReasonVinfLatitude, ReaimSegmentAssembler.FoldTooSmall, true)]
+        [InlineData(OrbitArrivalTurn.ReasonTiltRepin, ReaimSegmentAssembler.FoldTooSmall, false)]
+        [InlineData(OrbitArrivalTurn.ReasonNotInbound, ReaimSegmentAssembler.FoldTooSmall, false)]
+        [InlineData(OrbitArrivalTurn.ReasonVinfLatitude, OrbitArrivalTurn.PlaneSolver, false)]
+        [InlineData(OrbitArrivalTurn.ReasonVinfLatitude, null, false)]
+        public void OnlyAnArcRefusedForItsSteepness_IsSolvedAfterAll(string oneArc, string fold, bool solved)
+            => Assert.Equal(solved, OrbitArrivalTurn.IsTheLeastSteepUnsolved(oneArc, fold));
+
         [Fact]
         public void Solve_IsDeterministic_BitForBit()
         {

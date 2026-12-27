@@ -8,7 +8,7 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// The pure visit rule (todo ROUTES-FINISH-1-0-6 item A7,
-    /// <c>docs/dev/plans/plan-route-repeated-docking.md</c> 5.1): every clause of the fold,
+    /// <c>docs/dev/done/plans/plan-route-repeated-docking.md</c> 5.1): every clause of the fold,
     /// the grouping and the net cargo of a visit.
     /// </summary>
     [Collection("Sequential")]

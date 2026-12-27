@@ -29,12 +29,14 @@ namespace Parsek.Tests
         // ----- the window table -----
 
         [Fact]
-        public void OnlyTimelineAndMissionsHaveDriveableScalarState()
+        public void OnlyTheListWindowsHaveDriveableScalarState()
         {
             Assert.NotNull(TestCommandUiWindowState.StateKeysFor(
                 TestCommandUiAction.TimelineWindow));
             Assert.NotNull(TestCommandUiWindowState.StateKeysFor(
                 TestCommandUiAction.MissionsWindow));
+            Assert.NotNull(TestCommandUiWindowState.StateKeysFor(
+                TestCommandUiAction.KerbalsWindow));
 
             // Every other window in the seam's own table answers "no scalar state", which is
             // what makes the ABSENCE meaningful: op=state against it is a typed REJECTED
@@ -43,6 +45,7 @@ namespace Parsek.Tests
             {
                 if (spec.Name == TestCommandUiAction.TimelineWindow
                     || spec.Name == TestCommandUiAction.MissionsWindow
+                    || spec.Name == TestCommandUiAction.KerbalsWindow
                     || spec.Name == TestCommandUiAction.SettingsWindow
                     || spec.Name == TestCommandUiAction.SpaceRaceWindow)
                     continue;
@@ -51,12 +54,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheStatefulWindowNamesListNamesExactlyThose()
+        public void TheStatefulWindowNamesListNamesExactlyThem()
         {
             string[] named = TestCommandUiWindowState.StatefulWindowNames.Split(',');
             Assert.Equal(
-                new[] { TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow,
-                        TestCommandUiAction.SettingsWindow, TestCommandUiAction.SpaceRaceWindow },
+                new[]
+                {
+                    TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow,
+                    TestCommandUiAction.KerbalsWindow, TestCommandUiAction.SettingsWindow,
+                    TestCommandUiAction.SpaceRaceWindow,
+                },
                 named);
         }
 
@@ -152,12 +159,14 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandUiWindowState.StateKeyInvalidReason, reject);
         }
 
-        // catches: the Missions tab's list offset key dropped from the window's table.
-        [Fact]
-        public void ScrollYIsAValueShapedMissionsKeyToo()
+        // catches: a window's list offset key dropped from its table.
+        [Theory]
+        [InlineData(TestCommandUiAction.MissionsWindow)]
+        [InlineData(TestCommandUiAction.KerbalsWindow)]
+        public void ScrollYIsAValueShapedKeyOfTheOtherListWindowsToo(string window)
         {
             Assert.True(TestCommandUiWindowState.TryResolveKey(
-                TestCommandUiAction.MissionsWindow, TestCommandUiWindowState.ScrollYKey,
+                window, TestCommandUiWindowState.ScrollYKey,
                 out UiStateKeySpec spec, out string reject));
             Assert.Null(reject);
             Assert.Equal(UiStateKeyKind.Value, spec.Kind);

@@ -48,9 +48,14 @@ distance from the body.
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
 
+What a ship does at a moment (engine on, coasting, circling whole laps, at a stop, waiting) is decided in one place for the Ideal and for Today's game,
+`src/kinds.js`. The colours of every chart, the numbers under it and the words come from there, so the two rows can be compared. A coast to a station is
+never circling: that word and colour are for whole laps. Do not decide it anew in a view.
+
 The table of every pair is not worked out in the browser: `src/pairs.json` holds it. Its two halves have different sources, "ideal"
 from `src/route.js` and "today" from `src/today.js`, so a change of either file needs `node check/pairs.js` again; the CI test
-compares every 7th pair.
+compares every 7th pair. The page takes a number of today's game from `src/trips.json` where that has the trip, and shows the "today" half, in italics,
+only for the others: it is an estimate, and between moons it was up to 80 times too long.
 
 A new example goes at the very end of `src/examples.js`, in a new group when the last one does not fit it: the numbers of the others never
 change, because reports and links use them. An example of one planet system names it in its third element; the page shows it only with those planets, and changes to them
@@ -75,6 +80,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/route.js` | Whole routes: the recorded flight, the ideal rules for a route and for a looped mission, and why the ships leave as often as they do |
 | `src/game.json` | "Today's game" of the numbered examples: 12 launches of each, as a route and as a loop, and the way the first 5 fly. Written by `SimulatorGameTests`; `SimulatorGame.Write` says what each number is |
 | `src/game.js` | Reads `src/game.json` for the page: where the ship is, the words about it, and the known faults |
+| `src/kinds.js` | What a ship does at every moment of a flight, by one rule for both rows, and how long it does each |
 | `src/trips.json` | "Today's game" of the trips of "All trips", in the form of `game.json`: 5 launches and the way the first one flies, one line per trip, and a line per place with where it is. Written by `SimulatorTripsTests` |
 | `src/trips-view.js` | The tab "All trips": its places and trips, the small graphs, the order, and what a click opens |
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
@@ -94,6 +100,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/tours.js` | Finds the flights past several bodies and writes `src/tours.json` (some minutes). Only needed for a new one |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/game.js` | Every way in `src/game.json` and `src/trips.json`: each part begins where the one before ends, docks are at their places, and what the game does wrong is told on the page |
+| `check/kinds.js` | What the ship does in every flight of the examples and of "All trips", both rows: no gaps, the engine on only for climbs and landings, circling only for whole laps |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, that no ship starts earlier than its delivery needs, that ships of a route overlap only on a trip from one planet to another that lasts longer than the window (worked out in the check itself, from the laps of the bodies), and that a rare window is used once. The same seed gives the same routes; exit code 1 when one is wrong |
 

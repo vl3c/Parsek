@@ -213,6 +213,42 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds()
+        {
+            InstallTree("tree_1",
+                new List<Recording>
+                {
+                    Rec("rec_a", MergeState.Immutable, TerminalState.Landed),
+                    Rec("rec_b", MergeState.Immutable, TerminalState.Landed),
+                    Rec("rec_c", MergeState.Immutable, TerminalState.Landed),
+                },
+                new List<BranchPoint> { Bp("bp_1", "rp_1"), Bp("bp_2", "rp_2") });
+            var scenario = InstallScenario(new List<RewindPoint>
+            {
+                Rp("rp_1", "bp_1", sessionProvisional: false, Slot(0, "rec_a"), Slot(1, "rec_b")),
+                Rp("rp_2", "bp_2", sessionProvisional: false, Slot(0, "rec_c")),
+            });
+            try
+            {
+                RewindInvokeContext.Pending = true;
+                RewindInvokeContext.SessionId = "sess_starting";
+                RewindInvokeContext.RewindPointId = "rp_1";
+
+                Assert.Equal(1, RewindPointReaper.ReapOrphanedRPs());
+                Assert.Equal("rp_1", Assert.Single(scenario.RewindPoints).RewindPointId);
+                Assert.Contains(logLines, l => l.Contains("keeping rp=rp_1")
+                    && l.Contains("sess_starting"));
+            }
+            finally
+            {
+                RewindInvokeContext.ResetForTesting();
+            }
+
+            Assert.Equal(1, RewindPointReaper.ReapOrphanedRPs());
+            Assert.Empty(scenario.RewindPoints);
+        }
+
+        [Fact]
         public void Reap_StashedOpenSlot_RetainedUntilSealed()
         {
             // A stashed stable leaf is OPEN: stash demoted its tip to

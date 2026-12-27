@@ -528,14 +528,16 @@ namespace Parsek.Tests
         [Fact]
         public void BodyFixedPrimary_TriesTheEdgeSeamBeforeItRefuses()
         {
-            string source = ParsekFlightGhostPositionerSourceFiles.ReadAll(
+            string source = SourceScanText.StripCSharpComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(
                 System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                    "..", "..", "..", "..", "..", "Source", "Parsek")));
+                    "..", "..", "..", "..", "..", "Source", "Parsek"))));
             int start = source.IndexOf("IGhostPositioner.TryPositionFromBodyFixedPrimary(", StringComparison.Ordinal);
             Assert.True(start > 0);
+            int uncovered = source.IndexOf("if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(", start, StringComparison.Ordinal);
+            Assert.True(uncovered > start);
             int seam = source.IndexOf("if (TryDrawBodyFixedPrimaryEdgeSeam(", start, StringComparison.Ordinal);
-            int refusal = source.IndexOf("Single-sample body-fixed primary data is rejected", start, StringComparison.Ordinal);
-            Assert.InRange(seam, start, refusal);
+            int refusal = source.IndexOf("return false;", uncovered, StringComparison.Ordinal);
+            Assert.InRange(seam, uncovered, refusal);
         }
 
         private static Recording Seamed(params TrackSection[] sections)
@@ -609,9 +611,9 @@ namespace Parsek.Tests
         [Fact]
         public void RelativeSectionEdgeSeam_IsDrawnBeforeTheGhostIsRetired()
         {
-            string source = ParsekFlightGhostPositionerSourceFiles.ReadAll(
+            string source = SourceScanText.StripCSharpComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(
                 System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                    "..", "..", "..", "..", "..", "Source", "Parsek")));
+                    "..", "..", "..", "..", "..", "Source", "Parsek"))));
             int fallback = source.IndexOf(
                 "private bool TryUseRelativeBodyFixedPrimaryFallback(", StringComparison.Ordinal);
             Assert.True(fallback > 0);

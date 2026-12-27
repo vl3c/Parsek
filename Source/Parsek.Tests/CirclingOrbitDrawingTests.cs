@@ -540,7 +540,7 @@ namespace Parsek.Tests
 
             // The flight ghost takes the reduced tier's path: off while it circles, and that path's own
             // restore on the first frame after it.
-            string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+            string body = SourceScanText.ReadCode(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs"));
             int suppress = body.IndexOf("suppressVisualFx |= state.circling != null;", StringComparison.Ordinal);
             Assert.InRange(suppress, 0, body.IndexOf("state.visualFxSuppressed = suppressVisualFx;", StringComparison.Ordinal));
@@ -741,7 +741,7 @@ namespace Parsek.Tests
         [Fact]
         public void ThePolylineDrawsNoLeg_UnderACirclingShip()
         {
-            string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+            string body = SourceScanText.ReadCode(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs"));
             Assert.Contains("for (int li = 0; li < set.legs.Length && !circles; li++)", body);
         }

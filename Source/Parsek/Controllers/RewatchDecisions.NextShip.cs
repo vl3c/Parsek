@@ -133,6 +133,26 @@ namespace Parsek
         /// </summary>
         internal const double NextShipGhostSettleRealSeconds = EndSettleRealSeconds;
 
+        /// <summary>
+        /// A next ship this close to the watched one takes the camera with no "Next:" text (owner
+        /// 2026-12-26: the countdown is not needed where the change is smooth): both ships are in
+        /// one view, as a lander and the rover it put down.
+        /// </summary>
+        internal const double NextShipQuietDistanceMeters = 250.0;
+
+        /// <summary>
+        /// Whether the hand-over to the picked ship shows no countdown text (pure): the old ship
+        /// is still drawn (<paramref name="oldShipStillDrawn"/>, the end approach's pick; after an
+        /// explosion the countdown stays, owner D6), and the new one is on the same body within
+        /// <see cref="NextShipQuietDistanceMeters"/>. The timing does not change: the camera
+        /// moves <see cref="NextShipJumpLeadSeconds"/> before the old ship's end either way.
+        /// </summary>
+        internal static bool IsQuietNextShip(bool oldShipStillDrawn, bool sameBody, double distanceMeters)
+        {
+            // A NaN distance fails the comparison.
+            return oldShipStillDrawn && sameBody && distanceMeters <= NextShipQuietDistanceMeters;
+        }
+
         /// <summary>Real seconds the session waits for the far watch to follow a jump (or a player's step) before giving up.</summary>
         internal const double NextShipRekeyTimeoutRealSeconds = 3.0;
 

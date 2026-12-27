@@ -78,10 +78,11 @@ namespace Parsek.Reaim
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                 usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed, arriveFixedPsiDeg,
                 out DepartureTurnSolution turn, out string detail);
-            if (OrbitArrivalTurn.IsTheLeastSteep(oneArcDecline, turn.Solve.PlaneReason)
+            bool unsolved = OrbitArrivalTurn.IsTheLeastSteepUnsolved(oneArcDecline, turn.Solve.PlaneReason);
+            if ((unsolved || OrbitArrivalTurn.IsTheLeastSteep(oneArcDecline, turn.Solve.PlaneReason))
                 && TrySolveDepartureTurn(windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                     usedCandidateIndex, centreTiltRepinned, true, exitFixed, arriveFixedPsiDeg,
-                    out DepartureTurnSolution steep, out string steepDetail) == null)
+                    out DepartureTurnSolution steep, out string steepDetail, unsolved) == null)
             {
                 turn = steep;
                 detail = steepDetail;
@@ -142,7 +143,7 @@ namespace Parsek.Reaim
             long windowIndex, ReaimMissionPlan plan, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
             bool centreTiltRepinned, bool oneArcTurnsArrival, bool exitFixed, double? arriveFixedPsiDeg,
-            out DepartureTurnSolution solution, out string detail)
+            out DepartureTurnSolution solution, out string detail, bool steepArrival = false)
         {
             solution = default(DepartureTurnSolution);
             detail = null;
@@ -169,7 +170,7 @@ namespace Parsek.Reaim
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
                 arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg,
-                ArrivalAxisInSpace(plan, targetBody), LatestFoldSeconds(plan), plan.MayLeaveTheSun);
+                ArrivalAxisInSpace(plan, targetBody), LatestFoldSeconds(plan), plan.MayLeaveTheSun, steepArrival);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -220,7 +221,8 @@ namespace Parsek.Reaim
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
             out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null,
-            Vector3d arrivalAxis = default(Vector3d), double? latestFoldSeconds = null, bool mayLeave = false)
+            Vector3d arrivalAxis = default(Vector3d), double? latestFoldSeconds = null, bool mayLeave = false,
+            bool steepArrival = false)
         {
             var ic = CultureInfo.InvariantCulture;
             solution = default(DepartureTurnSolution);
@@ -251,6 +253,7 @@ namespace Parsek.Reaim
                     ExitVel = exitVel,
                     ExitFixed = exitFixed,
                     TurnArrival = turnArrival,
+                    SteepArrival = steepArrival,
                     EntryPos = entryPos,
                     EntryVel = entryVel,
                     ArrivalAxis = arrivalAxis,
