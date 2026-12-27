@@ -1039,6 +1039,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LadderNextLaps):
                 case nameof(Route.LadderNextCoastLapSeconds):
                 case nameof(Route.LadderNextWaits):
+                case nameof(Route.LastUsedUndockUT):
                 case nameof(Route.LadderNextCircling):
                 case nameof(Route.HasLadderBase):
                 case nameof(Route.CountsLaunchChain):
