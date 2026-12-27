@@ -459,6 +459,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
+RouteLastUndock                         core
 RouteLaunchGate                         core
 RouteLegibility                         core
 RouteLoadReconcile                      core

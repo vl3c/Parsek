@@ -156,7 +156,7 @@ WHAT IT DELIBERATELY DOES NOT DO:
     `verify_seal_state` is that pin, and it matters for the same reason it does on
     the sibling: `ClassifyCreateRefusal` walks found -> dismissed -> sealed ->
     eligible and returns the FIRST failure, so an unsealed tree would refuse
-    `tree-not-sealed` and a create lane would prove nothing about candidacy.
+    `tree-not-finished` and a create lane would prove nothing about candidacy.
   * NO PARSEK PAYLOAD IS EDITED BY THE REPAIR. Step 3 touches FLIGHTSTATE and
     nothing else - no recording, no window, no branch point, no origin proof. The
     windows are the repair's INPUT, so editing one would make the repair
@@ -1173,7 +1173,7 @@ def verify_seal_state(lines: List[str], scn: Tuple[int, int]) -> List[str]:
 
     IT IS WHAT MAKES A CREATE VERDICT ATTRIBUTABLE. `ClassifyCreateRefusal` walks
     found -> dismissed -> sealed -> eligible and returns the FIRST failure, so an
-    unsealed tree would refuse `tree-not-sealed` and the lane would prove nothing
+    unsealed tree would refuse `tree-not-finished` and the lane would prove nothing
     about candidacy either way.
 
     Stated as an absence over the WHOLE save rather than per node, because a stray

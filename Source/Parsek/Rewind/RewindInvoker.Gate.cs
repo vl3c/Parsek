@@ -122,11 +122,11 @@ namespace Parsek
                 return false;
             }
 
-            // Owner ruling Q17: a Re-Fly cuts and supersedes recordings of the slot's flight,
-            // and a supply route built from that flight would lose its source (design 4.7,
-            // source immutability), so the flight is not re-flyable while a route names it.
-            if (SlotFlightIsRouteSource(rp, selected,
-                    RecordingStore.CommittedTrees, Logistics.RouteStore.CollectSourceRecordingIds(),
+            // Owner rulings Q17 and 2026-12-27: a Re-Fly that starts inside the part of the flight
+            // a supply route uses would change the route's source (design 4.7), so it is refused
+            // while the route exists. That part ends at the last undock the route uses.
+            if (SlotChangesRouteSource(rp, selected, RecordingStore.CommittedTrees,
+                    Logistics.RouteStore.CommittedRoutes, Logistics.RouteStore.DormantRoutes,
                     out string routeTreeId, out string routeSourceId))
             {
                 LogRouteSourceRefusal(rp, selected, routeTreeId, routeSourceId);
@@ -170,42 +170,105 @@ namespace Parsek
 
         /// <summary>
         /// The refusal the Fly button's tooltip shows (the Unfinished Flights row and the
-        /// timeline row) for a flight a supply route is built from, and the message a stale
-        /// confirm click gets from <see cref="StartInvoke"/>.
+        /// timeline row) for a separation inside the part of a flight a supply route uses, and
+        /// the message a stale confirm click gets from <see cref="StartInvoke"/>.
         /// </summary>
         internal const string RouteSourceReFlyReason =
             "A supply route is built from this flight - delete the route to re-fly it";
 
+        /// <summary>A rewind point and the undock it was made for share one time; the slack
+        /// covers a text round trip.</summary>
+        private const double SameInstantSeconds = 1e-3;
+
         /// <summary>
-        /// Owner ruling Q17: true when the flight (the committed tree) of the selected slot's
-        /// origin recording holds a recording a supply route sources from
-        /// (<paramref name="routeSourceIds"/>, committed and dormant routes). With no slot every
-        /// slot of <paramref name="rp"/> is checked. Names the tree and the first source
-        /// recording found. A slot whose origin is in no committed tree is not refused here.
-        /// Pure over its inputs.
+        /// True when a Re-Fly of the selected slot would change the part of its flight a
+        /// committed or dormant supply route uses: the rewind point lies before the last undock
+        /// the route uses (<see cref="Logistics.RouteLastUndock"/>), or one of the route's
+        /// recordings of the slot's own vessel goes on past it, so the merge would cut it. When
+        /// the undock is not known the whole flight counts as used. A slot after the undock is
+        /// free (owner ruling 2026-12-27, which narrows Q17). With no slot every slot of
+        /// <paramref name="rp"/> is checked. Names the tree and the first source recording. A
+        /// slot whose origin is in no committed tree is not refused here. Pure over its inputs.
         /// </summary>
-        internal static bool SlotFlightIsRouteSource(
-            RewindPoint rp, ChildSlot selected,
-            IReadOnlyList<RecordingTree> committedTrees, ICollection<string> routeSourceIds,
+        internal static bool SlotChangesRouteSource(
+            RewindPoint rp, ChildSlot selected, IReadOnlyList<RecordingTree> committedTrees,
+            IReadOnlyList<Logistics.Route> committedRoutes, IReadOnlyList<Logistics.Route> dormantRoutes,
             out string treeId, out string sourceRecordingId)
         {
             treeId = null;
             sourceRecordingId = null;
-            if (rp == null || committedTrees == null || routeSourceIds == null || routeSourceIds.Count == 0)
+            if (rp == null || committedTrees == null)
                 return false;
-
-            if (selected != null)
-                return SlotOriginTreeHoldsRouteSource(selected, committedTrees, routeSourceIds,
-                    out treeId, out sourceRecordingId);
-            if (rp.ChildSlots == null)
-                return false;
-            for (int i = 0; i < rp.ChildSlots.Count; i++)
+            int slots = selected != null ? 1 : rp.ChildSlots?.Count ?? 0;
+            for (int i = 0; i < slots; i++)
             {
-                if (SlotOriginTreeHoldsRouteSource(rp.ChildSlots[i], committedTrees, routeSourceIds,
-                        out treeId, out sourceRecordingId))
+                string origin = (selected ?? rp.ChildSlots[i])?.OriginChildRecordingId;
+                RecordingTree tree = FindTreeHolding(committedTrees, origin);
+                if (tree == null)
+                    continue;
+                if (AnyRouteUses(committedRoutes, tree, tree.Recordings[origin], rp.UT, out sourceRecordingId)
+                    || AnyRouteUses(dormantRoutes, tree, tree.Recordings[origin], rp.UT, out sourceRecordingId))
+                {
+                    treeId = tree.Id;
                     return true;
+                }
             }
             return false;
+        }
+
+        private static RecordingTree FindTreeHolding(IReadOnlyList<RecordingTree> trees, string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId))
+                return null;
+            for (int t = 0; t < trees.Count; t++)
+                if (trees[t]?.Recordings != null && trees[t].Recordings.ContainsKey(recordingId))
+                    return trees[t];
+            return null;
+        }
+
+        private static bool AnyRouteUses(
+            IReadOnlyList<Logistics.Route> routes, RecordingTree tree, Recording origin, double rewindUT,
+            out string sourceRecordingId)
+        {
+            sourceRecordingId = null;
+            for (int r = 0; routes != null && r < routes.Count; r++)
+            {
+                List<Logistics.RouteSourceRef> refs = routes[r]?.SourceRefs;
+                if (refs == null)
+                    continue;
+                double lastUndockUT = double.NaN;
+                bool resolved = false;
+                for (int s = 0; s < refs.Count; s++)
+                {
+                    string id = refs[s]?.RecordingId;
+                    if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out Recording source))
+                        continue;
+                    if (!resolved)
+                    {
+                        lastUndockUT = Logistics.RouteLastUndock.Of(routes[r], tree);
+                        resolved = true;
+                    }
+                    if (!(rewindUT >= lastUndockUT - SameInstantSeconds)
+                        || (source != null && source.EndUT > rewindUT + SameInstantSeconds
+                            && IsSlotVesselRow(source, origin)))
+                    {
+                        sourceRecordingId = id;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // By the recording, its chain or its pid. A pid shared by another launch of one craft
+        // only refuses more.
+        private static bool IsSlotVesselRow(Recording source, Recording origin)
+        {
+            return origin == null
+                || string.Equals(source.RecordingId, origin.RecordingId, StringComparison.Ordinal)
+                || (!string.IsNullOrEmpty(source.ChainId)
+                    && string.Equals(source.ChainId, origin.ChainId, StringComparison.Ordinal))
+                || (source.VesselPersistentId != 0u && source.VesselPersistentId == origin.VesselPersistentId);
         }
 
         private static void LogRouteSourceRefusal(
@@ -220,34 +283,6 @@ namespace Parsek
                 "caninvoke-route-source|" + rpId + "|" + slot,
                 $"CanInvoke: refused rp={rpId} slot={slot} tree={treeId} " +
                 $"routeSourceRec={sourceRecordingId} reason=route-source");
-        }
-
-        private static bool SlotOriginTreeHoldsRouteSource(
-            ChildSlot slot, IReadOnlyList<RecordingTree> committedTrees, ICollection<string> routeSourceIds,
-            out string treeId, out string sourceRecordingId)
-        {
-            treeId = null;
-            sourceRecordingId = null;
-            string origin = slot?.OriginChildRecordingId;
-            if (string.IsNullOrEmpty(origin))
-                return false;
-            for (int t = 0; t < committedTrees.Count; t++)
-            {
-                RecordingTree tree = committedTrees[t];
-                if (tree?.Recordings == null || !tree.Recordings.ContainsKey(origin))
-                    continue;
-                foreach (string id in tree.Recordings.Keys)
-                {
-                    if (!string.IsNullOrEmpty(id) && routeSourceIds.Contains(id))
-                    {
-                        treeId = tree.Id;
-                        sourceRecordingId = id;
-                        return true;
-                    }
-                }
-                return false;
-            }
-            return false;
         }
 
         /// <summary>

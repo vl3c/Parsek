@@ -752,7 +752,7 @@ namespace Parsek.Tests
             Assert.Equal(1, first.Sealed);
             Assert.Equal(0, first.KeptLiveSession);
             Assert.Equal(MergeState.Immutable, sealedOrigin.MergeState);
-            Assert.True(sealedOrigin.FilesDirty);
+            Assert.False(sealedOrigin.FilesDirty);
             Assert.Equal(MergeState.CommittedProvisional, lossOrigin.MergeState);
             Assert.Contains(logLines, l => l.Contains("[LoadSweep]")
                 && l.Contains("Value-sealed slot concluded rp=rp_1 slot=0 tip=rec_a")

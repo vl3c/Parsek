@@ -85,6 +85,11 @@ When a route ship leaves (routes only; a loop delivers nothing):
 | **Decided** | "make sure that sending stops when the destination is full of delivered resources; the point of supply routes is to keep it topped up" (12-24 11:02). |
 | **Today** | A ship leaves only when some stop has room that the ships already on the way will not fill, of this route or of others. Nor does it leave when the start station has less than the stops have room for, or needs it for a ship that left earlier. Otherwise that run is held, no ship is drawn for it, and the next one is checked again. On arrival the station takes what fits then, and the depot pays only for that. |
 
+**What a supply run is** (12-27 19:45; routes only): "there's the part from launch to undock which is the supply run which should be offered as a
+candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply
+route, its not part of it". With several stops the run ends at the last undock the route uses. The flight is offered when it is saved, without Seal.
+A Re-Fly from that undock on is free, also while the route exists; one from before it needs the route deleted first (his rule of 11-18). Built 12-27.
+
 **A flight that comes home** (12-25 21:13): "we have to assume that it means that we come back to the space center and dock to some kind of depot
 there". So a supply route that ends at the Space Center, or anywhere on Kerbin's ground, ends docked with a depot that stands there and hands its
 cargo over, like at a base anywhere else. It is timed like a flight to a base. A loop that ends docked at such a depot is timed like the same loop
