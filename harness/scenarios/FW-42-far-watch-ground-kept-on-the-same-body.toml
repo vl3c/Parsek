@@ -2,8 +2,8 @@ schema = 1
 id = "FW-42-far-watch-ground-kept-on-the-same-body"
 # A LANDED SHIP COMES BACK ON ITS OWN GROUND AFTER A FAR WATCH ROUND THE SAME BODY.
 # Todo FAR-WATCH-HANDBACK-GROUND-TILTED (2026-12-27), design-far-watch.md 7.2 step 6.
-# NOT FLOWN: authored with the fix. The numbers below come from the two CLG-2 flights of
-# 2026-12-27 on the code without it.
+# FLOWN 2026-12-27 with the fix: PASS (`2026-12-27_1948`), 224 tiles turned back, tilt 0.5694 degrees, drift 0.16 m.
+# The numbers below come from the two CLG-2 flights of the same day on the code without it.
 #
 # Host: mun-landing-recorded, the lander on the Mun in focus (pid 2708531065), tree
 # 0da22482a8a648c6835b7bcd6b0f200d looped. The one watch of CLG-2 that ended badly: the ghost
