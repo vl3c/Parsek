@@ -395,13 +395,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; ~~OPEN~~ FIX WRITTEN 2026-12-28, not built or swept yet]
 
 - Mission 40, fuel moved between vehicles on the ground: a landed depot of another mission is drawn for the 11 s recorded after the undock, then not for 273.8 s, then again from where the flight switches to it and recovers it.
 - The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.
 - Cause: `MissionLoopUnitBuilder.WithDrawnTails` gives no tail to any recording of a station of another mission (`IsOneOf(realStations, ...)`), also when the flight records it again later.
-- Direction: such a recording gets its tail up to the station's next recording in the flight, and is left out for as long as the real one is there, as the rule has it.
-- No code yet. `WithDrawnTails` skips the recording before it looks at `nextAt`: let one of `realStations` through only when the ship's next recording is in the flight, never up to the end of the flight. It cannot tell whether the real one is there; still to read where that is asked at draw time (`IsUnitMemberHiddenByStationApproach`). Tests go in `LoopTailsTests` and `AlwaysDrawnTests`.
+- Fix: such a recording is drawn up to the station's next recording in the flight, never up to the end of the flight. Its window names the station (`MemberWindow.StationTail`), and every scene leaves that stretch out while the real one is there (`GhostPlaybackLogic.IsStationTailHidden`, asked by the flight scene, the map, the Tracking Station and the Space Center in the check they had for the pieces after a dock). A real one that was moved hides nothing, as ruled. No launch moves: the stretch is drawn and never timed.
+- Left as it was, with no such stretch: a loop whose copies overlap (an interval set shorter than the flight; no scene asks for the real station there), and a flight whose ships part round the Sun.
+- Tests: `LoopTailsTests` (`AStationTheFlightRecordsAgain_...`, `ALoopThatComesBackToADepot_...`), `StationApproachPlanTests` (three on a station past its recording). To prove with the sweep: mission 40 without this fault, every other mission's launches equal.
 - Not a fault: two vehicles of missions 38 and 40, not drawn for the last 46.0 s and 509.9 s. Each is another mission's, with nothing recorded after the undock, and nothing is drawn after those seconds, as ruled. The undock gave them a new id; the save's links say they are the same vehicle, and it stands there. The sweep (`LoopCheck.StandsThereItself`) does not know that line of the rules and should accept them.
 
 ---

@@ -806,8 +806,9 @@ namespace Parsek
             // Where ships part, each is drawn until the last of them is there. How long that is on its own clock differs with
             // the laps each launch leaves out: its window is long enough for all, and LaunchTimings.FlightEndUT ends it.
             double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithSeams(WithDrawnTails(
-                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex), committed);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnWindows(bool stationsRecordedAgain) => WithSeams(WithDrawnTails(
+                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex, stationsRecordedAgain), committed);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = DrawnWindows(stationsRecordedAgain: launch.Parted == null);
             if (launch.Parted != null)
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
                     ship.MemberWindows = WithSeams(WithDrawnTails(
@@ -895,6 +896,9 @@ namespace Parsek
                     || stationLock.BasesLeftOut > 0,
                 parted: parted,
                 lapsLeftOutSeconds: timing.LapsLeftOutSeconds);
+            // Where copies of the flight overlap no scene asks for the real station: it would stand there twice.
+            if (unit.HasStationTails && GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                unit = unit.WithMemberWindows(DrawnWindows(stationsRecordedAgain: false));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,

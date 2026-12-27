@@ -168,6 +168,8 @@ just reset the camera to the original anchor" (11:22).
 
 **Not drawn beside a real station:** a second copy of it. Of another mission's station the few seconds recorded at an undock are played, and nothing after them. A station
 recorded in the flight itself is left out for as long as the real one is there; when that one is gone or was moved, its ghost is drawn until the launch is over.
+Read from the two (12-28): another mission's station that the flight records again later, for example a depot it goes back to, is drawn in between while the real one
+is gone, and is left out in between while it is there. After its last recording nothing is drawn of it.
 A ship that came with the flight (its lander, its mother ship) is no station: a loop draws it and the ships near it from the recording, wherever the player has
 left the real one (built 2026-12-27, loops only).
 
