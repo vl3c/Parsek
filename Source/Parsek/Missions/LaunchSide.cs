@@ -35,6 +35,14 @@ namespace Parsek
         internal OrbitSegment? StationThen;
         internal Vector3d StationThenOffset;
         internal readonly List<PlaceBeside> Places = new List<PlaceBeside>();
+        /// <summary>The station it flies away from is where it was recorded for as long as the ship is beside it, so it goes by
+        /// the ship's clock (<see cref="LaunchShip.Hurries"/>).</summary>
+        internal bool ByShipsClock;
+        /// <summary>That place is another one than the real station's; <see cref="StationOrbit"/> has it.</summary>
+        internal bool IsElsewhere;
+        /// <summary>The station it is drawn from on what is its own path here: it comes over from one to the other. Null for a
+        /// path of its own.</summary>
+        internal LaunchSide From;
 
         /// <summary>How far a place left out may be from the line between the two beside it: 1 cm, and more far away, where
         /// nobody sees both.</summary>

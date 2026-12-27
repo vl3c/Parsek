@@ -219,6 +219,14 @@ namespace Parsek
         /// <summary>How what was recorded at a body is turned before that, into the tilted orbit of a station there; at most
         /// one for a body. Not for <see cref="Orbits"/>, which are flown as they are.</summary>
         internal readonly List<StandingLoopTilt> Tilts = new List<StandingLoopTilt>();
+        /// <summary>By recording: where the ship flies faster or slower, in dates of the game. The seconds of its parts are those of
+        /// its own clock then.</summary>
+        internal readonly Dictionary<string, List<StationHurry>> Hurries = new Dictionary<string, List<StationHurry>>(System.StringComparer.Ordinal);
+
+        internal List<StationHurry> HurriesOf(string recordingId) => Hurries.TryGetValue(recordingId, out List<StationHurry> of) ? of : null;
+
+        /// <summary>The date at which the clock of a ship has run so many seconds from the launch on.</summary>
+        internal double WhenAt(StandingLoopWayShip ship, double seconds) => StationHurry.WhenAt(HurriesOf(ship.RecordingId), UT + seconds);
     }
 
     /// <summary>A turn by <see cref="Degrees"/> about an axis through the middle of a body, right-handed, in the frame of the
@@ -234,16 +242,13 @@ namespace Parsek
     {
         internal readonly List<StandingLoopWayShip> Ships = new List<StandingLoopWayShip>();
 
-        /// <summary>From the launch until nothing of it is drawn any more.</summary>
-        internal double Seconds
+        /// <summary>When nothing of a launch is drawn any more.</summary>
+        internal double OverUT(StandingLoopLaunch launch)
         {
-            get
-            {
-                double seconds = 0.0;
-                foreach (StandingLoopWayShip ship in Ships)
-                    seconds = System.Math.Max(seconds, ship.Parts[ship.Parts.Count - 1].UntilSeconds);
-                return seconds;
-            }
+            double ut = launch.UT;
+            foreach (StandingLoopWayShip ship in Ships)
+                ut = System.Math.Max(ut, launch.WhenAt(ship, ship.Parts[ship.Parts.Count - 1].UntilSeconds));
+            return ut;
         }
     }
 

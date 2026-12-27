@@ -8,6 +8,8 @@ namespace Parsek
     //   {
     //     recordingId = <the flight that left the station there; may be missing>
     //     orbit = <the place of the station's orbit among the launch's own, from 0>
+    //     clock = ship (the station goes by the ship's clock; missing for the game's)
+    //     from = <the number of the BESIDE it comes over from, one before this; missing for its own path>
     //     comes = <recorded date> <recorded date>
     //     leaves = <recorded date> <recorded date>
     //     then = <the station's orbit when the ship was recorded, as an orbit of the launch> <x> <y> <z beside it>
@@ -23,6 +25,9 @@ namespace Parsek
         internal const string KeyLeaves = "leaves";
         internal const string KeyThen = "then";
         internal const string KeyAt = "at";
+        internal const string KeyClock = "clock";
+        internal const string KeyFrom = "from";
+        private const string ClockOfShip = "ship";
         internal const int MaxLoopBesides = 20;
         internal const int MaxLoopPlaces = 1000;
         /// <summary>No ship is told beside a station from farther away.</summary>
@@ -36,6 +41,10 @@ namespace Parsek
                 if (beside.RecordingId != null)
                     node.AddValue(KeyRecordingId, beside.RecordingId);
                 node.AddValue(KeyOrbit, Number(beside.Orbit));
+                if (beside.ByShipsClock)
+                    node.AddValue(KeyClock, ClockOfShip);
+                if (beside.From > 0)
+                    node.AddValue(KeyFrom, Number(beside.From));
                 if (beside.ComesFromUT.HasValue)
                     node.AddValue(KeyComes, Number(beside.ComesFromUT.Value) + " " + Number(beside.ComesUntilUT.Value));
                 if (beside.LeavesFromUT.HasValue)
@@ -69,6 +78,13 @@ namespace Parsek
                 if (beside.Orbit < 0 || beside.Orbit >= MaxLoopParts)
                     return Bad(KeyOrbit, out reason);
                 orbits = Math.Max(orbits, beside.Orbit + 1);
+                beside.ByShipsClock = of.HasValue(KeyClock);
+                if (beside.ByShipsClock && of.GetValue(KeyClock) != ClockOfShip)
+                    return Bad(KeyClock, out reason);
+                if (of.HasValue(KeyFrom) && !RaceLinkCodec.TryReadInt(of, KeyFrom, out beside.From, out reason))
+                    return false;
+                if (of.HasValue(KeyFrom) && (beside.From < 1 || beside.From > ship.Besides.Count || !of.HasValue(KeyComes)))
+                    return Bad(KeyFrom, out reason);
                 if (!TryReadBetween(of, KeyComes, out beside.ComesFromUT, out beside.ComesUntilUT, out reason)
                     || !TryReadBetween(of, KeyLeaves, out beside.LeavesFromUT, out beside.LeavesUntilUT, out reason))
                     return false;

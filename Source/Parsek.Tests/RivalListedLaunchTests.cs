@@ -427,6 +427,77 @@ namespace Parsek.Tests
                 Assert.True((placeOf(copy, ut) - placeOf(copy, ut - 0.5)).magnitude < 3000, "it jumps at " + ut);
         }
 
+        // ------------------------------------------------------------------ faster and slower
+
+        // In space, from the samples of the scenes where there are some, else from the orbit.
+        private static Vector3d SceneAt(RivalFlight copy, double ut)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation body = RivalFlightFlattenTests.Body("Kerbin").Value.Rotation;
+            List<TrajectoryPoint> frames = copy.TrackSections.Last(s => s.startUT <= ut).frames;
+            if (!(frames?.Count > 1))
+                return OnOrbit(copy.OrbitSegments.Last(o => o.startUT <= ut), ut);
+            int next = Math.Max(1, frames.FindIndex(p => p.ut >= ut));
+            Vector3d of(TrajectoryPoint p) => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut), p.altitude, body.Radius);
+            double t = (ut - frames[next - 1].ut) / (frames[next].ut - frames[next - 1].ut);
+            return of(frames[next - 1]) + (of(frames[next]) - of(frames[next - 1])) * t;
+        }
+
+        private static StandingLoop Hurried(params double[] v)
+        {
+            StandingLoop loop = Loop(new[] { 5000.0 });
+            loop.Launches[0].Hurries.Add("a", Enumerable.Range(0, v.Length / 3).Select(i => new StationHurry { Seconds = v[3 * i], FromUT = v[3 * i + 1], UntilUT = v[3 * i + 2] }).ToList());
+            return loop;
+        }
+
+        /// <summary>The ship is at each date where it would be at the date of its own clock, in the scene to a metre and on the map
+        /// to an eighth of a second; what happens to its parts happens by that clock too. Its orbit may have samples that are not
+        /// what the scenes draw.</summary>
+        [Theory]
+        [InlineData(-20.0, false)]
+        [InlineData(20.0, false)]
+        [InlineData(-20.0, true)]
+        public void AShipThatHurries_IsWhereItsClockHasIt(double seconds, bool withOffSamples)
+        {
+            RivalFlight flown = Flown();
+            if (withOffSamples)
+            {
+                int at = flown.TrackSections.FindIndex(s => s.checkpoints?.Count > 0);
+                TrackSection orbit = flown.TrackSections[at];
+                orbit.frames = new List<TrajectoryPoint> { At(300, 20, 300000), At(700, 80, 300000) };
+                flown.TrackSections[at] = orbit;
+            }
+            StandingLoop loop = Hurried(seconds, 5250, 5400, -seconds, 5560, 5680);
+            List<StationHurry> hurries = loop.Launches[0].HurriesOf("a");
+            RivalFlight plain = Launch(Flown(), Loop(new[] { 5000.0 })), copy = Launch(flown, loop);
+            IsInOrder(copy);
+            double worst = 0.0, worstOnMap = 0.0;
+            for (double ut = 5201.3; ut < 5799; ut += 1.7)
+            {
+                Assert.False(copy.IsNotDrawnAt(ut), "not drawn at " + ut);
+                double clock = ut + StationHurry.At(hurries, ut);
+                Vector3d owns = SceneAt(plain, clock);
+                worst = Math.Max(worst, (SceneAt(copy, ut) - owns).magnitude);
+                Vector3d map = InSpaceAt(copy, ut, out bool isOnOrbit);
+                Assert.Equal(clock > 5200 && clock < 5600, isOnOrbit);
+                // A sample is the one before the date there.
+                if (isOnOrbit)
+                    worstOnMap = Math.Max(worstOnMap, (map - owns).magnitude);
+            }
+            Assert.True(worst < 5.0, worst + " m in the scene");
+            Assert.True(worstOnMap < 0.13 * 2400, worstOnMap + " m on the map");
+            Assert.Equal(5800, copy.EndUT, 3);
+            Assert.Equal(plain.PartEvents.Select(e => Math.Round(StationHurry.WhenAt(hurries, e.ut), 3)), copy.PartEvents.Select(e => Math.Round(e.ut, 3)));
+        }
+
+        /// <summary>A launch that ends behind its clock ends later.</summary>
+        [Fact]
+        public void AShipThatStaysBehind_EndsLater()
+        {
+            StandingLoop loop = Hurried(-20, 5250, 5400);
+            Assert.Equal(5820, Launch(Flown(), loop).EndUT, 3);
+            Assert.Equal(5820, Ship(Flown(), loop).At(5000).EndUT, 3);
+        }
+
         // ------------------------------------------------------------------ docked for long
 
         private const double DockedFor = 40.0 * 86400.0;

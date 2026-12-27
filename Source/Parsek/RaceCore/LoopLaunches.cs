@@ -86,7 +86,7 @@ namespace Parsek
 
         /// <summary>Whether a launch after <paramref name="before"/> leaves before that one is over, for a writer and a reader alike.</summary>
         internal static bool LeavesTooSoon(StandingLoop loop, StandingLoopLaunch before, double launchUT)
-            => launchUT < before.UT + loop.LoopWays[before.Way].Seconds - LaunchSlack;
+            => launchUT < loop.LoopWays[before.Way].OverUT(before) - LaunchSlack;
 
         /// <summary>The row with no more than <paramref name="most"/> launches that have left.</summary>
         internal static StandingLoop KeepPast(StandingLoop row, double nowUT, int most)
@@ -153,6 +153,8 @@ namespace Parsek
             var added = new StandingLoopLaunch { UT = launch.UT, TurnDegrees = launch.TurnDegrees, Way = at };
             added.Orbits.AddRange(launch.Orbits);
             added.Tilts.AddRange(launch.Tilts);
+            foreach (KeyValuePair<string, List<StationHurry>> of in launch.Hurries)
+                added.Hurries.Add(of.Key, of.Value);
             row.Launches.Add(added);
         }
 
@@ -187,7 +189,25 @@ namespace Parsek
                 if (!(IsOfAStation(row.LoopWays[a.Way], i) ? IsSameStation(a.Orbits[i], b.Orbits[i]) : IsSameOrbit(a.Orbits[i], b.Orbits[i])))
                     return false;
             }
+            foreach (StandingLoopWayShip ship in row.LoopWays[a.Way].Ships)
+                if (!HurriesTheSame(a.HurriesOf(ship.RecordingId), b.HurriesOf(ship.RecordingId)))
+                    return false;
             return a.Tilts.Count == b.Tilts.Count && a.Tilts.TrueForAll(t => b.Tilts.Exists(u => IsSameTilt(t, u)));
+        }
+
+        // It follows the place of a station, which may be a little beside the one the row was written with (StationDegrees).
+        private const double HurriesSeconds = 1.0;
+
+        private static bool HurriesTheSame(List<StationHurry> a, List<StationHurry> b)
+        {
+            for (int i = 0; i < (a?.Count ?? 0) || i < (b?.Count ?? 0); i++)
+            {
+                if (a == null || b == null || i >= a.Count || i >= b.Count)
+                    return (a ?? b).TrueForAll(h => Math.Abs(h.Seconds) <= HurriesSeconds) && (b ?? a).TrueForAll(h => Math.Abs(h.Seconds) <= HurriesSeconds);
+                if (Math.Abs(a[i].Seconds - b[i].Seconds) > HurriesSeconds || Math.Abs(a[i].FromUT - b[i].FromUT) > HurriesSeconds || Math.Abs(a[i].UntilUT - b[i].UntilUT) > HurriesSeconds)
+                    return false;
+            }
+            return true;
         }
 
         // A small turn about any axis is nearly none: the two are held together by their axes made as long as the angle. It follows the
@@ -254,7 +274,7 @@ namespace Parsek
         /// <summary>The same station in the same place of the launch, and the ship beside it as before.</summary>
         internal static bool IsSameBeside(StandingLoopBeside a, StandingLoopBeside b)
         {
-            if (a.RecordingId != b.RecordingId || a.Orbit != b.Orbit || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT)
+            if (a.RecordingId != b.RecordingId || a.Orbit != b.Orbit || a.From != b.From || a.ByShipsClock != b.ByShipsClock || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT)
                 || !IsSame(a.LeavesFromUT, b.LeavesFromUT) || !IsSame(a.LeavesUntilUT, b.LeavesUntilUT) || a.Places.Count != b.Places.Count
                 || a.Then.HasValue != b.Then.HasValue || (a.Then.HasValue && !IsSameOrbit(a.Then.Value, b.Then.Value)))
                 return false;

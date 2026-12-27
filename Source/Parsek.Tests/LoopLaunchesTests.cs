@@ -99,6 +99,39 @@ namespace Parsek.Tests
             Assert.Equal(loops, rows.Count);
         }
 
+        /// <summary>How much a ship hurries follows its station, which shakes a little; by more it is another launch.</summary>
+        [Theory]
+        [InlineData(-3.0, 0.0, 1)]
+        [InlineData(-3.6, 0.4, 1)]
+        [InlineData(-5.0, 0.0, 2)]
+        [InlineData(-3.0, 5.0, 2)]
+        [InlineData(3.0, 0.0, 2)]
+        [InlineData(null, 0.0, 2)]
+        public void ALaunchThatHurriesOtherwise_IsAnotherLoop(double? seconds, double later, int loops)
+        {
+            Func<StandingLoop, double?, double, StandingLoop> hurried = (loop, by, on) =>
+            {
+                foreach (StandingLoopLaunch launch in loop.Launches)
+                    if (by.HasValue)
+                        launch.Hurries.Add("a", new List<StationHurry> { new StationHurry { Seconds = by.Value, FromUT = launch.UT + 1000 + on, UntilUT = launch.UT + 2000 + on } });
+                return loop;
+            };
+            Share(40000, hurried(Plan(40000), -3.0, 0.0));
+            Share(50001, hurried(Plan(50001), seconds, later));
+            Assert.Equal(loops, rows.Count);
+        }
+
+        /// <summary>A ship that comes a hair early or late may be said to hurry at one share and not at the next.</summary>
+        [Fact]
+        public void AHairOfAHurry_IsNoOtherLoop()
+        {
+            StandingLoop with = Plan(50001);
+            with.Launches[1].Hurries.Add("a", new List<StationHurry> { new StationHurry { Seconds = 0.2, FromUT = with.Launches[1].UT + 1000, UntilUT = with.Launches[1].UT + 2000 } });
+            Share(40000, Plan(40000));
+            Share(50001, with);
+            Assert.Single(rows);
+        }
+
         [Fact]
         public void TwelveAhead_AreFilledUpWhenFourAreLeft_AndTheNewestFortyArePast()
         {

@@ -15,6 +15,9 @@ namespace Parsek
     // What was recorded at a body where the launch is turned into the tilted orbit of a station takes that turn first, about an
     // axis in the frame of the orbits:
     //   tilt = <body> <latitude of the axis> <longitude of it> <degrees>
+    // A ship that flies faster or slower to meet a station has a clock of its own, which the seconds of its parts are read on. From
+    // one date to another it gains some seconds on the game's, or loses them, slowly at first and at the end (StationHurry):
+    //   hurry = <number of the SHIP in the WAY, from 1> <seconds> <seconds after the launch, of the game> <and until when>
     // Parts of a recording that no launch shows, by their numbers in the shared craft:
     //   HIDES { recordingId = <one of the ships>, any number of times; parts = <number> <number> ... }
     // A build that does not know "hangs" leaves out the row. The ships that fly one loop at the same time have a row each; a
@@ -29,6 +32,9 @@ namespace Parsek
         internal const string KeyPart = "part";
         internal const string KeyOrbit = "orbit";
         internal const string KeyTilt = "tilt";
+        internal const string KeyHurry = "hurry";
+        /// <summary>A ship has two for each station it flies to.</summary>
+        internal const int MaxLoopHurries = 40;
         internal const string KeyHiddenParts = "parts";
         private const string PartAsRecorded = "-", PartStands = "stands", PartHangs = "hangs";
         internal const string KeyLoopNumber = "number";
@@ -78,6 +84,10 @@ namespace Parsek
                     node.AddValue(KeyOrbit, TextOf(o));
                 foreach (StandingLoopTilt t in launch.Tilts)
                     node.AddValue(KeyTilt, string.Join(" ", t.BodyName, Number(t.AxisLatitude), Number(t.AxisLongitude), Number(t.Degrees)));
+                List<StandingLoopWayShip> ships = loop.LoopWays[launch.Way].Ships;
+                for (int i = 0; i < ships.Count && launch.Hurries.Count > 0; i++)
+                    foreach (StationHurry h in launch.HurriesOf(ships[i].RecordingId) ?? new List<StationHurry>())
+                        node.AddValue(KeyHurry, string.Join(" ", Number(i + 1), Number(h.Seconds), Number(h.FromUT - launch.UT), Number(h.UntilUT - launch.UT)));
             }
         }
 
@@ -151,10 +161,34 @@ namespace Parsek
                         return Bad(KeyTilt, out reason);
                     launch.Tilts.Add(tilt);
                 }
+                foreach (string text in node.GetValues(KeyHurry))
+                {
+                    if (!TryReadHurry(text, loop.LoopWays[launch.Way], launch, out reason))
+                        return false;
+                }
                 before = launch;
                 loop.Launches.Add(launch);
             }
             return loop.Launches.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + NodeLoopLaunch, out reason);
+        }
+
+        private static bool TryReadHurry(string text, StandingLoopWay way, StandingLoopLaunch launch, out string reason)
+        {
+            string[] words = text.Split(' ');
+            if (words.Length != 4 || !int.TryParse(words[0], NumberStyles.None, CultureInfo.InvariantCulture, out int ship) || ship < 1 || ship > way.Ships.Count
+                || launch.Hurries.Sum(h => h.Value.Count) == MaxLoopHurries)
+                return Bad(KeyHurry, out reason);
+            if (!TryReadNumbers(KeyHurry, words, 1, 3, out double[] n, out reason))
+                return false;
+            var hurry = new StationHurry { Seconds = n[0], FromUT = launch.UT + n[1], UntilUT = launch.UT + n[2] };
+            string id = way.Ships[ship - 1].RecordingId;
+            List<StationHurry> before = launch.HurriesOf(id);
+            if (RacePayloadLimits.IsBad(n[1]) || RacePayloadLimits.IsBad(n[2]) || !hurry.IsFlown || (before != null && hurry.FromUT < before[before.Count - 1].UntilUT - LoopPartSlack))
+                return Bad(KeyHurry, out reason);
+            if (before == null)
+                launch.Hurries.Add(id, before = new List<StationHurry>());
+            before.Add(hurry);
+            return true;
         }
 
         /// <param name="orbits">How many orbits of its launch the way has named so far.</param>

@@ -83,7 +83,7 @@ namespace Parsek.Tests
             const string orbit = " Kerbin 25461697.473852672 0.95272807375115343 24.357678121316603 65.720480827424041 11.516826253518882 2.5162303370687873 170969.68711349694";
             Assert.Equal(TreeId + " 2000 : 01 [0 10.25 100.5 0 False -1] [100.5 110.75 1000 0 False 0] [1100.5 1110.75 50 -12.5 True -1], 02 [290 300 20 0 False -1]"
                 + " | 2000.5 -161.81897363612165 0" + orbit + ", 78511.795550203766 -161.81897363612165 0" + orbit, Text(loop));
-            Assert.Equal(1150.5, loop.LoopWays[0].Seconds);
+            Assert.Equal(1150.5, loop.LoopWays[0].OverUT(loop.Launches[0]) - loop.Launches[0].UT);
             Assert.Equal(6, StandingCodec.LoopRows(loop));
         }
 
@@ -147,6 +147,104 @@ namespace Parsek.Tests
                 loop.Launches[1].Tilts.Select(t => (t.BodyName, t.AxisLatitude, t.AxisLongitude, t.Degrees)));
             Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
         }
+
+        /// <summary>The first ship of the second launch falls 12 s behind its clock on its way and gets them back later: every
+        /// part of it, and its end, come later by what it is behind then.</summary>
+        [Fact]
+        public void AShipThatHurries_IsReadAndWritten()
+        {
+            Standing s = Read(With(Listed(change: r =>
+            {
+                r.GetNodes("LAUNCH")[1].AddValue("hurry", "1 -12.000000000000002 100 200");
+                r.GetNodes("LAUNCH")[1].AddValue("hurry", "1 12.000000000000002 1140 1200");
+                r.GetNodes("LAUNCH")[1].AddValue("hurry", "2 0.5 290 300");
+            })));
+            Assert.Empty(s.LoopsPassedOver);
+            byte[] bytes = StandingCodec.Write(s, 1);
+            StandingLoop loop = Read(bytes).Loops.Single();
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+            StandingLoopLaunch plain = loop.Launches[0], hurried = loop.Launches[1];
+            StandingLoopWayShip ship = loop.LoopWays[0].Ships[0];
+            Assert.Empty(plain.Hurries);
+            Assert.Null(plain.HurriesOf(RecId(1)));
+            Assert.Equal(new[] { (-12.000000000000002, 100.0, 200.0), (12.000000000000002, 1140.0, 1200.0) },
+                hurried.HurriesOf(RecId(1)).Select(h => (h.Seconds, Math.Round(h.FromUT - hurried.UT, 6), Math.Round(h.UntilUT - hurried.UT, 6))));
+            Assert.Equal(plain.UT + 1100.5, plain.WhenAt(ship, 1100.5));
+            Assert.Equal(hurried.UT + 50, hurried.WhenAt(ship, 50), 6);
+            Assert.Equal(hurried.UT + 1112.5, hurried.WhenAt(ship, 1100.5), 6);
+            // It is over 12 s behind when its last part ends, but for what it has got back since 1140.
+            double back = 12.0 * StationHurry.Eased((loop.LoopWays[0].OverUT(hurried) - hurried.UT - 1140) / 60.0);
+            Assert.Equal(1150.5 + 12.0 - back, loop.LoopWays[0].OverUT(hurried) - hurried.UT, 5);
+        }
+
+        [Theory]
+        [InlineData("1 -12 100", "bad-value:hurry")]
+        [InlineData("1 -12 100 200 5", "bad-value:hurry")]
+        [InlineData("0 -12 100 200", "bad-value:hurry")]
+        [InlineData("3 -12 100 200", "bad-value:hurry")] // a ship the way does not have
+        [InlineData("-1 -12 100 200", "bad-value:hurry")]
+        [InlineData("1 NaN 100 200", "bad-number:hurry")]
+        [InlineData("1 -12 100 1E+19", "bad-value:hurry")]
+        [InlineData("1 -12 200 100", "bad-value:hurry")]
+        [InlineData("1 -80 100 200", "bad-value:hurry")] // its clock would go backwards
+        [InlineData("1 80 100 200", "bad-value:hurry")]
+        [InlineData("1 2 150 250|1 2 240 300", "bad-value:hurry")] // two at once
+        [InlineData("1 2 300 400|1 2 100 200", "bad-value:hurry")]
+        [InlineData("many", "bad-value:hurry")]
+        public void AWrongHurry_CostsThatLoopAlone(string values, string why)
+        {
+            Standing s = Read(With(Listed("2000", "3000", r =>
+            {
+                string[] all = values == "many" ? Enumerable.Range(0, StandingCodec.MaxLoopHurries + 1).Select(i => "1 0.1 " + 10 * i + " " + (10 * i + 9)).ToArray() : values.Split('|');
+                foreach (string value in all)
+                    r.GetNode("LAUNCH").AddValue("hurry", value);
+            }), Listed("3000")));
+            Assert.Equal(new[] { why }, s.LoopsPassedOver);
+            Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
+        }
+
+        /// <summary>A ship that leaves a station by its own clock, and comes over from that one to the next.</summary>
+        [Fact]
+        public void AStationByTheClockOfTheShip_AndTheOneItComesFrom_AreReadAndWritten()
+        {
+            Standing s = Read(With(FromOneStationToTheNext("clock", "ship", "from", "1")));
+            Assert.Empty(s.LoopsPassedOver);
+            byte[] bytes = StandingCodec.Write(s, 1);
+            List<StandingLoopBeside> besides = Read(bytes).Loops.Single().LoopWays[0].Ships[0].Besides;
+            Assert.Equal(new[] { (true, 0), (false, 1) }, besides.Select(b => (b.ByShipsClock, b.From)));
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+            Assert.True(LoopLaunches.IsSameBeside(besides[0], s.Loops[0].LoopWays[0].Ships[0].Besides[0]));
+            besides[0].ByShipsClock = false;
+            besides[1].From = 0;
+            Assert.False(LoopLaunches.IsSameBeside(besides[0], s.Loops[0].LoopWays[0].Ships[0].Besides[0]));
+            Assert.False(LoopLaunches.IsSameBeside(besides[1], s.Loops[0].LoopWays[0].Ships[0].Besides[1]));
+        }
+
+        [Theory]
+        [InlineData("clock", "game", null, null, "bad-value:clock")]
+        [InlineData(null, null, "from", "2", "bad-value:from")] // itself
+        [InlineData(null, null, "from", "0", "bad-value:from")]
+        [InlineData(null, null, "from", "x", "bad-value:from")]
+        [InlineData(null, null, "comes", null, "bad-value:from")] // it comes from one, and never comes over
+        public void AWrongStationToComeFrom_IsPassedOver(string first, string itsValue, string second, string value, string why)
+            => Assert.Equal(why, Assert.Single(Read(With(FromOneStationToTheNext(first, itsValue, second, value))).LoopsPassedOver));
+
+        private static Action<ConfigNode> FromOneStationToTheNext(string first, string itsValue, string second, string value) => loops =>
+        {
+            WithAStation()(loops);
+            ConfigNode ship = loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0], from = ship.GetNode("BESIDE");
+            ConfigNode to = from.CreateCopy();
+            to.name = "BESIDE";
+            ship.AddNode(to);
+            if (first != null)
+                from.SetValue(first, itsValue, true);
+            if (value == null)
+                to.SetValue("from", "1", true);
+            if (value == null)
+                to.RemoveValues(second);
+            else
+                to.SetValue(second, value, true);
+        };
 
         [Fact]
         public void OneShip_HasOneRowAtADate()

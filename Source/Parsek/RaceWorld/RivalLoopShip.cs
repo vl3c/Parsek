@@ -69,14 +69,16 @@ namespace Parsek
         {
             string id = AsFlown.Header.RecordingId;
             var row = new Row { Loop = loop, WayShips = new StandingLoopWayShip[loop.LoopWays.Count], Over = new double[loop.Launches.Count] };
-            var seconds = new double[row.WayShips.Length];
             for (int i = 0; i < row.WayShips.Length; i++)
             {
                 row.WayShips[i] = loop.LoopWays[i].Ships.Find(s => s.RecordingId == id);
-                seconds[i] = row.WayShips[i] != null ? LastOf(row.WayShips[i]).UntilSeconds : loop.LoopWays[i].Seconds;
             }
             for (int i = 0; i < row.Over.Length; i++)
-                row.Over[i] = loop.Launches[i].UT + seconds[loop.Launches[i].Way];
+            {
+                StandingLoopLaunch launch = loop.Launches[i];
+                StandingLoopWayShip ship = row.WayShips[launch.Way];
+                row.Over[i] = ship != null ? launch.WhenAt(ship, LastOf(ship).UntilSeconds) : loop.LoopWays[launch.Way].OverUT(launch);
+            }
             Add(row);
         }
 
@@ -89,6 +91,8 @@ namespace Parsek
         }
 
         private static StandingLoopPart LastOf(StandingLoopWayShip ship) => ship.Parts[ship.Parts.Count - 1];
+
+        private static double StartOf(StandingLoopLaunch launch, StandingLoopWayShip ship) => launch.WhenAt(ship, ship.Parts[0].AfterSeconds);
 
         /// <summary>The flight that is under way at a date, else the next one, else none.</summary>
         internal RivalLaunch At(double ut)
@@ -104,7 +108,7 @@ namespace Parsek
                 if (loop.IsListed)
                 {
                     int next = NextListed(rows[i], from);
-                    if (next >= 0 && loop.Launches[next].UT + rows[i].WayShips[loop.Launches[next].Way].Parts[0].AfterSeconds < until)
+                    if (next >= 0 && StartOf(loop.Launches[next], rows[i].WayShips[loop.Launches[next].Way]) < until)
                         return ListedLaunch(i, next);
                     continue;
                 }
@@ -135,7 +139,7 @@ namespace Parsek
             {
                 StandingLoopLaunch launch = row.Loop.Launches[low];
                 StandingLoopWayShip ship = row.WayShips[launch.Way];
-                if (ship != null && !(Math.Abs(launch.UT + ship.Parts[0].AfterSeconds - ship.Parts[0].RecordedUT) < SameDateSeconds))
+                if (ship != null && !(Math.Abs(StartOf(launch, ship) - ship.Parts[0].RecordedUT) < SameDateSeconds))
                     return low;
             }
             return -1;
@@ -147,7 +151,7 @@ namespace Parsek
             StandingLoopLaunch launch = loop.Launches[number];
             StandingLoopWayShip ship = rows[row].WayShips[launch.Way];
             StandingLoopPart first = ship.Parts[0], last = LastOf(ship);
-            double start = launch.UT + first.AfterSeconds, end = launch.UT + last.UntilSeconds;
+            double start = StartOf(launch, ship), end = launch.WhenAt(ship, last.UntilSeconds);
             // As for the other kind: a ship that does not get to the end of its recording has none of its ending.
             bool ends = !last.Stands && last.RecordedUT + last.Seconds > AsFlown.Header.EndUT - WholeSeconds;
             double from = Math.Max(start, loop.FromUT), until = Math.Min(end, loop.UntilUT ?? double.PositiveInfinity);

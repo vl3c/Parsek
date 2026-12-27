@@ -39,7 +39,8 @@ namespace Parsek.Tests.LoopRules
         private sealed class Told
         {
             internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced, Beside;
-            internal double LongestMs, WorstMetres, WorstFadingMetres;
+            internal int Hurries;
+            internal double LongestMs, WorstMetres, WorstFadingMetres, MostSeconds;
             internal string Worst;
             internal readonly List<string> Refused = new List<string>();
         }
@@ -75,8 +76,13 @@ namespace Parsek.Tests.LoopRules
                 // Dates spread over the launch, and over each recording: a climb is a thousandth of a trip to a moon.
                 var dates = Enumerable.Range(0, Dates).Select(k => drawn.LaunchUT + (k + 0.5) * (drawn.EndUT - drawn.LaunchUT) / Dates).ToList();
                 foreach (LaunchShip ship in drawn.Ships)
+                {
                     dates.AddRange(Enumerable.Range(0, 5).Select(k => ship.Stretches[0].GameUT
                         + (k + 0.37) * (ship.Stretches[ship.Stretches.Count - 1].UntilUT - ship.Stretches[0].GameUT) / 5));
+                    dates.AddRange(ship.Hurries.SelectMany(h => Enumerable.Range(0, 8).Select(k => h.FromUT + (k + 0.37) * (h.UntilUT - h.FromUT) / 8)));
+                    told.Hurries += ship.Hurries.Count;
+                    told.MostSeconds = Math.Max(told.MostSeconds, ship.Hurries.Select(h => Math.Abs(h.Seconds)).DefaultIfEmpty().Max());
+                }
                 foreach (double ut in dates)
                     for (int i = 0; i < f.Committed.Count; i++)
                     {
@@ -87,12 +93,13 @@ namespace Parsek.Tests.LoopRules
                             probe.DroppedStage(i, ut, ghosts);
                         LaunchStretch at = default(LaunchStretch);
                         LaunchShip ship = drawn.Ships.Find(s => s.RecordingId == f.Committed[i].RecordingId);
-                        bool said = ship != null && ship.TryAt(ut, out at);
+                        double clock = ship?.ClockUT(ut) ?? ut;
+                        bool said = ship != null && ship.TryAt(clock, out at);
                         string what = f.Name + " launch " + launch.Cycle + " " + f.Committed[i].RecordingId + " at " + ut.ToString("R");
                         if (said != ghosts.Count > 0)
                         {
                             // The very date a stretch begins or ends at.
-                            if (ship != null && ship.Stretches.Exists(x => Math.Abs(x.GameUT - ut) < 1e-3 || Math.Abs(x.UntilUT - ut) < 1e-3))
+                            if (ship != null && ship.Stretches.Exists(x => Math.Abs(x.GameUT - clock) < 1e-3 || Math.Abs(x.UntilUT - clock) < 1e-3))
                                 continue;
                             told.WorstMetres = double.PositiveInfinity;
                             told.Worst = what + (said ? " is not drawn" : " is drawn at " + ghosts[0].ReplayUT.ToString("R"));
@@ -104,11 +111,11 @@ namespace Parsek.Tests.LoopRules
                         if (at.AtStation != null)
                         {
                             told.Beside++;
-                            Assert.True(ghosts[0].Beside == (at.RecordedAt(ut) > at.AtStation.ComesFromUT || double.IsNaN(at.AtStation.ComesFromUT) ? at.AtStation.StationPid : 0u), what + " is drawn beside " + ghosts[0].Beside);
+                            Assert.True(ghosts[0].Beside == (at.RecordedAt(clock) > at.AtStation.ComesFromUT || double.IsNaN(at.AtStation.ComesFromUT) ? at.AtStation.StationPid : 0u), what + " is drawn beside " + ghosts[0].Beside);
                             continue;
                         }
                         Vector3d place;
-                        if (!ghosts[0].Placed || !TryReplay(probe, i, at, ut, out place))
+                        if (!ghosts[0].Placed || !TryReplay(probe, i, at, clock, ut, out place))
                         {
                             told.Unplaced++;
                             continue;
@@ -123,13 +130,13 @@ namespace Parsek.Tests.LoopRules
                         if (!(off <= told.WorstMetres))
                         {
                             told.WorstMetres = off;
-                            told.Worst = what + " recorded " + ghosts[0].ReplayUT.ToString("R") + " said " + at.RecordedAt(ut).ToString("R")
+                            told.Worst = what + " recorded " + ghosts[0].ReplayUT.ToString("R") + " said " + at.RecordedAt(clock).ToString("R")
                                 + " turn " + at.TurnDegrees.ToString("R") + " round " + ghosts[0].Body + (at.Orbit.HasValue ? " own orbit" : "") + (at.InSpace ? " hangs" : at.Stands ? " stands" : "");
                         }
                     }
             }
             output.WriteLine(f.Name + " " + LaunchTable.Kind(f.Unit) + " launches=" + told.Launches + " stretches=" + told.Stretches + " ownOrbits=" + told.OwnOrbits
-                + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " beside=" + told.Beside + " worst=" + told.WorstMetres.ToString("F3")
+                + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " beside=" + told.Beside + " hurries=" + told.Hurries + " most=" + told.MostSeconds.ToString("F2") + " worst=" + told.WorstMetres.ToString("F3")
                 + " fading=" + told.WorstFadingMetres.ToString("F1") + " ms=" + told.LongestMs.ToString("F1") + " " + told.Worst);
             return told;
         }
@@ -142,10 +149,10 @@ namespace Parsek.Tests.LoopRules
 
         // What a friend's PC does: the recording as it was, at the recorded date, turned into a station's orbit where the launch is, and one
         // turn about the axis.
-        private bool TryReplay(ReplayProbe probe, int i, in LaunchStretch at, double ut, out Vector3d place)
+        private bool TryReplay(ReplayProbe probe, int i, in LaunchStretch at, double clock, double ut, out Vector3d place)
         {
             place = Vector3d.zero;
-            double recorded = at.RecordedAt(ut);
+            double recorded = at.RecordedAt(clock);
             string body;
             Vector3d there;
             if (at.Orbit.HasValue)
@@ -162,7 +169,7 @@ namespace Parsek.Tests.LoopRules
                 there = was.Pos - world.BodyPos(body, recorded);
                 there = at.Tilt?.Rotate(there) ?? there;
             }
-            double turn = at.TurnAt(ut, world.Bodies.RotationPeriod(body)) * Math.PI / 180.0;
+            double turn = at.TurnAt(clock, world.Bodies.RotationPeriod(body)) * Math.PI / 180.0;
             place = world.BodyPos(body, ut) + new Vector3d(there.x * Math.Cos(turn) - there.y * Math.Sin(turn), there.x * Math.Sin(turn) + there.y * Math.Cos(turn), there.z);
             return true;
         }
@@ -173,7 +180,6 @@ namespace Parsek.Tests.LoopRules
             (LaunchStretchReader.BetweenBodies, "interbody-route"),
             (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
             (LaunchStretchReader.AlongItsOrbit, "duna-station-ike duna-station-landing duna-two-stations ike-station"),
-            (LaunchStretchReader.Hurries, "bdock-origin-redock bdock-redock-transfer bdock-station-flown station-stay station-trio"),
             (LaunchStretchReader.Overlaps, "air-circuit bop-orbit cs-career-mun4 cs-career-mun4-vessel-repair laythe-orbit miner-launch "
                 + "pol-orbit refly-autopilot refly-split-crewed rover-relay rover-relay-c rover-route tylo-orbit"),
         }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);
@@ -191,7 +197,7 @@ namespace Parsek.Tests.LoopRules
         {
             var names = Every().Select(n => (string)n[0]).ToList();
             Assert.Empty(Refused.Keys.Except(names));
-            Assert.Equal("76 loops, 51 said; faster-or-slower-to-its-station 5, led-along-the-station's-orbit 4, shorter-than-the-flight 13, tour 2, waits-between-two-bodies 1",
+            Assert.Equal("76 loops, 56 said; led-along-the-station's-orbit 4, shorter-than-the-flight 13, tour 2, waits-between-two-bodies 1",
                 names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
                 + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
         }

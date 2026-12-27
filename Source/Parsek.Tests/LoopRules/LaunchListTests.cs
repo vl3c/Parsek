@@ -207,6 +207,14 @@ namespace Parsek.Tests.LoopRules
                 foreach (StandingLoopWayShip ship in way.Ships)
                 {
                     List<LaunchStretch> own = drawn.Ships.Single(s => s.RecordingId == ship.RecordingId).Stretches;
+                    List<StationHurry> hurries = drawn.Ships.Single(s => s.RecordingId == ship.RecordingId).Hurries, told = launch.HurriesOf(ship.RecordingId) ?? new List<StationHurry>();
+                    Assert.Equal(hurries?.Count ?? 0, told.Count);
+                    for (int i = 0; i < told.Count; i++)
+                    {
+                        Assert.InRange(told[i].Seconds - hurries[i].Seconds, -1e-6, 1e-6);
+                        Assert.InRange(told[i].FromUT - hurries[i].FromUT, -1e-3, 1e-3);
+                        Assert.InRange(told[i].UntilUT - hurries[i].UntilUT, -1e-3, 1e-3);
+                    }
                     Assert.Equal(own.Count, ship.Parts.Count);
                     for (int i = 0; i < own.Count; i++)
                     {
@@ -334,7 +342,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(row.Launches[0].UT > begins, "it flies already");
             Assert.Equal(12, row.Launches.Count);
             Assert.True(row.LoopWays[0].Ships.Exists(s => s.Parts.Exists(p => p.RecordedUT + p.Seconds > flight.Tree.Recordings[s.RecordingId].EndUT + 0.5)), text);
-            foreach (double after in new[] { -1.0, 1.0, 5000.0, row.LoopWays[0].Seconds - 1.0 })
+            foreach (double after in new[] { -1.0, 1.0, 5000.0, row.LoopWays[0].OverUT(row.Launches[0]) - row.Launches[0].UT - 1.0 })
             {
                 Share(row.Launches[0].UT + after);
                 Assert.Equal(text, StandingCodec.LoopsText(rows));
