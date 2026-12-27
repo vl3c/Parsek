@@ -1,0 +1,170 @@
+schema = 1
+id = "RVR-35-route-cargo-settings"
+tier = "operator"
+# WHAT THE PLAYER DOES. He sends a supply route to a station with empty containers and gets one of
+# each part. He leaves the fuel and the science kit out and sends it again: the ship stays home,
+# because the station has its one space of parachutes. He allows two spaces of parachutes, puts
+# the kit back, and the next run brings one parachute more and stacks the kit. Then he leaves
+# every part out, and the ship stays home again.
+#
+# WHY A LANE OF ITS OWN. The cargo settings (owner rulings of 2026-12-27, todo
+# SUPPLY-ROUTE-PARTS-FILL-THE-STATION) are read at the launch, at the dispatch and at the dock,
+# all from the live station. xUnit covers the decision over the fixture's bytes
+# (`RouteCargoLaneFixtureTests`, `RouteCargoSettingsTests`); this lane covers the real station:
+# the slots Parsek reads from live parts, the store into an empty slot and the unit put on a
+# stack that is there (stock's `UpdateStackAmountAtSlot`), and settings changed between runs.
+#
+# HOST: rover-route-recorded, RVR-2's, with the endpoint's two containers emptied. One stop, the
+# route starts at the Space Center, so nothing is paid for. One run carries 97.6 LiquidFuel, one
+# evaChute, one evaScienceKit (stacks to four) and one DeployedCentralStation.
+#
+# THE NUMBERS, endpoint `rover fuel 0` (pid 2123618197), tank 297.6 / 400, six empty slots:
+#   * RUN 1 (cycle-0), nothing set: 97.6 fuel (-> 395.2) and one space of each part.
+#   * LiquidFuel and evaScienceKit left out. RUN 2 (cycle-1) is held: the first part still wanted
+#     is the evaChute, and it is at its number. The hold does not name the fuel, although 4.8 of
+#     it would fit: it is left out.
+#   * evaChute may take 2 spaces, evaScienceKit is delivered again. RUN 3 (cycle-2) stores one
+#     evaChute in a new slot and puts the kit on its stack; DeployedCentralStation is held back at
+#     its number and LiquidFuel is left out, neither of which makes the run partial.
+#   * All three parts left out. RUN 4 (cycle-3) is held with everything left out.
+#   * The tank is 395.2 to the end: a route that kept the fuel would fill it to 400.
+#
+# WHAT WOULD RED: a second space of a part at the default; a held run that flies; a part stored
+# after it was left out; a fifth stored part; the kit in a slot of its own (`topUp=0`).
+#
+# GUESSES UNTIL THE FLIGHT: that evaChute is the part the first hold names (the plan order RVR-2
+# measured: evaChute, evaScienceKit, DeployedCentralStation), and that a kit run 1 stored reads
+# as the same kind as the recorded one, which is what lets run 3 stack on it.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RVR-2's host and prologue. Not folded into RVR-2: its runs need the tank and the
+#     slots to fill up, these need room everywhere.
+#   2/3 no waits: four TimeJumps, one per run, RVR-2's 600 s apart. 4/5 not applicable.
+#   6 fail fast: no retry, the outcome is deterministic. 7 tight windows: all exact.
+#   8 tier operator until the first green flight. 9 flight_efficiency.py owed after it.
+# STATUS: NEVER FLOWN. Expected wall about 1 minute (RVR-2 flies three runs in 50 s).
+description = "The cargo settings of a supply route, set between runs. On an endpoint with empty containers run 1 stores one space of each of its three parts; with the fuel and the kit left out run 2 is held because the evaChute is at its one space; with the evaChute's number raised to 2 and the kit put back run 3 stores one more evaChute and puts the kit on its stack; with every part left out run 4 is held. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["RVR-35", "seam-verbs", "logistics", "route-create", "route-cargo", "route-delivery",
+        "inventory-delivery", "route-hold", "live-state", "recorded-fixture", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-route-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+# The delivery destination with both containers empty; its tank stays 297.6 / 400.
+pid       = 2123618197
+inventory = "clear"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "73e50f1e3aa24c299919016cd9e92269" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "73e50f1e3aa24c299919016cd9e92269", name = "RVR35 Cargo" }, expect = "OK", budget = 120 },
+  # RUN 1: nothing set.
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR35 Cargo" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1600" },                             expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr35-one-of-each" },             expect = "OK" },
+  # RUN 2: the fuel and the kit left out, the evaChute at its number.
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "LiquidFuel", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "evaScienceKit", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR35 Cargo" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "2200" },                             expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr35-at-number" },               expect = "OK" },
+  # RUN 3: a second space for the evaChute, and the kit again.
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "evaChute", spaces = "2" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "evaScienceKit", deliver = "true" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR35 Cargo" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "2800" },                             expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr35-one-more" },                expect = "OK" },
+  # RUN 4: every part left out.
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "evaChute", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "evaScienceKit", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR35 Cargo", item = "DeployedCentralStation", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR35 Cargo" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "3400" },                             expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr35-left-out" },                expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RVR-2's anti-data-loss floor, exact at 5: no step records or removes anything.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=73e50f1e3aa24c299919016cd9e92269 route=.* name='RVR35 Cargo' status=Paused",
+  "listhandles route index=0 id=\\S+ name='RVR35 Cargo' status=Paused completed=0 skipped=0 [^\\r\\n]* cargo=none",
+  # RUN 1, one space of each part.
+  "Inventory store: route=\\S+ dest=rover fuel 0 pid=2123618197 part=evaChute slot=\\S+ units=1/1 path=loaded topUp=0",
+  "Inventory store: route=\\S+ dest=rover fuel 0 pid=2123618197 part=evaScienceKit slot=\\S+ units=1/1 path=loaded topUp=0",
+  "Inventory store: route=\\S+ dest=rover fuel 0 pid=2123618197 part=DeployedCentralStation slot=\\S+ units=1/1 path=loaded topUp=0",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0 ",
+  # RUN 2, held: what is wanted is at its number.
+  "RouteCargo: route [0-9a-f]{8} stop=0 resource=LiquidFuel deliver True->False",
+  "RouteCargo: route [0-9a-f]{8} stop=0 part=evaScienceKit deliver True->False",
+  "Route [0-9a-f]{8} hold recorded kind=DestinationFull detail=part-number:evaChute ",
+  "cycle=cycle-1 BLOCKED kind=DestinationFull reason=part-number:evaChute ",
+  # RUN 3, one space more and a kit on the stack.
+  "RouteCargo: route [0-9a-f]{8} stop=0 part=evaChute spaces 1->2",
+  "RouteCargo: route [0-9a-f]{8} stop=0 part=evaScienceKit deliver False->True",
+  "(?s)MISSIONMARK label=rvr35-at-number (?:(?!MISSIONMARK label=rvr35-one-more ).)*Inventory store: route=\\S+ dest=rover fuel 0 pid=2123618197 part=evaChute slot=\\S+ units=1/1 path=loaded topUp=0",
+  "(?s)MISSIONMARK label=rvr35-at-number (?:(?!MISSIONMARK label=rvr35-one-more ).)*Inventory store: route=\\S+ dest=rover fuel 0 pid=2123618197 part=evaScienceKit slot=\\S+ units=1/1 path=loaded topUp=1",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-2 stop=0 held back by the cargo settings: leftOut=\\[LiquidFuel=97\\.[0-9]+\\] atNumber=\\[DeployedCentralStation=1\\]",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-2 resources=0 inventoryUnits=2/2 inventoryUnitsSkipped=0 partial=0 ",
+  # RUN 4, held: everything the stop delivers is left out.
+  "routecommand complete action=cargo route=\\S+ stop=0 item=DeployedCentralStation isPart=true deliver=false spaces=1",
+  "Route [0-9a-f]{8} hold recorded kind=DestinationFull detail=cargo-left-out ",
+  "cycle=cycle-3 BLOCKED kind=DestinationFull reason=cargo-left-out ",
+  "(?s)MISSIONMARK label=rvr35-left-out (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR35 Cargo' status=Paused completed=2 skipped=2 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 [^\\r\\n]* cargo=0:LiquidFuel=off,0:DeployedCentralStation=off,0:evaChute=off,0:evaScienceKit=off,0:evaChute=2",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused)",
+  "cycle=cycle-[02] BLOCKED",
+  "cycle=cycle-(?:[4-9]|[1-9][0-9])",
+  # Run 1 stores three parts and run 3 two; the fuel is written once.
+  "(?s)(?:Inventory store: route=.*?){6}",
+  "(?s)Delivery write: .*Delivery write: ",
+  "Inventory store: fewer units",
+  "Inventory store: slot=",
+  "PARTIAL - delivered less than recorded",
+  "BLOCKED kind=(?!DestinationFull )",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 2, max = 2 }
+skippedCycles   = { min = 2, max = 2 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# RVR-2's arithmetic: LoadGame and four TimeJumps are deferred at 660 s each = 3300, and the
+# other steps answer at once. A deterministic lane of about a minute.
+budgetSeconds = 4200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -13,12 +13,21 @@ tier = "nightly"
 # was the held one. FLOWN GREEN `2026-12-23_1351`; live-proven under the old rule on `2026-09-01_2047`, last
 # flown on `2026-12-12_2309`.
 #
+# RE-PINNED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more, and a part goes on a stack of its kind
+# before it takes an empty slot). NOT FLOWN SINCE. The endpoint already holds one evaChute, one
+# DeployedCentralStation and a stack of two evaScienceKits, so at the default the first two would
+# be left out of every run; two `action=cargo` steps raise their numbers to 9, which keeps this
+# lane about a destination that fills up. RVR-35 is the lane about the numbers.
+#
 # THE AMOUNTS, from the recorded window and the endpoint `rover fuel 0` (pid 2123618197), which
 # starts at 297.6 / 400 LiquidFuel with 3 of 6 inventory slots free. The route starts at the
 # Space Center, so nothing is paid for. One run carries 97.6 LiquidFuel, one evaChute, one
 # evaScienceKit and one DeployedCentralStation.
-#   * Run 1 (`cycle-0`): everything fits. 297.6 -> 395.2, three parts into the three free slots.
-#   * Run 2 (`cycle-1`): 4.8 of room and no slot. 395.2 -> 400, no part; a partial delivery that
+#   * Run 1 (`cycle-0`): everything fits. 297.6 -> 395.2; the kit goes on the stack (3 of 4), the
+#     other two parts take two of the three free slots.
+#   * Run 2 (`cycle-1`): 4.8 of room and one slot. 395.2 -> 400, the chute takes the last slot, the
+#     kit fills the stack, the DeployedCentralStation finds no room; a partial delivery that
 #     counts as a completed run and spends the armed pause as one.
 #   * Run 3 (`cycle-2`): no room at all. Held; the token names the fuel, because the first
 #     delivering stop's resources come before its stored parts.
@@ -41,7 +50,7 @@ tier = "nightly"
 # held the parts of a run flown by hand, which had used the free slots.
 # `build_rover_route_recorded.py` strips them.
 # =====================================================================================
-description = "A sealed tree is made into a supply route by seam verbs, and three runs are sent one at a time against a destination that fills up: run 1 delivers 97.6 LiquidFuel and three parts (tank 297.6 -> 395.2, the last three slots taken), run 2 delivers the 4.8 LiquidFuel that still fits and no part (395.2 -> 400, a partial delivery that completes), run 3 is held DestinationFull because nothing fits and spends the armed pause as a held run. RE-AUTHORED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop; the second run used to be the held one). FLOWN GREEN `2026-12-23_1351`; live-proven under the old rule on 2026-09-01_2047, last flown on 2026-12-12_2309."
+description = "A sealed tree is made into a supply route by seam verbs, and three runs are sent one at a time against a destination that fills up: run 1 delivers 97.6 LiquidFuel and three parts (tank 297.6 -> 395.2), run 2 delivers the 4.8 LiquidFuel and the two parts that still fit (395.2 -> 400, a partial delivery that completes), run 3 is held DestinationFull because nothing fits and spends the armed pause as a held run. RE-AUTHORED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop; the second run used to be the held one). FLOWN GREEN `2026-12-23_1351`; live-proven under the old rule on 2026-09-01_2047, last flown on 2026-12-12_2309. RE-PINNED 2026-12-27 for the cargo settings (one space per part type, stacks filled first), not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "recorded-fixture",
         "partial-delivery", "route-hold", "RVR-2"]
@@ -75,7 +84,7 @@ kind = "seam"
 # lane would create a route over a tree it had just deleted, so the ordering
 # (discard BEFORE any route verb) is deliberate rather than copied.
 #
-# THE SUBJECT STEPS: seal, create, then three times `send-once` + `TimeJump` (one run each), and
+# THE SUBJECT STEPS: seal, create, two part numbers raised to 9, then three times `send-once` + `TimeJump` (one run each), and
 # a `SaveGame` so the produced save carries the route. The route is addressed BY NAME.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
@@ -85,6 +94,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "SealSlot",     args = { tree = "73e50f1e3aa24c299919016cd9e92269" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "create", tree = "73e50f1e3aa24c299919016cd9e92269", name = "RVR2 Rover Supply" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR2 Rover Supply", item = "evaChute", spaces = "9" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR2 Rover Supply", item = "DeployedCentralStation", spaces = "9" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "send-once", route = "RVR2 Rover Supply" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump",     args = { ut = "1600" },                             expect = "OK", budget = 300 },
   { cmd = "RouteCommand", args = { action = "send-once", route = "RVR2 Rover Supply" }, expect = "OK", budget = 120 },
@@ -132,7 +143,7 @@ count = { min = 5, max = 5 }
 #   1-5   the boot, the seal no-op (`total=4`: the transport tree's recordings), the create's
 #         gate walk, the create's answer (`status=Paused`), the arm.
 #   6-11  RUN 1, everything fits: the fuel, the three parts, `partial=0`.
-#   12-15 RUN 2, the top-up: 4.8 into 395.2, no part, `partial=1`, and the armed pause spent as
+#   12-15 RUN 2, what still fits: 4.8 into 395.2 and two of three parts, `partial=1`, and the armed pause spent as
 #         a completed run (the pause marker carries the partial reason).
 #   16-19 RUN 3, held: `BLOCKED` with the resource name, and the armed pause spent by a BLOCKED
 #         run (two tokens, because the line carries a character a token cannot).
@@ -151,8 +162,8 @@ required  = [
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0",
   "DestinationHasCapacity: route [0-9a-f]{8} some cargo fits",
   "Delivery write: route=.* dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:79[0-9]+|8(?:0[0-9]*)?) written=4\\.(?:79[0-9]+|8(?:0[0-9]*)?) tankBefore=395\\.(?:19[0-9]+|2(?:0[0-9]*)?) tankAfter=400 capacity=400 path=loaded",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6; evaChute 1/1 not placed; evaScienceKit 1/1 not placed; DeployedCentralStation 1/1 not placed",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=0/0 inventoryUnitsSkipped=3 partial=1",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6; DeployedCentralStation 1/1 not placed",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=2/2 inventoryUnitsSkipped=1 partial=1",
   "LifecycleMarker: route .* type=RoutePaused reason=delivered-partial-then-paused",
   "DestinationHasCapacity: route [0-9a-f]{8} destination FULL stop=0 short=LiquidFuel - nothing fits at any stop",
   "cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
@@ -160,7 +171,7 @@ required  = [
   "reason=blocked-then-paused armedBy=send-once",
   "LifecycleMarker: route .* type=RoutePaused reason=blocked-then-paused",
 ]
-# A hold on either of the first two runs, a third fuel write, a fourth part, or a run after the
+# A hold on either of the first two runs, a third fuel write, a sixth part, or a run after the
 # third: each is the wrong number of deliveries for a destination with this much room.
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -168,7 +179,7 @@ forbidden = [
   "cycle=cycle-[01] BLOCKED",
   "cycle=cycle-(?:[3-9]|[1-9][0-9])",
   "(?s)(?:Delivery write: .*){3}",
-  "(?s)(?:Inventory store: .*){4}",
+  "(?s)(?:Inventory store: .*){6}",
 ]
 
 [runtime]
