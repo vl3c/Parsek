@@ -83,6 +83,11 @@ ships = "scene: the rows of further ships the flight scene plays; Clear forgets 
 tails = "scene: the drawn-on views of this frame's rows; LoopTails.Show sets it anew in every frame of a scene that draws, Clear forgets it"
 
 [[type]]
+name = "Parsek.PlannedLoops"
+default = "scene"
+reason = "the loop units of the running scene, as the race export reads them; each scene driver notes them every frame and takes them back in OnDestroy"
+
+[[type]]
 name = "Parsek.ShipRowId"
 reason = "the ids of the rows of further ships"
 [type.fields]

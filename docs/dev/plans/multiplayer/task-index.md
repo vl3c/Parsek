@@ -472,7 +472,7 @@ In the order to build them.
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 0 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | 1 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | 0 |
-| R7-12 | Friends' loops and supply routes are drawn (three pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | flight | - | - |
+| R7-12 | Friends' loops and supply routes are drawn (four pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-4 | - | 0 (part 1 of 4) |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.
@@ -1376,7 +1376,7 @@ ask for it.
 DO / SEE: two friends get in without asking anybody, see at a glance who leads and why, and neither loses points without a word;
 a friend's loops and routes fly in your world.
 
-Exit proof: one evening of two people on two PCs with a real sync program and a normal game, after R7-01 to R7-11; the two new lanes of
+Exit proof: one evening of two people on two PCs with a real sync program and a normal game, after R7-01 to R7-11; the new lanes of
 R7-12.
 
 The tasks are the rows of A.12.

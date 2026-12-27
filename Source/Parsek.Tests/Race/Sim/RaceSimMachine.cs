@@ -147,6 +147,11 @@ namespace Parsek.Tests.Race.Sim
             return own.DiscardsByPlayer();
         }
 
+        public string LoopsToken()
+        {
+            return own.LoopsToken();
+        }
+
         public bool Prepare()
         {
             return own.Prepare();
@@ -164,7 +169,7 @@ namespace Parsek.Tests.Race.Sim
 
         private static PublicState WithHeld(PublicState of, List<PublicTreeNotReady> held)
         {
-            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions);
+            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions, of.Loops);
         }
 
         private static PublicTreeNotReady GivenUp(PublicTreeNotReady held)

@@ -27,7 +27,9 @@ namespace Parsek.Tests
             "Source/Parsek/RaceWorld/RivalGhostRoom.cs",
             "Source/Parsek/RaceWorld/RivalLaneCost.cs",
             "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
+            "Source/Parsek/RaceWorld/RivalLoopShip.cs",
             "Source/Parsek/RaceWorld/RivalMapPresence.cs",
+            "Source/Parsek/RaceWorld/RivalPlaces.cs",
             PolicyFile,
             "Source/Parsek/RaceWorld/RivalStyleSource.cs",
         };
@@ -40,6 +42,8 @@ namespace Parsek.Tests
             // The network, the own lane's map vessels, markers and labels, loops and routes.
             "GhostCommNetManager", "DriveGhostCommNet", "CheckPendingMapVessels", "CoastLineEndGhost", "SetLoopUnits", "Reaim",
             "DriveMissionLoopUnits", "DriveMapPresence", "ParsekFlightMapMarkers", "DrawGhostLabels",
+            // A rival's loop is a few numbers of his standing; the code that plans and draws the player's own knows nothing of it.
+            "LoopUnit", "LoopTails", "PlainLoop", "PlannedLoops", "PlaybackRows",
             // The player's own recordings, career and replay state.
             "PlaybackScopeTracker", "RemovedReplayFlags", "Ledger", "GameStateRecorder", "CommittedRecording", "RecordingStore",
             // Static caches keyed by the bare recording id (playback plan 9.6).
@@ -107,7 +111,7 @@ namespace Parsek.Tests
             string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
             string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Select(f => f.Substring(source.Length).Replace('\\', '/'))
-                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*|RivalLoop[\w.]*|RivalPlaces[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
                 .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(Files, lane);
         }

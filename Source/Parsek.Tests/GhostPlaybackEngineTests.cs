@@ -1468,6 +1468,21 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackEngine.ShouldCompleteParentAnchoredDebrisEndpointCoverageMiss(traj));
         }
 
+        /// <summary>A friend's looped ship in the lane of their flights: a slot that forgot nothing shows no second launch after a fast clock.</summary>
+        [Fact]
+        public void ARestartedSlot_HasNotCompletedYet()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            var marks = new[] { "completedEventFired", "earlyDestroyedDebrisCompleted" }.Select(name => (HashSet<int>)typeof(GhostPlaybackEngine)
+                .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(engine)).ToList();
+            marks.ForEach(m => m.UnionWith(new[] { 3, 4 }));
+
+            // Without a ghost: the launch before had ended.
+            engine.RestartSlot(3, null, default(TrajectoryPlaybackFlags), "next launch");
+
+            Assert.All(marks, m => Assert.Equal(new[] { 4 }, m));
+        }
+
         [Fact]
         public void TryPositionRelativeSectionAtPlaybackUT_ParentAnchoredDebrisWithoutBodyFixed_RetiresInsteadOfRelativeFallback()
         {

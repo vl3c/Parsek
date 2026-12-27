@@ -142,7 +142,7 @@ namespace Parsek.Tests
         {
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
-            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions FrontierUT", fields(typeof(PublicState)));
+            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions Loops FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools Uncounted LaunchSite", fields(typeof(PublicRecording)));
             Assert.Equal("MilestoneId UT RecordingId NeverShown InOrbit Coast", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
@@ -151,6 +151,9 @@ namespace Parsek.Tests
             Assert.Equal("RecordingId FromUT UntilUT TypeName", fields(typeof(StandingLeftover)));
             // The one place where a kerbal's name is shared (design 4.3): the player put it on the flag.
             Assert.Equal("RecordingId SiteName PlacedBy Plaque FlagUrl BodyName Latitude Longitude Altitude Rotation UT PickupUT", fields(typeof(StandingFlag)));
+            // When a loop flies and what it shows: never what it carries, or the vessel it docks with (design 4.3).
+            Assert.Equal("TreeId FirstUT EverySeconds StartUT FromUT UntilUT Ships", fields(typeof(StandingLoop)));
+            Assert.Equal("RecordingId StartUT EndUT DrawnUntilUT", fields(typeof(StandingLoopShip)));
         }
     }
 }

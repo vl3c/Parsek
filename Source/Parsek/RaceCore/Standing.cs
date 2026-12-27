@@ -61,6 +61,13 @@ namespace Parsek
         internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
         /// <summary>By recording id, then by date.</summary>
         internal readonly List<StandingFlag> Flags = new List<StandingFlag>();
+        /// <summary>By tree id, then by date; of one tree no two at a time.</summary>
+        internal readonly List<StandingLoop> Loops = new List<StandingLoop>();
+        /// <summary>
+        /// Why each loop row of the file that is not in <see cref="Loops"/> was passed over. A loop that cannot be
+        /// drawn costs its launches, never the standing.
+        /// </summary>
+        internal readonly List<string> LoopsPassedOver = new List<string>();
         /// <summary>The name a vessel is shown with, by recording id.</summary>
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>A mission's name, by tree id.</summary>

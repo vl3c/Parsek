@@ -143,6 +143,26 @@ STANDING
 			pickupUT = 
 		}
 	}
+	LOOPS
+	{
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-station
+			firstUT = 22549.425183089825
+			everyS = 21549.425183089825
+			startUT = 1000
+			fromUT = 22549.425183089825
+			untilUT = 
+			SHIP
+			{
+				recordingId = ada-station
+				startUT = 1000
+				endUT = 9000
+				drawnUntilUT = 22549.425183089825
+			}
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -177,4 +197,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2681 e7780123366ab7bfc1255e08571f211d0c44e3663430c37ea2043b8c11309c06
+// parsek-proof 2999 495d1c949084e755cc8f619030e23be387ca481c9db57a26ed3bdacc8301963d

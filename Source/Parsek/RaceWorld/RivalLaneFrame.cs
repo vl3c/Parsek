@@ -116,6 +116,9 @@ namespace Parsek
                 RivalFlight flight = flights[i];
                 if (Judge(flight, ut, leadSeconds, isShown, isNear) != RivalLaneVerdict.Pending)
                     continue;
+                // Its copy is made again, with the payload.
+                if (flight.CopyOf != null && flight.CopyOf.HasPayload)
+                    continue;
                 double wait = SecondsUntilStart(flight, ut);
                 int at = into.Count;
                 while (at > 0 && wait < SecondsUntilStart(into[at - 1], ut))
@@ -166,9 +169,16 @@ namespace Parsek
         }
 
         private static void LogChange(RivalFlight flight, RivalLaneVerdict from, RivalLaneVerdict to, double ut)
-            => ParsekLog.Verbose(RivalFlight.LogTag, "lane verdict player=" + flight.Header.PlayerId
+        {
+            string line = "lane verdict player=" + flight.Header.PlayerId
                 + " rec=" + flight.Header.RecordingId + " " + Token(from) + "->" + Token(to)
-                + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture));
+                + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture);
+            // A loop changes with every launch, which a fast clock has many of in a second.
+            if (flight.CopyOf != null)
+                ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "verdict-" + flight.RecordingId, line, 1.0);
+            else
+                ParsekLog.Verbose(RivalFlight.LogTag, line);
+        }
 
         private static void LogFirstJudged(int firstJudged, RivalLaneVerdict[] verdicts, int count, double ut)
         {
@@ -261,7 +271,7 @@ namespace Parsek
                 return false;
             }
             Opened++;
-            opening = next[0];
+            opening = next[0].CopyOf ?? next[0];
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "opening player={0} rec={1} startUT={2:F2} ut={3:F2} lead={4:F0} opened={5}", opening.Header.PlayerId,
                 opening.Header.RecordingId, opening.StartUT, ut, leadSeconds, Opened));

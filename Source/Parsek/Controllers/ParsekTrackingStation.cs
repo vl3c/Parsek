@@ -738,6 +738,7 @@ namespace Parsek
             }
             // The further ships' rows go with the units that name them, before anything reads either.
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
+            PlannedLoops.Note(builtLoopUnits, bodyInfo, routeSelectUT);
             PlaybackRows.Refresh();
             IReadOnlyList<Recording> rows = PlaybackRows.WithoutTails;
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekKSC). Every frame so
@@ -1398,6 +1399,7 @@ namespace Parsek
         {
             if (inertForGameMode)
                 return; // nothing was built or subscribed (S9 game-mode gate)
+            PlannedLoops.Clear();
             if (ghostCommNet != null)
             {
                 ghostCommNet.Shutdown("ParsekTrackingStation destroyed");

@@ -110,6 +110,29 @@ namespace Parsek.Tests.Generators
             return row;
         }
 
+        /// <summary>The mission of <see cref="Node"/> in a loop: its first flight whole, and a stage of it that is drawn on for 300 s.</summary>
+        internal static ConfigNode AddLoop(ConfigNode loops, string from = "2000", string until = "")
+        {
+            ConfigNode row = loops.AddNode("LOOP");
+            row.AddValue("kind", "even");
+            row.AddValue("tree", TreeId);
+            row.AddValue("firstUT", "2000.5");
+            row.AddValue("everyS", "21549.425");
+            row.AddValue("startUT", "10.25");
+            row.AddValue("fromUT", from);
+            row.AddValue("untilUT", until);
+            ConfigNode whole = row.AddNode("SHIP");
+            whole.AddValue("recordingId", RecId(1));
+            whole.AddValue("startUT", "10.25");
+            whole.AddValue("endUT", "1234.5");
+            ConfigNode stage = row.AddNode("SHIP");
+            stage.AddValue("recordingId", RecId(2));
+            stage.AddValue("startUT", "300");
+            stage.AddValue("endUT", "1200");
+            stage.AddValue("drawnUntilUT", "1500");
+            return row;
+        }
+
         private static void Mark(ConfigNode row, string kindKey, string kind, string detailKey, string detail)
         {
             row.AddValue(kindKey, kind);

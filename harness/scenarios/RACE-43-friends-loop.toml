@@ -1,0 +1,164 @@
+schema = 1
+id = "RACE-43-friends-loop"
+tier = "operator"
+# =====================================================================================
+# A FRIEND'S LOOPS FLY IN THIS PLAYER'S GAME: THREE LAUNCHES, A STOP AND A FAST WARP
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, never flown.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-loops`) and is in a flight of his own. Ada has a hop of
+# 400 s that leaves again every 600 s from 2000 s on, until she turned the loop off at 3500 s, and a ship to an orbit
+# that leaves again once a turn of Kerbin from 44098.9 s on and stays there until the next one leaves:
+#   2100 s    launch 0 of the hop is in the air
+#   2700 s    launch 1, in the same place of the scene
+#   3300 s    launch 2
+#   3560 s    she turned it off 60 s ago: that ship, which would come down at 3600 s, is gone, and so is its icon
+#   45100 s   launch 0 of the ship to an orbit is in it (a picture of the map is taken here)
+#   260600 s  a warp over ten launches later, launch 10 is: the clock is slow again and the right one flies; stock made
+#             no new vessel on the map for any of them
+# and in the Tracking Station the ship is on the map as well. In every reading none is a vessel, has a collider or
+# relays.
+#
+# WHAT IT DOES NOT PROVE. That the rows are what Ada's own loops do: the folder is written by a builder
+# (PlainLoopsTests has the rows of real saves, and compares where each ship is drawn). How a ship near the player
+# looks from launch to launch: these are far away. That the save stays the player's own is RACE-4's part.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race43LaneLogTests (xUnit) joins a copy of the same folder through the
+# game's own join, exchange and import, asks the scene's own places at every date and writes the seam's lines; every
+# pattern below is matched against that, and each kind of defect turns it red.
+#
+# PRE-REGISTERED READINGS:
+#   - `loopShips` missing in the `[RivalStore] built` line: read its `notLooped[reason]`.
+#   - `rec=ada-hop/again` missing at 2100 s with `lane=on`: `pending` in its `lane verdict` line means the five seconds
+#     after the warp were too short for the files.
+#   - `[RivalLane] stopped for this scene`: the lane threw, a product defect.
+#   - a `map vessel built` of the ferry between the two marks: the vessel is not kept from launch to launch.
+#
+# TIME. One boot, one new game, one launch, warps of 260000 s at the fastest rate the ground allows, one visit of the
+# Tracking Station: about 170 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-3 plays another folder, and its rewind and Mun dates would
+# have to be flown again with this; (2) explicit UTs, each at least 100 s after its launch or 60 s after the stop;
+# (3)-(5) no burns, 5 s at normal speed after each warp so that a ghost is placed and an icon has gone; (6) retry none,
+# nothing in it is random; (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane;
+# (9) flight_efficiency.py is owed after the first green flight.
+# =====================================================================================
+description = "A friend's loops in this player's game (multiplayer R7-12): Dan joins Ada's race, and in a flight of his own her looped hop leaves three times and is gone when she turned the loop off, and her looped ship to an orbit is in it at each launch, also after a warp over ten of them and in the Tracking Station."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-43", "career", "new-game", "editor", "tracking-station", "rivals", "loop"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-loops"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race43-joined" },                            expect = "OK" },
+
+  # ---- his ship on the runway, and three launches of her hop ----
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "2095" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "2100", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race43-first" },                             expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "2695" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "2700", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race43-second" },                            expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "3295" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "3300", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race43-third" },                             expect = "OK" },
+  # ---- the loop was turned off at 3500 s ----
+  { cmd = "WarpToUT",         args = { ut = "3555" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "3560", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race43-stopped" },                           expect = "OK" },
+
+  # ---- her ship to an orbit: its first launch, and the tenth after that ----
+  { cmd = "WarpToUT",         args = { ut = "45095" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "45100", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "EnterMapView",                                                                    expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin" },                                   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race43-ferry-on-map" },                     expect = "OK" },
+  { cmd = "ExitMapView",                                                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race43-ferry" },                             expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "260595" },                                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "260600", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race43-warped" },                            expect = "OK" },
+
+  # ---- the Tracking Station ----
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "260700" },                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race43-station" },                           expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "race43-with-loops" },                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["join", "rival-loops"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- both flights and both loops are there, and before the first launch there is no ship of a loop ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race43-joined ut=",
+  "MISSIONMARK label=race43-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=2 unplayable=0 [^\\n]* loopShips=2\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=2 [^\\n]*loopShips=2\\s[\\s\\S]*?MISSIONMARK label=race43-first ut=",
+
+  # ---- the hop, three times ----
+  "MISSIONMARK label=race43-joined ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=\\d\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-hop/again player=p_111111 body=Kerbin alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{5} [\\s\\S]*?MISSIONMARK label=race43-first ut=",
+  "MISSIONMARK label=race43-first ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=ada-hop launch=1 from=2600\\.0 until=3000\\.0 [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-hop/again player=p_111111 body=Kerbin alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{5} [\\s\\S]*?MISSIONMARK label=race43-second ut=",
+  "MISSIONMARK label=race43-second ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=ada-hop launch=2 from=3200\\.0 until=3500\\.0 [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-hop/again player=p_111111 body=Kerbin alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{5} [\\s\\S]*?MISSIONMARK label=race43-third ut=",
+
+  # ---- turned off ----
+  "MISSIONMARK label=race43-third ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=ada-hop pid=\\d+ [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on (?:(?!rec=ada-hop/again)[\\s\\S])*?MISSIONMARK label=race43-stopped ut=",
+
+  # ---- the ship to an orbit, now and ten launches later, with one vessel on the map ----
+  "MISSIONMARK label=race43-stopped ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-ferry/again player=p_111111 body=Kerbin alt=(?:99|100)\\d{3} verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:99|100)\\d{3} [\\s\\S]*?MISSIONMARK label=race43-ferry ut=",
+  "MISSIONMARK label=race43-ferry ut=(?:(?!map vessel (?:built|removed) player=\\S+ rec=ada-ferry )[\\s\\S])*?listhandles rivalGhost index=\\d rec=ada-ferry/again player=p_111111 body=Kerbin alt=(?:99|100)\\d{3} verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:99|100)\\d{3} (?:(?!map vessel (?:built|removed) player=\\S+ rec=ada-ferry )[\\s\\S])*?MISSIONMARK label=race43-warped ut=",
+  # Her ship that is there since her own flight, and the one of the loop.
+  "MISSIONMARK label=race43-warped ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=2 loopShips=2\\s(?:[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-ferry pid=\\d+ place=Orbit body=Kerbin ){2}[\\s\\S]*?MISSIONMARK label=race43-station ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

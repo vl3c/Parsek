@@ -61,6 +61,7 @@ namespace Parsek.Tests
         /// </summary>
         [Theory]
         [InlineData("enddate-between", "Ada 1/1|Bela 2/2")]
+        [InlineData("friend-loops", "Ada 2/2")]
         [InlineData("holder-gen1", "Ada 1/1|Bela 1/1")]
         [InlineData("holder-gen2", "Ada 1/1|Bela 2/2")]
         [InlineData("holder-gen3", "Ada 1/1|Bela 3/3")]

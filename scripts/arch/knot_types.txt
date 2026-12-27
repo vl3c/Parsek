@@ -337,6 +337,7 @@ PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
 PlanetTie                               cut 1
+PlannedLoops                            core
 PlaybackRows                            core
 PostLoadStripper                        core
 PostWalkActionReconciler                core
@@ -439,6 +440,7 @@ RewindSpawnScope                        core
 RewindVesselHold                        core
 RivalFlightLoader                       core
 RivalMapPresence                        core
+RivalPlaces                             core
 RivalPlaybackPolicy                     cut 2
 RivalStore                              core
 RivalStyleSource                        core

@@ -1,0 +1,61 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 700
+	LOOK
+	{
+		displayName = Ada
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-hop
+			tree = tree-ada-hop
+			startUT = 300
+			endUT = 700
+			prec = c4118d71067829bb
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-hop
+			hash = 9836f88f2c509471
+			proof = d9ccf8210a0c9629d6226538f28b739f30c5095ceaad00342008a5d4a088ef71
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 460
+			recordingId = ada-hop
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-hop
+			name = Ada Hopper
+		}
+		MISSION
+		{
+			id = tree-ada-hop
+			name = Ada Hopper
+		}
+	}
+}
+// parsek-proof 803 cce6d4948ac53cf241f18990aab619c2824208f988daaa9d201f5855c6e0efb1

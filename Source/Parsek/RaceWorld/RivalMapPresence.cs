@@ -80,6 +80,8 @@ namespace Parsek
             internal bool CannotBuild;
             /// <summary>Until then, on the clock of the ticks, it is off the map because its turn threw.</summary>
             internal double PausedUntil = double.NegativeInfinity;
+            /// <summary>Since then, on the same clock, it has a vessel and is nowhere; NaN for not so.</summary>
+            internal double NowhereSince = double.NaN;
         }
 
         private readonly List<Entry> entries = new List<Entry>();
@@ -128,9 +130,11 @@ namespace Parsek
         internal static RivalMapPlace Decide(RivalFlight flight, double ut, bool shown, ref int sampleIndex)
         {
             var place = new RivalMapPlace();
-            if (shown && flight.IsLeftoverAt(ut))
+            if (!shown || !flight.IsShownAt(ut))
+                return place;
+            if (flight.IsLeftoverAt(ut))
                 return LeftoverPlace(flight);
-            if (!shown || !flight.HasPayload || flight.Header.IsDebris || !(ut >= flight.StartUT && ut <= flight.EndUT)
+            if (!flight.HasPayload || flight.Header.IsDebris || !(ut >= flight.StartUT && ut <= flight.EndUT)
                 || flight.IsNotDrawnAt(ut))
                 return place;
 
@@ -267,10 +271,11 @@ namespace Parsek
             RivalMapPlace place = Decide(entry.Flight, ut, isShown(entry.Flight.Header.PlayerId), ref entry.SampleIndex);
             if (place.PlaceKind == RivalMapKind.None)
             {
-                if (entry.Pid != 0u)
+                if (entry.Pid != 0u && !IsKeptForNextLaunch(entry))
                     Remove(entry, ut > entry.Flight.EndUT ? "flight-over" : "not-drawn");
                 return;
             }
+            entry.NowhereSince = double.NaN;
             if (entry.Pid == 0u)
             {
                 if (entry.CannotBuild)
@@ -291,6 +296,28 @@ namespace Parsek
             // Stock gives a new vessel's line its own color a frame after the build.
             if (entry.Pid != 0u)
                 vessels.ApplyStyle(entry.Pid, entry.Style);
+        }
+
+        /// <summary>How long the map vessel of a ship that flies again and again is kept with no icon and no line between
+        /// two of its flights. A fast clock is at the next one sooner, and stock need not make a new vessel for each.</summary>
+        internal const double KeepSeconds = 3.0;
+
+        private bool IsKeptForNextLaunch(Entry entry)
+        {
+            if (entry.Flight.CopyOf == null || !isShown(entry.Flight.Header.PlayerId))
+                return false;
+            if (double.IsNaN(entry.NowhereSince))
+                entry.NowhereSince = now;
+            return now - entry.NowhereSince < KeepSeconds;
+        }
+
+        /// <summary>The copy of a flight that is shown from now on takes the place of the one before it.</summary>
+        internal void Replace(RivalFlight copy)
+        {
+            if (!byId.TryGetValue(copy.RecordingId, out Entry entry))
+                return;
+            entry.Flight = copy;
+            entry.SampleIndex = -1;
         }
 
         // The next tick takes its vessel off the map.

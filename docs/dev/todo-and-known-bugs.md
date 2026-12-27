@@ -966,6 +966,18 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 ---
 
+## MP-FRIENDS-LOOPS: a friend's loops and supply routes fly in the other players' games [PART 1 OF 4 BUILT 2026-12-27, branch `mp/r7-12-friends-loops`; multiplayer R7-12, design 4.3, 6.1, 7.7; not seen in game]
+
+Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
+time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
+`docs/dev/plans/multiplayer/r7-owner-review.md`, R7-12.
+- Open: moons, planets and several ships at once (part 2), loops with stations (part 3), supply routes (part 4). Until then each shows its
+  flight once, and the owner's log says `loop not shared: tree= reason=`.
+- Open: the lanes RACE-43 and RACE-4, and the cost of many loops (RACE-45, part 2).
+- Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.
+
+---
+
 ## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
 
 A date flown with a part that does not count, or after a mark on the whole save, reads "0 points", and its

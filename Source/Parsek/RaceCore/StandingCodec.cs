@@ -7,7 +7,7 @@ namespace Parsek
     /// <summary>
     /// Reads a standing from the bytes of a <c>.pstd</c> file (design 6.1, 6.3). A standing is used
     /// whole or not at all: anything wrong in a part this build reads refuses the file, with one
-    /// reason. Keys and blocks it does not know are passed over. It never throws.
+    /// reason. Keys and blocks it does not know are passed over, and so is a loop it cannot use. It never throws.
     ///
     /// <para>The last line proves the rest. A standing half arrived can read as a whole one with fewer
     /// flights, so a file that does not prove itself is still arriving, whatever it looks like.</para>
@@ -124,6 +124,7 @@ namespace Parsek
                     reason = RaceLinkCodec.ReasonFormatNewer;
                 return false;
             }
+            ReadLoops(node, read);
             ConfigNode disclosure = node.GetNode(NodeDisclosure);
             read.Game.Mods = disclosure?.GetNode(RaceManifestCodec.NodeModList);
             read.Game.Difficulty = disclosure?.GetNode(RaceManifestCodec.NodeDifficulty);

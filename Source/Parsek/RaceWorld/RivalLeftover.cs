@@ -54,16 +54,8 @@ namespace Parsek
                         dropped = DroppedLaunchArea;
                 }
             }
-            else if (string.IsNullOrEmpty(header.TerminalOrbitBody))
-                dropped = DroppedNoPlace;
             else
-            {
-                UnrecordedCoastBridge.BridgeBody? body = bodies(header.TerminalOrbitBody);
-                double mu = body?.Rotation.GravParameter ?? 0.0;
-                until = Math.Min(until, LeavesBodyUT(OrbitOf(header, header.EndUT, until), mu, body?.SphereOfInfluence ?? 0.0));
-                if (until > header.EndUT && !StockOrbitLimits.CanSolve(OrbitOf(header, header.EndUT, until), mu))
-                    dropped = DroppedOrbit;
-            }
+                dropped = CutToOrbit(header, bodies, ref until);
             if (dropped == null && !(until > header.EndUT))
                 dropped = DroppedOver;
             if (dropped != null)
@@ -75,6 +67,31 @@ namespace Parsek
                 && IsCraft(type))
                 header.LeftoverType = type;
             return true;
+        }
+
+        // Why there is no orbit to stay on; null, with the date it leaves the body at the latest, when there is one.
+        private static string CutToOrbit(RivalFlightHeader header, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, ref double until)
+        {
+            if (string.IsNullOrEmpty(header.TerminalOrbitBody))
+                return DroppedNoPlace;
+            UnrecordedCoastBridge.BridgeBody? body = bodies(header.TerminalOrbitBody);
+            double mu = body?.Rotation.GravParameter ?? 0.0;
+            until = Math.Min(until, LeavesBodyUT(OrbitOf(header, header.EndUT, until), mu, body?.SphereOfInfluence ?? 0.0));
+            return until > header.EndUT && !StockOrbitLimits.CanSolve(OrbitOf(header, header.EndUT, until), mu) ? DroppedOrbit : null;
+        }
+
+        /// <summary>
+        /// Up to when a ship that flies again and again can be drawn where its recording left it, until its loop
+        /// takes it away. Nothing is parked, so a launch site is a place like any other. The flight's own end for
+        /// a ship that nobody can say this of.
+        /// </summary>
+        internal static double DrawnOnUntilUT(RivalFlightHeader header, double untilUT, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            if (!(untilUT > header.EndUT) || !LeavesACraft(header.TerminalStateValue))
+                return header.EndUT;
+            if (StandsOnGround(header))
+                return header.EndPlace.HasValue ? untilUT : header.EndUT;
+            return CutToOrbit(header, bodies, ref untilUT) == null ? Math.Max(untilUT, header.EndUT) : header.EndUT;
         }
 
         /// <summary>

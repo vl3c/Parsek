@@ -443,6 +443,8 @@ namespace Parsek.Tests
             RaceReadReasons.KeptOnline, // the PC: the sync program has not brought the file
             RaceLinkCodec.ReasonNoNode, // a file that reads has one
             RivalFlightLoader.ReasonUnsafeId, // the standing's reader refuses it before a flight is asked for
+            StandingCodec.ReasonLoopRowsFull, StandingCodec.ReasonLoopOverlaps, StandingCodec.UnknownLoopKindPrefix,
+            StandingCodec.NotSharedPrefix, // a loop row alone is left out, the file is read (StandingLoopsTests)
         };
 
         [Fact]

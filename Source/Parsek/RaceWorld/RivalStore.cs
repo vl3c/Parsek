@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -41,6 +42,16 @@ namespace Parsek
         private readonly Dictionary<string, StandingLook> looks = new Dictionary<string, StandingLook>(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> keptOut = new SortedDictionary<string, int>(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> notLeft = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>
+        /// The most ships of one rival that fly again and again: each is a vessel of stock's on the map in every
+        /// scene, whatever the date.
+        /// </summary>
+        internal const int MaxLoopShipsPerRival = 300;
+        internal const string NotLoopedNoFlight = "no-flight";
+        internal const string NotLoopedUnplayable = "unplayable";
+
+        private readonly List<RivalLoopShip> loopShips = new List<RivalLoopShip>();
+        private readonly SortedDictionary<string, int> notLooped = new SortedDictionary<string, int>(StringComparer.Ordinal);
         private readonly List<RivalFlag> flags = new List<RivalFlag>();
         private readonly SortedDictionary<string, int> notPlanted = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
@@ -50,9 +61,11 @@ namespace Parsek
 
         /// <summary>For the in-game cells: one rival's flights made there, their payloads attached already.</summary>
         internal static RivalStore ForTesting(string playerId, StandingLook look, IEnumerable<RivalFlight> made,
-            IEnumerable<RivalFlag> planted = null)
+            IEnumerable<RivalFlag> planted = null, IEnumerable<RivalLoopShip> loops = null)
         {
             var store = new RivalStore();
+            if (loops != null)
+                store.loopShips.AddRange(loops);
             store.looks[playerId] = look;
             store.flights.AddRange(made);
             if (planted != null)
@@ -66,6 +79,9 @@ namespace Parsek
         /// its reason.
         /// </summary>
         internal IReadOnlyList<RivalFlight> Flights => flights;
+
+        /// <summary>The ships the rivals fly again and again, each with the flight it is one more of.</summary>
+        internal IReadOnlyList<RivalLoopShip> LoopShips => loopShips;
 
         /// <summary>The flags the rivals planted, whether or not the flight they were planted on is here.</summary>
         internal IReadOnlyList<RivalFlag> Flags => flags;
@@ -97,6 +113,9 @@ namespace Parsek
                 if (verdict.Shared != null)
                     store.Add(verdict, folder, bodies, calendar);
             store.flights.Sort(Order);
+            foreach (RivalStandingVerdict verdict in verdicts)
+                if (verdict.Shared != null)
+                    store.AddLoops(verdict.PlayerId, verdict.Shared, bodies);
 
             int unplayable = 0, leftovers = 0;
             foreach (RivalFlight flight in store.flights)
@@ -112,6 +131,10 @@ namespace Parsek
                 line += string.Format(CultureInfo.InvariantCulture, " notLeft[{0}]={1}", reason.Key, reason.Value);
             foreach (KeyValuePair<string, int> reason in store.notPlanted)
                 line += string.Format(CultureInfo.InvariantCulture, " notPlanted[{0}]={1}", reason.Key, reason.Value);
+            if (store.loopShips.Count > 0)
+                line += string.Format(CultureInfo.InvariantCulture, " loopShips={0}", store.loopShips.Count);
+            foreach (KeyValuePair<string, int> reason in store.notLooped)
+                line += string.Format(CultureInfo.InvariantCulture, " notLooped[{0}]={1}", reason.Key, reason.Value);
             foreach (KeyValuePair<string, int> reason in store.keptOut)
                 line += string.Format(CultureInfo.InvariantCulture, " keptOut[{0}]={1}", reason.Key, reason.Value);
             ParsekLog.Info(RivalFlightLoader.StoreLogTag, line);
@@ -172,6 +195,40 @@ namespace Parsek
             }
             foreach (Dictionary<string, StandingRecording> rows in waiting.Values)
                 KeepOut(KeptOutNoTree, rows.Count);
+        }
+
+        // A mission's loops are rows of their own dates, so a recording has one ship however often its loop was changed.
+        private void AddLoops(string playerId, Standing standing, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            foreach (string reason in standing.LoopsPassedOver)
+                Count(notLooped, reason, 1);
+            if (standing.Loops.Count == 0)
+                return;
+            var flown = new Dictionary<string, RivalFlight>(StringComparer.Ordinal);
+            foreach (RivalFlight flight in flights)
+                if (flight.Header.PlayerId == playerId)
+                    flown[flight.Header.RecordingId] = flight;
+            var ships = new Dictionary<string, RivalLoopShip>(StringComparer.Ordinal);
+            // At the limit a loop that has ended gives way to one that flies.
+            foreach (StandingLoop loop in standing.Loops.OrderByDescending(l => l.UntilUT ?? double.PositiveInfinity))
+                foreach (StandingLoopShip row in loop.Ships)
+                {
+                    if (!ships.TryGetValue(row.RecordingId, out RivalLoopShip ship))
+                    {
+                        string without = !flown.TryGetValue(row.RecordingId, out RivalFlight flight) ? NotLoopedNoFlight
+                            : !flight.Playable ? NotLoopedUnplayable
+                            : ships.Count == MaxLoopShipsPerRival ? NotLeftTooMany : null;
+                        if (without != null)
+                        {
+                            Count(notLooped, without, 1);
+                            continue;
+                        }
+                        ships[row.RecordingId] = ship = new RivalLoopShip(flight);
+                        loopShips.Add(ship);
+                    }
+                    ship.Add(loop, row, row.DrawnUntilUT > row.EndUT
+                        ? RivalLeftover.DrawnOnUntilUT(ship.AsFlown.Header, row.DrawnUntilUT, bodies) : row.DrawnUntilUT);
+                }
         }
 
         private void Add(RivalFlightHeader header, StandingRecording row, string cacheDir, RivalPayloadFiles here, IRaceFolder folder)

@@ -50,6 +50,13 @@ namespace Parsek
         int DiscardsByPlayer();
 
         /// <summary>
+        /// Another text when the player began, changed or ended a loop, or his clock went back; null in a scene that
+        /// plans no loops. Apart from <see cref="ChangeToken"/>, because a scene that has just made its plan is no
+        /// doing of the player's.
+        /// </summary>
+        string LoopsToken();
+
+        /// <summary>
         /// The work of deriving every file <paramref name="state"/> has no name for, one small step a
         /// call; false when nothing is left. <paramref name="keep"/> gets each file once and is the only
         /// one who does. It returns null when it has the file, else why not, and that flight's mission is

@@ -121,4 +121,40 @@ namespace Parsek
             return order != 0 ? order : a.Longitude.CompareTo(b.Longitude);
         }
     }
+
+    /// <summary>
+    /// One mission a player flies in a loop (<c>LOOP</c>, design 6.1, 7.7), from <see cref="FromUT"/> up to
+    /// <see cref="UntilUT"/>. Launch number n (from 0) leaves at <see cref="FirstUT"/> + n x
+    /// <see cref="EverySeconds"/> and shows the flown flight from <see cref="StartUT"/> on. A changed loop is a
+    /// new row, and the one before it keeps the date of the change, so an old date shows what flew then.
+    /// Nothing in it moves with the clock: a row is shared once, never once for each launch.
+    /// </summary>
+    internal sealed class StandingLoop
+    {
+        internal string TreeId;
+        internal double FirstUT;
+        internal double EverySeconds;
+        /// <summary>The recorded date each launch begins with.</summary>
+        internal double StartUT;
+        internal double FromUT;
+        /// <summary>When it was turned off, changed or deleted; null while it flies.</summary>
+        internal double? UntilUT;
+        internal readonly List<StandingLoopShip> Ships = new List<StandingLoopShip>();
+
+        internal static int Compare(StandingLoop a, StandingLoop b)
+        {
+            int order = string.CompareOrdinal(a.TreeId, b.TreeId);
+            return order != 0 ? order : a.FromUT.CompareTo(b.FromUT);
+        }
+    }
+
+    /// <summary>One recording of a looped mission and the part of it each launch shows (<c>SHIP</c>), in recorded dates.</summary>
+    internal struct StandingLoopShip
+    {
+        internal string RecordingId;
+        internal double StartUT;
+        internal double EndUT;
+        /// <summary>How long the ship is drawn on where its recording left it: <see cref="EndUT"/>, or later.</summary>
+        internal double DrawnUntilUT;
+    }
 }

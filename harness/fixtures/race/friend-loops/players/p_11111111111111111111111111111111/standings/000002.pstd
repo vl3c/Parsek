@@ -1,0 +1,143 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T19:00:00Z
+	prevSeq = 1
+	prevHash = f582d3c051fcc1f288aec5721f13e2dfd62918f09fccba8571f21a0b7f77384f
+	frontierUT = 5000
+	LOOK
+	{
+		displayName = Ada
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-ferry
+			tree = tree-ada-ferry
+			startUT = 1000
+			endUT = 5000
+			prec = c640cf1b9a716bf1
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-hop
+			tree = tree-ada-hop
+			startUT = 300
+			endUT = 700
+			prec = c4118d71067829bb
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-ferry
+			hash = 5cf520cdf7abf2ef
+			proof = 8d626be72c2038781a5509b72bc26f9740e49deb9ec9dbd371d97e11949f8c89
+		}
+		TREE
+		{
+			id = tree-ada-hop
+			hash = 9836f88f2c509471
+			proof = d9ccf8210a0c9629d6226538f28b739f30c5095ceaad00342008a5d4a088ef71
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = ada-ferry
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 460
+			recordingId = ada-hop
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-ferry
+			fromUT = 5000
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	LOOPS
+	{
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-ferry
+			firstUT = 44098.850366179649
+			everyS = 21549.425183089825
+			startUT = 1000
+			fromUT = 44098.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = ada-ferry
+				startUT = 1000
+				endUT = 5000
+				drawnUntilUT = 22549.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-hop
+			firstUT = 2000
+			everyS = 600
+			startUT = 300
+			fromUT = 2000
+			untilUT = 3500
+			SHIP
+			{
+				recordingId = ada-hop
+				startUT = 300
+				endUT = 700
+			}
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-ferry
+			name = Ada Ferry
+		}
+		VESSEL
+		{
+			id = ada-hop
+			name = Ada Hopper
+		}
+		MISSION
+		{
+			id = tree-ada-ferry
+			name = Ada Ferry
+		}
+		MISSION
+		{
+			id = tree-ada-hop
+			name = Ada Hopper
+		}
+	}
+}
+// parsek-proof 2081 eccf25a77ad4f9f8a55add56591498867ddf47b7465c144b4561f53c4fa41831

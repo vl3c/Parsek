@@ -69,7 +69,8 @@ namespace Parsek
             CarriedRows carried = Carry(state, latest);
             int seq = NextSeq(inputs);
             MilestoneTable milestones = MilestoneTable.Build(state, carried.Milestones, inputs.Mirror.FirstShared, seq);
-            List<string> changes = NoteChanges(state, milestones, latest, carried, inputs, now);
+            List<StandingLoop> loops = NextLoops(state, carried, latest);
+            List<string> changes = NoteChanges(state, milestones, loops, latest, carried, inputs, now);
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName != null && rec.GhostName != null)
@@ -83,6 +84,7 @@ namespace Parsek
             next.DebugCompletions.AddRange(state.DebugCompletions);
             AddCarried(next, carried, latest);
             next.Milestones.AddRange(milestones.Rows);
+            next.Loops.AddRange(loops);
             next.Seq = seq;
             next.PlayerId = inputs.PlayerId;
             next.ExportedRealTime = Stamp(changes, latest, inputs.Memory, now);
@@ -154,12 +156,12 @@ namespace Parsek
                 latest.Trees.ForEach(t => inputs.Memory.TakenBack.Add(t.Id));
             inputs.Memory.TakenBack.ExceptWith(there);
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
-                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10} leftovers={11} flags={12}",
+                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10} leftovers={11} flags={12} loops={13}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
-                next.Leftovers.Count, next.Flags.Count));
+                next.Leftovers.Count, next.Flags.Count, next.Loops.Count));
             return null;
         }
 
@@ -267,7 +269,7 @@ namespace Parsek
         /// difference. A flight of a mission that cannot be shared as it is now is noted too, for the day it
         /// can, and is not in the list.
         /// </summary>
-        private static List<string> NoteChanges(PublicState state, MilestoneTable milestones, Standing latest, CarriedRows carried,
+        private static List<string> NoteChanges(PublicState state, MilestoneTable milestones, List<StandingLoop> loops, Standing latest, CarriedRows carried,
             SyncInputs inputs, DateTime now)
         {
             SyncMemory memory = inputs.Memory;
@@ -314,7 +316,8 @@ namespace Parsek
             foreach (PublicTree tree in state.Trees)
                 other |= latest != null && !changedTrees.Contains(tree.Id)
                     && (NameOf(latest.MissionNames, tree.Id) != tree.Name || !latest.Trees.Exists(t => t.Proof == tree.Proof));
-            if (other || (latest != null && !(SameMilestones(state, milestones, latest, changedTrees) && SameStands(state, latest, changedTrees))))
+            if (other || (latest != null && !(SameMilestones(state, milestones, latest, changedTrees) && SameStands(state, latest, changedTrees)
+                && SameLoops(loops, latest, changedTrees))))
                 changes.Add("other");
 
             var seen = new Dictionary<string, DateTime>(StringComparer.Ordinal);
@@ -392,6 +395,22 @@ namespace Parsek
             Func<IEnumerable<StandingLeftover>, IEnumerable<StandingFlag>, string> text = (leftovers, flags) =>
                 StandingCodec.StandsText(leftovers.Where(l => counts(l.RecordingId)), flags.Where(f => counts(f.RecordingId)));
             return text(state.Leftovers, state.Flags) == text(latest.Leftovers, latest.Flags);
+        }
+
+        /// <summary>The same for the loops of the flights that did not change themselves.</summary>
+        private static bool SameLoops(List<StandingLoop> loops, Standing latest, HashSet<string> changedTrees)
+        {
+            Func<List<StandingLoop>, string> text = all => StandingCodec.LoopsText(all.FindAll(l => !changedTrees.Contains(l.TreeId)));
+            return text(loops) == text(latest.Loops);
+        }
+
+        private static List<StandingLoop> NextLoops(PublicState state, CarriedRows carried, Standing latest)
+        {
+            var treeOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (PublicRecording rec in state.Recordings)
+                treeOf[rec.Id] = rec.TreeId;
+            carried.Recordings.ForEach(r => treeOf[r.Id] = r.TreeId);
+            return LoopRows.Next(latest?.Loops, state.Loops, treeOf, new HashSet<string>(state.NotReadyTrees.Select(t => t.TreeId), StringComparer.Ordinal));
         }
 
         /// <summary>The missions whose rows are not compared: those that changed and those that wait.</summary>
