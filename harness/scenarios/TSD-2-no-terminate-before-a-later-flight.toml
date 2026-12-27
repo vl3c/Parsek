@@ -78,7 +78,10 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "CommitTree", expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
-  { cmd = "Recover", args = { pid = "${m.pid}" }, expect = "OK", budget = 120 },
+  # Out to the Space Center and the marker Recover (RSQ-6's shape): the in-flight press leaves stock's
+  # recovery summary open, which refuses the next warp (flight 2026-12-27_0813, INVALID).
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${m.pid}" }, expect = "OK", budget = 60 },
   # ---- the ship's second flight, flown on from the Tracking Station (FW-24) ----
   { cmd = "WarpToUT", args = { ut = "185960", maxRate = "50" }, expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
