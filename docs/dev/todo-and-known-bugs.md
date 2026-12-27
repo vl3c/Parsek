@@ -83,7 +83,19 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Fix, 47: the ships that came with the flight are no stations any more (LOOP-OWN-SHIPS-READ-AS-STATIONS, `OwnShips`).
 - Fix, 53 and 52: `MissionLoopUnitBuilder.WithVesselsAsRecorded` (`.OwnShips.cs`) puts the same ships on the list of vessels a loop has as recorded (`LoopUnit.StationsAsRecorded`), which both views already read before they place a ghost beside a real ship (`ParsekFlight.LiveLaunchMatchedAnchorFor`, `IsReadAsRecorded`). Ships of a loop that parted from it carry the same list.
 - Stays as it was: a real station the flight only visited, a vessel that cannot be told from one, a pid that a vessel of another flight bears too, supply routes, plain replay, Mission Rewatch and Re-Fly (none of them reads the list). A run still under way on the timing of 1.0.6 docks with the real ship it was sent to and ends as it left.
-- Tests: `MotherShipTests.ALanderRecordedAgainstItsShip_ClosesInOnIt` (with the real mother ship left elsewhere), `OwnShipsTests.TheVesselsAlwaysDrawnAsRecorded_AreTheShipsOfTheFlight`.
+- A real ship more than 200 m from its recorded place took no part already (`StationLeaveBlend.IsOutOfDockingRange`), so only one near the looped ship drew it aside.
+- Left: where the other ship's recording has ended and the ship has one sample of its own, the ghost is gone for that stretch when no real ship stands in for the other: one Minmus landing of the career, 2.8 s after an undock. It was drawn beside the real one there, and jumped 560 m at the end of the stretch. A replay with no real ship up has the same hole (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE is its neighbour).
+- Tests: `MotherShipTests.ALanderWithTheRealMotherShipNearby_ClosesInOnTheDrawnOne` (91 m off instead of 11 without the fix), `OwnShipsTests.TheVesselsAlwaysDrawnAsRecorded_AreTheShipsOfTheFlight`.
+
+---
+
+## ~~LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP: on a loop turned to its moon a lander docks beside its mother ship, not with it~~ [FOUND 2026-12-27 by `MotherShipTests` on forged flights; mission loops, high; FIXED 2026-12-27, computed, not seen in the game]
+
+- Seen: a forged Mun flight whose lander goes back up to its mother ship: 299 s before the dock the two are drawn 454 km apart, on a Minmus flight 140 km. The same with and without a real ship in orbit.
+- Cause: near its mother ship the lander is recorded relative to it. The mother ship is recorded as an orbit there, and `RelativeAnchorResolver` gives that recorded orbit, while the mother ship itself is drawn on the orbit turned to where the moon is now. Tours to other planets had this rule already.
+- Fix: `GhostPlaybackLogic.IsBesideAShipOfItsTour` also answers for a loop whose path is turned or aimed at each launch: beside a ship that came with the flight (`LoopUnit.OwnShips`) the lander is drawn from its own samples, which take the turn. Flight view and map read the same answer. Beside a real station nothing changed, nor in supply routes and in loops that fly as recorded.
+- A recording without samples of its own beside the ship keeps the old picture.
+- Tests: `MotherShipTests.ALanderRecordedAgainstItsShip_ClosesInOnIt`, the Mun and Minmus rows (454 and 140 km off without the fix).
 
 ---
 
@@ -111,7 +123,16 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 ## LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE: a looped ship is drawn far away for up to a second between two sections [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, medium; OPEN]
 
 - Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off. The edge branch in `ParsekFlightGhostPositioner.WorldPosition.cs` gets no turn there and the sections beside it do (read, not proved).
+- Mission 34, a lander beside its mother ship: for 0.1 s after the last sample of a Relative section (recorded 28018752.53 to .63) it is 157 km off, on the orbit the mother ship was recorded on. The map does the same at recorded 28018566.7.
 - Mission 51, recorded 150423689.80 to .83: one or two frames far out of place round the Sun. A hole of 0.04 s between two aimed arcs stays open, because `TrajectoryMath.CloseEdgeHoles` closes only a hole where the body changes, and the recorded samples are drawn in it.
+
+---
+
+## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
+
+- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground and a rover show the same for 16 to 270 s.
+- A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
+- Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
 
 ---
 
