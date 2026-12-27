@@ -176,6 +176,8 @@ namespace Parsek
             if (!alone)
                 return false;
             leg.WaitUT = waitUT;
+            leg.StayFromUT = stay.DockUT;
+            leg.StayUntilUT = stay.UndockUT;
             leg.MostCutSeconds = cut;
             return true;
         }

@@ -32,6 +32,9 @@ namespace Parsek
             /// on the first leg, which begins with the launch, and on the last one of a ship that has no moment to wait
             /// at: its path keeps the turn it had, and it has to begin at the station so.</summary>
             public double WaitUT;
+            /// <summary>The recorded stay that instant lies in. The instant itself hangs on the station's lap, which reads
+            /// otherwise from frame to frame while the player is on it: a saved wait is found by the stay.</summary>
+            public double StayFromUT, StayUntilUT;
             /// <summary>The most of the docked time from <see cref="WaitUT"/> on that a launch may leave out; 0 for none.</summary>
             public double MostCutSeconds;
             /// <summary>The recorded dock at the next station, and how that station is timed.</summary>
@@ -249,7 +252,8 @@ namespace Parsek
 
         private static double WaitOf(double seconds) => Math.Abs(seconds) > SameInstantSeconds ? seconds : 0.0;
 
-        private StationsLaunch Make(double leaves, double[] waits)
+        // `places`: where a launch saved earlier waits, by leg; null for the places of today.
+        private StationsLaunch Make(double leaves, double[] waits, double[] places = null)
         {
             var changes = new List<PathChange>();
             var arrives = new double[docks];
@@ -260,7 +264,7 @@ namespace Parsek
                 if (i < docks)
                     arrives[i] = at;
                 if (waits[i] != 0.0)
-                    changes.Add(new PathChange { AtUT = legs[i].WaitUT, Seconds = waits[i], LapSeconds = legs[i].From.PeriodSeconds });
+                    changes.Add(new PathChange { AtUT = places?[i] ?? legs[i].WaitUT, Seconds = waits[i], LapSeconds = legs[i].From.PeriodSeconds });
             }
             return new StationsLaunch(this, leaves, arrives, changes.ToArray());
         }
@@ -270,16 +274,23 @@ namespace Parsek
         {
             problem = circling != null ? circling + ": " + StationLadder.WaitPlaceGone : null;
             var waits = new double[legs.Length];
+            double[] places = Array.ConvertAll(legs, l => l.WaitUT);
             for (int i = 0; problem == null && i < (later?.Count ?? 0); i++)
             {
                 LadderWait saved = later[i];
-                int leg = saved.Kind != WaitKind.DockedLaps ? -1 : Array.FindIndex(legs, l => l.WaitUT == saved.AtUT);
+                double seconds = saved.Steps * saved.StepSeconds;
+                // What it leaves out has to end before the undock too.
+                int leg = saved.Kind != WaitKind.DockedLaps ? -1
+                    : Array.FindIndex(legs, l => saved.AtUT > l.StayFromUT && Math.Max(saved.AtUT, saved.AtUT - seconds) < l.StayUntilUT);
                 if (leg < 0)
                     problem = saved + ": " + StationLadder.WaitPlaceGone;
                 else
-                    waits[leg] = saved.Steps * saved.StepSeconds;
+                {
+                    waits[leg] = seconds;
+                    places[leg] = saved.AtUT;
+                }
             }
-            return problem == null ? Make(leavesAfterSeconds, waits) : null;
+            return problem == null ? Make(leavesAfterSeconds, waits, places) : null;
         }
 
         /// <summary>True when a path that left <paramref name="offsetSeconds"/> later than recorded is turned by both as far, within

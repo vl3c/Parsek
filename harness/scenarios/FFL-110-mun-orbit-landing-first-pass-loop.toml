@@ -3,7 +3,7 @@ id = "FFL-110-mun-orbit-landing-first-pass-loop"
 # =====================================================================================
 # A LOOPED SHIP THAT STARTS IN A LOW ORBIT ROUND THE MUN AND LANDS COMES DOWN ON THE FIRST PASS OVER ITS LANDING PLACE, ON THE
 # RECORDED SPOT, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-27, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-27, green on its first flight that day. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md; owner, 2026-12-23): from a level orbit a ship lands within one lap, on the first pass
 # over the landing place. Before, it flew its two recorded laps again on every launch (todo

@@ -14213,6 +14213,14 @@ namespace Parsek.Tests
             return orbit;
         }
 
+        // As the recorder writes a sample in space: a clearance of 0 is a ship that stands on the ground, and is drawn there.
+        private static TrajectoryPoint OpenTailPoint(OrbitSegment orbit, double ut)
+        {
+            TrajectoryPoint p = ProfileSectionsMapConicPoint(orbit, ut);
+            p.recordedGroundClearance = double.NaN;
+            return p;
+        }
+
         internal static RecordingBuilder OpenTailRecording(string id, double baseUT)
         {
             double endUT = baseUT + OpenTailEndOffsetSeconds;
@@ -14228,8 +14236,8 @@ namespace Parsek.Tests
                 sections.Add(ProfileSectionsMapOnRails(orbit));
             var frames = new List<TrajectoryPoint>();
             for (double ut = sampledUT; ut < endUT - OpenTailSeconds - 1e-3; ut += OpenTailSampleSeconds)
-                frames.Add(ProfileSectionsMapConicPoint(orbit, ut));
-            frames.Add(ProfileSectionsMapConicPoint(orbit, endUT - OpenTailSeconds));
+                frames.Add(OpenTailPoint(orbit, ut));
+            frames.Add(OpenTailPoint(orbit, endUT - OpenTailSeconds));
             TrackSection tail = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, frames);
             tail.endUT = endUT;
             sections.Add(tail);

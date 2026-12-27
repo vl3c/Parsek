@@ -3,7 +3,7 @@ id = "FFL-109-long-stay-at-middle-station-loop"
 # =====================================================================================
 # A LOOPED FLIGHT THAT STAYED DOCKED 60 HOURS AT ITS SECOND STATION IS DOCKED THERE FOR HOURS NOW, NOT DAYS, ON TWO LAUNCHES
 # RUNNING, AND LEAVES THE REAL STATION EACH TIME.
-# AUTHORED 2026-12-27, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-27. Red on its first flight (2026-12-27_0857: the shorter stay was lost with the player on Station B; fixed). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, `next-station`; todo LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT): docked time is left out
 # until one lap of the station is left, then the ship goes with the first pass of the next station. The path is turned with the

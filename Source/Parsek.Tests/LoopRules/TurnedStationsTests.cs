@@ -240,6 +240,50 @@ namespace Parsek.Tests.LoopRules
             Assert.True(next.UT >= third.UT + span - 1.0, F(next.UT - third.UT) + " s after it");
         }
 
+        // catches: a ship that stays docked for the recorded 60 hours after all because the station's lap reads otherwise in its
+        // last digits, as it does from frame to frame while the player is on it (lane FFL-109, 2026-12-27), or a little further.
+        [Theory]
+        [InlineData(700, double.NaN, 1e-7)]
+        [InlineData(700, double.NaN, -1e-7)]
+        [InlineData(700, double.NaN, 0.01)]
+        [InlineData(700, double.NaN, 200.0)]
+        [InlineData(700, double.NaN, -200.0)]
+        [InlineData(double.NaN, 2.0, 1e-7)]
+        [InlineData(double.NaN, 2.0, -200.0)]
+        public void WhileThePlayerIsOnTheStation_TheShorterStayIsKept(double c, double inc, double higherMeters)
+        {
+            LoopFlight l = Play(LongStayAtB(c, inc));
+            Assert.NotNull(GridOf(l));
+            MissionTripStop b = l.Trip().Stops[0];
+            LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, third.UT + 100.0, out _, out double endUT));
+            Assert.True(endUT - third.UT < 0.2 * LongStay, F(endUT - third.UT));
+            double docked = third.UT + b.DockUT - l.Unit.SpanStartUT;
+            double[] at = Enumerable.Range(0, 40).Select(i => docked + 10.0 + i * (endUT - 11.0 - docked) / 39.0).ToArray();
+            Vector3d[] was = at.Select(t => PlaceAt(l, t)).ToArray();
+
+            OrbitSegment orbit = world.StationOrbit(b.StationPid);
+            log.Clear();
+            for (int i = 0; i < at.Length; i++)
+            {
+                OrbitSegment now = orbit;
+                now.semiMajorAxis += i % 2 == 0 ? higherMeters : 0.0;
+                world.RemoveStation(b.StationPid);
+                world.AddStation(b.StationPid, null, "B", now);
+                world.ClockUT = at[i];
+                l.BuildAgain(at[i]);
+                Assert.True(l.Refusal == null, l.Refusal);
+                // Docked it goes with the station, wherever that is read to be.
+                double pushed = (world.OrbitPos(now, at[i]) - world.OrbitPos(orbit, at[i])).magnitude;
+                double moved = (PlaceAt(l, at[i]) - was[i]).magnitude;
+                Assert.True(moved < pushed + 5.0, "moved by " + F(moved) + " m, the station by " + F(pushed) + " at " + F(at[i] - docked));
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(at[i]), at[i], out double launchUT, out double overUT));
+                Assert.Equal(third.UT, launchUT, 2);
+                Assert.Equal(endUT, overUT, 2);
+            }
+            Assert.DoesNotContain(log, x => x.Contains("cannot fly its waits"));
+        }
+
         // catches: a ship past its last station that is carried along when that one is pushed. The launch is the same by both
         // readings, only the path after that station is turned otherwise.
         [Fact]
@@ -742,10 +786,19 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(launch.ExtraSeconds, again.ExtraSeconds, 6);
             Assert.Equal(grid.StepOf(launch.LeavesAfterSeconds, launch.ArrivesAfterSeconds), grid.StepOf(again.LeavesAfterSeconds, again.ArrivesAfterSeconds));
 
-            waits[0].AtUT += 1.0;
-            Assert.Null(grid.Restore(launch.LeavesAfterSeconds, null, waits, out problem));
-            Assert.Contains(StationLadder.WaitPlaceGone, problem);
-            waits[0].AtUT -= 1.0;
+            // The place hangs on the station's lap as it was read then: any instant of that stay is the one it waited at.
+            double at = waits[0].AtUT;
+            waits[0].AtUT = at + 1.0;
+            again = grid.Restore(launch.LeavesAfterSeconds, null, waits, out problem);
+            Assert.Null(problem);
+            Assert.Equal(at + 1.0, again.Changes[0].AtUT);
+            foreach (double off in new[] { -5000.0, 5000.0 })
+            {
+                waits[0].AtUT = at + off;
+                Assert.Null(grid.Restore(launch.LeavesAfterSeconds, null, waits, out problem));
+                Assert.Contains(StationLadder.WaitPlaceGone, problem);
+            }
+            waits[0].AtUT = at;
             waits[0].Kind = WaitKind.CoastLaps;
             Assert.Null(grid.Restore(launch.LeavesAfterSeconds, null, waits, out problem));
         }

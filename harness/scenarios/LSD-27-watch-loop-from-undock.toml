@@ -6,7 +6,7 @@ tier = "operator"
 # IT LEAVES, AND A WATCH THAT REACHES THE END OF A RUN ASKS FOR THE SHIP (todo
 # LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, point 5).
 #
-# NOT FLOWN YET. Authored 2026-12-27 on branch local/lanes.
+# Green on its first flight, 2026-12-27. Authored that day.
 #
 # THE FIXTURE AND THE LOOP: LSD-23's (flown green 2026-12-24), `station-direct-recorded`, tree
 # 52781a54: the tug leaves Station A (pid 2710512000) at UT 1044.95, docks with Station B
@@ -45,7 +45,7 @@ tier = "operator"
 #   7 tight windows: recordings 7..7.  8 tier operator (expected wall about 5 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-27 (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH point 5), NOT FLOWN YET: on station-direct-recorded the tug's mission is trimmed to its undock from Station A, looped, and its last ship watched to the end of the run: the loop is timed by the tug and not by the station it leaves, and the watch asks for the tug when the run ends."
+description = "LSD-27 (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH point 5): on station-direct-recorded the tug's mission is trimmed to its undock from Station A, looped, and its last ship watched to the end of the run: the loop is timed by the tug and not by the station it leaves, and the watch asks for the tug when the run ends."
 instanceProfile = "stock-minimal"
 tags = ["LSD-27", "missions", "loop-playback", "station", "undock", "leg-trim", "watch-mode"]
 

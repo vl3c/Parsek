@@ -288,6 +288,7 @@ namespace Parsek.Tests
             if (stands) ut = Math.Min(ut, rec.Points[rec.Points.Count - 1].ut);
             int k = frames.FindLastIndex(f => f.ut <= ut);
             TrajectoryPoint a = frames[k], b = frames[Math.Min(k + 1, frames.Count - 1)];
+            Assert.True(double.IsNaN(a.recordedGroundClearance) && double.IsNaN(b.recordedGroundClearance), "drawn on the ground");
             return Place(a) + (Place(b) - Place(a)) * (b.ut > a.ut ? (ut - a.ut) / (b.ut - a.ut) : 0.0);
         }
 
