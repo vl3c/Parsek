@@ -9139,6 +9139,47 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
         self.assertNotIn("2026-01-02_0000_X_partparity", left)   # oldest unprotected
         self.assertTrue(os.path.isdir(os.path.join(run.RESULTS_DIR, "2026-01-01_0000_X_shots")))
 
+    def test_retention_keeps_the_pictures_of_red_and_yellow_parts(self):
+        def sweep(day, verdicts, invalid=None):
+            root = os.path.join(run.RESULTS_DIR, "2026-01-%02d_0000_X_partparity" % day)
+            os.makedirs(os.path.join(root, "pp1"))
+            for part in list(verdicts or {"A": None}) + ["ctl"] * (verdicts is not None):
+                if part == "ctl":
+                    with open(os.path.join(root, "pp1", _pp.CONTROL_IDS[0] + ".png"), "w") as fh:
+                        fh.write("x")
+                    continue
+                for tail in (".png", ".thumb.png", ".part.json"):
+                    with open(os.path.join(root, "pp1", part + "--1" + tail), "w") as fh:
+                        fh.write("x")
+            if verdicts is not None:
+                with open(os.path.join(root, "pp1", _pp.VERDICTS_FILE), "w") as fh:
+                    json.dump({"invalidSubkind": invalid, "cases": [
+                        {"caseId": p + "--1", "part": p, "verdict": v, "reasons": []}
+                        for p, v in verdicts.items()]}, fh)
+            os.utime(root, (1000 + day, 1000 + day))
+            return root
+
+        def pictures(root):
+            return sorted(n for n in os.listdir(os.path.join(root, "pp1")) 
+                          if n.endswith(".png") and n != _pp.CONTROL_IDS[0] + ".png")
+
+        mixed = sweep(1, {"A": "pass", "B": "fail", "C": "warn", "D": "pass"})
+        green = sweep(2, {"A": "pass"})
+        unread = sweep(3, None)
+        invalid = sweep(4, {"A": "pass"}, invalid="parity-controls")
+        newest = [sweep(10 + i, {"A": "pass", "D": "fail" if i == 0 else "pass"})
+                  for i in range(hlib.PARTPARITY_KEEP_DIRS)]
+        for _ in range(2):   # a second pass changes nothing
+            run._prune_partparity_dirs("", self.logger)
+            self.assertEqual(["B--1.png", "B--1.thumb.png", "C--1.png", "C--1.thumb.png",
+                              "D--1.png", "D--1.thumb.png"], pictures(mixed))
+            self.assertTrue(os.path.isfile(os.path.join(mixed, "pp1", "A--1.part.json")))
+            self.assertTrue(os.path.isfile(os.path.join(mixed, "pp1", _pp.THINNED_MARKER)))
+            self.assertFalse(os.path.isdir(green))
+            self.assertEqual(2, len(pictures(unread)))
+            self.assertEqual(2, len(pictures(invalid)))
+            self.assertTrue(all(len(pictures(n)) == 4 for n in newest))
+
     def test_a_lane_with_no_sweep_has_no_row_and_no_dir(self):
         result = self._run(_make_spec(self.template, 30, 600), source=False)
         self.assertNotIn("partParity", result["verifiers"])
