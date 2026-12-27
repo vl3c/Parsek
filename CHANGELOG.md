@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A supply route no longer fills a station with the same parts:** one inventory space per part
+  type. Leave cargo out or set the spaces in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**

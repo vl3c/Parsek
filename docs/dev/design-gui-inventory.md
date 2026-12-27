@@ -3,6 +3,13 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-27, the cargo of a supply route (owner rulings, `supply-routes-index.md` 5.4,
+todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION; not seen in the game yet). In a route's details (3.6),
+Basic and Advanced, one row per delivered item under the `Delivers each run:` line: a tick with the
+item and its recorded amount, and for a stored part `Spaces: - 1 +`. An item left out also leaves
+the `Delivers` line and cell. Four hold texts join: a part at its number of spaces and all cargo left
+out, full and compact. No window, dialog, message or column.
+
 SURFACE CHANGE 2026-12-27, a fly-by's ending (owner report, todo FLYBY-ENDS-SUBORBITAL): wording
 only, no new control. A flight whose last orbit ahead leaves its body reads `Escaping` where it read
 `Suborbital`: the Missions rows and summary line, the Log (`End: Escaping`), the Profile (`End:
@@ -1573,7 +1580,13 @@ width. Each cell is exactly one button in every state.
 `Delivers each run: <manifest> to <destination>.` (a route that picks cargo up names every
 stop's cargo in visit order instead, a stop's pickup before its delivery: `Picks up each run:
 154.4 LiquidFuel at B.`, `Picks up each run: 154.4 LiquidFuel at B, then delivers 200.0
-LiquidFuel to A.`; `FormatRouteCargoLine`), the next run (`Next launch window on
+LiquidFuel to A.`; `FormatRouteCargoLine`), the cargo rows (since 2026-12-27, `DrawCargoRows` over
+`UI/RouteCargoPresentation.cs`, cached with the legibility: per delivering stop the resources by name,
+then the part types, `[x] LiquidFuel 200.0` and `[x] 2x EVA Science Kit   Spaces: - 1 +`; with more than
+one delivering stop a line `At <stop>:` leads each stop's rows. Tick hover `Ticked: each run delivers
+this. Untick to leave it out.`; Spaces hover `How many inventory spaces this part may fill at the
+destination. Runs stop adding it at this number.`; `-` greys at one space, `+` at 99, both while the
+item is left out, each with its reason; everything greys in a Mission Rewatch), the next run (`Next launch window on
 <date>; arrives <duration> later.`), the dated hold (`Last run held on <date>: <clause>.`,
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began) and partial-delivery lines, the capacity line and `Re-scan for endpoint`

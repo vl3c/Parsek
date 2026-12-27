@@ -420,9 +420,9 @@ namespace Parsek.Logistics
             }
 
             // Stored parts the same way, per identity hash and without the part's snapshot
-            // (the recorded manifest has it). A route that delivers parts always names them on
-            // the row, stored or fallen short: a row with neither reads as an older build's
-            // (RouteRunCargo.AddRow).
+            // (the recorded manifest has it). A row that names none, stored or fallen short,
+            // reads as an older build's (RouteRunCargo.AddRow), so a stop that records parts and
+            // got none because of the cargo settings says so (RoutePartsCounted).
             List<InventoryPayloadItem> actualParts = null;
             List<InventoryPayloadItem> requestedParts = null;
             var countedParts = new HashSet<string>(StringComparer.Ordinal);
@@ -474,8 +474,10 @@ namespace Parsek.Logistics
                 RouteRequestedResourceManifest = requestedManifest,
                 RouteInventoryManifest = actualParts,
                 RouteRequestedInventoryManifest = requestedParts,
+                RoutePartsCounted = actualParts == null && requestedParts == null && HoldsBackParts(plan),
             };
             ctx.EventEmitter(action);
+            LogHeldBackCargo(route, plan, ctx);
 
             // STEP 8: mutate route state + transition. M4a A3 (Horn A): the
             // CompletedCycles bump is gated on ctx.BumpCompletedCycle so it fires
@@ -605,6 +607,33 @@ namespace Parsek.Logistics
                 $"inventoryUnitsSkipped={inventoryUnitsSkipped.ToString(IC)} " +
                 $"partial={(plan.IsPartial ? "1" : "0")} " +
                 $"ut={ctx.CurrentUT.ToString("R", IC)}");
+        }
+
+        private static bool HoldsBackParts(DeliveryPlan plan)
+        {
+            foreach (HeldBackCargo held in plan.HeldBack)
+                if (held.Part != null)
+                    return true;
+            return false;
+        }
+
+        // What the player's cargo settings kept from this stop, in one line.
+        private static void LogHeldBackCargo(Route route, DeliveryPlan plan, ApplyDeliveryContext ctx)
+        {
+            if (plan.HeldBack.Count == 0)
+                return;
+            string leftOut = null, atNumber = null;
+            foreach (HeldBackCargo held in plan.HeldBack)
+            {
+                string entry = held.Name + "=" + held.Amount.ToString("R", IC);
+                if (held.LeftOut)
+                    leftOut = leftOut == null ? entry : leftOut + " " + entry;
+                else
+                    atNumber = atNumber == null ? entry : atNumber + " " + entry;
+            }
+            ParsekLog.Info(Tag,
+                $"Delivery: route {ShortIdForLog(route)} cycle={ctx.CycleId} stop={ctx.StopIndex.ToString(IC)} " +
+                $"held back by the cargo settings: leftOut=[{leftOut}] atNumber=[{atNumber}]");
         }
 
         /// <summary><paramref name="units"/> of a stored part as a delivered row names it: what

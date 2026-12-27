@@ -350,6 +350,9 @@ namespace Parsek.TestCommands
                     case TestCommandRouteCommand.ActionWatch:
                         RouteCommandRowPress(action, sel);
                         return;
+                    case TestCommandRouteCommand.ActionCargo:
+                        RouteCommandCargo(cmd, sel);
+                        return;
                     default: // ActionSetCadence (IsKnownAction already filtered the rest)
                         RouteCommandSetCadence(cmd, sel);
                         return;
@@ -942,6 +945,59 @@ namespace Parsek.TestCommands
                 route.Id ?? string.Empty, cadenceBefore, route.CadenceMultiplier,
                 intervalBefore.ToString("R", CultureInfo.InvariantCulture),
                 route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)));
+            SetExecResult("OK", payload, null);
+        }
+
+        // ----- action=cargo -----
+
+        // The cargo rows' tick and spaces buttons: RouteCargoConfig, the window's click body.
+        private void RouteCommandCargo(ParsedCommand cmd, RouteSelection sel)
+        {
+            Route route = sel.Route;
+            string item = ArgOrNull(cmd, TestCommandRouteCommand.ItemArg);
+            string stopRaw = ArgOrNull(cmd, TestCommandRouteCommand.StopArg);
+            string deliverRaw = ArgOrNull(cmd, TestCommandRouteCommand.DeliverArg);
+            string spacesRaw = ArgOrNull(cmd, TestCommandRouteCommand.SpacesArg);
+            bool changed = false;
+            if (TestCommandRouteCommand.TryParseCargoArgs(route, item, stopRaw, deliverRaw, spacesRaw,
+                    out TestCommandRouteCommand.RouteCargoArgs args, out string reject))
+            {
+                if (args.Deliver.HasValue)
+                    changed |= RouteCargoConfig.SetDelivers(
+                        route, args.StopIndex, args.Item, args.IsPart, args.Deliver.Value);
+                if (args.Spaces > 0)
+                    changed |= RouteCargoConfig.SetSpaces(route, args.StopIndex, args.Item, args.Spaces);
+                if (!changed)
+                    reject = TestCommandRouteCommand.CargoUnchangedReason;
+            }
+            if (reject != null)
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action=cargo route={1} stop={2} item={3} deliver={4} spaces={5}",
+                    reject, route.Id ?? string.Empty, stopRaw ?? string.Empty, item ?? string.Empty,
+                    deliverRaw ?? string.Empty, spacesRaw ?? string.Empty));
+                SetExecResult("REJECTED", null, reject);
+                return;
+            }
+
+            DirtyRouteLegibilityCache();
+            RouteStop stop = route.Stops[args.StopIndex];
+            bool delivers = RouteCargoSettings.Delivers(stop, args.Item, args.IsPart);
+            int spaces = args.IsPart ? RouteCargoSettings.SpacesFor(stop, args.Item) : 0;
+            var payload = Payload(
+                Kv("action", TestCommandRouteCommand.ActionCargo),
+                Kv("route", route.Id ?? string.Empty),
+                Kv("name", route.Name ?? string.Empty),
+                Kv("match", sel.MatchKind ?? string.Empty),
+                Kv("applied", Bool(true)),
+                Kv("stop", Int(args.StopIndex)),
+                Kv("item", args.Item),
+                Kv("isPart", Bool(args.IsPart)),
+                Kv("deliver", Bool(delivers)),
+                Kv("spaces", Int(spaces)));
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "routecommand complete action=cargo route={0} stop={1} item={2} isPart={3} deliver={4} spaces={5}",
+                route.Id ?? string.Empty, args.StopIndex, args.Item, Bool(args.IsPart), Bool(delivers), spaces));
             SetExecResult("OK", payload, null);
         }
 

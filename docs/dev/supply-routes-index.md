@@ -317,6 +317,13 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2026-12-27 19:56Z, on runs that fill a station's inventory with the same parts: "a cargo configurator for the supply route where we can
+  select what we leave out of delivery - probably as a list with each item having a toggle.. and a number of inventory spaces that specific
+  part can occupy!"
+- 2026-12-27 19:57Z: "a route should start with a part type occupying only one inventory slot, and if the user wants more than one they can
+  change the route configuration to try to fill more for the parts they need more of, if there's room". Both built, not flown yet (design 6.5,
+  todo `SUPPLY-ROUTE-PARTS-FILL-THE-STATION`). Read from them: a route that exists already starts at one space too, and the
+  number counts every slot of that part type at the station, whoever filled it.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every

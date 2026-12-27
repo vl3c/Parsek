@@ -451,6 +451,9 @@ namespace Parsek
             public string DeliversCellText;  // per-run manifest for the Delivers column
             public string DeliversLine;      // "Delivers each run: ... to <destination>."
 
+            // The cargo rows under that line, with the player's settings (RouteCargoPresentation).
+            public List<RouteCargoPresentation.Row> CargoRows;
+
             // DestinationFull free-capacity context line, from a LIVE capacity probe over
             // the resolved destination (DestinationFull only; null otherwise).
             public string CapacityContext;
@@ -536,6 +539,12 @@ namespace Parsek
         // discipline as the cadence stepper).
         private Route pendingPriorityRoute;
         private int pendingPriorityValue;
+        // Deferred cargo edit: the clicked row, and the new Deliver value (spaces 0) or number of
+        // spaces. ApplyPendingActions commits it via RouteCargoConfig.
+        private Route pendingCargoRoute;
+        private RouteCargoPresentation.Row pendingCargoRow;
+        private bool pendingCargoDeliver;
+        private int pendingCargoSpaces;
         // M6 candidate intent helper: deferred dismiss / restore of a candidate
         // tree. The row buttons record the tree id + display label during the
         // draw loop; ApplyPendingActions commits through
@@ -859,6 +868,8 @@ namespace Parsek
             pendingCadenceMultiplier = 0;
             pendingPriorityRoute = null;
             pendingPriorityValue = 0;
+            pendingCargoRoute = null;
+            pendingCargoRow = null;
             pendingDismissTreeId = null;
             pendingDismissLabel = null;
             pendingRestoreTreeId = null;

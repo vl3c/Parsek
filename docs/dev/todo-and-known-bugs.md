@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SUPPLY-ROUTE-PARTS-FILL-THE-STATION: every run of a supply route stores its parts in new inventory slots until the station is full of them~~ [FOUND 2026-12-27 by the owner while planning a parts route; supply routes, inventory, medium; FIXED 2026-12-27, not flown yet]
+
+- Seen: each run added its stored parts in empty slots until the inventory was full, then went on with the fuel alone. The game has no way to throw stored parts out of a station without an EVA, and slots the player clears are filled with the same parts by the next runs.
+- Cause: the planner asked only whether a slot was empty (`RouteDeliveryPlanner` with `ProbeFirstEmptyInventorySlot`). It neither counted what the station already had nor looked for a stack with room.
+- Fix (owner rulings 2026-12-27, `supply-routes-index.md` 5.4): per delivering stop the player ticks what the route delivers, and per part type sets how many inventory spaces it may fill, 1 unless he changes it, for routes that exist already too. Units go on a stack of the same part first, then into a new slot while the type is under its number. The ship stays home when nothing would land, and the hold says which setting is the reason. Design 6.5, "the cargo settings".
+- In code: `RouteCargoSettings` (the values and their save node), `RouteCargoConfig` (the one edit, shared by the window and the seam), `InventorySlotBook` (slots per part type and stacks with room), `UI/RouteCargoPresentation` (the rows). `RouteDeliveryPlanner` alone applies them; the launch check, the claims of ships under way and the dock all go through it.
+- Tests: `RouteCargoSettingsTests`, `RouteCargoPresentationTests`, `RouteCargoLaneFixtureTests` (the planner over the lanes' own saves), the loaded stack write in `LogisticsDeliveryRuntimeTests`.
+- Owed: the first flight of lane RVR-35, and a flight of each lane whose numbers the new default moved (`autotest-status/2026-12-27-route-cargo-settings.md`).
+
+---
+
 ## ~~FLYBY-ENDS-SUBORBITAL: a fly-by that leaves its last body is shown as ended suborbital~~ [FOUND 2026-12-27 by the owner on an Eeloo fly-by; Missions, Recordings, Timeline and Profile words, medium; FIXED 2026-12-27]
 
 - Seen: a probe passed Eeloo 10 km up and leaves the Sun for good. The Missions row, its summary line, the Mission Log and the Profile all said Suborbital. The Profile also gave `reached 115,056 km` for the pass (the edge of Eeloo's sphere), and the Summary's bodies left Eeloo out.

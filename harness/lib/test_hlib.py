@@ -25896,13 +25896,13 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel", "Cargo"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel"),
+             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel", "cargo"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):
@@ -25911,9 +25911,11 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         better selector or an earlier step. The POST-ACT terminal stays unmapped on
         purpose."""
         arg_half = ("unknown-partner", "partner-ambiguous", "cadence-arg-missing",
-                    "cadence-arg-invalid", "trim-arg-invalid")
+                    "cadence-arg-invalid", "trim-arg-invalid", "cargo-arg-invalid",
+                    "cargo-item-unknown")
         gate_half = ("link-self", "link-already-linked", "link-no-candidate",
                      "route-not-linked", "cadence-unchanged", "rescan-not-offered",
+                     "cargo-unchanged",
                      "trim-not-eligible", "trim-not-eligible%20no-later-window",
                      "trim-route-missing", "trim-route-not-paused", "trim-run-in-flight",
                      "trim-route-dormant", "trim-source-missing", "trim-breaks-link")

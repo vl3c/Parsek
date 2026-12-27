@@ -460,7 +460,8 @@ namespace Parsek
         /// cycle, so the per-cycle total is the sum) in first-seen key order, counts
         /// the inventory items of every stop, and appends " across N stops" when more
         /// than one stop receives cargo. Pickup manifests are not deliveries and are
-        /// not counted, matching the single-stop cell. No non-null stop: "-".
+        /// not counted, matching the single-stop cell. What the player leaves out at a stop is
+        /// not delivered and not counted either. No non-null stop: "-".
         /// </summary>
         internal static string FormatRouteDeliveryPerCycle(IReadOnlyList<RouteStop> stops)
         {
@@ -469,7 +470,8 @@ namespace Parsek
             {
                 RouteStop only = stops[0];
                 if (only == null) return "-";
-                return FormatWouldDeliver(only.DeliveryManifest, only.InventoryDeliveryManifest);
+                return FormatWouldDeliver(
+                    RouteCargoSettings.DeliveredResources(only), RouteCargoSettings.DeliveredParts(only));
             }
 
             // Insert-only dictionary: enumeration follows first-seen key order.
@@ -482,18 +484,20 @@ namespace Parsek
                 RouteStop stop = stops[i];
                 if (stop == null) continue;
                 nonNullStops++;
-                if (StopDelivers(stop)) deliveringStops++;
-                if (stop.DeliveryManifest != null)
+                Dictionary<string, double> stopResources = RouteCargoSettings.DeliveredResources(stop);
+                List<InventoryPayloadItem> stopParts = RouteCargoSettings.DeliveredParts(stop);
+                if (stopResources?.Count > 0 || stopParts?.Count > 0) deliveringStops++;
+                if (stopResources != null)
                 {
-                    foreach (KeyValuePair<string, double> kv in stop.DeliveryManifest)
+                    foreach (KeyValuePair<string, double> kv in stopResources)
                     {
                         if (kv.Key == null) continue;
                         resources.TryGetValue(kv.Key, out double sum);
                         resources[kv.Key] = sum + kv.Value;
                     }
                 }
-                if (stop.InventoryDeliveryManifest != null)
-                    inventory.AddRange(stop.InventoryDeliveryManifest);
+                if (stopParts != null)
+                    inventory.AddRange(stopParts);
             }
             if (nonNullStops == 0) return "-";
 
@@ -614,7 +618,8 @@ namespace Parsek
                         + " at " + StopName(stopNames, i));
                 if (StopDelivers(stop))
                     AppendCargoClause(sb, "delivers",
-                        FormatWouldDeliver(stop.DeliveryManifest, stop.InventoryDeliveryManifest)
+                        FormatWouldDeliver(
+                            RouteCargoSettings.DeliveredResources(stop), RouteCargoSettings.DeliveredParts(stop))
                         + " to " + StopName(stopNames, i));
             }
             return sb.Append('.').ToString();
@@ -804,10 +809,11 @@ namespace Parsek
             for (int i = 0; i <= fullStopIndex; i++)
             {
                 RouteStop stop = stops[i];
-                if (stop?.DeliveryManifest == null) continue;
+                Dictionary<string, double> requested = RouteCargoSettings.DeliveredResources(stop);
+                if (requested == null) continue;
                 bool counts = i == fullStopIndex || (sharesDestination != null && sharesDestination(i));
                 if (!counts) continue;
-                foreach (KeyValuePair<string, double> kv in stop.DeliveryManifest)
+                foreach (KeyValuePair<string, double> kv in requested)
                 {
                     if (string.IsNullOrEmpty(kv.Key)) continue;
                     combined.TryGetValue(kv.Key, out double sum);

@@ -429,6 +429,8 @@ RouteBuilder                            core
 RouteCadence                            core
 RouteCandidate                          core
 RouteCandidateFinder                    core
+RouteCargoConfig                        cut 4
+RouteCargoSettings                      with RouteCargoSettings
 RouteCirclingFuel                       core
 RouteCodec                              cut 4
 RouteConnectionWindow                   with InventoryPayloadItem
@@ -482,6 +484,7 @@ RouteSendOncePresentation               core
 RouteSplitStay                          core
 RouteStationOrbitGate                   core
 RouteStaySwitch                         core
+RouteStop                               with RouteCargoSettings
 RouteStore                              core
 RouteTreeGuard                          core
 RouteTrimApplyContext                   core

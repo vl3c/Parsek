@@ -924,6 +924,9 @@ namespace Parsek.Logistics
             // the manifest is null/empty, so a delivery-only stop writes nothing.
             SerializeFlatResourceManifest(node, PickupManifestNode, stop.PickupManifest, ic);
             SerializeInventoryItems(node, InventoryPickupManifestNode, stop.InventoryPickupManifest, ic);
+
+            // The player's cargo settings, one node per item that is not at its default.
+            RouteCargoSettings.Serialize(node, stop, ic);
         }
 
         private static RouteStop DeserializeStop(
@@ -953,6 +956,7 @@ namespace Parsek.Logistics
             // manifests use, so a pre-M3 save reads back null pickup manifests.
             stop.PickupManifest = DeserializeFlatResourceManifest(node, PickupManifestNode, inv, ic);
             stop.InventoryPickupManifest = DeserializeInventoryItems(node, InventoryPickupManifestNode, ic);
+            RouteCargoSettings.Deserialize(node, stop, ic);
 
             return stop;
         }

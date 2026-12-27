@@ -152,6 +152,18 @@ namespace Parsek.Tests.Logistics
                     + " - delivers when there is more",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "on-the-way:stored-part:radialDrill", 0.0)));
 
+            c.Add(C("DestinationHasPartNumber",
+                "destination already has its set number of 'radialDrill'"
+                    + " - delivers when some are used, or raise its Spaces",
+                LogisticsHoldPresentation.DescribeHold(DestinationFull, "part-number:radialDrill", 0.0)));
+            c.Add(C("DestinationHasPartNumberInHistory",
+                "destination already has its set number of 'Drill'",
+                LogisticsHoldPresentation.DescribeHoldForHistory(
+                    DestinationFull, "destination-full-part-number:radialDrill", 0.0, name => "Drill")));
+            c.Add(C("AllCargoLeftOut",
+                "all of this route's cargo is left out - delivers when you tick an item again",
+                LogisticsHoldPresentation.DescribeHold(DestinationFull, "cargo-left-out", 0.0)));
+
             // -- EndpointLost --
             c.Add(C("EndpointLostOrigin",
                 "origin vessel could not be found - each run looks again within 100 m of its place;"
@@ -327,6 +339,10 @@ namespace Parsek.Tests.Logistics
 
             c.Add(C("CompactShipsOnTheWay", "LiquidFuel on the way",
                 LogisticsHoldPresentation.CompactHold(DestinationFull, "on-the-way:LiquidFuel", 0.0)));
+            c.Add(C("CompactHasPartNumber", "has its number of 'radialDrill'",
+                LogisticsHoldPresentation.CompactHold(DestinationFull, "destination-full-part-number:radialDrill", 0.0)));
+            c.Add(C("CompactAllCargoLeftOut", "all cargo left out",
+                LogisticsHoldPresentation.CompactHold(DestinationFull, "cargo-left-out", 0.0)));
 
             c.Add(C("CompactEndpointLostOrigin", "origin vessel lost",
                 LogisticsHoldPresentation.CompactHold(EndpointLost, "origin-no-live-vessel", 0.0)));
