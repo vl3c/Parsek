@@ -112,6 +112,71 @@ namespace Parsek
             return null;
         }
 
+        // Farther down than a kerbal beside a lander beside a mother ship nobody is recorded.
+        private const int MaxAnchorSteps = 8;
+
+        /// <summary>
+        /// True when this loop draws <paramref name="recordingId"/>, a member or an anchor it knows, at the recorded
+        /// <paramref name="ut"/> on an orbit round <paramref name="bodyName"/> that stays where it was in space, or beside
+        /// another ship that is on one, while its samples there go with the ground. An orbit with points beside it goes
+        /// where they are drawn, and one on a path that turns whole goes with that.
+        /// </summary>
+        internal bool RidesAnOrbitLeftInSpace(string recordingId, string bodyName, double ut)
+        {
+            if (!(ut >= ridesFromUT && ut < ridesUntilUT && string.Equals(ridesId, recordingId, StringComparison.Ordinal)
+                    && string.Equals(ridesBody, bodyName, StringComparison.Ordinal)))
+            {
+                (ridesId, ridesBody, ridesFromUT, ridesUntilUT) = (recordingId, bodyName, double.NegativeInfinity, double.PositiveInfinity);
+                rides = FindOrbitLeftInSpace(recordingId, bodyName, ut, ref ridesFromUT, ref ridesUntilUT);
+            }
+            return rides;
+        }
+
+        // The last answer and the recorded stretch it holds for: a map line asks for every sample in every frame.
+        private string ridesId, ridesBody;
+        private double ridesFromUT = double.NaN, ridesUntilUT = double.NaN;
+        private bool rides;
+
+        private bool FindOrbitLeftInSpace(string recordingId, string bodyName, double ut, ref double fromUT, ref double untilUT)
+        {
+            LoopTurnBackBodies set = this;
+            for (int step = 0; step < MaxAnchorSteps; step++)
+            {
+                set = set.DrawnBodiesFor(recordingId);
+                int member = set == null || set.TurnsWithGround || set.IsOrbitOnly(bodyName) ? -1 : Array.IndexOf(set.memberIds, recordingId);
+                if (member < 0 || member >= set.memberSections.Length)
+                    return false;
+                var sections = set.memberSections[member] as List<TrackSection>;
+                int at = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+                if (at < 0)
+                {
+                    fromUT = untilUT = double.NaN;
+                    return false;
+                }
+                TrackSection section = sections[at];
+                fromUT = Math.Max(fromUT, section.startUT);
+                untilUT = Math.Min(untilUT, section.endUT);
+                if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                {
+                    if (section.frames?.Count > 0)
+                        return false;
+                    if (!(TrajectoryMath.FindOrbitSegment(section.checkpoints, ut) is OrbitSegment orbit))
+                    {
+                        fromUT = untilUT = double.NaN;
+                        return false;
+                    }
+                    fromUT = Math.Max(fromUT, orbit.startUT);
+                    untilUT = Math.Min(untilUT, orbit.endUT);
+                    return string.Equals(orbit.bodyName, bodyName, StringComparison.Ordinal)
+                        && !(orbit.startUT >= set.ConicsTurnFromUT);
+                }
+                if (section.referenceFrame != ReferenceFrame.Relative || string.IsNullOrEmpty(section.anchorRecordingId))
+                    return false;
+                recordingId = section.anchorRecordingId;
+            }
+            return false;
+        }
+
         private Dictionary<(string, string, string), string> logKeys;
 
         /// <summary>The composed rate-limit key of one turn-back log triple (cached).</summary>
@@ -419,11 +484,18 @@ namespace Parsek
             return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
         }
 
-        /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
-        internal BodyFixedTurn AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
+        /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back, for a sample recorded at
+        /// <paramref name="sampleUT"/> (left out: the instant being drawn). Beside an anchor on an orbit that stays in
+        /// space where the ground turns on, it goes back by the whole replay offset: over its ground it would be left
+        /// there while the anchor flies on.</summary>
+        internal BodyFixedTurn AnchoredShiftFor(
+            string anchorRecordingId, string bodyName, double knobShiftSeconds, double sampleUT = double.NaN)
         {
             if (ShadowSections)
                 return ShiftFor(bodyName, knobShiftSeconds);
+            if (IsActive && !ConicsTurned && !HandsOutTurned(bodyName) && Bodies.RidesAnOrbitLeftInSpace(
+                    anchorRecordingId, bodyName, double.IsNaN(sampleUT) ? DrawnUT : sampleUT))
+                return ReplayOffsetSeconds;
             double shift = ResolveAnchoredShiftSeconds(
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT);
             return LaunchTurn == null && launchClock == null
@@ -440,6 +512,12 @@ namespace Parsek
         internal BodyFixedTurn AsHandedOut(BodyFixedTurn shift, string bodyName)
             => bodyName != null && TurnedConicBodies.Tilts != null && TurnedConicBodies.Tilts.TryGetValue(bodyName, out ITiltedTurn tilt)
                 ? new BodyFixedTurn(shift.Seconds, tilt, DrawnUT, bodyName) : shift;
+
+        /// <summary>True for a body whose orbits the trajectory of this launch hands out turned already. Pure.</summary>
+        internal bool HandsOutTurned(string bodyName)
+            => !TurnedConicBodies.IsNone
+                && (LaunchTurn != null && !LaunchTurn.IsArrival // a turned launch piece hands out both its bodies' turned
+                    || TurnedConicBodies.Covers(bodyName));
 
         /// <summary>How far, in radians round the body, <see cref="StandsWhereItWasInSpace"/> lets a sample stand
         /// from its recorded place: 2% of the distance from the body's centre, 6 km in a low orbit round Duna.</summary>
@@ -459,10 +537,10 @@ namespace Parsek
             return Math.Abs(off / rotationPeriod) * 2.0 * Math.PI <= MaxOffOrbitRadians;
         }
 
-        /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
-        /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
-        internal BodyFixedTurn AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
-            => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds);
+        /// <summary><see cref="AnchoredShiftFor"/> with this placement's own
+        /// <see cref="KnobShiftSeconds"/>.</summary>
+        internal BodyFixedTurn AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName, double sampleUT = double.NaN)
+            => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds, sampleUT);
     }
 
     /// <summary>

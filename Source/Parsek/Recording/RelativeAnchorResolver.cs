@@ -20,6 +20,9 @@ namespace Parsek
         public readonly string BodyFixedBodyName;
         // The pose is a live vessel's own, not a recorded one.
         public readonly bool IsLiveVessel;
+        // Nobody recorded how the anchor stood here: WorldRotation only points along its orbit. An offset
+        // measured in the anchor's own axes means nothing in it (SettleOnOwnSamples).
+        public readonly bool AttitudeIsGuessed;
 
         public AnchorPose(
             Vector3d worldPos,
@@ -28,7 +31,8 @@ namespace Parsek
             string resolvedRecordingId = null,
             string bodyFixedRecordingId = null,
             string bodyFixedBodyName = null,
-            bool isLiveVessel = false)
+            bool isLiveVessel = false,
+            bool attitudeIsGuessed = false)
         {
             WorldPos = worldPos;
             WorldRotation = TrajectoryMath.SanitizeQuaternion(worldRotation);
@@ -37,6 +41,7 @@ namespace Parsek
             BodyFixedRecordingId = bodyFixedRecordingId;
             BodyFixedBodyName = bodyFixedBodyName;
             IsLiveVessel = isLiveVessel;
+            AttitudeIsGuessed = attitudeIsGuessed;
         }
     }
 
@@ -1640,6 +1645,7 @@ namespace Parsek
                     visited, out parentPose, out anchorRecordingId, out failure);
             if (!anchorResolved)
                 return false;
+            parentPose = SettleOnOwnSamples(context, section, ut, parentPose);
 
             if (!TryInterpolateRelativeFrame(
                     section.frames,
@@ -1686,8 +1692,58 @@ namespace Parsek
             }
 
             pose = new AnchorPose(worldPos, worldRotation, sectionIndex, recording.RecordingId,
-                parentPose.BodyFixedRecordingId, parentPose.BodyFixedBodyName);
+                parentPose.BodyFixedRecordingId, parentPose.BodyFixedBodyName,
+                attitudeIsGuessed: parentPose.AttitudeIsGuessed);
             return true;
+        }
+
+        /// <summary>How far past its first or last own sample a section still follows them: the recorder closes a
+        /// section up to a sample interval after the last one (DebrisRelativePlaybackPolicy.CarryOnMaxSeconds).</summary>
+        internal const double OwnSamplesReachSeconds = 3.0;
+
+        /// <summary>
+        /// The anchor pose a Relative section is drawn from at <paramref name="ut"/>: <paramref name="anchor"/> itself
+        /// when its attitude was recorded. Beside an anchor whose attitude is a guess
+        /// (<see cref="AnchorPose.AttitudeIsGuessed"/>) the recorded offset points anywhere, a kilometre off per
+        /// kilometre of it, while the section's own body-fixed samples say where the ship was. They then win: the pose
+        /// is the one the offset leads to them from. It is a body-fixed one of the anchor's recording, so a loop turns
+        /// it as it draws that anchor. Without samples in reach the anchor stays as it is.
+        /// </summary>
+        internal static AnchorPose SettleOnOwnSamples(
+            RelativeAnchorResolverContext context, TrackSection section, double ut, AnchorPose anchor)
+        {
+            List<TrajectoryPoint> own = section.bodyFixedFrames;
+            if (!anchor.AttitudeIsGuessed || own == null || own.Count < 2 || context.AbsoluteWorldPositionResolver == null)
+                return anchor;
+            double sampleUT = Math.Max(own[0].ut, Math.Min(ut, own[own.Count - 1].ut));
+            double past = ut - sampleUT;
+            if (!(Math.Abs(past) <= OwnSamplesReachSeconds)
+                || !TryInterpolateRelativeFrame(section.frames, section.startUT, section.endUT, sampleUT,
+                    out double dx, out double dy, out double dz, out Quaternion relative)
+                || !TryResolveAbsoluteFramesPose(context, own, sampleUT, anchor.ResolvedSectionIndex, anchor.ResolvedRecordingId,
+                    section.startUT, section.endUT, CoastArcScope.ForSection(section), out AnchorPose ship, out _))
+                return anchor;
+
+            Vector3d place = ship.WorldPos;
+            TrajectoryPoint edge = past > 0.0 ? own[own.Count - 1] : own[0], beside = past > 0.0 ? own[own.Count - 2] : own[1];
+            if (past != 0.0 && Math.Abs(edge.ut - beside.ut) > UtEpsilon
+                && TryResolveWorldPosition(context, beside, out Vector3d from))
+                place += (place - from) * (past / (edge.ut - beside.ut));
+
+            Quaternion attitude = TrajectoryMath.PureMultiply(
+                ship.WorldRotation, TrajectoryMath.PureInverse(TrajectoryMath.PureNormalize(relative)));
+            Vector3d worldPos = TrajectoryMath.ResolveRelativePlaybackPosition(place, attitude, -dx, -dy, -dz);
+            if (!IsFinite(worldPos) || !IsFinite(attitude))
+                return anchor;
+            string focus = context.FocusRecordingId;
+            ParsekLog.VerboseRateLimited("Anchor", "own-samples-beside-guessed-attitude|" + (focus ?? "(none)"),
+                () => "recorded-relative on its own samples: the anchor's attitude was not recorded"
+                    + " focusRecordingId=" + (focus ?? "(none)")
+                    + " anchorRecordingId=" + (anchor.ResolvedRecordingId ?? "(none)")
+                    + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture)
+                    + " movedAnchorM=" + (worldPos - anchor.WorldPos).magnitude.ToString("F1", CultureInfo.InvariantCulture));
+            return new AnchorPose(worldPos, attitude, anchor.ResolvedSectionIndex, anchor.ResolvedRecordingId,
+                anchor.ResolvedRecordingId, ship.BodyFixedBodyName);
         }
 
         /// <summary>

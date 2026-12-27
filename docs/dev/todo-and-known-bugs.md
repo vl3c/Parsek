@@ -68,6 +68,16 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## ~~GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: a lander just off its mothership is drawn up to 3.4 km from where it flew~~ [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays and loops, medium, rare; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then took an attitude along the path (`ParsekFlight.ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset was turned by the difference to the real one.
+- The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre.
+- Fix: an anchor pose now says when its attitude is a guess (`AnchorPose.AttitudeIsGuessed`), and `RelativeAnchorResolver.SettleOnOwnSamples` then takes the anchor pose the section's own samples lead back to. Flight view, map, Space Center and a ship anchored to that lander all ask there. An anchor of known attitude places the ship as before.
+- In a loop that goes with the ground, an orbit without points stays where it was in space. A launch that is not a whole number of days later left what is placed over the ground behind: the lander half a planet from its mothership. `LoopTurnBack.AnchoredShiftFor` now asks whether the anchor rides such an orbit (`LoopTurnBackBodies.RidesAnOrbitLeftInSpace`) and turns the sample back with it. The map icon and line read the same rule. There it also moves a ship beside an anchor of known attitude, which only the flight view had drawn beside it.
+- Tests: `GhostJointStepTests` (replay, loops drawn in space, over the ground, with points beside the orbit and turned whole, a kerbal beside the lander, past the last sample, the map, the Space Center).
+
+---
+
 ## LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, high; OPEN]
 
 - Missions 47 and 53, and a few metres in 52. In 47 the lander of the flight still stands in orbit as a real ship, so the loop takes it for a station (`station=674585384 name='Mun 9 - CL Lander' inPlace=true ... -> the loop flies to the real one`): at the dock its two ships are 18.4 km apart, and at the undock (recorded 85461082.6) the looped ship jumps by 19 km. In 53 the probe starts beside the real mother ship where that stands today, 111 m from its place, and steps over to its own path within half a second.

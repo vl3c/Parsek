@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Display;
 using UnityEngine;
 using Xunit;
 
@@ -9,6 +10,7 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// Where a recording goes over from its samples to an orbit, the ghost goes on where it was: no step aside, and no
     /// stop. A stage dropped over Kerbin, its samples 3 m off the orbit that was predicted for it.
+    /// And a lander recorded beside a mother ship on an orbit is where its own samples say.
     /// </summary>
     [Collection("Sequential")]
     public class GhostJointStepTests : IDisposable
@@ -21,6 +23,7 @@ namespace Parsek.Tests.LoopRules
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
             ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
             ParsekFlight.AngleAxisOverrideForTesting = TrajectoryMath.PureAngleAxis;
         }
@@ -29,6 +32,8 @@ namespace Parsek.Tests.LoopRules
         {
             ParsekFlight.LookRotationOverrideForTesting = null;
             ParsekFlight.AngleAxisOverrideForTesting = null;
+            RecordedRelativeAnchorPoseResolver.ResetForTesting();
+            RecordingStore.ResetForTesting();
             world.Dispose();
             ParsekLog.ResetTestOverrides();
         }
@@ -259,6 +264,236 @@ namespace Parsek.Tests.LoopRules
         {
             anchor = default(ParsekKSC.KscAnchorFrame);
             return false;
+        }
+
+        private static readonly Vector3d FromTheMotherShip = new Vector3d(1200.0, -700.0, 1500.0);
+
+        // A mother ship on a stored orbit, a lander 2 km from it that was recorded beside it and over the ground, and a kerbal
+        // 5 m from the lander. stored: her orbit kept how she stood. withPoints: her section holds points beside the orbit.
+        private RecordingTree LanderBesideItsMotherShip(bool stored, bool withPoints = false)
+        {
+            OrbitSegment orbit = Fall(LastUT - 100.0, predicted: false);
+            orbit.eccentricity = 0.01;
+            orbit.semiMajorAxis = 700000.0;
+            if (stored)
+                orbit.orbitalFrameRotation = new Quaternion(0f, 0.6f, 0f, 0.8f);
+            var tree = new RecordingTree { Id = "t", TreeName = "Lander", RootRecordingId = "ship" };
+            tree.Recordings["ship"] = new Recording
+            {
+                RecordingId = "ship", VesselName = "Ship", TreeId = "t", OrbitSegments = new List<OrbitSegment> { orbit },
+                TrackSections = new List<TrackSection>
+                {
+                    new TrackSection
+                    {
+                        referenceFrame = ReferenceFrame.OrbitalCheckpoint, environment = SegmentEnvironment.ExoBallistic, source = TrackSectionSource.Checkpoint,
+                        startUT = orbit.startUT, endUT = orbit.endUT, checkpoints = new List<OrbitSegment> { orbit },
+                        frames = withPoints ? new List<TrajectoryPoint> { Sample(orbit, orbit.startUT), Sample(orbit, orbit.endUT) } : new List<TrajectoryPoint>(),
+                    },
+                },
+            };
+            tree.Recordings["lander"] = Beside("lander", "ship", orbit, Vector3d.zero, FromTheMotherShip);
+            tree.Recordings["kerbal"] = Beside("kerbal", "lander", orbit, FromTheMotherShip, new Vector3d(3.0, 4.0, 0.0));
+            tree.Recordings["kerbal"].TrackSections[0] = NoOwnSamples(tree.Recordings["kerbal"].TrackSections[0]);
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            return tree;
+        }
+
+        private static TrackSection NoOwnSamples(TrackSection section)
+        {
+            section.bodyFixedFrames = null;
+            return section;
+        }
+
+        private static readonly Quaternion Stood = TrajectoryMath.PureAngleAxis(70f, new Vector3(1f, 2f, 3f).normalized);
+
+        private Recording Beside(string id, string anchor, OrbitSegment orbit, Vector3d anchorFromOrbit, Vector3d fromAnchor)
+        {
+            var own = new List<TrajectoryPoint>();
+            var offsets = new List<TrajectoryPoint>();
+            for (double ut = LastUT - 20.0; ut <= LastUT; ut += 0.5)
+            {
+                world.StandAt(ut, "Kerbin");
+                CelestialBody body = world["Kerbin"];
+                Vector3d at = world.OrbitPos(orbit, ut).xzy + body.position + anchorFromOrbit + fromAnchor;
+                own.Add(new TrajectoryPoint
+                {
+                    ut = ut, bodyName = "Kerbin", latitude = body.GetLatitude(at), longitude = body.GetLongitude(at),
+                    altitude = (at - body.position).magnitude - body.Radius,
+                    rotation = TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(ParsekFlight.PlaybackBodyRotationForTesting(body)), Stood),
+                });
+                Vector3 local = TrajectoryMath.PureRotateVector(TrajectoryMath.PureInverse(Stood), (Vector3)fromAnchor);
+                offsets.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", latitude = local.x, longitude = local.y, altitude = local.z, rotation = Quaternion.identity });
+            }
+            return new Recording
+            {
+                RecordingId = id, VesselName = id, TreeId = "t", Points = offsets.ToList(), OrbitSegments = new List<OrbitSegment>(),
+                TrackSections = new List<TrackSection>
+                {
+                    new TrackSection
+                    {
+                        // The recorder closes a section up to a sample interval after its last sample.
+                        referenceFrame = ReferenceFrame.Relative, environment = SegmentEnvironment.ExoBallistic, startUT = own[0].ut, endUT = LastUT + 1.0,
+                        anchorRecordingId = anchor, frames = offsets, bodyFixedFrames = own, checkpoints = new List<OrbitSegment>(),
+                    },
+                },
+            };
+        }
+
+        public enum Loop { None, InSpace, OverItsGround, OverItsGroundWithPoints, TurnedWhole }
+
+        private static LoopTurnBackBodies DrawnAs(Loop loop, RecordingTree tree)
+        {
+            string[] ids = tree.Recordings.Keys.ToArray();
+            var bodies = new LoopTurnBackBodies(loop == Loop.InSpace ? new HashSet<string>() : new HashSet<string> { "Kerbin" }, ids,
+                tree.Recordings.Values.Select(r => (object)r.TrackSections).ToArray())
+            {
+                PathTurn = loop == Loop.TurnedWhole ? LoopPathTurn.WithGround : null,
+            };
+            bodies.SetDrawnWith(ids.ToDictionary(k => k, k => bodies));
+            return bodies;
+        }
+
+        // The lander stands from its mother ship as it did: as far, as far up, and as far north.
+        private void AsRecordedFrom(Vector3d ship, Vector3d lander, double ut, OrbitSegment orbit)
+        {
+            Vector3d centre = world["Kerbin"].position, up = world.OrbitPos(orbit, ut).xzy.normalized, off = lander - ship;
+            Assert.InRange(off.magnitude - FromTheMotherShip.magnitude, -1.0, 1.0);
+            Assert.InRange(Vector3d.Dot(off, (ship - centre).normalized) - Vector3d.Dot(FromTheMotherShip, up), -1.0, 1.0);
+            Assert.InRange(off.y - FromTheMotherShip.y, -1.0, 1.0);
+        }
+
+        // catches: GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: 2 km of offset laid along the mother ship's orbit, which is
+        // how a ship is drawn whose attitude nobody recorded, up to 3.4 km from where the lander was. And the lander left over its ground,
+        // half a planet from her, in a loop that starts part of a day later: such a loop leaves an orbit in space where the ground turns on.
+        [Theory]
+        [InlineData(Loop.None)]
+        [InlineData(Loop.InSpace)]
+        [InlineData(Loop.OverItsGround)]
+        [InlineData(Loop.OverItsGroundWithPoints)]
+        [InlineData(Loop.TurnedWhole)]
+        public void BesideAMotherShipOfUnknownAttitude_ALanderIsWhereItWasFromHer(Loop loop)
+        {
+            RecordingTree tree = LanderBesideItsMotherShip(stored: false, withPoints: loop == Loop.OverItsGroundWithPoints);
+            OrbitSegment orbit = tree.Recordings["ship"].OrbitSegments[0];
+            ParsekFlightGhostPositioner positioner = ReplayProbe.NewPositioner(GhostPlaybackLogic.LoopUnitSet.Empty, out _);
+            foreach (double ut in new[] { LastUT - 20.0, LastUT - 10.3, LastUT, LastUT + 0.8 })
+            {
+                double live = ut + (loop == Loop.None ? 0.0 : 11234.5);
+                world.StandAt(live, "Kerbin");
+                Vector3d At(string id)
+                {
+                    var state = new GhostPlaybackState();
+                    if (loop != Loop.None)
+                        GhostPlaybackLogic.StampLoopTurnBack(state, DrawnAs(loop, tree), live);
+                    Assert.True(positioner.TryResolvePlaybackWorldPosition(0, tree.Recordings[id], state, ut, out Vector3d at), id + " " + (ut - LastUT));
+                    return at;
+                }
+                Vector3d ship = At("ship"), lander = At("lander");
+                AsRecordedFrom(ship, lander, ut, orbit);
+                if (ut < LastUT)
+                    Assert.InRange((At("kerbal") - lander).magnitude, 4.9, 5.1);
+            }
+        }
+
+        // The map draws the same lander from its own samples: its icon, and its line whatever moment the launch is at.
+        [Theory]
+        [InlineData(Loop.InSpace, false)]
+        [InlineData(Loop.OverItsGround, false)]
+        [InlineData(Loop.OverItsGround, true)]
+        public void OnTheMap_ItsIconAndItsLineAreBesideHerToo(Loop loop, bool stored)
+        {
+            RecordingTree tree = LanderBesideItsMotherShip(stored);
+            OrbitSegment orbit = tree.Recordings["ship"].OrbitSegments[0];
+            Recording lander = tree.Recordings["lander"];
+            TrajectoryPoint sample = lander.TrackSections[0].bodyFixedFrames[10];
+            const double Later = 11234.5;
+            world.StandAt(sample.ut + Later, "Kerbin");
+            LoopTurnBackBodies bodies = DrawnAs(loop, tree);
+            CelestialBody kerbin = world["Kerbin"];
+            Vector3d ship = world.OrbitPos(orbit, sample.ut).xzy + kerbin.position;
+
+            int cached = 0;
+            var turnBack = new LoopTurnBack(Later, bodies, sample.ut);
+            GhostMapPlacementResolver.PlacementPlan icon = GhostMapPlacementResolver.Plan(lander, sample.ut, ref cached);
+            AsRecordedFrom(ship, GhostMapPlacementResolver.ResolvePlacementShiftSeconds(icon, 0.0, turnBack).WorldPosition(
+                kerbin, icon.Sampled.latitude, icon.Sampled.longitude, icon.Sampled.altitude), sample.ut, orbit);
+
+            // The launch is over the ground again, and its line still shows this stretch where it was flown.
+            foreach (double drawnUT in new[] { sample.ut, LastUT + 5000.0 })
+            {
+                var late = new LoopTurnBack(Later, bodies, drawnUT);
+                Assert.Equal(Later, late.AnchoredBodyFixedShiftFor("ship", "Kerbin", sample.ut).Seconds);
+                GhostTrajectoryPolylineRenderer.LegDrawPlace(sample.latitude, sample.longitude, new[] { "ship" }, 0,
+                    late.BodyFixedShiftFor("Kerbin"), late, "Kerbin", 0.0, kerbin, out double lat, out double lon, sample.ut);
+                AsRecordedFrom(ship, kerbin.GetWorldSurfacePosition(lat, lon, sample.altitude), sample.ut, orbit);
+            }
+            // A kerbal beside the lander goes with it, and past the orbit's end the ground is back.
+            Assert.Equal(Later, turnBack.AnchoredBodyFixedShiftFor("lander", "Kerbin").Seconds);
+            Assert.Equal(loop == Loop.InSpace ? Later : 0.0, turnBack.AnchoredBodyFixedShiftFor("ship", "Kerbin", orbit.endUT + 1.0).Seconds);
+        }
+
+        [Fact]
+        public void BesideAnAnchorOfKnownAttitude_TheAnchorStaysWhatPlacesTheShip()
+        {
+            RecordingTree tree = LanderBesideItsMotherShip(stored: true);
+            world.StandAt(LastUT - 5.0, "Kerbin");
+            TrackSection hers = tree.Recordings["ship"].TrackSections[0], its = tree.Recordings["lander"].TrackSections[0];
+            Assert.True(ParsekFlight.TryResolveOrbitalCheckpointAnchorPose(tree.Recordings["ship"], hers, 0, LastUT - 5.0, out AnchorPose known));
+            Assert.False(known.AttitudeIsGuessed);
+            RelativeAnchorResolverContext context = ParsekFlight.BuildFlightRelativeAnchorResolverContext(tree, "lander", null);
+            double Moved(TrackSection section, double ut, AnchorPose anchor)
+                => (RelativeAnchorResolver.SettleOnOwnSamples(context, section, ut, anchor).WorldPos - anchor.WorldPos).magnitude;
+            Assert.Equal(0.0, Moved(its, LastUT - 5.0, known));
+
+            var guessed = new AnchorPose(known.WorldPos, known.WorldRotation, 0, "ship", attitudeIsGuessed: true);
+            Assert.True(Moved(its, LastUT - 5.0, guessed) > 100.0);
+            // Farther from its samples than the recorder closes a section after them, or without any.
+            Assert.Equal(0.0, Moved(its, LastUT + 3.1, guessed));
+            Assert.Equal(0.0, Moved(NoOwnSamples(its), LastUT - 5.0, guessed));
+        }
+
+        // The Space Center and the state vectors of the map ask for the anchor there. Over the Space Center an orbit is left in space.
+        [Theory]
+        [InlineData(Loop.None)]
+        [InlineData(Loop.InSpace)]
+        [InlineData(Loop.OverItsGround)]
+        public void OverTheSpaceCenter_TheLanderIsWhereItWasFromHerToo(Loop loop)
+        {
+            RecordingTree tree = LanderBesideItsMotherShip(stored: false);
+            double ut = LastUT - 10.3, live = ut + (loop == Loop.None ? 0.0 : 11234.5);
+            world.StandAt(live, "Kerbin");
+            RecordedRelativeAnchorPoseResolver.BodyPoseSourceForTesting = new WorldBodies { Of = this };
+            LoopTurnBack turnBack = loop == Loop.None ? default(LoopTurnBack) : new LoopTurnBack(live - ut, DrawnAs(loop, tree), ut);
+            Recording lander = tree.Recordings["lander"];
+            Assert.True(RecordedRelativeAnchorPoseResolver.TryResolveSectionAnchorPose(lander, lander.TrackSections[0], ut, out AnchorPose anchor));
+            bool Anchor(Recording rec, TrackSection section, int index, double at, out ParsekKSC.KscAnchorFrame frame)
+            {
+                frame = new ParsekKSC.KscAnchorFrame(
+                    anchor.WorldPos, anchor.WorldRotation, anchor.BodyFixedRecordingId, anchor.BodyFixedBodyName);
+                return true;
+            }
+            lander.TrackSections[0] = NoOwnSamples(lander.TrackSections[0]);
+            int cached = 0, source = -1;
+            Assert.True(ParsekKSC.TryInterpolateKscPlaybackPose(
+                lander, ref cached, ref source, ut, Ground, Anchor, out ParsekKSC.KscPoseResolution pose, Body, Turn, live - ut, turnBack));
+            OrbitSegment orbit = tree.Recordings["ship"].OrbitSegments[0];
+            AsRecordedFrom(world.OrbitPos(orbit, ut).xzy + world["Kerbin"].position, pose.WorldPos, ut, orbit);
+        }
+
+        private sealed class WorldBodies : IAnchorBodyPoseSource
+        {
+            internal GhostJointStepTests Of;
+
+            public bool TryGetSurfaceWorldPosition(string bodyName, double latitude, double longitude, double altitude, out Vector3d worldPos)
+                => Of.Ground(bodyName, latitude, longitude, altitude, out worldPos, out _);
+
+            public bool TryGetBodyWorldRotation(string bodyName, out Quaternion rotation) => Of.Ground(bodyName, 0.0, 0.0, 0.0, out _, out rotation);
+
+            public bool TryGetCoastArcBody(string bodyName, out CoastArcBody body)
+            {
+                body = default(CoastArcBody);
+                return false;
+            }
         }
     }
 }

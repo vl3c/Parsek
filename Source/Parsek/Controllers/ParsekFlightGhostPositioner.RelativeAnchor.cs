@@ -212,6 +212,7 @@ namespace Parsek
                 return false;
             }
 
+            anchorPose = RelativeAnchorResolver.SettleOnOwnSamples(context, focusSection, targetUT, anchorPose);
             pose.worldPos = anchorPose.WorldPos;
             pose.worldRotation = anchorPose.WorldRotation;
             TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,

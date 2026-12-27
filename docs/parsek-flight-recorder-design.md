@@ -2471,6 +2471,8 @@ Where the samples end and an orbit goes on, the ghost goes on from where it was:
 - **A predicted orbit after the last sample.** What the sample and the orbit lie apart at the sample's own time fades over 5 to 10 s. Both are placed in space at that time (`ContinuityAnchorInSpace`): a sample is a place over the ground, and the ground has turned since.
 - **A moment left out beside a recorded orbit.** The recorder can leave up to 0.5 s between its samples and a stored orbit, on either side. The orbit is flown on across it (`OrbitAcrossShortHole`). A longer hole is missing coverage, and an orbit of a ship on the ground is not used.
 
+**An anchor whose attitude nobody recorded.** A Relative section is an offset in its anchor's own axes. An anchor on a stored orbit without `orbitalFrameRotation` is drawn along its path, which is a guess, and such an offset would put the ship anywhere round it. The section's own `bodyFixedFrames` then place the ship (`RelativeAnchorResolver.SettleOnOwnSamples`), turned in a loop as the anchor is. An anchor on an orbit without points stays in space even where the ground turns on, and what is beside it goes with it (`LoopTurnBack.AnchoredShiftFor`).
+
 ---
 
 ## 16. Data Flow Summary
