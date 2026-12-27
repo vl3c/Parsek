@@ -173,7 +173,7 @@ namespace Parsek.Tests.Race
         [InlineData("bogdan Mun/Orbit 50, carol Mun/Landing 50, bogdan Mun/Flyby 50, bogdan Mun/Landing 60", true,
             "Bogdan: 3 milestones while you were away; Carol: Mun Landing, day 50 (2nd)")]
         [InlineData("ana Duna/Orbit 30, ana Duna/Landing 30, bogdan Mun/Orbit 50, carol Mun/Landing 50, ana Duna/Flyby 30", false,
-            "Bogdan: Mun Orbit, day 50 (2nd); Carol: Mun Landing, day 50 (2nd); Space Race: 3 firsts changed hands - see the Space Race window")]
+            "Bogdan: Mun Orbit, day 50 (2nd); Carol: Mun Landing, day 50 (2nd); Space Race: 3 firsts became yours - see the Space Race window")]
         [InlineData("ana Duna/Orbit 30, bogdan Mun/Orbit 50, carol Mun/Landing 50", false,
             "Bogdan: Mun Orbit, day 50 (2nd); Carol: Mun Landing, day 50 (2nd); Duna Orbit is yours: day 30 beats Bogdan's day 40")]
         public void ThingsOfSeveralPlayers_AreGatheredForEach(string flown, bool away, string said)

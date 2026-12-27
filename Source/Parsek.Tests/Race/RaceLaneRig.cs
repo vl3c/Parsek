@@ -19,7 +19,8 @@ namespace Parsek.Tests.Race
         private protected readonly List<string> log = new List<string>();
         private protected readonly List<string> messages = new List<string>();
         private protected readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false };
-        private protected readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-lane-" + Guid.NewGuid().ToString("N"));
+        // Short: the game refuses a shared folder with too long a path, and a build machine's temp folder is deep.
+        private protected readonly string root = Path.Combine(Path.GetTempPath(), "prl-" + Guid.NewGuid().ToString("N").Substring(0, 12));
         private protected RaceSession session;
         private protected string save;
 

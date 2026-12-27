@@ -19,7 +19,8 @@ namespace Parsek.Tests.Race
     public abstract class RaceLaneStage : IDisposable
     {
         private const string Seam = "TestCommands";
-        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-lane-" + Guid.NewGuid().ToString("N"));
+        // Short, as in RaceLaneRig.
+        private readonly string root = Path.Combine(Path.GetTempPath(), "prs-" + Guid.NewGuid().ToString("N").Substring(0, 12));
         private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
         private readonly List<string> log = new List<string>();
         private RaceLink link;

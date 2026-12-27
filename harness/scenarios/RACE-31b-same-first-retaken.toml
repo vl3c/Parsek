@@ -2,7 +2,7 @@ schema = 1
 id = "RACE-31b-same-first-retaken"
 tier = "operator"
 # =====================================================================================
-# THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: BOB'S HALF. NEVER FLOWN.
+# THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: BOB'S HALF. FLOWN ONCE, 2026-12-27; owes a green one.
 # RACE-31a's header says what the pair proves, how it is started and how to read a red one. Bob's part is
 # RACE-25's without the money: a hop on day 2, past Ana's orbit of day 3, the rewind, and an orbit on day 2.
 # =====================================================================================
@@ -162,7 +162,7 @@ required = [
 
   # ---- both firsts are hers, with every file of the flight ----
   "MISSIONMARK label=race31-in ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ [^\\n]*rivals=1 rival1=p_1{32},[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race31-late ut=",
-  "listhandles kind=board count=2 [^\\n]* testGame=true players=2 held=2\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-late ut=",
+  "listhandles kind=board count=3 [^\\n]* testGame=true players=2 held=3\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-late ut=",
 
   # ---- back at his launch, and up from there ----
   "MISSIONMARK label=race31-late ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind [\\s\\S]*?MISSIONMARK label=race31-rewound ut=219[0-9]{2}\\.",
@@ -171,7 +171,7 @@ required = [
   # ---- both are his, each told once ----
   "MISSIONMARK label=race31-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-mine ut=",
   "MISSIONMARK label=race31-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-mine ut=",
-  "MISSIONMARK label=race31-rewound ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* testGame=true players=2 held=2\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-mine ut=",
+  "MISSIONMARK label=race31-rewound ut=[\\s\\S]*?listhandles kind=board count=3 [^\\n]* testGame=true players=2 held=3\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-mine ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

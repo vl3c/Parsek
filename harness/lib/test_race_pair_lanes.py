@@ -156,21 +156,24 @@ def shared(seq, flights, files):
 
 # ---- RACE-31: day 3 begins at 43200 s, day 2 at 21600 s
 
+FIRSTS_31 = ("ReachedSpace", "Kerbin/Orbit", "Kerbin/ReturnFromOrbit")
+
+
 def firsts(player, name, ut):
     return "\n".join(
-        ["[TestCommands] listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=2 held=2"]
+        ["[TestCommands] listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=2 held=3"]
         + ["[TestCommands] listhandles board row index=%d id=%s holders=%s names='%s' ut=%s points=1.00 marks=''"
-           % (i, first, player, name, ut[i]) for i, first in enumerate(("ReachedSpace", "Kerbin/Orbit"))])
+           % (i, first, player, name, ut[i]) for i, first in enumerate(FIRSTS_31)])
 
 
 def changed(was, now, ut):
     return "\n".join("[RaceBoard] Holder changed: milestone=%s from=%s to=%s ut=%s" % (first, was, now, ut[i])
-                     for i, first in enumerate(("ReachedSpace", "Kerbin/Orbit")))
+                     for i, first in enumerate(FIRSTS_31))
 
 
 STOCK_PAYS = ("[GameStateRecorder] Game state: MilestoneAchieved 'ReachedSpace' (awaiting reward enrichment)\n"
               "[GameStateRecorder] Game state: MilestoneAchieved 'Kerbin/Orbit' (awaiting reward enrichment)")
-DAY_3, DAY_2 = ("43741.0612", "43819.6501"), ("22141.0612", "22219.6501")
+DAY_3, DAY_2 = ("43741.0612", "43819.6501", "44679.2"), ("22127.0612", "22205.6501", "23065.2")
 
 PLAYED_31A = "\n".join([
     "[Race] Gate: race save raceId=%s playerId=%s slot=0 scene=SPACECENTER mark=True active=True reason=race" % (GAME, SEAT_A),
@@ -181,8 +184,7 @@ PLAYED_31A = "\n".join([
     "[RaceSync] rival's standing applied: player=%s seq=2 flights=7 stamp=2026-12-26T20:30:00Z" % SEAT_B,
     "[RaceSync] rival's standing applied: player=%s seq=3 flights=8 stamp=2026-12-26T20:40:00Z" % SEAT_B,
     changed(SEAT_A, SEAT_B, DAY_2),
-    "[RaceSync] Message posted: Bob took First to Space: day 2 beats your day 3",
-    "[RaceSync] Message posted: Bob took Kerbin Orbit: day 2 beats your day 3",
+    "[RaceSync] Message posted: Bob: 3 milestones, all taken from you color=#4FA83A",
     mark("race31-waits", "44100.2"), firsts(SEAT_B, "Bob", DAY_2), mark("race31-told", "44175.4")])
 
 PLAYED_31B = "\n".join([
@@ -285,8 +287,7 @@ DEFECTS = {
         ("her orbit is not hers first", r"milestone=Kerbin/Orbit from=none", "milestone=Kerbin/Orbit from=x"),
         ("the orbit does not go over", r"milestone=Kerbin/Orbit from=p_1", "milestone=Kerbin/Orbit from=x_1"),
         ("space does not go over", r"milestone=ReachedSpace from=p_1", "milestone=ReachedSpace from=x_1"),
-        ("nobody tells her of the orbit", r"Message posted: Bob took Kerbin Orbit", "x"),
-        ("nobody tells her of space", r"Message posted: Bob took First to Space", "x"),
+        ("nobody tells her", r"Message posted: Bob: 3 milestones", "x"),
         ("the board keeps her name", r"names='Bob'", "names='Ana'"),
         ("a file stays behind", r"copied out seq=2 files=3", "copied out seq=2 files=0"),
         ("a first comes back to her", r"\Z",
@@ -299,7 +300,7 @@ DEFECTS = {
         ("the rewind is another load", r"early=PlainRewind", "early=InSessionOther"),
         ("he lands on another day", r"race31-rewound ut=21946", "race31-rewound ut=44401"),
         ("the orbit does not go over", r"milestone=Kerbin/Orbit from=p_1", "milestone=Kerbin/Orbit from=x_1"),
-        ("the board does not name him", r"(race31-rewound[\s\S]*)names='Bob'", r"\1names='Ana'"),
+        ("the board does not name him", r"names='Bob' ut=22205", "names='Ana' ut=22205"),
         ("the flight is not shared", r"exported seq=3", "exported seq=4")],
     "RACE-32a-two-synced-folders": STATES_32 + [
         ("his seat does not come over", r"rivals=1 rival1=[^,]+,1,0,0/0", "rivals=0"),
