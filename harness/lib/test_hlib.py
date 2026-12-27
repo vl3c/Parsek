@@ -8252,6 +8252,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "InfernalRobotics": 1,
             "KasLinks": 4,
         }),
+        # Both constituents run whole on other lanes (FAR-3, RW-6), so both are pinned whole.
+        "RF-28-refly-one-ship-fly-another-mission-refly-the-other": ("FLIGHT", {
+            "LeafVesselPlacement": 1,
+            "LedgerGroundTruth": 3,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling

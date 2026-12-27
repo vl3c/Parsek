@@ -1,0 +1,178 @@
+schema = 1
+id = "RF-29-restart-after-a-merged-refly"
+tier = "operator"
+# =====================================================================================
+# RF-29: THE GAME IS QUIT AND STARTED AGAIN AFTER A RE-FLY WAS MERGED, AND THE OTHER SHIP OF THE
+# SAME SEPARATION IS THEN RE-FLOWN.
+# AUTHORED 2026-12-27, NOT FLOWN YET.
+#
+# WHAT COULD BREAK. Inside one session the committed recordings, the ledger and the Re-Fly lists
+# (points, supersede rows, slot states) stay in memory over every load, so no lane that loads after a
+# merge reads them back (RF-13R loads a merged fixture in a fresh process but does nothing with it).
+# After a restart they come from the save and the side files alone: the lost attempt could come back
+# as a ghost or as a second ship, a closed slot could open or an open one close (and the sweep of the
+# load would then delete the point), or the point's quicksave could no longer be started from.
+#
+# HOST: `lab-lko-tender-rcs` (SWL-3's), UT 355.83, science mode: the lab with a tender docked to it.
+#
+# THE FLIGHT. BOOT 1: record, undock the tender (slot 0 = the lab, slot 1 = the tender), coast to 500,
+# commit, stash the lab's slot so that both are open. Re-Fly the tender to 385, merge: slot 1 is
+# closed, slot 0 keeps the point. Save, quit. BOOT 2 (`relaunchAfter`, a new KSP process): load on the
+# tender, read point, slots and recordings again, pass 500 where the lab's recording ends and the
+# real lab comes back, and check both ships' places. Then Re-Fly the lab from the same point: the
+# tender beside it must be the attempt that was merged, never the lost one. Merge that too.
+# The commit is at 500, not SWL-3's 372, so that the two have drifted apart when the lab comes back.
+#
+# NUMBERS. Recordings: lab, tender, first attempt = 3 at the restart. The second merge cuts the lab's
+# recording at the undock (+1) and adds its attempt (+1) = 5.
+#
+# FAST-LANE CHECKLIST: (1) nine lanes relaunch, none after a Re-Fly. (2) explicit-UT waits. (3) about
+# 8 + 8 + 21 + 15 + 14 s at 1x, the last one over a 10 s census heartbeat. (6) seam steps, each budgeted;
+# retry none. (8) operator; two boots.
+# =====================================================================================
+description = "RF-29 (not flown yet): a tender dropped by the orbital lab is re-flown and merged, the game is quit and started again as a new process, and the cold load must give back the same rewind point, slot states and recordings: the lost attempt stays hidden, the lab and the tender are in the world once each on their recorded orbits, and the lab's own slot can still be re-flown and merged with the merged attempt's ghost beside it."
+instanceProfile = "stock-minimal"
+tags = ["RF-29", "refly", "rewind-to-separation", "refly-merge", "relaunch", "cold-load", "two-slots",
+        "stash", "separation", "docking-port", "supersede", "deferred-spawn", "leaf-placement"]
+
+[fixture]
+saveTemplate = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot 1: the flight, committed with both slots open ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  # A few seconds of flight before the split: the second merge cuts the lab's recording there.
+  { cmd = "WarpToUT",       args = { ut = "364", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
+  { cmd = "StashSlot",      args = { rp = "${r1.rp0}", slot = "0" },                 expect = "OK" },
+  # ---- boot 1: the tender re-flown and merged ----
+  { cmd = "InvokeRewind",   args = { rp = "${r1.rp0}", slot = "1" },                 expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                              expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                  expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "385", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf29-merge1" },                        expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                          expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c2",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf29-merged1-${r2.count}-${r2.rp0}-${r2.rp0slot0open}-${r2.rp0slot1open}-${c2.count}-end" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK", relaunchAfter = "exit" },
+
+  # ---- boot 2: everything read back from the save ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "${und.newPid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # LOAD-BEARING: the ghost census writes only while this is on.
+  { cmd = "SetSetting",     args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r3",          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c3",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf29-cold-${r3.count}-${r3.rp0}-${r3.rp0slot0open}-${r3.rp0slot1open}-${c3.count}-end" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "490", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf29-before-end" },                    expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "505", maxRate = "10" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "520", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf29-place" },                         expect = "OK" },
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
+  # ---- boot 2: the same point started from again, for the lab ----
+  { cmd = "MissionMark",    args = { label = "rf29-refly2" },                        expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${r3.rp0}", slot = "0" },                 expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                              expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf29-live2" },                         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "378", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf29-merge2" },                        expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "rf29-merged2" },                       expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED (see NUMBERS); read on the first flight.
+count = { min = 5, max = 5 }
+
+# Report-only until the first green flight: one row for each merge.
+[expectations.rewind]
+supersedeRows = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # --- boot 1: both slots open, the tender re-flown, its old recording replaced ---
+  "CommitTree promoted rec=[0-9a-f]{32} vessel='LABX Orbital Lab Probe' slot=1 rp=rp_[0-9a-f]{32} reason=stableLeafUnconcluded to CommittedProvisional",
+  "stashslot complete rp=rp_[0-9a-f]{32} slot=0 tip=\\S+ tipMergeState=Immutable->CommittedProvisional stashed=true ",
+  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=rf29-merge1 .*?rel=rsr_[0-9a-f]{32} old=\\1 new=rec_[0-9a-f]{32}.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rf29-merged1-1-rp_[0-9a-f]{32}-true-false-3-end ",
+  # --- THE SUBJECT: a new process reads the same point, slot states and recordings back ---
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?Load classified: early=Cold refined=Cold .*?MISSIONMARK label=rf29-cold-",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?RecordingSupersedes loaded: 1(?![0-9]).*?MISSIONMARK label=rf29-cold-",
+  "(?s)MISSIONMARK label=rf29-merged1-(1-rp_[0-9a-f]{32}-true-false-3-end) .*?\\[harness\\] ---- relaunch: boot 2 .*?MISSIONMARK label=rf29-cold-\\1 ",
+  # --- the world after the restart: the lab comes back at the end of its recording ---
+  "(?s)MISSIONMARK label=rf29-before-end .*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9].*?MISSIONMARK label=rf29-place ",
+  "LeafPlacement: rec=\\S+ vessel='LABX Orbital Lab' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
+  "LeafPlacement: rec=rec_[0-9a-f]{32} vessel='LABX Orbital Lab Probe' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
+  "LeafPlacement summary: scene=FLIGHT compared=2 ok=2 bad=0 absent=[0-9]+ duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
+  # --- the second Re-Fly from the point's stored save, the merged attempt's ghost beside it ---
+  "(?s)MISSIONMARK label=rf29-refly2 .*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[1-9][0-9]*.*?recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly reFlyMarker=true.*?MISSIONMARK label=rf29-live2 ",
+  "(?s)MISSIONMARK label=rf29-merge1 .*?rel=rsr_[0-9a-f]{32} old=[0-9a-f]{32} new=(rec_[0-9a-f]{4}).*?MISSIONMARK label=rf29-live2 (?:(?!MISSIONMARK label=rf29-merge2 ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
+  "(?s)startrecording recordingId=([0-9a-f]{32}) .*?MISSIONMARK label=rf29-merge2 .*?Split origin \\1 at UT=36[0-9]\\.[0-9]{2}: HEAD=\\[.*?Added [1-9][0-9]* supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rf29-merged2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+  "stashslot refused",
+  "invokerewind refused",
+  "Single-controllable split: no RP",
+  "listhandles kind=chains .* evaluated=false",
+  "Missing rewind-point quicksave",
+  # The second merge replaces the lab's flight, never the tender's merged attempt.
+  "(?s)MISSIONMARK label=rf29-merge2 .*?rel=rsr_[0-9a-f]{32} old=rec_",
+  # The load's sweep takes the point away while the lab's slot is open.
+  "(?s)\\[harness\\] ---- relaunch: boot 2 (?:(?!MISSIONMARK label=rf29-merge2 ).)*?Reaped rp=",
+  # The lost attempt back as a ghost, or either ship a second time.
+  "(?s)CommitTree promoted rec=([0-9a-f]{8})[0-9a-f]{24} vessel='LABX Orbital Lab Probe' slot=1 .*?\\[harness\\] ---- relaunch: boot 2 .*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 (?:(?!MISSIONMARK label=rf29-place ).)*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab Probe\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab Probe\") pid=[1-9]",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 (?:(?!MISSIONMARK label=rf29-before-end ).)*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9]",
+  "(?s)MISSIONMARK label=rf29-before-end (?:(?:(?!MISSIONMARK label=rf29-place ).)*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9]){2}",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+[runtime]
+# Two boots: two loads and two invokes 1200 + nine waits 1300 + recording and commit 300 + two
+# merges 360 + two saves 240 + the batch 300 + the relaunch and the short steps.
+budgetSeconds = 4800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
