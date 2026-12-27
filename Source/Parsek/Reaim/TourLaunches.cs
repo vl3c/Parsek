@@ -173,6 +173,9 @@ namespace Parsek.Reaim
                 earlier = before, changedUT = changedUT, notBeforeUT = Math.Max(firstNotBeforeUT, changedUT),
             };
 
+        /// <summary>A run under way when the rules of 1.0.7 began is finished by these launches themselves.</summary>
+        internal bool HandsOver => earlier != null;
+
         // Nothing more will leave up to that time.
         private bool KnowsAllUntil(double liveUT) => IsKnownAfter(liveUT) || notBeforeUT > liveUT;
 

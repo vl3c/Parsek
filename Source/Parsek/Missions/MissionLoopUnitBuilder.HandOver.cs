@@ -113,8 +113,10 @@ namespace Parsek
             double fromUT = mission.LoopRules107FromUT;
             bool byStations = IsTimedByItsStations(unit);
             // With one date for both, the run at it was on the clock before 1.0.6, and is finished already. So is that of a
-            // loop which leaves laps out before it lands or lands past a moon. Of the routes only those from station to station were timed anew.
+            // loop which leaves laps out before it lands or lands past a moon, and a tour's launches
+            // hand over by themselves. Of the routes only those from station to station were timed anew.
             if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || LandsPastAMoon(unit)
+                || unit.RelaunchSchedule?.HandsOverItself == true
                 || (!byStations && TripTiming.KnowsItsStations(mission)))
                 return true;
             bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
@@ -138,13 +140,13 @@ namespace Parsek
                     => TryBuildOnItsClock(mission, BuildAsOf106, out kept, out members);
                 return TryFinishAllShips(mission, Build, TryKeepEarlier, before.At(fromUT), fromUT, out unit, out memberArray);
             }
-            return TryFinishTheRun(mission, Build, before, fromUT, ref unit, out memberArray);
+            return TryFinishTheRun(mission, Build, before, fromUT, ref unit, out memberArray, isOf106: true);
         }
 
         // One ship at most is under way at `fromUT` on the clock of `before`: it flies to its end, and then `unit`'s launches begin.
         private static bool TryFinishTheRun(
             Mission mission, UnitBuild Build, in GhostPlaybackLogic.LoopUnit before, double fromUT,
-            ref GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
+            ref GhostPlaybackLogic.LoopUnit unit, out int[] memberArray, bool isOf106 = false)
         {
             bool byStations = IsTimedByItsStations(unit);
             GhostPlaybackLogic.LoopUnit flying = before.At(fromUT);
@@ -165,8 +167,9 @@ namespace Parsek
                     $"turnedBefore={TurnsWithStations(flying)} turnedNow={TurnsWithStations(unit)}");
             }
             before.RelaunchSchedule?.AnnounceLoopChain(mission.Id, ChainOf106);
+            var run = new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, launchesFromUT);
             return Build(
-                UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, launchesFromUT)),
+                UnitTiming.From(launchesFromUT, isOf106 ? run.OfLoopOf106(before) : run),
                 out unit, out memberArray);
         }
 
@@ -222,6 +225,7 @@ namespace Parsek
             if (!TryBuildEarlier(out GhostPlaybackLogic.LoopUnit earlier))
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return !IsTimedByItsStations(unit) || Build(default, out unit, out memberArray);
+            GhostPlaybackLogic.LoopUnit loopOf106 = earlier;
             bool finishesOlder = since107 && earlier.EarlierRun != null;
             if (since107)
                 earlier = earlier.At(fromUT);
@@ -284,8 +288,9 @@ namespace Parsek
                     $"earlierParking={earlier.ReaimPlan?.DepartedFromHeliocentricPark ?? false}");
             }
             KeepLaunchesOf(mission, earlier);
+            var run = new GhostPlaybackLogic.EarlierLoopRun(earlier, untilUT, launchesFromUT);
             return Build(
-                UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(earlier, untilUT, launchesFromUT)),
+                UnitTiming.From(launchesFromUT, since107 ? run.OfLoopOf106(loopOf106) : run),
                 out unit, out memberArray);
         }
 
