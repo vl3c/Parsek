@@ -38,6 +38,63 @@ measured anything: the cell called Unity's `Internal_MoveWindow` from a coroutin
 inside OnGUI now, after a window call of the same pass. Green flight `2026-12-27_1418`: in ten frames set up like the one
 after a wheel turn, the main window kept its height (318) every time and a window drawn the old way lost it every time.
 
+---
+
+## LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, high; OPEN]
+
+- Missions 47 and 53, and a few metres in 52. In 47 the lander of the flight still stands in orbit as a real ship, so the loop takes it for a station (`station=674585384 name='Mun 9 - CL Lander' inPlace=true ... -> the loop flies to the real one`): at the dock its two ships are 18.4 km apart, and at the undock (recorded 85461082.6) the looped ship jumps by 19 km. In 53 the probe starts beside the real mother ship where that stands today, 111 m from its place, and steps over to its own path within half a second.
+- Cause in 47: `StationsAsFlown.Judge` asks whether the station came along with the flight only when the real one is not in place. Cause in 53: `RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose` (through `ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`) binds any real ship of the same launch and leaves out only the stations listed as flown as recorded.
+- To decide with the fix: a ship of the looped flight itself is never its station. A real station that the flight only visited stays one.
+
+---
+
+## LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, high; OPEN]
+
+- Missions 43 and 54: 320 km under the ground of Duna at the worst (54, recorded 250909453.4), a corner of 138 degrees there, then a step of one whole space back to the edge. The owner's rule: "Never draw that" (`route-and-loop-rules.md`, A turned way in, 2026-12-23 21:21).
+- Cause: `OrbitArrivalTurn` refuses to turn such a way in (log: `landing turn not eligible reason=moon-pass`), so the flight keeps the older look, whose arc round the Sun ends at the centre of the planet. 43 also misses Ike by 4.8 of its spheres, a known gap of `SituationMatrixTests` (`duna3-landing-stock`).
+
+---
+
+## LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium; OPEN]
+
+- Mission 41 leaves out a burn of 1122 m/s round the Sun (recorded 33679171.9), mission 48 one of 840 m/s (112277541.9). The aimed arc takes the place of both arcs and of the burn between them. The rule: "The burn stays, once, between the same two arcs" (rules file section 13, 2026-12-24). A small correction may go, as in mission 55.
+- Cause: `TourBurns.CountBeforeABigBurn` keeps a burn over 700 m/s only within 10 degrees of the planet's way past its edge.
+
+---
+
+## LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT: the map shows the landed ships of a loop hundreds of km from where they stand [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, map, medium; OPEN]
+
+- Mission 48, every ship and instrument on Duna from recorded 111950000 to the end: 561 km off on the first launch, 417 and 306 km on the next two. The flight view has them on the metre.
+- Likely (read, not proved): the map turns a ship on the ground by the planet's turn over the laps left out (`GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds`, through `ParsekFlightMapMarkers.TryResolvePrimaryHead` and `GhostMapPlacementResolver.ResolvePlacementShiftSeconds`), and the flight view's branch for the ground does not.
+
+---
+
+## LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE: a looped ship is drawn far away for up to a second between two sections [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, medium; OPEN]
+
+- Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off. The edge branch in `ParsekFlightGhostPositioner.WorldPosition.cs` gets no turn there and the sections beside it do (read, not proved).
+- Mission 51, recorded 150423689.80 to .83: one or two frames far out of place round the Sun. A hole of 0.04 s between two aimed arcs stays open, because `TrajectoryMath.CloseEdgeHoles` closes only a hole where the body changes, and the recorded samples are drawn in it.
+
+---
+
+## LOOP-PROBE-GONE-BESIDE-AN-EMPTY-PIECE: a looped probe is not drawn for most of a year [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low, rare; OPEN]
+
+- Mission 51, ship 8f75724c, from recorded 150422133 for 7.8 million seconds. Two pieces of the ship start at the same instant and one of them is empty. `MissionLoopUnitBuilder.WithDrawnTails` takes the empty one for the next piece, by the order in the list, so the piece before the gap gets no tail to the real next one.
+
+---
+
+## LOOP-STAGE-DROPPED-ROUND-THE-SUN-NOT-DRAWN: a stage dropped on the way between planets is never seen in a loop past planets [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Missions 35, 44, 46 and 51: one stage each. Likely (read, not proved): `TourPath.Of` hands out the path of the launch without sections, and `DebrisRelativePlaybackPolicy` draws no dropped stage without them.
+
+---
+
+## LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT: a looped flight to Minmus steps by 931 km at its edge [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low; OPEN]
+
+- Mission 25, 0.41 of its sphere, going in and coming out. `MoonTurn` refuses to turn the flight: the moon's orbit is too tilted or stretched. The rules allow no step at a moon.
+- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS: 35 and 48 Ike (0.10 and 0.32), 46 the Mun (0.66), and 51 leaving Laythe by 4.4 of its spheres, more than the 1.4 the rules file names.
+
+---
+
 ## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
 - Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.
