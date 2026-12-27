@@ -381,6 +381,23 @@ namespace Parsek
                 return;
             }
 
+            // A moment left out between samples and a recorded orbit: on that orbit, in its own cache slot.
+            if (splineSectionIdx < 0
+                && OrbitAcrossShortHole.TryFind(traj, ut, out OrbitSegment acrossHole, out int acrossHoleIdx, out _))
+            {
+                int holePlaybackIdx = playbackIdx;
+                InterpolateAndPosition(state.ghost, traj.Points, new List<OrbitSegment> { acrossHole },
+                    ref holePlaybackIdx, ut, index * 10000 + acrossHoleIdx, out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state), skipOrbitSegments: false,
+                    recordingId: traj.RecordingId, sectionIndex: -1,
+                    pointFrameSource: "orbit-across-short-hole",
+                    flatPointSections: traj.TrackSections,
+                    coastTrajectory: traj);
+                state.SetInterpolated(interpResult);
+                state.playbackIndex = holePlaybackIdx;
+                return;
+            }
+
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, ut);
             // Phase 1: pass section index so the body-fixed spline lookup can
             // gate per-section. Falls through to legacy lerp when sections

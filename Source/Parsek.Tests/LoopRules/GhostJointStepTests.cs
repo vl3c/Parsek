@@ -7,8 +7,8 @@ using Xunit;
 namespace Parsek.Tests.LoopRules
 {
     /// <summary>
-    /// Where a recording goes over from its samples to an orbit, the ghost goes on where it was. A stage dropped over
-    /// Kerbin, its samples 3 m off the orbit that was predicted for it.
+    /// Where a recording goes over from its samples to an orbit, the ghost goes on where it was: no step aside, and no
+    /// stop. A stage dropped over Kerbin, its samples 3 m off the orbit that was predicted for it.
     /// </summary>
     [Collection("Sequential")]
     public class GhostJointStepTests : IDisposable
@@ -33,10 +33,10 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.ResetTestOverrides();
         }
 
-        private static OrbitSegment Fall(double fromUT) => new OrbitSegment
+        private static OrbitSegment Fall(double fromUT, bool predicted = true) => new OrbitSegment
         {
             bodyName = "Kerbin", startUT = fromUT, endUT = LastUT + 600.0, epoch = LastUT, semiMajorAxis = 560000.0, eccentricity = 0.2,
-            inclination = 1.0, meanAnomalyAtEpoch = 2.6, isPredicted = true,
+            inclination = 1.0, meanAnomalyAtEpoch = 2.6, isPredicted = predicted,
         };
 
         // A place on the orbit at its own time, as the recorder writes it: over the ground.
@@ -142,6 +142,104 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((pose.WorldPos - kerbin.position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, 0.0, Fading(ut) + 0.05);
         }
 
+        private const double Hole = 0.18, CoastEndUT = LastUT + 60.0;
+
+        private static TrackSection Section(bool besideItsParent, List<TrajectoryPoint> own, SegmentEnvironment environment = SegmentEnvironment.ExoBallistic)
+            => new TrackSection
+            {
+                referenceFrame = besideItsParent ? ReferenceFrame.Relative : ReferenceFrame.Absolute, environment = environment,
+                startUT = own[0].ut, endUT = own[own.Count - 1].ut, checkpoints = new List<OrbitSegment>(),
+                anchorRecordingId = besideItsParent ? "ship" : null, bodyFixedFrames = besideItsParent ? own : null,
+                frames = besideItsParent ? own.Select(p => new TrajectoryPoint { ut = p.ut, bodyName = p.bodyName, rotation = p.rotation, latitude = 40.0 }).ToList() : own,
+            };
+
+        // Samples up to LastUT, a recorded coast that begins a moment later, and samples again a moment after its end.
+        private Recording Coast(bool besideItsParent, double hole, bool samplesAgain, SegmentEnvironment before = SegmentEnvironment.ExoBallistic)
+        {
+            OrbitSegment coast = Fall(LastUT + hole, predicted: false);
+            coast.endUT = CoastEndUT;
+            List<TrajectoryPoint> first = Enumerable.Range(0, 5).Select(k => Sample(coast, LastUT - 2.0 + 0.5 * k)).ToList();
+            List<TrajectoryPoint> second = Enumerable.Range(0, 5).Select(k => Sample(coast, CoastEndUT + hole + 0.5 * k)).ToList();
+            var rec = new Recording
+            {
+                RecordingId = "stage", VesselName = "Stage", IsDebris = true, TreeId = "t", ParentAnchorRecordingId = besideItsParent ? "ship" : null,
+                Points = samplesAgain ? first.Concat(second).ToList() : first.ToList(), OrbitSegments = new List<OrbitSegment> { coast },
+                TrackSections = new List<TrackSection>
+                {
+                    Section(besideItsParent, first, before),
+                    new TrackSection
+                    {
+                        referenceFrame = ReferenceFrame.OrbitalCheckpoint, environment = SegmentEnvironment.ExoBallistic, source = TrackSectionSource.Checkpoint,
+                        startUT = coast.startUT, endUT = coast.endUT, checkpoints = new List<OrbitSegment> { coast }, frames = new List<TrajectoryPoint>(),
+                    },
+                },
+            };
+            if (samplesAgain)
+                rec.TrackSections.Add(Section(besideItsParent, second));
+            return rec;
+        }
+
+        // catches: GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT, a stage held on its last sample for 0.18 s and then 307 m on.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void OverAShortHoleBesideARecordedOrbit_TheGhostFliesOn(bool besideItsParent, bool samplesAgain)
+        {
+            Recording rec = Coast(besideItsParent, Hole, samplesAgain);
+            ParsekFlightGhostPositioner positioner = ReplayProbe.NewPositioner(GhostPlaybackLogic.LoopUnitSet.Empty, out _);
+            foreach (double ut in samplesAgain
+                ? new[] { LastUT + 0.01, LastUT + 0.1, LastUT + 0.179, CoastEndUT, CoastEndUT + 0.1, CoastEndUT + 0.179 }
+                : new[] { LastUT + 0.01, LastUT + 0.1, LastUT + 0.179 })
+            {
+                Assert.InRange(OffItsOrbit(positioner, rec, ut), 0.0, 0.5);
+                Assert.InRange(OffItsOrbit(positioner, rec, ut, 11234.5), 0.0, 0.5);
+                int cached = 0;
+                GhostMapPlacementResolver.PlacementPlan icon = GhostMapPlacementResolver.Plan(rec, ut, ref cached);
+                Assert.Equal(GhostMapPlacementResolver.PlacementSource.OrbitTail, icon.Source);
+                Assert.InRange(ut, icon.Segment.startUT, icon.Segment.endUT);
+            }
+        }
+
+        [Fact]
+        public void ALongerHole_AndAShipOnTheGround_AreNotFlownOver()
+        {
+            Assert.True(OrbitAcrossShortHole.TryFind(Coast(false, 0.5, true), LastUT + 0.3, out _, out _, out _));
+            Recording gone = Coast(true, 0.6, true);
+            Assert.False(OrbitAcrossShortHole.TryFind(gone, LastUT + 0.3, out _, out _, out _));
+            Assert.False(OrbitAcrossShortHole.TryFind(gone, CoastEndUT + 0.3, out _, out _, out _));
+            world.StandAt(LastUT + 0.3, "Kerbin");
+            Assert.False(ReplayProbe.NewPositioner(GhostPlaybackLogic.LoopUnitSet.Empty, out _)
+                .TryResolvePlaybackWorldPosition(0, gone, new GhostPlaybackState(), LastUT + 0.3, out _));
+            Assert.False(OrbitAcrossShortHole.TryFind(Coast(false, Hole, true, SegmentEnvironment.SurfaceStationary), LastUT + 0.1, out _, out _, out _));
+            Recording rec = Coast(false, Hole, true);
+            foreach (double ut in new[] { LastUT - 0.1, LastUT + Hole, LastUT + 30.0, CoastEndUT + Hole, double.NaN })
+                Assert.False(OrbitAcrossShortHole.TryFind(rec, ut, out _, out _, out _));
+        }
+
+        [Fact]
+        public void OverTheSpaceCenter_ItFliesOnOverAShortHole()
+        {
+            Recording rec = Coast(false, Hole, false);
+            double ut = LastUT + 0.1;
+            world.StandAt(ut, "Kerbin");
+            int cached = 0, source = -1;
+            Assert.True(ParsekKSC.TryInterpolateKscPlaybackPose(rec, ref cached, ref source, ut, Ground, NoAnchor, out ParsekKSC.KscPoseResolution pose, Body, Turn));
+            Assert.InRange((pose.WorldPos - world["Kerbin"].position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, 0.0, 0.5);
+        }
+
+        // catches: the draw left on the flat points where the read behind it (tested above) is on the orbit.
+        [Fact]
+        public void TheDrawAsksForTheOrbitOverAShortHole_BeforeItsFlatPoints()
+        {
+            string draw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.cs")));
+            int entry = draw.IndexOf("void InterpolateAndPositionEntryCore(", StringComparison.Ordinal);
+            int hole = draw.IndexOf("OrbitAcrossShortHole.TryFind(traj, ut,", entry, StringComparison.Ordinal);
+            Assert.InRange(hole, entry, draw.IndexOf("pointFrameSource: \"flat-points\"", entry, StringComparison.Ordinal));
+        }
+
         private bool Ground(string body, double lat, double lon, double alt, out Vector3d at, out Quaternion attitude)
         {
             (at, attitude) = (world[body].GetWorldSurfacePosition(lat, lon, alt), ParsekFlight.PlaybackBodyRotationForTesting(world[body]));
@@ -156,5 +254,11 @@ namespace Parsek.Tests.LoopRules
 
         private bool Turn(string body, BodyFixedTurn shift, out GhostPlaybackLogic.TailPlanetTurn turn)
             => GhostPlaybackLogic.TryResolveTailPlanetTurn(world[body], shift, out turn);
+
+        private static bool NoAnchor(Recording rec, TrackSection section, int index, double ut, out ParsekKSC.KscAnchorFrame anchor)
+        {
+            anchor = default(ParsekKSC.KscAnchorFrame);
+            return false;
+        }
     }
 }

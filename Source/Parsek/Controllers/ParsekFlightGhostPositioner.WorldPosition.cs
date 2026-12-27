@@ -284,6 +284,13 @@ namespace Parsek
                 return true;
             }
 
+            if (OrbitAcrossShortHole.TryFind(traj, playbackUT, out OrbitSegment acrossHole, out int acrossHoleIdx, out _)
+                && TryResolveOrbitWorldPosition(new List<OrbitSegment> { acrossHole }, playbackUT,
+                    index * 10000 + acrossHoleIdx, out worldPos, state, coastLeadSeconds, traj))
+            {
+                return true;
+            }
+
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
             if (!surfaceSkip
                 && TryResolveOrbitWorldPosition(

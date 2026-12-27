@@ -59,6 +59,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## ~~GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT: a stage stands still for up to half a second where its recording goes over to an orbit, then jumps~~ [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays and loops, low; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Career mission 47: rec d41239ef stops for 0.04 s over the Mun and jumps 24 m, rec 24216999 for 0.18 s at Kerbin and jumps 307 m. Of the 667 recordings of that career, 19 end their samples this way and 30 more places lie in the middle of a recording (up to 0.4 s); two go from the orbit back to samples.
+- Cause: the recorder closes the samples with the last physics frame and opens the stored orbit a few frames later. No section and no orbit holds the moment between. Such a hole counts as covered (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`), but the flat points drew it, held on the last one. Only a predicted orbit was flown back to the last point.
+- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. The drawn ghost, the place every distance reads, the map icon and, past the last sample, the Space Center ask it. A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
+- Tests: `GhostJointStepTests`.
+
+---
+
 ## LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, high; OPEN]
 
 - Missions 47 and 53, and a few metres in 52. In 47 the lander of the flight still stands in orbit as a real ship, so the loop takes it for a station (`station=674585384 name='Mun 9 - CL Lander' inPlace=true ... -> the loop flies to the real one`): at the dock its two ships are 18.4 km apart, and at the undock (recorded 85461082.6) the looped ship jumps by 19 km. In 53 the probe starts beside the real mother ship where that stands today, 111 m from its place, and steps over to its own path within half a second.

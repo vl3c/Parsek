@@ -170,6 +170,17 @@ namespace Parsek
                     tailTurnLookup, replayOffsetSeconds, loopTurnBack);
             }
 
+            // A moment left out between the last sample and a recorded orbit. One between recorded points stays
+            // theirs here, as the whole orbit does.
+            if (bodyStateLookup != null
+                && rec.Points != null && rec.Points.Count > 0 && targetUT > rec.Points[rec.Points.Count - 1].ut
+                && OrbitAcrossShortHole.TryFind(rec, targetUT, out OrbitSegment acrossHole, out _, out _))
+            {
+                return TryResolveKscTailPose(
+                    rec, acrossHole, targetUT, surfaceLookup, bodyStateLookup, out pose,
+                    tailTurnLookup, replayOffsetSeconds, loopTurnBack);
+            }
+
             // A direct hop's held coast lies between recorded points, which would hold the ship at
             // one place for the whole hold: it is flown on round the coast's own orbit.
             if (bodyStateLookup != null && loopTurnBack.CoastLeadSeconds != 0.0

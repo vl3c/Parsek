@@ -307,6 +307,17 @@ namespace Parsek
                 return plan;
             }
 
+            // The icon flies over a moment the recording left out beside an orbit, as the ghost does, but for an
+            // orbit so short that the samples on both sides place the icon across it.
+            if (OrbitAcrossShortHole.TryFind(rec, ut, out OrbitSegment acrossHole, out _, out int acrossHoleSection)
+                && !IsShortCheckpointBridge(rec.TrackSections, acrossHoleSection))
+            {
+                plan.Source = PlacementSource.OrbitTail;
+                plan.Segment = acrossHole;
+                plan.BodyName = acrossHole.bodyName;
+                return plan;
+            }
+
             // A surface ending holds its last sample: every rule below then reads that UT.
             bool surfaceHold = TryGetSurfaceHoldUT(rec, ut, out double holdUT);
             double sampleUT = surfaceHold ? holdUT : ut;
