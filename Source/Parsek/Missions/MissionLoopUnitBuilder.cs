@@ -716,7 +716,7 @@ namespace Parsek
             // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
             //        timing above is final, so the unit is known to be flat or not. None changes nothing.
             ApplyStayCuts(
-                mission, dockedCuts, leadCuts, autoLoopIntervalSeconds, launch.Reaim.HasValue || launch.ReaimSchedule.HasValue, spanStartUT, spanEndUT,
+                mission, settings, dockedCuts, leadCuts, autoLoopIntervalSeconds, launch.Reaim.HasValue || launch.ReaimSchedule.HasValue, spanStartUT, spanEndUT,
                 launch.RelaunchSchedule, launch.PhaseLocked, request.Periods.P,
                 ref launch.LoiterCuts, ref launch.PhaseAnchorUT, ref launch.CadenceSeconds, ref launch.OverlapCadenceSeconds);
 

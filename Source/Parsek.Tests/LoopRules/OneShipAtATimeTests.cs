@@ -174,6 +174,30 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(firstUT, GhostPlaybackLogic.NextLoopLaunchUT(again.Unit, loadUT), 2);
         }
 
+        // catches: docked time on the ground kept by a loop whose interval nobody set, for copies it no longer sends; or taken
+        // away from the copies that are still under way at the update.
+        [Fact]
+        public void DockedTimeOnTheGround_IsLeftOut_ButNotOfTheShipsUnderWay()
+        {
+            LoopFlight l = LoopFlight.Fixture(world, "rover-route-recorded").Loop(Untouched);
+            double recorded = l.Unit.SpanEndUT - l.Unit.SpanStartUT, lasts = GhostPlaybackLogic.PlayedSpanSeconds(l.Unit);
+            Assert.True(GhostPlaybackLogic.LeavesOutDockedTime(l.Unit) && lasts < recorded - 30.0, lasts + " of " + recorded);
+            Assert.Equal(lasts, l.Unit.CadenceSeconds, 6);
+            Assert.Equal(lasts, l.Unit.OverlapCadenceSeconds, 6);
+            Assert.DoesNotContain(log, x => x.Contains("stay cuts refused"));
+
+            double loadUT = l.Mission.LoopAnchorUT + 5.37 * recorded;
+            l.Mission.LoopRules107FromUT = loadUT;
+            l = l.Reload(loadUT);
+            GhostPlaybackLogic.LoopUnit old = l.Unit;
+            while (old.EarlierRun != null) old = old.EarlierRun.Unit;
+            Assert.False(GhostPlaybackLogic.LeavesOutDockedTime(old));
+            Assert.True(GhostPlaybackLogic.OverlapsItself(old) && GhostPlaybackLogic.LeavesOutDockedTime(l.Unit));
+            double untilUT = l.Unit.EarlierRun.UntilUT, firstUT = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, loadUT);
+            Assert.True(untilUT >= loadUT + 0.5 * recorded && firstUT >= untilUT - 1e-3, firstUT + " " + untilUT);
+            Assert.Equal(lasts, l.Unit.OverlapCadenceSeconds, 6);
+        }
+
         // The same mission switched off and on again at a time.
         private static LoopFlight Loop2(LoopFlight l, double ut)
         {

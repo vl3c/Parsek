@@ -257,8 +257,8 @@ namespace Parsek.Tests
         };
 
         // catches: a number the player chose changed, an automatic interval left at the recorded
-        // run, copies that overlap drawn over a cut (they are placed without it), or copies of a loop
-        // whose interval nobody set (it flies one ship at a time; its stays are still kept, see the todo).
+        // run, copies that overlap drawn over a cut (they are placed without it), or a loop whose interval
+        // nobody set that keeps its stays: it flies one ship at a time, so no copy stands in the way of a cut.
         [Theory]
         [InlineData(200.0, false, 200.0, true)]
         [InlineData(170.0, false, 170.0, true)]
@@ -266,8 +266,8 @@ namespace Parsek.Tests
         [InlineData(30.0, false, 264.2, false)]
         [InlineData(300.0, true, Played, true)]     // Auto that does not overlap: end to end
         [InlineData(160.0, false, 264.2, false)]
-        [InlineData(10.0, false, 264.2, false)]     // the default period of a new mission
-        [InlineData(30.0, true, 264.2, false)]      // the default automatic period
+        [InlineData(10.0, false, Played, true)]     // the default period of a new mission
+        [InlineData(30.0, true, Played, true)]      // the default automatic period
         public void TheInterval(double interval, bool auto, double cadence, bool cut)
         {
             Relay relay = LoadRelay();
@@ -276,12 +276,10 @@ namespace Parsek.Tests
 
             Assert.Equal(cadence, unit.CadenceSeconds, 2);
             Assert.Equal(cut, GhostPlaybackLogic.LeavesOutDockedTime(unit));
-            bool nobodySetIt = auto || interval == 10.0;
-            Assert.Equal(!cut && !nobodySetIt, GhostPlaybackLogic.UnitMemberOverlaps(unit));
+            Assert.Equal(!cut, GhostPlaybackLogic.UnitMemberOverlaps(unit));
             Assert.Equal(!cut, logLines.Any(l => l.Contains("stay cuts refused: overlapping-copies")));
             if (!cut)
-                Assert.Equal(nobodySetIt ? cadence : Math.Max(interval, Recorded / GhostPlayback.MaxOverlapMissionInstances),
-                    unit.OverlapCadenceSeconds, 2);
+                Assert.Equal(Math.Max(interval, Recorded / GhostPlayback.MaxOverlapMissionInstances), unit.OverlapCadenceSeconds, 2);
         }
 
         // ------------------------------------------------------------------
@@ -591,9 +589,10 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Docked stays of the loop:"));
         }
 
-        // catches: any other committed mission changing. Each one is built with a long interval, as a
-        // mission and as it was before (route-owned plans nothing): only the ground relays and the
-        // rover route differ, and at the default interval nothing does.
+        // catches: any other committed mission changing, or one of these whose docked time is left out only for an interval the
+        // player set. Each one is built with the default interval and a long one, as a mission and as it was before
+        // (route-owned plans nothing): only the ground relays and the rover route differ, by their cuts and, with the default
+        // interval, by leaving when the shorter run has ended.
         [Fact]
         public void CommittedFixtures_OnlyTheGroundDocksChange()
         {
@@ -617,15 +616,18 @@ namespace Parsek.Tests
                         if (built[0] == built[1])
                             continue;
                         changed.Add(fixture + " " + interval.ToString(IC));
-                        Assert.Equal(built[0], System.Text.RegularExpressions.Regex.Replace(built[1], @"\|cuts=[^|]+", "|cuts="));
+                        // The two cadences are the third and the fourth number.
+                        string Same(string unit) => System.Text.RegularExpressions.Regex.Replace(unit, interval == 10.0
+                            ? @"^([^|]*\|[^|]*\|)[^|]*\|[^|]*|\|cuts=[^|]+" : @"\|cuts=[^|]+", m => m.Groups[1].Value);
+                        Assert.Equal(Same(built[0] + ";").Replace("|cuts=", ""), Same(built[1] + ";").Replace("|cuts=", ""));
                     }
                 }
             }
             Assert.Equal(new[]
             {
-                "miner-launch-recorded 100000", "rover-relay-c-parts-only 100000", "rover-relay-c-recorded 100000", "rover-relay-c-recorded-career 100000", "rover-relay-c-trimmed-only 100000",
-                "rover-relay-recorded 100000", "rover-route-recorded 100000", "rover-route-recorded-career 100000"
-            }, changed);
+                "miner-launch-recorded", "rover-relay-c-parts-only", "rover-relay-c-recorded", "rover-relay-c-recorded-career", "rover-relay-c-trimmed-only",
+                "rover-relay-recorded", "rover-route-recorded", "rover-route-recorded-career"
+            }.SelectMany(f => new[] { f + " 10", f + " 100000" }), changed);
         }
     }
 }
