@@ -304,23 +304,92 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
 
 ### R7-12 Friends' loops and supply routes are drawn
 
-Owner: "ghosts and map icons + trajectories should be rendered for these also".
+Owner: "ghosts and map icons + trajectories should be rendered for these also". Rewritten 2026-12-27 after the look this task asked
+for first. Paths are under `Source/Parsek/`.
 
-- **Today:** a rival's flight plays once, at its date, and `RivalFlight.LoopPlayback` is always false; a loop or a route is not in the shared
-  files at all, so a friend's busy station looks parked.
-- **Change, in three pull requests:**
-  1. *Share it.* The standing gets an optional block per looped mission and per running route: the recordings it uses, its launch times by the owner's own rules
-     (`docs/dev/route-and-loop-rules.md`), from which game date and until which. The owner's game works the times out; a viewer never plans a friend's launches.
-     Resources, stock and money of a route are never shared (design 6.4).
-  2. *Fly it.* The rival lane draws the ships of the shared times with the loop code of the player's own ghosts, through the lane's own loop units. A stop at a
-     station is drawn at the friend's station as it stands in the viewer's world, never at a vessel of the local game.
-  3. *Map and Tracking Station.* Icon, path and row like every rival ship. All of it obeys the ghost budget; the ships of a loop have the lowest priority after what
-     is near.
-- **What does not change:** they earn nothing, are never relays, cannot be docked to.
-- **Look at first:** what one looped mission costs in the shared folder and in a frame with four players; loops that wait for a real station, whose time depends on the
-  owner's world. This plan's section is rewritten after that look and shown to the owner again when it changes what is drawn.
-- **Proof:** unit tests over built folders; the isolation lane (nothing of the local save changes); two new lanes, a loop to the Mun and a route to a station.
-- **Size:** XL (three pull requests). **Depends on:** the final merge of 1.0.6, whose loop code it uses. **PC:** flight.
+**What the look found**
+
+- *The own game plans a loop in one place.* `Missions/MissionLoopUnitBuilder.cs:177` (`Build`), called by `Controllers/ParsekFlightPlaybackHost.cs:3022`,
+  `ParsekTrackingStation.cs:728` and `ParsekKSC.cs:1283`; routes come in as missions (`Logistics/RouteGhostDriverSelector.cs`). It needs the whole mission, the
+  planets and the live stations, and some launches are searched for seconds (`Missions/ISearchedLaunches.cs`). A friend's PC lacks the stations, so it cannot plan.
+- *The plan is no file.* `LoopUnit` (`Ghost/GhostPlaybackLogic.SpanClock.cs:82`) is built anew in every scene, names recordings by their place in the own list and
+  looks at live vessels. A launch is a clock (now to recorded time, `:2361`) plus corrections made while drawing (`Ghost/GhostPlaybackEngine.LoopUnits.cs:250`): waits cut
+  or added and a path of its own (`LaunchTimingEntry`, `Missions/MissionPeriodicity.cs:3430`), turns, holds, the approach to a station.
+- *A plain loop needs none of these.* Round one planet, with no station, it leaves on whole turns of the planet (`docs/dev/route-and-loop-rules.md` section 1,
+  `Solve` in `Missions/MissionPeriodicity.cs:986`), so each launch is the recorded flight moved in time and nothing else.
+- *The earlier plan was wrong in one point:* the own loop code must not run in the friends' lane. It reads the own game: rows (`SpanClock.cs:3608`), the shared store of
+  aimed arcs (`:3548`), own missions (`GhostPlaybackLogic.SeatDismount.cs:125`), real vessels by id (`Controllers/ParsekFlightGhostPositioner.Loop.cs:255`). `RivalLaneWiringGateTests.cs:41` already forbids the lane to give its engine loop units.
+- *A flight moved in time needs no loop code.* `RaceWorld/RivalFlight.cs` with later dates gets ghost, icon, orbit line and Tracking Station row from what is there
+  (`RivalMapPresence.Decide`). Missing is a place that takes the next launch: the lane (`Controllers/ParsekFlightRivalLane.cs:97`) and the map (`RivalMapPresence.cs:105`)
+  make one place per flight when the scene begins. In the air a friend has an icon and no line, as today.
+- *No stop date is kept.* Switching a loop off only clears its box (`Missions/MissionStore.cs:476`).
+
+**What could be shared, for one loop** (sizes are estimates from the key names and from 1,038 committed trajectory files)
+
+| | Size | Changes | When the two games differ |
+|---|---|---|---|
+| Launch dates alone | 0.2 KB, 60 bytes more per recording | when it is switched or changed | right for plain loops; a cut wait, a turn or an aimed arc puts the ship in the wrong place |
+| **Launches as the owner's game draws them** | the same for a plain loop; else 0.3 to 0.6 KB per launch, about 5 KB for 12 launches | also when the listed launches run low, or its station moves | right; the viewer adds nothing of his own |
+| A new trajectory per launch | 8 KB per recording (median), 44 KB for one in ten, each launch | at every launch | right, but thousands of files |
+
+The second is taken. A standing is written whole at each change (`RaceCore/RaceSync.Export.cs`), so nothing in it may move with the clock.
+
+**What is shared:** an optional block `LOOPS` in the standing, one row per looped mission or running route.
+- The recordings with the part of each that is shown, first launch, `fromUT`, and `untilUT` once it was stopped.
+- Plain loop: the step between launches. Any other: a list of launches, each as stretches (game date, recorded date, length) with a turn, or an orbit in
+  place of the recorded one. 12 launches ahead, refilled when 4 are left; of the past ones the newest 40.
+- The first sync that finds a loop off, changed or deleted closes its row with that date and keeps it. A scene where no plan was made (the editor) changes nothing.
+- Never: cargo, stock, money, why a route waits. Design 4.3 lists "supply routes and their cargo" as never shared; it becomes "a route's cargo".
+- An older build passes over the block (`RaceCore/StandingCodec.cs:10`) and shows the flight once, as today, so the format number stays. Every node counts for its limit of
+  20,000 (`:19`): at most 2,000 here. A bad row is dropped alone, never the standing.
+
+**What is drawn**
+
+| Case | The viewer sees, at his own game date |
+|---|---|
+| Before the loop's first launch | The flight once, at its date. A loop starts after its flight has ended, so the two never overlap |
+| Loop stopped, changed, deleted | The old launches up to that date, then the new ones or none. A ship under way is gone at that date, as in the owner's game |
+| Friend behind or ahead in game time | The launches of the viewer's date, whatever the friend's clock says (question 1) |
+| The loop's station moved or is gone | The loop goes on, beside a ghost of the station where it was recorded, as its owner sees it |
+| A route that waits | No ship once it is known that it stayed home (question 2) |
+| Between two planets | One ship per window, each on its own arc, at most 20 |
+
+A change shows at the next scene, like everything of a friend (design 7.6). They earn nothing, are never relays and cannot be docked to.
+
+**What it costs:** three friends with ten loops each near one planet are 30 ships, about 150 recordings with their stages. Measured so far: 0.95 ms a frame with 24
+friends' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15 on the map (RACE-38), 0.6 ms for one 73-part ship close by (S11). So:
+- icon and orbit line for every ship; the ship itself only near the player, in the places parked ships may take (16 of 24, `RaceWorld/RivalGhostRoom.cs`);
+- a loop's files are opened once per scene, not per launch (a big craft takes 40 to 60 ms, spread out; at most 300 opens, `RivalLaneFrame.cs:197`);
+- its map ship stays from launch to launch. In fast warp, where launches pass within a second, one copy per frame is moved on.
+
+**Pull requests, in order**
+
+1. **Plain loops, whole.** (L) Loops round one planet, no dock, not shorter than the flight, on whole turns of the planet or with no orbit in them, flying as they do in the
+   owner's game: ground to orbit, an orbit and home, a plane, a rover. The exporter checks each of these and logs every loop it leaves out and why. Block, reader, the place
+   that takes the next launch, map and Tracking Station. A ship that the owner's game draws on past its last recording (`Ghost/LoopTails.cs`) ends with it until the next pull request.
+   Every other loop shows its flight once, as today. Useful alone.
+   *Tests:* codec (bad row, limits, `de-DE`, an older reader); same digest after 1,000 launches; each date of the table; the place of a moved flight against the own
+   engine's, within 1 m; the isolation gate over the lane's files (`RivalLaneWiringGateTests`), single player byte-identical.
+   *Lanes:* RACE-43, a friend's loop round Kerbin over three launches, a stop, and a warp; RACE-4 with a loop in its folder.
+2. **Launches with cut waits, turns and aimed arcs.** (L to XL, the hard one) Moons, planets, several ships at once. No single place in the game says how a launch is
+   drawn: only trips past planets have one (`Reaim/TourPath.cs`), the rest is worked out while drawing. That reader comes first, in the Missions code, with no change to what is drawn.
+   *Tests:* every committed loop fixture, 50 dates each, shared plan against own ghost within 1 km; what the reader cannot say is left out and counted.
+   *Lanes:* RACE-44, a loop to the Mun; RACE-45, three friends with ten loops each, `meanMs` under 5.
+3. **Loops with stations.** (L) The ship is drawn at the friend's station as it stands in the viewer's world, or at its recorded ghost, never at a vessel of the local game.
+   *Tests:* station there, moved, gone; a local vessel with the same id. *Lane:* RACE-46, beside a friend's station while his loop docks.
+4. **Supply routes.** (M) Held launches (`Logistics/RouteLaunchGate.cs`), pause, delete, several stops. *Tests:* a held, a paused and a deleted route; no cargo word in the
+   standing. *Lane:* RACE-47, a route to a station whose second ship stays home.
+
+**Questions for the owner**
+
+1. *Your friend stopped playing at year 2 and you are in year 5. Do his loops still fly?* (a) Yes: a loop round one planet flies on and on, one to a moon or
+   another planet for as many launches as his game listed (12). (b) Only up to his own date. (c) One year past his date. **Pick: (a)**: a busy sky is the point, and his next session fills the list again.
+2. *A friend's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* (a) Yes, and it is taken out once his game says that it
+   stayed home. (b) Only ships that really left, so when you are ahead of him you see none. **Pick: (a)**: (b) leaves the sky empty for whoever plays ahead.
+3. *Ten loops of each friend are 30 more icons, lines and Tracking Station rows.* (a) Show them all; the switch that hides a friend hides his loops too. (b) Lines only for
+   the ship you point at. (c) Icons only near the planet you are at. **Pick: (a)**: it is what you asked for, with nothing new to learn.
+
+**Size:** XL (four pull requests). **Depends on:** the final merge of 1.0.6. **PC:** flight.
 
 ## 5. Two copies in place of a second person
 
