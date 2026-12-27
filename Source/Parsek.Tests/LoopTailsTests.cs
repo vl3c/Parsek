@@ -348,6 +348,36 @@ namespace Parsek.Tests
                 recs.Select((r, i) => (r.RecordingId, i)).ToDictionary(p => p.RecordingId, p => p.i), spanEnd, stations.ToList());
         }
 
+        // catches: a piece of no length taken for the ship's next recording, so the ship is gone until the one after it (a probe
+        // of the career for 7.8 million seconds). The last piece still says how the ship ended.
+        [Theory]
+        [InlineData(true, 300.0, null)]
+        [InlineData(false, 300.0, null)]
+        [InlineData(true, 450.0, null)]
+        [InlineData(true, 450.0, TerminalState.Orbiting)]
+        [InlineData(true, 450.0, TerminalState.Docked)]
+        public void APieceOfNoLength_TakesNothingOver(bool behind, double at, TerminalState? endsAs)
+        {
+            Recording a = Piece("a", 100.0, 200.0, TerminalState.Orbiting), b = Piece("b", 300.0, 400.0, TerminalState.Orbiting),
+                empty = Piece("empty", at, at, endsAs), c = Piece("c", 700.0, 800.0, TerminalState.Orbiting);
+            var recs = behind ? new List<Recording> { a, b, empty, c } : new List<Recording> { a, empty, b, c };
+            foreach (Recording rec in recs)
+                rec.ChainIndex = recs.IndexOf(rec);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows = recs.Select((r, i) => (r, i)).Where(p => p.r != empty)
+                .ToDictionary(p => p.i, p => new GhostPlaybackLogic.LoopUnit.MemberWindow(p.r.StartUT, p.r.EndUT));
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn = Drawn(windows, recs, 900.0);
+            (double, string) Tail(Recording of) => (drawn[recs.IndexOf(of)].EndUT, drawn[recs.IndexOf(of)].NextRecordingId);
+            Assert.Equal((300.0, "b"), Tail(a));
+            Assert.Equal(endsAs == TerminalState.Docked ? (400.0, (string)null) : (700.0, "c"), Tail(b));
+            Assert.Equal((900.0, (string)null), Tail(c));
+
+            recs.Remove(c);
+            windows.Remove(3);
+            empty.TerminalStateValue = TerminalState.Destroyed;
+            if (behind)
+                Assert.Equal(400.0, Drawn(windows, recs, 900.0)[1].EndUT);
+        }
+
         // catches: a second copy of a real station flying beside it for the rest of the flight; a ship drawn on its own orbit
         // while it is docked.
         [Fact]

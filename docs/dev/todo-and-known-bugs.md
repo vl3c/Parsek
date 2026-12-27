@@ -62,9 +62,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOOP-PROBE-GONE-BESIDE-AN-EMPTY-PIECE: a looped probe is not drawn for most of a year [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low, rare; OPEN]
+## ~~LOOP-PROBE-GONE-BESIDE-AN-EMPTY-PIECE: a looped probe is not drawn for most of a year~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low, rare; FIXED 2026-12-27, computed]
 
-- Mission 51, ship 8f75724c, from recorded 150422133 for 7.8 million seconds. Two pieces of the ship start at the same instant and one of them is empty. `MissionLoopUnitBuilder.WithDrawnTails` takes the empty one for the next piece, by the order in the list, so the piece before the gap gets no tail to the real next one.
+- Mission 51, ship 8f75724c, from recorded 150423635.9 for 7.8 million seconds.
+- Cause: the ship's piece `dbf4fddb` has no length (one sample, start = end = 150422133.544) and starts with the next one, `c75c9af1`. `MissionLoopUnitBuilder.WithDrawnTails` sorts the pieces by start and then by their place in the list, and the empty one came after `c75c9af1`. It was taken for the next piece, which has nothing to draw past the end of `c75c9af1`, so there was no tail up to the real next one, `d3a6cef0`.
+- Fix: a piece of no length is not one of the ship's pieces there, unless it is the last one or says how the ship ended (docked, destroyed). Tests: `LoopTailsTests.APieceOfNoLength_TakesNothingOver`.
 
 ---
 
