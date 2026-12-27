@@ -15,6 +15,8 @@ namespace Parsek
     {
         private readonly RaceRuntime race;
         private readonly RivalStore store;
+        private readonly RivalPlaces places;
+        private readonly Action<int, RivalFlight> replaced;
         private readonly RivalOpenQueue opens;
         private readonly RivalMapPresence map;
         private readonly Func<string, bool> isShown;
@@ -50,14 +52,17 @@ namespace Parsek
             this.race = race;
             isShown = race.IsRivalShown;
             opens = new RivalOpenQueue(Open);
+            replaced = (slot, before) => map.Replace(places.Flights[slot]);
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
             try
             {
                 race.SceneReady(GameScenes.TRACKSTATION, CoastBridgePlayback.LiveBodies);
                 store = race.Rivals;
-                map = new RivalMapPresence(store.Flights, new RivalStyleSource(store.Looks), isShown);
+                places = new RivalPlaces(store, CoastBridgePlayback.LiveBodies);
+                map = new RivalMapPresence(places.Flights, new RivalStyleSource(store.Looks), isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "station lane built flights="
-                    + store.Flights.Count.ToString(CultureInfo.InvariantCulture));
+                    + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
+                    + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count.ToString(CultureInfo.InvariantCulture) : ""));
             }
             catch (Exception ex)
             {
@@ -82,7 +87,9 @@ namespace Parsek
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
             try
             {
-                opens.Tick(store.Flights, ut, RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate), isShown);
+                double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
+                places.Tick(ut, lead, replaced);
+                opens.Tick(places.Flights, ut, lead, isShown);
                 // Stock builds its list again for a vessel that goes, not for one that is loaded.
                 if (map.Tick(ut, Time.realtimeSinceStartup))
                     GhostMapPresence.TryRefreshLiveTrackingStationVesselList("rival-map");

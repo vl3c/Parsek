@@ -19,6 +19,7 @@ namespace Parsek.Tests.Race
         private readonly List<string> logLines = new List<string>();
         private readonly string raceDir = Path.Combine(Path.GetTempPath(), "parsek-rival-isolation-" + Guid.NewGuid().ToString("N"));
         private readonly GameScenes originalScene = HighLogic.LoadedScene;
+        private const double Day = 21549.425183089825;
         private int flagsPlanted;
 
         public RivalIsolationByteIdentityTests()
@@ -84,15 +85,20 @@ namespace Parsek.Tests.Race
             foreach (RivalFlight flight in store.Flights)
                 Assert.True(RivalFlightLoader.TryLoadPayload(flight, store.PathsOf(flight), RivalFlightFlattenTests.Body, name => true, out string reason),
                     flight.RecordingId + ": " + reason);
-            var flags = new TrajectoryPlaybackFlags[store.Flights.Count];
-            var verdicts = new RivalLaneVerdict[store.Flights.Count];
-            int played = 0, onMap = 0, standing = 0;
+            var places = new RivalPlaces(store, RivalFlightFlattenTests.Body);
+            var flags = new TrajectoryPlaybackFlags[places.Flights.Count];
+            var verdicts = new RivalLaneVerdict[places.Flights.Count];
+            int played = 0, onMap = 0, standing = 0, again = 0;
             foreach (double ut in store.Flights.SelectMany(f => new[] { f.StartUT, 0.5 * (f.StartUT + f.FlightEndUT), f.FlightEndUT, f.FlightEndUT + 100.0 })
-                .Concat(store.Flags.Select(f => f.FromUT)).Distinct().OrderBy(ut => ut))
+                .Concat(store.Flags.Select(f => f.FromUT)).Concat(store.LoopShips.SelectMany(l => new[] { 1, 2, 50 }.Select(n => l.At(0).StartUT + n * Day + 300)))
+                .Distinct().OrderBy(ut => ut))
             {
-                RivalLaneFrame.ComputeFlags(store.Flights, ut, 60.0, race.IsRivalShown, flags, verdicts);
+                foreach (RivalLoopShip ship in store.LoopShips)
+                    places.Tick(ut, 60.0, (slot, before) => { });
+                RivalLaneFrame.ComputeFlags(places.Flights, ut, 60.0, race.IsRivalShown, flags, verdicts);
                 played += verdicts.Count(v => v == RivalLaneVerdict.Play);
-                foreach (RivalFlight flight in store.Flights)
+                again += verdicts.Skip(store.Flights.Count).Count(v => v == RivalLaneVerdict.Play);
+                foreach (RivalFlight flight in places.Flights)
                 {
                     int sample = 0;
                     if (RivalMapPresence.Decide(flight, ut, true, ref sample).PlaceKind != default(RivalMapKind))
@@ -101,6 +107,7 @@ namespace Parsek.Tests.Race
                 standing += store.Flags.Count(f => f.StandsAt(ut));
             }
             race.SceneExit();
+            Assert.True(again > 0 || store.LoopShips.Count == 0, "no loop flew");
             // Not one of them, and the comparison would prove nothing.
             Assert.True(played > 0 && onMap > 0 && standing > 0, "played " + played + ", on the map " + onMap + ", flags " + standing);
             return store;
@@ -160,7 +167,7 @@ namespace Parsek.Tests.Race
 
             string withRivals = SaveWith(rivals);
 
-            Assert.Matches(@"\[RivalStore\] built rivals=3 flights=[1-9][0-9]* unplayable=0 .* leftovers=[1-9][0-9]* flags=[1-9]",
+            Assert.Matches(@"\[RivalStore\] built rivals=3 flights=[1-9][0-9]* unplayable=0 .* leftovers=[1-9][0-9]* flags=[1-9][0-9]* loopShips=1",
                 Assert.Single(logLines, l => l.Contains("[RivalStore] built ")));
             AssertSame(alone, withRivals);
             Assert.Equal(0, flagsPlanted);

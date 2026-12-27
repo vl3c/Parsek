@@ -120,6 +120,58 @@ namespace Parsek.Tests
             Assert.Equal(stages, loop.Ships.Select(s => s.RecordingId).Where(id => tree.Recordings[id].IsDebris).ToArray());
         }
 
+        /// <summary>
+        /// Two games draw the loop, each by its own code: the owner's by the unit's clock, a friend's by the row alone.
+        /// The same ships are there at every date, and at the same moment of their flight to a tenth of a millisecond,
+        /// over the ground of the same whole turns: under a metre apart on the fastest orbit round Kerbin.
+        /// </summary>
+        [Theory]
+        [InlineData("cs-career-orbit", "CS Orbiter", 0)]
+        [InlineData("kerbin-splashdown-recorded", "Kerbal X", 0)]
+        [InlineData("refly-a-recorded", "Kerbal X With Probe", 0)]
+        [InlineData("air-circuit-recorded", "Mallard", 2)]
+        public void AFriendsGame_DrawsEachShip_WhereTheOwnGameDoes(string fixture, string name, double everyHours)
+        {
+            Mission mission = Fly(fixture, name, everyHours);
+            GhostPlaybackLogic.LoopUnit unit = Plan(mission).UnitsByOwner.Values.Single();
+            PlainLoop loop;
+            Assert.Null(Read(mission, out loop));
+            var row = new StandingLoop { TreeId = loop.TreeId, FirstUT = loop.FirstUT, EverySeconds = loop.EverySeconds, StartUT = loop.StartUT, FromUT = loop.FirstUT };
+            var drawn = new Dictionary<string, RivalLoopShip>();
+            foreach (PlainLoopShip ship in loop.Ships)
+            {
+                Recording rec = tree.Recordings[ship.RecordingId];
+                var friend = new RivalLoopShip(new RivalFlight(new RivalFlightHeader { PlayerId = "p", RecordingId = rec.RecordingId, StartUT = rec.StartUT, EndUT = rec.EndUT, Playable = true }));
+                friend.Add(row, new StandingLoopShip { RecordingId = rec.RecordingId, StartUT = ship.StartUT, EndUT = ship.EndUT, DrawnUntilUT = ship.DrawnUntilUT }, ship.DrawnUntilUT);
+                drawn[ship.RecordingId] = friend;
+            }
+            double day = world.Bodies.RotationPeriod("Kerbin");
+            int there = 0;
+            foreach (int launch in new[] { 0, 1, 2, 1000 })
+                for (double into = 0.5; into < loop.EverySeconds; into += loop.EverySeconds / 2003)
+                {
+                    double ut = loop.FirstUT + launch * loop.EverySeconds + into;
+                    foreach (int index in unit.MemberIndices)
+                    {
+                        double at;
+                        long cycle;
+                        double from = unit.MemberStartUT(index, rows[index].StartUT), until = unit.MemberEndUT(index, rows[index].EndUT);
+                        GhostPlaybackLogic.UnitMemberRenderDecision decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, from, until, out at, out cycle, out _);
+                        GhostPlaybackLogic.TryExtendRenderIntoFall(unit, index, ut, from, until, cycle, ref decision, ref at);
+                        bool own = decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+                        RivalLaunch flight = drawn[rows[index].RecordingId].At(ut);
+                        Assert.Equal(own, flight.StartUT <= ut && ut <= flight.EndUT);
+                        if (!own)
+                            continue;
+                        there++;
+                        Assert.Equal(at, ut - flight.Move.Seconds, 4);
+                        if (everyHours == 0)
+                            Assert.Equal(0, Math.IEEERemainder(flight.Move.Seconds, day) / day * 2 * Math.PI * 600000, 1);
+                    }
+                }
+            Assert.True(there > 100, "drawn " + there + " times");
+        }
+
         [Theory]
         [InlineData("bdock-relative-recorded", "station", 1)]
         [InlineData("mun-orbit-recorded", "launches-not-even", 0)]

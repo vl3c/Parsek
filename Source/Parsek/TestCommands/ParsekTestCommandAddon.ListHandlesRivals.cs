@@ -67,7 +67,7 @@ namespace Parsek.TestCommands
             var row = new RivalGhostRow
             {
                 PlayerId = flight.Header.PlayerId,
-                RecordingId = flight.Header.RecordingId,
+                RecordingId = flight.Header.RecordingId + (flight.CopyOf != null ? RivalFlight.CopySuffix : ""),
                 BodyName = state.lastInterpolatedBodyName,
                 Altitude = state.lastInterpolatedAltitude,
                 Verdict = RivalLaneFrame.Token(verdict),

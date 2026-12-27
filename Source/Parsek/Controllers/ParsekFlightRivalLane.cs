@@ -21,6 +21,8 @@ namespace Parsek
         private readonly ParsekFlight host;
         private readonly RaceRuntime race;
         private readonly RivalStore store;
+        private readonly RivalPlaces places;
+        private readonly Action<int, RivalFlight> replaced;
         private readonly ParsekFlightPlaybackLane lane;
         private readonly ParsekFlightGhostPositioner positioner;
         private readonly GhostPlaybackEngine engine;
@@ -28,7 +30,7 @@ namespace Parsek
         private readonly RivalMapPresence map;
         private readonly RivalFlags plaques;
 
-        // One entry per flight, reused from frame to frame.
+        // One entry per slot, reused from frame to frame.
         private readonly TrajectoryPlaybackFlags[] flags;
         private readonly RivalLaneVerdict[] verdicts;
         private readonly Func<string, bool> isShown;
@@ -94,12 +96,14 @@ namespace Parsek
             {
                 race.SceneReady(GameScenes.FLIGHT, CoastBridgePlayback.LiveBodies);
                 store = made ?? race.Rivals;
-                flags = new TrajectoryPlaybackFlags[store.Flights.Count];
-                verdicts = new RivalLaneVerdict[store.Flights.Count];
+                places = new RivalPlaces(store, CoastBridgePlayback.LiveBodies);
+                replaced = Replaced;
+                flags = new TrajectoryPlaybackFlags[places.Flights.Count];
+                verdicts = new RivalLaneVerdict[places.Flights.Count];
                 styles = new RivalStyleSource(store.Looks);
-                labels = new string[store.Flights.Count];
+                labels = new string[places.Flights.Count];
                 for (int i = 0; i < labels.Length; i++)
-                    labels[i] = styles.LabelOf(store.Flights[i]);
+                    labels[i] = styles.LabelOf(places.Flights[i]);
                 lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None);
                 positioner = new ParsekFlightGhostPositioner(host, lane);
                 engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
@@ -114,13 +118,14 @@ namespace Parsek
                 lane.LoopTurnBackBodiesOf = engine.LoopTurnBackBodiesOf;
                 engine.MayBuildGhost = slot => room.Take(
                     engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state),
-                    leftover: store.Flights[slot].IsLeftoverAt(now));
+                    leftover: places.IsLoop(slot) || places.Flights[slot].IsLeftoverAt(now));
                 policy = new RivalPlaybackPolicy(engine);
-                map = new RivalMapPresence(store.Flights, styles, isShown);
+                map = new RivalMapPresence(places.Flights, styles, isShown);
                 plaques = new RivalFlags(store.Flags, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
-                    + " sharedSpawnBudget=" + (spawnBudget != null));
+                    + " sharedSpawnBudget=" + (spawnBudget != null)
+                    + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count.ToString(CultureInfo.InvariantCulture) : ""));
             }
             catch (Exception ex)
             {
@@ -134,10 +139,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// In the store's order: a slot number of <see cref="Engine"/> is an index of this list. Empty
-        /// when the lane could not be built.
+        /// In the store's order, then the ships that fly again and again (<see cref="RivalPlaces"/>): a slot number of
+        /// <see cref="Engine"/> is an index of this list. Empty when the lane could not be built.
         /// </summary>
-        internal IReadOnlyList<RivalFlight> Flights => policy != null ? store.Flights : new RivalFlight[0];
+        internal IReadOnlyList<RivalFlight> Flights => policy != null ? places.Flights : new RivalFlight[0];
 
         /// <summary>Null when the lane could not be built.</summary>
         internal GhostPlaybackEngine Engine => engine;
@@ -179,13 +184,14 @@ namespace Parsek
                     return;
                 now = ut;
                 double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
-                range.Tick(store.Flights, ut, Time.realtimeSinceStartup, DistanceOfLeftover);
-                opens.Tick(store.Flights, ut, lead, isShown, isNear);
-                RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts, isNear);
+                places.Tick(ut, lead, replaced);
+                range.Tick(places.Flights, ut, Time.realtimeSinceStartup, DistanceOfLeftover);
+                opens.Tick(places.Flights, ut, lead, isShown, isNear);
+                RivalLaneFrame.ComputeFlags(places.Flights, ut, lead, isShown, flags, verdicts, isNear);
                 int own = host.Engine != null ? host.Engine.CountBuiltGhosts(andBuilding: false) : 0;
                 int rivals = engine.CountBuiltGhosts(andBuilding: true);
                 room.Begin(own + rivals);
-                engine.UpdatePlayback(store.Flights, flags, new FrameContext
+                engine.UpdatePlayback(places.Flights, flags, new FrameContext
                 {
                     currentUT = ut,
                     warpRate = TimeWarp.CurrentRate,
@@ -218,6 +224,14 @@ namespace Parsek
             }
         }
 
+        // Another flight of the same ship: nothing that was built or worked out for the one before is its own.
+        private void Replaced(int slot, RivalFlight before)
+        {
+            engine.RestartSlot(slot, before, flags[slot], "next launch");
+            positioner.ClearOrbitPlaybackCaches();
+            map.Replace(places.Flights[slot]);
+        }
+
         // The camera drone is the active vessel while a far watch runs.
         private static double DistanceOfLeftover(RivalFlight flight, double ut)
         {
@@ -233,11 +247,11 @@ namespace Parsek
 
         private void CountCost(double ms, double realSeconds)
         {
-            if (store.Flights.Count == 0 || !cost.Add(ms, realSeconds))
+            if (places.Flights.Count == 0 || !cost.Add(ms, realSeconds))
                 return;
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "lane cost: flights={0} ghosts={1} onMap={2} opened={3} refused={4} frames={5} meanMs={6:F2} longestMs={7:F1}",
-                store.Flights.Count, engine.CountBuiltGhosts(andBuilding: false), map.Count, opens.Opened, room.Refused,
+                places.Flights.Count, engine.CountBuiltGhosts(andBuilding: false), map.Count, opens.Opened, room.Refused,
                 cost.Frames, cost.MeanMs, cost.LongestMs));
             cost.Restart();
         }
@@ -339,7 +353,7 @@ namespace Parsek
                 if ((place - from).sqrMagnitude > farthest * farthest
                     || !SpawnWarningUI.TryPlaceGhostLabel(camera.WorldToScreenPoint(place), Screen.width, Screen.height, out Rect rect))
                     continue;
-                GUI.contentColor = styles.StyleOf(store.Flights[slot.Key]).Color;
+                GUI.contentColor = styles.StyleOf(places.Flights[slot.Key]).Color;
                 GUI.Label(rect, labels[slot.Key], labelStyle);
                 shown++;
             }

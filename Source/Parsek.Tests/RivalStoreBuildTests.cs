@@ -103,6 +103,56 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>One ship for a recording however often its loop was changed; a flight that is not here yet has none.</summary>
+        [Fact]
+        public void TheLoopsOfAStanding_AreShipsOfItsFlights()
+        {
+            ana.Says(s =>
+            {
+                foreach ((double from, double? until) in new[] { (1000.0, (double?)2000.0), (2000.0, null) })
+                    s.Loops.Add(Loop(s, "same", from, until, "a3", "same"));
+                s.Loops.Add(Loop(s, "late", 1000, null, "same"));
+            });
+            var cache = new RivalCacheBuilder(ana, bo);
+            cache.WriteTo(folder);
+            folder.Files.Remove(cache.FolderOf(ana) + "/payload/" + RivalPayloadFiles.GhostOf(ana.Newest.Recordings.Single(r => r.Id == "a3")));
+
+            RivalStore store = Build();
+
+            RivalLoopShip ship = Assert.Single(store.LoopShips);
+            Assert.Equal("same/" + ana.Id, ship.Flown.RecordingId);
+            Assert.Contains(ship.Flown, store.Flights);
+            Assert.Equal((0, 4.0, 1800.0), (ship.At(1800).Row, ship.At(1800).Number, ship.At(1800).StartUT));
+            Assert.Equal((1, 0.0, 2000.0), (ship.At(1999).Row, ship.At(1999).Number, ship.At(1999).StartUT));
+            Assert.Contains(" flights=4 unplayable=0 ", BuiltLine());
+            Assert.EndsWith(" loopShips=1 notLooped[no-flight]=2 notLooped[not-shared:same]=1 keptOut[files-on-their-way]=1", BuiltLine());
+        }
+
+        private static StandingLoop Loop(Standing s, string missionOf, double fromUT, double? untilUT, params string[] ships)
+        {
+            var loop = new StandingLoop
+            {
+                TreeId = s.Recordings.Single(r => r.Id == missionOf).TreeId, FirstUT = fromUT, EverySeconds = 200, StartUT = 100, FromUT = fromUT, UntilUT = untilUT,
+            };
+            foreach (string id in ships)
+                loop.Ships.Add(new StandingLoopShip { RecordingId = id, StartUT = id == "a3" ? 110 : 100, EndUT = 140, DrawnUntilUT = 140 });
+            loop.Ships.Sort(StandingLoopShip.Compare);
+            return loop;
+        }
+
+        [Fact]
+        public void ManyLoopShips_StopAtTheLimitOfAPlayer()
+        {
+            int over = RivalStore.MaxLoopShipsPerRival + 1;
+            string[] ids = Enumerable.Range(0, over).Select(i => "c" + i).ToArray();
+            RacePlayerBuilder cora = race.Player("Cora").Fly(ids.Select(id => RaceFolderBuilder.Flight(id, 100, 150)).ToArray())
+                .Share("2026-12-22T19:00:00Z").Says(s => s.Loops.Add(Loop(s, "c0", 1000, null, ids)));
+            new RivalCacheBuilder(cora).WriteTo(folder);
+
+            Assert.Equal(RivalStore.MaxLoopShipsPerRival, Build().LoopShips.Count);
+            Assert.EndsWith(" loopShips=300 notLooped[too-many]=1", BuiltLine());
+        }
+
         [Fact]
         public void AFlightTakenBack_IsGone()
         {

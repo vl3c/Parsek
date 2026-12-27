@@ -43,6 +43,7 @@ namespace Parsek.Tests.Race
             Reset();
             ParsekLog.TestSinkForTesting = log.Add;
             ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.ClockOverrideForTesting = () => warped + DateTime.UtcNow.TimeOfDay.TotalSeconds;
             ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
             RaceSites.WorldForTesting = new FakeRaceSitesWorld();
@@ -375,7 +376,10 @@ namespace Parsek.Tests.Race
             if (!flight)
                 return;
             session.Runtime.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
-            ParsekLog.Info(RivalFlight.LogTag, "lane built flights=" + session.Runtime.Rivals.Flights.Count + " sharedSpawnBudget=True");
+            RivalStore store = session.Runtime.Rivals;
+            places = new RivalPlaces(store, RivalFlightFlattenTests.Body);
+            ParsekLog.Info(RivalFlight.LogTag, "lane built flights=" + store.Flights.Count + " sharedSpawnBudget=True"
+                + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count : ""));
         }
 
         // ------------------------------------------------------------------ the lane's steps
@@ -449,7 +453,7 @@ namespace Parsek.Tests.Race
                     FilesTotal = verdict.FilesTotal,
                 });
             if (inFlight)
-                foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
+                foreach (RivalFlight flight in DrawnAt(ut))
                     if (TryPlace(flight, ut, out string body, out double altitude))
                     {
                         // A far ghost on a recorded orbit is placed under warp; any other keeps the place it was first put at.
@@ -457,7 +461,8 @@ namespace Parsek.Tests.Race
                             ghostAltitudes[flight.RecordingId] = altitude;
                         reading.Ghosts.Add(new RivalGhostRow
                         {
-                            PlayerId = flight.Header.PlayerId, RecordingId = flight.Header.RecordingId, BodyName = body,
+                            PlayerId = flight.Header.PlayerId, BodyName = body,
+                            RecordingId = flight.Header.RecordingId + (flight.CopyOf != null ? RivalFlight.CopySuffix : ""),
                             Altitude = ghostAltitudes[flight.RecordingId],
                             IconBodyName = body, IconAltitude = altitude,
                             Verdict = RivalLaneFrame.Token(RivalLaneVerdict.Play),
@@ -513,8 +518,36 @@ namespace Parsek.Tests.Race
             onMap.Clear();
             ghostAltitudes.Clear();
             session.Runtime.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
-            foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
+            RivalStore store = session.Runtime.Rivals;
+            places = new RivalPlaces(store, RivalFlightFlattenTests.Body);
+            ParsekLog.Info(RivalFlight.LogTag, "station lane built flights=" + store.Flights.Count
+                + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count : ""));
+            foreach (RivalFlight flight in DrawnAt(ut))
                 TryPlace(flight, ut, out _, out _);
+        }
+
+        private RivalPlaces places;
+        // The real seconds that a lane's warps take, by which the log leaves lines out.
+        private double warped;
+
+        /// <summary>What the scene has in its places once a clock has stood at that date for some frames.</summary>
+        private IReadOnlyList<RivalFlight> DrawnAt(double ut)
+        {
+            warped += 5.0;
+            for (int frame = 0; frame < 2 * session.Runtime.Rivals.LoopShips.Count; frame++)
+            {
+                places.Tick(ut, RivalLaneFrame.OpenLeadGameSeconds, (slot, before) => ghostAltitudes.Remove(before.RecordingId));
+                foreach (RivalLoopShip ship in session.Runtime.Rivals.LoopShips)
+                    if (!ship.Flown.HasPayload && ship.At(ut).Exists && ship.At(ut).StartUT <= ut)
+                        Open(ship.Flown);
+            }
+            return places.Flights;
+        }
+
+        private void Open(RivalFlight flight)
+        {
+            Assert.True(RivalFlightLoader.TryLoadPayload(flight, session.Runtime.Rivals.PathsOf(flight), RivalFlightFlattenTests.Body,
+                name => true, out string reason), flight.RecordingId + ": " + reason);
         }
 
         /// <summary>The rival ships that stand near enough to be drawn, by recording, with the metres to the player's ship.</summary>
@@ -530,10 +563,8 @@ namespace Parsek.Tests.Race
             altitude = double.NaN;
             if (ut < flight.StartUT || ut > flight.EndUT)
                 return false;
-            string reason;
             if (!flight.HasPayload)
-                Assert.True(RivalFlightLoader.TryLoadPayload(flight, session.Runtime.Rivals.PathsOf(flight), RivalFlightFlattenTests.Body,
-                    name => true, out reason), flight.RecordingId + ": " + reason);
+                Open(flight);
             int sample = -1;
             RivalMapPlace place = RivalMapPresence.Decide(flight, ut, true, ref sample);
             if (place.PlaceKind == RivalMapKind.Sample)

@@ -238,6 +238,36 @@ namespace Parsek.Tests
             Assert.Equal(0, map.Count);
         }
 
+        /// <summary>A loop in a fast clock: stock keeps the one vessel from launch to launch, and loses it when no next one comes.</summary>
+        [Fact]
+        public void AShipThatFliesAgain_KeepsItsVessel_UntilNoNextOneIsNear()
+        {
+            RivalFlight flown = Mission();
+            RivalFlight copy(double by) => flown.MovedCopy(new RivalMove { Seconds = by, ShownFromUT = double.NegativeInfinity, ShownUntilUT = double.PositiveInfinity }, name => null);
+            RivalFlight first = copy(1000), second = copy(2000);
+            RivalMapPresence map = NewMap(first);
+            Tick(map, 1250);
+            uint pid = map.PidOf(first);
+            Assert.NotEqual(0u, pid);
+            Tick(map, 1650);
+            map.Replace(second);
+            Tick(map, 2250);
+            Assert.Equal(new[] { "create rec1 Orbit", "orbit rec1 2200" }, Called());
+            Assert.Equal(pid, map.PidOf(second));
+
+            for (double until = clock + RivalMapPresence.KeepSeconds - RivalMapPresence.TickSeconds; clock <= until;)
+                Tick(map, 2700);
+            Assert.Empty(Called());
+            Tick(map, 2700);
+            Tick(map, 2700);
+            Assert.Equal(new[] { "remove 100 flight-over" }, Called());
+
+            Tick(map, 2250);
+            hidden.Add("ana");
+            Tick(map, 2250);
+            Assert.Equal(new[] { "create rec1 Orbit", "remove 101 not-drawn" }, Called());
+        }
+
         [Fact]
         public void ARivalThatIsHidden_LeavesTheMap()
         {

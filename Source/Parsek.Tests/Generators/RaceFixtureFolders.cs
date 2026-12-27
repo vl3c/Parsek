@@ -19,6 +19,7 @@ namespace Parsek.Tests.Generators
             { "campaign-rival", CampaignRival },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
+            { "friend-loops", FriendLoops },
             { "friend-nearby", FriendNearby },
             { "holder-gen1", () => Holder(1) },
             { "holder-gen2", () => Holder(2) },
@@ -354,7 +355,51 @@ namespace Parsek.Tests.Generators
             return race;
         }
 
-        /// <summary>A station in orbit of Kerbin, a flight into the Mun's sphere of influence, and a lander with a flag beside it.</summary>
+        private const double KerbinTurn = 21549.425183089825;
+
+        /// <summary>
+        /// The mission of one flight looped, as every share after it says: the first launch at that date, a ship that ends in orbit drawn on
+        /// until the next one leaves.
+        /// </summary>
+        private static Action<Standing> Loops(string recordingId, double firstUT, double everySeconds, double startUT, double endUT, bool staysInOrbit,
+            double? untilUT = null)
+        {
+            return s =>
+            {
+                var loop = new StandingLoop
+                {
+                    TreeId = s.Recordings.Single(r => r.Id == recordingId).TreeId, FirstUT = firstUT, EverySeconds = everySeconds, StartUT = startUT,
+                    FromUT = firstUT, UntilUT = untilUT,
+                };
+                loop.Ships.Add(new StandingLoopShip
+                {
+                    RecordingId = recordingId, StartUT = startUT, EndUT = endUT, DrawnUntilUT = staysInOrbit ? startUT + everySeconds : endUT,
+                });
+                s.Loops.Add(loop);
+                s.Loops.Sort(StandingLoop.Compare);
+            };
+        }
+
+        /// <summary>
+        /// Two loops of Ada's (RACE-43). Her hop of 400 s leaves again every 600 s from <c>2000</c> on, until she turned the
+        /// loop off at <c>3500</c>, 300 s into its third launch; her ship to an orbit leaves again once a turn of Kerbin, from two turns
+        /// after its own launch at <c>1000</c>, and stays there until the next one leaves.
+        /// </summary>
+        private static RaceFolderBuilder FriendLoops()
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ada")
+                .Fly(Hop(0, "ada-hop", 300, "Ada Hopper")).Reaches("ReachedSpace", 460, "ada-hop").Share("2026-12-22T18:30:00Z")
+                .Fly(ToOrbit(0, "ada-ferry", 1000, 5000, "Ada Ferry")).Reaches("Kerbin/Orbit", 1200, "ada-ferry").Share("2026-12-22T19:00:00Z")
+                .Says(Loops("ada-hop", 2000, 600, 300, 700, false, 3500))
+                .Says(Loops("ada-ferry", 1000 + 2 * KerbinTurn, KerbinTurn, 1000, 5000, true));
+            return race;
+        }
+
+        /// <summary>
+        /// A station in orbit of Kerbin, a flight into the Mun's sphere of influence, and a lander with a flag beside it. The station's
+        /// mission is looped, a launch each turn of Kerbin.
+        /// </summary>
         private static RaceFolderBuilder RivalStation()
         {
             RaceFolderBuilder race = Race();
@@ -363,7 +408,8 @@ namespace Parsek.Tests.Generators
                 .Reaches("Kerbin/Orbit", 1200, "ada-station").Share("2026-12-22T18:30:00Z")
                 .Fly(PastTheMun("ada-mun", "Ada Scout")).Reaches("Mun/Flyby", MunArrivalUT, "ada-mun").Share("2026-12-22T19:00:00Z")
                 .Fly(OntoTheMun("ada-lander", 70000, "Ada Lander", "Ada Kerman")).Reaches("Mun/Landing", 70200, "ada-lander")
-                .Reaches("Mun/FlagPlant", 70300, "ada-lander").Share("2026-12-22T19:30:00Z");
+                .Reaches("Mun/FlagPlant", 70300, "ada-lander").Share("2026-12-22T19:30:00Z")
+                .Says(Loops("ada-station", 1000 + KerbinTurn, KerbinTurn, 1000, 9000, true));
             return race;
         }
     }

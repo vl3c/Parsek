@@ -12,13 +12,14 @@ shared folder").
 | `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `flown-orbit` | The race campaign after its first turn: Ana has flown to orbit and landed, two missions of seven flights, and holds the first flight to space and the first orbit; Bob has joined and shared nothing | KSP, in the lane `RCA-1-first-orbit` (run `2026-12-24_0054`), by `harness/tools/harvest_bdock_station.py --race-folder` |
+| `friend-loops` | Ada alone, with two looped missions: a hop that leaves every 600 s from 2000 s on until she turned the loop off at 3500 s, and a ship to an orbit that leaves once a turn of Kerbin from 44098.9 s on (`RACE-43`) | `RaceFixtureFolders.FriendLoops` |
 | `friend-nearby` | A sandbox game in which Bob's ships are where Ana's are: a station on a round orbit 250 km over Kerbin, and a lander with a flag 30 m from the ship of `mun-landing-recorded` (`RACE-36`, `RACE-37`) | `RaceFixtureFolders.FriendNearby` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(1)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(2)` |
 | `holder-gen3` | And later still: Bela has landed on the Mun, where nobody was before | `RaceFixtureFolders.Holder(3)` |
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
-| `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |
+| `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag; the station's mission is looped, a launch each turn of Kerbin from 22549 s on | `RaceFixtureFolders.RivalStation` |
 | `science-start` | A science game before anybody shared: Ana alone (`RACE-40`) | `RaceFixtureFolders.ScienceStart` |
 | `scoring-marks` | A normal game with "No retakes" that is over: every date that does not count and why (test tools, uncounted parts, another tech tree, a debug button, a retake, an unlisted flight, no date, after the end); Cora's first share is gone | `RaceFixtureFolders.ScoringMarks` |
 | `three-rivals` | Ada, Bela and Cora with eight flights; Bela and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |

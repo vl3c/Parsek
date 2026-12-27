@@ -639,6 +639,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The slot plays another flight from now on: its ghost goes, and that the one before was over is
+        /// forgotten. Between two frames of a fast clock the new flight may be over the date it starts at, which is
+        /// where a slot forgets it otherwise.
+        /// </summary>
+        internal void RestartSlot(int index, IPlaybackTrajectory before, TrajectoryPlaybackFlags flags, string reason)
+        {
+            DestroyGhost(index, before, flags, reason);
+            completedEventFired.Remove(index);
+            earlyDestroyedDebrisCompleted.Remove(index);
+        }
+
+        /// <summary>
         /// Destroys a single overlap ghost's resources. Does NOT remove from any collection.
         /// </summary>
         internal void DestroyOverlapGhostState(GhostPlaybackState state,

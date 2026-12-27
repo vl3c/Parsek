@@ -93,6 +93,18 @@ namespace Parsek
         public List<string> MissingParts;
     }
 
+    /// <summary>How a <see cref="RivalFlight"/> is shown again at another date. The dates are those of the viewer's clock.</summary>
+    internal struct RivalMove
+    {
+        /// <summary>How much later than flown.</summary>
+        public double Seconds;
+        /// <summary>Nothing of it is drawn before the first and from the second on; infinite for no such limit.</summary>
+        public double ShownFromUT;
+        public double ShownUntilUT;
+        /// <summary>Up to when it stays where the flight left it, which needs no file; null for not at all.</summary>
+        public double? DrawnUntilUT;
+    }
+
     /// <summary>
     /// One rival's recorded flight, as the ghost playback engine reads it. Design 15.5: a rival's
     /// flight is never a <c>Recording</c>, so no method that takes one (the store, the ledger, the
@@ -124,11 +136,17 @@ namespace Parsek
         private double startUT;
         private double endUT;
         private double flightEndUT;
+        private readonly RivalFlight copyOf;
+        private readonly double shownFromUT = double.NegativeInfinity;
+        private readonly double shownUntilUT = double.PositiveInfinity;
 
         // Empty, never null, until the payload is attached: the engine reads the lists of an entry
         // it is about to skip.
         private List<TrajectoryPoint> points = new List<TrajectoryPoint>();
         private List<OrbitSegment> orbitSegments = new List<OrbitSegment>();
+        // Without the orbit of what the flight left, and how many of the windows are not of that either.
+        private List<OrbitSegment> flownOrbits;
+        private int flownNotDrawn;
         private List<TrackSection> trackSections = new List<TrackSection>();
         private List<PartEvent> partEvents = new List<PartEvent>();
         private readonly List<FlagEvent> flagEvents = new List<FlagEvent>();
@@ -150,6 +168,103 @@ namespace Parsek
             endUT = Math.Max(flightEndUT, header.LeftoverUntilUT ?? flightEndUT);
         }
 
+        /// <summary>
+        /// The flight once more at another date: the same places over the ground and the same orbits, later. Which
+        /// date is asked for is <see cref="RivalLoopShip"/>'s to say; to the engine it is a flight like any other,
+        /// that is flown once. Before the flight has its payload the copy has none either, and never gets one: a
+        /// new copy is made then.
+        /// </summary>
+        /// <param name="over">The copy it takes the place of, whose lists are written over so that a fast clock
+        /// leaves no garbage behind; nobody may read it any more. Null for none.</param>
+        internal RivalFlight MovedCopy(RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over = null)
+        {
+            if (copyOf != null)
+                throw new InvalidOperationException("a copy is made of the flight itself");
+            return new RivalFlight(this, move, bodies, over);
+        }
+
+        private RivalFlight(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over)
+        {
+            double by = move.Seconds;
+            copyOf = flown;
+            header = flown.header;
+            header.StartUT += by;
+            header.EndUT += by;
+            header.TerminalOrbitEpoch += by;
+            header.LeftoverUntilUT = move.DrawnUntilUT;
+            // The same for every date: the map keeps one vessel for it, and nothing that is kept by this id
+            // outlives the ghost, which goes with each copy.
+            playbackId = flown.playbackId + CopySuffix;
+            shownFromUT = move.ShownFromUT;
+            shownUntilUT = move.ShownUntilUT;
+            startUT = flown.startUT + by;
+            flightEndUT = flown.flightEndUT + by;
+            endUT = Math.Max(flightEndUT, move.DrawnUntilUT ?? flightEndUT);
+            if (!flown.attached)
+                return;
+
+            points = Moved(flown.points, over?.points, by, MovedPoint);
+            orbitSegments = Moved(flown.flownOrbits, over?.orbitSegments, by, MovedOrbit);
+            partEvents = Moved(flown.partEvents, over?.partEvents, by, MovedEvent);
+            notDrawnWindows = Moved(flown.notDrawnWindows, over?.notDrawnWindows, by, MovedWindow);
+            notDrawnWindows.RemoveRange(flown.flownNotDrawn, notDrawnWindows.Count - flown.flownNotDrawn);
+            var sections = new List<TrackSection>(flown.trackSections.Count);
+            for (int i = 0; i < flown.trackSections.Count; i++)
+            {
+                TrackSection section = flown.trackSections[i];
+                TrackSection old = over != null && i < over.trackSections.Count ? over.trackSections[i] : default(TrackSection);
+                section.startUT += by;
+                section.endUT += by;
+                section.frames = Moved(section.frames, old.frames, by, MovedPoint);
+                section.bodyFixedFrames = Moved(section.bodyFixedFrames, old.bodyFixedFrames, by, MovedPoint);
+                section.checkpoints = Moved(section.checkpoints, old.checkpoints, by, MovedOrbit);
+                sections.Add(section);
+            }
+            trackSections = sections;
+            ghostVisualSnapshot = flown.ghostVisualSnapshot;
+            missingParts = flown.missingParts;
+            attached = true;
+            if (header.LeftoverUntilUT.HasValue && endUT > flightEndUT)
+                AddLeftover(bodies);
+        }
+
+        internal const string CopySuffix = "/again";
+
+        private static readonly Func<TrajectoryPoint, double, TrajectoryPoint> MovedPoint = (point, by) => { point.ut += by; return point; };
+        private static readonly Func<PartEvent, double, PartEvent> MovedEvent = (evt, by) => { evt.ut += by; return evt; };
+        private static readonly Func<RivalUtWindow, double, RivalUtWindow> MovedWindow = (window, by) =>
+        {
+            window.StartUT += by;
+            window.EndUT += by;
+            return window;
+        };
+        // Its elements are those of the stars, so it is over the same ground after whole turns of the body only.
+        private static readonly Func<OrbitSegment, double, OrbitSegment> MovedOrbit = (orbit, by) =>
+        {
+            orbit.startUT += by;
+            orbit.endUT += by;
+            orbit.epoch += by;
+            return orbit;
+        };
+
+        private static List<T> Moved<T>(List<T> from, List<T> into, double by, Func<T, double, T> moved)
+        {
+            if (from == null)
+                return null;
+            if (into == null)
+                into = new List<T>(from.Count);
+            into.Clear();
+            for (int i = 0; i < from.Count; i++)
+                into.Add(moved(from[i], by));
+            return into;
+        }
+
+        /// <summary>The flight this is a copy of at another date (<see cref="MovedCopy"/>); null for a flight itself.</summary>
+        internal RivalFlight CopyOf => copyOf;
+
+        /// <summary>False outside the dates a copy is shown at. A flight itself has no such limit.</summary>
+        internal bool IsShownAt(double ut) => ut >= shownFromUT && ut < shownUntilUT;
+
         /// <summary>The flight's header (a copy). Its <c>RecordingId</c> is the bare id in the
         /// rival's save; use it with <c>PlayerId</c>, never alone.</summary>
         internal RivalFlightHeader Header => header;
@@ -168,10 +283,11 @@ namespace Parsek
 
         /// <summary>False when the header says this install cannot play the flight, and from the
         /// moment its payload failed to load.</summary>
-        internal bool Playable => header.Playable && loadFailure == null;
+        internal bool Playable => copyOf != null ? copyOf.Playable : header.Playable && loadFailure == null;
 
         /// <summary>Why the flight is not <see cref="Playable"/>, null while it is.</summary>
-        internal string UnplayableReason => loadFailure ?? (header.Playable ? null : header.UnplayableReason);
+        internal string UnplayableReason => copyOf != null ? copyOf.UnplayableReason
+            : loadFailure ?? (header.Playable ? null : header.UnplayableReason);
 
         /// <summary>
         /// Gives the flight up for the session because its payload cannot be loaded. Without it the
@@ -240,6 +356,8 @@ namespace Parsek
             missingParts = payload.MissingParts ?? missingParts;
             orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
             notDrawnWindows = newNotDrawn;
+            flownOrbits = orbitSegments;
+            flownNotDrawn = notDrawnWindows.Count;
             attached = true;
 
             // The interface promises StartUT / EndUT never lie inside the playable payload. A tree
@@ -282,7 +400,10 @@ namespace Parsek
                 }
                 OrbitSegment orbit = RivalLeftover.OrbitOf(header, from, endUT);
                 orbit.orbitalFrameRotation = before.orbitalFrameRotation;
-                orbitSegments = new List<OrbitSegment>(orbitSegments) { orbit };
+                // A copy at another date is made without it.
+                if (copyOf == null)
+                    orbitSegments = new List<OrbitSegment>(orbitSegments);
+                orbitSegments.Add(orbit);
                 return;
             }
             // The points stop short of the end when the last stretch could not be placed. The craft did not stay
@@ -304,6 +425,8 @@ namespace Parsek
         /// </summary>
         internal bool IsNotDrawnAt(double ut)
         {
+            if (!IsShownAt(ut))
+                return true;
             // The last window that starts before the time: they are in order and none reaches into the next.
             int low = 0;
             int high = notDrawnWindows.Count;

@@ -17,6 +17,8 @@ Source/Parsek/RaceWorld/RivalCoastHoles.cs the stretches of a flight that are no
 Source/Parsek/RaceWorld/RivalRelativeSections.cs the stretches of a flight that are not drawn
 Source/Parsek/RaceWorld/RivalSpanCover.cs the stretches of a flight that are not drawn
 Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs what happens around a rival ghost's life
+Source/Parsek/RaceWorld/RivalLoopShip.cs which launch of a looped flight a date asks for
+Source/Parsek/RaceWorld/RivalPlaces.cs the flights a scene draws, with the launch of each looped one
 Source/Parsek/RaceWorld/RivalLeftover.cs what a flight left behind, and until when
 Source/Parsek/RaceWorld/RivalLeftoverRange.cs which leftovers are near enough to open
 Source/Parsek/RaceWorld/RivalFlags.cs only the log tag of the lane it draws in
