@@ -31,6 +31,7 @@ namespace Parsek.Tests
         {
             GameSettings.MAX_VESSELS_BUDGET = savedBudget;
             FlightStateGhostBudgetPatch.ResetForTesting();
+            RaceGate.Clear(out _);
             ParsekLog.ResetTestOverrides();
         }
 
@@ -81,7 +82,7 @@ namespace Parsek.Tests
         {
             GameSettings.MAX_VESSELS_BUDGET = 250;
 
-            var adjustment = FlightStateGhostBudgetPatch.Apply(ghostCount: 12);
+            var adjustment = FlightStateGhostBudgetPatch.Apply(ghostCount: 12, raceSave: false);
 
             Assert.True(adjustment.Applied);
             Assert.Equal(250, adjustment.OriginalBudget);
@@ -104,7 +105,7 @@ namespace Parsek.Tests
         {
             GameSettings.MAX_VESSELS_BUDGET = budget;
 
-            var adjustment = FlightStateGhostBudgetPatch.Apply(ghosts);
+            var adjustment = FlightStateGhostBudgetPatch.Apply(ghosts, raceSave: false);
             FlightStateGhostBudgetPatch.Restore(adjustment);
 
             Assert.False(adjustment.Applied);
@@ -176,6 +177,89 @@ namespace Parsek.Tests
             Assert.Equal(250, GameSettings.MAX_VESSELS_BUDGET);
             Assert.Contains(logLines, l =>
                 l.Contains("[Parsek][WARN][GhostMap]") && l.Contains("ghost exclusion failed"));
+        }
+
+        // ------------------------------------------------ the debris limit of a race save
+
+        [Theory]
+        [InlineData(-1, 100)]      // stock's "no limit" is not a small number
+        [InlineData(10000, 100)]
+        [InlineData(250, 100)]     // stock's default
+        [InlineData(100, 100)]
+        [InlineData(25, 25)]       // a player's lower number stays
+        [InlineData(0, 0)]
+        public void RaceDebrisLimit_IsACeilingOnThePlayersNumber(int player, int expected)
+        {
+            Assert.Equal(expected, RaceDebrisLimit.Hold(player));
+        }
+
+        // catches: a limit that is applied but not restored when no ghost is there (the player's
+        // settings.cfg would get it), or one that eats the ghosts' slots.
+        [Theory]
+        [InlineData(-1, 0, 100)]
+        [InlineData(-1, 12, 112)]
+        [InlineData(10000, 12, 112)]
+        [InlineData(25, 12, 37)]
+        public void Apply_RaceSave_HoldsTheLimitAndAddsTheGhostsOnTop(int player, int ghosts, int expected)
+        {
+            GameSettings.MAX_VESSELS_BUDGET = player;
+
+            var adjustment = FlightStateGhostBudgetPatch.Apply(ghosts, raceSave: true);
+
+            Assert.Equal(expected, GameSettings.MAX_VESSELS_BUDGET);
+            FlightStateGhostBudgetPatch.Restore(adjustment);
+            Assert.Equal(player, GameSettings.MAX_VESSELS_BUDGET);
+        }
+
+        [Fact]
+        public void Apply_RaceSave_LogsTheLimitAndTheGhostsEachWithItsOwnStep()
+        {
+            GameSettings.MAX_VESSELS_BUDGET = 10000;
+
+            FlightStateGhostBudgetPatch.Apply(12, raceSave: true);
+
+            Assert.Contains(logLines, l => l.Contains("[Parsek][INFO][Race]")
+                && l.Contains("race debris limit, MAX_VESSELS_BUDGET 10000 -> 100 "));
+            Assert.Contains(logLines, l => l.Contains("[Parsek][INFO][GhostMap]")
+                && l.Contains("MAX_VESSELS_BUDGET 100 -> 112 "));
+        }
+
+        [Fact]
+        public void Apply_RaceSaveWithALowerNumber_LogsNothing()
+        {
+            GameSettings.MAX_VESSELS_BUDGET = 50;
+
+            Assert.False(FlightStateGhostBudgetPatch.Apply(0, raceSave: true).Applied);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("FlightState vessel budget"));
+        }
+
+        // Through the prefix: the limit follows the race mark, also while Parsek is inert, and a
+        // ghost count that throws does not lift it.
+        [Theory]
+        [InlineData(false, false, false, -1)]
+        [InlineData(true, false, false, 100)]
+        [InlineData(true, true, false, 100)]
+        [InlineData(true, false, true, 100)]
+        public void Prefix_FollowsTheRaceMark(bool race, bool inert, bool countThrows, int expected)
+        {
+            GameSettings.MAX_VESSELS_BUDGET = -1;
+            FlightStateGhostBudgetPatch.GhostCountOverrideForTesting =
+                () => countThrows ? throw new InvalidOperationException("boom") : 0;
+            if (race)
+                RaceGate.Apply(new RaceGateDecision(RaceLaunchRulesTests.Link(false), inert,
+                    inert ? RaceGate.ReasonInert : RaceGate.ReasonRace), out _);
+            MethodInfo prefix = typeof(FlightStateGhostBudgetPatch).GetMethod(
+                "Prefix", BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo finalizer = typeof(FlightStateGhostBudgetPatch).GetMethod(
+                "Finalizer", BindingFlags.Static | BindingFlags.NonPublic);
+
+            object[] prefixArgs = { null };
+            prefix.Invoke(null, prefixArgs);
+
+            Assert.Equal(expected, GameSettings.MAX_VESSELS_BUDGET);
+            finalizer.Invoke(null, new[] { prefixArgs[0] });
+            Assert.Equal(-1, GameSettings.MAX_VESSELS_BUDGET);
         }
 
         // catches: the patch binding to the (ConfigNode, Game) load constructor, which reads a

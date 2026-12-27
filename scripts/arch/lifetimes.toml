@@ -1682,6 +1682,12 @@ reason = "the race exchange's file work on the main thread"
 HeldOffline = "process: set only by the automation verb RaceCommand action=offline / online; false in every game a player starts"
 
 [[type]]
+name = "Parsek.Patches.FlightStateGhostBudgetPatch"
+reason = "stock's vessel budget for the one save state being built"
+[type.fields]
+keptDebris = "scoped: set around the one save BuildKeeping runs (try/finally); null between calls"
+
+[[type]]
 name = "Parsek.Reaim.MoonCarriedLeg"
 reason = "when two stations and a moon line up for a flight that waits for that: the last such launch before a moment, and the longest and mean time between two"
 [type.fields]

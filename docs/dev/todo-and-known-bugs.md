@@ -3421,7 +3421,9 @@ Decided in it:
   logs some ids whole. Such a flight is `unreadable`, and so is one with a node in a key's place.
 
 Gates: `RivalFlightLoaderHeaderTests` (every committed fixture career through the exporter and back).
-In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, passed on the PC on 2026-12-23.
+In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, passed on the PC on 2026-12-23. RACE-24
+`2026-12-26_2302` was red on it: it still asked for every flight's end orbit, which the file names since
+2026-12-24 only for a flight that may leave a ship in space. The cell now asks for none after another ending.
 
 ## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
 
@@ -4341,6 +4343,26 @@ Owed: the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
+
+## ~~MP-DEBRIS-LIMIT: a multiplayer game does not fill up with debris~~ [DONE 2026-12-26, PR 3848; multiplayer R1-30, design 7.12]
+
+The owner's ruling of 2026-12-26: debris may not pile up in a long multiplayer game, "100 for everyone".
+Stock's "Max Persistent Debris" does it, but it is a setting of each player's KSP and can be turned off.
+
+Fix: in a race save `FlightStateGhostBudgetPatch` holds the number to `RaceDebrisLimit.MaxVessels` for the one
+build of the save state and restores the player's afterwards; the map ghosts are added on top as before. Only
+debris is dropped, the oldest first, and no recording changes.
+
+The review found that stock then flies the wrong vessel: Fly, a far Switch-To, the alarms and the launch site's
+"go to" save first and pass the vessel's place in the live list, where the debris left out of that save still
+counts (decompiled 1.12.5, `FlightDriver.StartAndFocusVessel` and its callers; stock does it at its own 250).
+`RaceVesselFocusPatch` looks the vessel up in the saved list, in a race save only, and keeps a debris piece that
+is itself flown or about to be.
+
+Proof: xUnit `FlightStateGhostBudgetPatchTests`, `RaceVesselFocusTests`; in game RACE-28-older-saves-refused, which
+runs with stock's limit off and requires the line `race debris limit, MAX_VESSELS_BUDGET -1 -> 100` (green
+with the focus fix, `2026-12-26_2302`), and the new cell `FlyReachesItsVesselPastTheDebrisLimit` on
+RACE-24-rival-cells-orbit (green `2026-12-26_2316`).
 
 ## ~~MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet~~ [DONE 2026-12-24, PR 3722; multiplayer R1-29, design 7.16; lane RACE-28 green]
 
