@@ -3510,9 +3510,19 @@ not taken; the reasons above are the ones to answer first.
     another site finds their space center back at the stock location and their vessels at
     the home site standing on unflattened ground, where stock may destroy them. An older
     build cannot warn about this, so the release notes of the first race build do: do not
-    open a race save with an older Parsek. The owner ruled on 2026-12-26 that such a save opens only with Parsek: KSP refuses a
-    save that says it is older than 0.21.0, so Parsek can write that and put the real version back at the load (R7-11, not
-    built yet).
+    open a race save with an older Parsek. The owner ruled on 2026-12-26 that such a save opens only with Parsek, and since R7-11
+    KSP refuses it without the right build.
+    - Every save file of the game says `version = 0.0.0.Parsek` and keeps the real one beside it as `parsekRealVersion`;
+      the list file beside it (`.loadmeta`) says the same. Parsek puts the real version back in the parsed file before stock
+      reads it (`RaceCore/RaceSaveLock.cs`, `Patches/RaceSaveLockPatches.cs`; the switch is `RaceSaveLockIo.Writes`).
+    - KSP without Parsek, or with a build older than this, lists the save as incompatible, and nothing opens it. The file
+      stays as it is. Why not a plain old version: stock's save upgrade could then run over it when a mod
+      brings upgrade scripts (`docs/dev/research/race-save-lock-2026-12-27.md`).
+    - It goes by the mark in the file, never by the race gate: a save whose mark does not read, or in which Parsek is off,
+      is locked and opened too. A file without a mark is never touched.
+    - A write that does not come through stock's save code only leaves the lock off, and the next one sets it. When
+      a patch that opens a locked save did not apply, nothing is locked.
+    - By hand the save opens anywhere once `version = 0.0.0.Parsek` reads `version = 1.12.5` again (user guide).
 23. **A single-player save is loaded after a race save in one session.** The sites, patches
     and scenery are removed at the scene load request, before the single-player save's scene
     builds, whether the load comes through the main menu or from inside a game (7.1). A
@@ -3831,6 +3841,8 @@ owner's one normal-game flight (the owner's list, below) proves scoring in a nor
   the lane asserts the holder change and the message.
 - A tries F9 and both Load windows with a save from before a merged flight: refused, and nothing
   changes (7.16; lane RACE-28).
+- A save of the game is locked on the disk; stock refuses it with Parsek's readers off, and it opens from the Load
+  window, with F9 and from the main menu with them (case 22; lane RACE-36).
 - A's save from before a shared flight comes back by hand (the test seam's own load, which meets no
   rule); B syncs; the ghost and the row are gone.
 - A rewinds to before a rival's flight: the rival's ghosts are still there (edge case 8).
@@ -3919,7 +3931,8 @@ the "works together" proof.
 **Edge cases that had no proof.** Two cases of section 8 had neither a lane nor a headless
 test, and plan tasks now cover both: a rewind keeps the rival ghosts (case 8; the rewind step
 of the rival-ghost lane above), and a save opened with an older build keeps its race mark
-(case 22; a lane that flies an older Parsek build against a committed race save on one PC).
+(case 22; a lane that flies an older Parsek build against a committed race save on one PC, which since R7-11 has to
+be a save without the lock: an older build cannot open one that has it).
 Cases 39 to 44, added on 2026-12-22, are proven by the unit tests above and by in-game cells on
 the race host lanes; sharing before and after a real rewatch is a step of the two-save lane.
 

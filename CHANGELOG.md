@@ -40,6 +40,8 @@ Not released yet.
   a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 - **In a multiplayer game F9 and Load open only a save of a flight that is not merged yet,** so
   nobody loses what they have already seen of you. Rewind works as always. (MP-LOAD-RULE)
+- **A multiplayer save opens only with Parsek installed;** KSP without it lists the save as
+  incompatible. The user guide says how to open one anyway. (R7-11)
 
 ## 1.0.6
 

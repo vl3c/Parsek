@@ -11527,6 +11527,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-25-retake-by-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RCB-1's mission from `cs-career-mc1` (stock-tree) with the committed folder `flown-orbit` RCA-1 left: Bob goes back from day 3 to his launch of day 2 and takes both of Ana's firsts, and a debug-menu gain of day 3 marks his save from then on (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0417",
         "RACE-26-no-retakes-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RACE-25's flight in the race folder `campaign-noretakes`, whose house rule is No retakes: Bob's earlier dates are marked seen first and Ana keeps both rows (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0434",
         "RACE-27-refly-seen-by-rival.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `cs-career-mun4` (stock-tree) with the committed folder `campaign-rival`: Ana shares a flight, flies it again in a Re-Fly, during which nothing is shared, and Cora's game has the replacement after the merge (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0415",
+        "RACE-36-saves-need-parsek.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a save of the game has the lock on the disk, stock refuses it with Parsek's readers off, and with them it opens from the Load window, with F9 and from the main menu (multiplayer R7-11). AUTHORED 2026-12-27, NEVER FLOWN; owed: its first flight",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
         "RACE-7-holder-change-folder-update.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `holder-gen1`: Ada starts over in the race, the folder becomes `holder-gen2` in the running Space Center, and after Sync now the board has Bela on the row Ada held, with one message (multiplayer T-32). LIVE-PROVEN on its first flight, 2026-12-24_0311",
@@ -34469,7 +34470,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-26-no-retakes-rewind.toml",
                          "RACE-27-refly-seen-by-rival.toml",
                          "RACE-14-scoring-marks.toml",
-                         "RACE-28-older-saves-refused.toml",
+                         "RACE-28-older-saves-refused.toml", "RACE-36-saves-need-parsek.toml",
                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
                          "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
                          "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
@@ -34756,7 +34757,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
-                            "RACE-28-older-saves-refused.toml": 1,
+                            "RACE-28-older-saves-refused.toml": 1, "RACE-36-saves-need-parsek.toml": 1,
                             "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
                             "RACE-30a-first-evening.toml": 1, "RACE-30b-first-evening.toml": 1,
                             "RACE-32a-two-synced-folders.toml": 1, "RACE-32b-two-synced-folders.toml": 1,
@@ -35107,7 +35108,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # flight: two players' saves, one race. SITES-3 cannot: it removes the first race's folder,
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
-    # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder. RACE-29 (R1-28) takes
+    # 2026-12-24_0207), RACE-28 (R1-29) and RACE-36 (R7-11): one player each, in an empty folder. RACE-29 (R1-28) takes
     # the race out of its run save, so the produced save has no player of its own. RACE-33 (R7-05) arms with
     # its first green flight.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
@@ -35117,7 +35118,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
                                    "RACE-29-gameplay-mods.toml",
-                                   "RACE-28-older-saves-refused.toml",
+                                   "RACE-28-older-saves-refused.toml", "RACE-36-saves-need-parsek.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 
     # The committed specs that arm the structure facets (`[expectations.race.structure]
