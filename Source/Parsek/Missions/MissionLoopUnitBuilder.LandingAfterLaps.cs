@@ -21,7 +21,7 @@ namespace Parsek
             PhasingKnobInput run, Mission mission, RecordingTree tree, in ConstraintExtraction extraction,
             in StationLockResult stationLock,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, bool knowsLoneStands = false)
         {
             if (run == null)
                 return null;
@@ -32,7 +32,7 @@ namespace Parsek
             if (approach != null && !approach.AsRecorded)
                 hidden.UnionWith(approach.HiddenAfterDockMembers);
             string refusal = ReadLanding(
-                landing, run, tree, extraction, windows, committed, bodyInfo, hidden);
+                landing, run, tree, extraction, windows, committed, bodyInfo, hidden, knowsLoneStands);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> leftOut = run.StaticCuts;
             if (landing.Wait != null
                 && !landing.Resolve(1 - run.RecordedRevs, MissionPeriodicity.MaxExtraLoiterRevs, run.PeriodSeconds,
@@ -144,25 +144,29 @@ namespace Parsek
             return GoesRoundOneOrbit(rows, holdUT, longestWait, maxGapMeters, committed, bodyInfo);
         }
 
-        private static bool StandsOnTheGround(List<int> rows, double fromUT, IReadOnlyList<Recording> committed)
+        // Whether the vessel is on the ground from `fromUT` on. With `knowsLoneStands` a landed one that was left alone, which
+        // keeps one place and has no sections while nobody is near, is (LaunchSettings.KnowsLoneStands).
+        private static bool StandsOnTheGround(List<int> rows, double fromUT, IReadOnlyList<Recording> committed, bool knowsLoneStands)
         {
             foreach (int i in rows)
             {
                 Recording rec = committed[i];
                 if (rec.EndUT <= fromUT)
                     continue;
-                double at = Math.Max(rec.StartUT, fromUT);
+                double at = Math.Max(rec.StartUT, fromUT), from = at;
+                bool keepsItsPlace = knowsLoneStands && rec.SurfacePos.HasValue
+                    && !(rec.OrbitSegments?.Exists(o => o.endUT > from) ?? false);
                 for (int s = 0; s < (rec.TrackSections?.Count ?? 0); s++)
                 {
                     TrackSection sec = rec.TrackSections[s];
                     if (sec.endUT <= at)
                         continue;
-                    if (sec.startUT > at + 1.0 || (sec.environment != SegmentEnvironment.SurfaceStationary
+                    if ((sec.startUT > at + 1.0 && !keepsItsPlace) || (sec.environment != SegmentEnvironment.SurfaceStationary
                             && sec.environment != SegmentEnvironment.SurfaceMobile))
                         return false;
                     at = sec.endUT;
                 }
-                if (at < rec.EndUT - 1.0)
+                if (at < rec.EndUT - 1.0 && !keepsItsPlace)
                     return false;
             }
             return true;
@@ -270,7 +274,7 @@ namespace Parsek
         private static string ReadLanding(
             LandingAfterLaps landing, PhasingKnobInput run, RecordingTree tree, in ConstraintExtraction extraction,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
-            IBodyInfo bodyInfo, HashSet<int> hidden)
+            IBodyInfo bodyInfo, HashSet<int> hidden, bool knowsLoneStands)
         {
             string body = null;
             bool drawn = false, twoBodies = false;
@@ -329,14 +333,14 @@ namespace Parsek
                     AddRow(others, rec, m);
             }
             // Another ship would jump back by the wait when the clock goes on, unless it can play on.
-            wait = NoLongerThanBeside(wait, others.Values, windows, run, hidden, tree, committed, bodyInfo);
+            wait = NoLongerThanBeside(wait, others.Values, windows, run, hidden, tree, committed, bodyInfo, knowsLoneStands);
             var beside = new HashSet<int>();
             foreach (List<int> rows in others.Values)
             {
                 // One the live station stands for goes on alone when it can, and forbids nothing when not.
                 if (!IsThereAt(wait.HoldUT, rows, windows, hidden, out bool drawnBeside))
                     continue;
-                bool stands = StandsOnTheGround(rows, run.RunStartUT, committed);
+                bool stands = StandsOnTheGround(rows, run.RunStartUT, committed, knowsLoneStands);
                 bool goesOn = stands || GoesOnAlone(rows, wait.HoldUT, wait.LongestNeeded(), wait.MaxGapMeters, tree, committed, bodyInfo);
                 if (!goesOn && drawnBeside)
                     return "another ship of the mission flies on beside it";
@@ -389,12 +393,12 @@ namespace Parsek
         private static LandingWait NoLongerThanBeside(
             LandingWait wait, IEnumerable<List<int>> others,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, PhasingKnobInput run, HashSet<int> hidden,
-            RecordingTree tree, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            RecordingTree tree, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, bool knowsLoneStands)
         {
             foreach (List<int> rows in others)
             {
                 if (!IsThereAt(wait.HoldUT, rows, windows, hidden, out bool drawn) || !drawn
-                    || StandsOnTheGround(rows, run.RunStartUT, committed))
+                    || StandsOnTheGround(rows, run.RunStartUT, committed, knowsLoneStands))
                     continue;
                 double longest = wait.LongestNeeded();
                 while (longest > wait.BetweenPasses

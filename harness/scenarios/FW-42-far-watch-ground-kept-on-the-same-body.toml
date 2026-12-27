@@ -1,0 +1,96 @@
+schema = 1
+id = "FW-42-far-watch-ground-kept-on-the-same-body"
+# A LANDED SHIP COMES BACK ON ITS OWN GROUND AFTER A FAR WATCH ROUND THE SAME BODY.
+# Todo FAR-WATCH-HANDBACK-GROUND-TILTED (2026-12-27), design-far-watch.md 7.2 step 6.
+# FLOWN 2026-12-27 with the fix: PASS (`2026-12-27_1948`), 224 tiles turned back, tilt 0.5694 degrees, drift 0.16 m.
+# The numbers below come from the two CLG-2 flights of the same day on the code without it.
+#
+# Host: mun-landing-recorded, the lander on the Mun in focus (pid 2708531065), tree
+# 0da22482a8a648c6835b7bcd6b0f200d looped. The one watch of CLG-2 that ended badly: the ghost
+# in its Mun orbit about 500 km away, followed from relaunch + 21528.8 for 220 s, back at + 21748.7.
+# The drone goes from the ground to orbit of the SAME body, so stock keeps the ground tiles under
+# the ship and the Mun turns 0.57 degrees under them.
+#
+# WITHOUT THE FIX (both flights): `hand-back ground placement decision=TooFar ... restHeightM=4.108
+# heightBeforeM=2.415`, then `ship after the far watch verdict=Moved ... driftM=17.68 ... maxSrfSpeed=25.90`,
+# and no `kept ground turned back` line. Run over that stretch of the 1855 flight's log, three
+# required patterns are missing (realign, placement, settle) and two forbidden ones are there.
+#
+# A long watch and one hand-back: the error grows with the time away, and a short watch (6 s,
+# 0.05 m) cannot be told from the reload's own 0.06 to 0.12 m.
+#
+# Fast-lane checklist: 1 no host lane watches a ghost round the ship's own body and hands back to it
+# landed (RCS-1 and V23M watch from nearby, FW-6 stands on Kerbin); 2 every wait is an explicit UT;
+# 3 the 220 s run at up to 50x, 5 s at 1x before (the ship settles after the jump, CLG-2's first
+# flight was refused without) and 4 s after for the 50-tick settle check; 4/5 no burn, no coast;
+# 6 retry none; 7 no counted window; 8 operator until measured; 9 owed after the first green flight.
+tier = "operator"
+description = "The landed Kerbal X on the Mun follows a looped ghost in Mun orbit for 220 s and comes back: the kept ground is turned back to the Mun, the ship is released at its rest height, stays LANDED and moves under 0.3 m (todo FAR-WATCH-HANDBACK-GROUND-TILTED)."
+instanceProfile = "stock-minimal"
+tags = ["FW-42", "far-watch", "loop-playback", "terrain", "watch-mode", "mun", "airless"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2708531065" }, expect = "OK", budget = 540 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+21523.8}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21528.8}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "start", tree = "0da22482a8a648c6835b7bcd6b0f200d", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21748.7}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21756}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
+  # 220 s of the Mun's spin (0.00259 deg/s), measured as 0.5706 deg from the flown error.
+  "\\[FarWatch\\] kept ground turned back to the body sphere=Mun quads=[0-9]+ turned=[1-9][0-9]* maxTiltDeg=0\\.[56][0-9]+ positioned=True",
+  "\\[FarWatch\\] hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2708531065 sit=LANDED ",
+  "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2708531065 sit=LANDED driftM=0\\.[0-2][0-9]* ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "hand-back ground placement decision=TooFar",
+  "ship after the far watch verdict=(Moved|Lost|StillPacked)",
+  # The second layer must not be what saved it: no rebuild, no ship left on rails.
+  "ground under the ship is not where it was; the ship is not released step=Rebuild",
+  "never answered in [0-9]+ ticks; it stays on rails",
+  "kept ground pass threw",
+  "kept ground not checked",
+  "ground rebuild threw",
+  "farwatch rejected reason=",
+  "timejump refused reason=",
+  "Auto-record started",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -120,7 +120,7 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 - A player can make a route rarer still with "Every N" (Advanced mode).
 - **Loops too** (12-25 15:24, card "One ship at a time"): the next launch of a loop is the first fitting one after the flight has ended, with several under
   way only between planets, one for each window. This replaces his card of 12-23 21:04, which kept "one ship at a time" for routes. It is what the game
-  does. An interval the player sets by hand can still be shorter than the flight.
+  does, since 1.0.7 also for a loop whose interval nobody set (before, that one sent copies of itself one after the other). An interval the player sets by hand can still be shorter than the flight.
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a route to another planet and back, and every flight past a third planet. A loop to another
@@ -155,6 +155,8 @@ just reset the camera to the original anchor" (11:22).
 
 **Not drawn beside a real station:** a second copy of it. Of another mission's station the few seconds recorded at an undock are played, and nothing after them. A station
 recorded in the flight itself is left out for as long as the real one is there; when that one is gone or was moved, its ghost is drawn until the launch is over.
+A ship that came with the flight (its lander, its mother ship) is no station: a loop draws it and the ships near it from the recording, wherever the player has
+left the real one (built 2026-12-27, loops only).
 
 **Today** (BUILT 2026-12-26). Cases looked at one by one next, each to be fixed or left on his word (11:20): a ship docked with no recorded place beside
 the station (gone while docked), and the short moments at a dock, an undock and an EVA on the map and at the Space Center.
@@ -261,6 +263,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
 | Two ships of the same mission | None while they are together. While they are apart, the lap of the one that waits: a lander's stay keeps the part of a lap that brings its mother ship back over it |
 | A pass that bent the path by less than 5 degrees | None: it is left out (decided 12-24 10:58) |
 | Empty space, a target that is gone, something the flight itself moved elsewhere (an asteroid it caught) | None |
+| A ship or a kerbal that came with the flight and is met again (built for loops 2026-12-27) | None: it flies along at every launch |
+| A rescue ship the crew boarded and brought down, built the same way (read from the line on what the flight moved, not asked) | None; while it is still in orbit, its lap |
 
 - **G1. One clock in a way: it fits at any time.** The way is turned to where its place is now.
 - **G2. Two clocks: it fits once per beat**, 1 / |1/T1 - 1/T2|, with the direction of each counted, or sooner by one of the ways in
@@ -496,7 +500,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon, and home from one: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew, or without one flies its coast up to 5% longer or shorter (below). A base on the ground is no station: it is timed as the ground it stands on (2026-12-24). Stations round the planet are timed too, at the start, at the end and, coming up from the ground, going down to it or between two visits to the moon, on the way (12-25). | Same, one ship at a time. |
+| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when the player set an interval shorter than the flight. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon, and home from one: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew, or without one flies its coast up to 5% longer or shorter (below). A base on the ground is no station: it is timed as the ground it stands on (2026-12-24). Stations round the planet are timed too, at the start, at the end and, coming up from the ground, going down to it or between two visits to the moon, on the way (12-25). | Same, one ship at a time. |
 | **Decided** | Same as routes, without circling (12-23 21:04). Built, stations included. | Turn the whole path to where the moon is now (12-23 17:08). A low, round orbit may be left at any point of the lap (12-24 10:57). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Without a low orbit the coast takes up to 5% longer or shorter (12-24 10:57). Built, stations at both ends included. |
 
 For Minmus see `planet-to-tilted-moon`.
@@ -734,6 +738,10 @@ round the moon all is as recorded. The way back is the same the other way round.
 The game leaves a launch out when its burn is above the change of plane plus 100 m/s: 143 for Minmus, 239 for Pol, 259 for Gilly, 676 for Bop.
 The 100 is for an oval orbit and is a choice of the build, not a ruling. From another planet such a launch flies the larger burn instead
 of jumping at the planet's edge (section 11), also a choice of the build.
+
+**As built, a burn soon after the moon** (12-27, loops). A ship that leaves the moon into a high orbit and burns for home a little later
+keeps that burn, at its recorded instant. The few minutes before it cannot turn the path, so the coast after the burn is the new one, and the burn itself is made
+a little different. The change has the limits above. Only for a flight that nothing else turns, and only when the burn comes in the first tenth of the way home.
 
 **As built, from such a moon to another planet** (12-24). There is one launch per window and no other one to take, so the ship is aimed
 at every window: the way out turns to the side the trip needs, the climb turns with the moon's own ground (or with the way out, from an
