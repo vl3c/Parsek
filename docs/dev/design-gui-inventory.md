@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-27, a fly-by's ending (owner report, todo FLYBY-ENDS-SUBORBITAL): wording
+only, no new control. A flight whose last orbit ahead leaves its body reads `Escaping` where it read
+`Suborbital`: the Missions rows and summary line, the Log (`End: Escaping`), the Profile (`End:
+Escaping Sun`, `ends Escaping Sun`), the Recordings Status cell, its hover and its folder
+(`Escaping`, `Escaping Sun`), the Timeline (`Spawn: X (Escaping Sun)`, `Ends escaping Sun.`). A
+fly-by phase of the Profile reads `closest 10 km`, not `reached <height>` (owner decision 2026-12-27, replacing 2026-11-22); the Missions summary line's
+bodies go on to the one the last orbit is around.
+
 SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (todo
 MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY). No new control: the Missions row of such a ship shows the
 two buttons its own row in the Recordings tab already had.

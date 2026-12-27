@@ -551,6 +551,8 @@ namespace Parsek
             }
             Recording last = pieces[pieces.Count - 1];
             plan.Terminal = last?.TerminalStateValue;
+            plan.EndsEscaping = last != null && !string.IsNullOrEmpty(last.TerminalOrbitBody)
+                && EscapingEnding.Is(last, ctx.Facts(last.TerminalOrbitBody));
             plan.EndBody = !string.IsNullOrEmpty(last?.TerminalOrbitBody) ? last.TerminalOrbitBody
                 : ctx.Secs.Count > 0 ? ctx.Secs[ctx.Secs.Count - 1].Body : last?.StartBodyName;
             if (merged != null) ctx.Snapshots.AddRange(merged);
