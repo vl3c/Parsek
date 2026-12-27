@@ -302,12 +302,26 @@ namespace Parsek
             return IsSurface(height) && Math.Abs(restHeight - height) <= PlacementMaxMeters;
         }
 
-        /// <summary>The one of two signed heights closer to the rest height; NaN is no height, and a tie keeps <paramref name="best"/>.</summary>
-        internal static double CloserToRest(double restHeight, double best, double candidate)
+        /// <summary>How far from the rest height a surface may be and still be the one the ship came back
+        /// to: the reload offset (-0.23 to +0.17 m over the archived hand-backs).</summary>
+        internal const double ReloadOffsetMeters = 0.25;
+
+        /// <summary>
+        /// The one of two signed heights that is the ship's ground. Within
+        /// <see cref="ReloadOffsetMeters"/> of the rest height the higher surface (the smaller
+        /// height) wins, because a ship stands on a slab and not on the terrain just under it;
+        /// with none that near, the closest to the rest height. NaN is no height.
+        /// </summary>
+        internal static double PickSurface(double restHeight, double best, double candidate)
         {
             if (!IsSurface(candidate))
                 return best;
-            return !IsSurface(best) || Math.Abs(restHeight - candidate) < Math.Abs(restHeight - best) ? candidate : best;
+            if (!IsSurface(best))
+                return candidate;
+            double bestOff = Math.Abs(restHeight - best), candidateOff = Math.Abs(restHeight - candidate);
+            if (bestOff <= ReloadOffsetMeters && candidateOff <= ReloadOffsetMeters)
+                return Math.Min(best, candidate);
+            return candidateOff < bestOff ? candidate : best;
         }
 
         /// <summary>

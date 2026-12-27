@@ -172,7 +172,7 @@ namespace Parsek
         /// the reload sets a low root a few centimetres under the surface it misses that surface
         /// and finds nothing, or what lies below a runway. So every surface from
         /// <see cref="FarWatchHandbackGround.GroundNearAboveMeters"/> over the root down counts
-        /// too, and the one closest to the rest height is taken. Higher up only terrain counts: a
+        /// too, and <see cref="FarWatchHandbackGround.PickSurface"/> takes one. Higher up only terrain counts: a
         /// roof is no ground, and nobody stands under terrain. Not
         /// <see cref="RaycastGroundUnder"/>'s hit, which is under the center of mass.
         /// </summary>
@@ -181,14 +181,14 @@ namespace Parsek
         {
             float lower = v.GetHeightFromTerrain(true);
             double best = lower >= 0f ? lower : double.NaN;
-            best = ClosestSurface(v, restHeight, best, FarWatchHandbackGround.GroundNearAboveMeters, false);
+            best = PickSurfaceUnder(v, restHeight, best, FarWatchHandbackGround.GroundNearAboveMeters, false);
             if (!FarWatchHandbackGround.IsWithinPlacement(restHeight, best))
-                best = ClosestSurface(v, restHeight, best, FarWatchHandbackGround.GroundRayStartMeters, true);
+                best = PickSurfaceUnder(v, restHeight, best, FarWatchHandbackGround.GroundRayStartMeters, true);
             return best;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static double ClosestSurface(Vessel v, double restHeight, double best, double above, bool terrainOnly)
+        private static double PickSurfaceUnder(Vessel v, double restHeight, double best, double above, bool terrainOnly)
         {
             Vector3 root = v.vesselTransform.position;
             Vector3 up = (Vector3)((Vector3d)root - v.mainBody.position).normalized;
@@ -196,7 +196,7 @@ namespace Parsek
                 (float)(above + FarWatchHandbackGround.GroundRayLengthMeters(restHeight)), 1 << 15, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hits.Length; i++)
                 if (!terrainOnly || hits[i].collider.GetComponentInParent<PQ>() != null)
-                    best = FarWatchHandbackGround.CloserToRest(restHeight, best, hits[i].distance - above);
+                    best = FarWatchHandbackGround.PickSurface(restHeight, best, hits[i].distance - above);
             return best;
         }
 

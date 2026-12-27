@@ -133,7 +133,7 @@ namespace Parsek.Tests
         {
             double best = lowerRay >= 0.0 ? lowerRay : double.NaN;
             foreach (double s in surfaces)
-                best = FarWatchHandbackGround.CloserToRest(rest, best, s);
+                best = FarWatchHandbackGround.PickSurface(rest, best, s);
             return best;
         }
 
@@ -188,6 +188,36 @@ namespace Parsek.Tests
             Assert.True(FarWatchHandbackGround.GroundNearAboveMeters < 2.0);
         }
 
+        // catches: the terrain just under a thin slab taken for the ship's ground because it is
+        // closer to the rest height: 0.05 m lifted instead of 0.20 m, released 0.15 m in the slab.
+        // Mirror: the ship came back too high over the slab and is lowered onto it, not into it.
+        [Theory]
+        [InlineData(2.00, 1.80, 1.95, 0.20)]
+        [InlineData(2.00, 1.80, 2.00, 0.20)]
+        [InlineData(2.00, 2.15, 2.20, -0.15)]
+        [InlineData(2.00, 1.98, 2.02, 0.02)]
+        [InlineData(0.10, -0.02, 0.10, 0.12)]
+        public void AThinSlabOverTheTerrain_IsTheGround(double rest, double slab, double terrain, double delta)
+        {
+            // Stock's ray from the root stops at the slab, or starts under it.
+            double lower = slab >= 0.0 ? slab : terrain;
+            Assert.Equal(slab, Read(rest, lower, slab, terrain), 9);
+            Assert.Equal(slab, Read(rest, lower, terrain, slab), 9);
+            Assert.Equal(delta, FarWatchHandbackGround.DecidePlacement(true, true, false, true, rest,
+                Read(rest, lower, terrain, slab)).DeltaMeters, 9);
+        }
+
+        // catches: a bound under the offsets flown, or one that lets a pipe 0.4 m off win.
+        [Fact]
+        public void TheReloadOffsetBound_HoldsEveryOffsetFlown()
+        {
+            Assert.True(FarWatchHandbackGround.ReloadOffsetMeters > 0.23);
+            Assert.True(FarWatchHandbackGround.ReloadOffsetMeters < 0.4);
+            Assert.Equal(2.10, Read(2.00, 1.60, 1.60, 2.10), 9);
+            // None that near: the closest one.
+            Assert.Equal(2.40, Read(2.00, 1.50, 1.50, 2.40), 9);
+        }
+
         // catches: a ship locked for good on ground that is there and stays off, one released
         // before everything was tried, and one released over no ground.
         [Fact]
@@ -212,7 +242,7 @@ namespace Parsek.Tests
             string ground = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.HandbackGround.cs"));
             string read = FarWatchSource.Body(ground, "private static double ReadGroundHeight(");
             Assert.Matches(@"GetHeightFromTerrain\(true\)[\s\S]*GroundNearAboveMeters, false\)[\s\S]*IsWithinPlacement\([\s\S]*GroundRayStartMeters, true\)", read);
-            string column = FarWatchSource.Body(ground, "private static double ClosestSurface(");
+            string column = FarWatchSource.Body(ground, "private static double PickSurfaceUnder(");
             Assert.Contains("v.vesselTransform.position", column);
             Assert.Matches(@"!terrainOnly \|\| hits\[i\]\.collider\.GetComponentInParent<PQ>\(\) != null", column);
             Assert.Contains("ReadGroundHeight(v, restHeight)", FarWatchSource.Body(ground, "private bool StepGroundMismatch("));
