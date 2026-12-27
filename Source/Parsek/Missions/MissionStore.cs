@@ -449,7 +449,8 @@ namespace Parsek
         /// to <paramref name="currentUT"/> so the span clock phases from this moment: every enable
         /// (including the first, and every re-enable after a disable) restarts the looped mission
         /// from the recording's start instead of resuming mid-phase. The same stamp asks for the true
-        /// transfer windows (<see cref="Mission.LoopTrueWindowsFromUT"/>). Disabling only clears the
+        /// transfer windows (<see cref="Mission.LoopTrueWindowsFromUT"/>) and the landing on the first pass
+        /// (<see cref="Mission.LoopFirstPassFromUT"/>). Disabling only clears the
         /// target's flag and leaves the stale anchor in place (the next enable overwrites it).
         /// </summary>
         internal static void SetLoopEnabled(Mission target, bool on, double currentUT,
@@ -464,6 +465,7 @@ namespace Parsek
                 target.LoopPlayback = true;
                 target.LoopAnchorUT = currentUT;
                 target.LoopTrueWindowsFromUT = currentUT;
+                target.LoopFirstPassFromUT = currentUT;
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop ON for '{target.Name}' (tree={target.TreeId}); " +
@@ -489,7 +491,8 @@ namespace Parsek
         /// Mission Rewatch, which goes back on purpose and puts the save back when it ends.
         /// The date today's launch timing counts from (<see cref="Mission.LoopTrueWindowsFromUT"/>) goes
         /// back with it, and a running loop that has none yet, or one older than its switch-on (a build
-        /// that does not know the date switched it on), gets the clock. Returns the number of loops whose
+        /// that does not know the date switched it on), gets the clock; so does
+        /// <see cref="Mission.LoopFirstPassFromUT"/>. Returns the number of loops whose
         /// start date moved.
         /// </summary>
         internal static int RestampLoopsAheadOfClock(double clockUT, bool rewatchActive, string reason)
@@ -507,6 +510,15 @@ namespace Parsek
                 Mission m = missions[i];
                 if (m == null || !m.LoopPlayback)
                     continue;
+                double firstPassFromUT = m.LoopFirstPassFromUT;
+                if (double.IsNaN(firstPassFromUT) || firstPassFromUT < m.LoopAnchorUT || firstPassFromUT > clockUT)
+                {
+                    ParsekLog.Verbose("Mission",
+                        $"loop landing laps of '{m.Name}' (tree={m.TreeId}) left out from " +
+                        $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                        $"(was {firstPassFromUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) reason={reason}");
+                    m.LoopFirstPassFromUT = clockUT;
+                }
                 double timedFromUT = m.LoopTrueWindowsFromUT;
                 if (double.IsNaN(timedFromUT) || timedFromUT < m.LoopAnchorUT || timedFromUT > clockUT)
                 {

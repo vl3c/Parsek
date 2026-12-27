@@ -469,12 +469,16 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS: a looped ship circles two to three laps before it lands, where one is enough [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops, low; OPEN]
+## ~~LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS: a looped ship circles two to three laps before it lands, where one is enough~~ [FIXED 2026-12-27, not flown yet: unit tests only, none of the recorded flights in the situation tables begins in orbit and lands]
 
 - What the player sees: a ship in a level low orbit flies the recorded laps again on every launch before it comes down.
 - Rule (owner, 2026-12-23 23:15Z): from a level orbit it lands within one lap, on the first pass over the landing place.
 - Size: `ervo-orbit-landing` 9,430 s (2.7 laps), `kerbin-orbit-landing` 4,780 s (2.4), `mun-orbit-landing` 5,470 s (2.0), `tekto-orbit-landing` 7,330 s (2.0). The landing place itself is met.
-- Rows: owner `S5Landing` (`plan-one-launch-planner.md` 4.3 item 12).
+- Cause: such a loop has one thing to wait for, the ground's turn, so it launched at whole turns of the body and replayed the recording from its first second, laps included (`MissionLoopUnitBuilder.TimeByWholePeriods`). The code that re-times a landing (`LandingAfterLaps`) only follows laps that were changed for a meeting.
+- Fix: the loop begins whole laps later in its recording, so at most one is left (`MissionLoopUnitBuilder.FirstPassLanding.cs`). Nothing is cut or turned, so the place, the other ships and how often it launches stay. Laps with a parting, a dock or a burn stay, and so do all laps of a tilted orbit, of one before another orbit, and of a mother ship that is met again.
+- A loop that ran when the player updates finishes its run with every lap (new optional mission key `loopFirstPassFromUT`).
+- Rows: the four above now meet the rule; no other launch of the situation tables moved. Rows still with owner `S5Landing` (`plan-one-launch-planner.md` 4.3 item 12) are flights that wait for a station and the ground together, another matter.
+- What a lane would need: a ship recorded from a level Mun orbit (three laps or more) to the ground, with no launch from Kerbin in the mission, looped; it must show the unit's log line `lands on the first pass` and a touchdown on the recorded place.
 
 ---
 

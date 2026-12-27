@@ -97,7 +97,8 @@ namespace Parsek
 
         /// <summary>
         /// Today's timing, and for a loop that already ran when that timing began
-        /// (<see cref="Mission.LoopTrueWindowsFromUT"/> after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
+        /// (<see cref="Mission.LoopTrueWindowsFromUT"/>, or <see cref="Mission.LoopFirstPassFromUT"/> for one that leaves laps
+        /// out before it lands, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
         /// Both are worked out from saved data alone, so every scene and the route clock hand over at the
         /// same instant, on every load. When no run is under way the earlier clock's next launch still
         /// flies if today's timing has none near it: a launch the player saw announced is not lost.
@@ -114,10 +115,18 @@ namespace Parsek
             if (!Build(default, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
+            UnitTiming before = UnitTiming.Earlier();
+            // The laps before a landing are left out since later than the rest of today's timing.
+            if (unit.LapsLeftOutSeconds > 0.0 && !double.IsNaN(mission.LoopFirstPassFromUT)
+                && !(mission.LoopFirstPassFromUT <= fromUT))
+            {
+                fromUT = mission.LoopFirstPassFromUT;
+                before = UnitTiming.WithEveryLap();
+            }
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
                 || IsSavedClock(mission, unit))
                 return true;
-            if (!BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
+            if (!BuildUnseen(before, out GhostPlaybackLogic.LoopUnit earlier))
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return !IsTimedByItsStations(unit) || Build(default, out unit, out memberArray);
             if (mission.HasEarlierClock && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
@@ -422,11 +431,11 @@ namespace Parsek
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
         /// flight between planets or past several of them, one that turns to a planet's moon, one that meets a
-        /// base, a loop its stations time, and one whose
-        /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
+        /// base, a loop its stations time, one that leaves laps out
+        /// before it lands, and one whose changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
             => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || unit.LeavesOutBases
-                || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+                || unit.LapsLeftOutSeconds > 0.0 || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
         // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
@@ -462,7 +471,7 @@ namespace Parsek
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
                 && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && unit.PathClock == null && !unit.DrawsEachLaunch && !TurnsToMoon(unit)
-                && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit)
+                && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit) && !(unit.LapsLeftOutSeconds > 0.0)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger
@@ -493,6 +502,8 @@ namespace Parsek
         // its signature byte-identical.
         private static void AppendTimingStart(StringBuilder sb, Mission m)
         {
+            if (m.LoopFirstPassFromUT > m.LoopAnchorUT)
+                sb.Append("FP:").Append(m.LoopFirstPassFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)

@@ -107,6 +107,32 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 4700.0, 4700.0, 3000.0, 4700.0 }, all.Select(m => m.LoopTrueWindowsFromUT));
         }
 
+        // The date of the one rule that came with 1.0.7 (Mission.LoopFirstPassFromUT) is kept beside it.
+        // catches: a loop of a 1.0.6 save, whose other date is old, breaking off its run at the first load of 1.0.7.
+        [Fact]
+        public void TheDateOfTheLandingOnTheFirstPass_IsStampedAndKeptAlike()
+        {
+            var m = new Mission("m", "t", "from orbit");
+            Assert.Null(Saved(m).GetValue("loopFirstPassFromUT"));
+            MissionStore.SetLoopEnabled(m, true, 1000.5);
+            Assert.Equal(1000.5, m.LoopFirstPassFromUT);
+            Mission back = Mission.Load(Saved(m));
+            Assert.Equal(1000.5, back.LoopFirstPassFromUT);
+            Assert.Empty(back.UnknownValues);
+            Assert.Equal(1000.5, m.Clone("copy").LoopFirstPassFromUT);
+
+            ConfigNode of106 = Saved(m);
+            of106.RemoveValue("loopFirstPassFromUT");
+            Mission loaded = Mission.Load(of106);
+            Store(loaded);
+            MissionStore.RestampLoopsAheadOfClock(9000.0, false, "test");
+            Assert.Equal(new[] { 1000.5, 1000.5, 9000.0 }, new[] { loaded.LoopAnchorUT, loaded.LoopTrueWindowsFromUT, loaded.LoopFirstPassFromUT });
+            MissionStore.RestampLoopsAheadOfClock(12000.0, false, "test");
+            Assert.Equal(9000.0, loaded.LoopFirstPassFromUT);
+            MissionStore.RestampLoopsAheadOfClock(5000.0, false, "test");
+            Assert.Equal(new[] { 1000.5, 5000.0 }, new[] { loaded.LoopTrueWindowsFromUT, loaded.LoopFirstPassFromUT });
+        }
+
         internal static void Store(params Mission[] all)
             => ((List<Mission>)typeof(MissionStore).GetField("missions",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null)).AddRange(all);
@@ -135,8 +161,11 @@ namespace Parsek.Tests
                 new List<Mission> { m }, new List<RecordingTree>(), new List<Recording>(), 30.0);
             var a = new Mission("m", "t", "x") { LoopPlayback = true, LoopAnchorUT = 1000.0 };
             string before = Signature(a);
-            a.LoopTrueWindowsFromUT = 1000.0;
+            a.LoopTrueWindowsFromUT = a.LoopFirstPassFromUT = 1000.0;
             Assert.Equal(before, Signature(a));
+            a.LoopFirstPassFromUT = 1500.0;
+            Assert.NotEqual(before, Signature(a));
+            a.LoopFirstPassFromUT = 1000.0;
             a.LoopTrueWindowsFromUT = 2000.0;
             string handed = Signature(a);
             Assert.NotEqual(before, handed);

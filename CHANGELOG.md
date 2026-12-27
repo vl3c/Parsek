@@ -48,6 +48,8 @@ Not released yet.
   long career, and the Recordings window stops it less often. (LIST-WINDOW-HITCH-EVERY-5-S)
 - **The Timeline's first readable row always shows Funds and Science,** also when the row above it
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
+- **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
+  (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 
 ## 1.0.6
 

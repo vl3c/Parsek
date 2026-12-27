@@ -229,8 +229,10 @@ namespace Parsek
                 EarlierLoopRun earlierRun = null,
                 string windowPathMemberId = null,
                 bool leavesOutBases = false,
-                LoopUnit[] parted = null)
+                LoopUnit[] parted = null,
+                double lapsLeftOutSeconds = 0.0)
             {
+                LapsLeftOutSeconds = lapsLeftOutSeconds;
                 this.parted = parted;
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -451,6 +453,10 @@ namespace Parsek
             /// <summary>The flight met a vessel standing on the ground, which 1.0.5 refused to time.
             /// Runtime-only, never persisted.</summary>
             internal bool LeavesOutBases { get; }
+
+            /// <summary>The whole laps left out before the span, for a loop that begins in orbit and lands on the first
+            /// pass (<c>MissionLoopUnitBuilder.FirstPassLanding</c>); 0 on every other unit. Runtime-only, never persisted.</summary>
+            internal double LapsLeftOutSeconds { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
