@@ -21,6 +21,19 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FAR-WATCH-HANDBACK-GROUND-TILTED: a landed ship is put back in the ground after a far watch and thrown up~~ [FOUND 2026-12-27 by the test flights CLG-2 and CLG-3; far watch, high; FIXED 2026-12-27, lane FW-42 not flown yet]
+
+- A lander on the Mun watched a looped ghost in Mun orbit for 220 s. Back at the ship it stood 1.7 m in the ground (rest height 4.108 m, then 2.415 m) and was thrown up at 25 m/s; the same in a second flight, and 0.54 m on Duna after 15 s.
+- Cause: the ground tile under a ship is not a child of the planet in KSP (`PQ.SetupQuad` puts the deepest level under `PQS.LocalSpacePQStorage`). High up the frame is inertial and `CelestialBody.CBUpdate` turns the planet; the tile keeps its old rotation, and stock's correction (`PQ.PreciseUpdateSubQuadsPosition`) writes its position only. A watch round the ship's own planet keeps the tiles (`PQSMod_CelestialBodyTransform` only deactivates the sphere), so they come back tilted by the spin over the time away.
+- Proof: that tilt times the ship's distance from its tile's centre is the error in all four flights: 220.3 s, 0.571 degrees, 170 m, 1.69 m; 223.0 s, 1.72 m; Duna 15.3 s, 0.54 m; Duna 6.5 s, 0.23 m. When the watch went to another planet or moon the ground was built anew and the ship was right to 0.1 m. The error grows with the time away: an hour on the Mun would be 28 m.
+- The Duna ship that was 0.23 m off was under the 0.5 m bound, so it was lifted onto the tilted ground and its altitude was saved that way until the next hand-back.
+- Stock then let the ship go in the ground: `Vessel.GoOffRails` skips its ground check for a landed ship whose stored terrain levels equal the planet's.
+- Fix: whenever the watch is back in the rotating frame of a planet, tiles that do not have the planet's rotation get it, with stock's own position correction after (`FarWatchTerrainAlign`; line `kept ground turned back to the body`). Second layer: a ship is not released while its ground is over 0.5 m from its rest height or it is under the ground (`FarWatchHandbackGround.IsOffItsGround`). The tiles are checked again, after 2 s stock builds the ground anew once, and after 30 s the ship stays on rails where it was saved until the ground is right.
+- Not from here: the exit of a Mission Rewatch loads a save, which builds all ground anew (`PSystemSetup.OnSceneChange`), and a time jump beside the ship does not turn the planet in the rotating frame (`CBUpdate` moves `Planetarium.InverseRotAngle`). A jump or warp during a far watch adds to the time away and is covered.
+- Tests: `FarWatchTerrainAlignTests`, `FarWatchGroundMismatchTests`.
+
+---
+
 ## ~~FLYBY-ENDS-SUBORBITAL: a fly-by that leaves its last body is shown as ended suborbital~~ [FOUND 2026-12-27 by the owner on an Eeloo fly-by; Missions, Recordings, Timeline and Profile words, medium; FIXED 2026-12-27]
 
 - Seen: a probe passed Eeloo 10 km up and leaves the Sun for good. The Missions row, its summary line, the Mission Log and the Profile all said Suborbital. The Profile also gave `reached 115,056 km` for the pass (the edge of Eeloo's sphere), and the Summary's bodies left Eeloo out.

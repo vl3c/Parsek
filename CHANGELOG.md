@@ -10,6 +10,8 @@ Not released yet.
 
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
+- **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
+  long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.

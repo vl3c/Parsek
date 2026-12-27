@@ -36,6 +36,11 @@ namespace Parsek
         private int groundHoldReadyTicks;
         private int groundHoldTicks;
 
+        // Ticks in a row the ground was not where the ship rests on it, and whether stock was
+        // asked to build it anew (once per watch).
+        private int groundOffTicks;
+        private bool groundRebuilt;
+
         // The controls stock itself locks while it waits for a vessel's ground (`physicsHold`,
         // Vessel.AddPhysicsHoldLock): everything but the interface, map, pause, camera and quickload.
         internal const string GroundHoldLockId = "ParsekFarWatchGroundHold";
@@ -130,7 +135,61 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The teardown found no ground under the vessel: the watch ends and the player has the
+        /// One tick with ground under the vessel: whether that ground is not where the ship rests
+        /// on it (<see cref="FarWatchHandbackGround.IsOffItsGround"/>), with what is done about it.
+        /// While true the ship is not released.
+        /// </summary>
+        private bool StepGroundMismatch(Vessel v, double restHeight)
+        {
+            double now = double.NaN;
+            bool packed = v.loaded && v.packed;
+            if (packed && v.Landed && !v.Splashed && FarWatchHandbackGround.IsHeight(restHeight))
+            {
+                float h = v.GetHeightFromTerrain(true);
+                now = h >= 0f ? h : double.NaN;
+            }
+            FarWatchGroundPlacement kind = FarWatchHandbackGround.DecidePlacement(true, v.Landed, v.Splashed, packed,
+                restHeight, now).Kind;
+            bool off = FarWatchHandbackGround.IsOffItsGround(kind);
+            int before = groundOffTicks;
+            groundOffTicks = off ? groundOffTicks + 1 : 0;
+            FarWatchGroundFixStep step = FarWatchHandbackGround.DecideGroundFix(off, groundOffTicks, groundRebuilt);
+            if (step == FarWatchGroundFixStep.Realign)
+                terrainAlign.Clear();
+            else if (step == FarWatchGroundFixStep.Rebuild)
+            {
+                groundRebuilt = true;
+                RebuildGroundCore(v.mainBody);
+                terrainAlign.Clear();
+            }
+            if (step == FarWatchGroundFixStep.Realign || step == FarWatchGroundFixStep.Rebuild || (!off && before > 0))
+                ParsekLog.Info(Tag, FarWatchHandbackGround.FormatGroundMismatchLine(step, kind, v.persistentId,
+                    restHeight, now, off ? groundOffTicks : before));
+            return off;
+        }
+
+        /// <summary>
+        /// Stock's own full rebuild of the body's ground, the one it runs for a body the active
+        /// vessel left and came back to (<c>PQSMod_CelestialBodyTransform.OnPreUpdate</c>).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RebuildGroundCore(CelestialBody body)
+        {
+            try
+            {
+                PQS sphere = body != null ? body.pqsController : null;
+                if (sphere != null && sphere.isActiveAndEnabled)
+                    sphere.ResetAndWait();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "ground rebuild threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// The teardown found no ground under the vessel, or ground that is not where the ship
+        /// rests on it: the watch ends and the player has the
         /// camera back, but the vessel stays on rails (<see cref="TickGroundHold"/>) with its
         /// controls locked, because stock stages a packed vessel too.
         /// </summary>
@@ -143,9 +202,9 @@ namespace Parsek
             groundHoldTicks = 0;
             InputLockManager.SetControlLock(GroundHoldLockMask, GroundHoldLockId);
             ParsekLog.Warn(Tag, string.Format(ic,
-                "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3}",
+                "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3} offTicks={4}",
                 spawned ? "spawned vessel" : "ship", teardownTicks, v.persistentId,
-                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic)));
+                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic), groundOffTicks));
         }
 
         /// <summary>One physics tick while Idle: the vessel kept on rails for want of ground under it.</summary>
@@ -158,7 +217,12 @@ namespace Parsek
             bool alive = IsVesselAliveCore(v) && v.mainBody != null;
             bool active = alive && IsActiveVesselCore(v);
             RaycastHit hit;
-            groundHoldReadyTicks = active && RaycastGroundUnder(v, groundHoldRestHeight, out hit) ? groundHoldReadyTicks + 1 : 0;
+            if (active && terrainAlign.Tick())
+                groundHoldReadyTicks = 0;
+            bool ground = active && RaycastGroundUnder(v, groundHoldRestHeight, out hit);
+            if (ground && StepGroundMismatch(v, groundHoldRestHeight))
+                ground = false;
+            groundHoldReadyTicks = ground ? groundHoldReadyTicks + 1 : 0;
             switch (FarWatchHandbackGround.DecideGroundHold(alive, active, alive && v.loaded, alive && v.packed,
                 groundHoldReadyTicks, HoldTicksAfterTerrain))
             {

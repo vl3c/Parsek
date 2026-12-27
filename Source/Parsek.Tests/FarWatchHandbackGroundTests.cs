@@ -50,7 +50,7 @@ namespace Parsek.Tests
 
         // catches: a placement over a gap that is not the reload offset (a different surface).
         [Fact]
-        public void Placement_TooFar_IsLeftToStock()
+        public void Placement_TooFar_WritesNothing()
         {
             Assert.Equal(FarWatchGroundPlacement.TooFar,
                 FarWatchHandbackGround.DecidePlacement(true, true, false, true, 2.126, 2.700).Kind);
