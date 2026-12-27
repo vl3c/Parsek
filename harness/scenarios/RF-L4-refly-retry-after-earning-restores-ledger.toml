@@ -259,6 +259,8 @@ tombstones    = { max = 0 }
 # second ~1,900 s rails warp at 50x (about 40 s, budget 540), two 1x warps and the inert
 # steps: about 4,100 s.
 budgetSeconds = 4500
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

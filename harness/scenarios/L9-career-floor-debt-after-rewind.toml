@@ -273,6 +273,8 @@ forbidden = [
 # the rewind are deferred or scene-changing; eight KscActions add 60 s each. L8's 3600 clears
 # it.
 budgetSeconds = 3600
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "none"

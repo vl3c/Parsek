@@ -34,6 +34,8 @@ namespace Parsek.Tests
 
         public RecalculateAndPatchCoreCharacterizationTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             // ParsekSettings' static constructor logs once per process when the walk first
             // touches it; run it here, before the sink, so the transcript does not depend on
             // which test class ran first.
@@ -47,7 +49,11 @@ namespace Parsek.Tests
             Directory.CreateDirectory(tempDir);
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            // The tracer's own lines are not part of what the golden describes.
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (!line.Contains("[LedgerTrace]")) logLines.Add(line);
+            };
             ParsekLog.VerboseOverrideForTesting = true;
             // Rate-limited lines read the log clock; a fixed one keeps a slow host from
             // printing a line a fast host suppresses.
@@ -57,6 +63,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             ResetAll();
             KspStatePatcher.ResetForTesting();
             RecordingStore.SuppressLogging = false;

@@ -140,7 +140,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Premise: the sidecar loaded and the walk holds the contract Active.
-  "\\[Parsek\\]\\[INFO\\]\\[Contracts\\] Accept: contractId='375b4446-c861-4b4d-bf97-ef38407246a4' type='PartTest' [^\\r\\n]*activeSlots=1/2",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Contracts\\] Accept: contractId='375b4446-c861-4b4d-bf97-ef38407246a4' type='PartTest' [^\\r\\n]*activeSlots=1/2",
   # Premise: stock's own SetState(OfferExpired) on the Active contract, let through.
   "\\[Parsek\\]\\[VERBOSE\\]\\[ContractEarlyFailPatch\\] allowing fail for guid=375b4446-c861-4b4d-bf97-ef38407246a4 end=OfferExpired - no committed outcome",
   # THE FIX: the capture, untagged (G3). 4776a84d2 (CLK-1) appended the untagged reason to
@@ -179,6 +179,8 @@ tolerances   = "default"
 [runtime]
 # 600 >= 300 LoadGame + 120 WarpToUT + 120 SaveGame + the fast verbs; an L1-sized lane.
 budgetSeconds = 600
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

@@ -99,6 +99,10 @@ namespace Parsek
         /// </summary>
         private readonly List<CreditedContractParameter> creditedParameterRows = new List<CreditedContractParameter>();
 
+        // What this walk credited, for PostWalk's one count line.
+        private int acceptsWalked;
+        private int completionsCredited;
+
         /// <summary>
         /// Contract IDs that resolved to a terminal state during this walk.
         /// Used by the KSP patcher to distinguish terminal contracts that should
@@ -299,6 +303,8 @@ namespace Parsek
             prepassExplicitResolutionUT.Clear();
             unchargedDeadlineFails.Clear();
             implausibleDeadlineWarned.Clear();
+            acceptsWalked = 0;
+            completionsCredited = 0;
 
             ParsekLog.Verbose(Tag,
                 $"Reset: cleared {prevActive} active contracts, {prevCredited} credited contracts, " +
@@ -580,7 +586,8 @@ namespace Parsek
             // Advance funds flow to Funds module via action.AdvanceFunds —
             // the Funds module reads that field from the action directly.
 
-            ParsekLog.Info(Tag,
+            acceptsWalked++;
+            ParsekLog.Verbose(Tag,
                 $"Accept: contractId='{id}' type='{action.ContractType}' " +
                 $"title='{action.ContractTitle}' advance={action.AdvanceFunds} " +
                 $"activeSlots={activeContracts.Count}/{maxSlots}");
@@ -655,7 +662,8 @@ namespace Parsek
                 terminalContractUTs[id] = action.UT;
                 outcomeWitness[id] = IdentityWitness.Of(action, "completion of contract '" + id + "'");
 
-                ParsekLog.Info(Tag,
+                completionsCredited++;
+                ParsekLog.Verbose(Tag,
                     $"Complete: contractId='{id}' effective=true, " +
                     $"fundsReward={action.FundsReward} repReward={action.RepReward} " +
                     $"scienceReward={action.ScienceReward}");
@@ -773,7 +781,7 @@ namespace Parsek
                     ParameterId = paramId,
                     UT = action.UT
                 });
-                ParsekLog.Info(Tag,
+                ParsekLog.Verbose(Tag,
                     $"ParameterComplete: contractId='{id}' param='{paramId}' effective=true, " +
                     $"fundsReward={action.FundsReward} repReward={action.RepReward} " +
                     $"scienceReward={action.ScienceReward}" +
@@ -1158,6 +1166,18 @@ namespace Parsek
             return clone;
         }
 
-        public void PostWalk() { }
+        /// <summary>One count line for the accepts, completions and parameters the walk credited:
+        /// their own lines are Verbose, because every walk repeats them for every contract of
+        /// the career.</summary>
+        public void PostWalk()
+        {
+            if (acceptsWalked == 0 && completionsCredited == 0 && creditedParameterRows.Count == 0)
+                return;
+            ParsekLog.Info(Tag,
+                $"Walk credited: accepts={acceptsWalked.ToString(IC)} " +
+                $"completions={completionsCredited.ToString(IC)} " +
+                $"parameters={creditedParameterRows.Count.ToString(IC)} " +
+                $"activeSlots={activeContracts.Count.ToString(IC)}/{maxSlots.ToString(IC)}");
+        }
     }
 }
