@@ -89,9 +89,10 @@ namespace Parsek
             if (plan == null || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out _))
                 return;
             LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
-            if (!frame.IsActive)
+            // The game rounds the date the way over begins at: on the last instant of its orbit the ship is still there.
+            if (!frame.IsActive || (look.On.HasValue && at < plan.MeetingUT && plan.MeetingUT - at < SameSeconds))
                 return;
-            if (Math.Abs(frame.PositionUT - loopUT) > SameSeconds || Math.Abs(frame.AppliedLeftoverSeconds) > SameSeconds)
+            if (Math.Abs(frame.PositionUT - loopUT) > MostHurrySeconds || Math.Abs(frame.AppliedLeftoverSeconds) > MostHurrySeconds)
                 look = Refuse(look, Hurries, rows[index], at);
             else if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
                 look.AtStation = SideOf(index, plan, at);

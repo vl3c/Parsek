@@ -96,6 +96,9 @@ namespace Parsek
         /// <summary>Two dates show the same stretch when they are this close: less than a metre on the fastest path near
         /// a planet, and well over the last digit of a date.</summary>
         private const double SameSeconds = 1e-4;
+        // An aimed launch meets its station to within some ten thousandths of a second, and the ship makes them up on its way:
+        // at most about two metres along its path.
+        private const double MostHurrySeconds = 1e-3;
         private const double SameDegrees = 1e-6;
         /// <summary>How closely the date of a change is found.</summary>
         private const double EdgeSeconds = 1e-3;

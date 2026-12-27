@@ -981,11 +981,12 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   `RaceWorld/RivalFlight.Beside.cs`).
 - Built too (part 4, 2026-12-27): supply routes, launch by launch while they send ships (`RaceExport/RaceExportSource.Routes.cs`,
   `RaceCore/LoopDepartures.cs`). 49 of the 163 routes that the committed and forged flights offer can be told. Open: the rest, by the same reasons as for loops: 41 start at a station,
-  30 have a station on the ground, 24 a tilted turn, 13 hide parts, 4 are led along the station's orbit, 2 are tours; the first flight of the lane
-  RACE-47; and single launches of a told route that are left out as `beside-another-ship` where the aimed coast meets the way over to the station (one seen, at 143470 s of
-  `kerbin-ground-orbit-station-landing`): a friend does not see that ship.
+  30 have a station on the ground, 24 a tilted turn, 13 hide parts, 4 are led along the station's orbit, 2 are tours. Single launches of a told
+  route that a friend does not see (`launch left out:`): to a station round the Mun three of four have a `tilted-turn` (`StationApproachCoast.AimedApproach`), and to
+  one round Kerbin about one of twenty meets it up to 3 s early or late (`faster-or-slower-to-its-station`). ~~One left out as `beside-another-ship` by a rounding of
+  the date the way over begins at~~ (told since).
 - Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`). The lane
-  RACE-46 (a ship docks with its friend's station and comes home) is to be flown again, its reading after the dock came too early.
+  RACE-46 (a ship docks with its friend's station and comes home) is green (run 2026-12-27_1351).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. RACE-45 on d9c884bf6d (thirty loops cost

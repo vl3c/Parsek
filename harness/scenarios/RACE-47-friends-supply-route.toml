@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND'S SUPPLY ROUTE FLIES IN THIS PLAYER'S GAME: THE SHIPS THAT LEFT, AND NONE AFTER THE PAUSE
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, supply routes"; design
-# docs/dev/design-competitive-multiplayer.md 4.3 and 7.7). AUTHORED 2026-12-27, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 4.3 and 7.7). Flown 2026-12-27 (run 2026-12-27_1357), red by one
+# pattern of its own (the teleport earns stock's altitude record, so the player's own share is the second); to fly again.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-supply-route`). She sends a supply route from the pad to her station
 # 150 km up, a ship each 7245 s from 157960 s on, 5130 s from launch to dock. Her second ship found no room and stayed home.
@@ -147,7 +148,7 @@ required = [
   "MISSIONMARK label=race47-stayed-home ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?MISSIONMARK label=race47-second-dock ut=",
 
   # ---- paused: the fourth is gone at that date, and no other comes ----
-  "MISSIONMARK label=race47-second-dock ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},4,9,19/19\\s[\\s\\S]*?MISSIONMARK label=race47-paused ut=",
+  "MISSIONMARK label=race47-second-dock ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=[12] ownFlights=0 rivals=1 rival1=p_1{32},4,9,19/19\\s[\\s\\S]*?MISSIONMARK label=race47-paused ut=",
   "MISSIONMARK label=race47-paused ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=9 loopShips=3\\s[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=dca6b2c553fce174a3f4d33f2a342b1c pid=\\d+ place=Orbit body=Kerbin [\\s\\S]*?MISSIONMARK label=race47-under-way ut=",
   "MISSIONMARK label=race47-paused ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb launch=2 from=179926\\.8 until=180395\\.0 [\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb pid=\\d+ place=\\w+ body=Kerbin ut=\\S+ loop=true\\s[\\s\\S]*?MISSIONMARK label=race47-under-way ut=",
   "MISSIONMARK label=race47-under-way ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb pid=\\d+ [\\s\\S]*?MISSIONMARK label=race47-gone ut=",

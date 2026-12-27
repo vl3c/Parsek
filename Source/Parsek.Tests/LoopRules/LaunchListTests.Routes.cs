@@ -37,7 +37,7 @@ namespace Parsek.Tests.LoopRules
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
 
         /// <summary>Makes the route the game offers of a flight and switches it on, in a scene that plays it.</summary>
-        private void FlyRoute(string name)
+        private void FlyRoute(string name, double laterSeconds = 0.0)
         {
             asRoute = true;
             if (Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name)))
@@ -51,6 +51,7 @@ namespace Parsek.Tests.LoopRules
                     ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
                 flight = LoopFlight.FromStore(world, name);
             }
+            flight.NowUT += laterSeconds;
             flight.AsRoute();
             Assert.True(flight.Refusal == null, flight.Refusal);
             At(Set(), flight.NowUT);
@@ -92,6 +93,23 @@ namespace Parsek.Tests.LoopRules
                 Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("launch worked out"));
             });
         }
+
+        /// <summary>Which dates a ship reaches its station at goes by the date the route is switched on. No rounding of them
+        /// takes a ship from the friend.</summary>
+        [Theory]
+        [InlineData(5000.0)]
+        [InlineData(33000.0)]
+        [InlineData(60000.0)]
+        public void EveryShipOfARoute_IsTold_WheneverTheRouteIsSwitchedOn(double laterSeconds)
+            => InASave("kerbin-ground-orbit-station-landing", () =>
+            {
+                FlyRoute("kerbin-ground-orbit-station-landing", laterSeconds);
+                Share(flight.NowUT);
+                for (int more = 0; more < 3; more++)
+                    Share(rows[0].Launches.Max(l => l.UT) + 1.0);
+                Assert.True(rows[0].Launches.Count >= 4 * LaunchList.MostAhead, "only " + rows[0].Launches.Count + " launches");
+                Assert.DoesNotContain(log, l => l.Contains("launch left out"));
+            });
 
         // A route of a forged flight, with a folder for its files.
         private void InASave(string name, Action test)

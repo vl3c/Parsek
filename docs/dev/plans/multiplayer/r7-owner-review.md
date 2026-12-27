@@ -533,7 +533,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the friend has the depot's own.
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
 - *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's.
-- *Lane:* `RACE-46-friends-station-dock`: the dock passed on its first flight (2026-12-27), a later reading came too early; to fly again. No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
+- *Lane:* `RACE-46-friends-station-dock`: green (run 2026-12-27_1351). No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
   by the export itself (`FlownLoopFolders`). The in-game cell `RaceRivalDock` watches the last 100 m and the dock from the player's own ship, which has the station's
   persistentId: the friend's station was given the one that stock's Jumping Flea is saved with.
 
@@ -561,10 +561,13 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   the ship was beside its station, by the station the viewer sees.
 - *Proof:* `Logistics/RouteLaunchesToldTests` (three times 1,000 random days through the game's own route tick: full, sending again, paused, on again, deleted, warps over several launches),
   `LoopRules/LaunchListTests` (partial `.Routes`: every route that is told, the words that never stand in the file, the own game and its saved routes unchanged).
-- *Found by the lane's folder, not mended:* of a route on `kerbin-ground-orbit-station-landing` one launch (at 143470 s) is `launch left out ... reason=beside-another-ship`,
-  while its neighbours are told: it stops at 105041.8, where the aimed coast meets the way over to the station (`LaunchStretches.cs`, `BesideAnother`); why only there was not looked into. A friend does not see that ship.
+- *Found by the lane's folder, mended:* by the date the route was switched on, one ship of some was left out: the last instant of its aimed coast read as beside the station already
+  (the game rounds the date the way over begins at), or it met the station two ten thousandths of a second off. Proof: `EveryShipOfARoute_IsTold_WheneverTheRouteIsSwitchedOn`.
+- *Still left out, one by one* (49 routes, five dates each to switch on, about 45 launches each): to a station round the Mun three of four (`tilted-turn`), round Kerbin about one of twenty
+  that meets its station up to 3 s early or late (`faster-or-slower-to-its-station`).
 - *Not proven yet:* the game itself.
-- *Lane:* `RACE-47-friends-supply-route`, authored 2026-12-27, not flown. Its two folders are a made-up flight sent as a route and shared by the export itself at each change (`FlownLoopFolders`):
+- *Lane:* `RACE-47-friends-supply-route`: on its first flight (run 2026-12-27_1357) the route went as described; one pattern had the player's own share wrong (the teleport earns
+  stock's altitude record); to fly again. Its two folders are a made-up flight sent as a route and shared by the export itself at each change (`FlownLoopFolders`):
   switched on, the second ship held, the third gone, paused. The run of a route ends at its last dock, as in the own game, so the ship is gone there and the cell `RaceRivalDock` watches it up to that date.
 
 ## 5. Two copies in place of a second person
