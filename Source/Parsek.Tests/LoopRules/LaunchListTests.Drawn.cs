@@ -67,7 +67,7 @@ namespace Parsek.Tests.LoopRules
 
         private void FlyBeside(string fixture, StandingLoop loop, Dictionary<string, RivalFlight> flown, Drawn drawn)
         {
-            string save = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture), temp = Path.Combine(Path.GetTempPath(), "parsek-drawn-" + Guid.NewGuid().ToString("N"));
+            string save = forgedSave ?? Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture), temp = Path.Combine(Path.GetTempPath(), "parsek-drawn-" + Guid.NewGuid().ToString("N"));
             var ships = new Dictionary<string, RivalLoopShip>();
             Directory.CreateDirectory(temp);
             try

@@ -22,6 +22,19 @@ namespace Parsek.Logistics
         internal bool NotSent;
     }
 
+    /// <summary>A launch that did not leave, or several with none between them that did, for as long as somebody may ask which
+    /// ones did (<see cref="RouteDepartures.StayedHome"/>).</summary>
+    internal struct LaunchAtHome
+    {
+        internal double LaunchUT;
+        /// <summary>The last one of them; the first one's for a single launch.</summary>
+        internal double LastLaunchUT;
+        /// <summary>The launch checked last is the last one of them, so the next one that stays home belongs to them.</summary>
+        internal bool GoesOn;
+        /// <summary>The launch times are worked out again on every build: one this close is the same launch.</summary>
+        internal double WithinSeconds;
+    }
+
     /// <summary>
     /// Room that cargo already under way will fill (owner 2026-12-24: "make sure that sending
     /// stops when the destination is full of delivered resources"). Per vessel and own-part scope,

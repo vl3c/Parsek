@@ -41,13 +41,14 @@ namespace Parsek
             double nowUT;
             if (Plain(out nowUT) == null)
                 return null;
-            Dictionary<LaunchList, StandingLoop> open = OpenRows(shared);
+            Dictionary<string, LoopDepartures> home = AtHome(nowUT);
+            Dictionary<LaunchList, StandingLoop> open = OpenRows(shared, home, nowUT);
             ReadLaunches(nowUT, open);
             // With the clock's steps back: they end rows, and the plan can be the same after one.
             var token = new StringBuilder(timesWentBack.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(loopsText);
             foreach (LaunchList list in loopReader.Lists.OrderBy(l => l.TreeId, StringComparer.Ordinal).ThenBy(l => l.Ship))
             {
-                StandingLoop row, plan = list.IsRead ? RowOf(list) : null;
+                StandingLoop row, plan = list.IsRead ? Left(home, RowOf(list), nowUT) : null;
                 open.TryGetValue(list, out row);
                 // As the next standing will have it, so a share that has just said it is no news.
                 StandingLoop next = row != null && plan != null ? LoopRows.GoOn(row, plan, nowUT) ?? plan : plan ?? row;
@@ -66,12 +67,13 @@ namespace Parsek
             return StandingCodec.LoopsText(new List<StandingLoop> { last }) + row.Launches.Count.ToString(CultureInfo.InvariantCulture) + "\n";
         }
 
-        private Dictionary<LaunchList, StandingLoop> OpenRows(IReadOnlyList<StandingLoop> shared)
+        private Dictionary<LaunchList, StandingLoop> OpenRows(IReadOnlyList<StandingLoop> shared, Dictionary<string, LoopDepartures> home, double nowUT)
         {
             var open = new Dictionary<LaunchList, StandingLoop>();
             foreach (LaunchList list in loopReader.Lists)
             {
                 StandingLoop row = shared?.FirstOrDefault(r => r.IsListed && r.TreeId == list.TreeId && r.Number == list.Ship && !r.UntilUT.HasValue);
+                row = Left(home, row, nowUT);
                 if (row != null)
                     open[list] = row;
             }
@@ -106,14 +108,22 @@ namespace Parsek
                 return null;
             var planned = new List<StandingLoop>(loops);
             var notRead = new List<string>();
+            var nothingLeft = new List<string>();
+            Dictionary<string, LoopDepartures> home = AtHome(nowUT);
             foreach (LaunchList list in loopReader.Lists)
             {
                 if (!list.IsRead)
                     notRead.Add(list.TreeId);
                 else if (RowOf(list) != null)
-                    planned.Add(RowOf(list));
+                {
+                    StandingLoop row = Left(home, RowOf(list), nowUT);
+                    if (row != null)
+                        planned.Add(row);
+                    else
+                        nothingLeft.Add(StandingLoop.KeyOf(list.TreeId, list.Ship));
+                }
             }
-            return new PublicLoops(nowUT, planned, notRead);
+            return new PublicLoops(nowUT, planned, notRead, nothingLeft, home);
         }
 
         private IReadOnlyList<PlainLoop> Plain(out double nowUT)

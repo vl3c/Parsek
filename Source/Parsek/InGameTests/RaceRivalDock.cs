@@ -10,11 +10,12 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// A rival's looped ship docking with a station that a flight of his left, seen from the player's own ship near both
-    /// (multiplayer, lane RACE-46). Like <see cref="RaceRivalBeside"/> it only watches what the running race draws.
+    /// (multiplayer, lanes RACE-46 and RACE-47). The ship of a supply route is over at the dock, as in its owner's game. Like
+    /// <see cref="RaceRivalBeside"/> it only watches what the running race draws.
     /// </summary>
     public class RaceRivalDock
     {
-        internal const string PictureLabel = "race46-dock";
+        internal const string PictureLabel = "rival-dock";
 
         /// <summary>The two are watched from here on; the picture is taken then too, with a gap between them.</summary>
         private const double FromMeters = 100.0;
@@ -27,7 +28,7 @@ namespace Parsek.InGameTests
         private const double MaxOffMeters = 1.0;
 
         [InGameTest(Category = "RaceRivalDock", Scene = GameScenes.FLIGHT,
-            Description = "In a running race, a rival's looped ship that comes in to a station of his, both within 2 km of the player's own ship: from 100 m on both are drawn in every frame, the gap closes without a jump, and docked the two stay in one place")]
+            Description = "In a running race, a rival's looped ship that comes in to a station of his, both within 2 km of the player's own ship: from 100 m on both are drawn in every frame until the launch is over, the gap closes without a jump, and docked the two stay in one place")]
         public IEnumerator LoopedShipDocksWithItsStation()
         {
             RaceTestContext.RequireSession();
@@ -52,6 +53,7 @@ namespace Parsek.InGameTests
             string shipId = lane.Flights[ship].Header.RecordingId, stationId = lane.Flights[station].Header.RecordingId;
             double from = gap.magnitude, last = from, lastUT = Planetarium.GetUniversalTime(), jump = 0.0, docked = 0.0, away = double.NaN, dockedUT = double.NaN;
             int frames = 0, blank = 0;
+            double overUT = lane.Flights[ship].EndUT;
             FlightCamera camera = FlightCamera.fetch;
             float fov = camera.FieldOfView;
             bool pictured = false;
@@ -65,6 +67,8 @@ namespace Parsek.InGameTests
                     if (!pictured)
                         Aim(camera, lane, ship, station);
                     yield return new WaitForEndOfFrame();
+                    if (Planetarium.GetUniversalTime() >= overUT)
+                        break;
                     if (!Is(lane, ship, shipId) || !Is(lane, station, stationId))
                         TryFind(lane, out ship, out station);
                     if (!TryGap(lane, ship, station, out gap, out Vector3d toStation))

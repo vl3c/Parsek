@@ -33,7 +33,18 @@ namespace Parsek
                     rows.Add(With(row, row.FromUT, row.UntilUT));
             }
             if (now != null)
+            {
                 CutAt(rows, now.NowUT);
+                for (int i = rows.Count - 1; i >= 0; i--)
+                {
+                    // Told ahead, and it did not leave.
+                    if (rows[i].UntilUT.HasValue || !now.AtHome.TryGetValue(rows[i].TreeId, out LoopDepartures home))
+                        continue;
+                    rows[i] = home.Without(rows[i], now.NowUT);
+                    if (rows[i] == null)
+                        rows.RemoveAt(i);
+                }
+            }
             Func<string, bool> stays = tree => waiting.Contains(tree) || now.NotRead.Contains(tree);
             if (now?.Planned != null)
             {
@@ -46,7 +57,7 @@ namespace Parsek
                 for (int i = 0; i < rows.Count; i++)
                 {
                     StandingLoop row = rows[i], plan;
-                    if (row.UntilUT.HasValue || stays(row.TreeId))
+                    if (row.UntilUT.HasValue || stays(row.TreeId) || (row.IsListed && now.NothingLeft.Contains(row.Key)))
                         continue;
                     StandingLoop next = plans.TryGetValue(row.Key, out plan) ? GoOn(row, plan, now.NowUT) : null;
                     if (next != null)

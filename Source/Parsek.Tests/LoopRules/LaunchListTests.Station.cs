@@ -28,7 +28,7 @@ namespace Parsek.Tests.LoopRules
             {
                 // It may be of another mission.
                 Recording rec = PlaybackRows.All.First(r => r.RecordingId == recordingId);
-                return Friends(rec, Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture), temp, header =>
+                return Friends(rec, forgedSave ?? Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture), temp, header =>
                 {
                     string dropped;
                     Assert.True(RivalLeftover.TryAdd(ref header, new StandingLeftover { RecordingId = recordingId, FromUT = rec.EndUT, TypeName = "Station" },
@@ -48,13 +48,30 @@ namespace Parsek.Tests.LoopRules
         {
             if (!loop.IsListed || !loop.LoopWays.Exists(w => w.Ships.Exists(s => s.Besides.Count > 0)))
                 return;
-            LoopStationApproachPlan plan = UnitOf(loop.Number).StationApproach;
-            Assert.True(world.TryFindStation(plan.StationPid, plan.StationGuid, out uint pid));
+            if (!TryFindTheStation(loop, ut, out uint pid))
+                return;
             Vector3 speed = (Vector3)world.StationVel(pid, ut).xzy.normalized, up = (Vector3)(world.StationPos(pid, ut) - world.BodyPos(world.StationBody(pid), ut)).xzy.normalized;
             // One that is far from where the row has it is not taken, and one whose file does not say how it is turned flies nose first.
             Quaternion turned = stationSeen == null || isFarAway ? default(Quaternion) : stationSeen.OrbitSegments[stationSeen.OrbitSegments.Count - 1].orbitalFrameRotation;
             probe.StationAttitude = turned.x == 0f && turned.y == 0f && turned.z == 0f && turned.w == 0f ? TrajectoryMath.PureLookRotation(speed, Vector3.up)
                 : TrajectoryMath.PureMultiply(TrajectoryMath.PureLookRotation(speed, up), turned);
+        }
+
+        // The one the ship is beside at this date; on the way, the one it flies to.
+        private bool TryFindTheStation(StandingLoop loop, double ut, out uint pid)
+        {
+            pid = 0u;
+            StandingLoopLaunch launch = loop.Launches.LastOrDefault(l => l.UT <= ut);
+            foreach (StandingLoopWayShip ship in launch == null ? new List<StandingLoopWayShip>() : loop.LoopWays[launch.Way].Ships)
+                foreach (StandingLoopPart part in ship.Parts.Where(p => p.Beside > 0 && ut >= launch.UT + p.AfterSeconds && ut <= launch.UT + p.UntilSeconds))
+                {
+                    string id = ship.Besides[part.Beside - 1].RecordingId;
+                    Recording left = id == null ? null : PlaybackRows.All.FirstOrDefault(r => r.RecordingId == id);
+                    if (left != null && world.TryFindStation(left.VesselPersistentId, left.RecordedVesselGuid, out pid))
+                        return true;
+                }
+            LoopStationApproachPlan plan = UnitOf(loop.Number).StationApproach;
+            return plan != null && world.TryFindStation(plan.StationPid, plan.StationGuid, out pid);
         }
 
         // How far the ship is from the station the viewer sees, and how far it was recorded from it, where it is

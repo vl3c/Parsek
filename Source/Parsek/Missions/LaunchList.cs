@@ -87,6 +87,8 @@ namespace Parsek
         }
 
         internal bool IsBetweenPlanets => unit.IsReaim;
+        /// <summary>A supply route flies it, and a launch may stay home.</summary>
+        internal bool IsOfARoute => mission.IsRouteOwned;
 
         private int Wanted => IsBetweenPlanets ? MostAheadBetweenPlanets : MostAhead;
 

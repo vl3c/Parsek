@@ -1,0 +1,174 @@
+schema = 1
+id = "RACE-47-friends-supply-route"
+tier = "operator"
+# =====================================================================================
+# A FRIEND'S SUPPLY ROUTE FLIES IN THIS PLAYER'S GAME: THE SHIPS THAT LEFT, AND NONE AFTER THE PAUSE
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, supply routes"; design
+# docs/dev/design-competitive-multiplayer.md 4.3 and 7.7). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1422, 357 s).
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-supply-route`). She sends a supply route from the pad to her station
+# 150 km up, a ship each 7245 s from 157960 s on, 5130 s from launch to dock. Her second ship found no room and stayed home.
+#   163090 s  the first docks 120 m from Dan's ship: drawn in every frame from 100 m on, no jump. There its run is over, as in
+#             Ada's own game: the ship is gone and the station stays
+#   170325 s  the second would be 10 s from the dock: no ship is there
+#   177570 s  the third is 10 s from the dock, as high as the station
+# Then her next share comes (`friend-supply-route-paused`): she paused the route at 180395 s. In the Tracking Station:
+#   180300 s  the fourth ship is under way
+#   180405 s  it is gone, though its flight takes until 184825 s
+#   192060 s  the fifth would be 10 s from the dock: no ship has come
+#
+# WHAT IT DOES NOT PROVE. That the third ship is at the station: ship and station are read by their height alone.
+# How a route is held or paused in the game: the builder sets the route's own fields as the launch check does. Cargo and cost are
+# not told, so there is nothing of them to read. The flight is made up.
+#
+# THE FOLDERS. FlownLoopFolders (xUnit) makes the route the game offers of the made-up flight `kerbin-ground-orbit-station-landing`, and
+# the game's own export shares it at each change: switched on, the second held, the third gone, paused. `axisUT = 161037.463` puts
+# a ship 100 m over the station and 60 m behind it at the first dock (FlownLoopFoldersTests has the distances).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race47LaneLogTests (xUnit), as RACE-46 has it. Two of its defects are other folders:
+# one in which the second ship was never held, and one that never hears of the pause.
+#
+# PRE-REGISTERED READINGS:
+#   - `RaceRivalDock` skipped or `from=` under 90: the teleport's date and the station's orbit do not agree, or the batch began too
+#     late (the lane's own).
+#   - `docked=` over 1, `blank=` or `jump=`: the ship is not where the station is. A product defect.
+#   - a ship `/again` before `race47-stayed-home`: a launch that stayed home is drawn. A product defect.
+#   - `launch=2 ... until=184825`: the pause was not taken in; read the second `racecommand sync` line for `,4,9,`.
+#   - no `map vessel removed` before `race47-gone`: the ship under way outlives the pause. A product defect.
+#
+# TIME. One boot, one new game, one launch, about 65 s at normal speed before the dock, two jumps, one Tracking Station: about 250 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a route; the cell is RACE-46's; (2) explicit UTs; (3)-(5) no
+# burns, normal speed only around the readings, jumps between the docks; (6) retry none, nothing in it is random; (7) recordings
+# {0,0}: nothing is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first green flight.
+# =====================================================================================
+description = "A friend's supply route (multiplayer R7-12): Dan joins Ada's race, and the ships of her route that left dock at her station, one beside his own ship; the one that stayed home is not drawn, and once she has paused the route the ship under way is gone and no other comes."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-47", "career", "new-game", "editor", "teleport", "tracking-station", "rivals", "loop", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-supply-route"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",         args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race47-joined" },                           expect = "OK" },
+
+  # ---- near the station: the first launch comes in and docks; the cell takes the picture `rival-dock`, the two 100 m apart ----
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Jumping Flea" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "163025" },                                     expect = "OK", budget = 180 },
+  { cmd = "CheatTeleport",     args = { op = "orbit-direct", body = "Kerbin", sma = "750100", axisUT = "161037.463" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "163040", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",          args = { category = "RaceRivalDock" },                        expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "race47-dock" },                             expect = "OK" },
+  # The runner loads its save from before the cell again, 50 s before the dock.
+  { cmd = "WarpToUT",          args = { ut = "163098", maxRate = "1" },                      expect = "OK", budget = 180 },
+  { cmd = "ListHandles",       args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race47-docked" },                           expect = "OK" },
+
+  # ---- the second stayed home: at this date of its flight a ship would be 10 s from the dock ----
+  { cmd = "TimeJump",          args = { ut = "170320" },                                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "170325", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",       args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race47-stayed-home" },                      expect = "OK" },
+
+  # ---- the third is 10 s from the dock ----
+  { cmd = "TimeJump",          args = { ut = "177565" },                                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "177570", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",       args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race47-second-dock" },                      expect = "OK" },
+
+  # ---- her next share: the route was paused at 180395 s, with its fourth ship under way ----
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { harness = "raceFolder",    args = { op = "replace", from = "fixtures/race/friend-supply-route-paused", path = "players/p_11111111111111111111111111111111" } },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race47-paused" },                           expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  # Between two launches at normal speed, so the icon of the one before is gone and the fourth gets its own.
+  { cmd = "WarpToUT",          args = { ut = "178000" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "178005", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "180295" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "180300", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "race47-under-way" },                        expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "180400" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "180405", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "race47-gone" },                             expect = "OK" },
+  # The fifth would be 10 s from the dock.
+  { cmd = "WarpToUT",          args = { ut = "192055" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "192060", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "race47-no-ship" },                          expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "race47-with-route" },                        expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["join", "rival-loops", "beside-a-rival", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+
+  # ---- he has her flight with all its files, and the three ships of its launches ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},3,9,19/19\\s[\\s\\S]*?MISSIONMARK label=race47-joined ut=",
+  "MISSIONMARK label=race47-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=9 unplayable=0 [^\\n]* loopShips=3\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=9 [^\\n]*loopShips=3\\s[\\s\\S]*?MISSIONMARK label=race47-dock ut=",
+
+  # ---- the first docks beside him; there its run is over, and the station stays ----
+  "MISSIONMARK label=race47-joined ut=[\\s\\S]*?RaceRivalDock OK: ship=054779bbffb42ecdea923d05f37f92fb station=dca6b2c553fce174a3f4d33f2a342b1c from=(?:9\\d|100) docked=(?:0\\.\\d\\d|1\\.00) [^\\n]*blank=0 [^\\n]*own=2905720181 away=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race47-dock ut=",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT",
+  "MISSIONMARK label=race47-dock ut=(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d (?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?MISSIONMARK label=race47-docked ut=",
+
+  # ---- the second stayed home ----
+  "MISSIONMARK label=race47-docked ut=(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d (?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?MISSIONMARK label=race47-stayed-home ut=",
+
+  # ---- the third is there ----
+  "MISSIONMARK label=race47-docked ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb launch=1 from=172681\\.8 until=177580\\.1 [\\s\\S]*?MISSIONMARK label=race47-second-dock ut=",
+  "MISSIONMARK label=race47-stayed-home ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?MISSIONMARK label=race47-second-dock ut=",
+
+  # ---- paused: the fourth is gone at that date, and no other comes ----
+  "MISSIONMARK label=race47-second-dock ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=[12] ownFlights=0 rivals=1 rival1=p_1{32},4,9,19/19\\s[\\s\\S]*?MISSIONMARK label=race47-paused ut=",
+  "MISSIONMARK label=race47-paused ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=9 loopShips=3\\s[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=dca6b2c553fce174a3f4d33f2a342b1c pid=\\d+ place=Orbit body=Kerbin [\\s\\S]*?MISSIONMARK label=race47-under-way ut=",
+  "MISSIONMARK label=race47-paused ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb launch=2 from=179926\\.8 until=180395\\.0 [\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb pid=\\d+ place=\\w+ body=Kerbin ut=\\S+ loop=true\\s[\\s\\S]*?MISSIONMARK label=race47-under-way ut=",
+  "MISSIONMARK label=race47-under-way ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb pid=\\d+ [\\s\\S]*?MISSIONMARK label=race47-gone ut=",
+  "MISSIONMARK label=race47-gone ut=(?:(?!\\[RivalLane\\] loop ship |map vessel built [^\\n]*loop=true|map vessel removed [^\\n]*rec=dca6b2c553fce174a3f4d33f2a342b1c )[\\s\\S])*?MISSIONMARK label=race47-no-ship ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

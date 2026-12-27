@@ -89,9 +89,10 @@ namespace Parsek
             if (plan == null || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out _))
                 return;
             LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
-            if (!frame.IsActive)
+            // The game rounds the date the way over begins at: on the last instant of its orbit the ship is still there.
+            if (!frame.IsActive || (look.On.HasValue && at < plan.MeetingUT && plan.MeetingUT - at < SameSeconds))
                 return;
-            if (Math.Abs(frame.PositionUT - loopUT) > SameSeconds || Math.Abs(frame.AppliedLeftoverSeconds) > SameSeconds)
+            if (Math.Abs(frame.PositionUT - loopUT) > MostHurrySeconds || Math.Abs(frame.AppliedLeftoverSeconds) > MostHurrySeconds)
                 look = Refuse(look, Hurries, rows[index], at);
             else if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
                 look.AtStation = SideOf(index, plan, at);
@@ -102,7 +103,9 @@ namespace Parsek
         private void LookWhereItIsAimed(int index, double ut, double at, ref ShownAt look)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
-            if (plan?.Coast == null || look.On.HasValue || look.AtStation != null || refusal != null
+            // While it comes over to the station from its own path, that path is the aimed one too.
+            bool comes = look.AtStation != null;
+            if (plan?.Coast == null || look.On.HasValue || refusal != null || (comes && !(at < plan.HandOverEndUT && look.AtStation == SideOf(index, plan, at)))
                 || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
                 return;
             StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim);

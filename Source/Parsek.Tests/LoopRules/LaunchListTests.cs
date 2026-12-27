@@ -49,6 +49,11 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Loops a committed flight as the player's own mission, in a scene that plays it.</summary>
         private void Fly(string fixture)
         {
+            if (asRoute)
+            {
+                FlyRoute(fixture);
+                return;
+            }
             flight = LoopFlight.Fixture(world, fixture);
             Loop(new string[0]);
         }
@@ -77,7 +82,7 @@ namespace Parsek.Tests.LoopRules
         /// the ones that fly, so its ships are not drawn on past their recordings yet.</summary>
         private void At(GhostPlaybackLogic.LoopUnitSet units, double nowUT)
         {
-            PlannedLoops.Note(units, world.Bodies, nowUT);
+            PlannedLoops.Note(units, world.Bodies, nowUT, new[] { flight.Mission });
             LoopTails.Show(units.LiveAt(nowUT, new List<int>()));
         }
 

@@ -110,11 +110,20 @@ namespace Parsek
         /// <summary>Missions whose loop flies and is not worked out yet: nothing is known of them.</summary>
         internal readonly ICollection<string> NotRead;
 
-        internal PublicLoops(double nowUT, IReadOnlyList<StandingLoop> planned, ICollection<string> notRead = null)
+        /// <summary>Loops (<see cref="StandingLoop.Key"/>) that fly on and have no launch to tell now: their rows stay open.</summary>
+        internal readonly ICollection<string> NothingLeft;
+
+        /// <summary>By mission, for those whose ships do not always leave.</summary>
+        internal readonly IReadOnlyDictionary<string, LoopDepartures> AtHome;
+
+        internal PublicLoops(double nowUT, IReadOnlyList<StandingLoop> planned, ICollection<string> notRead = null, ICollection<string> nothingLeft = null,
+            IReadOnlyDictionary<string, LoopDepartures> atHome = null)
         {
             NowUT = nowUT;
             Planned = planned;
             NotRead = notRead ?? new string[0];
+            NothingLeft = nothingLeft ?? new string[0];
+            AtHome = atHome ?? new Dictionary<string, LoopDepartures>();
         }
     }
 
