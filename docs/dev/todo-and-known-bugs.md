@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a replayed ship steps 3 to 11 m where recorded points and a recorded orbit meet~~ [FOUND 2026-12-27 in the owner's playtest of a station route; ghosts, visual, medium; FIXED 2026-12-27, unit tests; the in-game cell in SGH-4 is not flown yet]
+## ~~REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a replayed ship steps 3 to 11 m where recorded points and a recorded orbit meet~~ [FOUND 2026-12-27 in the owner's playtest of a station route; ghosts, visual, medium; FIXED 2026-12-27, unit tests; the in-game cell passed in SGH-4 on 2026-12-27: the ghost at most 0.01 m off its root part, which lies 11.2 m from the centre of mass]
 
 - Seen: at the start and end of every coast near a planet the ghost jumped by a few metres in one frame, 11 m for a station.
 - Cause: a recorded point is the place of the ship's root part (`FlightRecorder.PointCommit`, `v.transform.position`), a recorded orbit the path of its centre of mass (stock `OrbitDriver` reads `Vessel.CoMD` and puts a ship on rails with its root `rotation * localCoM` away). Playback put the root part on the orbit. In that career the gap is the snapshot's `CoM` in length and direction; over its 570 places round Kerbin where a coast meets points it is 1.5 m in the middle and 12.8 m at most, near all bodies 28 m.
