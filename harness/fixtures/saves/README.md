@@ -1980,6 +1980,17 @@ source: that window, `Title` and `Description`. Built by
 `harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
 flown and recorded.
 
+### rover-relay-c-parts-only (GAME Mode = SANDBOX, derived from rover-relay-c-recorded)
+
+The host of `RVR-33-parts-only-route`: a supply flight whose two stops move stored parts and no
+resource. **PARTLY EDITED, NOT FLOWN.** It is `rover-relay-c-recorded` with its two fuel transfers
+(154.4 LiquidFuel at B, 200 at A) edited out of the amounts the tree's recordings hold, so each rover
+reads 200 of 400 before and after every dock. The stored parts (three taken at B, four units given at
+A), the ships in the world and every sidecar are the source's. Only `persistent.sfs` differs: those 15
+amounts, `Title` and `Description`. Built by `harness/tools/build_rover_relay_c_parts_only.py`,
+drift-gated by `harness/lib/test_build_rover_relay_c_parts_only.py`. Replace it when a drive that moves
+only parts has been flown and recorded.
+
 ### bdock-origin-redock-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `RDK-3-origin-redock-record`. Station A twice in a row (50, then 25 Ore), Station B

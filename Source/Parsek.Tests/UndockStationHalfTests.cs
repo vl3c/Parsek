@@ -264,6 +264,7 @@ namespace Parsek.Tests
                 "ike-station-recorded: Ike Station <- Duna Supply 1" + dock,
                 "miner-launch-recorded: Ore Depot <- Mining Rover RC" + dock,
                 "minmus-station-recorded: Minmus Station <- Kerbal X" + dock,
+                "rover-relay-c-parts-only: A <- C" + dock,
                 "rover-relay-c-recorded-career: A <- C" + dock,
                 "rover-relay-c-recorded: A <- C" + dock,
                 "rover-relay-c-trimmed-only: A <- C" + dock,

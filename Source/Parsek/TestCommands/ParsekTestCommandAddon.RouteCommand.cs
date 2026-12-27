@@ -369,6 +369,9 @@ namespace Parsek.TestCommands
                 case TestCommandRouteCommand.ActionPause:
                     ok = RouteOrchestrator.TryPause(route);
                     break;
+                case TestCommandRouteCommand.ActionCancel:
+                    ok = RouteOrchestrator.TryCancelSendOnce(route);
+                    break;
                 default: // ActionActivate (IsKnownAction already filtered the rest)
                     ok = RouteOrchestrator.TryActivate(route, currentUT);
                     break;
@@ -388,7 +391,8 @@ namespace Parsek.TestCommands
                 // The orchestrator declined because the route's STATUS does not admit
                 // this action (TryActivate wants Paused; TrySendOneCycleNow refuses
                 // InTransit / EndpointLost / SourceChanged / MissingSourceRecording;
-                // TryPause refuses an already-Paused route). ERROR, not REJECTED: the
+                // TryPause refuses an already-Paused route; TryCancelSendOnce refuses a
+                // route with no pending Send or whose run has left). ERROR, not REJECTED: the
                 // verb reached the production call and the PRODUCT declined, which is
                 // the same line SimulateStockSwitchClick draws at
                 // switch-refused-by-stock.

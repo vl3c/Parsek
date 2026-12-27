@@ -5274,6 +5274,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # unfinished dock added to the launch recording's cargo windows, everything else the
     # source's (gated by lib/test_build_rover_relay_c_trimmed_only.py).
     RECORDED_FIXTURES["rover-relay-c-trimmed-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
+    # RVR-33's host, built by harness/tools/build_rover_relay_c_parts_only.py: the two recorded
+    # fuel transfers edited out of the tree's LiquidFuel amounts, everything else the source's
+    # (gated by lib/test_build_rover_relay_c_parts_only.py).
+    RECORDED_FIXTURES["rover-relay-c-parts-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
     # LSD-15's host, built by harness/tools/build_depot_route_ground_stop_derived.py: a stop at a
     # depot beside the pad put before the recorded liftoff, and the stored route dropped (the lane
     # creates its own). The recordings, trees and sidecars are the source's (gated by

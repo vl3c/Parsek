@@ -1,0 +1,143 @@
+schema = 1
+id = "RVR-34-send-then-cancel"
+tier = "operator"
+# WHAT THE PLAYER DOES. He presses Send on a paused two-stop route, thinks again, and presses
+# Cancel before the rover reaches its first stop. Later he presses Send again; this time he
+# lets it load at B, tries Cancel while it drives on to A, and lets it finish.
+#
+# THE RULE (`RouteOrchestrator.TryCancelSendOnce`, design 6.6): a Send can be taken back until
+# the run has taken cargo. Taking it back leaves the route Paused and writes no route event, as
+# if Send had never been pressed. A run that has taken cargo cannot be called back; the window
+# then shows no Cancel button (`IsSendRunLaunched`, the same check the method makes).
+#
+# WHAT COULD BREAK (no lane presses Cancel; xUnit holds only the method's own flags):
+#   - Cancel clears the arm but the loop clock runs on, and the rover loads at B anyway: B pays
+#     154.4 with the route Paused;
+#   - the second Send finds the first one's half-used launch check or stop cursors and is held,
+#     flies twice, or starts partway along the drive;
+#   - Cancel is accepted between B and A: B has paid and A never gets the cargo.
+#
+# HOST: rover-relay-c-recorded, RVR-32's flight and its measured numbers: from the press the
+# pickup at B is at +44.4 s and the delivery at A at +116.0 s (Send restarts the loop clock
+# as Activate does, `RestartLoopObservation`). B 200 -> 45.6, A 200 -> 400. The first Cancel
+# is at +20 s, on the way to B. The quiet stretch after it ends at +300 s: a loop that was not
+# stopped would have loaded at B at +44 and tried again near +160.
+#
+# ONE STOP IS NOT ENOUGH for the refused Cancel: a one-stop run is taken and delivered in one
+# tick, so it is never under way between two presses.
+#
+# GUESSES UNTIL THE FLIGHT: none of the numbers; the two refusal lines and the fresh first
+# launch after a Cancel are read from the code.
+# FAST LANE: jumps to explicit times only, one boot, no reload, no waits; RVR-32 less its load.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+description = "Send, then Cancel before the first stop: nothing is taken, the route is Paused with an empty history; Send again flies one run (B 200 -> 45.6, A 200 -> 400), and Cancel is refused once it has loaded. NOT FLOWN YET."
+instanceProfile = "stock-minimal"
+tags = ["RVR-34", "logistics", "route", "multi-stop", "send-once", "route-cancel", "sandbox",
+        "recorded-fixture", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "RVR34 Relay" }, expect = "OK", budget = 120 },
+  # SEND, and CANCEL on the way to B.
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR34 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr34-sent" }, label = "s1",      expect = "OK" },
+  { cmd = "TimeJump",     args = { ut = "${s1.ut+20}" },                      expect = "OK", budget = 300 },
+  { cmd = "RouteCommand", args = { action = "cancel", route = "RVR34 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr34-cancelled" },               expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  # A second Cancel has nothing to take back: the button is gone.
+  { cmd = "RouteCommand", args = { action = "cancel", route = "RVR34 Relay" }, expect = "ERROR", budget = 120 },
+  # Past both docks and the next run's: nothing left, nothing paid.
+  { cmd = "TimeJump",     args = { ut = "${s1.ut+300}" },                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr34-quiet" },                   expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  # SEND AGAIN, and CANCEL between B and A.
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR34 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr34-again" }, label = "s2",     expect = "OK" },
+  { cmd = "TimeJump",     args = { ut = "${s2.ut+65}" },                      expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "cancel", route = "RVR34 Relay" }, expect = "ERROR", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr34-refused" },                 expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  # The run finishes, once.
+  { cmd = "TimeJump",     args = { ut = "${s2.ut+400}" },                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr34-done" },                    expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  # THE CANCEL: taken before anything moved; the route is as it was before Send.
+  "TryCancelSendOnce: route=[0-9a-f]{8} Send arm taken back before launch; route Paused, no route event written",
+  "routecommand complete action=cancel route=\\S+ name='RVR34 Relay' match=name statusBefore=Active status=Paused",
+  "(?s)MISSIONMARK label=rvr34-cancelled (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR34 Relay' status=Paused completed=0 skipped=0 [^\\r\\n]* sendOnce=false pauseAfter=false [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 paused=0 resumed=0 ",
+  # With no Send pending there is nothing to take back.
+  "TryCancelSendOnce: route=[0-9a-f]{8} status=Paused has no pending Send arm",
+  "routecommand refused action=cancel route=\\S+ statusBefore=Paused status=Paused",
+  # Nothing leaves in the next 280 s.
+  "(?s)MISSIONMARK label=rvr34-quiet (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR34 Relay' status=Paused completed=0 skipped=0 [^\\r\\n]* sendOnce=false pauseAfter=false [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 paused=0 resumed=0 ",
+  # THE SECOND SEND starts a new run from its launch.
+  "(?s)MISSIONMARK label=rvr34-quiet (?:(?!MISSIONMARK label=rvr34-again ).)*TrySendOneCycleNow: route=[0-9a-f]{8} prevStatus=Paused [^\\r\\n]*loopRestarted=1 ",
+  "(?s)MISSIONMARK label=rvr34-again (?:(?!MISSIONMARK label=rvr34-refused ).)*Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=200 tankAfter=45\\.[56][0-9]* ",
+  # THE REFUSED CANCEL: the run goes on.
+  "TryCancelSendOnce: route=[0-9a-f]{8} status=Active runUnderWay=1 - not cancellable",
+  "routecommand refused action=cancel route=\\S+ statusBefore=Active status=Active",
+  "(?s)MISSIONMARK label=rvr34-refused (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR34 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* sendOnce=true pauseAfter=true [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=0 paused=0 resumed=0 ",
+  "(?s)MISSIONMARK label=rvr34-refused (?:(?!MISSIONMARK label=rvr34-done ).)*Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400 ",
+  "(?s)MISSIONMARK label=rvr34-refused (?:(?!MISSIONMARK label=rvr34-done ).)*ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause [^\\r\\n]*armedBy=send-once ",
+  "(?s)MISSIONMARK label=rvr34-done (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR34 Relay' status=Paused completed=1 skipped=0 [^\\r\\n]* sendOnce=false pauseAfter=false [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused action=(?!cancel )",
+  "BLOCKED kind=",
+  "cycle=cycle-1 ",
+  # Nothing is taken on the cancelled run, and once on the next.
+  "(?s)MISSIONMARK label=rvr34-sent (?:(?!MISSIONMARK label=rvr34-again ).)*(?:Origin debit: |Inventory remove |Delivery write: |dispatch fired)",
+  "(?s)Origin debit: route=.*Origin debit: route=",
+  "(?s)Delivery write: route=.*Delivery write: route=",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 2, max = 2 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame and TimeJump x4 at 660 each = 3300; 32 other steps at 120-180 = 4100; sum 7400.
+budgetSeconds = 7600
+
+[retry]
+policy = "none"
