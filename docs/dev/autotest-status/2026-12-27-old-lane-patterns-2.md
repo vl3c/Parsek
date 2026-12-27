@@ -14,4 +14,4 @@ older lanes on 09c260a2c7 and 3c3d8526bd; each cause was read in the flight's ow
   alive long enough to record. The floor is 7 again, as it was until 2026-12-22.
 
 The first three flew green with the corrections on 2026-12-27, first attempt each: `2026-12-27_0735_SD-1`,
-`2026-12-27_0737_LAB-4`, `2026-12-27_0740_RF-19`. GS-10 flies again with its correction.
+`2026-12-27_0737_LAB-4`, `2026-12-27_0740_RF-19`. GS-10 is green with its correction (`2026-12-27_0843`).
