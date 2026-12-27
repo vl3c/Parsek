@@ -241,6 +241,7 @@ namespace Parsek
                 profile.Measured += p.Measured;
                 profile.MeasureBurnPoints += p.MeasureBurnPoints;
                 profile.MeasureCutCoasts += p.MeasureCutCoasts;
+                profile.EngineOffReadings += p.EngineOffReadings;
                 foreach (KeyValuePair<string, int> r in p.MeasureRefusals)
                     profile.MeasureRefusals[r.Key] = (profile.MeasureRefusals.TryGetValue(r.Key, out int n) ? n : 0) + r.Value;
                 profile.OrbitUnknown += p.OrbitUnknown;
@@ -272,14 +273,14 @@ namespace Parsek
                 "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
                 "maneuvers={18} maneuverBurns={19} measured={20}/{21} measureRefused={22} ms={23:F2} flags={24} " +
                 "mergedPiecesLeft={25} quietParts={26} lonePhasesDropped={27} evaFolded={28} measureBurnPoints={29} " +
-                "measureCutCoasts={30} breakups={31} breakupLinesFolded={32}",
+                "measureCutCoasts={30} breakups={31} breakupLinesFolded={32} dvEngineOff={33}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
                 p.Maneuvers, p.ManeuverBurns, p.Measured, p.MeasureAttempts, FormatRefusals(p.MeasureRefusals),
                 watch.Elapsed.TotalMilliseconds, p.Flags, tally.MergedPiecesLeft, p.QuietPlacedParts,
                 p.LoneEvaPhasesDropped, p.EvasFolded, p.MeasureBurnPoints, p.MeasureCutCoasts,
-                p.Breakups, p.BreakupLinesFolded));
+                p.Breakups, p.BreakupLinesFolded, p.EngineOffReadings));
         }
 
         // "frame-speed:2,span-too-short:5" in reason order, "none" when nothing was refused.

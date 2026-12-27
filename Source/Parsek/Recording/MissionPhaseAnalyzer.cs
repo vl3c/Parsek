@@ -267,6 +267,8 @@ namespace Parsek
         public double LeftAtEnd = double.NaN;
         public double LeftAtStart = double.NaN;
         public bool HasSnapshots;
+        // Zero readings of a ship that merely had its engine off, put right for this plan.
+        public int EngineOffReadings;
         public int Pieces;
         public int Sections;
         // Stretches off the ground read as ground: a bounce, the jolt of an undock, a low hop.
@@ -338,6 +340,7 @@ namespace Parsek
             }
 
             BuildEngineIntervals(ctx);
+            CorrectEngineOffReadings(ctx);
             BuildItems(ctx);
             ResolveOrbits(ctx);
             if (line.IsEva)

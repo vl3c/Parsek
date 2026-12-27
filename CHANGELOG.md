@@ -76,6 +76,8 @@ Not released yet.
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
+- **The Mission Profile no longer says a ship has no delta-v left** because its engine was switched
+  off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
 
 ## 1.0.6
 
