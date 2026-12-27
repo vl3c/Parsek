@@ -41,7 +41,7 @@ tier = "operator"
 description = "A whole Mun mission in a Mission Rewatch on a committed save: b2-lko-craft flies B13's Mun landing without its own commit, Jeb plants a flag and boards, the Space Center exit commits the tree; the rewatch goes from the launch through every recording by jumps and warps, steps to the walking kerbal, follows him back aboard and ends by itself at the mission's end; the save is put back, careerCompare clean."
 instanceProfile = "stock-minimal"
 tags = ["MRW-29", "rewatch", "far-watch", "watch-mode", "eva", "board", "flag", "mun", "landing",
-        "mechjeb", "cross-soi", "chain", "warp", "crewed", "sandbox", "save-compare", "pending-flight"]
+        "mechjeb", "cross-soi", "chain", "warp", "crewed", "sandbox", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b2-lko-craft"
