@@ -5183,6 +5183,10 @@ mirrors the reasons (`MEMORYPROBE_REASONS` / `MEMORYPROBE_ERROR_REASONS`) and
 `TestCommandMemoryProbeTests`. The judge over the lines is the harness's `soak` row
 (`harness/README.md` -> "The soak row"); lane `RFF-8-c1-soak-ten-cycles`.
 
+A second line follows from the second probe on: `memprobe-materials label=<l> since=<label before>
+added=<n> removed=<n> names=<n> grown: '<name>'+<n>, ...` (at most 40 names, the largest growth first).
+It says whose materials stay when `materials` grows; the soak row does not read it.
+
 #### FrameProbe (additive; per-frame cost of three map passes over N frames)
 
 **Why.** Map icons plan step 12 compares frame time, the ghost map vessel count and the
