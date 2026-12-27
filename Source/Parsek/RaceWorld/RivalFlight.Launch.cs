@@ -55,7 +55,7 @@ namespace Parsek
                 attitude = TrajectoryMath.PureAngleAxis((float)-groundTurn, Vector3.up);
             }
 
-            internal TrajectoryPoint Move(TrajectoryPoint point, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            internal TrajectoryPoint Moved(TrajectoryPoint point, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
             {
                 point.ut += By;
                 point.longitude = Longitude(point.longitude, point.bodyName, bodies);
@@ -63,7 +63,7 @@ namespace Parsek
                 return point;
             }
 
-            internal OrbitSegment Move(OrbitSegment orbit)
+            internal OrbitSegment Moved(OrbitSegment orbit)
             {
                 orbit.startUT = Math.Max(orbit.startUT + By, FromUT);
                 orbit.endUT = Math.Min(orbit.endUT + By, UntilUT);
@@ -72,7 +72,7 @@ namespace Parsek
                 return orbit;
             }
 
-            internal SurfacePosition? Move(SurfacePosition? place, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            internal SurfacePosition? Moved(SurfacePosition? place, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
             {
                 if (!place.HasValue)
                     return null;
@@ -111,8 +111,8 @@ namespace Parsek
             flown.EndUT = last.UntilUT;
             flown.TerminalOrbitEpoch += last.By;
             flown.TerminalOrbitLAN = PositiveDegrees(flown.TerminalOrbitLAN + last.Turn);
-            flown.TerminalPosition = last.Move(flown.TerminalPosition, bodies);
-            flown.SurfacePos = last.Move(flown.SurfacePos, bodies);
+            flown.TerminalPosition = last.Moved(flown.TerminalPosition, bodies);
+            flown.SurfacePos = last.Moved(flown.SurfacePos, bodies);
             return flown;
         }
 
@@ -156,7 +156,7 @@ namespace Parsek
             }
             AddEvents(flown, move);
             if (left < 0)
-                ParsekLog.WarnRateLimited(LogTag, "launch-too-long-" + playbackId, "launch is shown in part only: player=" + header.PlayerId
+                ParsekLog.WarnRateLimited(RivalFlight.LogTag, "launch-too-long-" + playbackId, "launch is shown in part only: player=" + header.PlayerId
                     + " rec=" + header.RecordingId + " parts=" + parts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), 60.0);
         }
 
@@ -207,7 +207,7 @@ namespace Parsek
             AddEdge(flown, from, first, ref part, bodies);
             int k = first;
             for (; k < flown.points.Count && flown.points[k].ut <= until; k++, left--)
-                AddPoint(part.Move(flown.points[k], bodies));
+                AddPoint(part.Moved(flown.points[k], bodies));
             AddEdge(flown, until, k, ref part, bodies);
             if (until > flown.flightEndUT + SameDate)
                 AddStanding(flown, part, PoseAfterTheEnd(flown, part, bodies), bodies, Math.Max(part.FromUT, flown.flightEndUT + part.By));
@@ -218,7 +218,7 @@ namespace Parsek
             for (int i = 0; i < orbits.Count; i++)
                 if (orbits[i].startUT < part.RecordedUntil && orbits[i].endUT > part.RecordedFrom)
                 {
-                    into.Add(part.Move(orbits[i]));
+                    into.Add(part.Moved(orbits[i]));
                     left--;
                 }
         }
@@ -232,7 +232,7 @@ namespace Parsek
             int first = Math.Max(0, FirstAt(from, startUT) - 1), last = Math.Min(from.Count - 1, FirstAt(from, endUT));
             into = Emptied(into, Math.Max(0, last - first + 1));
             for (int i = first; i <= last; i++, left--)
-                into.Add(part.Move(from[i], bodies));
+                into.Add(part.Moved(from[i], bodies));
             return into;
         }
 
@@ -264,7 +264,7 @@ namespace Parsek
                 return;
             TrajectoryPoint? between = Between(flown.points[next - 1], flown.points[next], ut);
             if (between.HasValue)
-                AddPoint(part.Move(between.Value, bodies));
+                AddPoint(part.Moved(between.Value, bodies));
         }
 
         private static TrajectoryPoint? Between(TrajectoryPoint before, TrajectoryPoint after, double ut)
@@ -292,7 +292,7 @@ namespace Parsek
                 orbit.isPredicted = flown.flownOrbits[i].isPredicted;
             }
             orbit.isPredicted |= part.RecordedFrom > flown.flightEndUT - SameDate;
-            orbitSegments.Add(part.Move(orbit));
+            orbitSegments.Add(part.Moved(orbit));
         }
 
         // Where the samples have the ship at a date, for one that waits there.
@@ -336,7 +336,7 @@ namespace Parsek
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = since, EndUT = part.UntilUT });
                 return;
             }
-            TrajectoryPoint from = part.Move(pose.Value, bodies);
+            TrajectoryPoint from = part.Moved(pose.Value, bodies);
             from.ut = since;
             from.velocity = Vector3.zero;
             TrajectoryPoint until = from;
