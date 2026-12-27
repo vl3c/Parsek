@@ -195,14 +195,14 @@ namespace Parsek
         internal static void GainPlace(RaceGain gain, out string before, out string after)
         {
             after = gain.PlaceTaken == 1 && gain.Other != null ? ", " + RaceText.Day(gain.Other.When) : "";
-            before = gain.Other == null ? "nobody has it yet" : gain.PlaceTaken == 1 ? "1st before " : RaceText.PlaceName(gain.PlaceTaken) + " place, after ";
+            before = gain.Other == null ? "nobody scored it yet" : gain.PlaceTaken == 1 ? "1st before " : RaceText.PlaceName(gain.PlaceTaken) + " place, after ";
         }
 
         internal static string GainHover(SpaceRaceView view, RaceGain gain, bool isBack)
         {
             string name = ShortMilestone(gain.Row.LadderRow.Id) + ". ", all = RacePoints.FromWhole(gain.Row.LadderRow.Points).ToShort();
             if (gain.Other == null)
-                return name + "The first to do it gets " + all + " points.";
+                return name + "The first to score it gets " + all + " points.";
             if (gain.PlaceTaken > 1)
                 return name + "As " + RaceText.PlaceName(gain.PlaceTaken) + " you get " + gain.Points.ToShort() + " of " + all + " points.";
             RacePoints had = RacePoints.FromWhole(gain.Row.LadderRow.Points) - gain.Points;

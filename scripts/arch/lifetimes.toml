@@ -1582,6 +1582,18 @@ LiveWorld = "process: the one hand on Kerbin's objects; it holds the race's own 
 WorldForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.RaceClock"
+reason = "the PC's clock, which no save changes"
+[type.fields]
+AheadForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.ParsekHarmony"
+reason = "the patches of the process, installed once at the start"
+[type.fields]
+LastFailedPatchNames = "process: written once, when the patches are installed; a test puts its own list in and takes it back"
+
+[[type]]
 name = "Parsek.RaceFreeze"
 reason = "the multiplayer race freeze: the rewatch's answer, the leftover return point's, and the freeze as last logged"
 [type.fields]
