@@ -13,8 +13,8 @@ namespace Parsek.Tests.Race
     public class Race7LaneLogTests : RaceLaneStage
     {
         private const string Ada = "p_11111111111111111111111111111111", Bela = "p_22222222222222222222222222222222";
-        private const string Posted = "Message posted: ", Taken = Posted + "Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20 color=#4FA83A";
-        private const string First = Posted + "Bela: Mun Landing, day 4 (1st) color=#4FA83A";
+        private const string Posted = "Message posted: ", Taken = Posted + "Bela took Kerbin orbit: day 1, 0:20:00 beats your day 1, 0:53:20 color=#4FA83A";
+        private const string First = Posted + "Bela: Mun landing, day 4 (1st) color=#4FA83A";
         private const string Exported = "exported seq={0} flights=";
         private const string Mirror = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
         private const string Outcome = "rival: player={0} outcome={1} seq={2} flights={3}";
@@ -71,7 +71,7 @@ namespace Parsek.Tests.Race
         [InlineData("told twice", "(.*Message posted: .*\n)", "$1$1")]
         [InlineData("another date in the message", "0:20:00 beats", "0:20:01 beats")]
         [InlineData("the takeover without a color", "(0:53:20) color=#4FA83A", "$1")]
-        [InlineData("the takeover also as a first time", "(.*Message posted: Bela took .*\n)", "$1[Parsek][INFO][RaceSync] Message posted: Bela: Kerbin Orbit, day 1 (1st) color=#4FA83A\n")]
+        [InlineData("the takeover also as a first time", "(.*Message posted: Bela took .*\n)", "$1[Parsek][INFO][RaceSync] Message posted: Bela: Kerbin orbit, day 1 (1st) color=#4FA83A\n")]
         [InlineData("nobody is told of the landing", ".*Message posted: Bela: Mun.*\n", "")]
         [InlineData("told of the landing twice", "(.*Message posted: Bela: Mun.*\n)", "$1$1")]
         [InlineData("the landing without a color", "(day 4 \\(1st\\)) color=#4FA83A", "$1")]

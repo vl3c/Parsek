@@ -652,6 +652,24 @@ namespace Parsek.Tests
             Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
         }
 
+        /// <summary>The same date of the same flight, which a later build found to have been in orbit: it scores from then on.</summary>
+        [Fact]
+        public void ADockingThatIsFoundToHaveBeenInOrbit_HasTheTimeItWasFound_AndKeepsItsNumber()
+        {
+            Reach("Kerbin/Docking", 40, "a");
+            SessionAt(At(18, 0));
+            Assert.False(Newest().Milestones.Single().InOrbit);
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            source.Milestones[0] = new PublicMilestone { MilestoneId = "Kerbin/Docking", UT = 40, RecordingId = "a", InOrbit = true };
+            Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
+            Assert.True(Newest().Milestones.Single().InOrbit);
+            Assert.Equal("Kerbin/Docking@40:a/1", Dates());
+            Assert.Equal(2, SessionAt(At(20, 9)).Seq);
+        }
+
         [Fact]
         public void DatesThatWereAwayWithTheirMission_DateNothing()
         {

@@ -26,12 +26,11 @@ plan's `Depends on` lines, not from hand counting.
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| `r7-owner-review.md` | r7 | 12 | 0 | 12 | 5 | 7 | 9 |
-| Total | | 283 | 17 | 266 | 242 | 23 | 24 |
+| `r7-owner-review.md` | r7 | 14 | 0 | 14 | 12 | 2 | 4 |
+| Total | | 285 | 17 | 268 | 249 | 18 | 19 |
 
-The twelve R7 tasks came with the owner's review of 2026-12-26 (A.12, F.16). They wait for the owner to have seen the
-list. The waves, chains and counts below are older than they are and leave them out: "the 16 tasks left" and "the 15" mean
-the others.
+The fourteen R7 tasks came with the owner's review of 2026-12-26 (A.12, F.16). The waves, chains and counts below are
+older than they are and leave them out: "the 16 tasks left" and "the 15" mean the others.
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
 request of its own, so it is in neither of the last three columns. 1 of the 16 tasks left lands
@@ -454,7 +453,7 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-### A.12 `r7-owner-review.md` (12 tasks, 0 dropped, 5 merged, 9 pull requests left)
+### A.12 `r7-owner-review.md` (14 tasks, 0 dropped, 12 merged, 4 pull requests left)
 
 In the order to build them.
 
@@ -465,14 +464,15 @@ In the order to build them.
 | R7-03 | Debug cheats are blocked in a multiplayer game | M | - | - | - | sees the list | in-game | - | merged #3862 |
 | R7-04 | The points follow stock's own payments | S-M | - | - | - | sees the list | in-game, lanes | - | merged #3864 |
 | R7-05 | A fly-by reached outside a flight counts | M | - | - | - | sees the list | flight | - | merged #3863 |
-| R7-13 | Points for 2nd, 3rd and 4th place | S-M | R7-04 | - | - | ruled | lanes | - | in review |
-| R7-06 | The Space Race window: Ranking and Timeline tabs | L | R7-04 | - | - | sees the list | in-game | - | 1 |
-| R7-07 | Launches in the timeline | M | R7-06 | - | - | sees the list | lanes | - | 2 |
-| R7-08 | "Synced 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
-| R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 0 |
-| R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | 1 |
-| R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | 0 |
-| R7-12 | Friends' loops and supply routes are drawn (four pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-4 | - | 0 (part 1 of 4) |
+| R7-13 | Points for 2nd, 3rd and 4th place | S-M | R7-04 | - | - | ruled | lanes | - | merged #3871 |
+| R7-06 | The Space Race window: Ranking and Timeline tabs | L | R7-04 | - | - | sees the list | in-game | - | merged #3877 |
+| R7-07 | Launches in the timeline | M | R7-06 | - | - | sees the list | lanes | - | merged #3877 |
+| R7-08 | "Synced 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | merged #3877 |
+| R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | merged #3882 |
+| R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | merged #3876 |
+| R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | merged #3878 |
+| R7-12 | Friends' loops and supply routes are drawn (four pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-4 | - | part 1 of 4 merged #3886 |
+| R7-14 | Small things left over from the review | S | R7-04, R7-10 | - | - | - | - | RACE-7 | - | 0 |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.
@@ -1371,7 +1371,7 @@ ask for it.
 | R3W-26 | Watching a live rival ghost (optional) | 3 |
 | R5-06 | Watch overlay title carries the prefix (con... | 4 |
 
-### F.16 MS-11 The owner's review (12 tasks, 0 merged)
+### F.16 MS-11 The owner's review (14 tasks, 12 merged)
 
 DO / SEE: two friends get in without asking anybody, see at a glance who leads and why, and neither loses points without a word;
 a friend's loops and routes fly in your world.

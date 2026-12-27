@@ -41,7 +41,7 @@ tier = "operator"
 #     (SettledSceneNotices).
 #
 # TO LOOK AT after the flight: `race7-taken`, the board with Bela on both rows, and the message if it
-# is still up (10 s); `race7-first`, the message "Bela: Mun Landing, day 4 (1st)" (the one before may still be over it): is the green easy to read?
+# is still up (10 s); `race7-first`, the message "Bela: Mun landing, day 4 (1st)" (the one before may still be over it): is the green easy to read?
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane changes a folder under a running game;
 # (2)-(5) no waits, burns or coasts; (6) every step is deterministic, retry none; (7) recordings {0,0}:
@@ -154,14 +154,14 @@ required = [
 
   # ---- taken over: one change, one message, and the board ----
   "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceSync\\] Sync now requested\\s[\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=2 flights=2 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
-  "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=1200\\s[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=93 held=2\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20 color=#4FA83A\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
+  "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=1200\\s[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=93 held=2\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela took Kerbin orbit: day 1, 0:20:00 beats your day 1, 0:53:20 color=#4FA83A\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
   "MISSIONMARK label=race7-before ut=[\\s\\S]*?listhandles board player index=0 id=p_1{32} name='Ada' seq=1 points=18\\.00 held=0\\s[\\s\\S]*?listhandles board player index=1 id=p_2{32} name='Bela' seq=2 points=40\\.00 held=2\\s[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_2{32} names='Bela' ut=1200 points=24\\.00 marks=''\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
 
   # ---- the second look ----
   "MISSIONMARK label=race7-taken ut=[\\s\\S]*?\\[RaceSync\\] Sync now requested\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race7-again ut=",
 
   # ---- the first landing: told although Ada never held it ----
-  "MISSIONMARK label=race7-again ut=[\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=3 flights=3 [\\s\\S]*?\\[RaceBoard\\] First reached: milestone=Mun/Landing player=p_2{32} ut=70200 place=1\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela: Mun Landing, day 4 \\(1st\\) color=#4FA83A\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Landing holders=p_2{32} names='Bela' ut=70200 [\\s\\S]*?MISSIONMARK label=race7-first ut=",
+  "MISSIONMARK label=race7-again ut=[\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=3 flights=3 [\\s\\S]*?\\[RaceBoard\\] First reached: milestone=Mun/Landing player=p_2{32} ut=70200 place=1\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela: Mun landing, day 4 \\(1st\\) color=#4FA83A\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Landing holders=p_2{32} names='Bela' ut=70200 [\\s\\S]*?MISSIONMARK label=race7-first ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

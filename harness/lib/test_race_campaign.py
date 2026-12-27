@@ -442,7 +442,7 @@ class GameTests(unittest.TestCase):
                     "".join("%s=%s@%d " % (row, p.player_id, min(
                         a["ut"] for a in handed if a["milestone"] == row))
                         for row, p in view.synced.items())))
-                lines.append("[RaceSync] Message posted: The race is over: %s" % (
+                lines.append("[RaceSync] Message posted: The game has ended: %s" % (
                     "you win" if sums[0] == me else sums[0].name + " wins"))
             lines += [sync] + self._board(view.synced_places, who)
             lines.append("MISSIONMARK label=%s-synced ut=%d" % (
