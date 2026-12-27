@@ -98,13 +98,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, no supported mod is known to; OPEN]
+## ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording~~ [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, such as HyperEdit; FIXED 2026-12-27, not flown yet: PRB-1]
 
 - Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
-- Cause: `BackgroundRecorder` reads an on-rails ship's orbit when it opens a segment and again only at a warp change, a switch, an SOI change or a time jump. The commit read the right orbit and then healed it back to the last segment's (`ParsekFlight.PopulateTerminalOrbitFromLastSegment`), because an on-rails orbit keeps the epoch of its last change and so looks older than the segment's end.
-- Way out: compare the live orbit with the open segment's in `UpdateOnRails` at a low rate and re-capture on a real difference (`RecaptureOnRailsOrbit` exists for time jumps); a change of the guard alone would leave the drawn path wrong. Not built: ordinary flying, the stock cheat menu (active ship only) and warps do not reach it.
-- A warp of a single step makes no checkpoint either (`2026-12-27_0439`): stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, on the way up and on the way down, and `ShouldSkipDuplicateWarpCheckpointEvent` takes both for repeats. It matters only for a ship that was moved.
-- PRB-1 warps up to 10x after the move, over two rates on the way down, which re-reads the orbit.
+- Cause: `BackgroundRecorder` read an on-rails ship's orbit when it opened a segment and again only at a warp change, a switch, an SOI change or a time jump, and the commit healed the right end orbit back to the last segment's.
+- **Fix:** every 30 frames `UpdateOnRails` compares the live orbit with the open segment's and cuts the segment on a real difference (`BackgroundRecorder.MovedOrbit.cs`, more than 100 m now or a quarter turn on). An untouched on-rails orbit is the same to the last bit, so ordinary flights write what they did.
+- Left: a warp of a single step makes no checkpoint (`2026-12-27_0439`: stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, and `ShouldSkipDuplicateWarpCheckpointEvent` takes it for a repeat); it mattered only for a moved ship. A landed ship that is put into orbit while nobody flies it is still not followed.
+- PRB-1 now waits 4 s at 1x after the move, before any warp re-reads the orbit.
 
 ---
 

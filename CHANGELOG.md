@@ -62,6 +62,8 @@ Not released yet.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
+- **A ship that another mod moves to a new orbit while you fly something else** is now replayed on
+  its new orbit. (UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
 
 ## 1.0.6
 
