@@ -19,6 +19,7 @@ namespace Parsek
         internal void SubscribePartEvents()
         {
             if (partEventsSubscribed) return;
+            GameEvents.onPartWillDie.Add(OnPartWillDie);
             GameEvents.onPartDie.Add(OnBackgroundPartDie);
             GameEvents.onPartJointBreak.Add(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Add(OnBackgroundPartUndock);
@@ -26,13 +27,16 @@ namespace Parsek
             GameEvents.onStageSeparation.Add(OnBackgroundStageSeparation);
             GameEvents.OnExperimentDeployed.Add(OnBackgroundExperimentDeployed);
             partEventsSubscribed = true;
-            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed for background vessels");
+            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartWillDie, onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed for background vessels");
         }
 
         internal void UnsubscribePartEvents()
         {
             if (!partEventsSubscribed) return;
+            GameEvents.onPartWillDie.Remove(OnPartWillDie);
             GameEvents.onPartDie.Remove(OnBackgroundPartDie);
+            dyingPartVessels.Clear();
+            dyingPartVesselsUT = double.NaN;
             GameEvents.onPartJointBreak.Remove(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
@@ -42,7 +46,33 @@ namespace Parsek
             partEventsSubscribed = false;
             pendingBackgroundUndockPartPid = 0;
             pendingBackgroundUndockUT = double.NaN;
-            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed");
+            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartWillDie, onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed");
+        }
+
+        /// <summary>
+        /// Notes the vessel of a part stock is about to destroy, before a dying root part takes
+        /// the whole vessel with it (<see cref="IsRemovalWithoutExplosion"/>). No log line: the
+        /// part's death and the vessel's end each write their own.
+        /// </summary>
+        private void OnPartWillDie(Part p)
+        {
+            if (p == null || p.vessel == null) return;
+            NotePartWillDie(p.vessel.persistentId, Planetarium.GetUniversalTime());
+        }
+
+        internal void NotePartWillDie(uint vesselPid, double ut)
+        {
+            if (ut != dyingPartVesselsUT)
+            {
+                dyingPartVessels.Clear();
+                dyingPartVesselsUT = ut;
+            }
+            dyingPartVessels.Add(vesselPid);
+        }
+
+        internal bool IsPartOfVesselDyingNow(uint vesselPid, double ut)
+        {
+            return ut == dyingPartVesselsUT && dyingPartVessels.Contains(vesselPid);
         }
 
         /// <summary>

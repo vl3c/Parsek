@@ -34,7 +34,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SeparateColumns_StashableLegacyOwner_ShowsRewindAndStashSeal()
+        public void SeparateColumns_SafelyEndedLegacyOwner_ShowsRewindAndFlySeal()
         {
             var rec = StableLeaf("rec_owner", "bp_1", rewindSave: "parsek_rw_owner");
             InstallScenario(Rp("rp_1", "bp_1", focusSlot: 0, Slot(0, rec.RecordingId)));
@@ -43,11 +43,11 @@ namespace Parsek.Tests
             var reFlyAction = RecordingsTableUI.ResolveReFlyColumnAction(rec);
 
             Assert.True(showRewind);
-            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.StashSeal, reFlyAction);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySealSafeEnding, reFlyAction);
         }
 
         [Fact]
-        public void SeparateColumns_StashableTreeBranchNonOwner_ShowsOnlyStashSeal()
+        public void SeparateColumns_SafelyEndedTreeBranchNonOwner_ShowsOnlyFlySeal()
         {
             var root = StableLeaf("rec_root", null, rewindSave: "parsek_rw_root");
             root.TreeId = "tree_1";
@@ -64,18 +64,18 @@ namespace Parsek.Tests
             RecordingStore.AddCommittedTreeForTesting(tree);
             InstallScenario(Rp("rp_1", "bp_1", focusSlot: 0, Slot(0, branch.RecordingId)));
 
-            Assert.True(RecordingsTableUI.TryResolveStashableUnfinishedFlightRewindPoint(
+            Assert.True(RecordingsTableUI.TryResolveSafeEndingRewindPoint(
                 branch, out _, out _));
 
             bool showRewind = RecordingsTableUI.ShouldShowLegacyRewindButton(branch, now: 200.0);
             var reFlyAction = RecordingsTableUI.ResolveReFlyColumnAction(branch);
 
             Assert.False(showRewind);
-            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.StashSeal, reFlyAction);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySealSafeEnding, reFlyAction);
         }
 
         [Fact]
-        public void SeparateColumns_NotStashableLegacyOwner_ShowsOnlyRewind()
+        public void SeparateColumns_NoRewindPointLegacyOwner_ShowsOnlyRewind()
         {
             var rec = StableLeaf("rec_no_bp", null, rewindSave: "parsek_rw_owner");
 

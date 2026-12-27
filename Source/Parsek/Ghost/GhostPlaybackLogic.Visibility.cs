@@ -30,16 +30,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: a Destroyed ending whose ghost ends without the explosion (owner ruling
-        /// 2026-11-21): a chuted craft stock deleted out of range comes down under its canopies
-        /// to the ground and just ends there.
+        /// Pure: a Destroyed ending whose ghost ends without the explosion: a chuted craft stock
+        /// deleted out of range comes down under its canopies to the ground and just ends there
+        /// (owner ruling 2026-11-21), and a piece a mod removed whole just vanishes
+        /// (<see cref="Recording.QuietDestroyedEnd"/> says so since 2026-12-26, a flight recorded
+        /// before that is told by <see cref="RemovedPieceEnding.IsRemovedSeparatorEnd"/>).
         /// </summary>
         internal static bool IsQuietDestroyedEnd(IPlaybackTrajectory traj)
         {
-            return traj != null
-                && traj.TerminalStateValue == TerminalState.Destroyed
-                && traj.QuietDestroyedEnd;
+            return RemovedPieceEnding.IsQuietDestroyedEnd(traj);
         }
+
+        internal const string QuietEndText = "stock deleted it under its chutes or a mod removed it whole; " +
+            "the ghost ends with no explosion";
 
         internal static bool TryGetEarlyDestroyedDebrisExplosionUT(
             IPlaybackTrajectory traj, out double explosionUT)

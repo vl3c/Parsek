@@ -4,7 +4,7 @@ using System.Diagnostics;
 
 namespace Parsek.Logistics
 {
-    // Warp catch-up step 2 (docs/dev/plans/plan-route-warp-catch-up.md 4.3 / 4.4): the tick's run
+    // Warp catch-up step 2 (docs/dev/done/plans/plan-route-warp-catch-up.md 4.3 / 4.4): the tick's run
     // queue. Every run a route would have flown while time passed is flown, in time order across
     // all routes, whatever the warp speed (owner ruling R1, 2026-12-16), with a per-tick budget
     // and the rest carried to the next tick.

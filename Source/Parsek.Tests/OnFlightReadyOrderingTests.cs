@@ -232,7 +232,7 @@ namespace Parsek.Tests
         [Fact]
         public void OnFlightReady_EveryExitRunsTheTimelineSteps()
         {
-            string src = ParsekFlightSourceFiles.ReadText(LocateParsekFlightSource());
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(LocateParsekFlightSource()));
             string body = MethodBody(src, "void OnFlightReady()");
 
             string[] exits = body.Split(new[] { "return;" }, StringSplitOptions.None);
@@ -253,8 +253,8 @@ namespace Parsek.Tests
         [Fact]
         public void SceneEntryTimelineSteps_KeepTheirOrder()
         {
-            string src = File.ReadAllText(Path.Combine(
-                Path.GetDirectoryName(LocateParsekFlightSource()), "ParsekFlight.SceneEntry.cs"));
+            string src = SourceScanText.StripCSharpComments(File.ReadAllText(Path.Combine(
+                Path.GetDirectoryName(LocateParsekFlightSource()), "ParsekFlight.SceneEntry.cs")));
             string body = MethodBody(src, "void RunSceneEntryTimelineSteps(string exit)");
             string[] steps =
             {

@@ -1,0 +1,174 @@
+schema = 1
+id = "RF-25-safe-ship-shows-fly"
+# =====================================================================================
+# RF-25: A SHIP THAT ENDED SAFELY SHOWS FLY, A DISCARD KEEPS THE OFFER, A MERGE ENDS IT.
+# Owner ruling 2026-12-26: the row of a safely ended ship shows Fly + Seal where it showed
+# Stash + Seal (todo STASH-BUTTON-BECOMES-FLY).
+#
+# In gameplay terms: a staged flight left its upper stage in orbit and lost its booster. The
+# player opens the Recordings tab, sees Fly on the orbiting stage's row, flies it, and
+# discards. The row must offer Fly as before. They
+# start it again and merge before anything was recorded: nothing was replaced, so Fly stays.
+# They fly it for real and merge: the row offers nothing any more, and the booster keeps its Fly.
+#
+# HOST (S1.5's and S4.1's): `gloops-airshow` + the injected `rewind-b9` corpus. Slot 0 of
+# `rp_b9_root` is the focus slot `b9-upper-b` (Orbiting, Immutable: a CLOSED slot), slot 1 the
+# crashed booster (CommittedProvisional), whose open slot keeps the rewind point. No StashSlot
+# step: the slot stays closed throughout, which is the point.
+#
+# THE BUTTON is read from the draw's own line (`Re-Fly #<row> "B9 Upper B": showing Fly and
+# Seal on a safely ended ship`), written once per window instance, and from the screenshots
+# and dumps. The seam cannot press Fly, so `InvokeRewind` stands in, behind the same gate. It
+# skips the confirm dialog, whose text `ReFlyPreInvokeAdvisoryTests` holds.
+#
+# `InvokeRewind` needs FLIGHT and the discard ends at the Space Center, so acts 3 and 4 load
+# the save made before act 1. The point's quicksave carries the template's clock (UT 21.2), with
+# the ship on the pad, so act 4 waits at 1x to UT 40 for the points that a merge needs. That the point and the offer survive the discard itself is read at
+# the Space Center first (`rpKept=true`, then the draw line).
+#
+# FAST-LANE CHECKLIST: S1.5 flies the same slot, but with no window, no discard and an attempt
+# that has no recorder bound, so its flight is no prefix of this one. One wait,
+# act 4's (under 20 s at 1x). A TimeJump records nothing: on `2026-12-26_1757` (PASS, before act 4
+# existed) the attempt had 0 points, 0 supersede rows were written, and Fly went all the same.
+# =====================================================================================
+tier = "operator"
+description = "RF-25: the Recordings tab shows Fly + Seal on the orbiting upper stage of the B9 split; a Discard, and a merge of an attempt that recorded nothing, keep the rewind point and the button; a flown Re-Fly is merged, which ends the offer while the crashed booster keeps its own."
+instanceProfile = "stock-minimal"
+tags = ["RF-25", "rewind", "refly", "discard-refly", "safe-ending", "ui", "D9",
+        "scene-ksc"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "rewind-b9"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  # rp_b9_root sits 60 s after the template's UT; S4.1's gate step.
+  { cmd = "TimeJump",          args = { deltaSeconds = "61.0" },                           expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "rf25before" },                             expect = "OK", budget = 120 },
+  # ACT 1: the button, then the Re-Fly it starts.
+  { cmd = "UiAction",          args = { op = "complexity", mode = "advanced" },            expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                    expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf25-before-recordings" },                expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rf25-before-recordings" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf25-before-missions" },                  expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rf25-before-missions" },                  expect = "OK" },
+  { cmd = "InvokeRewind",      args = { rp = "rp_b9_root", slot = "0" },                   expect = "OK", budget = 300 },
+  { cmd = "RecordingState",    args = { awaitRecorderLive = "refly" },                     expect = "OK" },
+  { cmd = "TimeJump",          args = { deltaSeconds = "30.0" },                           expect = "OK", budget = 120 },
+  # ACT 2: Discard Re-Fly from the Esc menu; the offer is still there.
+  { cmd = "ReFlyRevert",       args = { choice = "discard", target = "launch" },           expect = "OK", budget = 300 },
+  { cmd = "ListHandles",       args = { kind = "rewindpoints" }, label = "r1",             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "rf25-discarded-${r1.count}-${r1.rp0slot0open}-${r1.rp0slot1open}" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                    expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf25-discarded-recordings" },             expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rf25-discarded-recordings" },             expect = "OK" },
+  # ACT 3: again, merged before anything was recorded: nothing is replaced, Fly stays.
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "rf25before" },        expect = "OK", budget = 300 },
+  { cmd = "InvokeRewind",      args = { rp = "rp_b9_root", slot = "0" },                   expect = "OK", budget = 300 },
+  { cmd = "RecordingState",    args = { awaitRecorderLive = "refly" },                     expect = "OK" },
+  { cmd = "TimeJump",          args = { deltaSeconds = "30.0" },                           expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",       args = { kind = "rewindpoints" }, label = "r2",             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "rf25-empty-${r2.count}-${r2.rp0slot0open}-${r2.rp0slot1open}" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                    expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf25-empty-recordings" },                expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rf25-empty-recordings" },                expect = "OK" },
+  # The Missions tab must cope with a recording of no length.
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "find", window = "missions", text = "Fly" },  expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf25-empty-missions" },                   expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rf25-empty-missions" },                   expect = "OK" },
+  # ACT 4: again, flown, and merged.
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "rf25before" },        expect = "OK", budget = 300 },
+  { cmd = "InvokeRewind",      args = { rp = "rp_b9_root", slot = "0" },                   expect = "OK", budget = 300 },
+  { cmd = "RecordingState",    args = { awaitRecorderLive = "refly" },                     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "40", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",       args = { kind = "rewindpoints" }, label = "r3",             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "rf25-merged-${r3.count}-${r3.rp0slot0open}-${r3.rp0slot1open}" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                    expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf25-merged-recordings" },                expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rf25-merged-recordings" },                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-separation", "refly-gate", "revert-during-refly-dialog"]
+D14 = ["scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The three injected ones, act 3's attempt with no points (a merge keeps it as a recording of its
+# own, todo EMPTY-REFLY-LEAVES-A-ROW; the load before act 4 keeps what was merged) and act 4's.
+count = { min = 5, max = 5 }
+
+[expectations.rewind]
+# Report-only until a reading run; the log contracts below gate the same facts.
+supersedeRows = { min = 1, max = 1 }
+# The replaced ship's crew row.
+tombstones    = { max = 1 }
+rewindPoints  = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required  = [
+  "Re-Fly #[0-9]+ \"B9 Upper B\": showing Fly and Seal on a safely ended ship",
+  "Invocation complete",
+  "reflyrevert complete choice=discard target=launch scene=SPACECENTER sess=\\S+ rp=rp_b9_root rpKept=true slot=b9-upper-b ",
+  "rf25-discarded-1-false-true",
+  # The offer is drawn again at the Space Center after the discard.
+  "rf25-discarded-1-false-true[\\s\\S]*Re-Fly #[0-9]+ \"B9 Upper B\": showing Fly and Seal on a safely ended ship[\\s\\S]*rf25-empty-",
+  # An attempt with no recording replaces nothing and seals nothing. The ship's row then sits in a
+  # closed two-row block, which no seam step opens, so the button itself is not read here:
+  # `SupersedeCommitTests.ReFlyMerge_OfAnAttemptThatRecordedNothing_KeepsFlyOnTheSafeShip` holds it.
+  "rf25-discarded-1-false-true[\\s\\S]*Auto-seal skipped slot=0 [\\s\\S]*rf25-empty-1-false-true",
+  "rf25-empty-1-false-true[\\s\\S]*Added [1-9][0-9]* supersede relations for subtree rooted at [\\s\\S]*Auto-sealed re-fly slot=0 [\\s\\S]*rf25-merged-",
+  # The merged slot is closed for good, the crashed booster's is still open.
+  "rf25-merged-1-false-true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "ArgumentOutOfRangeException",
+  "Reaped rp=rp_b9_root",
+  "Purged rp=rp_b9_root",
+  # The slot is never opened: that was Stash.
+  "Stashed slot=",
+  # The merged ship is offered nothing.
+  "rf25-merged-[\\s\\S]*showing Fly and Seal on a safely ended ship",
+]
+
+[runtime]
+# run.py waits max(step_budget, 600) + 60 per DEFERRED verb (LoadGame x3, TimeJump x3,
+# InvokeRewind x3, WarpToUT, ReFlyRevert), the rest their own; the three-act run took 75 s.
+budgetSeconds = 9600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

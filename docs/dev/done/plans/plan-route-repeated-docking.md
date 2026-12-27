@@ -615,7 +615,7 @@ catch-up plan needs no change.
 Docs to change with the code: `docs/parsek-logistics-supply-routes-design.md` 5.2 to 5.5
 (analysis), 6.8 (Trim window rows), 10.9 (no-cargo dock), 10.10 (stale: it still says multiple
 windows fail validation), 10.13 (per-stop amounts become per-visit), 19.4 M4a (run end, middle-stop
-render); `docs/dev/plans/plan-route-loop-start-choice.md` (R15 rows, R7 at a visit);
+render); `docs/dev/done/plans/plan-route-loop-start-choice.md` (R15 rows, R7 at a visit);
 `docs/dev/plans/plan-route-instant-docks.md` section 7 step 1a (a stay is a visit);
 `docs/dev/supply-routes-index.md` section 7 ("Owner notes not yet analysed") and `docs/dev/todo-and-known-bugs.md` A7 (status, and
 new entries for D2, D3, D6); `docs/dev/dock-undock-recording-structure.md` (one paragraph: windows

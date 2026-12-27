@@ -144,20 +144,20 @@ namespace Parsek.InGameTests
                     () => new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
                 string reason;
                 InGameAssert.IsTrue(
-                    RecordingsTableUI.TryResolveStashableUnfinishedFlightRewindPoint(
+                    RecordingsTableUI.TryResolveSafeEndingRewindPoint(
                         landed, out resolvedRp, out resolvedSlot),
-                    "Landed default-excluded slot should expose a Stash route while the RP exists");
+                    "Landed default-excluded slot should offer Fly while the RP exists");
                 InGameAssert.IsTrue(
                     RecordingsTableUI.ShouldShowLegacyRewindButton(landed, now: 200.0),
                     "Focus-slot stable Landed owner should keep Rewind-to-Launch in the Rewind column");
                 InGameAssert.AreEqual(
-                    RecordingsTableUI.ReFlyColumnAction.StashSeal,
+                    RecordingsTableUI.ReFlyColumnAction.FlySealSafeEnding,
                     RecordingsTableUI.ResolveReFlyColumnAction(landed),
-                    "Focus-slot stable Landed owner should expose Stash and Seal in the Re-Fly column");
+                    "Focus-slot stable Landed owner should show Fly and Seal in the Re-Fly column");
                 InGameAssert.AreEqual(rp, resolvedRp,
-                    "Stash route should resolve the synthetic Rewind Point");
+                    "Fly route should resolve the synthetic Rewind Point");
                 InGameAssert.AreEqual(5, resolvedSlot,
-                    "Stash route should resolve the Landed slot");
+                    "Fly route should resolve the Landed slot");
                 InGameAssert.IsTrue(UnfinishedFlightStashHandler.TryStash(landed, out reason),
                     "Stashing the Landed slot should succeed");
                 InGameAssert.IsTrue(rp.ChildSlots[5].Stashed,

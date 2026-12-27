@@ -1,15 +1,11 @@
 # What the game does today on the trips of the simulator's tab "All trips" that a viewer sees as a jump or a fault, the worst of the first five launches of each: SimulatorTripFaultsTests.
 # trip | way of replaying it: what: size; what: size. A jump is measured in radii of the body's space, a corner in degrees, a miss at a dock in km, a ship out of sight in seconds.
 # The jumps into a body's space are allowed where no better way in was found (owner, 2026-12-23 and 2026-12-26). Their causes, in docs/dev/todo-and-known-bugs.md: LOOP-JUMPS-ON-ARRIVAL and
-# REAIM-LANDING-ARRIVAL-TURN. The first launch to Duna's station, not drawn at its dock: LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION.
-Bop base > Duna station | loop: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 600
-Bop base > Duna station | route: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 150
+# REAIM-LANDING-ARRIVAL-TURN.
 Bop base > Eve base | loop: jumps into Eve, radii of its space: 1.8
 Bop base > Eve base | route: jumps into Eve, radii of its space: 1.8
 Bop base > Moho base | loop: jumps into Moho, radii of its space: 1.9
 Bop base > Moho base | route: jumps into Moho, radii of its space: 1.9
-Bop station > Duna station | loop: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 600
-Bop station > Duna station | route: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 150
 Bop station > Eve base | loop: jumps into Eve, radii of its space: 1.5
 Bop station > Eve base | route: jumps into Eve, radii of its space: 1.5
 Bop station > Moho base | loop: jumps into Moho, radii of its space: 1.9
@@ -62,8 +58,6 @@ Tylo base > Minmus base | loop: jumps into Kerbin, radii of its space: 1.7
 Tylo base > Minmus base | route: jumps into Kerbin, radii of its space: 1.7
 Tylo base > Moho base | loop: jumps into Moho, radii of its space: 1.8
 Tylo base > Moho base | route: jumps into Moho, radii of its space: 1.8
-Tylo station > Duna station | loop: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 600
-Tylo station > Duna station | route: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 150
 Tylo station > Moho base | loop: jumps into Moho, radii of its space: 1.9
 Tylo station > Moho base | route: jumps into Moho, radii of its space: 1.9
 Vall base > Eve base | loop: jumps into Eve, radii of its space: 1.4

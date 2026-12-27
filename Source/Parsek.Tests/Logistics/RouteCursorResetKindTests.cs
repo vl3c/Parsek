@@ -8,7 +8,7 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Warp catch-up step 2a (docs/dev/plans/plan-route-warp-catch-up.md 4.2 and appendix B):
+    /// Warp catch-up step 2a (docs/dev/done/plans/plan-route-warp-catch-up.md 4.2 and appendix B):
     /// every loop cursor reset and every way back to a running status leaves
     /// <see cref="Route.CursorSeedPending"/> in the state its kind asks for. A kind-1 reset
     /// (the anchor moves to the press: <c>RestartLoopObservation</c>) clears it; a kind-2

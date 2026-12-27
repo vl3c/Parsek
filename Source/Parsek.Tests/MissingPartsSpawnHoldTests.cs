@@ -311,7 +311,7 @@ namespace Parsek.Tests
             };
             foreach (KeyValuePair<string, int> file in calls)
             {
-                string[] pieces = SourceTextCache.ReadAllText(Path.Combine(root, file.Key))
+                string[] pieces = SourceScanText.ReadCode(Path.Combine(root, file.Key))
                     .Split(new[] { call }, StringSplitOptions.None);
                 Assert.Equal(file.Value, pieces.Length - 1);
                 for (int i = 0; i < pieces.Length - 1; i++)

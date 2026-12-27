@@ -34,7 +34,7 @@ tier = "nightly"
 # (`RouteIntermediateStopRenderTests`), because its ghost would carry the same vessel name
 # "B" as the docked stretch and no log line tells the two apart by name.
 #
-# THE SECOND HALF, added 2026-12-22 (docs/dev/plans/plan-route-warp-catch-up.md section 6
+# THE SECOND HALF, added 2026-12-22 (docs/dev/done/plans/plan-route-warp-catch-up.md section 6
 # step 5: every window of every run delivered under warp on a multi-stop route). The warp
 # after the ghost check covers the rest of run 1 and the whole of run 2: four windows, at
 # P + 44.38 (B), P + 116.02 (A), P + 160.40 (B), P + 232.04 (A). It ends at P + 255, before

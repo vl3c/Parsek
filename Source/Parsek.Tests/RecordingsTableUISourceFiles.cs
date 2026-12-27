@@ -12,7 +12,8 @@ namespace Parsek.Tests
     /// (every field, constant, property, nested state type and the constructor, plus the
     /// lifecycle, navigation, rename and testing seams) and the nine
     /// <c>RecordingsTableUI.&lt;Area&gt;.cs</c> files that script writes, plus the section headers
-    /// file (<c>RecordingsTableUI.SectionHeaders.cs</c>) added after the split. A source gate that read
+    /// file (<c>RecordingsTableUI.SectionHeaders.cs</c>) and the rows in view
+    /// (<c>RecordingsTableUI.VisibleRows.cs</c>) added after the split. A source gate that read
     /// "RecordingsTableUI.cs" as a whole reads exactly that set as one text: the main file
     /// first, then the area files in ordinal file-name order, each file whole, so a member's
     /// body is never split across the join. A gate that reads ONE method (or an anchored span
@@ -29,13 +30,14 @@ namespace Parsek.Tests
         internal const string SortAndStatus = "RecordingsTableUI.SortAndStatus.cs";
         internal const string TableRows = "RecordingsTableUI.TableRows.cs";
         internal const string UnfinishedFlights = "RecordingsTableUI.UnfinishedFlights.cs";
+        internal const string VisibleRows = "RecordingsTableUI.VisibleRows.cs";
         internal const string WatchButton = "RecordingsTableUI.WatchButton.cs";
         internal const string Window = "RecordingsTableUI.Window.cs";
 
         internal static readonly string[] SplitFileNames =
         {
             GroupAggregates, GroupTree, LoopPeriod, RewindColumns, SectionHeaders, SortAndStatus, TableRows,
-            UnfinishedFlights, WatchButton, Window,
+            UnfinishedFlights, VisibleRows, WatchButton, Window,
         };
 
         /// <summary>

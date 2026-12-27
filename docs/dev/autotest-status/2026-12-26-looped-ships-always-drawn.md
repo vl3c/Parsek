@@ -34,3 +34,5 @@ The other lanes the change touches passed on the same commit: FFL-42 (2026-12-26
 
 `ReplayLaneSpecTests` flies both dry with the drawn-on rows. `AlwaysDrawnTests` reads every flight of the matrices: no ship is
 hidden before its launch is over, and past the end of a recording the map uses the orbit the flight view uses.
+
+2026-12-26_1743, LP-17: INVALID. Its watch after the load began 0.34 s after it and was refused (`NOT_WHILE_MOVING_OVER_SURFACE`): most likely the ship on the pad was still settling. The lane now runs 5 s at 1x before that watch.

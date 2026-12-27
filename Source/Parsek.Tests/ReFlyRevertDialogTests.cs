@@ -1374,7 +1374,8 @@ namespace Parsek.Tests
             {
                 string norm = file.Replace('\\', '/');
                 if (norm.Contains("/obj/") || norm.Contains("/InGameTests/")) continue;
-                string src = SourceTextCache.ReadAllText(file);
+                if (!SourceTextCache.ReadAllText(file).Contains("SetControlLock(ControlTypes.All,")) continue;
+                string src = SourceScanText.ReadCode(file);
                 if (!src.Contains("SetControlLock(ControlTypes.All,")) continue;
                 owners.Add(System.IO.Path.GetFileName(file));
                 Assert.Equal(Count(src, "= PopupDialog.SpawnPopupDialog("), Count(src, "popup.OnDismiss +="));
@@ -1508,7 +1509,7 @@ namespace Parsek.Tests
         [Fact]
         public void EveryEarlyReturnOfRetryAndDiscard_ClosesThePauseMenu()
         {
-            string src = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory,
+            string src = SourceScanText.ReadCode(System.IO.Path.Combine(AppContext.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Rewind", "RevertInterceptor.cs"));
             int retry = src.IndexOf("internal static void RetryHandler(", StringComparison.Ordinal);
             int discard = src.IndexOf("internal static void DiscardReFlyHandler(", StringComparison.Ordinal);
@@ -1621,7 +1622,7 @@ namespace Parsek.Tests
             Assert.Contains(
                 "Discard Re-Fly: abandon this attempt, restore the rewind-point save, and return to the Space Center",
                 capturedBody);
-            Assert.Contains("The STASH entry stays available", capturedBody);
+            Assert.Contains("You can fly it again later", capturedBody);
             Assert.Contains("Continue Flying: close this dialog and keep flying", capturedBody);
             Assert.Contains("Space Center", capturedBody);
             Assert.DoesNotContain("VAB or SPH", capturedBody);

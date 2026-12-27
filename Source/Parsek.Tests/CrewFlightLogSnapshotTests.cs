@@ -143,10 +143,10 @@ namespace Parsek.Tests
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
             Assert.Contains("CrewFlightLogSnapshot.CaptureFromLiveVessel(vessel, node);",
-                SourceTextCache.ReadAllText(System.IO.Path.Combine(root, "Recording", "FlightRecorder.LiveSnapshot.cs")));
+                SourceScanText.ReadCode(System.IO.Path.Combine(root, "Recording", "FlightRecorder.LiveSnapshot.cs")));
             foreach (string file in new[] { "VesselSpawner.cs", "VesselSpawner.Respawn.cs" })
             {
-                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(root, "Controllers", file));
+                string text = SourceScanText.ReadCode(System.IO.Path.Combine(root, "Controllers", file));
                 int load = text.IndexOf("pv.Load(HighLogic.CurrentGame.flightState);", StringComparison.Ordinal);
                 int restore = text.IndexOf("CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode", StringComparison.Ordinal);
                 int announce = text.IndexOf("GameEvents.onNewVesselCreated.Fire(pv.vesselRef);", StringComparison.Ordinal);

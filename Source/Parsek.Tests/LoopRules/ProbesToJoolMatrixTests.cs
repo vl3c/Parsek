@@ -40,13 +40,21 @@ namespace Parsek.Tests.LoopRules
             Row("Vall", Situations.BurnRoundTheSun, false).Meets(),
         };
 
-        public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });
+        private static readonly RowChecks Held = new RowChecks(() => Rows, () => LoopWorld.Stock(), null,
+            RowCheck.Rules, RowCheck.Drawn);
+
+        public static IEnumerable<object[]> Keys => Held.Keys(RowCheck.Rules);
+        public static IEnumerable<object[]> DrawnKeys => Held.Keys(RowCheck.Drawn);
 
         public ProbesToJoolMatrixTests(ITestOutputHelper output) : base(output) { }
 
         [Theory]
         [MemberData(nameof(Keys))]
-        public void AProbe_BreaksOnlyTheRulesItsRowNames(string key) => Check(Rows.Single(r => r.Key == key));
+        public void AProbe_BreaksOnlyTheRulesItsRowNames(string key) => Hold(Held, key, RowCheck.Rules);
+
+        [Theory]
+        [MemberData(nameof(DrawnKeys))]
+        public void EveryShip_IsDrawnUntilTheLaunchIsOver(string key) => Hold(Held, key, RowCheck.Drawn);
 
         [Fact]
         public void EveryGap_NamesAnOpenTodoOrAStepOfThePlan() => CheckOwners(Rows);

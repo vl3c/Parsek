@@ -5,7 +5,7 @@ tier = "nightly"
 # RVR-26: A FLIGHT THAT IS REFUSED AS A SUPPLY ROUTE BUT OF WHICH ONE PART QUALIFIES is
 # offered in the Logistics window, its Create Route window opens with only that part
 # ticked, and the route made from it delivers what that part delivered (todo
-# ROUTES-FINISH-1-0-6 C5, plan `docs/dev/plans/plan-routes-1-0-6.md` T4.2). It is also the
+# ROUTES-FINISH-1-0-6 C5, plan `docs/dev/done/plans/plan-routes-1-0-6.md` T4.2). It is also the
 # first lane that PRESSES a button of the Trim window (todo ROUTES-FINISH-1-0-6 B4, create half).
 #
 # LIVE-PROVEN 2026-12-22 (run 2026-12-22_1815, PASS attempt 1). The amounts, rows and offered part are held by

@@ -317,7 +317,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()
         {
-            string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+            string body = SourceScanText.ReadCode(System.IO.Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
             body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
             int drop = body.IndexOf("ReplaceSeedOfAnotherClock(", StringComparison.Ordinal);

@@ -28,9 +28,9 @@ concurrency:
 # takes as long as the slowest job instead of the sum of all:
 # - `tests` ("tests (C# IL graph)") builds Parsek and runs the compiled-IL
 #   architecture graph (and, on main, the metrics row);
-# - `xunit` ("tests (xUnit)") builds Parsek, runs the whole xUnit suite in
-#   two or three mono processes at once (CLOUD_TEST_SHARDS, scripts/cloud-test.sh)
-#   and then prints the slowest tests and classes into the job summary and
+# - `xunit` ("tests (xUnit)", or "tests (xUnit 1/3)" to "3/3" on GitHub's
+#   runners) builds Parsek, runs the xUnit suite in several mono processes at
+#   once (CLOUD_TEST_SHARDS, scripts/cloud-test.sh) and then prints the slowest tests and classes into the job summary and
 #   fails on a test over 10 s that scripts/slow-tests-allowlist.txt does not
 #   pin (scripts/ci_test_timings.py --budget);
 # - `harness` ("tests (harness N/3)") runs the stdlib-only harness Python
@@ -38,19 +38,23 @@ concurrency:
 # - `arch` ("tests (arch map)") runs the DLL-free architecture map, the
 #   refactor tools' suite and the race content table generator's;
 # - the gate (`gate`, shown as "tests") passes only when every one of them
-#   passed, and it is the check branch protection requires.
+#   passed, and it is the check branch protection requires. When the xUnit
+#   suite ran on several machines it also proves that together they ran every
+#   test exactly once (scripts/ci_test_parts.py).
 #
 # Where the two C# jobs run: the `route` job decides (scripts/ci_pick_runner.py).
-# Vlad's PC hosts self-hosted Linux runners in WSL (label `parsek-pc`) and
-# publishes a heartbeat about once a minute while GitHub sees one of them
-# online (scripts/ci-runner-heartbeat.sh writes the repository variable
-# PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old sends both C# jobs
-# to the PC; a stale or missing one, or one with every runner busy, sends them
-# to GitHub's ubuntu-latest, so a PC that is off, asleep or full needs no
-# action. A push to a branch other than main goes to ubuntu-latest whatever the
-# heartbeat says. The repository variable
-# CI_LOCAL_RUNNER overrides it: `off` always uses the cloud, `force` always
-# the PC.
+# Vlad's PC hosts self-hosted Linux runners in WSL. How many of them take jobs
+# (carry the label `parsek-pc`) follows the PC's free memory
+# (scripts/ci_runner_scaler.py), and the PC publishes the count every 30 s
+# (scripts/ci-runner-heartbeat.sh writes the repository variable
+# PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old with a free runner
+# sends the xUnit job to the PC; anything else sends it to GitHub's
+# ubuntu-latest, so a PC that is off, asleep or full needs no action. So does
+# a push to a branch other than main, whatever the heartbeat says. The IL
+# graph job always runs on GitHub: it takes less time there than the xUnit job
+# does anywhere, so a PC runner is worth more to the next pull request's xUnit
+# job. The repository variable CI_LOCAL_RUNNER overrides it: `off`
+# always uses the cloud, `force` always the PC, for both jobs.
 #
 # Whether the two C# jobs run at all: the `route` job also asks
 # scripts/ci_docs_merge.py about a pull request head. When the head only
@@ -75,6 +79,11 @@ concurrency:
 # (scripts/ci-runner-hardening.conf). A job already
 # queued for the PC when it goes to sleep waits for it; cancel the run and
 # re-run ALL jobs (re-running only the failed ones reuses this pick).
+
+# The xUnit processes on one GitHub runner (the PC has its own count, below).
+env:
+  XUNIT_SHARDS: "4"
+
 jobs:
   # Picks the runner for the two C# jobs (see the header). An error in the
   # pick itself falls back to the cloud; a failure before it (checkout, runner)
@@ -90,6 +99,10 @@ jobs:
       checks: read
     outputs:
       runs_on: ${{ steps.pick.outputs.runs_on }}
+      runs_on_il: ${{ steps.pick.outputs.runs_on_il }}
+      # [1] on the PC, [1, 2, 3] on GitHub: the machines that share the suite.
+      xunit_parts: ${{ steps.pick.outputs.xunit_parts }}
+      xunit_machines: ${{ steps.pick.outputs.xunit_machines }}
       # `skip` only from the doc-only merge check below; anything else runs.
       csharp: ${{ steps.docs_merge.outputs.csharp || 'run' }}
       csharp_reason: ${{ steps.docs_merge.outputs.csharp_reason }}
@@ -119,6 +132,9 @@ jobs:
           if ! python3 scripts/ci_pick_runner.py; then
             echo "the pick failed; using the cloud"
             echo 'runs_on="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+            echo 'runs_on_il="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+            echo 'xunit_parts=[1]' >> "$GITHUB_OUTPUT"
+            echo 'xunit_machines=1' >> "$GITHUB_OUTPUT"
           fi
 
       # Pull requests from this repository only: a push to main and a manual
@@ -140,7 +156,7 @@ jobs:
     name: tests (C# IL graph)
     needs: route
     if: needs.route.outputs.csharp != 'skip'
-    runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
+    runs-on: ${{ fromJSON(needs.route.outputs.runs_on_il) }}
     timeout-minutes: 30
     steps:
       # Fork PRs get no repo secrets, so the private DLL checkout below cannot
@@ -200,6 +216,8 @@ jobs:
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
           CLOUD_TEST_BUILD_ONLY: "1"
+          UseSharedCompilation: "false"
+          MSBUILDDISABLENODEREUSE: "1"
         run: scripts/cloud-test.sh
 
       # The semantic type graph (scripts/arch/ilgraph.py + semantic.py): the
@@ -265,17 +283,28 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The xUnit suite, in parallel with the IL graph above: same runner choice,
-  # its own build. The suite runs as several xunit.console processes at once,
+  # The xUnit suite, in parallel with the IL graph above: on the PC
+  # when it has a free runner, its own build. The suite runs as several xunit.console processes at once,
   # each a disjoint set of test classes (Source/Parsek.Tests/TestShardFramework.cs),
   # and scripts/ci_test_shards.py proves every discovered test ran in exactly
   # one of them, so the job still runs the whole suite. The limit leaves room
   # above a serial run; the last step names where the time goes and holds the
   # 10 s budget per test.
+  #
+  # On GitHub's runners three machines share the suite: machine P runs shards
+  # (P-1)*4+1 to P*4 of 12 (CLOUD_TEST_PART) and checks those, each after a
+  # build of its own (the DLLs are not handed from one job to the next: an
+  # artifact of this public repository would publish the private ksp-refs).
+  # Each uploads which tests it ran, by class, and their times, and the gate
+  # checks all of them together.
   xunit:
-    name: tests (xUnit)
+    name: ${{ strategy.job-total > 1 && format('tests (xUnit {0}/{1})', matrix.part, strategy.job-total) || 'tests (xUnit)' }}
     needs: route
     if: needs.route.outputs.csharp != 'skip'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.route.outputs.xunit_parts) }}
     runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 45
     steps:
@@ -317,12 +346,11 @@ jobs:
 
       # cloud-test.sh cds into the test output folder before it starts xunit,
       # so the results path must be absolute; with shards it writes the merged
-      # results there. Three shards on GitHub's runners (16 GB), two on the PC,
-      # whose runners are throttled at 6 GB and killed at 8 GB
-      # (scripts/ci-runner-hardening.conf): measured 2026-12-22 on a 4-core
-      # box, three shards peak at 3.8 GB together and two at 3.1 GB. The
-      # repository variable CI_PC_TEST_SHARDS sets another count for the PC
-      # ("1" is the serial run). The build runs with no compiler server and
+      # results there. Four shards on GitHub's runners (4 cores, 16 GB; about
+      # 1.9 GB a shard, 2026-12-26), and on the PC as many as its free memory
+      # allows (`auto`: scripts/ci_runner_scaler.py writes the number, 3 to 6).
+      # The repository variable CI_PC_TEST_SHARDS sets a fixed count for the
+      # PC. The build runs with no compiler server and
       # no reused MSBuild nodes: by default the compiler server outlives the
       # build (measured 3.9 GB resident) and would sit in the runner's memory
       # for the whole test run. Walls and peaks in todo
@@ -330,7 +358,8 @@ jobs:
       - name: Build + run xUnit suite
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
-          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && '3' || vars.CI_PC_TEST_SHARDS || '2' }}
+          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && env.XUNIT_SHARDS || vars.CI_PC_TEST_SHARDS || 'auto' }}
+          CLOUD_TEST_PART: ${{ matrix.part }}/${{ strategy.job-total }}
           UseSharedCompilation: "false"
           MSBUILDDISABLENODEREUSE: "1"
         run: scripts/cloud-test.sh -xml "$RUNNER_TEMP/xunit-results.xml"
@@ -345,11 +374,29 @@ jobs:
       # test, to 15 s at most. Runs
       # after a red test step too, so a slow test shows with the failure; a
       # missing results file (the build failed) fails this step as well.
+      # --growth-from only warns: it compares the whole suite with the class
+      # times in scripts/test-shard-weights.txt, the machine's speed taken out,
+      # and names the classes that grew most when it takes 15% longer. When
+      # the suite is split, the gate does that for all machines together.
       - name: Slowest tests and the 10 s budget
         if: success() || failure()
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
-        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt --recheck scripts/cloud-test.sh
+        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt --recheck scripts/cloud-test.sh --csv "$RUNNER_TEMP" ${{ strategy.job-total == 1 && '--growth-from scripts/test-shard-weights.txt' || '' }}
+
+      # Only class names, counts and times. `overwrite` for a re-run of a
+      # failed machine, which uploads under the name of its first try.
+      - name: Hand the list of tests that ran to the gate
+        if: (success() || failure()) && strategy.job-total > 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: xunit-part-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/xunit-results.xml.shard*.report.txt
+            ${{ runner.temp }}/class-timings.csv
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
 
   # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
   # Always on GitHub's hosted runners. harness/lib (about 6,000 tests, six and
@@ -496,6 +543,30 @@ jobs:
             csharp_ok=true
           fi
           [ "$csharp_ok" = "true" ] && [ "$HARNESS_RESULT" = "success" ] && [ "$ARCH_RESULT" = "success" ]
+
+      # Each machine of a split xUnit run proved only its own share. An empty
+      # xunit_machines reads as split, and then fails for want of the lists.
+      - uses: actions/checkout@v4
+        if: needs.xunit.result == 'success' && needs.route.outputs.xunit_machines != '1'
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci_test_parts.py
+            scripts/ci_test_shards.py
+            scripts/ci_test_timings.py
+            scripts/test-shard-weights.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch what each machine ran
+        if: needs.xunit.result == 'success' && needs.route.outputs.xunit_machines != '1'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: xunit-part-*
+          path: ${{ runner.temp }}/xunit-parts
+
+      - name: The machines ran every xUnit test exactly once
+        if: needs.xunit.result == 'success' && needs.route.outputs.xunit_machines != '1'
+        run: python3 scripts/ci_test_parts.py "$RUNNER_TEMP/xunit-parts" --parts "${{ needs.route.outputs.xunit_machines }}" --shards "$XUNIT_SHARDS" --growth-from scripts/test-shard-weights.txt
 
   # Appends main's row to metrics.jsonl on the `metrics` branch
   # (scripts/arch/metrics_append.py; it creates the branch as an orphan when

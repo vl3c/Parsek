@@ -43,6 +43,39 @@ namespace Parsek
                 "(taken back if the destruction turns out false)");
         }
 
+        /// <summary>
+        /// Pure: was a vessel stock is destroying right now taken away whole, without exploding?
+        /// Stock's <c>Part.explode</c> goes through <c>Part.Die</c>, which fires
+        /// <c>onPartWillDie</c> before it calls <c>Vessel.Die</c> for the root part (decompiled
+        /// KSP 1.12.5), so a loaded, unpacked vessel dying with no such event of its own in the
+        /// same physics frame was removed by a direct <c>Vessel.Die</c>: a mod's cleanup of a
+        /// lone separator (KerbalFX BlastFX). A packed vessel is a stock on-rails deletion with
+        /// its own predicted fall, and an EVA kerbal goes when they board.
+        /// </summary>
+        internal static bool IsRemovalWithoutExplosion(
+            bool loaded, bool packed, bool isEva, bool partOfItDyingNow)
+        {
+            return loaded && !packed && !isEva && !partOfItDyingNow;
+        }
+
+        /// <summary>
+        /// Marks the Destroyed ending the destroy refresh just wrote as one without an explosion:
+        /// on the cache, which the deferred destruction check applies a frame later, and on the
+        /// recording when the refresh stamped it eagerly (a scene exit in between keeps that one).
+        /// </summary>
+        internal static void MarkRemovedWithoutExplosion(
+            RecordingFinalizationCache cache, Recording recording, bool hadTerminalBeforeRefresh)
+        {
+            if (cache != null && cache.TerminalState == TerminalState.Destroyed)
+                cache.RemovedWithoutExplosion = true;
+            if (recording != null
+                && ShouldTrackEagerDestroyStamp(hadTerminalBeforeRefresh, recording.TerminalStateValue))
+            {
+                recording.StampTerminalState(
+                    TerminalState.Destroyed, "BackgroundRecorder.removedWithoutExplosion", quietEnd: true);
+            }
+        }
+
         internal static bool ShouldTrackEagerDestroyStamp(
             bool hadTerminalBeforeRefresh,
             TerminalState? terminalAfterRefresh)
@@ -739,6 +772,7 @@ namespace Parsek
                     ? new List<TrajectoryPoint>(cache.PredictedDescentPoints)
                     : new List<TrajectoryPoint>(),
                 QuietEnd = cache.QuietEnd,
+                RemovedWithoutExplosion = cache.RemovedWithoutExplosion,
                 GroundScanEnd = cache.GroundScanEnd
             };
             ScopeGroundScanEndToBackgroundEnd(cache, scoped);
@@ -999,6 +1033,7 @@ namespace Parsek
                     ? new List<TrajectoryPoint>(source.PredictedDescentPoints)
                     : new List<TrajectoryPoint>(),
                 QuietEnd = source.QuietEnd,
+                RemovedWithoutExplosion = source.RemovedWithoutExplosion,
                 GroundScanEnd = source.GroundScanEnd
             };
         }

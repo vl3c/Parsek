@@ -42,7 +42,7 @@ namespace Parsek.Tests
         [Fact]
         public void BuildVesselsListPrefix_PutsTheGhostsBackIntoTheIdTable_BeforeAnythingElse()
         {
-            string src = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(
+            string src = SourceScanText.ReadCode(System.IO.Path.GetFullPath(
                 System.IO.Path.Combine("..", "..", "..", "..", "Parsek", "Patches", "GhostTrackingStationPatch.cs")));
             int patch = src.IndexOf("class GhostTrackingBuildVesselsListPatch", StringComparison.Ordinal);
             int prefix = src.IndexOf("static void Prefix()", patch, StringComparison.Ordinal);

@@ -197,7 +197,8 @@ namespace Parsek
         /// Whether <see cref="DrawMissionRewindForwardButton"/> draws a button (Rewind or
         /// Forward) for this recording right now, rather than its blank cell - the same two
         /// predicates, in the same order. A mission's line is a group header, so it keeps its
-        /// Rewind while its root's own row is an unfinished flight (a stashed main ship), like
+        /// Rewind while its root's own row is an unfinished flight (a main ship stashed
+        /// by an older version), like
         /// the Recordings tab's folder row. The Missions tab's Interact column reads it before
         /// drawing Watch, so Watch takes the full button width when it is alone.
         /// </summary>
@@ -208,19 +209,19 @@ namespace Parsek
         }
 
         // internal so the Missions tab (MissionsWindowUI) can reuse the exact Re-Fly (Fly / Seal)
-        // cell for a vessel row's recording. Shows Fly / Seal only for unfinished-flight recordings;
-        // otherwise a blank ColW_ReFly cell.
+        // cell for a vessel row's recording. Shows Fly / Seal for unfinished flights and for safely
+        // ended ships whose rewind point still exists; otherwise a blank ColW_ReFly cell.
         internal void DrawReFlyColumnCell(Recording rec, int ri, double now)
         {
             ReFlyColumnAction action = ResolveReFlyColumnAction(rec);
-            SetStashSealInReFlyColumnState(rec, ri, action == ReFlyColumnAction.StashSeal);
+            NoteSafeEndingFlySealShown(rec, ri, action == ReFlyColumnAction.FlySealSafeEnding);
 
             if (action == ReFlyColumnAction.FlySeal
                 && DrawUnfinishedFlightRewindButton(rec, ri, now))
                 return;
 
-            if (action == ReFlyColumnAction.StashSeal
-                && DrawStashSealUnfinishedFlightButtons(rec, ri))
+            if (action == ReFlyColumnAction.FlySealSafeEnding
+                && DrawSafeEndingFlySealButtons(rec, ri))
                 return;
 
             GUILayout.Label("", bodyCellLabel, GUILayout.Width(reFlyCellWidth));
@@ -265,30 +266,31 @@ namespace Parsek
             }
         }
 
-        private void SetStashSealInReFlyColumnState(Recording rec, int ri, bool active)
+        private void NoteSafeEndingFlySealShown(Recording rec, int ri, bool active)
         {
             bool previous;
-            if (lastStashSealInReFlyColumn.TryGetValue(ri, out previous)
+            if (lastSafeEndingFlySeal.TryGetValue(ri, out previous)
                 && previous == active)
                 return;
 
-            lastStashSealInReFlyColumn[ri] = active;
-            // Only the activation edge is useful in playtest logs: it proves
-            // the new layout reached a row that used to hide Rewind behind
-            // Stash. Deactivation just means the row scrolled away or no
-            // longer satisfies the stash predicate.
+            lastSafeEndingFlySeal[ri] = active;
+            // Only the activation edge is useful in playtest logs: deactivation just means
+            // the row scrolled away or the slot is no longer offered.
             if (!active)
                 return;
 
             ParsekLog.Info("UI",
-                $"Re-Fly #{ri} \"{rec?.VesselName ?? "<unnamed>"}\": rendering Stash and Seal in Re-Fly column");
+                $"Re-Fly #{ri} \"{rec?.VesselName ?? "<unnamed>"}\": showing Fly and Seal on a safely ended ship");
         }
 
         internal enum ReFlyColumnAction
         {
             None,
+            /// <summary>An unfinished flight: its slot is open.</summary>
             FlySeal,
-            StashSeal
+            /// <summary>A safely ended ship (landed, splashed down, in orbit): its slot is closed,
+            /// and the same Fly and Seal are offered while its rewind point exists.</summary>
+            FlySealSafeEnding
         }
 
         internal static ReFlyColumnAction ResolveReFlyColumnAction(Recording rec)
@@ -301,9 +303,9 @@ namespace Parsek
             if (route != UnfinishedFlightRewindRoute.NotUnfinishedFlight)
                 return ReFlyColumnAction.FlySeal;
 
-            return TryResolveStashableUnfinishedFlightRewindPoint(
+            return TryResolveSafeEndingRewindPoint(
                 rec, out rp, out slotListIndex)
-                ? ReFlyColumnAction.StashSeal
+                ? ReFlyColumnAction.FlySealSafeEnding
                 : ReFlyColumnAction.None;
         }
 

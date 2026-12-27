@@ -95,7 +95,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The instant of the run the event belongs to: the moment its ghost docked, which a
-        /// warp catch-up writes later than it happened (docs/dev/plans/plan-route-warp-catch-up.md
+        /// warp catch-up writes later than it happened (docs/dev/done/plans/plan-route-warp-catch-up.md
         /// 4.3). NaN on a row written outside a run (lifecycle markers, trims) and on every row
         /// older than the field. <see cref="UT"/> stays the write time: the rewind retire, the
         /// replay backstop and the chain-tip cargo match read it.

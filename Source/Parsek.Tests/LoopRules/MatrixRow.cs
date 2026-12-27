@@ -89,37 +89,42 @@ namespace Parsek.Tests.LoopRules
     public abstract class MatrixTests : IDisposable
     {
         private readonly ITestOutputHelper output;
-        private readonly LoopWorld world;
+        private readonly Func<LoopWorld> make;
 
         protected MatrixTests(ITestOutputHelper output) : this(output, () => LoopWorld.Stock()) { }
 
-        // The world is made after the reset, which takes a world's seams out of the product.
         private protected MatrixTests(ITestOutputHelper output, Func<LoopWorld> make)
         {
             this.output = output;
+            this.make = make;
             LoopFlight.ResetProduct();
-            world = make();
         }
 
         public void Dispose()
         {
-            world.Dispose();
             LoopFlight.ResetProduct();
             ParsekLog.ResetTestOverrides();
         }
 
         internal const int Launches = 5;
 
-        internal void Check(MatrixRow row) => Check(row, row.Load, Launches);
+        /// <summary>What the row is held to by a check of its class, with every other check of it (<see cref="RowChecks"/>).</summary>
+        private protected void Hold(RowChecks rows, string key, RowCheck check) => rows.Hold(key, check, output);
+
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true)
+        {
+            // The world is made after the constructor's reset, which takes a world's seams out of the product.
+            using (LoopWorld world = make())
+                Check(row, load(world), launches, output.WriteLine, recordedShip, furtherShips);
+        }
 
         /// <summary>Holds the flight to its row: every ship that is looked at, or the recorded ship alone, or the further ones
         /// alone.</summary>
-        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true)
+        internal static void Check(MatrixRow row, LoopFlight f, int launches, Action<string> say, bool recordedShip = true, bool furtherShips = true)
         {
-            LoopFlight f = load(world);
             if (row.Refusal != null)
             {
-                output.WriteLine(f.Refusal ?? "a route");
+                say(f.Refusal ?? "a route");
                 Assert.StartsWith("no route: " + row.Refusal, f.Refusal ?? "");
                 return;
             }
@@ -150,9 +155,9 @@ namespace Parsek.Tests.LoopRules
                 tables.Append(of.Name + "\n" + audit.Table() + "\n");
             }
             List<RuleBreak> broken = worst.Values.ToList();
-            output.WriteLine(row.Key + " with " + f.Ships + " ships");
+            say(row.Key + " with " + f.Ships + " ships");
             foreach (RuleBreak b in broken)
-                output.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:G4} {1}", b.Size, b));
+                say(string.Format(CultureInfo.InvariantCulture, "{0:G4} {1}", b.Size, b));
             string against = row.Against(broken);
             Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + tables);
             string unanswered = OwnerAnswersToday.Against(row.Key, answers);

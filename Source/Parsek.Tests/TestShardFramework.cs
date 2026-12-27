@@ -40,6 +40,12 @@ namespace Parsek.Tests
     /// discovers the whole assembly before it filters, which cost each of them far more
     /// than the test. The filter still decides what runs. A name the assembly does not
     /// hold, or one set together with a shard, throws at discovery.
+    ///
+    /// With PARSEK_TEST_ONLY_CASES=FILE (one test display name a line) only those cases
+    /// are reported, so one case of a Theory runs without the others, which no runner
+    /// filter can ask for. scripts/ci_test_timings.py --recheck measures a slow test
+    /// again this way. A method none of whose cases carries a listed name keeps them all
+    /// (<see cref="OnlyCases.Keep"/>): it runs too much, never too little.
     /// </summary>
     public sealed class TestShardFramework : XunitTestFramework
     {
@@ -47,6 +53,7 @@ namespace Parsek.Tests
         internal const string ReportVariable = "PARSEK_TEST_SHARD_REPORT";
         internal const string WeightsVariable = "PARSEK_TEST_SHARD_WEIGHTS";
         internal const string OnlyClassVariable = "PARSEK_TEST_ONLY_CLASS";
+        internal const string OnlyCasesVariable = "PARSEK_TEST_ONLY_CASES";
 
         public TestShardFramework(IMessageSink messageSink)
             : base(messageSink)
@@ -57,6 +64,15 @@ namespace Parsek.Tests
         {
             string spec = Environment.GetEnvironmentVariable(ShardVariable);
             string onlyClass = Environment.GetEnvironmentVariable(OnlyClassVariable);
+            string onlyCases = Environment.GetEnvironmentVariable(OnlyCasesVariable);
+            if (!string.IsNullOrEmpty(onlyCases))
+            {
+                if (!string.IsNullOrEmpty(onlyClass) || !string.IsNullOrEmpty(spec))
+                    throw new ArgumentException(OnlyCasesVariable + " is set together with " + OnlyClassVariable + " or " + ShardVariable);
+                return new OnlyCasesDiscoverer(
+                    assemblyInfo, SourceInformationProvider, DiagnosticMessageSink,
+                    OnlyCases.Parse(File.ReadAllText(onlyCases)));
+            }
             if (!string.IsNullOrEmpty(onlyClass))
                 return CreateOnlyClassDiscoverer(assemblyInfo, onlyClass, spec);
             if (string.IsNullOrEmpty(spec))
@@ -109,6 +125,65 @@ namespace Parsek.Tests
             {
                 return string.Equals(type.Name, className, StringComparison.Ordinal)
                     && base.IsValidTestClass(type);
+            }
+        }
+
+        /// <summary>Stock discovery of the listed methods, forwarding only the listed cases.</summary>
+        private sealed class OnlyCasesDiscoverer : XunitTestFrameworkDiscoverer
+        {
+            private readonly OnlyCases only;
+
+            public OnlyCasesDiscoverer(
+                IAssemblyInfo assemblyInfo,
+                ISourceInformationProvider sourceProvider,
+                IMessageSink diagnosticMessageSink,
+                OnlyCases only)
+                : base(assemblyInfo, sourceProvider, diagnosticMessageSink)
+            {
+                this.only = only;
+            }
+
+            protected override bool IsValidTestClass(ITypeInfo type)
+            {
+                return only.HasClass(type.Name) && base.IsValidTestClass(type);
+            }
+
+            protected override bool FindTestsForMethod(
+                ITestMethod testMethod,
+                bool includeSourceInformation,
+                IMessageBus messageBus,
+                ITestFrameworkDiscoveryOptions discoveryOptions)
+            {
+                string method = testMethod.TestClass.Class.Name + "." + testMethod.Method.Name;
+                if (!only.HasMethod(method))
+                    return true;
+                // xunit.console discovers a Theory as one case unless asked for its rows.
+                discoveryOptions.SetValue("xunit.discovery.PreEnumerateTheories", true);
+                var held = new HoldingMessageBus();
+                base.FindTestsForMethod(testMethod, includeSourceInformation, held, discoveryOptions);
+                bool[] keep = only.Keep(held.Cases.Select(c => c.TestCase.DisplayName).ToList());
+                for (int i = 0; i < keep.Length; i++)
+                {
+                    if (keep[i] && !messageBus.QueueMessage(held.Cases[i]))
+                        return false;
+                }
+                return true;
+            }
+        }
+
+        private sealed class HoldingMessageBus : IMessageBus
+        {
+            public List<ITestCaseDiscoveryMessage> Cases { get; } = new List<ITestCaseDiscoveryMessage>();
+
+            public bool QueueMessage(IMessageSinkMessage message)
+            {
+                if (message is ITestCaseDiscoveryMessage found)
+                    Cases.Add(found);
+                return true;
+            }
+
+            public void Dispose()
+            {
             }
         }
 
@@ -259,6 +334,57 @@ namespace Parsek.Tests
                 return inner.OnMessage(message);
             }
         }
+    }
+
+    /// <summary>
+    /// The test cases PARSEK_TEST_ONLY_CASES names, by display name
+    /// (`Namespace.Class.Method(argument: value)`). xunit.console's results file writes
+    /// the quotes of an argument escaped and a .trx plain; both read as the plain form.
+    /// </summary>
+    internal sealed class OnlyCases
+    {
+        private readonly HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> methods = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> classes = new HashSet<string>(StringComparer.Ordinal);
+
+        internal static OnlyCases Parse(string text)
+        {
+            var only = new OnlyCases();
+            foreach (string raw in text.Split('\n'))
+            {
+                string name = Plain(raw.TrimEnd('\r'));
+                if (name.Trim().Length == 0)
+                    continue;
+                int arguments = name.IndexOf('(');
+                string method = arguments < 0 ? name : name.Substring(0, arguments);
+                int dot = method.LastIndexOf('.');
+                if (dot <= 0)
+                    throw new ArgumentException(TestShardFramework.OnlyCasesVariable + ": not a test name: " + name);
+                only.names.Add(name);
+                only.methods.Add(method);
+                only.classes.Add(method.Substring(0, dot));
+            }
+            if (only.names.Count == 0)
+                throw new ArgumentException(TestShardFramework.OnlyCasesVariable + " names no test");
+            return only;
+        }
+
+        internal bool HasClass(string className) => classes.Contains(className);
+
+        internal bool HasMethod(string method) => methods.Contains(method);
+
+        /// <summary>
+        /// Which of one method's cases to run: the listed ones, or every case when none
+        /// is listed. A Theory whose data xunit cannot serialize is a single case under
+        /// the bare method name, and only its results carry the arguments.
+        /// </summary>
+        internal bool[] Keep(IList<string> displayNames)
+        {
+            bool[] keep = displayNames.Select(n => names.Contains(Plain(n))).ToArray();
+            return keep.Contains(true) ? keep : keep.Select(k => true).ToArray();
+        }
+
+        private static string Plain(string name) => name.Replace("\\\"", "\"");
     }
 
     /// <summary>

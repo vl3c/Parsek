@@ -1,6 +1,6 @@
 # FFL-50 to FFL-52: supply routes between planets send a ship at every window
 
-Branch `ships-routes`, plan `docs/dev/plans/plan-ships-at-every-window.md`, 2026-12-24. All three flown green 2026-12-25. FFL-50 and
+Branch `ships-routes`, plan `docs/dev/done/plans/plan-ships-at-every-window.md`, 2026-12-24. All three flown green 2026-12-25. FFL-50 and
 FFL-51 run one made-up route from the pad to a station 3000 km over Jool (preset
 `forged-kerbin-ground-jool-station`, new): its flight is longer than three transfer windows, so four ships fly it. No committed save has such a route: the one
 between planets goes to Duna and is shorter than a window. `RouteTimelineLaneTests` flies the steps of every lane with
