@@ -16,9 +16,14 @@ of the launch, so there is no rewatch to compare the drawn parts with; places, t
 calculated flight. The lanes gate that the watches ran and were sampled; the ghosts are judged offline. Before a flight,
 `compare_ghost_samples.py --dry 3` compares the samples of the calculated flight itself: ok for CLG-2, planned for CLG-3
 (what it turns and aims). For CLG-4 one recording has no ghost snapshot and its parts were held to nothing; they are counted from its
-vessel snapshot now, as the game does, which is not built or compared yet. A stretch the game bends by over 40 m between two points counts
-only when the speeds recorded at its two points bear the bend out; the main ship of CLG-2 has one of 46 m in its flown samples (this check is not built yet either). The part counts of every flight, and where the game bends the way between two recorded points,
+vessel snapshot now, as the game does; the flown runs are not compared with it yet. A stretch the game bends by over 40 m between two points counts
+only when the speeds recorded at its two points bear the bend out; the main ship of CLG-2 has one of 46 m in its flown samples (the flown runs are not compared with this check yet either). The part counts of every flight, and where the game bends the way between two recorded points,
 are in the expectations since the second round.
+
+The calculated check was wrong in two places (corrected 2026-12-28, not built yet). In missions 38 and 40 it called a rover of
+another mission missing after the seconds recorded at its undock; the rules say that nothing of it is drawn then while the
+real one stands there. In mission 32 its map took the straight way over 55 minutes that nobody recorded; it takes the coast that
+bridges them now, as the game's map does.
 
 All three were flown twice on 2026-12-27. The first time they stopped on a fault of the lane, not of the game. CLG-2 and CLG-3 asked for a
 watch 0.05 s after a jump, while the landed ship in focus still settled on its legs

@@ -602,7 +602,13 @@ namespace Parsek.Tests.LoopRules
             }
             world.StandAt(live, g.Body);
             List<OrbitSegment> segments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(i, rec.RecordingId, rec.OrbitSegments, live, units);
+            // Where nobody recorded, the map takes the coast that bridges the hole (GhostMapPresence.FlightMapLifecycle): of a flight
+            // that is not aimed again from the list, else from the launch that is drawn.
+            if (ReferenceEquals(segments, rec.OrbitSegments))
+                segments = CoastBridgePlayback.PlaybackOrbitSegments(rec, world.BridgeBodyOf);
             OrbitSegment? on = OnRecordedSamples(rec, ut) && !GhostPlaybackLogic.FliesAnArcAt(unit, live, rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
+            if (!on.HasValue && CoastBridgePlayback.TryGetBridgeAtUT(GhostPlaybackLogic.DrawnRecording(units, i, rec, live), ut, world.BridgeBodyOf, out OrbitSegment bridge, out _))
+                on = bridge;
             if (on.HasValue)
             {
                 OrbitSegment seg = GhostPlaybackLogic.TurnMapTailSegment(rec, on.Value, live - ut, world[on.Value.bodyName], "replay-probe",
