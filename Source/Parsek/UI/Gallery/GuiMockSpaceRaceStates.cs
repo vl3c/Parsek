@@ -22,7 +22,7 @@ namespace Parsek.UI.Gallery
     /// </summary>
     internal static class GuiMockSpaceRaceStates
     {
-        private const int RectW = 1000, RectH = 640;
+        private const int RectW = (int)SpaceRaceWindowUI.DefaultWindowWidth, RectH = 640;
         private const double DaySeconds = 21600;
         private const string Ranking = "ranking", Timeline = "timeline", Milestones = "milestones";
         private const string Own = "p2";

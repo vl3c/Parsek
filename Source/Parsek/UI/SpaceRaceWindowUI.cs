@@ -72,7 +72,7 @@ namespace Parsek
         internal const string WindowIdKey = "ParsekSpaceRace";
         private const string InputLockId = "Parsek_SpaceRaceWindow";
 
-        internal const float DefaultWindowWidth = 1000f;
+        internal const float DefaultWindowWidth = 1100f;
         private const float DefaultWindowHeight = 640f;
         /// <summary>What a screen 1280 wide has at a UI Scale of 2.</summary>
         internal const float MinWindowWidth = 640f;

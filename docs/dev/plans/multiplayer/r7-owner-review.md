@@ -191,7 +191,7 @@ a common timeline tab at least". How to win has to be clear from the window itse
 - **Registers:** `docs/dev/design-gui-inventory.md`, `TooltipEchoBudgetTests`.
 - **Size:** L. **Depends on:** R7-04 (the points). **PC:** in-game, pictures for the owner.
 - **As built** (2026-12-27, branch `mp/r7-06-ranking-timeline`): the rules are `RaceCore/RaceRanking.cs` and `RaceCore/RaceTimeline.cs`, without
-  Unity; the drawing is `UI/SpaceRaceWindowUI.Tabs.cs`, the words `UI/SpaceRaceText.Tabs.cs`. The window opens on Ranking, 1000 x 640,
+  Unity; the drawing is `UI/SpaceRaceWindowUI.Tabs.cs`, the words `UI/SpaceRaceText.Tabs.cs`. The window opens on Ranking, 1100 x 640,
   at least 640 x 300. Both are worked out again only when the board or the own day changes.
   - Decided here, easy to change: every world of the Ranking is open at first; the strip "what next" goes in a window lower than about
     330 px of list; points are whole numbers in the whole window, with decimals only where a place is shared; a player who
