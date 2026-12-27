@@ -158,7 +158,10 @@ namespace Parsek.Tests
         [InlineData("Kerbin", 700000, true)]
         [InlineData("Gael", 700000, false)]
         [InlineData("Kerbin", 0.001, false)]
-        public void ALoopThatListsItsLaunches_HasShipsToo(string body, double sma, bool drawn)
+        [InlineData("Kerbin", 700000, true, 700000)]
+        [InlineData("Kerbin", 700000, false, 0.001)] // where the station was as the ship was recorded
+        [InlineData("Kerbin", 700000, false, -100, 1e300)]
+        public void ALoopThatListsItsLaunches_HasShipsToo(string body, double sma, bool drawn, double thenSma = 0, double thenAnomaly = 0)
         {
             ana.Says(s =>
             {
@@ -168,6 +171,12 @@ namespace Parsek.Tests
                 {
                     var ship = new StandingLoopWayShip { RecordingId = id };
                     ship.Parts.Add(new StandingLoopPart { RecordedUT = 110, Seconds = 30, Orbit = id == "same" ? 0 : -1 });
+                    if (thenSma != 0)
+                        ship.Besides.Add(new StandingLoopBeside
+                        {
+                            ComesFromUT = 120, ComesUntilUT = 121,
+                            Then = new OrbitSegment { bodyName = body, semiMajorAxis = thenSma, eccentricity = thenSma < 0 ? 1.5 : 0.1, meanAnomalyAtEpoch = thenAnomaly },
+                        });
                     way.Ships.Add(ship);
                 }
                 loop.LoopWays.Add(way);

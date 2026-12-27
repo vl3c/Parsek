@@ -90,7 +90,8 @@ namespace Parsek
                         RecordedUT = n[0], X = n[1], Y = n[2], Z = n[3], RotationX = (float)n[4], RotationY = (float)n[5], RotationZ = (float)n[6], RotationW = (float)n[7],
                     });
                 }
-                if (beside.Places.Count == 0 && !beside.Then.HasValue)
+                // Without a place beside the station it must be on its own path, moved with the station's.
+                if (beside.Places.Count == 0 && !(beside.Then.HasValue && beside.ComesFromUT.HasValue))
                     return Refuse(RaceLinkCodec.MissingPrefix + KeyAt, out reason);
                 ship.Besides.Add(beside);
             }
@@ -105,6 +106,8 @@ namespace Parsek
                 return Bad(KeyThen, out reason);
             if (!TryReadNumbers(KeyThen, words, orbit, 3, out double[] n, out reason) || !TryReadLaunchOrbit(string.Join(" ", words, 0, orbit), out OrbitSegment then, out reason))
                 return false;
+            if (RacePayloadLimits.IsBad(n[0]) || RacePayloadLimits.IsBad(n[1]) || RacePayloadLimits.IsBad(n[2]))
+                return Refuse(BadNumberPrefix + KeyThen, out reason);
             beside.Then = then;
             beside.ThenX = n[0];
             beside.ThenY = n[1];

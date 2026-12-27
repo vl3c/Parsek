@@ -227,6 +227,7 @@ namespace Parsek.Tests
             Assert.Null(beside.LeavesFromUT);
             Assert.Equal((25461697.0, 1.0, -2.0, 3.0), (beside.Then.Value.semiMajorAxis, beside.ThenX, beside.ThenY, beside.ThenZ));
             Assert.Equal(new[] { (20.0, 150.5, 1f), (110.75, 5.0, 0f) }, beside.Places.Select(p => (p.RecordedUT, p.X, p.RotationW)));
+            Assert.Equal(7, StandingCodec.LoopRows(loop)); // every node in the LOOP, and itself: 1 WAY, 2 SHIPs, 1 BESIDE, 2 LAUNCHes
             Assert.True(LoopLaunches.IsSameBeside(beside, read.Loops[0].LoopWays[0].Ships[0].Besides[0]));
         }
 
@@ -240,6 +241,7 @@ namespace Parsek.Tests
         [InlineData("leaves", "20 20", "bad-value:leaves")]
         [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2", "bad-value:orbit")]
         [InlineData("then", "1 2 3", "bad-value:then")]
+        [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2 1E+19", "bad-number:then")]
         [InlineData("at", "20 150.5 0 -3 0 0 0", "bad-value:at")]
         [InlineData("at", "20 NaN 0 -3 0 0 0 1", "bad-number:at")]
         [InlineData("at", "20 150000 0 -3 0 0 0 1", "bad-value:at")] // farther than any ship is told
@@ -250,6 +252,23 @@ namespace Parsek.Tests
         {
             Standing read = Read(With(WithAStation(key, value), Listed("90000")));
             Assert.Equal(why, Assert.Single(read.LoopsPassedOver));
+        }
+
+        /// <summary>A ship with no place beside the station stays on its own path: it must say how that path moves, and that the
+        /// ship does not come over.</summary>
+        [Theory]
+        [InlineData("comes")]
+        [InlineData("then")]
+        public void AShipWithNoPlaceBesideTheStation_NeedsBoth(string missing)
+        {
+            Action<ConfigNode> without(params string[] keys) => loops =>
+            {
+                WithAStation()(loops);
+                foreach (string key in keys)
+                    loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0].GetNode("BESIDE").RemoveValues(key);
+            };
+            Assert.Empty(Read(With(without("at"))).LoopsPassedOver);
+            Assert.Equal("missing:at", Assert.Single(Read(With(without("at", missing))).LoopsPassedOver));
         }
 
         [Theory]
