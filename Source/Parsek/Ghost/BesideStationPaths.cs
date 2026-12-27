@@ -552,7 +552,7 @@ namespace Parsek
         {
             double liveUT = p.ut + s.OffsetSeconds;
             // On an approach the flight scene draws the ship at the frame's own time, not at the map's.
-            double drawnUT = p.ut, onStation = 0.0;
+            double drawnUT = p.ut, besideUT = p.ut, onStation = 0.0;
             LoopStationApproachFrame frame = default(LoopStationApproachFrame);
             if (s.Met.Found && GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
             {
@@ -560,6 +560,7 @@ namespace Parsek
                 if (frame.IsLiveStretch || frame.Stretch == StationApproachStretch.Docked)
                 {
                     drawnUT = frame.PositionUT;
+                    besideUT = frame.BesideUT;
                     onStation = frame.IsLiveStretch ? frame.Weight : 1.0;
                 }
             }
@@ -581,8 +582,8 @@ namespace Parsek
             {
                 Vector3d offset;
                 bool have = frame.IsReanchored
-                    ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, drawnUT, out offset, out _)
-                    : LoopStationAnchor.TryInterpolateRunOffset(piece.Sections, frame.SectionIndex, frame.RunLastSectionIndex, drawnUT, out offset, out _);
+                    ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, besideUT, out offset, out _)
+                    : LoopStationAnchor.TryInterpolateRunOffset(piece.Sections, frame.SectionIndex, frame.RunLastSectionIndex, besideUT, out offset, out _);
                 if (!have || !IsRotation(s.Met.Attitude) || !PlaceAt(s, s.Met, drawnUT, liveUT, out Vector3d station))
                     return false;
                 ship = LoopStationAnchor.BlendPosition(ship,

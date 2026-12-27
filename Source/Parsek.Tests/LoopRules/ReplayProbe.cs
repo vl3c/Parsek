@@ -548,9 +548,9 @@ namespace Parsek.Tests.LoopRules
             Vector3d offset;
             Quaternion rot;
             bool have = frame.IsReanchored
-                ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, frame.PositionUT, out offset, out rot)
+                ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, frame.BesideUT, out offset, out rot)
                 : LoopStationAnchor.TryInterpolateRunOffset(sections, frame.SectionIndex, frame.RunLastSectionIndex,
-                    frame.PositionUT, out offset, out rot);
+                    frame.BesideUT, out offset, out rot);
             if (!have)
             {
                 g.Reason = "the approach has no recorded offset";
