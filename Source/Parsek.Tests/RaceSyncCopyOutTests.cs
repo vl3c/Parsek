@@ -451,8 +451,9 @@ namespace Parsek.Tests
             Session();
             source.Flights.Add(b);
             RaceSyncDriver driver = Begin();
-            driver.Step();
-            driver.Step();
+            // A step ends by the clock, so a slow machine takes more of them.
+            for (int frame = 0; OwnMirror.Scan(folder, Me).HighestSeq < 2 && frame < 100; frame++)
+                Assert.True(driver.Step());
             driver.Stop();
             Assert.Equal(new[] { "000001.pstd" }, SharedStandings());
             Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
