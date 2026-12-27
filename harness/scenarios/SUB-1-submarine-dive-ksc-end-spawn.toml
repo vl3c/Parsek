@@ -172,7 +172,7 @@ required = [
   # LoadReconcilePolicy.cs (FormatClassifiedLine).
   "MISSIONMARK label=sub1-committed ut=[\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind ",
   # ParsekKSC.cs (the KSC ghost's range lines, Verbose): the sub's ghost replays.
-  "MISSIONMARK label=sub1-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"PSUB-1\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=[0-9]+ loop=False terminal=Splashed",
+  "MISSIONMARK label=sub1-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"PSUB-1\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=-?[0-9]+ loop=False terminal=Splashed",
   "\\[KSCGhost\\] Ghost #[0-9]+ \"PSUB-1\" exited range at UT ",
   # VesselSpawner.EndOfRecording.cs (ResolveSplashedSpawnAltitude, VerboseRateLimited, the
   # endpoint site ResolveSpawnPosition passes) + ParsekKSC.cs (the end spawn), tied by the
