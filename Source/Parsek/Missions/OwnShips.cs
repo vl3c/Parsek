@@ -18,6 +18,18 @@ namespace Parsek
         private readonly List<KeyValuePair<uint, string>> ships = new List<KeyValuePair<uint, string>>();
         private readonly List<KeyValuePair<uint, string>> others = new List<KeyValuePair<uint, string>>();
 
+        private readonly List<KeyValuePair<uint, string>> unknown = new List<KeyValuePair<uint, string>>();
+
+        /// <summary>The vessel may be a station the flight began docked to: none of its recordings makes it a ship of the flight,
+        /// not even that of the docked pair, which bears the same pid. Told before any <see cref="Add"/>.</summary>
+        internal void AddUnknown(Recording rec)
+        {
+            if (rec.VesselPersistentId != 0)
+                unknown.Add(new KeyValuePair<uint, string>(rec.VesselPersistentId, rec.RecordedVesselGuid));
+        }
+
+        internal bool IsUnknown(uint pid, string guid) => Names(unknown, pid, guid);
+
         internal void Add(Recording rec, bool own)
         {
             byRecording[rec.RecordingId] = own;
@@ -43,12 +55,12 @@ namespace Parsek
             return !Names(ships, pid, guid) && Names(others, pid, guid);
         }
 
-        /// <summary>The pids of the ships of the flight, without one that a vessel of another flight bears too. Pure.</summary>
+        /// <summary>The pids of the ships of the flight, without one that a vessel of another flight, or one that may be, bears too. Pure.</summary>
         internal HashSet<uint> Pids()
         {
             var pids = new HashSet<uint>();
             foreach (KeyValuePair<uint, string> ship in ships)
-                if (!others.Exists(o => o.Key == ship.Key))
+                if (!others.Exists(o => o.Key == ship.Key) && !unknown.Exists(o => o.Key == ship.Key))
                     pids.Add(ship.Key);
             return pids;
         }

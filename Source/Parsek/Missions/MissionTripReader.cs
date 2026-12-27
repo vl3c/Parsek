@@ -31,6 +31,8 @@ namespace Parsek
             public bool Guessed;
             // It is a craft of another flight that a kerbal of the ship boarded. A board may name no such craft. Read by OwnShips alone.
             public bool Boarded;
+            // A half of a stack no dock was recorded for: a station the flight began docked to, or its own lander. Read by OwnShips alone.
+            public bool MayBeStation;
             public readonly List<MissionTripStation> Stations = new List<MissionTripStation>();
 
             public void Add(Contents other)
@@ -38,6 +40,7 @@ namespace Parsek
                 Own |= other.Own;
                 Guessed |= other.Guessed;
                 Boarded |= other.Boarded;
+                MayBeStation |= other.MayBeStation;
                 foreach (MissionTripStation s in other.Stations)
                     if (!Stations.Contains(s))
                         Stations.Add(s);
@@ -116,6 +119,10 @@ namespace Parsek
             var reader = new MissionTripReader(tree);
             reader.ReadContents();
             var ships = new OwnShips();
+            // The docked pair a flight began as bears the name of one of its halves, which may be the station.
+            foreach (Recording rec in reader.byStart)
+                if (string.IsNullOrEmpty(rec.EvaCrewName) && reader.ContentsOf(rec).MayBeStation)
+                    ships.AddUnknown(rec);
             foreach (Recording rec in reader.byStart)
             {
                 Contents c = reader.ContentsOf(rec);
@@ -125,7 +132,7 @@ namespace Parsek
                 bool alone = !c.Guessed && (c.Boarded
                     ? c.Stations.TrueForAll(s => s.Is(rec.VesselPersistentId, rec.RecordedVesselGuid)) && reader.EndsOffItsOrbit(rec)
                     : c.Stations.Count == 0);
-                if (kerbal || (c.Own && alone))
+                if (kerbal || (c.Own && alone && !ships.IsUnknown(rec.VesselPersistentId, rec.RecordedVesselGuid)))
                     ships.Add(rec, own: true);
                 else if (!c.Own)
                     ships.Add(rec, own: false);
@@ -473,7 +480,7 @@ namespace Parsek
                 if (bp.Type == BranchPointType.Undock && !RootStartsOnGround())
                 {
                     problem = problem ?? ProblemUndockNoDock;
-                    return new Contents { Own = true, Guessed = true, Boarded = before.Boarded };
+                    return new Contents { Own = true, Guessed = true, Boarded = before.Boarded, MayBeStation = true };
                 }
                 return before;
             }
@@ -530,7 +537,7 @@ namespace Parsek
                 return null;
 
             HashSet<uint> mine = PartsOf(rec);
-            var c = new Contents { Own = mine.Overlaps(ship), Guessed = before.Guessed };
+            var c = new Contents { Own = mine.Overlaps(ship), Guessed = before.Guessed, MayBeStation = before.MayBeStation };
             // A Re-Fly of a half is the same vessel as the half.
             if (ReferenceEquals(rec, holder) || IsSameVessel(rec, holder))
             {
@@ -563,7 +570,7 @@ namespace Parsek
                     others.Clear();
                 if (others.Count > 0 && others.TrueForAll(o => IsSameVessel(o, others[0])))
                 {
-                    var c = new Contents { Own = !isStation, Guessed = true };
+                    var c = new Contents { Own = !isStation, Guessed = true, MayBeStation = before.MayBeStation };
                     if (isStation)
                     {
                         station.AddIdentity(rec.VesselPersistentId, rec.RecordedVesselGuid);
@@ -573,7 +580,7 @@ namespace Parsek
                 }
             }
             problem = problem ?? ProblemUndockSides;
-            return new Contents { Own = true, Guessed = true };
+            return new Contents { Own = true, Guessed = true, MayBeStation = before.MayBeStation };
         }
 
         private HashSet<uint> PartsOf(Recording rec)

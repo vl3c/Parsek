@@ -113,6 +113,48 @@ namespace Parsek.Tests
             OwnShips own = MissionTripReader.ReadOwnShips(WithLander("Orbiting"));
             Assert.False(own.Has("L1", PidL, GuidL));
             Assert.False(own.Has(null, PidL, GuidL));
+            // catches: the station's half told as own by the pid it shares with the docked pair the flight began as.
+            Assert.All(new[] { "A0", "A1", "A2" }, id => Assert.False(own.Has(id, PidA, GuidA), id));
+            Assert.False(own.Has(null, PidA, GuidA));
+            Assert.False(own.HasNot(null, PidA, GuidA));
+            Assert.Empty(own.Pids());
+        }
+
+        // The recorded flight without its rows before the dock, as when the player flew the docked pair on and undocked.
+        // catches: the station's place drifting 244 m with every launch, because its half was taken for the flight's own ship
+        // and the loop was timed by the orbit of the other half.
+        [Fact]
+        public void AFlightThatBeganDocked_IsTimedByTheStationItLeft()
+        {
+            LoopRules.LoopFlight.ResetProduct();
+            using (LoopRules.LoopWorld world = LoopRules.LoopWorld.Stock())
+                try
+                {
+                    LoopRules.LoopFlight f = LoopRules.LoopFlight.Fixture(world, "bdock-recorded");
+                    BranchPoint dock = f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Dock).OrderBy(b => b.UT).First();
+                    Recording pair = f.Tree.Recordings[dock.ChildRecordingIds[0]];
+                    foreach (string id in f.Tree.Recordings.Values.Where(r => r.EndUT <= dock.UT + 1.0 && r != pair).Select(r => r.RecordingId).ToList())
+                        f.Tree.Recordings.Remove(id);
+                    f.Tree.BranchPoints.RemoveAll(b => b.UT <= dock.UT + 1e-6);
+                    pair.ParentBranchPointId = pair.ChainId = null;
+                    pair.StartSituation = "Orbiting";
+                    f.Tree.RootRecordingId = pair.RecordingId;
+                    f.Committed = f.Committed.Where(r => r.TreeId != f.Tree.Id || f.Tree.Recordings.ContainsKey(r.RecordingId)).ToList();
+                    uint station = dock.TargetVesselPersistentId;
+                    Assert.Equal(station, pair.VesselPersistentId);
+
+                    f.Loop();
+                    Assert.True(f.Refusal == null, f.Refusal);
+                    Assert.DoesNotContain(station, f.Unit.StationsAsRecorded ?? new uint[0]);
+                    double lap = 1998.8673;
+                    List<LoopRules.LaunchTable.Launch> launches = LoopRules.LaunchTable.First(f.Unit, 5);
+                    double laps = (launches[4].UT - launches[0].UT) / lap;
+                    Assert.InRange((laps - System.Math.Round(laps)) * lap, -0.01, 0.01);
+                }
+                finally
+                {
+                    LoopRules.LoopFlight.ResetProduct();
+                }
         }
 
         // A ship that came to fetch the crew is another flight's while it stays up, and has no place in the sky to wait for
