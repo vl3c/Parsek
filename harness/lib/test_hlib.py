@@ -15807,6 +15807,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "SWS-2-two-careers-in-one-session",
         # Five flights in one session: each rewind's replay and the visit give the save back.
         "SOAK-1-five-flights-in-one-session",
+        # An F9 to a quicksave made before a Rewind to Launch: the career is the quicksave again.
+        "LBR-1-f9-to-a-quicksave-from-before-the-rewind",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
