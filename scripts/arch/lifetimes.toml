@@ -522,6 +522,8 @@ reason = "armed by the save-file load click, consumed (or dropped) by the next O
 name = "Parsek.ReFlyReturnSave"
 default = "load-transition"
 reason = "the game kept for a Re-Fly that fails, written before its load; dropped once the Re-Fly runs, by a Cold load, or used by the way back"
+[type.fields]
+SaveGameForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.RewindInvoker"

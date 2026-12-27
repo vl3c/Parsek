@@ -222,11 +222,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## FAR-WATCH-PICTURE-ROLLS-IN-CLOSE-FLYBYS: the picture rolls when a watched ship passes close to a moon and again when it leaves [FILED 2026-12-26 from the same log; far watch, visual, low; the owner's choice, OPEN]
+## ~~FAR-WATCH-PICTURE-ROLLS-IN-CLOSE-FLYBYS: the picture rolls when a watched ship passes close to a moon and again when it leaves~~ [FILED 2026-12-26 from the same log; far watch, visual; CLOSED 2026-12-27, the owner keeps it as it is]
 
 - Seen: at Bop the picture turned by 90 degrees and 1.8 s later by 96 back; at Laythe by 132 and 175, at Vall by 34.
-- It is the written rule (`design-far-watch.md`, taken from stock): below half the body's radius the picture is level with the horizon, above it with the stars.
-- Way out, if the owner wants it: stay on the stars for a pass that meets neither the air nor the ground.
+- It is the written rule, taken from stock: below half the body's radius the picture is level with the horizon, above it with the stars. On 2026-12-27 the owner was offered a picture that stays level with the stars in a pass that clears ground and air, and chose "Leave it as it is" (`design-far-watch.md` 7.7).
 
 ---
 
