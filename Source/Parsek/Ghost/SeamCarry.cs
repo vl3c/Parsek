@@ -35,7 +35,8 @@ namespace Parsek
         /// stretch nobody recorded (<c>ParsekPlaybackPolicy</c>'s continuation coast).</summary>
         internal const double MaxGapSeconds = 0.5;
 
-        /// <summary>The longest pause of a chain the ended ghost stands through when it has no orbit to coast on.</summary>
+        /// <summary>The longest pause of a chain the ended ghost stands through when it has no orbit to coast on and
+        /// did not end on the ground (there it stands through any pause).</summary>
         internal const double MaxStandingPauseSeconds = 5.0;
 
         /// <summary>How long past the successors' start the old ghost waits for their ghosts.</summary>
@@ -143,7 +144,7 @@ namespace Parsek
                     double pause = startUT - rec.EndUT;
                     if (pause <= Epsilon && pause >= -MaxGapSeconds)
                         seamless?.Add(i);
-                    if (pause > Epsilon && pause <= MaxStandingPauseSeconds)
+                    if (pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
                         links.Add(new SeamCarryLink
                         {
                             From = i, Successors = pause <= MaxGapSeconds ? new[] { next } : null,
@@ -174,6 +175,13 @@ namespace Parsek
             }
             return links;
         }
+
+        // A ship that ended on the ground is still there when the next piece starts, however long nobody recorded it. One
+        // that ended in the air is not where it ended. A section keeps its name for a moment after a touchdown.
+        private static bool EndsOnTheGround(Recording rec) =>
+            rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed
+            || (rec.TrackSections != null && rec.TrackSections.Count > 0
+                && EnvironmentDetector.IsSurfaceEnvironment(rec.TrackSections[rec.TrackSections.Count - 1].environment));
 
         // A recording's first section can stand empty for some frames: the map has no place for the ship before the first sample.
         private static double PlacedUT(Recording rec, double startUT)

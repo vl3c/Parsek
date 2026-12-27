@@ -154,6 +154,33 @@ namespace Parsek.Tests
             Assert.Empty(Links(Piece("a", 100, 200, 0), Piece("b", 205.5, 300, 1)));
         }
 
+        // catches: a landed ship gone from the ground five seconds after its piece ended, until the next one starts.
+        [Theory]
+        [InlineData(SegmentEnvironment.SurfaceStationary, null, true)]
+        [InlineData(SegmentEnvironment.SurfaceMobile, null, true)]
+        [InlineData(SegmentEnvironment.Atmospheric, null, false)]
+        // Ended a moment after its touchdown.
+        [InlineData(SegmentEnvironment.Atmospheric, TerminalState.Landed, true)]
+        [InlineData(null, TerminalState.Splashed, true)]
+        [InlineData(null, TerminalState.SubOrbital, false)]
+        public void Chain_ALongPauseIsStoodThrough_OnTheGroundOnly(SegmentEnvironment? endsIn, TerminalState? terminal, bool stands)
+        {
+            Recording first = Piece("a", 100, 200, 0);
+            if (endsIn.HasValue)
+                first.TrackSections.Add(new TrackSection { startUT = 100, endUT = 200, environment = endsIn.Value });
+            first.TerminalStateValue = terminal;
+            List<SeamCarryLink> links = Links(first, Piece("b", 5000, 5100, 1));
+            if (!stands)
+            {
+                Assert.Empty(links);
+                return;
+            }
+            SeamCarryLink standing = Assert.Single(links);
+            Assert.Null(standing.Successors);
+            Assert.Equal(5000, standing.UntilUT, 6);
+            Assert.True(SeamCarry.StandingSeconds(first.EndUT, standing.UntilUT) > 4800.0);
+        }
+
         [Fact]
         public void Chain_TheNextPieceIsTheLowestIndexAbove_OnTheSameBranch()
         {

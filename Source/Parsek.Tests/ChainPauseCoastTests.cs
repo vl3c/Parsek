@@ -207,6 +207,8 @@ namespace Parsek.Tests
         // stamped start of the next piece, clock, still standing
         [InlineData(203.0, 203.9, true)]
         [InlineData(203.0, 204.3, false)]
+        [InlineData(5000.0, 4999.0, true)]
+        [InlineData(5000.0, 5001.3, false)]
         [InlineData(0.0, 200.9, true)]
         [InlineData(0.0, 201.3, false)]
         public void StandingGhost_LastsForThePauseAndAMoment(double untilUT, double laterUT, bool stands)
