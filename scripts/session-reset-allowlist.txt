@@ -96,6 +96,7 @@ ParsekScenario.SidecarGateRewrites process lifetime counter of recordings whose 
 ParsekScenario.prelaunchEntryLedgerActionIds the Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9 and is offered again after a resume of the same vessel
 ParsekScenario.lastWrittenSaveStamp the saveStamp canary's reference: the stamp the last OnSave of the process wrote; a load never changes what was last written
 ParsekScenario.CurrentTimelineUTProviderForTesting test seam
+ParsekScenario.SessionEndWorldForTesting test seam
 ParsekScenario.initialLoadDone the cold-branch selector: false when the reset runs, set true by the cold branch
 ParsekScenario.lastOnSaveScene scene of the last OnSave; read only by the in-session branch's FLIGHT to FLIGHT check
 ParsekScenario.lastSaveFolder folder-change detector owned by DetectSaveFolderChange, which runs before the reset

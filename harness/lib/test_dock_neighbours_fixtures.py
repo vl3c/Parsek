@@ -1,4 +1,4 @@
-"""Fixture gates for the four `dkn-*` hosts (DKN-1 to DKN-7).
+"""Fixture gates for the five `dkn-*` hosts (the DKN lanes).
 
 DERIVED by `harness/tools/build_dock_neighbours_fixtures.py` from the committed
 `lab-lko-sandbox` plus donor part texts (`bdock-recorded`, `miner-rover-full`), so a change
@@ -80,6 +80,7 @@ class DockNeighboursFixtureTests(unittest.TestCase):
                           b.WATCHER, "ORBITING"),
             b.DRIFT_DESCENT: ([(b.STATION, "Ship"), (b.TUG, "Probe")], b.TUG, "SUB_ORBITAL"),
             b.DRIFT_DEPOT: ([(b.DEPOT, "Ship"), (b.TUG, "Probe")], b.TUG, "ORBITING"),
+            b.DEAD_BASE: ([(b.LANDER, "Lander")], b.LANDER, "ORBITING"),
         }
         for name, (vessels, active, sit) in expected.items():
             with self.subTest(fixture=name):
@@ -103,7 +104,8 @@ class DockNeighboursFixtureTests(unittest.TestCase):
                                      (b.DRIFT_DESCENT, b.STATION, "2710523000"),
                                      (b.DRIFT_DESCENT, b.TUG, "2710524000"),
                                      (b.DRIFT_DEPOT, b.DEPOT, "2710525000"),
-                                     (b.DRIFT_DEPOT, b.TUG, "2710524000")):
+                                     (b.DRIFT_DEPOT, b.TUG, "2710524000"),
+                                     (b.DEAD_BASE, b.LANDER, "2710526000")):
             self.assertEqual(pid, self._key(fixture, vessel, "persistentId"))
 
     def test_the_derelict_outweighs_the_klaw_and_stands_upright(self):
@@ -146,6 +148,21 @@ class DockNeighboursFixtureTests(unittest.TestCase):
         self.assertGreater(pos[2], meet - 0.3)
         self.assertLess(max(abs(pos[0]), abs(pos[1])), 0.01)
         self.assertLess(abs(vel[2]), 0.3)
+
+    def test_the_lander_splits_into_a_base_without_command_and_a_probe(self):
+        b = self.b
+        parts = self._parts(b.DEAD_BASE, b.LANDER)
+        value = b.akf._value
+        self.assertEqual(["batteryBankMini", "dockingPort3", "dockingPort3", "probeCoreOcto.v2",
+                          "batteryBankMini"], [value(p[2:], P, "name") for p in parts])
+        self.assertEqual(["0", "0", "1", "2", "3"], [value(p[2:], P, "parent") for p in parts])
+        # The one pair is joined as an editor joins it, and its upper port is the child, so
+        # the undock leaves the root's two parts the old vessel id.
+        for port, other in ((1, 2), (2, 1)):
+            self.assertIn(P + "\tstate = PreAttached", parts[port])
+            self.assertIn(P + "attN = top, %d" % other, parts[port])
+        self.assertIn(P + "srfN = srfAttach, -1", parts[1])
+        self.assertEqual(b.UPRIGHT, self._key(b.DEAD_BASE, b.LANDER, "rot"))
 
     def test_the_descent_crosses_seventy_kilometres_between_the_undock_and_the_exit(self):
         b = self.b

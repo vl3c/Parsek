@@ -8252,6 +8252,18 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "InfernalRobotics": 1,
             "KasLinks": 4,
         }),
+        # Both constituents run whole on other lanes (FAR-3, RW-6), so both are pinned whole.
+        "RF-28-refly-one-ship-fly-another-mission-refly-the-other": ("FLIGHT", {
+            "LeafVesselPlacement": 1,
+            "LedgerGroundTruth": 3,
+        }),
+        # 2026-12-27: LadderGhost and ForeignAnchor had no lane; the host has the second
+        # ship in orbit within 2.3 km that the second one needs.
+        "PRB-1-probes-released-one-by-one": ("FLIGHT", {
+            "LeafVesselPlacement": 1,
+            "LadderGhost": 1,
+            "ForeignAnchor": 1,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8268,7 +8280,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # PRB-1 ENTERED on 2026-12-27, authored and not flown yet.
+    INTERIM_PIN_IDS: set = {"PRB-1-probes-released-one-by-one"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8547,6 +8560,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
                     self.assertIsNone(gap, "%s / %s accepts a vacuous batch: %s"
                                       % (sid, category, gap))
 
+    # Categories whose cells compare the lane's OWN save with the live world, so two lanes
+    # that batch one at the same scene prove two different things.
+    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement"}
+
     def test_no_two_members_at_one_scene_share_a_constituent(self):
         # Two lanes batching the same category at the same scene derive the same
         # tally and prove the same thing twice, at the cost of a second boot - the
@@ -8556,6 +8573,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         seen = {}   # {(scene, category): id}
         for sid, (scene, categories) in sorted(self.GROUP.items()):
             for category in sorted(categories):
+                if category in self.READS_THE_LANES_OWN_WORLD:
+                    continue
                 key = (scene, category)
                 self.assertNotIn(
                     key, seen,
@@ -15758,8 +15777,16 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-23-rewatch-ghost-past-section-tail",
         # Kerbin's terrain on a return, in a rewatch on the modded copy: the save comes back as it was.
         "MRW-18-rewatch-return-terrain-steam-mods",
+        # Three visits with a flight committed between them: each return gives back the save it left.
+        "MRW-25-two-rewatches-with-a-flight-between",
+        # A visit while a separation slot is open: the save, its rewind point included, comes back.
+        "MRW-26-rewatch-with-an-open-slot-then-refly",
+        # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
+        "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
+        # A rewatch while a supply route runs: its deliveries of the visit leave with the visit.
+        "MRW-28-rewatch-while-a-route-runs",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",

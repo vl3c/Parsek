@@ -21,6 +21,70 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-MERGE-LOSES-A-SHIP: after a Re-Fly another ship of the same mission is gone for good~~ [FOUND 2026-12-27 by lanes SWL-4 and RF-29, two causes; older than 1.0.7; Re-Fly merge, high; FIXED 2026-12-27]
+
+- First cause, seen: a rover (tender) separates from a crewed lab; the tender is flown on from the Tracking Station, the lab comes back as a real ship (spawned pid 2200110055), then the tender's separation is flown again and merged. The lab, with its kerbal, is in no later world. Evidence on the PC: `automation\results-archive\2026-12-27_0111_SWL-4-dropped-ship-flown-from-ts-then-refly`.
+- Cause: the Re-Fly load clones the committed recordings the rewind save lacks into the loaded session tree (`SpliceMissingCommittedRecordings`), spawn claim included. The strip then removes the lab, and the reconcile after it reset the claim on the committed row only. The merge puts the tree's clone in the row's place: its claim on the removed vessel reads "already spawned", so the merge also judged the lab `canPersist=False` and dropped its snapshot, and the next flight never spawned it. The same happened to a claim released during the session (the invoke hold and the chain ghosting released the committed row only).
+- Fix: `RewindInvoker.ReconcilePostStripSpawnState` runs over the session tree's own copies too (`CollectSessionTreeCopies`), and both flight releases release the copy as well (`VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies`). A ship that survived the strip keeps its claim on both. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.8.
+- Not repaired: a save merged with the bug has already lost the ship's end snapshot.
+- Second cause, seen: the lab was still under way at the rewind point (its recording runs from 357.17 to 500.02, the rewind point is at 364.51). It replays during the Re-Fly; from the merge on it has no ghost, and its vessel never comes back (`historical-not-replayed`, `Spawn suppressed ... historical-never-replayed=2`), also after a restart. Evidence on the PC: `automation\results-archive\2026-12-27_0128_RF-29-restart-after-a-merged-refly`.
+- Cause: a recording is history unless the clock was seen at most 2 s after its start (`PlaybackScopeTracker`). The Re-Fly lands 7 s into the lab's recording, so it was never seen; only the exemption of the session's tree let it replay, and that ends with the session. The start's restored-world reconcile, which latches such ships for other missions, leaves this tree to the session. The other staging lanes start their recording right before the separation, inside the 2 s, or merge after the other ship's end, so none of them met it.
+- Fix: every end of a session whose world stays puts those ships into replay scope before the marker clears (`ParsekScenario.KeepSessionTreeReplaying`, `RewindSpawnScope.ResolveSessionTreeReplays`): merge, journal finisher, the merge dialog's Discard, a session closed by a load, a failed Retry or Discard Re-fly. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.15. Tests: `ReFlySessionEndReplayTests`.
+- Not repaired: in a save merged before the fix such a ship comes back only by a rewind to before its launch.
+
+---
+
+## ~~REFLY-FIRST-PIECE-STAYS: a Re-Fly of a ship that was flown on from the Tracking Station leaves the first piece of its old flight in the timeline~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, medium; FIXED 2026-12-27]
+
+- Seen: the tender's old flight is two recordings, 332522f4 (357.27 to 371.99) and, after a Fly from the Tracking Station, 927f4f48. The merge of its Re-Fly wrote one supersede row, for 927f4f48; 332522f4 stayed beside the new flight. Same run as REFLY-MERGE-LOSES-A-SHIP.
+- Cause: the merge roots its closure at the last piece. The rewind point is written after the coalesce window (357.79), so the first piece starts 0.5 s before it and is left to `RecordingTreeSplitter`. That found it, but `SplitAtUT` refused the cut (one body-fixed sample before it, two are needed), and the fallback "whole-recording supersede" then took the unchanged root, the last piece.
+- Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
+- Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
+- Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+
+---
+
+## ~~LOOP-BUILT-WHILE-LEAVING: the Space Center builds a mission's loop with the replaced flight in it while the scene is being left~~ [FOUND 2026-12-27 by lane LX-4; older than 1.0.7; loops and Re-Fly, low; FIXED 2026-12-27]
+
+- Seen: after a merged Re-Fly the loop has 4 members and leaves the old attempt out. The Space Center is left for the editor at 03:36:18.381; at 18.446 it ticks once more and builds the loop with 5 members, `skipped=0`. The next scene builds it right again. Evidence on the PC: the LX-4 run of 2026-12-27 in `automation\results-archive`.
+- Cause: stock destroys the scenario modules when a scene load is requested and then loads the next scene behind a buffer scene, so the old scene ticks on. The supersede rows live on `ParsekScenario` and read as empty in those frames. The end spawns and the ledger walk of that frame read the same empty lists; neither did anything in this run.
+- Fix: the Space Center and the Tracking Station run no playback pass while there is no `ParsekScenario` (`ScenarioAbsenceGate`); the flight scene already stood down on a scene change. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.16. Not in the changelog: no player saw anything of it.
+
+---
+
+## ~~REFLY-PAD-SPLIT-NAN-ORBIT: a Re-Fly of a part released while the ship still stands on the pad opens a flight with no ship~~ DONE 2026-12-27 [FOUND 2026-12-27 by lane MRW-26, run `2026-12-27_0104`; Re-Fly, high for such a flight]
+
+- Seen: a stand probe released from the ship about a second after the flight opened. Fly on its row loaded the flight, stock logged `[OrbitDriver Warning!]: CS Flea Probe had a NaN Orbit and was removed.`, 5817 exceptions followed and the Re-Fly never started (`ConsumePostLoad deferred to onFlightReady`, then `rewind-failed`).
+- Cause: the rewind point stored the probe FLYING with `SMA = NaN`, `ECC = 1`. Both ships were still packed at the split, so stock's `OrbitDriver.TrackRigidbody` keeps the new vessel's starting velocity of zero, and `Orbit.UpdateFromFixedVectors` makes 0/0 of the semi-major axis. On load `ProtoVessel.Load` lets a ship that is not landed follow its orbit, and `OrbitDriver.updateFromParameters` removes one whose position is NaN. When the eccentricity rounds just below 1 the ship loads and then flies west at the ground's speed.
+- Fix: the scrub of the Re-Fly's temporary save (`RewindPointOrbitRepair`, called from `ScrubQuicksaveToSelectedSlotForReFly`) stores such a ship LANDED at the place it was released, when a ship of the same split stands on the ground beside it. Stock holds a LANDED ship there until physics starts and then reads the ground contact again. An orbit made from the position and the ground's speed was the other way: stock keeps a loaded ship packed for at least 25 frames, and a FLYING one falls along its orbit into the pad for that time. Points already stored in players' saves are repaired too, since the stored file is not changed and the repair runs at each Re-Fly.
+- A selected ship with such an orbit and no standing ship beside it is refused before the load (`Rewind failed: could not stage quicksave`), and the game stays as it is.
+- Not exposed: the ship on the pad and the debris of that point; the saves a plain rewind loads (the launch is still in one piece); spawns, which already refuse a non-finite orbit (`VesselSnapshotOps.TryValidateFiniteOrbitMetadata`). A Discard Re-Fly loads the point as stored and stock removes the released part at the Space Center; its recording holds what became of it.
+- Tests: `RewindPointOrbitRepairTests`. Flown with the fix: MRW-26 (`2026-12-27_0311`, green).
+
+---
+
+## ~~REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT: a Re-Fly that fails after its load leaves the player in a flight with no ship~~ DONE 2026-12-27 [FOUND 2026-12-27 by lane MRW-26, run `2026-12-27_0104`; Re-Fly, medium, rare]
+
+- Seen: after `Rewind failed: the flight did not finish loading` the flight scene stayed open with no ship and an exception on every frame. No Re-Fly session was left behind (`sessionLive=False`), but the load had parked the rewind point's copy of the mission for a resume that never came, and leaving the flight would have committed that copy again.
+- Fix: `RewindInvoker.LeaveFlightWithoutShip`, at the end of the wait for the flight. No live session, no live active vessel: drop the parked copy when every recording in it is committed (`ParsekScenario.DropResumeCopyOfCommittedTree`), save, load the Space Center, one message there (`Rewind failed: the ship did not load, so the flight was closed`). A flight that has a ship is left alone.
+- Tests: `RewindFailureExitTests`. Not seen in the game: with REFLY-PAD-SPLIT-NAN-ORBIT fixed no known save reaches it.
+
+---
+
+## REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare; read from the code and the log, OPEN]
+
+- What stays: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stay. The steps that bring such ships back (`ReconcileRestoredWorldAtReFlyStart`, `ApplyUnrecordedWorldVessels`, `ApplyRestoredWorldCarry`) run only after a started Re-Fly's marker, and the flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
+- Way out: before `StartInvoke` loads the point, save the running game to a file of its own; on a failure after the load, put that file back as persistent.sfs and load it, with the bundle the Re-Fly captured. That needs its own load kind in `LoadReconcilePolicy` and a lane, so it was not built with the entry above.
+
+---
+
+## REFLY-PAD-PART-SINKS-DURING-THE-HOLD: a part released on the pad after physics started may load a little inside the pad on its Re-Fly [FILED 2026-12-27 with REFLY-PAD-SPLIT-NAN-ORBIT; Re-Fly, low; read from stock's code only, not seen; OPEN]
+
+- Such a part is stored FLYING with a good orbit. Stock keeps a loaded FLYING ship packed for 25 frames (`Vessel.PhysicsHoldExpired`) and moves it along that orbit, which is a fall of about 1 to 5 m; a stand on the pad is about 1 m above it.
+- To see it: a lane that lets the part go some seconds after the start, while the ship still stands, and re-flies the part. If it happens, the same repair (LANDED until physics starts) fits, with the stored height above the terrain as the condition.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.

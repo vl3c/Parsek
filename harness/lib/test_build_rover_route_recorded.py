@@ -378,7 +378,11 @@ class RoverRouteSpecFixtureSyncTests(unittest.TestCase):
              # bytes only as a career-free stock-minimal host with the kill triple: it flies
              # a fresh Flea from the pad and reads none of the recorded corpus; the corpus's
              # only role is the `recordings.count` window.
-             "SSC-1-sealed-split-chain-route-gate.toml")
+             "SSC-1-sealed-split-chain-route-gate.toml",
+             # MRW-28 and IR-19 (2026-12-27) create a route on the transport tree and run it:
+             # through a Mission Rewatch, and over a Timeline warp back and forward again.
+             "MRW-28-rewatch-while-a-route-runs.toml",
+             "IR-19-timeline-warp-back-with-a-route-on.toml")
 
     FIXTURE_PATH = "fixtures/saves/rover-route-recorded"
     FIXTURE_LITERAL = '"%s"' % FIXTURE_PATH

@@ -1,0 +1,185 @@
+# =====================================================================================
+# MRW-28: A MISSION REWATCH WHILE A SUPPLY ROUTE RUNS. The player has the rover route on,
+# flies a Jumping Flea during its first run, then watches that flight again and comes back.
+#
+# WHAT COULD BREAK. The visit is a real rewind to before the delivery, and the route has no
+# rewatch gate (nothing under Source/Parsek/Logistics names a rewatch), so the first delivery is
+# made once more inside the visit. The return puts the save folder back and loads it cold
+# (ParsekScenario.RewindLoad.cs, ParsekScenario.SceneTransitions.cs). A visit that leaked would
+# show two deliveries; a route clock lost at the return would never make the next one.
+#
+# THE HOST is IR-3's: `rover-route-recorded` (UT 979.48), the route switched on in the VAB, where
+# the clock stands. The endpoint `rover fuel 0` (pid 2123618197, one 400 tank) starts EMPTY here,
+# so that every run brings a whole 97.6 and the tank counts the runs: 0, 97.6, 195.2.
+#
+# THE CLOCK (IR-3's flown runs: switched on 981.2 to 983.5, docks read at 1029.4 and 1079.4):
+#   1015  record, light the Flea (CAM-2's flown shape: out to the Space Center 40 s later)
+#   1029  run 1 delivers while the Flea flies; 1055 out, committed: the reference save
+#   visit back to about 1005, run 1 again at 1029, left at 1036
+#   back  about 1055 with ONE delivery; 1100 is 20 s past run 2 and 28 s before run 3.
+#
+# GATES: the route counters and the tank at six points; the visit really repeats the delivery
+# (else the lane proves nothing); after the return no cycle-0 and no second cycle-1; the save
+# after the visit equals the one before it (careerCompare).
+#
+# NOT HERE: a looped mission next to the route (a second flight-length wait).
+#
+# RISKS ON THE FIRST FLIGHT: a reference save later than 1075 would hold run 2 already; the Flea
+# may break up at the exit and add recordings (count 6 = the host's 5 plus it, not measured).
+#
+# FAST-LANE CHECKLIST: 1 no flown lane has a route and a rewatch; 2 / 3 explicit UTs, 1x only
+# where a dock or the Flea is on; 4 one solid booster; 5 no coast; 6 retry none, seam only;
+# 7 exact counters; 8 operator by the calibration discipline.
+# =====================================================================================
+
+schema = 1
+id = "MRW-28-rewatch-while-a-route-runs"
+tier = "operator"
+description = "Mission Rewatch with a supply route running: on rover-route-recorded the rover route delivers once while a Jumping Flea flies; the Flea's flight is rewatched from before that delivery, the delivery is repeated inside the visit, and after the return the route stands at one delivery again and makes the next one exactly once."
+instanceProfile = "stock-minimal"
+tags = ["MRW-28", "rewatch", "far-watch", "logistics", "route", "timeline-ops", "recorded-fixture", "save-compare", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-route-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid       = 2123618197
+resources = { LiquidFuel = 0 }
+inventory = "clear"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnEva", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "SealSlot",          args = { tree = "73e50f1e3aa24c299919016cd9e92269" },       expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",      args = { action = "create", tree = "73e50f1e3aa24c299919016cd9e92269", name = "MRW28 Rover Supply" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Jumping Flea" },        expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",      args = { action = "activate", route = "MRW28 Rover Supply" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",  label = "f",                                                expect = "OK", budget = 180 },
+
+  # The Flea's flight, with run 1 inside it.
+  { cmd = "WarpToUT",          args = { ut = "1015", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw28-fly" },                             expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "routes" },                                 expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "1055", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "mrw28-ref" },                              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw28-ref" },                             expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "routes" },                                 expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:97.6", tolerance = "0.01" }, expect = "OK" },
+
+  # The visit: before run 1, then past it once more.
+  { cmd = "MissionMark",       args = { label = "mrw28-rewatch" },                         expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 420 },
+  { cmd = "MissionMark",       args = { label = "mrw28-visit" },                           expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "routes" },                                 expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:0", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "1036", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mrw28-visit-run" },                       expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "routes" },                                 expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:97.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 420 },
+
+  # Back in the game: one delivery, then the next one, once.
+  { cmd = "SaveGame",          args = { name = "mrw28-after" },                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw28-returned" },                        expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "routes" },                                 expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:97.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "1100", maxRate = "10" },                     expect = "OK", budget = 180 },
+  { cmd = "MissionMark",       args = { label = "mrw28-next" },                            expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "routes" },                                 expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:195.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# CLAIM-IS-NOT-GATE: the boot's facts only, until the first green flight.
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw28-ref", candidate = "mrw28-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+# The host's five and the Flea: read on the first flight.
+[expectations.recordings]
+count = { min = 6, max = 6 }
+
+[expectations.routes]
+count = { min = 1, max = 1 }
+dormant = { max = 0 }
+stops = { min = 1, max = 1 }
+completedCycles = { min = 2, max = 2 }
+skippedCycles = { min = 0, max = 0 }
+statuses = { Active = { min = 1, max = 1 } }
+destinationVesselPids = ["2123618197"]
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=73e50f1e3aa24c299919016cd9e92269 route=[^\\r\\n]* name='MRW28 Rover Supply' status=Paused",
+  "routecommand complete action=activate route=[^\\r\\n]* name='MRW28 Rover Supply' match=\\S+ statusBefore=Paused status=Active",
+  "(?s)MISSIONMARK label=mrw28-fly (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MRW28 Rover Supply' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* stopPids=2123618197 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  "(?s)MISSIONMARK label=mrw28-fly (?:(?!MISSIONMARK label=mrw28-ref ).)*Captured rewind save at UT 101[4-9]\\b",
+  "(?s)MISSIONMARK label=mrw28-fly (?:(?!MISSIONMARK label=mrw28-ref ).)*LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=102[6-9]\\.",
+  "(?s)MISSIONMARK label=mrw28-ref (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MRW28 Rover Supply' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=mrw28-ref (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=97\\.6000 actual=97\\.(?:59|60)[0-9]{2} [^\\r\\n]*match=true",
+  # The visit is before run 1, and repeats it.
+  "(?s)MISSIONMARK label=mrw28-rewatch .*?\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+.*?MISSIONMARK label=mrw28-visit ",
+  "(?s)MISSIONMARK label=mrw28-visit (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MRW28 Rover Supply' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  "(?s)MISSIONMARK label=mrw28-visit (?:(?!MISSIONMARK label=mrw28-visit-run ).)*LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle [^\\r\\n]*completedCycles=1 runUT=102[6-9]\\.",
+  "(?s)MISSIONMARK label=mrw28-visit (?:(?!MISSIONMARK label=mrw28-visit-run ).)*rewatch status state=Watching [^\\r\\n]*watching=true",
+  "(?s)MISSIONMARK label=mrw28-visit-run (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MRW28 Rover Supply' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=mrw28-visit-run .*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore folder=[^ \\r\\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True .*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return.*?MISSIONMARK label=mrw28-returned ",
+  # Back: one delivery, not two.
+  "(?s)MISSIONMARK label=mrw28-returned (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MRW28 Rover Supply' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=mrw28-returned (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=97\\.6000 actual=97\\.(?:59|60)[0-9]{2} [^\\r\\n]*match=true",
+  # The next one comes, once.
+  "(?s)MISSIONMARK label=mrw28-returned (?:(?!MISSIONMARK label=mrw28-next ).)*LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle [^\\r\\n]*completedCycles=2 runUT=107[6-9]\\.",
+  "(?s)MISSIONMARK label=mrw28-next (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MRW28 Rover Supply' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=mrw28-next (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=195\\.2000 actual=195\\.(?:19|20)[0-9]{2} [^\\r\\n]*match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused)",
+  "warptout refused",
+  "readvesselresources rejected",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)MISSIONMARK label=mrw28-returned .*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "SourceChanged/[a-z-]+-drift id=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\r\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+]
+
+# 300 load + 6 x 120 editor / route / exit steps + 180 launch + 180 record + 5 waits + the visit's
+# 840 + saves; about 4 minutes expected (CAM-2 191 s, plus the route set-up).
+[runtime]
+budgetSeconds = 3900
+
+# The same save, clock and craft every time.
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

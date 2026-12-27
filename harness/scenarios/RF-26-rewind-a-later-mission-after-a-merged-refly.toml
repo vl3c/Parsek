@@ -1,0 +1,198 @@
+schema = 1
+id = "RF-26-rewind-a-later-mission-after-a-merged-refly"
+# =====================================================================================
+# RF-26: A LATER MISSION IS REWOUND AFTER A MERGED RE-FLY OF AN EARLIER ONE.
+#
+# In gameplay terms: mission A drops a probe stand on the pad; the player re-flies A's ship from
+# the split, lands it and merges, so the new flight replaces the old one. He recovers it, flies
+# mission B, then rewinds to B's launch and goes forward again. A must stay as he left it: the
+# replaced flight stays replaced, its slot stays closed, the stand's slot stays open.
+#
+# WHAT COULD BREAK. A plain rewind installs memory's rewind points and supersede rows over the
+# loaded save's wholesale (Rewind/RewindCarry.cs, RewindCarry.StagedLists.cs), and its supersede
+# audit covers only the rewound tree, B's, so nothing re-checks A's rows. A lost row revives the
+# replaced flight; a lost or changed point closes or reopens a slot. RF-4, RF-14 and RB-4 / RB-5
+# rewind the tree that was re-flown; no lane rewinds ANOTHER one.
+#
+# WHAT PROVES IT: the slot reading `<points>-<slot 0 open>-<slot 1 open>` is the same after the
+# merge, after the rewind and after the way forward; the rewind installs as many supersede rows as
+# the merge added and drops nothing as stale; no A ship is spawned again; the pools after the
+# crossing equal the ones before the rewind; LedgerGroundTruth closes the career.
+#
+# HOST and FLIGHT: RW-25's (cs-career-mun4, the CS Flea Probe split on the pad, the Re-Fly hop on
+# the chute), with RW-6's Tracking Station recovery. The stand reads FLYING on the pad deck
+# (RW-11), so its slot stays open by itself (`stableLeafUnconcluded`, RW-6). B is a Jumping Flea recorded
+# for 30 s on the pad and recovered: a rewind to launch needs no hop.
+#
+# NUMBERS READ ON THE FIRST FLIGHT: the recordings count (RW-25 measured 39 for A's part, B adds
+# one), the supersede and tombstone rows.
+#
+# FAST-LANE CHECKLIST: 1 RW-25 rewinds A itself, so its flight cannot take this. 2 explicit-UT
+# WarpToUT only. 3 no dwell past the landing. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "A later mission rewound after a merged Re-Fly of an earlier one: on cs-career-mun4 a CS Flea Probe is split on the pad and committed, its ship slot is re-flown (hop and chute landing), merged and recovered; a second mission is recorded, committed and recovered, then rewound to its launch and played forward. The earlier mission's rewind point, its closed and open slots and its supersede rows are the same after the rewind and after the way forward, none of its ships comes back, the pools return and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["RF-26", "career", "ledger", "rewind", "rewind-to-launch", "refly", "refly-merge", "supersede",
+        "stash", "unfinished-flights", "controlled-child", "editor", "tracking-station", "recover",
+        "ground-truth", "ingame-batch", "timeline-ops", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 6 x 120 warps + 2 x 240 hop warps + 3 x (120 GoToEditor + 180
+# LaunchFromEditor) + 2 x 180 StartRecording + 2 x 120 CommitTree + 300 InvokeRewind + 240 merge
+# + 120 TS recover + 120 exit + 60 marker recover + 300 rewind + 3 x 120 SaveGame + 540 RunTests = 5040.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- A: the split on the pad, committed with the ship's slot kept open ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185812", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "StashSlot",      args = { rp = "${h0.rp0}", slot = "0" },                       expect = "OK" },
+
+  # ---- the Re-Fly of A's ship: the hop, the landing, the merge, the recovery ----
+  { cmd = "MissionMark",    args = { label = "rf26-a-refly" },                             expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" }, label = "p2", expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf26-a-merged" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  # The merge lands at the Space Center (L13 / RF-C1), and this recovery comes back to it.
+  { cmd = "TrackingStationRecover", args = { pid = "${p2.pid}" },                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h1",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf26-slots-merged-${h1.count}-${h1.rp0slot0open}-${h1.rp0slot1open}" }, expect = "OK" },
+
+  # ---- B: the second mission, recorded, committed, recovered ----
+  { cmd = "WarpToUT",       args = { ut = "186100", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },           label = "ba",            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "186130" },                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${b.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "SaveGame",       args = { name = "rf26-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf26-before-rewind" },                       expect = "OK" },
+
+  # ---- the rewind to B's launch ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ba.tree}" },                          expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rf26-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h2",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf26-slots-rewound-${h2.count}-${h2.rp0slot0open}-${h2.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf26-02-rewound" },                          expect = "OK", budget = 120 },
+
+  # ---- forward again, past B's end and its recovery ----
+  { cmd = "WarpToUT",       args = { ut = "186300", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf26-crossed" },                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h3",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf26-slots-crossed-${h3.count}-${h3.rp0slot0open}-${h3.rp0slot1open}" }, expect = "OK" },
+
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186330" },                                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D8  = ["funds", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch", "rewind-to-separation", "unfinished-flights-stash", "supersede-relation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RW-25's measured 39 for the same A, plus B. READ ON THE FIRST FLIGHT.
+count = { min = 39, max = 41 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the host's 5 trees plus A and B.
+committedTrees = { min = 7, max = 7 }
+
+[expectations.rewind]
+# Report-only until the first green flight: A's point, kept by the stand's open slot; the merge's
+# row or rows.
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
+
+  # ---- A: the split and its rewind point; the Re-Fly of the ship, merged ----
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=1858[0-9]{2}\\.[0-9]{2}[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
+  "MISSIONMARK label=rf26-a-refly ut=(?:(?!MISSIONMARK label=rf26-a-merged )[\\s\\S])*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 (?:(?!MISSIONMARK label=rf26-a-merged )[\\s\\S])*?Added [1-9][0-9]* supersede relations(?:(?!MISSIONMARK label=rf26-a-merged )[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
+
+  # ---- THE CLAIM, 1: one point, the re-flown slot closed, the stand's open, at all three readings ----
+  "MISSIONMARK label=rf26-slots-merged-1-false-true ut=[\\s\\S]*?MISSIONMARK label=rf26-slots-rewound-1-false-true ut=[\\s\\S]*?MISSIONMARK label=rf26-slots-crossed-1-false-true ut=",
+
+  # ---- THE CLAIM, 2: the rewind carries the point and every supersede row, none stale ----
+  "MISSIONMARK label=rf26-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?RewindPoints carried across rewind: installed=1 loadedFromSave=1 restored=0 staleDropped=0 \\[rp_[0-9a-f]{32}@ut=[0-9.]+\\][\\s\\S]*?MISSIONMARK label=rf26-rewound ut=1860[89][0-9]\\.",
+  "Added ([1-9][0-9]*) supersede relations[\\s\\S]*?MISSIONMARK label=rf26-before-rewind ut=[\\s\\S]*?Staged lists carried across rewind: supersedes installed=\\1 loadedFromSave=\\1 restored=0 staleDropped=0; ",
+
+  # ---- B crosses once more and the pools come back to the ones before the rewind (RW-25's gate) ----
+  "MISSIONMARK label=rf26-rewound ut=(?:(?!MISSIONMARK label=rf26-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*FundsEarning@",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rf26-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rf26-crossed ut=",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The replaced flight and the recovered one stay gone: no ship of A is spawned after the rewind.
+  "MISSIONMARK label=rf26-rewound ut=[\\s\\S]*Attempting spawn for #[0-9]+ \"CS Flea Probe",
+  "MISSIONMARK label=rf26-rewound ut=[\\s\\S]*Vessel spawned for #[0-9]+ \"CS Flea Probe",
+  "invokerewindtolaunch refused",
+  "invokerewind refused",
+  "result: hardFailures=[1-9]",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 6000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

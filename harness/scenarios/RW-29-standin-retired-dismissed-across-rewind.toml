@@ -57,6 +57,9 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 # red on a2903a3f2 (`_0705`, both attempts: deleted, then unknown-kerbal), PASS on d74642a01
 # (`_0657`, attempt 1; A's recovery at UT 480.4). With the acts after the second rewind
 # (todo STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT) PASS on d729f50735 (`_0702`, attempt 1).
+# ADDED 2026-12-27, NOT FLOWN YET: after the dismissal the Kerbals window's Flights tab shows B under
+# Jeb with the note `(flown by Debwig Kerman)` (UI/KerbalsPresentation.cs, FormatMissionCell), which
+# no other lane shows. Jeb's own flight A must not carry it: exactly one match.
 # TIMING: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
 # (2) the Space Center clock runs at 1x through the screens: after rewind 2 (about UT 396) the
 # capture must come before UT 440, when Debwig's booking ends; (3) raw=5 is the host's four plus Debwig,
@@ -121,6 +124,19 @@ steps = [
   { cmd = "KscAction",      args = { action = "sack-kerbal", kerbal = "Debwig Kerman" },   expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rw29-dismissed" },                           expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw29-01-dismissed" },                         expect = "OK", budget = 120 },
+  # The Kerbals window's Flights tab names who flew B. After the dismissal, so that these steps
+  # cannot push its date towards UT 540, and the note must outlive the man (it reads B's seat record).
+  { cmd = "UiAction",       args = { op = "complexity", mode = "advanced" },               expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "kerbals" },                    expect = "OK" },
+  { cmd = "UiAction",       args = { op = "rect", window = "kerbals", x = "270", y = "8", w = "1000", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "kerbals", tab = "outcomes" },   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "expand", window = "kerbals", key = "all" },     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "kerbals", text = "(flown by Debwig Kerman)" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rw29-kerbals-flown-by" },                 expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rw29-kerbals-flown-by" },                    expect = "OK" },
+  { cmd = "UiAction",       args = { op = "close", window = "kerbals" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "close", window = "main" },                      expect = "OK" },
   # ---- rewind 2: before B, so Jeb is held again and Debwig is booked for B ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "rw29-b-rewound" },                           expect = "OK" },
@@ -168,6 +184,8 @@ required = [
   "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?kscaction action=sack-kerbal target=Debwig Kerman applied=true",
   # Stock made him an applicant; he is off the roster before the call returns.
   "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?\\[KerbalsModule\\] Dismissed stand-in 'Debwig Kerman' removed from the roster for good \\(was Applicant\\)",
+  # The Flights tab says who flew B, once (A was Jeb's own).
+  "MISSIONMARK label=rw29-dismissed ut=(?:(?!MISSIONMARK label=rw29-b-rewound )[\\s\\S])*?uiaction find window=kerbals text=[^\\r\\n]*\\(flown by Debwig Kerman\\) ctrl=\\w+ match=contains matches=1 ",
   # Rewound to before B: he is back and booked for it. The row's text is the later dismissal's,
   # which answers before every hold; the count line is the booking and the one who covers.
   "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?\\[CrewCount\\] Active crew count: raw=6 seatSharingPairs=1 result=4 heldStandIns=1",

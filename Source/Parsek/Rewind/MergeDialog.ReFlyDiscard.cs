@@ -451,6 +451,9 @@ namespace Parsek
             PendingTreeSlot.PopPendingTree();
             SceneEntryVesselScope.ClearRewindReplayTargetScope();
 
+            // No load follows: the player goes on in the session's world, without the ships its
+            // start took out (the Esc-menu Discard loads the rewind point's world instead).
+            ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: MergeDialogDiscardReason);
             EndDiscardedReFlySession(scenario, sessionId, "MergeDialog:discard-refly-attempt");
 
             // The marker is gone, so the guard needs the explicit signal: the stock pools

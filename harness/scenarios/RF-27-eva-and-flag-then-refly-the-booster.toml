@@ -1,0 +1,181 @@
+schema = 1
+id = "RF-27-eva-and-flag-then-refly-the-booster"
+# =====================================================================================
+# RF-27: A FLAG PLANTED AND A KERBAL BACK ABOARD AFTER THE SPLIT SURVIVE THE OTHER PART'S RE-FLY.
+#
+# In gameplay terms: a ship drops a probe stand on the pad. The pilot steps out, plants a flag,
+# climbs back in, and the ship hops and lands. Later the player re-flies the stand from the split
+# and merges 28 s in, so the flag, the walk and the hop are ahead of the clock again. When the clock
+# passes them the flag must stand once and the pilot must be there once.
+#
+# WHAT COULD BREAK. The Re-Fly loads the split's world, which has no flag and no walk yet. The
+# pass that brings back history the loaded world lacks leaves the session's OWN tree to the session
+# (Controllers/ParsekScenario.RewindLoad.cs, ReconcileRestoredWorldAtReFlyStart, `exemptTreeId`), and
+# after the merge there is no session: only the replay scope lets the kerbal's flag and the ship's
+# end spawn run (Ghost/ReplayedFlagCatchUp.cs, Ghost/PlaybackScopeTracker.cs). The split is
+# held 11 s after the recording's start on purpose, past the scope's 2 s tolerance, so the ship's
+# first recording spans the landing. RF-19 has an EVA INSIDE the Re-Fly; none has one before it.
+#
+# HOST and FLIGHT: cs-career-mun4, the CS Flea Probe. The EVA is RLH-1's flown order: off the ladder the
+# pilot ragdolls and stands up only as an unfocused vessel, hence the two map switches. The hop is RW-11's.
+# The merge comes before the plant, so the plant is only ever seen by the Space Center's walk.
+#
+# THE SHIP'S END: the hop comes down outside the 50 m pad circle (first flight, 2026-12-27_0320), so the
+# ship stands there again (`Vessel spawned`, LANDED). The check launch asks for a crew; the pilot
+# ends in one seat (`crewAboard`, report-only).
+#
+# FIRST-FLIGHT READINGS: the recordings count; that the pilot falls clear of the stand beside the ship.
+#
+# FAST-LANE CHECKLIST: 1 RLH-1 (the EVA) has no split, RW-25 (the split) no EVA. 2 explicit-UT WarpToUT
+# only. 3 EvaExit's 10 s settle and ~20 s for the ragdoll. 4-5 n/a. 6 once: the EVA verbs have a
+# ragdoll flake history. 7 above. 8-9 owed on the first green flight.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "An EVA and a flag before the other part's Re-Fly: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, the pilot steps out, plants a flag and boards again, the ship hops, lands and is committed; the stand is re-flown from the split and merged before the walk's date. As the clock passes it at the Space Center the flag is planted once, the ship's end is settled once, no second pilot appears and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["RF-27", "career", "refly", "refly-merge", "rewind", "eva", "flag", "board", "unfinished-flights",
+        "controlled-child", "supersede", "editor", "ground-truth", "ingame-batch", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 7 x 120 warps + 2 x 240 hop warps + 2 x (120 GoToEditor + 180
+# LaunchFromEditor) + 180 StartRecording + 120 EvaExit + 2 x 120 switches + 180 PlantFlag + 120 EvaBoard
+# + 120 CommitTree + 300 InvokeRewind + 240 merge + 120 SaveGame + 540 RunTests = 4260.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the ship: the split 11 s into the recording ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185812", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+
+  # ---- the pilot out, on his feet, the flag, back in (RLH-1's order) ----
+  { cmd = "MissionMark",    args = { label = "rf27-exit" },                                expect = "OK" },
+  { cmd = "EvaExit",        args = { release = "true", settleSeconds = "10" }, label = "eva", expect = "OK", budget = 120 },
+  # Stock refuses the switch while the pilot is still settling on the ground.
+  { cmd = "WarpToUT",       args = { ut = "185842", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${a.pid}" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185852", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${eva.evaPid}" },                    expect = "OK", budget = 120 },
+  { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "rf27-planted" },                             expect = "OK" },
+  { cmd = "EvaBoard",       args = { targetPid = "${a.pid}" },                             expect = "OK", budget = 120 },
+
+  # ---- the hop, the landing, the commit ----
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf27-slots-${h0.count}-${h0.rp0slot0open}-${h0.rp0slot1open}" }, expect = "OK" },
+
+  # ---- the Re-Fly of the stand, merged before the plant's date ----
+  { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185840", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf27-merged" },                              expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+
+  # ---- past the walk and the landing (rest by ~186020) at the Space Center, the last 10 s at 1x ----
+  { cmd = "WarpToUT",       args = { ut = "186090", maxRate = "50" },                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "186100", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf27-settled" },                             expect = "OK" },
+
+  # ---- the check, from the Runway: the re-flown stand stands on the pad ----
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186130" },                                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch", "controlled-decoupled-child"]
+D7  = ["flag-plant"]
+D8  = ["ground-truth-harness"]
+D9  = ["rewind-to-separation", "supersede-relation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34; RLH-1's four for the walk (ship, kerbal, ship after the exit, ship after the
+# board), a landing cut or none, the stand, the attempt. READ ON THE FIRST FLIGHT.
+count = { min = 40, max = 42 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the pilot in one seat (header).
+crewAboard = { "Jebediah Kerman" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=18581[0-9]\\.[0-9]{2}[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
+  "MISSIONMARK label=rf27-exit ut=(?:(?!MISSIONMARK label=rf27-planted )[\\s\\S])*?Flag event captured \\((?:foreground recorder|background tree member) pid=[0-9]+",
+  "MISSIONMARK label=rf27-planted ut=[\\s\\S]*?detected boarding from EVA[\\s\\S]*?MISSIONMARK label=rf27-slots-",
+  # One point. The stand ended safely (Landed), so its slot is closed and the row offers Fly (owner,
+  # 2026-12-26; RF-25).
+  "MISSIONMARK label=rf27-slots-1-false-false ut=",
+
+  # ---- the Re-Fly of the stand, merged at ~185840, before the plant at ~185853 ----
+  "MISSIONMARK label=rf27-slots-[\\s\\S]*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 [\\s\\S]*?Added [1-9][0-9]* supersede relations[\\s\\S]*?answermergedialog (?:complete )?choice=merge result=committed[\\s\\S]*?MISSIONMARK label=rf27-merged ut=1858[34][0-9]\\.",
+
+  # ---- THE CLAIM: the flag stands again, the ship's end is settled ----
+  "MISSIONMARK label=rf27-merged ut=(?:(?!MISSIONMARK label=rf27-settled )[\\s\\S])*?Spawned flag vessel: '[^'\\r\\n]*' by 'Jebediah Kerman' ",
+  "MISSIONMARK label=rf27-merged ut=(?:(?!MISSIONMARK label=rf27-settled )[\\s\\S])*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"CS Flea Probe\" pid=[1-9][0-9]* ",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evaexit refused",
+  "evaexit timeout",
+  "plantflag refused",
+  "plantflag failed",
+  "invokerewind refused",
+  # Once: no second flag, no flag refused, no second ship, no kerbal of his own beside the ship.
+  "MISSIONMARK label=rf27-slots-[\\s\\S]*Spawned flag vessel: [\\s\\S]*Spawned flag vessel: ",
+  "MISSIONMARK label=rf27-slots-[\\s\\S]*Flag replay skipped",
+  "Flag catch-up gave up in this scene",
+  "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"CS Flea Probe\" [\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"CS Flea Probe\" ",
+  "Vessel spawned for #[0-9]+ [^\\r\\n]* eva=",
+  "Spawn (?:FAILED|ABANDONED) for #[0-9]+ \"CS Flea Probe\"",
+  "result: hardFailures=[1-9]",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 5600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
