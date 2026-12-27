@@ -18,7 +18,9 @@ tier = "operator"
 # quicksave to a part no install has. rp0 slot 1 is RF-22's Re-Fly, rp1 slot 1 is CI-3's (green
 # there, so the missing part is the only thing in its way here).
 #
-# NUMBERS. count 22 is RF-22's reading for the same tail. No other number is asserted.
+# NUMBERS. count 23, read on the first flight (2026-12-27_0447) and by RF-22 the same night: the host's
+# ship was committed under split rules v1, so its Re-Fly goes on in a new segment. Nothing else is
+# asserted by number.
 # FAST LANE: no warp, no wait, one boot, one Re-Fly; RF-22 flies in about 90 s.
 description = "A save with the old lasting corrupted mark on two Re-Fly points loses the marks at load; the point with a part no install has is refused by name and stays unmarked, the other one re-flies and merges."
 instanceProfile = "stock-minimal"
@@ -68,7 +70,7 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 22, max = 22 }
+count = { min = 23, max = 23 }
 
 [expectations.logContracts]
 required = [
