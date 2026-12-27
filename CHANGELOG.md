@@ -76,6 +76,8 @@ Not released yet.
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
+- **The refund for launch clamps is booked when the game pays it,** without a "Kept your earned
+  funds" message later. (LAUNCH-CLAMP-REFUND-UNLEDGERED)
 
 ## 1.0.6
 

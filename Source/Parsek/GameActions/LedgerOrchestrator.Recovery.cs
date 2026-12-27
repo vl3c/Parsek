@@ -714,7 +714,10 @@ namespace Parsek
         /// <see cref="TerminalState.Recovered"/> on the live recording, and the subsequent
         /// commit invokes <see cref="CreateVesselCostActions"/> which emits the same action.
         /// <see cref="ParsekScenario"/> only calls this helper when no pending-tree
-        /// recording still owns the vessel, avoiding overlap with the commit-time path.</para>
+        /// recording still owns the vessel, avoiding overlap with the commit-time path. In the
+        /// flight scene it calls it only inside stock's recovery dispatch of a vessel no recording
+        /// of the flight owns (its launch clamps, todo LAUNCH-CLAMP-REFUND-UNLEDGERED); that
+        /// payout's event is filed untagged, so the flight's commit check does not see it.</para>
         ///
         /// <para><b>Known false-positive in <see cref="ReconcileEarningsWindow"/>:</b> a future
         /// recording-commit whose <c>[startUT, endUT]</c> overlaps <paramref name="ut"/> will
@@ -775,14 +778,39 @@ namespace Parsek
             RecoveredVesselIdentity identity,
             bool quick)
         {
+            // Inside stock's recovery of a vessel the flight does not record (its launch clamps),
+            // the row goes to a recording only on a positive identity: clamps are named
+            // "<ship> Debris", so the name fallback could hand them to an older flight. Stock
+            // cleans the clamps up one call each, all in one frame: the deferred walk serves them all.
+            bool outsideTheFlight = RecoveryDispatchScope.CurrentIsOutsideTheFlight;
             return LedgerRecoveryFundsPairing.TryAddVesselRecoveryFundsAction(
                 ut,
                 identity,
                 quick,
-                PickRecoveryRecordingId,
+                outsideTheFlight
+                    ? (Func<RecoveredVesselIdentity, double, string>)PickIdentifiedRecoveryRecordingId
+                    : PickRecoveryRecordingId,
                 AllocateKscSequence,
                 Ledger.Actions,
-                actionUt => RecalculateAndPatchForLiveTimelineEvent(actionUt, "vessel-recovery"));
+                actionUt =>
+                {
+                    var deferHost = outsideTheFlight ? ResolveKscDeferHost() : null;
+                    if (deferHost != null)
+                        deferHost(() => RunDeferredLiveEventRecalc(actionUt, "vessel-recovery"));
+                    else
+                        RecalculateAndPatchForLiveTimelineEvent(actionUt, "vessel-recovery");
+                });
+        }
+
+        /// <summary>
+        /// <see cref="PickRecoveryRecordingId(RecoveredVesselIdentity, double)"/> without its
+        /// name fallback: the committed recording that carries the vessel's launch guid or
+        /// spawned it, else null (an untagged row).
+        /// </summary>
+        internal static string PickIdentifiedRecoveryRecordingId(RecoveredVesselIdentity identity, double ut)
+        {
+            RecoveryPickResult pick = PickRecoveryRecording(identity, ut);
+            return pick.Path == RecoveryPickPath.NameFallback ? null : pick.RecordingId;
         }
 
         /// <summary>
