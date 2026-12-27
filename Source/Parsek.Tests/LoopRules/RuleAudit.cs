@@ -80,6 +80,10 @@ namespace Parsek.Tests.LoopRules
         /// recording has there, away from the edges, and where.</summary>
         internal double WorstJumpMeters;
         internal double WorstJumpUT = double.NaN, WorstJumpReplayUT = double.NaN;
+        /// <summary>Steps with no place on one side of them: how far the ship goes there is not known.</summary>
+        internal int StepsNotMeasured;
+        /// <summary>Every such step over <see cref="Situations.JumpMeters"/>.</summary>
+        internal readonly List<(double Meters, double LiveUT, double ReplayUT)> Jumps = new List<(double, double, double)>();
         /// <summary>Recorded parts no copy showed (from, to), whole laps left out not counted.</summary>
         internal List<(double From, double To)> Missing = new List<(double, double)>();
         /// <summary>Recorded parts the launch comes to but has no place for, so the ship is not seen there.</summary>
@@ -277,16 +281,30 @@ namespace Parsek.Tests.LoopRules
         {
             var way = new List<(int Member, double From, double To)>();
             double until = double.PositiveInfinity;
-            for (MissionThroughLine ship = view.ByHeadId.Values.Single(l => l.HeadLegId.StartsWith(f.AuditedShip, StringComparison.Ordinal)); ship != null;)
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (MissionThroughLine ship = LineOf(f, view); ship != null && seen.Add(ship.HeadLegId);)
             {
                 foreach (string id in ship.MemberLegIds)
                     if (byId.TryGetValue(id, out int i) && f.StartOf(i) < until)
                         way.Add((i, f.StartOf(i), Math.Min(until, f.EndOf(i))));
                 until = Math.Min(until, ship.StartUT);
                 string head = ship.HeadLegId;
-                ship = view.ByHeadId.Values.SingleOrDefault(l => l.OffshootHeadIds.Contains(head));
+                // What is let go by two ships docked together is let go by both: it came with the one that has flown longer.
+                ship = view.ByHeadId.Values.Where(l => l.OffshootHeadIds.Contains(head))
+                    .OrderBy(l => l.StartUT).ThenBy(l => l.HeadLegId, StringComparer.Ordinal).FirstOrDefault();
             }
             return way.OrderBy(m => m.From).ToList();
+        }
+
+        private static MissionThroughLine LineOf(LoopFlight f, MissionThroughLineView view)
+            => view.ByHeadId.Values.Single(l => l.HeadLegId.StartsWith(f.AuditedShip, StringComparison.Ordinal));
+
+        /// <summary>The recordings of <see cref="LoopFlight.AuditedShip"/> itself, those of the ship it came with left out. Told by
+        /// the through-line, not by the vessel's id: docked, a ship flies on under the id of the other one.</summary>
+        internal static HashSet<int> OwnOf(LoopFlight f)
+        {
+            var own = new HashSet<string>(LineOf(f, MissionThroughLineBuilder.Build(MissionStructureBuilder.Build(f.Tree))).MemberLegIds, StringComparer.Ordinal);
+            return new HashSet<int>(f.Members.Where(i => own.Contains(f.Committed[i].RecordingId)));
         }
 
         private static int Bodies(LoopFlight f, List<(int Member, double From, double To)> line)
@@ -398,12 +416,23 @@ namespace Parsek.Tests.LoopRules
             return true;
         }
 
+        // The stops are the mission's. Of several ships in flight then it is the one recorded there that docks or undocks.
+        private static bool IsAnotherShips(LoopFlight f, LoopEventKind kind, double ut)
+        {
+            BranchPointType type = kind == LoopEventKind.Dock ? BranchPointType.Dock : BranchPointType.Undock;
+            List<BranchPoint> there = (f.Tree.BranchPoints ?? new List<BranchPoint>()).Where(b => b.Type == type && Math.Abs(b.UT - ut) <= 2.0).ToList();
+            var own = new HashSet<string>(OwnOf(f).Select(i => ShipRowId.Recorded(f.Committed[i].RecordingId)), StringComparer.Ordinal);
+            return there.Count > 0 && !there.Exists(b => (b.ParentRecordingIds ?? new List<string>()).Concat(b.ChildRecordingIds ?? new List<string>()).Any(own.Contains));
+        }
+
         private static void AddStation(LoopFlight f, ReplayProbe probe, List<(int Member, double From, double To)> line,
             List<LoopEvent> events, LoopEventKind kind, double ut, uint pid, string guid, bool onGround = false)
         {
             // The ship itself, a moment before it docks or after it undocks.
             double at = kind == LoopEventKind.Dock ? ut - StepSeconds : ut + StepSeconds;
             HashSet<uint> stations = StationPids(f);
+            if (f.AuditedShip != null && IsAnotherShips(f, kind, ut))
+                return;
             int m = line.FindIndex(l => at >= l.From && at <= l.To && !stations.Contains(f.Committed[l.Member].VesselPersistentId));
             if (m < 0)
                 return;
@@ -470,6 +499,10 @@ namespace Parsek.Tests.LoopRules
             private readonly HashSet<uint> stations;
             private readonly Dictionary<int, int> place = new Dictionary<int, int>();
             private readonly List<ProbeGhost> scratch = new List<ProbeGhost>();
+            // The audited ship's own recordings, null for the ship of the mission: asked for again after the audit
+            // (Film), when the flight may be told to follow another one.
+            private readonly HashSet<int> own;
+            private readonly double ownFrom = double.PositiveInfinity;
 
             /// <summary>Keeps the track of every launch when set.</summary>
             internal Dictionary<long, List<Shown>> Tracks;
@@ -482,6 +515,11 @@ namespace Parsek.Tests.LoopRules
                 stations = StationPids(flight);
                 for (int i = 0; i < line.Count; i++)
                     place[line[i].Member] = i;
+                if (flight.AuditedShip == null)
+                    return;
+                own = OwnOf(flight);
+                foreach ((int m, double from, _) in line.Where(l => own.Contains(l.Member)))
+                    ownFrom = Math.Min(ownFrom, from);
             }
 
             internal AuditResult Run(int launches, double afterUT)
@@ -505,7 +543,7 @@ namespace Parsek.Tests.LoopRules
                         if (g.Cycle == cycle)
                         {
                             // The ship it came with goes on by itself.
-                            if (f.AuditedShip != null && !OfTheShip(m) && g.ReplayUT > line.First(l => OfTheShip(l.Member)).From + 1e-3)
+                            if (own != null && !own.Contains(m) && g.ReplayUT > ownFrom + 1e-3)
                                 continue;
                             if (any && !(place[g.Member] >= place[ghost.Member]))
                                 continue;
@@ -515,8 +553,6 @@ namespace Parsek.Tests.LoopRules
                 }
                 return any;
             }
-
-            private bool OfTheShip(int m) => f.Committed[m].VesselPersistentId == f.Committed[line[line.Count - 1].Member].VesselPersistentId;
 
             private Shown At(long cycle, double live)
             {
@@ -1025,7 +1061,14 @@ namespace Parsek.Tests.LoopRules
                         continue;
                     // A step the recording itself has there is part of the flight; it is read only for a step that counts.
                     double jump = Step(launch.Cycle, a.Live, b.Live);
-                    if (!(jump > launch.WorstJumpMeters) || !((jump -= RecordedStep(a, b)) > launch.WorstJumpMeters))
+                    if (double.IsNaN(jump))
+                        launch.StepsNotMeasured++;
+                    if (!(jump > Math.Min(launch.WorstJumpMeters, Situations.JumpMeters)))
+                        continue;
+                    jump -= RecordedStep(a, b);
+                    if (jump > Situations.JumpMeters)
+                        launch.Jumps.Add((jump, b.Live, b.ReplayUT));
+                    if (!(jump > launch.WorstJumpMeters))
                         continue;
                     launch.WorstJumpMeters = jump;
                     launch.WorstJumpUT = b.Live;
