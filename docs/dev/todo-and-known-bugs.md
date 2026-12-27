@@ -21,6 +21,35 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FLYBY-ENDS-SUBORBITAL: a fly-by that leaves its last body is shown as ended suborbital~~ [FOUND 2026-12-27 by the owner on an Eeloo fly-by; Missions, Recordings, Timeline and Profile words, medium; FIXED 2026-12-27]
+
+- Seen: a probe passed Eeloo 10 km up and leaves the Sun for good. The Missions row, its summary line, the Mission Log and the Profile all said Suborbital. The Profile also gave `reached 115,056 km` for the pass (the edge of Eeloo's sphere), and the Summary's bodies left Eeloo out.
+- Cause: the path was read right. The finalizer had followed it past Eeloo's sphere and stored the open orbit round the Sun. But KSP's ESCAPING is stored as `SubOrbital`, and every screen printed that.
+- Fix: the stored ending stays (spawn, Re-Fly and the map read it). The screens ask `EscapingEnding` instead: the last orbit ahead is open, or reaches past the body's sphere, and its low point is clear of the ground and the air or already passed. Then the word is `Escaping`, with the body where one is shown (`End: Escaping Sun`). A hop, and an open path into the ground, stay suborbital. Old recordings read right too.
+- Also: a fly-by's result is `closest 10 km` (`ProfilePhase.ClosestAltitude`: the recorded points, and the low point of each orbit flown on rails or still ahead), the Summary counts bodies passed in a fly-by, and the Missions summary line goes on to the body of the last orbit (`Kerbin, Sun, Eeloo, Sun`).
+- Tests: `EscapingEndingTests`; lane ASR-9 `2026-12-27_1553` reads the windows for a ship left on an escape. The fly-by row (`closest`) is covered by unit tests only.
+
+---
+
+## ~~MAIN-WINDOW-BLINKS-WHILE-SCROLLING: the main Parsek window appears and disappears while the player scrolls in another Parsek window~~ [FOUND 2026-12-27 by the owner while playing 1.0.6; GUI, visual, medium; FIXED 2026-12-27, unit tests and lane ESC-1 `2026-12-27_1418`]
+
+The two hosts of the main window (`ParsekFlight`, `ParsekKSC`) set its height to zero before every window call, so that it
+always fits its buttons. Unity takes that zero as it is unless the fit of the Layout pass has just changed the window, and a
+wheel turn or click that another window uses breaks that: Unity hands such an event to the windows first and then to no
+script, so its Layout is followed at once by the next one, which finds the window already fitted and changes nothing. The
+Repaint then paints the main window with height zero, for one frame per event. Read from the machine code of KSP's
+UnityPlayer.dll (GUIWindows.cpp, GUIManager.cpp). The other windows hand over their real height. It is older than the
+scrolling work of 1.0.6 (PRs 3838, 3847, 3854), which did not change it.
+
+**Fix:** `ParsekUiScale.ContentSizedRequest` asks for height zero on the Layout pass alone. Tests: a model of Unity's window
+record in `ParsekUiScaleTests` over every mix of up to three events a frame (the old way blinks in it, the new way never), and
+the in-game cell `MainWindowBlinkImguiTest` in lane ESC-1. Its first flight (`2026-12-27_1405`) crashed the game before it
+measured anything: the cell called Unity's `Internal_MoveWindow` from a coroutine, where there is no window list. It calls it
+inside OnGUI now, after a window call of the same pass. Green flight `2026-12-27_1418`: in ten frames set up like the one
+after a wheel turn, the main window kept its height (318) every time and a window drawn the old way lost it every time.
+
+---
+
 ## LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, high; OPEN]
 
 - Missions 47 and 53, and a few metres in 52. In 47 the lander of the flight still stands in orbit as a real ship, so the loop takes it for a station (`station=674585384 name='Mun 9 - CL Lander' inPlace=true ... -> the loop flies to the real one`): at the dock its two ships are 18.4 km apart, and at the undock (recorded 85461082.6) the looped ship jumps by 19 km. In 53 the probe starts beside the real mother ship where that stands today, 111 m from its place, and steps over to its own path within half a second.

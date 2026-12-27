@@ -1431,8 +1431,8 @@ namespace Parsek
                 {
                     UT = leg.EndUT,
                     Kind = StructureStepKind.Terminal,
-                    Label = FormatEndLabel(term),
-                    Location = TerminalLocation(rec, term),
+                    Label = FormatEndLabel(term, leg.EndsEscaping),
+                    Location = TerminalLocation(rec, term, leg.EndsEscaping),
                     VesselName = ctx.VesselOf(leg.RecordingId),
                     RecordingId = leg.RecordingId
                 });
@@ -1475,20 +1475,21 @@ namespace Parsek
         }
 
         /// <summary>"End: Orbiting" - the terminal word the Missions End column reads.</summary>
-        internal static string FormatEndLabel(TerminalState? terminal)
+        internal static string FormatEndLabel(TerminalState? terminal, bool escaping = false)
         {
-            string word = MissionCompositionBuilder.TerminalName(terminal);
+            string word = MissionCompositionBuilder.TerminalName(terminal, escaping);
             return string.IsNullOrEmpty(word) ? "End" : "End: " + word;
         }
 
-        // An orbital ending reads "<body> orbit"; any other ending the recorded end biome.
-        internal static string TerminalLocation(Recording rec, TerminalState terminal)
+        // An orbital ending reads "<body> orbit", one that leaves its body the body alone; any
+        // other ending the recorded end biome.
+        internal static string TerminalLocation(Recording rec, TerminalState terminal, bool escaping = false)
         {
             if (rec == null) return StructureLocationFormatter.Missing;
             string body = !string.IsNullOrEmpty(rec.TerminalOrbitBody) ? rec.TerminalOrbitBody : rec.StartBodyName;
             if (terminal == TerminalState.Orbiting)
                 return StructureLocationFormatter.Orbit(body);
-            return StructureLocationFormatter.BodyBiome(body, rec.EndBiome);
+            return StructureLocationFormatter.BodyBiome(body, escaping ? null : rec.EndBiome);
         }
 
         // ------------------------------------------------------------------

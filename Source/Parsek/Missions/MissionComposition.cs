@@ -408,7 +408,7 @@ namespace Parsek
                             ? MergeEventName(intervals[i].MergeLegAtStart)
                             : StructuralPeelEventAt(s, structuralPeels, segStart)),
                     EndEvent = (i == segCount - 1)
-                        ? TerminalName(lastLeg.TerminalStateValue)
+                        ? TerminalName(lastLeg.TerminalStateValue, lastLeg.EndsEscaping)
                         : (intervals[i + 1].MergeLegAtStart != null
                             ? MergeEventName(intervals[i + 1].MergeLegAtStart)
                             : StructuralPeelEventAt(s, structuralPeels, segEnd)),
@@ -566,6 +566,7 @@ namespace Parsek
                 StartUT = segStart,
                 EndUT = segEnd,
                 TerminalStateValue = isLast ? lastLeg.TerminalStateValue : null,
+                EndsEscaping = isLast && lastLeg.EndsEscaping,
             };
             segLeg.CrewNames.AddRange(roster);
             return segLeg;
@@ -813,6 +814,12 @@ namespace Parsek
                 default: return t.ToString();
             }
         }
+
+        /// <summary>The ending word of a flight: "Escaping" for a suborbital ending whose path
+        /// ahead leaves its body (<see cref="EscapingEnding.Is(Recording)"/>),
+        /// else <see cref="TerminalName(TerminalState?)"/>.</summary>
+        internal static string TerminalName(TerminalState? t, bool escaping)
+            => escaping && t == TerminalState.SubOrbital ? EscapeTrajectoryTerminal.EndingWord : TerminalName(t);
 
         internal static string TerminalName(TerminalState? t)
         {

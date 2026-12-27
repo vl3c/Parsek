@@ -89,6 +89,7 @@ EndpointOwner                           cut 4
 EndpointPartScope                       core
 EndpointScopedCache                     core
 EngineFxBuilder                         core
+EscapingEnding                          core
 EvenLaunches                            cut 1
 FacilitiesModule                        core
 FacilityDisplayNames                    core

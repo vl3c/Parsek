@@ -579,7 +579,8 @@ namespace Parsek
                 || tl == null)
                 return null;
 
-            var sequences = new List<List<string>>(tl.MemberLegIds.Count);
+            var sequences = new List<List<string>>(tl.MemberLegIds.Count + 1);
+            Recording last = null;
             for (int i = 0; i < tl.MemberLegIds.Count; i++)
             {
                 if (tl.MemberLegIds[i] != null
@@ -587,8 +588,14 @@ namespace Parsek
                     && rec != null)
                 {
                     sequences.Add(RecordingSegmentLabels.GetBodyTransitionSequence(rec));
+                    last = rec;
                 }
             }
+            // Where the path ahead of the recording's end leads: a flight that stopped inside a
+            // fly-by ends round the body it came from, not at the one it passed.
+            if (last != null && !string.IsNullOrEmpty(last.TerminalOrbitBody)
+                && (last.TerminalStateValue == TerminalState.Orbiting || EscapingEnding.Is(last)))
+                sequences.Add(new List<string> { last.TerminalOrbitBody });
             return sequences;
         }
 

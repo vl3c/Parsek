@@ -359,15 +359,20 @@ namespace Parsek
         /// <summary>
         /// Display text for a vessel spawn event with situation context.
         /// Uses VesselSituation if available ("Orbiting Kerbin", "Landed on Mun"),
-        /// falls back to terminal state name, falls back to no parenthetical.
+        /// falls back to terminal state name, falls back to no parenthetical. An ending whose path
+        /// ahead leaves its body (<paramref name="escaping"/>) reads "Escaping Sun": the recorded
+        /// situation names the body the flight was still at when the recording stopped.
         /// </summary>
         internal static string GetVesselSpawnText(string vesselName, TerminalState? state,
             string vesselSituation, bool isEva, string parentVesselName,
-            string terminalOrbitBody, string segmentBodyName, string endBiome = null)
+            string terminalOrbitBody, string segmentBodyName, string endBiome = null, bool escaping = false)
         {
             // Boarded EVA: "Board: Jeb (Mun Lander)" - kerbal returned to parent vessel
             if (isEva && state == TerminalState.Boarded && !string.IsNullOrEmpty(parentVesselName))
                 return $"Board: {vesselName} ({parentVesselName})";
+
+            if (escaping)
+                return $"Spawn: {vesselName} ({EscapeTrajectoryTerminal.EndingWord} {terminalOrbitBody})";
 
             // Prefer the full situation string (includes body name)
             // Inject biome if available: "Landed Mun" -> "Landed at Midlands on Mun"

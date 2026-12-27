@@ -652,7 +652,8 @@ namespace Parsek
                 parentVesselName,
                 rec.TerminalOrbitBody,
                 rec.SegmentBodyName,
-                rec.EndBiome);
+                rec.EndBiome,
+                EscapingEnding.Is(rec));
             entries.Add(new TimelineEntry
             {
                 UT = rec.EndUT,

@@ -1789,7 +1789,7 @@ namespace Parsek
         // after-draw hover checks and the screen clamps all read scaled-root units here.
         private void DrawFlightWindows()
         {
-            windowRect.height = 0f;
+            windowRect = ParsekUiScale.ContentSizedRequest(windowRect, Event.current.type);
             var mainWindowStyle = ui.GetMainWindowStyle();
             if (mainWindowStyle == null)
                 return;
