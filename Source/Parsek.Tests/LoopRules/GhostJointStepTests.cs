@@ -135,16 +135,72 @@ namespace Parsek.Tests.LoopRules
         }
 
         [Theory]
-        [InlineData(0.111)]
-        [InlineData(0.256)]
-        public void OverTheSpaceCenter_ItGoesOnFromItsLastSample(double after)
+        [InlineData(false, 0.111)]
+        [InlineData(false, 0.256)]
+        [InlineData(true, 0.256)]
+        public void OverTheSpaceCenter_ItGoesOnFromItsLastSample(bool besideItsParent, double after)
         {
-            Recording rec = Stage(false, LastUT);
+            Recording rec = Stage(besideItsParent, LastUT);
             double ut = LastUT + after;
             world.StandAt(ut, "Kerbin");
             CelestialBody kerbin = world["Kerbin"];
             Assert.True(ParsekKSC.TryResolveKscTailPose(rec, rec.OrbitSegments[0], ut, Ground, Body, out ParsekKSC.KscPoseResolution pose, Turn));
-            Assert.InRange((pose.WorldPos - kerbin.position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, 0.0, Fading(ut) + 0.05);
+            Assert.InRange((pose.WorldPos - kerbin.position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, Fading(ut) - 0.05, Fading(ut) + 0.05);
+        }
+
+        public enum Launch { InSpace, Tilted, ToTheGround }
+
+        // What fades is what was recorded, 3 m, whatever turn a launch draws the path with: none, one about an axis that is not
+        // the pole (from Minmus, or a tour), or the planet's own for a fall that ends on the ground.
+        // catches: the tilt read with the ground of the drawn moment instead of the sample's (up to 55 m aside, 700 km out), and over
+        // the Space Center no fade at all for a stage recorded beside its parent.
+        [Theory]
+        [InlineData(Launch.InSpace, false)]
+        [InlineData(Launch.InSpace, true)]
+        [InlineData(Launch.Tilted, false)]
+        [InlineData(Launch.Tilted, true)]
+        [InlineData(Launch.ToTheGround, false)]
+        [InlineData(Launch.ToTheGround, true)]
+        public void HoweverALaunchIsTurned_OnlyTheRecordedStepFades(Launch how, bool besideItsParent)
+        {
+            const double Later = 11234.5;
+            Recording rec = Stage(besideItsParent, LastUT);
+            OrbitSegment tail = rec.OrbitSegments[0], drawn = tail;
+            var bodies = new LoopTurnBackBodies(how == Launch.ToTheGround ? new HashSet<string> { "Kerbin" } : new HashSet<string>(), new[] { "stage", "ship" }, null)
+                { DrawnInSpace = how == Launch.Tilted };
+            bodies.SetDrawnWith(new Dictionary<string, LoopTurnBackBodies> { ["stage"] = bodies, ["ship"] = bodies });
+            LaunchCutClock clock = null;
+            CelestialBody kerbin = world["Kerbin"];
+            if (how == Launch.ToTheGround)
+                rec.TerminalStateValue = TerminalState.Destroyed;
+            if (how == Launch.Tilted)
+            {
+                TrajectoryMath.AxisTurn tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.6, 0.8), 75.0);
+                clock = LaunchCutClock.OfTour(new[]
+                {
+                    LaunchSideTurn.OfPiece(tilt, double.NegativeInfinity, double.PositiveInfinity, "Kerbin",
+                        (body, ut) => world[body].initialRotation + 360.0 * (ut / world[body].rotationPeriod % 1.0)),
+                }, body => body);
+                // The flight view is handed a tour's orbits turned; the Space Center turns them itself.
+                rec.OrbitSegments[0] = drawn = tilt.Turn(tail);
+            }
+            ParsekFlightGhostPositioner positioner = ReplayProbe.NewPositioner(GhostPlaybackLogic.LoopUnitSet.Empty, out _);
+            foreach (double after in new[] { 0.256, 2.5 })
+            {
+                double ut = LastUT + after;
+                TrajectoryPoint fall = Sample(tail, ut);
+                world.StandAt(ut + Later, "Kerbin");
+                Vector3d on = how == Launch.ToTheGround ? kerbin.GetWorldSurfacePosition(fall.latitude, fall.longitude, fall.altitude)
+                    : kerbin.position + world.OrbitPos(drawn, ut).xzy;
+                var state = new GhostPlaybackState { loopCycleIndex = 1 };
+                GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + Later);
+                state.launchCut = clock;
+                Assert.True(positioner.TryResolvePlaybackWorldPosition(0, rec, state, ut, out Vector3d at));
+                Assert.InRange((at - on).magnitude, Fading(ut) - 0.05, Fading(ut) + 0.05);
+                Assert.True(ParsekKSC.TryResolveKscTailPose(rec, tail, ut, Ground, Body, out ParsekKSC.KscPoseResolution pose, Turn, -Later,
+                    new LoopTurnBack(Later, bodies, ut).WithLaunchTurn(clock, ut)));
+                Assert.InRange((pose.WorldPos - on).magnitude, Fading(ut) - 0.05, Fading(ut) + 0.05);
+            }
         }
 
         private const double Hole = 0.18, CoastEndUT = LastUT + 60.0;
@@ -475,7 +531,7 @@ namespace Parsek.Tests.LoopRules
             lander.TrackSections[0] = NoOwnSamples(lander.TrackSections[0]);
             int cached = 0, source = -1;
             Assert.True(ParsekKSC.TryInterpolateKscPlaybackPose(
-                lander, ref cached, ref source, ut, Ground, Anchor, out ParsekKSC.KscPoseResolution pose, Body, Turn, live - ut, turnBack));
+                lander, ref cached, ref source, ut, Ground, Anchor, out ParsekKSC.KscPoseResolution pose, Body, Turn, ut - live, turnBack));
             OrbitSegment orbit = tree.Recordings["ship"].OrbitSegments[0];
             AsRecordedFrom(world.OrbitPos(orbit, ut).xzy + world["Kerbin"].position, pose.WorldPos, ut, orbit);
         }

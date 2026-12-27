@@ -344,9 +344,9 @@ namespace Parsek
         /// phasing knob's shift included, as the flight ghost) as a rigid planet turn.</summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscAnchoredLoopTurnBack(
             string anchorRecordingId, string bodyName, LoopTurnBack loopTurnBack,
-            KscTailTurnLookup tailTurnLookup, out BodyFixedTurn shift)
+            KscTailTurnLookup tailTurnLookup, out BodyFixedTurn shift, double sampleUT = double.NaN)
         {
-            shift = loopTurnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName);
+            shift = loopTurnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName, sampleUT);
             if (shift.IsNone || tailTurnLookup == null
                 || !tailTurnLookup(bodyName, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
             {
@@ -421,8 +421,15 @@ namespace Parsek
             Vector3d worldPos = turn.Apply(bodyPos, bodyPos + offset);
             TrajectoryPoint lastPoint = rec.Points[rec.Points.Count - 1];
             TrackSection? lastSection = FindKscTrackSection(rec, lastPoint.ut);
-            bool lastPointBodyFixed = !lastSection.HasValue
-                || lastSection.Value.referenceFrame != ReferenceFrame.Relative;
+            // Beside its parent the flat point is an offset from it; the section's own body-fixed sample is the place.
+            bool besideAnAnchor = lastSection.HasValue && lastSection.Value.referenceFrame == ReferenceFrame.Relative;
+            List<TrajectoryPoint> ownSamples = besideAnAnchor ? lastSection.Value.bodyFixedFrames : null;
+            bool lastPointBodyFixed = !besideAnAnchor;
+            if (ownSamples?.Count > 0 && Math.Abs(ownSamples[ownSamples.Count - 1].ut - lastPoint.ut) <= 1e-6)
+            {
+                lastPoint = ownSamples[ownSamples.Count - 1];
+                lastPointBodyFixed = true;
+            }
             Vector3d lastPointWorld = Vector3d.zero;
             Quaternion lastBodyRot = Quaternion.identity;
             bool haveLastPointPose = lastPointBodyFixed
@@ -436,11 +443,12 @@ namespace Parsek
                     out lastBodyRot);
             // The continuity anchor is the last recorded point as the ghost drew it: turned back
             // with an orbit-only body's spin in a looped replay (identity otherwise).
-            GhostPlaybackLogic.TailPlanetTurn anchorTurn = haveLastPointPose
-                ? ResolveKscLoopTurnBack(lastPoint.bodyName, loopTurnBack, tailTurnLookup, out _)
-                : default(GhostPlaybackLogic.TailPlanetTurn);
-            if (anchorTurn.Active)
-                lastPointWorld = anchorTurn.Apply(bodyPos, lastPointWorld);
+            BodyFixedTurn drawnShift = default(BodyFixedTurn);
+            GhostPlaybackLogic.TailPlanetTurn anchorTurn = !haveLastPointPose ? default(GhostPlaybackLogic.TailPlanetTurn)
+                : besideAnAnchor
+                    ? ResolveKscAnchoredLoopTurnBack(GhostPlaybackLogic.TurnBackAnchorKey(lastSection.Value), lastPoint.bodyName,
+                        loopTurnBack, tailTurnLookup, out drawnShift, lastPoint.ut)
+                    : ResolveKscLoopTurnBack(lastPoint.bodyName, loopTurnBack, tailTurnLookup, out drawnShift);
             double blendWeight = 0.0;
             if (haveLastPointPose && tailSegment.isPredicted)
             {
@@ -453,9 +461,10 @@ namespace Parsek
                         tailSegment, mu, lastPoint.ut, out Vector3d anchorOffset, out _))
                 {
                     // The point stands over the ground of now, the conic is read at the point's time: the
-                    // ground's turn since then is taken out (ContinuityAnchorInSpace in the flight scene).
+                    // ground's turn since then is taken out, as in the flight scene.
                     Vector3d lastPointInSpace = tailTurnLookup != null
-                        && tailTurnLookup(lastPoint.bodyName, targetUT - lastPoint.ut, out GhostPlaybackLogic.TailPlanetTurn sincePoint)
+                        && tailTurnLookup(lastPoint.bodyName, ParsekFlightGhostPositioner.SinceTheSample(drawnShift, targetUT, lastPoint.ut),
+                            out GhostPlaybackLogic.TailPlanetTurn sincePoint)
                             ? sincePoint.Apply(bodyPos, lastPointWorld)
                             : lastPointWorld;
                     Vector3d continuity = lastPointInSpace - turn.Apply(bodyPos, bodyPos + anchorOffset);
