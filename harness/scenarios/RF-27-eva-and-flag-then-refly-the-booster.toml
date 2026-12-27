@@ -20,10 +20,9 @@ id = "RF-27-eva-and-flag-then-refly-the-booster"
 # pilot ragdolls and stands up only as an unfocused vessel, hence the two map switches. The hop is RW-11's.
 # The merge comes before the plant, so the plant is only ever seen by the Space Center's walk.
 #
-# THE SHIP'S END is read either way: a straight-up hop may come down inside the 50 m pad circle, where
-# a flight's end leaves no vessel (`Spawn RETIRED`, MRW-8's first flight), or outside it (`Vessel spawned`).
-# Both free or seat the pilot; the first flight says which, and the pattern is then narrowed. The
-# check launch asks for a crew, so in both cases the pilot ends in one seat (`crewAboard`, report-only).
+# THE SHIP'S END: the hop comes down outside the 50 m pad circle (first flight, 2026-12-27_0320), so the
+# ship stands there again (`Vessel spawned`, LANDED). The check launch asks for a crew; the pilot
+# ends in one seat (`crewAboard`, report-only).
 #
 # FIRST-FLIGHT READINGS: the recordings count; that the pilot falls clear of the stand beside the ship.
 #
@@ -137,15 +136,16 @@ required = [
   "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=18581[0-9]\\.[0-9]{2}[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
   "MISSIONMARK label=rf27-exit ut=(?:(?!MISSIONMARK label=rf27-planted )[\\s\\S])*?Flag event captured \\((?:foreground recorder|background tree member) pid=[0-9]+",
   "MISSIONMARK label=rf27-planted ut=[\\s\\S]*?detected boarding from EVA[\\s\\S]*?MISSIONMARK label=rf27-slots-",
-  # One point, and the stand's slot open.
-  "MISSIONMARK label=rf27-slots-1-(?:true|false)-true ut=",
+  # One point. The stand ended safely (Landed), so its slot is closed and the row offers Fly (owner,
+  # 2026-12-26; RF-25).
+  "MISSIONMARK label=rf27-slots-1-false-false ut=",
 
   # ---- the Re-Fly of the stand, merged at ~185840, before the plant at ~185853 ----
   "MISSIONMARK label=rf27-slots-[\\s\\S]*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 [\\s\\S]*?Added [1-9][0-9]* supersede relations[\\s\\S]*?answermergedialog (?:complete )?choice=merge result=committed[\\s\\S]*?MISSIONMARK label=rf27-merged ut=1858[34][0-9]\\.",
 
   # ---- THE CLAIM: the flag stands again, the ship's end is settled ----
   "MISSIONMARK label=rf27-merged ut=(?:(?!MISSIONMARK label=rf27-settled )[\\s\\S])*?Spawned flag vessel: '[^'\\r\\n]*' by 'Jebediah Kerman' ",
-  "MISSIONMARK label=rf27-merged ut=(?:(?!MISSIONMARK label=rf27-settled )[\\s\\S])*?(?:\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"CS Flea Probe\" pid=[1-9][0-9]* |\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(CS Flea Probe\\): flight ended within KSC exclusion zone \\(pad\\) )",
+  "MISSIONMARK label=rf27-merged ut=(?:(?!MISSIONMARK label=rf27-settled )[\\s\\S])*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"CS Flea Probe\" pid=[1-9][0-9]* ",
 
   # ---- the ground truth ----
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
