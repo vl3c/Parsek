@@ -19,7 +19,9 @@ id = "MRW-30-probe-carrier-rewatched"
 # save, and any StartRecording writes one (SAT-1 rewinds this host to it).
 #
 # THE UTS. A commit trims a quiet recording to 10 s past its last event when it is longer than
-# 30 s (`RecordingOptimizer.TrimBoringTail`), and keeps a shorter one whole:
+# 30 s (`RecordingOptimizer.TrimBoringTail`), and keeps a shorter one whole. An orbiting tail is
+# trimmed only when it holds an orbit segment (`TailMatchesTerminalOrbit`): the first flight stayed
+# at 1x beside the carrier, had none, and probe 1 ran to the commit; hence the warp from 457 to 466.
 #   carrier 420 to ~494 (the commit; the active ship is not trimmed)    probe 1  446 to ~456, then 540 to 565
 #   probes 2, 3, 4  468 / 471 / 474 to the commit at 494, each under 30 s
 # The rewatch crosses 446 on the way to 464 at 5x or 10x, takes ] onto probe 1 while it coasts,
@@ -36,7 +38,7 @@ id = "MRW-30-probe-carrier-rewatched"
 # about 7 min.
 # =====================================================================================
 # Budget: two loads 600 + the switch 300 + start 180 + two commits and four saves 720 + waits
-# 1260 + exit 120 + the visit 840 + its waits 600 + small steps; runtime 5000.
+# 1440 + exit 120 + the visit 840 + its waits 600 + small steps; runtime 5000.
 tier = "operator"
 description = "A probe carrier in a Mission Rewatch on a committed save: satellite-carrier-lko releases four probes, the first is flown again from the Tracking Station after a gap; the rewatch crosses the first release under warp, steps with ] and [ through all four probes, the first one while it coasts between its two recordings, rides it onto the second and leaves; the save is put back, careerCompare clean, all five ships once."
 instanceProfile = "stock-minimal"
@@ -66,7 +68,10 @@ steps = [
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "446", maxRate = "1" },                          expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000000" }, label = "d1", expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "468", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # On rails past 456: the commit trims a quiet tail only when an orbit in it matches the end.
+  { cmd = "WarpToUT",       args = { ut = "457", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "466", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "468", maxRate = "1" },                          expect = "OK", budget = 60 },
   { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000100" }, label = "d2", expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "471", maxRate = "1" },                          expect = "OK", budget = 60 },
   { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000200" }, label = "d3", expect = "OK" },
