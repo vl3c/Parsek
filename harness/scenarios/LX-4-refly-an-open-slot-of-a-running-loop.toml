@@ -31,7 +31,7 @@ tier = "operator"
 # merge. (2) the waits are explicit UTs from the merge. (3) 11 s and 13 s at 1x, each over one 10 s
 # census heartbeat. (4)(5) the burn is RF-13's. (6) retry none. (8) operator.
 # =====================================================================================
-description = "LX-4 (not flown yet): on refly-split-crewed-recorded the Kerbal X mission is looped, its lost ship is then re-flown to orbit and merged, and the loop goes on untouched: its start date goes back with the clock, it is timed by the flight that counts, waits for that flight's end, and draws the new attempt and never the lost one."
+description = "On refly-split-crewed-recorded the Kerbal X mission is looped, its lost ship is then re-flown to orbit and merged, and the loop goes on untouched: its start date goes back with the clock, it is timed by the flight that counts, waits for that flight's end, and draws the new attempt and never the lost one."
 instanceProfile = "stock-minimal"
 tags = ["LX-4", "player-loop", "loop-playback", "refly", "re-fly", "supersede", "rewind-to-separation",
         "kerbin", "sandbox", "editor-route", "flown"]

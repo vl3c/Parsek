@@ -1,6 +1,6 @@
 # Career: long sessions, two careers in one session, late science and two deaths
 
-Four new lanes, authored 2026-12-27, not flown yet. All run on `cs-career-mun4` in the stock-tree
+Five new lanes, authored and flown green 2026-12-27. All run on `cs-career-mun4` in the stock-tree
 instance and end with the career's ground truth (`LedgerGroundTruth`). CS-8 and KD-2 give two ledger
 fixes that had unit tests only (todos SCIENCE-AFTER-TAIL-TRIM-LOST, ONE-DEATH-PENALTY-PER-FLIGHT and
 BACKGROUND-DEATH-NO-PENALTY-ROW) their first flight; SWS-2 and SOAK-1 ask what stays behind when the

@@ -31,7 +31,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST: (1) no committed lane flies a mission between two Re-Flies of one split.
 # (2) explicit-UT waits. (3) 12 + 20 + 20 s at 1x. (6) seam steps, each budgeted. (8) operator.
 # =====================================================================================
-description = "RF-28 (not flown yet): on cs-career-mun4 a pad split leaves two open slots; the first ship is re-flown and merged, an unrelated mission B is launched, put into orbit and committed, and the second ship is re-flown from before B and merged: B's recording is kept, its launch cost is crossed once with the pools where they were, and its ship comes back in its recorded orbit exactly once."
+description = "On cs-career-mun4 a pad split leaves two open slots; the first ship is re-flown and merged, an unrelated mission B is launched, put into orbit and committed, and the second ship is re-flown from before B and merged: B's recording is kept, its launch cost is crossed once with the pools where they were, and its ship comes back in its recorded orbit exactly once."
 instanceProfile = "stock-tree"
 tags = ["RF-28", "career", "ledger", "refly", "rewind-to-separation", "refly-merge", "two-slots",
         "stash", "unfinished-flights", "committed-future", "deferred-spawn", "leaf-placement",

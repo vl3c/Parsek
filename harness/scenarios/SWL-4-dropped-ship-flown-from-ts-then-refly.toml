@@ -33,7 +33,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST: (1) no committed lane re-flies a slot after its ship was flown on.
 # (2) explicit-UT waits only. (3) no other dwell. (6) seam steps, each budgeted. (8) operator.
 # =====================================================================================
-description = "SWL-4 (not flown yet): a tender dropped by the orbital lab is committed, flown on from the Tracking Station and committed again, then re-flown from the separation and merged: both recordings of its replaced history must be retired, the lab's must not, and past their end the world holds the lab and the tender once each, on their recorded orbits."
+description = "A tender dropped by the orbital lab is committed, flown on from the Tracking Station and committed again, then re-flown from the separation and merged: both recordings of its replaced history must be retired, the lab's must not, and past their end the world holds the lab and the tender once each, on their recorded orbits."
 instanceProfile = "stock-minimal"
 tags = ["SWL-4", "switch-segment", "tracking-station-fly", "stock-click", "refly",
         "rewind-to-separation", "separation", "docking-port", "same-tree",

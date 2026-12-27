@@ -1,6 +1,6 @@
 # Five lanes for fixes that no flight has checked: ships left behind, a root pod with a strut, an old damaged Re-Fly point, a pause between two stops
 
-Authored 2026-12-27 from a reading of the code; none has flown yet. Four of them are the first flight of a
+Authored 2026-12-27 from a reading of the code; all flown green that day. Four of them are the first flight of a
 fix that had unit tests only (LEFT-SHIP-CRASH-PREDICTED-LATE, SPAWN-CARRY-LONG-GAP,
 MISSING-MOD-DISABLES-REWIND-POINT, ROOT-PART-FALSE-DECOUPLE), the fifth closes the lane half of S7-G1.
 Three hosts are new and derived from `gs2-orbital-stack` by `harness/tools/build_left_ship_stacks.py`

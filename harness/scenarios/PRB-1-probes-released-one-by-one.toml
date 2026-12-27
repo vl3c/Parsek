@@ -19,7 +19,7 @@
 #
 # NUMBERS. The probes' pids are KSP's at the release and are carried in a mark. 6 recordings:
 # carrier, four probes, and the carrier's last visit; the eight visits before it changed nothing
-# and are discarded (S0.17). 5 if the commit drops the last one too: read on the first flight.
+# and are discarded (S0.17). 6 on the green flight.
 #
 # IN-GAME CELLS: LeafVesselPlacement, and LadderGhost and ForeignAnchor, which no lane has run (a
 # probe must be within 2.3 km of the carrier: about 5 minutes at 7.5 m/s).
@@ -34,7 +34,7 @@ id = "PRB-1-probes-released-one-by-one"
 tier = "operator"
 description = "On satellite-carrier-lko the carrier releases four probes one at a time; the player switches round them twice, one unfocused probe is moved to a higher orbit, the tree is committed, saved and loaded, two probes are visited again: all five ships keep their pids and orbits, none is claimed or ghosted by its own tree."
 instanceProfile = "stock-minimal"
-tags = ["PRB-1", "probes", "decouple", "switch-segment", "ghost-chain", "background-recording", "commit", "in-game-tests", "pending-flight"]
+tags = ["PRB-1", "probes", "decouple", "switch-segment", "ghost-chain", "background-recording", "commit", "in-game-tests", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/satellite-carrier-lko"
@@ -137,7 +137,7 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 5, max = 6 }
+count = { min = 6, max = 6 }
 
 [expectations.recordings.structure]
 gating         = false
@@ -165,10 +165,9 @@ required = [
   "(?s)MISSIONMARK label=prb1-pids-[0-9]+-[0-9]+-[0-9]+-([0-9]+)-end .*?MISSIONMARK label=prb1-tests .*?LeafPlacement: rec=[^\\r\\n]* pid=\\1 kind=orbit [^\\r\\n]*verdict=ok",
   # The second probe is still 20 km higher after the load, not back on the orbit it left.
   "(?s)MISSIONMARK label=prb1-shift .*?setvesselorbit applied: op=shift [^\\r\\n]*smaAfter=([0-9]+)\\..*?MISSIONMARK label=prb1-moved .*?setvesselorbit applied: op=shift [^\\r\\n]*smaBefore=\\1\\.",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
-  # Neither has flown: the split is read on the first flight. A skip reds.
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=LadderGhost scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ForeignAnchor scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LadderGhost scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ForeignAnchor scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

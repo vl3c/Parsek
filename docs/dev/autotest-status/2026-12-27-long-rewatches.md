@@ -1,6 +1,6 @@
 # Long rewatches on committed saves: a whole Mun mission, a probe carrier, a docking
 
-Three new lanes, authored 2026-12-27, not flown yet. Every long rewatch lane before them (MRW-14 to MRW-17,
+Three new lanes, authored and flown green 2026-12-27. Every long rewatch lane before them (MRW-14 to MRW-17,
 MRW-24) needs the owner's own saves. A rewatch needs the launch save of its mission, so each of these
 records its mission in the lane, commits it and then rewatches it, and compares the career save after the
 visit with the one before it.

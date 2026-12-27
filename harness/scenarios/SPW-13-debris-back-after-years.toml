@@ -2,7 +2,7 @@ schema = 1
 id = "SPW-13-debris-back-after-years"
 tier = "operator"
 # =====================================================================================
-# SPW-13: A STAGE LEFT IN ORBIT IS STILL THERE 35 YEARS LATER. AUTHORED 2026-12-27, NOT FLOWN YET.
+# SPW-13: A STAGE LEFT IN ORBIT IS STILL THERE 35 YEARS LATER. LIVE-PROVEN 2026-12-27.
 # (Todo SPAWN-CARRY-LONG-GAP, archived v13; fixed 2026-12-17 with xUnit only.)
 #
 # WHAT THE PLAYER DOES. Leaves two stages and the ship itself in a Kerbin orbit that crosses
