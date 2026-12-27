@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -58,6 +59,15 @@ namespace Parsek.Tests.Race
             Assert.True(Reds(Played).Count == 0, string.Join("\n", Reds(Played)) + "\n----\n" + Played);
         }
 
+        /// <summary>A model that was drawn under warp is kept for a while, hidden and where the warp left it (the first flight wrote this).</summary>
+        [Fact]
+        public void TheShipAtItsStation_MayStillHaveItsModel()
+        {
+            string kept = Regex.Replace(Played, "(rec=" + FromStation + "/again [^\n]*mesh=)false([^\n]*fromShip=)none", "${1}true${2}549190");
+            Assert.NotEqual(Played, kept);
+            Assert.Empty(Reds(kept));
+        }
+
         /// <summary>The ship is there in every frame of its landing and its dock.</summary>
         [Fact]
         public void TheShipGoesOn_WhereItsLandingAndItsDockEnd()
@@ -75,6 +85,7 @@ namespace Parsek.Tests.Race
         [InlineData("the route is not drawn", " loopShips=8", " loopShips=0 notLooped[listed]=1")]
         [InlineData("a ship of the launch is missing", " loopShips=8", " loopShips=7")]
         [InlineData("the ship is not at its station", "(race51-joined ut=[\\s\\S]*?rec=" + FromStation + "/again [^\n]*iconAlt=)\\d+", "${1}120000")]
+        [InlineData("its model is beside the pad", "(race51-joined ut=[\\s\\S]*?rec=" + FromStation + "/again [^\n]*fromShip=)none", "${1}314")]
         [InlineData("the base is somewhere else", "(race51-joined ut=[\\s\\S]*?rec=" + Base + " [^\n]*fromShip=)\\d+", "${1}900")]
         [InlineData("the base stands in the air", "(race51-joined ut=[\\s\\S]*?rec=" + Base + " [^\n]*iconAlt=)\\d+", "${1}620")]
         [InlineData("the ship never comes down", "RaceRivalDock OK: [^\n]* from=99 .*\n", "")]

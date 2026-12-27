@@ -9,7 +9,8 @@ namespace Parsek
     /// One stretch of a recording as a launch shows it: at game date <see cref="GameUT"/> + s it stands where the
     /// recording had it round its body at <see cref="RecordedUT"/> + s, turned by <see cref="TurnDegrees"/> eastward
     /// about the body's axis. The recorded place is meant in space, not over the ground: a ship on the ground of a body
-    /// that has turned on by a quarter since then has a turn of 90 degrees.
+    /// that has turned on by a quarter since then has a turn of 90 degrees. Its dates are those of the ship's clock, which is
+    /// the game's but for <see cref="LaunchShip.Hurries"/>.
     /// </summary>
     internal struct LaunchStretch
     {
@@ -47,13 +48,16 @@ namespace Parsek
     {
         internal string RecordingId;
         internal readonly List<LaunchStretch> Stretches = new List<LaunchStretch>();
+        /// <summary>Where it flies faster or slower to meet a station: its clock is the game's and <see cref="StationHurry.At"/>.</summary>
+        internal readonly List<StationHurry> Hurries = new List<StationHurry>();
 
-        internal bool TryAt(double gameUT, out LaunchStretch stretch)
+        /// <param name="clockUT">What the clock of the ship says, which its stretches go by.</param>
+        internal bool TryAt(double clockUT, out LaunchStretch stretch)
         {
             foreach (LaunchStretch s in Stretches)
             {
                 stretch = s;
-                if (gameUT >= s.GameUT && gameUT <= s.UntilUT)
+                if (clockUT >= s.GameUT && clockUT <= s.UntilUT)
                     return true;
             }
             stretch = default(LaunchStretch);
@@ -95,13 +99,15 @@ namespace Parsek
         internal const string Tilted = "tilted-turn";
         internal const string TurnsAndWaits = "turns-while-it-waits";
         internal const string BetweenBodies = "waits-between-two-bodies";
+        internal const string HurriesAndWaits = "hurries-while-it-waits";
+        internal const string HurriesTooMuch = "hurries-too-much";
         internal const string TooManyParts = "too-many-parts";
 
         /// <summary>Two dates show the same stretch when they are this close: less than a metre on the fastest path near
         /// a planet, and well over the last digit of a date.</summary>
         private const double SameSeconds = 1e-4;
         // An aimed launch meets its station to within some ten thousandths of a second, and the ship makes them up on its way:
-        // at most about two metres along its path.
+        // at most about two metres along its path. That is not said.
         private const double MostHurrySeconds = 1e-3;
         private const double SameDegrees = 1e-6;
         /// <summary>How closely the date of a change is found.</summary>
@@ -196,7 +202,9 @@ namespace Parsek
             {
                 // A further ship of the flight has rows of its own for the same recordings.
                 var ship = new LaunchShip { RecordingId = ShipRowId.Recorded(rows[index].RecordingId) };
+                hurries = ship.Hurries;
                 List<ShownPart> parts = ReadParts(index, clock);
+                PutOnItsClock(parts);
                 if (refusal != null)
                     return drawn;
                 JoinLaps(parts);
@@ -212,7 +220,7 @@ namespace Parsek
                 }
                 if (ship.Stretches.Count == 0)
                     continue;
-                drawn.EndUT = Math.Max(drawn.EndUT, ship.Stretches[ship.Stretches.Count - 1].UntilUT);
+                drawn.EndUT = Math.Max(drawn.EndUT, StationHurry.WhenAt(ship.Hurries, ship.Stretches[ship.Stretches.Count - 1].UntilUT));
                 drawn.Ships.Add(ship);
             }
             CheckTilts(drawn);
@@ -337,6 +345,7 @@ namespace Parsek
         {
             var parts = new List<ShownPart>();
             List<double> changes = RecordedChanges(rows[index]);
+            AddApproach(index, changes);
             for (int c = 0; c < clock.Count && refusal == null; c++)
             {
                 ClockPart now = clock[c];
@@ -346,7 +355,7 @@ namespace Parsek
                 if (!now.Stands)
                     foreach (double change in changes)
                     {
-                        double ut = now.FromUT + (change - now.HeadUT);
+                        double ut = WhenItIsAt(index, now.FromUT + (change - now.HeadUT));
                         if (ut > dates[dates.Count - 1] + EdgeSeconds && ut < until - EdgeSeconds)
                             dates.Add(ut);
                     }
@@ -427,10 +436,12 @@ namespace Parsek
             }
             if (a.Body != b.Body || !IsSameTilt(a.Tilt, b.Tilt) || a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
                 return false;
-            if (Math.Abs((b.UT - b.RecordedUT) - (a.UT - a.RecordedUT)) < SameSeconds)
+            if (Math.Abs((ClockUT(b.UT) - b.RecordedUT) - (ClockUT(a.UT) - a.RecordedUT)) < SameSeconds)
                 return IsSameTurn(a.TurnDegrees, b.TurnDegrees);
             if (Math.Abs(a.RecordedUT - b.RecordedUT) >= SameSeconds)
                 return false;
+            if (Math.Abs(ClockUT(b.UT) - ClockUT(a.UT) - (b.UT - a.UT)) >= SameSeconds)
+                refusal = refusal ?? HurriesAndWaits;
             // Where nothing was recorded from one body to the next the game has the ship on the line between two samples, each
             // over its own body: that is another place on every date, and none the ship was ever at.
             if (a.IsBetweenBodies)
@@ -465,7 +476,9 @@ namespace Parsek
             double at;
             if (refusal != null || TryLookDocked(index, ut, ref look))
                 return look;
-            if (!TrySampleUT(index, rec, ut, out at) || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
+            if (!TryHurriedUT(index, rec, ut, out at, out bool isDrawn))
+                isDrawn = TrySampleUT(index, rec, ut, out at);
+            if (!isDrawn || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
                 return look;
             LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
             if (turn.Circling != null && turn.Circling.InSpace)
@@ -517,7 +530,7 @@ namespace Parsek
             LaunchSide leaves = look.AtStation;
             LookAtItsApproach(index, ut, at, ref look);
             // A place on the way to or from a station is known by samples.
-            if (look.AtStation != null && (look.On.HasValue || (leaves != null && leaves != look.AtStation)))
+            if (look.AtStation != null && (look.On.HasValue || !IsComingFrom(index, at, leaves, look.AtStation)))
                 return Refuse(look, BesideAnother, rec, at);
             if (turn.Circling == null)
                 LookWhereItIsAimed(index, ut, at, ref look);
@@ -613,7 +626,7 @@ namespace Parsek
                 at = GhostPlaybackLogic.ResolveTrackingStationSampleUT(index, rec.StartUT, rec.EndUT, ut, units, out bool hidden);
                 return !hidden;
             }
-            return GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, rec.StartUT, rec.EndUT, out at, out _, out _)
+            return Decide(rec, ut, out at, out _)
                 == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
         }
 

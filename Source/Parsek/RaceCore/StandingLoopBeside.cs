@@ -21,6 +21,12 @@ namespace Parsek
         internal string RecordingId;
         /// <summary>Which of the launch's orbits the station flies on, for a game that shows no such station.</summary>
         internal int Orbit;
+        /// <summary>The station goes by the clock of the ship, which flies faster or slower for a time (<see cref="StandingLoopLaunch.Hurries"/>):
+        /// the one it leaves, which keeps its recorded place for as long as the ship is beside it.</summary>
+        internal bool ByShipsClock;
+        /// <summary>Which of the ship's others it is drawn from until it comes over to this one, from 1 and one before this; 0 for its own
+        /// path.</summary>
+        internal int From;
         /// <summary>The recorded dates between which the ship comes over from its own path; null for one that is there from the
         /// start.</summary>
         internal double? ComesFromUT, ComesUntilUT;

@@ -399,6 +399,9 @@ namespace Parsek
         /// GhostPlaybackLogic.LoopApproachTimeline.CoastLeadAt): inside the hold every instant has
         /// one PositionUT, and an orbit is read at PositionUT plus this. 0 outside a hold.</summary>
         internal double CoastLeadSeconds;
+        /// <summary>While <see cref="SkewSeconds"/> grows or goes back: by how much in all, since when and for how long. 0 where it
+        /// stays as it is.</summary>
+        internal double RampSeconds, RampSinceSeconds, RampLastsSeconds;
         internal uint StationPid;
         internal string StationGuid;
         /// <summary>The approach run's first section (the plan's <see cref="LoopStationApproachPlan.SectionIndex"/>).</summary>
@@ -825,6 +828,9 @@ namespace Parsek
                 frame.Stretch = StationApproachStretch.Lead;
                 frame.SkewSeconds = l * s;
                 frame.PositionUT = loopUT + frame.SkewSeconds;
+                frame.RampSeconds = l;
+                frame.RampSinceSeconds = loopUT - a;
+                frame.RampLastsSeconds = b - a;
                 return frame;
             }
 
@@ -860,6 +866,9 @@ namespace Parsek
                 double s = Smoothstep((loopUT - c) / span);
                 frame.SkewSeconds = l * (1.0 - s);
                 frame.PositionUT = loopUT + frame.SkewSeconds;
+                frame.RampSeconds = -l;
+                frame.RampSinceSeconds = loopUT - c;
+                frame.RampLastsSeconds = span;
             }
             else
             {

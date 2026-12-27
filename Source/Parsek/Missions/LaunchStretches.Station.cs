@@ -10,11 +10,11 @@ namespace Parsek
     // (LoopStationAnchor), the docked stay (GhostPlaybackLogic.TryGetStationDockedHold) and the way out of a flight that has
     // the station in its own tree (ParsekFlightGhostPositioner.SettleBesideLiveStation). Each is told as the places the ship
     // has beside the station, and everything else as in any other loop. What the clock does for a station, more or less waiting
-    // on the way, is told by the dates like any wait; a ship that flies its way faster or slower is not.
+    // on the way, is told by the dates like any wait; a ship that flies its way faster or slower has a clock of its own
+    // (LaunchStretches.Hurry.cs).
     internal sealed partial class LaunchStretchReader
     {
         internal const string Base = "station-on-the-ground";
-        internal const string Hurries = "faster-or-slower-to-its-station";
         internal const string AlongItsOrbit = "led-along-the-station's-orbit";
         internal const string StaysLong = "stays-long-at-its-station";
         internal const string PlaceUnknown = "no-place-beside-the-station";
@@ -63,16 +63,11 @@ namespace Parsek
                 || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out long cycle, out bool waits) || cycle != launch || waits
                 || !GhostPlaybackLogic.TryGetStationDockedHold(unit, index, ut, loopUT, new StationsThere { Source = Stations }, out LoopStationApproachPlan plan))
                 return false;
-            Recording rec = rows[index];
-            if (Math.Abs(GhostPlaybackLogic.DockedHoldUT(unit, index, plan, ut, loopUT) - plan.DockUT) > SameSeconds)
-                look = Refuse(look, Hurries, rec, plan.DockUT);
-            else
-            {
-                look.AtStation = SideOf(index, plan, plan.DockUT);
-                look.IsDocked = look.AtStation != null;
-                look.IsDrawn = look.AtStation != null;
-                look.RecordedUT = plan.DockUT;
-            }
+            // One that is late still comes in, on the station's side already.
+            look.RecordedUT = GhostPlaybackLogic.DockedHoldUT(unit, index, plan, ut, loopUT);
+            look.AtStation = SideOf(index, plan, plan.DockUT);
+            look.IsDrawn = look.AtStation != null;
+            look.IsDocked = look.IsDrawn && look.RecordedUT >= plan.DockUT;
             return true;
         }
 
@@ -82,14 +77,15 @@ namespace Parsek
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
             if (plan == null || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out _))
                 return;
-            LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
+            LoopStationApproachFrame frame = ApproachAt(index, ut, loopUT);
             // The game rounds the date the way over begins at: on the last instant of its orbit the ship is still there.
             if (!frame.IsActive || (look.On.HasValue && at < plan.MeetingUT && plan.MeetingUT - at < SameSeconds))
                 return;
-            if (Math.Abs(frame.PositionUT - loopUT) > MostHurrySeconds || Math.Abs(frame.AppliedLeftoverSeconds) > MostHurrySeconds)
-                look = Refuse(look, Hurries, rows[index], at);
-            else if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
+            if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
+            {
                 look.AtStation = SideOf(index, plan, at);
+                look.IsDocked = look.AtStation != null && frame.StandsAtDock && IsHurried(frame);
+            }
         }
 
         /// <summary>The coasts before a dock are aimed for each launch, and what is flown between them moves with the station. An
@@ -236,13 +232,10 @@ namespace Parsek
                     Refuse(default(ShownAt), Base, rec, at);
                 return false;
             }
-            // One that cannot stand where the recording had it is read further along its orbit, where no rival sees it.
+            // One that cannot stand where the recording had it is read further along its orbit.
             StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
-            if (phase.IsSet && phase.Pid == station.VesselPersistentId && Math.Abs(phase.LeadSeconds(at, ut)) >= LoopTurnBack.MinSeconds)
-            {
-                Refuse(default(ShownAt), AlongItsOrbit, rec, at);
-                return false;
-            }
+            bool hasPhase = phase.IsSet && phase.Pid == station.VesselPersistentId;
+            double lead = hasPhase ? phase.LeadSeconds(at, ut) : 0.0;
             double since = StationLeaveBlend.StretchStartUT(sections, s, tree.Recordings);
             (int, string) key = (index, "leave " + since.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             if (!sides.TryGetValue(key, out ReadSide read))
@@ -251,6 +244,9 @@ namespace Parsek
                 if (side == null)
                     return false;
                 // As the scenes will ask of the rows they draw by then: before the first launch those are not drawn on yet.
+                side.ByShipsClock = hasPhase;
+                if (hasPhase)
+                    SetAhead(side, lead - (ClockUT(ut) - ut));
                 bool fliesOn = rec.Tail != null && rec.Tail.FliesOn;
                 if (StationLeaveBlend.TryFindHandOver(sections, s, tree.Recordings, out double startUT, out double endUT, fliesOn))
                 {
@@ -273,7 +269,7 @@ namespace Parsek
             side = read.AtStation;
             // A station that is elsewhere takes no part, unless the launch brings its ship there.
             PlaceBeside? place = read.At(at);
-            if (place.HasValue && TryPlacesOverGround(sections, s, at, ut, look, new StationLiveOrbit { Elements = side.StationOrbit }, out Vector3d own, out Vector3d there)
+            if (place.HasValue && TryPlacesOverGround(sections, s, at, ut, look, new StationLiveOrbit { Elements = side.StationOrbit }, out Vector3d own, out Vector3d there, side.ByShipsClock ? ClockUT(ut) - ut : 0.0)
                 && StationLeaveBlend.IsOutOfDockingRange((own - there).magnitude - place.Value.Offset.magnitude)
                 && units.VisitsLiveStation(rec.RecordingId, station.VesselPersistentId, station.RecordedVesselGuid, since, ut, rows) != true)
             {
@@ -294,7 +290,7 @@ namespace Parsek
         }
 
         // The ship on its own path and the station, both over the ground of the same date.
-        private bool TryPlacesOverGround(List<TrackSection> sections, int s, double at, double ut, in ShownAt look, in StationLiveOrbit station, out Vector3d ship, out Vector3d itsStation)
+        private bool TryPlacesOverGround(List<TrackSection> sections, int s, double at, double ut, in ShownAt look, in StationLiveOrbit station, out Vector3d ship, out Vector3d itsStation, double aheadSeconds = 0.0)
         {
             ship = itsStation = default(Vector3d);
             List<TrajectoryPoint> own = StationLeaveBlend.OwnSamplesAt(sections, s, at, new List<TrajectoryPoint>(2));
@@ -313,6 +309,7 @@ namespace Parsek
                 look.Tilt.Value.InFrameAt(TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body.Value, at)).TurnPlace(ref shipLatitude, ref shipLongitude);
             ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(shipLatitude, shipLongitude + look.GroundTurn, a.altitude + (b.altitude - a.altitude) * t, body.Value.Radius);
             OrbitSegment there = station.Elements;
+            there.epoch -= aheadSeconds;
             there.startUT = ut - 1.0;
             there.endUT = ut + 1.0;
             double latitude = station.Latitude, longitude = station.Longitude, altitude = station.Altitude;
@@ -331,7 +328,7 @@ namespace Parsek
         {
             foreach (KeyValuePair<(int, string), ReadSide> of in sides)
             {
-                if (of.Key.Item1 != index || of.Value.Frames.Count == 0 || !stretches.Exists(s => s.AtStation == of.Value.AtStation))
+                if (of.Key.Item1 != index || of.Value.Frames.Count == 0 || !stretches.Exists(s => s.AtStation != null && (s.AtStation == of.Value.AtStation || s.AtStation.From == of.Value.AtStation)))
                     continue;
                 var dates = new List<double>();
                 foreach (List<TrajectoryPoint> frames in of.Value.Frames)

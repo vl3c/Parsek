@@ -12,6 +12,7 @@ Source/Parsek/RaceWorld/RivalStore.cs declares them
 Source/Parsek/RaceWorld/RivalFlight.cs declares them
 Source/Parsek/RaceWorld/RivalFlight.Beside.cs the same class: a launch beside a station of its player
 Source/Parsek/RaceWorld/RivalFlight.Launch.cs the same class: one launch of a looped flight
+Source/Parsek/RaceWorld/RivalFlight.Hurry.cs the same class: a launch that flies faster or slower to its station
 Source/Parsek/RaceWorld/RivalFlight.Stay.cs the same class: a ship that stays docked for long
 Source/Parsek/RaceWorld/RivalLaneFrame.cs declares them; which flights a frame plays and opens
 Source/Parsek/RaceWorld/RivalFlightLoader.cs reads a rival's files into them

@@ -4211,7 +4211,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # launch-area shape test) are read by Ghost and Controllers: 14.
         # ListVersion.cs (the change counter of a list, and the sort that moves it) is called by
         # every module that sorts points, segments or sections, Core's own files among them: 17.
-        self.assertEqual(self.by_name["Core"]["files"], 17)
+        # StationHurry.cs (the clock of a looped ship that flies faster or slower to its station) is
+        # read by Missions, RaceCore and RaceWorld: 18.
+        self.assertEqual(self.by_name["Core"]["files"], 18)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4232,6 +4234,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/LaunchArea.cs",
             "Core/ListVersion.cs",
             "Core/LiveStationIdentity.cs",
+            "Core/StationHurry.cs",
         ]
         for name in kernel:
             self.assertEqual(self.model["fileModules"][name], "Core")

@@ -29,11 +29,37 @@ namespace Parsek
             /// <summary>How what was recorded at a body is turned first (<see cref="StandingLoopLaunch.Tilts"/>); null for a part
             /// on an orbit of the launch's own.</summary>
             internal List<StandingLoopTilt> Tilts;
+            /// <summary>Where the ship flies faster or slower within this part; null for nowhere. <see cref="By"/> is of no use then:
+            /// each date is moved by itself.</summary>
+            internal List<StationHurry> Hurries;
+            /// <summary>From the recorded date to the clock of the ship.</summary>
+            internal double ClockBy;
+            /// <summary>All there are of the ship.</summary>
+            internal List<StationHurry> Clock;
             private string body;
             private double groundTurn;
             private Quaternion attitude;
             private TrajectoryMath.AxisTurn? tilt;
             private TrajectoryMath.BoundaryFrame.BodyRotation rotates;
+
+            internal double ClockUT(double ut) => ut + StationHurry.At(Clock, ut);
+
+            /// <summary>When it shows a recorded date, and which one it shows.</summary>
+            internal double GameUT(double recordedUT) => Hurries == null ? recordedUT + By : StationHurry.WhenAt(Hurries, recordedUT + ClockBy);
+
+            internal double RecordedAt(double ut) => Hurries == null ? ut - By : ClockUT(ut) - ClockBy;
+
+            /// <summary>How it moves what was recorded at that date.</summary>
+            internal Turned AtRecorded(double recordedUT)
+            {
+                if (Hurries == null)
+                    return this;
+                Turned at = this;
+                at.By = GameUT(recordedUT) - recordedUT;
+                at.Hurries = null;
+                at.body = null;
+                return at;
+            }
 
             /// <summary>The same place shown at <paramref name="ut"/>, for a ship that stays at a recorded date.</summary>
             internal Turned Until(double ut)
@@ -125,11 +151,17 @@ namespace Parsek
         private static Turned PartOf(StandingLoopLaunch launch, StandingLoopWayShip ship, int i, double notBefore)
         {
             StandingLoopPart part = ship.Parts[i];
-            double from = launch.UT + part.AfterSeconds;
+            List<StationHurry> hurries = launch.HurriesOf(ship.RecordingId);
+            double from = launch.UT + part.AfterSeconds, clockBy = from - part.RecordedUT, until = StationHurry.WhenAt(hurries, from + part.Seconds);
+            from = StationHurry.WhenAt(hurries, from);
+            // Elsewhere its clock runs with the game's.
+            List<StationHurry> clock = hurries;
+            if (hurries != null && (part.Stands || !hurries.Exists(h => h.FromUT < until && h.UntilUT > from)))
+                hurries = null;
             return new Turned
             {
-                By = from - part.RecordedUT, Turn = launch.TurnDegrees + part.TurnDegrees, Tilts = part.Orbit >= 0 && part.Beside == 0 ? null : launch.Tilts, FromUT = Math.Max(from, notBefore),
-                UntilUT = Math.Max(from + part.Seconds, notBefore), RecordedFrom = part.RecordedUT,
+                Hurries = hurries, Clock = clock, ClockBy = clockBy, By = from - part.RecordedUT, Turn = launch.TurnDegrees + part.TurnDegrees, Tilts = part.Orbit >= 0 && part.Beside == 0 ? null : launch.Tilts, FromUT = Math.Max(from, notBefore),
+                UntilUT = Math.Max(until, notBefore), RecordedFrom = part.RecordedUT,
                 RecordedUntil = part.Stands ? part.RecordedUT : part.RecordedUT + part.Seconds,
             };
         }
@@ -139,7 +171,8 @@ namespace Parsek
         {
             List<StandingLoopPart> parts = move.Flies.Parts;
             Turned last = PartOf(move.Told, move.Flies, parts.Count - 1, double.NegativeInfinity);
-            flown.StartUT = move.Told.UT + parts[0].AfterSeconds;
+            last = last.AtRecorded(last.RecordedUntil);
+            flown.StartUT = move.Told.WhenAt(move.Flies, parts[0].AfterSeconds);
             flown.EndUT = last.UntilUT;
             flown.TerminalOrbitEpoch += last.By;
             TiltAt(last.Tilts, flown.TerminalOrbitBody)?.TurnElements(ref flown.TerminalOrbitInclination, ref flown.TerminalOrbitLAN, ref flown.TerminalOrbitArgumentOfPeriapsis);
@@ -167,6 +200,7 @@ namespace Parsek
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
             double hangStep = HangStep(flown, move, bodies);
             double drawnUntil = double.NaN;
+            hurriedLeft = MostOfALaunch;
             int besideSamples = LoopStationAnchor.MostBesideSamples, staySamples = MostStaySamples;
             for (int i = 0; i < parts.Count; i++)
             {
@@ -183,19 +217,28 @@ namespace Parsek
                     continue;
                 }
                 if (parts[i].Beside > 0)
-                    AddBeside(flown, part, move.Flies.Besides[parts[i].Beside - 1],
+                    AddBeside(flown, part, move.Flies, move.Flies.Besides[parts[i].Beside - 1],
                         parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, move.Told, parts[i].Stands, bodies, flights, ref besideSamples, ref staySamples);
                 else if (parts[i].InSpace)
                     AddHanging(flown, part, parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, bodies, hangStep);
                 else if (parts[i].Orbit >= 0)
-                    AddOwnOrbit(flown, part, move.Told.Orbits[parts[i].Orbit]);
+                    AddOwnOrbit(flown, part, move.Told.Orbits[parts[i].Orbit], bodies);
                 else if (parts[i].Stands)
                     AddStanding(flown, part, PoseAt(flown, part.RecordedFrom), bodies);
                 else
-                    AddRecorded(flown, ref part, bodies, old, ref left);
+                    foreach (Turned each in Pieces(part))
+                    {
+                        if (left < 0 || each.Hurries != null && hurriedLeft <= 0)
+                        {
+                            notDrawnWindows.Add(new RivalUtWindow { StartUT = each.FromUT, EndUT = part.UntilUT });
+                            break;
+                        }
+                        Turned piece = each;
+                        AddRecorded(flown, ref piece, bodies, old, ref left);
+                    }
             }
             AddEvents(flown, move);
-            if (left < 0)
+            if (left < 0 || hurriedLeft <= 0)
                 ParsekLog.WarnRateLimited(RivalFlight.LogTag, "launch-too-long-" + playbackId, "launch is shown in part only: player=" + header.PlayerId
                     + " rec=" + header.RecordingId + " parts=" + parts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), 60.0);
         }
@@ -214,13 +257,14 @@ namespace Parsek
             for (int i = 0; i < flown.trackSections.Count; i++)
             {
                 TrackSection section = flown.trackSections[i];
-                if (section.startUT >= until || section.endUT <= from)
+                // AddHurried writes the orbits.
+                if (section.startUT >= until || section.endUT <= from || part.Hurries != null && IsOnOrbits(section))
                     continue;
                 int at = trackSections.Count;
                 TrackSection over = old != null && at < old.Count ? old[at] : default(TrackSection);
                 double shownFrom = Math.Max(section.startUT, from), shownUntil = Math.Min(section.endUT, until);
-                section.startUT = Math.Max(section.startUT + part.By, part.FromUT);
-                section.endUT = Math.Min(section.endUT + part.By, part.UntilUT);
+                section.startUT = Math.Max(part.GameUT(section.startUT), part.FromUT);
+                section.endUT = Math.Min(part.GameUT(section.endUT), part.UntilUT);
                 section.frames = Samples(section.frames, over.frames, shownFrom, shownUntil, ref part, bodies, ref left);
                 section.bodyFixedFrames = Samples(section.bodyFixedFrames, over.bodyFixedFrames, shownFrom, shownUntil, ref part, bodies, ref left);
                 if (section.checkpoints != null)
@@ -233,16 +277,22 @@ namespace Parsek
                 trackSections.Add(section);
                 left--;
             }
-            AddOrbits(flown.flownOrbits, orbitSegments, part, ref left);
+            if (part.Hurries == null)
+                AddOrbits(flown.flownOrbits, orbitSegments, part, ref left);
             for (int i = 0; i < flown.flownNotDrawn; i++)
             {
                 RivalUtWindow window = flown.notDrawnWindows[i];
                 if (window.StartUT >= until || window.EndUT <= from)
                     continue;
                 left--;
-                notDrawnWindows.Add(new RivalUtWindow { StartUT = Math.Max(window.StartUT + part.By, part.FromUT), EndUT = Math.Min(window.EndUT + part.By, part.UntilUT) });
+                notDrawnWindows.Add(new RivalUtWindow { StartUT = Math.Max(part.GameUT(window.StartUT), part.FromUT), EndUT = Math.Min(part.GameUT(window.EndUT), part.UntilUT) });
             }
 
+            if (part.Hurries != null)
+            {
+                AddHurried(flown, part, bodies, ref left);
+                return;
+            }
             int first = FirstAt(flown.points, from);
             AddEdge(flown, from, first, ref part, bodies);
             int k = first;
@@ -264,13 +314,18 @@ namespace Parsek
         }
 
         // The samples of a section between two dates, and the one before and after them: the ship is drawn between two.
-        private static List<TrajectoryPoint> Samples(List<TrajectoryPoint> from, List<TrajectoryPoint> into, double startUT, double endUT,
+        private List<TrajectoryPoint> Samples(List<TrajectoryPoint> from, List<TrajectoryPoint> into, double startUT, double endUT,
             ref Turned part, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, ref long left)
         {
             if (from == null)
                 return null;
             int first = Math.Max(0, FirstAt(from, startUT) - 1), last = Math.Min(from.Count - 1, FirstAt(from, endUT));
             into = Emptied(into, Math.Max(0, last - first + 1));
+            if (part.Hurries != null)
+            {
+                AddHurried(from, first, last, into, part, bodies, ref left);
+                return into;
+            }
             for (int i = first; i <= last; i++, left--)
                 into.Add(part.Moved(from[i], bodies));
             return into;
@@ -322,7 +377,7 @@ namespace Parsek
         }
 
         // An orbit of the launch's own has no attitude of its own: the ship keeps the one it had to its path.
-        private void AddOwnOrbit(RivalFlight flown, Turned part, OrbitSegment orbit)
+        private void AddOwnOrbit(RivalFlight flown, Turned part, OrbitSegment orbit, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             orbit.startUT = part.RecordedFrom;
             orbit.endUT = part.RecordedUntil;
@@ -332,7 +387,15 @@ namespace Parsek
                 orbit.isPredicted = flown.flownOrbits[i].isPredicted;
             }
             orbit.isPredicted |= part.RecordedFrom > flown.flightEndUT - SameDate;
-            orbitSegments.Add(part.Moved(orbit));
+            foreach (Turned piece in Pieces(part))
+            {
+                if (piece.Hurries == null)
+                    orbitSegments.Add(piece.Moved(orbit));
+                else if (TryAddHurriedOrbit(piece, orbit, bodies, out List<TrajectoryPoint> samples))
+                    samples.ForEach(AddPoint);
+                else
+                    notDrawnWindows.Add(new RivalUtWindow { StartUT = piece.FromUT, EndUT = piece.UntilUT });
+            }
         }
 
         // Where the samples have the ship at a date, for one that waits there.
@@ -475,8 +538,8 @@ namespace Parsek
                 if (happened.eventType == PartEventType.InventoryPartPlaced && move.Hides?.Contains(happened.partPersistentId) == true)
                     continue;
                 PartEvent moved = happened;
-                double when = move.Told.UT + parts[at].AfterSeconds + (happened.ut - parts[at].RecordedUT);
-                moved.ut = at + 1 < parts.Count ? Math.Min(when, move.Told.UT + parts[at + 1].AfterSeconds) : when;
+                double when = parts[at].AfterSeconds + (happened.ut - parts[at].RecordedUT);
+                moved.ut = move.Told.WhenAt(move.Flies, at + 1 < parts.Count ? Math.Min(when, parts[at + 1].AfterSeconds) : when);
                 partEvents.Add(moved);
             }
             if (move.Hides == null)

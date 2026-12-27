@@ -50,10 +50,14 @@ namespace Parsek
             /// <summary>To its path; all 0 for nothing known, and it flies nose first then.</summary>
             internal Quaternion ToItsPath;
 
-            // In the axes of the body's own transform, y up its axis, at a date.
-            internal void At(double ut, out Vector3d place, out Quaternion attitude)
+            /// <summary>Goes by the clock of the ship.</summary>
+            internal bool ByShipsClock;
+
+            // In the axes of the body's own transform, y up its axis, at a date: where the orbit has it at the first one, over the
+            // ground of the second.
+            internal void At(double orbitUT, double ut, out Vector3d place, out Quaternion attitude)
             {
-                Vector3d at = Orbit.GetPositionAtUT(ut), speed = Orbit.GetPositionAtUT(ut + 0.5) - Orbit.GetPositionAtUT(ut - 0.5);
+                Vector3d at = Orbit.GetPositionAtUT(orbitUT), speed = Orbit.GetPositionAtUT(orbitUT + 0.5) - Orbit.GetPositionAtUT(orbitUT - 0.5);
                 double turned = TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Turns, ut) * (Math.PI / 180.0), cos = Math.Cos(turned), sin = Math.Sin(turned);
                 place = OverTheGround(at, cos, sin);
                 Vector3 forward = (Vector3)OverTheGround(speed, cos, sin).normalized, up = (Vector3)place.normalized;
@@ -76,7 +80,7 @@ namespace Parsek
         private bool TryFindStation(StandingLoopBeside beside, OrbitSegment told, List<StandingLoopTilt> tilts, double fromUT, double untilUT,
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, out BesideStation station)
         {
-            station = new BesideStation { BodyName = told.bodyName, Elements = told };
+            station = new BesideStation { BodyName = told.bodyName, Elements = told, ByShipsClock = beside.ByShipsClock };
             TrajectoryMath.BoundaryFrame.BodyRotation? body = bodies(told.bodyName)?.Rotation;
             if (!body.HasValue || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(told, body.Value.GravParameter, out station.Orbit))
                 return false;
@@ -112,7 +116,14 @@ namespace Parsek
             return true;
         }
 
-        private void AddBeside(RivalFlight flown, Turned part, StandingLoopBeside beside, OrbitSegment? on, StandingLoopLaunch launch, bool isDocked,
+        // The station a ship comes over from.
+        private sealed class FromStation
+        {
+            internal StandingLoopBeside Beside;
+            internal BesideStation Where;
+        }
+
+        private void AddBeside(RivalFlight flown, Turned part, StandingLoopWayShip ship, StandingLoopBeside beside, OrbitSegment? on, StandingLoopLaunch launch, bool isDocked,
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, ref int samplesLeft, ref int staySamplesLeft)
         {
             var dates = new List<double>();
@@ -120,8 +131,14 @@ namespace Parsek
             bool isKnown = TryFindStation(beside, launch.Orbits[beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out station);
             if (isKnown && on.HasValue)
             {
-                isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit ship) && on.Value.bodyName == station.BodyName;
-                station.Aimed = ship;
+                isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit aimed) && on.Value.bodyName == station.BodyName;
+                station.Aimed = aimed;
+            }
+            FromStation from = null;
+            if (isKnown && beside.From > 0)
+            {
+                from = new FromStation { Beside = ship.Besides[beside.From - 1] };
+                isKnown = TryFindStation(from.Beside, launch.Orbits[from.Beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out from.Where) && from.Where.BodyName == station.BodyName;
             }
             if (isKnown && isDocked && StaySamples(part, station) > staySamplesLeft - 3 && TryAddStay(part, beside, station))
                 return;
@@ -138,7 +155,7 @@ namespace Parsek
             var frames = new List<TrajectoryPoint>(dates.Count);
             foreach (double ut in dates)
             {
-                TrajectoryPoint? sample = Beside(flown, ref part, beside, station, isDocked ? part.RecordedFrom : ut - part.By, ut, isDocked, bodies);
+                TrajectoryPoint? sample = Beside(flown, ref part, beside, station, isDocked ? part.RecordedFrom : part.RecordedAt(ut), ut, isDocked, bodies, from);
                 if (!sample.HasValue)
                     continue;
                 frames.Add(sample.Value);
@@ -168,11 +185,17 @@ namespace Parsek
             double from = part.FromUT;
             if (!isDocked && beside.ComesFromUT.HasValue && beside.ComesFromUT.Value > part.RecordedFrom)
             {
-                from = Math.Min(part.UntilUT, beside.ComesFromUT.Value + part.By);
+                from = Math.Min(part.UntilUT, part.GameUT(beside.ComesFromUT.Value));
                 dates.Add(part.FromUT);
-                for (int i = FirstAt(flown.points, part.RecordedFrom); i < flown.points.Count && flown.points[i].ut + part.By < from; i++)
-                    if (flown.points[i].ut + part.By > part.FromUT)
-                        dates.Add(flown.points[i].ut + part.By);
+                double step = part.Hurries == null ? double.PositiveInfinity : HurryStep(part);
+                for (int i = FirstAt(flown.points, part.RecordedFrom); i < flown.points.Count && dates[dates.Count - 1] < from && dates.Count < most; i++)
+                {
+                    double next = Math.Min(from, part.GameUT(flown.points[i].ut));
+                    while (next - dates[dates.Count - 1] > step && dates.Count < most)
+                        dates.Add(dates[dates.Count - 1] + step);
+                    if (next > dates[dates.Count - 1] && next < from)
+                        dates.Add(next);
+                }
             }
             double lasts = part.UntilUT - from;
             if (lasts > 0.0)
@@ -189,22 +212,28 @@ namespace Parsek
         }
 
         private static TrajectoryPoint? Beside(RivalFlight flown, ref Turned part, StandingLoopBeside beside, in BesideStation station, double recordedUT, double ut,
-            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FromStation comesFrom = null)
+            => TryPlaceBeside(flown, ref part, beside, station, recordedUT, ut, isDocked, bodies, comesFrom, out Vector3d at, out Quaternion rotation) ? OverGround(station, ut, at, rotation) : null;
+
+        private static bool TryPlaceBeside(RivalFlight flown, ref Turned part, StandingLoopBeside beside, in BesideStation station, double recordedUT, double ut,
+            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FromStation comesFrom, out Vector3d at, out Quaternion rotation)
         {
             double there = !beside.ComesFromUT.HasValue || isDocked ? 1.0
                 : LoopStationAnchor.Smoothstep((recordedUT - beside.ComesFromUT.Value) / (beside.ComesUntilUT.Value - beside.ComesFromUT.Value));
             double still = !beside.LeavesFromUT.HasValue || isDocked ? 1.0
                 : 1.0 - LoopStationAnchor.Smoothstep((recordedUT - beside.LeavesFromUT.Value) / (beside.LeavesUntilUT.Value - beside.LeavesFromUT.Value));
-            Vector3d at = Vector3d.zero;
-            Quaternion rotation = Quaternion.identity;
-            bool isOwnKnown = (there < 1.0 || still < 1.0) && TryOwnPath(flown, ref part, station, recordedUT, ut, bodies, out at, out rotation);
+            at = Vector3d.zero;
+            rotation = Quaternion.identity;
+            bool isOwnKnown = (there < 1.0 || still < 1.0) && (comesFrom != null
+                ? TryPlaceBeside(flown, ref part, comesFrom.Beside, comesFrom.Where, recordedUT, ut, false, bodies, null, out at, out rotation)
+                : TryOwnPath(flown, ref part, station, recordedUT, ut, bodies, out at, out rotation));
             if (there > 0.0 || !isOwnKnown)
             {
                 if (beside.Places.Count == 0)
-                    return null;
+                    return false;
                 Vector3d ownPlace = at;
                 Quaternion ownAttitude = rotation;
-                station.At(ut, out Vector3d place, out Quaternion attitude);
+                station.At(station.ByShipsClock ? part.ClockUT(ut) : ut, ut, out Vector3d place, out Quaternion attitude);
                 PlaceAt(beside.Places, recordedUT, out Vector3d offset, out Quaternion turned);
                 if (isOwnKnown && still < 1.0)
                 {
@@ -224,6 +253,11 @@ namespace Parsek
                     rotation = LoopStationAnchor.BlendRotation(ownAttitude, rotation, there);
                 }
             }
+            return true;
+        }
+
+        private static TrajectoryPoint? OverGround(in BesideStation station, double ut, Vector3d at, Quaternion rotation)
+        {
             double far = at.magnitude;
             if (!(far > 0.0) || RacePayloadLimits.IsBad(far))
                 return null;
@@ -243,7 +277,9 @@ namespace Parsek
             TrajectoryPoint? own = PoseAt(flown, recordedUT);
             if (!own.HasValue || own.Value.bodyName != station.BodyName)
                 return false;
-            TrajectoryPoint moved = part.Moved(own.Value, bodies);
+            // A part that hurries moves each date by itself.
+            Turned now = part.AtRecorded(recordedUT);
+            TrajectoryPoint moved = part.Hurries == null ? part.Moved(own.Value, bodies) : now.Moved(own.Value, bodies);
             attitude = moved.rotation;
             if (station.Aimed.HasValue)
             {

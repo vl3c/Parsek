@@ -31,10 +31,11 @@ namespace Parsek
             int at = told.IndexOf(side);
             if (at >= 0)
                 return at + 1;
+            int from = BesideOf(ship, launch, told, side.From, leftBy);
             told.Add(side);
             var beside = new StandingLoopBeside
             {
-                RecordingId = leftBy(side.StationPid, side.StationGuid), Orbit = OrbitOf(launch, side.StationOrbit),
+                RecordingId = side.IsElsewhere ? null : leftBy(side.StationPid, side.StationGuid), Orbit = OrbitOf(launch, side.StationOrbit), ByShipsClock = side.ByShipsClock, From = from,
                 ComesFromUT = Known(side.ComesFromUT), ComesUntilUT = Known(side.ComesUntilUT), LeavesFromUT = Known(side.LeavesFromUT), LeavesUntilUT = Known(side.LeavesUntilUT),
                 Then = side.StationThen, ThenX = side.StationThenOffset.x, ThenY = side.StationThenOffset.y, ThenZ = side.StationThenOffset.z,
             };

@@ -60,6 +60,8 @@ namespace Parsek.Tests.LoopRules
             "rover-relay-recorded",
             // Docked for longer than a lap, up to months.
             "mun-minmus-stations-and-home", "kerbin-duna-station-ike-station", "kerbin-ground-laythe-tylo-stations", "mun-station-kerbin-station-duna-station",
+            // Faster or slower on its way at every launch, to meet its station.
+            "bdock-origin-redock-recorded", "bdock-redock-transfer-recorded", "bdock-station-flown-recorded", "station-trio-recorded",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });

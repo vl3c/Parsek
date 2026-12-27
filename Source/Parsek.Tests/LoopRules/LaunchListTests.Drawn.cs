@@ -125,13 +125,15 @@ namespace Parsek.Tests.LoopRules
             for (int n = 0; n < launches; n++)
             {
                 double from = loop.IsListed ? loop.Launches[n].UT : loop.FirstUT + n * loop.EverySeconds;
-                double until = from + (loop.IsListed ? loop.LoopWays[loop.Launches[n].Way].Seconds : loop.EverySeconds);
+                double until = loop.IsListed ? loop.LoopWays[loop.Launches[n].Way].OverUT(loop.Launches[n]) : from + loop.EverySeconds;
                 var dates = Enumerable.Range(0, DrawnDates).Select(k => from + (k + 0.5) * (until - from) / DrawnDates).ToList();
                 foreach (RivalLoopShip ship in ships.Values)
                 {
                     RivalLaunch launch = ship.At(from);
                     dates.AddRange(Enumerable.Range(0, 5).Select(k => launch.StartUT + (k + 0.37) * (launch.EndUT - launch.StartUT) / 5));
                 }
+                if (loop.IsListed)
+                    dates.AddRange(loop.Launches[n].Hurries.Values.SelectMany(h => h).SelectMany(h => Enumerable.Range(0, 10).Select(k => h.FromUT + (k + 0.37) * (h.UntilUT - h.FromUT) / 10)));
                 if (stationSeen.Count > 0)
                     dates.AddRange(DockedDates(loop, n));
                 foreach (double ut in dates.OrderBy(d => d))
@@ -240,7 +242,8 @@ namespace Parsek.Tests.LoopRules
         private static bool Hangs(RivalLoopShip ship, double ut)
         {
             RivalMove move = ship.At(ut).Move;
-            return move.Flies.Parts.Exists(p => p.InSpace && ut >= move.Told.UT + p.AfterSeconds && ut <= move.Told.UT + p.UntilSeconds);
+            double clock = ClockUT(move.Told, move.Flies, ut);
+            return move.Flies.Parts.Exists(p => p.InSpace && clock >= move.Told.UT + p.AfterSeconds && clock <= move.Told.UT + p.UntilSeconds);
         }
 
         // As LaunchStretchesTests: 10 s after the last sample the own ghost is drawn beside its fall by an offset that fades out.
