@@ -57,10 +57,15 @@ namespace Parsek.Tests
             },
         };
 
-        private static List<TrajectoryPoint> Frames(double ut, params TrackSection[] sections)
+        private static List<TrajectoryPoint> Frames(double ut, params TrackSection[] sections) => FramesOf(0, ut, sections);
+
+        private static List<TrajectoryPoint> EndFrames(double ut, params TrackSection[] sections)
+            => FramesOf(sections.Length - 1, ut, sections);
+
+        private static List<TrajectoryPoint> FramesOf(int section, double ut, TrackSection[] sections)
         {
             Assert.True(ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                new List<TrackSection>(sections), 0, out List<TrajectoryPoint> frames, out _, ut));
+                new List<TrackSection>(sections), section, out List<TrajectoryPoint> frames, out _, ut));
             return frames;
         }
 
@@ -115,7 +120,6 @@ namespace Parsek.Tests
             Assert.Same(own.frames, Frames(99.5, own, Orbit(99.0 + UnrecordedCoastBridge.MinHoleSeconds, 300.0)));
             Assert.NotSame(own.frames, Frames(99.5, own, Orbit(98.9 + UnrecordedCoastBridge.MinHoleSeconds, 300.0)));
             Assert.Same(own.frames, Frames(99.5, own, Orbit(100.0, 300.0, "Mun")));
-            Assert.Same(own.frames, Frames(99.5, own));
             // The orbit of a landed ship is a path through the ground.
             own.environment = SegmentEnvironment.SurfaceStationary;
             Assert.Same(own.frames, Frames(99.5, own, Orbit(100.0, 300.0)));
@@ -143,6 +147,70 @@ namespace Parsek.Tests
                 Samples(90.0, 100.0, "Kerbin", 90.0, 97.0),
                 Samples(100.0, 100.02, "Kerbin", 97.1), Orbit(100.02, 300.0));
             Assert.Equal(new[] { 90.0, 97.0, 97.1, 100.02 }, frames.ConvertAll(p => p.ut));
+        }
+
+        private static TrackSection In(SegmentEnvironment environment, TrackSection section)
+        {
+            section.environment = environment;
+            return section;
+        }
+
+        [Fact]
+        // catches: a ship in orbit left standing over the ground for the last 1 to 3 s of its recording, up to 6 km behind.
+        public void TheRecordingsOwnEnd_IsReachedAsTheShipFlew()
+        {
+            // One sample after a coast: on along the orbit it coasted in on.
+            TrackSection own = Samples(98.0, 101.0, "Kerbin", 99.0);
+            List<TrajectoryPoint> frames = EndFrames(100.5, Orbit(50.0, 98.0), own);
+            Assert.Equal(new[] { 99.0, 101.0 }, frames.ConvertAll(p => p.ut));
+            Assert.Equal(2.0 * DegPerSecond, frames[1].longitude, 6);
+            Assert.Equal(99000.0, frames[1].altitude, 3);
+
+            // After a burn that orbit is not the ship's any more: on along its own last stretch.
+            TrackSection burn = In(SegmentEnvironment.ExoPropulsive, Samples(98.0, 101.0, "Kerbin", 98.0, 99.0));
+            Assert.Equal(101000.0, EndFrames(100.5, Orbit(50.0, 98.0), burn)[2].altitude, 3);
+            frames = EndFrames(100.5, Orbit(50.0, 90.0),
+                In(SegmentEnvironment.ExoPropulsive, Samples(90.0, 99.0, "Kerbin", 98.0, 99.0)), own);
+            Assert.Equal(101000.0, frames[frames.Count - 1].altitude, 3);
+        }
+
+        [Fact]
+        public void TheRecordingsOwnEnd_HoldsTheLastSample_WhereNoWayIsKnown()
+        {
+            // Inside the samples nothing is solved.
+            TrackSection own = Samples(90.0, 101.0, "Kerbin", 98.0, 99.0);
+            Assert.Same(own.frames, EndFrames(98.5, own));
+            // On the ground and in the air.
+            foreach (SegmentEnvironment e in new[] { SegmentEnvironment.SurfaceStationary, SegmentEnvironment.SurfaceMobile,
+                SegmentEnvironment.Atmospheric, SegmentEnvironment.Approach })
+                Assert.Same(own.frames, EndFrames(100.5, Orbit(50.0, 90.0), In(e, own)));
+            // One sample and nothing before it, or too long without one.
+            TrackSection lone = Samples(99.0, 101.0, "Kerbin", 99.0);
+            Assert.Same(lone.frames, EndFrames(100.5, lone));
+            TrackSection late = Samples(90.0, 99.0 + DebrisRelativePlaybackPolicy.CarryOnMaxSeconds + 0.1, "Kerbin", 98.0, 99.0);
+            Assert.Same(late.frames, EndFrames(100.5, late));
+        }
+
+        [Fact]
+        // catches: the ghost stepping back onto its last sample in the moment the recording ends.
+        public void TheEnd_IsPastTheLastSample_OnlyForAShipInSpace()
+        {
+            TrackSection own = Samples(90.0, 101.0, "Kerbin", 98.0, 99.0);
+            Recording rec = Of(own);
+            Assert.True(GhostPlaybackEngine.EndsPastItsLastSample(rec));
+            Assert.False(GhostPlaybackEngine.EndsPastItsLastSample(Of(In(SegmentEnvironment.SurfaceStationary, own))));
+            Assert.False(GhostPlaybackEngine.EndsPastItsLastSample(Of(Samples(90.0, 99.0, "Kerbin", 98.0, 99.0))));
+            Assert.False(GhostPlaybackEngine.EndsPastItsLastSample(Of(own, Orbit(101.0, 300.0))));
+            rec.Points.Add(new TrajectoryPoint { ut = 101.0, bodyName = "Kerbin" });
+            Assert.False(GhostPlaybackEngine.EndsPastItsLastSample(rec));
+        }
+
+        private static Recording Of(params TrackSection[] sections)
+        {
+            var rec = new Recording { ExplicitStartUT = sections[0].startUT, ExplicitEndUT = sections[sections.Length - 1].endUT };
+            rec.TrackSections.AddRange(sections);
+            rec.Points.AddRange(sections[0].frames);
+            return rec;
         }
 
         [Fact]

@@ -527,6 +527,19 @@ namespace Parsek
 
             if (traj.Points != null && traj.Points.Count > 0)
             {
+                // The ship goes on past its last sample to the end of the recording, and is held where it got to.
+                if (EndsPastItsLastSample(traj))
+                {
+                    ParsekLog.VerboseRateLimited(
+                        "Engine",
+                        "endpoint-past-last-sample-" + (traj.RecordingId ?? index.ToString(CultureInfo.InvariantCulture)),
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Endpoint past the last sample: recordingId={0} index={1} lastSampleUT={2:F2} endUT={3:F2}",
+                            traj.RecordingId ?? "<none>", index, traj.Points[traj.Points.Count - 1].ut, traj.EndUT),
+                        5.0);
+                    PositionInRangeGhost(index, traj, state, traj.EndUT, true, out _);
+                    return;
+                }
                 positioner.PositionAtPoint(index, traj, state, traj.Points[traj.Points.Count - 1]);
                 return;
             }
@@ -540,6 +553,23 @@ namespace Parsek
             if (traj.HasOrbitSegments)
                 positioner.PositionFromOrbit(index, traj, state,
                     traj.OrbitSegments[RecordingEndpointResolver.LastEndingOrbitSegmentIndex(traj.OrbitSegments)].endUT);
+        }
+
+        /// <summary>
+        /// Does the recording end with a section in space whose last sample, the recording's own, lies a moment before
+        /// the end? The in-range draw moves the ship on through that moment.
+        /// </summary>
+        internal static bool EndsPastItsLastSample(IPlaybackTrajectory traj)
+        {
+            List<TrackSection> sections = traj.TrackSections;
+            if (sections == null || sections.Count == 0)
+                return false;
+            TrackSection own = sections[sections.Count - 1];
+            return own.referenceFrame == ReferenceFrame.Absolute
+                && (own.environment == SegmentEnvironment.ExoBallistic || own.environment == SegmentEnvironment.ExoPropulsive)
+                && own.frames != null && own.frames.Count > 0
+                && own.frames[own.frames.Count - 1].ut == traj.Points[traj.Points.Count - 1].ut
+                && traj.EndUT > own.frames[own.frames.Count - 1].ut && traj.EndUT <= own.endUT;
         }
 
         /// <summary>
@@ -576,7 +606,8 @@ namespace Parsek
         internal static double ResolveRecordingEndpointPlaybackUT(IPlaybackTrajectory traj)
         {
             // Preserve endpoint-hold semantics: point-backed recordings hold the
-            // last sampled pose even when ExplicitEndUT extends beyond it.
+            // last sampled pose even when ExplicitEndUT extends beyond it, save a
+            // ship in space (EndsPastItsLastSample).
             if (traj?.Points != null && traj.Points.Count > 0)
                 return traj.Points[traj.Points.Count - 1].ut;
             if (traj != null && traj.HasOrbitSegments)
