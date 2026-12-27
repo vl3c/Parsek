@@ -6,7 +6,7 @@ tier = "operator"
 # flies mission A into orbit, upgrades the Runway, and rewinds to A's launch. In the past he hires a
 # kerbal and flies a mission B. While A's replay is still under way he quits to the main menu and loads
 # the save again. The rewound timeline must go on as if he had never left.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1059`, 331 s).
 #
 # WHY. Read over every spec's steps: no lane has an `ExitToMainMenu` or a restart after an
 # `InvokeRewindToLaunch`. SWS-2 and QTM-1 leave for the menu with no rewind behind them, QL-23 restarts
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "Mission A is put into orbit and committed and the Runway is upgraded; after Rewind to Launch the player hires a kerbal and flies a mission B, quits to the main menu while A's replay is under way and loads the save again: money, kerbals and ships are as he left them, the upgrade is still ahead and refused, and at their times it is built once and A's ship is put back once beside B's."
 instanceProfile = "stock-tree"
-tags = ["RWL-1", "career", "ledger", "rewind", "rewind-to-launch", "main-menu", "cold-load", "same-craft-pid", "end-spawn", "tracking-station", "ground-truth", "ingame-batch", "editor", "pending-flight"]
+tags = ["RWL-1", "career", "ledger", "rewind", "rewind-to-launch", "main-menu", "cold-load", "same-craft-pid", "end-spawn", "tracking-station", "ground-truth", "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

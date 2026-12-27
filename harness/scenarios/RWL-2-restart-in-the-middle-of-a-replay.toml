@@ -7,7 +7,7 @@ tier = "operator"
 # A's ghost. With the ghost in view he quits to the main menu and closes the game. He starts KSP again and
 # loads the save on his ship: A's ghost must fly on in front of him, and at its end A's ship is real
 # again, once.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1105`, 323 s).
 #
 # WHY. Read over every spec's steps: no lane restarts the game after a Rewind to Launch. QL-23, the nearest,
 # restarts BEFORE its rewind (a killed process, then the rewind in the new one); RF-29 restarts after a
@@ -42,7 +42,7 @@ tier = "operator"
 # =====================================================================================
 description = "Mission A is put into orbit, committed and rewound to its launch; the player hires a kerbal, flies a second ship up beside A's ghost, quits to the main menu and closes the game; a new KSP process loads the save on that ship: money, kerbals and ships are as he left them, A's ghost is drawn again in the middle of its flight, and at its end A's ship is real once beside his own."
 instanceProfile = "stock-tree"
-tags = ["RWL-2", "career", "ledger", "rewind", "rewind-to-launch", "main-menu", "relaunch", "cold-load", "ghost-census", "same-craft-pid", "end-spawn", "ground-truth", "ingame-batch", "editor", "pending-flight"]
+tags = ["RWL-2", "career", "ledger", "rewind", "rewind-to-launch", "main-menu", "relaunch", "cold-load", "ghost-census", "same-craft-pid", "end-spawn", "ground-truth", "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

@@ -7,7 +7,7 @@ tier = "operator"
 # boards (the pod stores it), a crew report is run in the pod, and Jeb goes out again and presses
 # "Take Data (2)" on the pod: both results move to him at once. He boards, the flight is saved, the
 # ship recovered, and the player rewinds to the launch and lets the clock pass the recovery.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1042`, 153 s).
 #
 # WHY. Grepped over every spec: SDM-1 takes ONE experiment's data in orbit and never recovers it.
 # No lane takes data out of a pod or a container, and none recovers and rewinds science a kerbal
@@ -38,7 +38,7 @@ tier = "operator"
 description = "On cs-career-mun4 a kerbal writes an EVA report on the pad and boards, runs the crew report, goes out again and takes both results out of the pod in one press, boards with them, and the ship is saved and recovered; after a Rewind to Launch the science is gone, and once the clock passes the recovery each result counts exactly once and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["SDM-2", "career", "ledger", "science", "science-data", "eva", "recovery", "rewind",
-        "rewind-to-launch", "ground-truth", "ingame-batch", "editor", "pending-flight"]
+        "rewind-to-launch", "ground-truth", "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

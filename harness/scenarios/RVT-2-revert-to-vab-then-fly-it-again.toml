@@ -6,7 +6,7 @@ tier = "operator"
 # first try the ship has already dropped a part with control (so there is a rewind point). He
 # launches the same ship again from that editor, does the same, saves it, and later rewinds to
 # its launch. Only the second try may exist, and only its launch may be paid for.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1039`, 189 s).
 #
 # WHY. Read over every spec's steps: REV-1 is the only lane that reverts to the VAB, and the ship
 # it launches afterwards is not recorded. RVT-1 is this lane with Revert to Launch.
@@ -37,7 +37,7 @@ description = "On cs-career-mun4 a ship drops a second one with control in orbit
 instanceProfile = "stock-tree"
 tags = ["RVT-2", "career", "ledger", "revert", "stock-revert", "revert-to-editor",
         "rewind", "rewind-to-launch", "end-spawn", "tracking-station",
-        "ground-truth", "ingame-batch", "editor", "pending-flight"]
+        "ground-truth", "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

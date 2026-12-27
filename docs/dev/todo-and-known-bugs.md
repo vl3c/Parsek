@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits~~ [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; FIXED 2026-12-27, not seen in a flight yet, lane RW-30 is owed]
+## ~~REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits~~ [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; FIXED 2026-12-27, seen in lane RW-30, run `2026-12-27_1029`]
 
 - A ship is flown to orbit and left there, another mission is flown, then the ship is taken up again from the Tracking Station. Rewind to Launch of the mission in between lands while the ship should be waiting in orbit. It was taken out of the world, which is right (its second flight is ahead), but no ghost stood in for it until that flight started. Evidence on the PC: `automation\results-archive\2026-12-27_0835_TSD-2-no-terminate-before-a-later-flight`.
 - Cause: the rewind's spawn strip removed the ship (`Rewind strip scope: strip spawned pid=... via superseding-continuation-replays`) one step before `ApplyRewindVesselHolds`, and only a held ship gets the waiting ghost.

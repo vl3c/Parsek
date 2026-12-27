@@ -6,7 +6,7 @@ tier = "operator"
 # A lab in orbit is recorded and lets its tender go. The player presses ] and [ five times, turns
 # each ship a little, saves on the way, and leaves for the Space Center. Then he presses Rewind to
 # Launch and lets the clock run.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1045`, 112 s).
 #
 # WHAT STOCK DOES (1.12.5, decompiled). `VesselSwitching.Update` is the only reader of the two keys
 # (`GameSettings.FOCUS_PREV_VESSEL` / `FOCUS_NEXT_VESSEL`); it takes the next loaded ship and calls
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "A lab and the tender it dropped, one mission, are switched between five times with stock's own [ and ] keys while recording, each ship turned a little and the game saved on the way; each press takes up that ship's own recording, the mission commits as two recordings, and after a Rewind to Launch both ships come back exactly once, on their recorded orbits."
 instanceProfile = "stock-minimal"
-tags = ["SWK-1", "vessel-switch", "switch-keys", "cycle-vessel", "post-switch", "bg-member", "undock", "rewind", "rewind-to-launch", "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode", "pending-flight"]
+tags = ["SWK-1", "vessel-switch", "switch-keys", "cycle-vessel", "post-switch", "bg-member", "undock", "rewind", "rewind-to-launch", "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"

@@ -7,7 +7,7 @@ tier = "operator"
 # the Tracking Station, flies it on to 200 km and commits the flight. Then he rewinds to A's launch once
 # more: both flights play, and the ship must be in the world once, at the end of its last flight, with
 # each flight's cost and crew counted once.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1059`, 270 s).
 #
 # WHY. Read over every spec's steps: FW-24 and TSD-2 fly the ORIGINAL ship on and rewind; MINE-13 flies a
 # put-back rover on and stops before a second rewind; CI-13 flies a found rover. None rewinds a flight
@@ -40,7 +40,7 @@ tier = "operator"
 # =====================================================================================
 description = "Mission A is put into orbit, committed and rewound; its ship is put back, taken over in the Tracking Station, flown on to a higher orbit and committed; after a second Rewind to Launch both flights play, no real ship stands between them, and the ship is in the world once, at the end of its last flight, with money, crew and orbit as after that flight."
 instanceProfile = "stock-tree"
-tags = ["RWL-3", "career", "ledger", "rewind", "rewind-to-launch", "switch-segment", "put-back-ship", "end-spawn", "tracking-station", "ground-truth", "ingame-batch", "editor", "pending-flight"]
+tags = ["RWL-3", "career", "ledger", "rewind", "rewind-to-launch", "switch-segment", "put-back-ship", "end-spawn", "tracking-station", "ground-truth", "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

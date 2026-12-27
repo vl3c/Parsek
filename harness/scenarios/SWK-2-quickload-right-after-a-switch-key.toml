@@ -6,7 +6,7 @@ tier = "operator"
 # SWK-1's pair. The player presses ] to the tender and at once F5: at that moment Parsek has a
 # mission and no running recorder, because nothing has been done with the tender yet. He flies on
 # with both ships, presses F9, goes back and forth again, leaves, and presses Rewind to Launch.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1047`, 111 s).
 #
 # WHAT COULD BREAK. The F5 is written by the no-recorder branch of `SaveActiveTreeIfAny`, and the
 # F9 comes back through `ParsekFlight.RestoreActiveTreeFromPendingForVesselSwitch`, which has to
@@ -28,7 +28,7 @@ tier = "operator"
 # =====================================================================================
 description = "With a mission of two ships under way the player presses stock's ] key to the dropped tender and quicksaves before doing anything with it, flies on, quickloads, switches to and fro again and leaves; both recordings are taken up again after the quickload, the mission commits as two recordings, and after a Rewind to Launch both ships come back exactly once."
 instanceProfile = "stock-minimal"
-tags = ["SWK-2", "vessel-switch", "switch-keys", "cycle-vessel", "post-switch", "quicksave", "quickload", "bg-member", "undock", "rewind", "rewind-to-launch", "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode", "pending-flight"]
+tags = ["SWK-2", "vessel-switch", "switch-keys", "cycle-vessel", "post-switch", "quicksave", "quickload", "bg-member", "undock", "rewind", "rewind-to-launch", "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"

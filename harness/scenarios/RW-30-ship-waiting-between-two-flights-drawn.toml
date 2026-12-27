@@ -42,12 +42,12 @@ id = "RW-30-ship-waiting-between-two-flights-drawn"
 # end of the second flight. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once.
 # (7) 36 to 38 until read. (8) operator. (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1029`, 251 s).
 # =============================================================================
 tier = "operator"
 description = "A ship that waits between two of its flights is drawn there after a rewind: on cs-career-mun4 a ship flies to orbit, another mission is flown an orbit later, the ship is flown on from the Tracking Station; after a Rewind to Launch of the mission in between a probe flown near the waiting ship sees it once as a hold ghost and no live ship, the ghost gives way to the second flight's replay, and at that flight's end the real ship is there once."
 instanceProfile = "stock-tree"
-tags = ["RW-30", "career", "rewind", "rewind-to-launch", "rewind-hold", "claimed-vessel", "hold-ghost", "switch-segment", "tracking-station", "pending-flight"]
+tags = ["RW-30", "career", "rewind", "rewind-to-launch", "rewind-hold", "claimed-vessel", "hold-ghost", "switch-segment", "tracking-station", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

@@ -6,7 +6,7 @@ tier = "operator"
 # Two ships of a committed mission are replayed after a Rewind to Launch. In the Tracking Station
 # the player clicks the ghost of the lab and presses Warp to Spawn in the popup. The clock has to
 # stand at the end of its recording, and the lab has to be there once, picked, and ready to fly.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1103`, 114 s).
 #
 # THE CODE. `ParsekTrackingStation.OpenGhostActionPopup` draws the popup; its button calls
 # `MaterializeSelectedGhost`, which jumps the clock (`TimeJumpManager.ExecuteForwardJump`), forces the
@@ -40,7 +40,7 @@ tier = "operator"
 # =====================================================================================
 description = "After a Rewind to Launch the player clicks the ghost of the lab in the Tracking Station and presses Warp to Spawn: the clock stands at the end of its recording, the lab is there once, selected and flyable, and the tender whose end the jump also passed is back once too, both on their recorded orbits."
 instanceProfile = "stock-minimal"
-tags = ["TSW-1", "tracking-station", "warp-to-spawn", "ghost-popup", "forward-jump", "end-spawn", "rewind", "rewind-to-launch", "undock", "leaf-placement", "tracking-station-fly", "kerbin", "science-mode", "pending-flight"]
+tags = ["TSW-1", "tracking-station", "warp-to-spawn", "ghost-popup", "forward-jump", "end-spawn", "rewind", "rewind-to-launch", "undock", "leaf-placement", "tracking-station-fly", "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"

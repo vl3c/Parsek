@@ -116,7 +116,7 @@ steps = [
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
   { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
   { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Jebbro Kerman" },   expect = "REJECTED", budget = 60 },
-  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "editor", act = "close" },                    expect = "OK", budget = 120 },
 
   # A minute before the recovery nothing has paid; a minute after, everything has, once.
   { cmd = "WarpToUT",       args = { ut = "${rec.ut-60}", maxRate = "100" },               expect = "OK", budget = 180 },
