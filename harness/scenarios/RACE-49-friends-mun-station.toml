@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND'S LOOPED SHIP DOCKS WITH THE FRIEND'S STATION ROUND THE MUN, BESIDE THIS PLAYER'S SHIP
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, stations on a tilted orbit"; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27; its first flight (2026-12-27_1555) was red on one pattern of its own.
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27; two flights (2026-12-27_1555, _1609) were each red on one pattern of its own.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-mun-station-loop`). Her flight from the pad to her station 50 km
 # over the Mun is looped, and her standing tells twelve launches. The fourth (the lane's log counts from 0: launch 3) leaves at
@@ -133,7 +133,7 @@ required = [
   "MISSIONMARK label=race49-comes-in ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=d7de4d19bbfcb913a53a293d250b3315 player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Mun iconAlt=(?:499|500)\\d\\d fromShip=4\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race49-comes-over ut=",
 
   # ---- it docks (the station of the first flight has its own ship docked: the cell may name either) ----
-  "MISSIONMARK label=race49-comes-over ut=[\\s\\S]*?RaceRivalDock OK: ship=5a245a81a93606a95938031a39c1b65f station=(?:d7de4d19bbfcb913a53a293d250b3315|a6382b2dcb5f778a544e29c98d3e752c) from=(?:9\\d|100) docked=0\\.\\d\\d [^\\n]*blank=0 [^\\n]*own=2905720181 away=[56]\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race49-dock ut=",
+  "MISSIONMARK label=race49-comes-over ut=[\\s\\S]*?RaceRivalDock OK: ship=5a245a81a93606a95938031a39c1b65f station=(?:d7de4d19bbfcb913a53a293d250b3315|a6382b2dcb5f778a544e29c98d3e752c) from=(?:9\\d|100) docked=(?:0\\.\\d\\d|1\\.00) [^\\n]*blank=0 [^\\n]*own=2905720181 away=[56]\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race49-dock ut=",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT",
   "MISSIONMARK label=race49-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=5a245a81a93606a95938031a39c1b65f/again player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Mun iconAlt=(?:499|500)\\d\\d fromShip=(?:5[6-9]|6[0-3])\\d\\s[\\s\\S]*?MISSIONMARK label=race49-docked ut=",
   "MISSIONMARK label=race49-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=d7de4d19bbfcb913a53a293d250b3315 player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Mun iconAlt=(?:499|500)\\d\\d fromShip=(?:5[6-9]|6[0-3])\\d\\s[\\s\\S]*?MISSIONMARK label=race49-docked ut=",

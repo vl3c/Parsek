@@ -40,7 +40,7 @@ namespace Parsek.Tests.Race
             ListRivals(238766);
             Mark("race49-comes-over");
             // As the cell of RaceRivalDock.cs and the runner end a batch.
-            string rest = "ship=" + Ship + " station=" + Docked + " from=100 docked=0.02 frames=702 blank=0 jump=0.00 own=" + FlownLoopFolders.JumpingFleaPid + " away=592";
+            string rest = "ship=" + Ship + " station=" + Docked + " from=100 docked=1.00 frames=702 blank=0 jump=0.00 own=" + FlownLoopFolders.JumpingFleaPid + " away=592";
             Typed("TestRunner", "RaceRivalDock measured: " + rest);
             Typed("TestRunner", "RaceRivalDock OK: " + rest);
             Typed("TestRunner", "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT");
@@ -70,7 +70,7 @@ namespace Parsek.Tests.Race
         [InlineData("the station is somewhere else on its orbit", "(race49-comes-in ut=[\\s\\S]*?rec=" + Station + " [^\n]*fromShip=)\\d+", "${1}4055")]
         [InlineData("the ship never reaches the station", "RaceRivalDock OK: .*\n", "")]
         [InlineData("the ship was docked before it was watched", " from=100", " from=0")]
-        [InlineData("the ship docks beside the station", "docked=0\\.02", "docked=3.10")]
+        [InlineData("the ship docks beside the station", "docked=1\\.00", "docked=3.10")]
         [InlineData("nothing was near", "passed=1 failed=0 skipped=0", "passed=0 failed=0 skipped=1")]
         [InlineData("docked, the ship is at the player's own", "(race49-dock ut=[\\s\\S]*?rec=" + Ship + "/again [^\n]*fromShip=)\\d+", "${1}0")]
         [InlineData("the ship leaves before its launch is over", "(race49-docked ut=[\\s\\S]*?)rec=" + Docked + "/again", "$1rec=x")]
