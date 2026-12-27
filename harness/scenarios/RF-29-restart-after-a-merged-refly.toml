@@ -30,10 +30,10 @@ tier = "operator"
 # 8 + 8 + 21 + 15 + 14 s at 1x, the last one over a 10 s census heartbeat. (6) seam steps, each budgeted;
 # retry none. (8) operator; two boots.
 # =====================================================================================
-description = "RF-29 (not flown yet): a tender dropped by the orbital lab is re-flown and merged, the game is quit and started again as a new process, and the cold load must give back the same rewind point, slot states and recordings: the lost attempt stays hidden, the lab and the tender are in the world once each on their recorded orbits, and the lab's own slot can still be re-flown and merged with the merged attempt's ghost beside it."
+description = "A tender dropped by the orbital lab is re-flown and merged, the game is quit and started again as a new process, and the cold load must give back the same rewind point, slot states and recordings: the lost attempt stays hidden, the lab and the tender are in the world once each on their recorded orbits, and the lab's own slot can still be re-flown and merged with the merged attempt's ghost beside it."
 instanceProfile = "stock-minimal"
 tags = ["RF-29", "refly", "rewind-to-separation", "refly-merge", "relaunch", "cold-load", "two-slots",
-        "stash", "separation", "docking-port", "supersede", "deferred-spawn", "leaf-placement"]
+        "stash", "separation", "docking-port", "supersede", "deferred-spawn", "leaf-placement", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/lab-lko-tender-rcs"
@@ -119,7 +119,7 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "warp-1x"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# DERIVED (see NUMBERS); read on the first flight.
+# See NUMBERS.
 count = { min = 5, max = 5 }
 
 # Report-only until the first green flight: one row for each merge.
