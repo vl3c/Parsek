@@ -3169,18 +3169,19 @@ namespace Parsek
         /// </summary>
         internal static LoopStationApproachFrame ComputeStationApproachFrame(
             LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
-            in LoopApproachTimeline timeline)
+            in LoopApproachTimeline timeline, bool onTurnedWay = false)
         {
             if (!timeline.Active || plan == null)
-                return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds);
-            double rampStartUT = timeline.ToTimelineUT(plan.RampStartUT);
+                return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds, onTurnedWay);
+            double rampFromUT = onTurnedWay ? LoopStationAnchor.TurnedWayRampStartUT(plan, leftoverSeconds) : plan.RampStartUT;
+            double rampStartUT = timeline.ToTimelineUT(rampFromUT);
             double meetingUT = timeline.ToTimelineUT(plan.MeetingUT);
-            if (timeline.HoldsBetween(plan.RampStartUT, plan.MeetingUT))
-                rampStartUT = Math.Max(rampStartUT, meetingUT - (plan.MeetingUT - plan.RampStartUT));
+            if (timeline.HoldsBetween(rampFromUT, plan.MeetingUT))
+                rampStartUT = Math.Max(rampStartUT, meetingUT - (plan.MeetingUT - rampFromUT));
             LoopStationApproachFrame frame = LoopStationAnchor.ComputeFrameOnAxis(
                 plan, timeline.NowUT, leftoverSeconds,
                 rampStartUT, meetingUT,
-                timeline.ToTimelineUT(plan.HandOverEndUT), timeline.ToTimelineUT(plan.DockUT));
+                timeline.ToTimelineUT(plan.HandOverEndUT), timeline.ToTimelineUT(plan.DockUT), onTurnedWay);
             if (frame.Stretch == StationApproachStretch.None)
             {
                 frame.PositionUT = loopUT;
@@ -3188,7 +3189,9 @@ namespace Parsek
                 return frame;
             }
             frame.CoastLeadSeconds = timeline.CoastLeadAt(frame.PositionUT);
+            double besideUT = timeline.ToRecordedUT(frame.BesideUT);
             frame.PositionUT = timeline.ToRecordedUT(frame.PositionUT);
+            frame.AheadBesideSeconds = besideUT - frame.PositionUT;
             frame.WrapSeconds = frame.PositionUT - loopUT - frame.SkewSeconds;
             return frame;
         }

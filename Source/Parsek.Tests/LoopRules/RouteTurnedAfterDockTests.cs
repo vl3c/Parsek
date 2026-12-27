@@ -510,7 +510,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("abca", "dock0", 2, 300.0, 1.0)]
         [InlineData("abca", "way1", 1, 60.0, 1.0)]
         [InlineData("abca", "way1", 1, 300.0, 1.0)]
-        [InlineData("abca", "way1", 2, 300.0, 40.0)]
+        [InlineData("abca", "way1", 2, 300.0, 1.0)]
+        [InlineData("abca", "way1", 2, -600.0, 1.0)]
         [InlineData("abca", "dock1", 2, 300.0, 301.0)]
         [InlineData("abca", "way2", 2, 60.0, 1.0)]
         [InlineData("abca", "way2", 0, 300.0, 1.0)]
@@ -531,6 +532,29 @@ namespace Parsek.Tests.LoopRules
             Assert.True(stepped < stepsBy, "the ship steps by " + F(stepped));
             Assert.False(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
             IsAtItsStations(t, at + 1.0);
+        }
+
+        // catches: a ship too late to make its time up at a pushed station, which holds the route: it flies its last seconds into
+        // the stay, but it was still partly on its own path at the dock and jumped 165 m when the stay drew it beside the station alone.
+        [Fact]
+        public void AStationPushedFar_IsReachedLate_WithoutAJumpAtTheDock()
+        {
+            Tour t = Fly("abca");
+            double at = t.At("way0");
+            Ticks(t.Flight.NowUT, at);
+            // 4.5 km wider for one lap, and back.
+            OrbitSegment orbit = world.StationOrbit(t.Pids[2]);
+            double back = at + 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis + 4500.0, 3) / world["Kerbin"].gravParameter);
+            PushStation(t.Pids[2], 4500.0, at + 0.1);
+            Ticks(at + 0.2, back);
+            Assert.True(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
+            PushStation(t.Pids[2], -4500.0, back);
+            Ticks(back + 0.1, t.Docks[1] - 1.0);
+            Vector3d At(double s) => ShipAt(t.Flight, t.Docks[1] + s) - (world.StationPos(t.Pids[2], t.Docks[1] + s) - world.BodyPos("Kerbin", t.Docks[1] + s));
+            Vector3d earlier = At(-0.2), before = At(-0.1), after = At(0.1);
+            Assert.InRange(before.magnitude, 500.0, 3000.0);
+            double jump = (after - before - 2.0 * (before - earlier)).magnitude;
+            Assert.True(jump < 1.0, "it jumps by " + F(jump));
         }
 
         // catches: the way a ship left on kept past its next dock, or taken for the way after it: two nudges one after the other on

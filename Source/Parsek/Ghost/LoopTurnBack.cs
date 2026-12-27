@@ -242,6 +242,7 @@ namespace Parsek
         /// launch's up to the planet's edge, an orbit arrival's from the target's edge on; null for every
         /// other placement.</summary>
         public LaunchSideTurn LaunchTurn { get; private set; }
+        private LaunchCutClock launchClock;
         /// <summary>The recorded instant being drawn: how the ground stood under the sample, which a
         /// <see cref="LaunchTurn"/> that tilts depends on, and whether a <see cref="PathTurn"/> has begun.</summary>
         internal double DrawnUT { get; private set; }
@@ -255,6 +256,7 @@ namespace Parsek
         {
             LoopTurnBack turned = this;
             turned.LaunchTurn = clock?.TurnAt(drawnUT);
+            turned.launchClock = clock;
             // A later piece turned to a parked ship hands out its samples at the target turned already.
             if (turned.LaunchTurn != null && turned.LaunchTurn.PiecesTurnTheirSamples
                 && turned.LaunchTurn.IsAt(TurnedConicBodies.Planet))
@@ -411,7 +413,7 @@ namespace Parsek
         // Only a sample turned back to its recorded place in space takes the window's turn: a body the
         // flight stood on has turned under it (LaunchSideTurn), but for a flight that has left it for a station.
         private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
-            => LaunchTurn != null && LaunchTurn.Stands ? 0.0
+            => LaunchTurn?.Stands == true || launchClock?.IsLeftBehind(bodyName, DrawnUT) == true ? 0.0
                 : LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
                 && (drawn.IsOrbitOnly(bodyName) || LaunchTurn.LeavesTheGroundAtUT.HasValue)
                     ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
@@ -461,7 +463,7 @@ namespace Parsek
                 return ShiftFor(bodyName, knobShiftSeconds);
             double shift = ResolveAnchoredShiftSeconds(
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT);
-            return LaunchTurn == null
+            return LaunchTurn == null && launchClock == null
                 ? shift : WithLaunchSideTurn(shift, Bodies?.DrawnBodiesFor(anchorRecordingId), bodyName);
         }
 
