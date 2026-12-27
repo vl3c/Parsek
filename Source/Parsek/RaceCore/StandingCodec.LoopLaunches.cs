@@ -7,9 +7,12 @@ namespace Parsek
     // A loop whose launches differ from the flown flight by more than their date (design 6.1, 7.7). The launches of one
     // loop fly alike but for the orbits they are aimed on, so what they share is written once, as a WAY:
     //   part = <seconds after the launch> <recorded date> <seconds> <degrees beside the launch's turn> <orbit>
-    // with the orbit "-" for the recording itself, "stands" for a ship that waits on the ground, else the place of one of
-    // the launch's own orbits, from 0:
+    // with the orbit "-" for the recording itself, "stands" for a ship that waits on the ground, "hangs" for one that waits in
+    // space where it is recorded, else the place of one of the launch's own orbits, from 0, or "hangs" and that place for one
+    // that waits there:
     //   orbit = <body> <sma> <ecc> <inc> <lan> <argPe> <mna> <epoch>
+    // A build that does not know "hangs" leaves out the row. The ships that fly one loop at the same time have a row each; a
+    // build that does not know their "number" reads the first of them and passes over the others as overlapping it.
     internal static partial class StandingCodec
     {
         internal const string NodeLoopWay = "WAY";
@@ -18,7 +21,10 @@ namespace Parsek
         internal const string KeyTurn = "turn";
         internal const string KeyPart = "part";
         internal const string KeyOrbit = "orbit";
-        private const string PartAsRecorded = "-", PartStands = "stands";
+        private const string PartAsRecorded = "-", PartStands = "stands", PartHangs = "hangs";
+        internal const string KeyLoopNumber = "number";
+        /// <summary>One for each transfer window that passes on the way: more than the game sends.</summary>
+        internal const int MaxLoopNumber = 99;
 
         /// <summary>The most launches of one loop: more than a writer keeps (<see cref="LoopLaunches"/>).</summary>
         internal const int MaxLoopLaunches = 100;
@@ -39,7 +45,7 @@ namespace Parsek
                     of.AddValue(KeyRecordingId, ship.RecordingId);
                     foreach (StandingLoopPart part in ship.Parts)
                         of.AddValue(KeyPart, string.Join(" ", Number(part.AfterSeconds), Number(part.RecordedUT), Number(part.Seconds), Number(part.TurnDegrees),
-                            part.Stands ? PartStands : part.Orbit < 0 ? PartAsRecorded : Number(part.Orbit)));
+                            part.Stands && !part.InSpace ? PartStands : (part.Stands ? PartHangs : part.Orbit < 0 ? PartAsRecorded : "") + (part.Orbit < 0 ? "" : Number(part.Orbit))));
                 }
             }
             foreach (StandingLoopLaunch launch in loop.Launches)
@@ -52,6 +58,13 @@ namespace Parsek
                     node.AddValue(KeyOrbit, string.Join(" ", o.bodyName, Number(o.semiMajorAxis), Number(o.eccentricity), Number(o.inclination),
                         Number(o.longitudeOfAscendingNode), Number(o.argumentOfPeriapsis), Number(o.meanAnomalyAtEpoch), Number(o.epoch)));
             }
+        }
+
+        private static bool TryReadLoopNumber(ConfigNode row, StandingLoop loop, out string reason)
+        {
+            reason = null;
+            return !row.HasValue(KeyLoopNumber) || (RaceLinkCodec.TryReadInt(row, KeyLoopNumber, out loop.Number, out reason)
+                && (loop.Number > 0 && loop.Number <= MaxLoopNumber || Bad(KeyLoopNumber, out reason)));
         }
 
         private static bool TryReadLaunches(ConfigNode row, StandingLoop loop, Dictionary<string, StandingRecording> shared, out string reason)
@@ -128,9 +141,11 @@ namespace Parsek
                 part.RecordedUT = n[1];
                 part.Seconds = n[2];
                 part.TurnDegrees = n[3];
-                part.Stands = words[4] == PartStands;
-                if (!part.Stands && words[4] != PartAsRecorded
-                    && !(int.TryParse(words[4], NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopParts))
+                part.InSpace = words[4].StartsWith(PartHangs, StringComparison.Ordinal);
+                part.Stands = part.InSpace || words[4] == PartStands;
+                string at = part.InSpace ? words[4].Substring(PartHangs.Length) : words[4];
+                if (words[4] != PartStands && words[4] != PartAsRecorded && words[4] != PartHangs
+                    && !(int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopParts))
                     return Bad(KeyPart, out reason);
                 if (part.AfterSeconds < 0.0 || part.AfterSeconds < free - LoopPartSlack || !(part.Seconds > 0.0) || Math.Abs(part.TurnDegrees) > 360.0)
                     return Bad(KeyPart, out reason);

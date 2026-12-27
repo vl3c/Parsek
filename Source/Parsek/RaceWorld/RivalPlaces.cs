@@ -32,7 +32,7 @@ namespace Parsek
             for (int i = 0; i < loops.Count; i++)
             {
                 launches[i] = loops[i].At(double.NegativeInfinity);
-                shown.Add(loops[i].AsFlown.MovedCopy(launches[i].Move, bodies));
+                shown.Add(loops[i].AsFlown.MovedCopy(launches[i].Move, bodies, null, loops[i].Number));
             }
         }
 
@@ -70,9 +70,9 @@ namespace Parsek
                     first = i + 1;
                 }
                 launches[i] = next;
-                shown[flights + i] = loops[i].AsFlown.MovedCopy(next.Move, bodies, before);
+                shown[flights + i] = loops[i].AsFlown.MovedCopy(next.Move, bodies, before, loops[i].Number);
                 if (!next.IsSame(now))
-                    Say(loops[i].AsFlown.Header, next, ut);
+                    Say(loops[i], next, ut);
                 replaced(flights + i, before);
             }
         }
@@ -87,11 +87,12 @@ namespace Parsek
             return isJustOver && ut < now.EndUT + Math.Max(Math.Min(LingerSeconds, 0.5 * gap), gap - leadSeconds) ? now : next;
         }
 
-        private static void Say(RivalFlightHeader flown, RivalLaunch next, double ut)
+        private static void Say(RivalLoopShip ship, RivalLaunch next, double ut)
         {
-            ParsekLog.InfoRateLimited(RivalFlight.LogTag, "loop-" + flown.PlayerId + flown.RecordingId, string.Format(CultureInfo.InvariantCulture,
-                "loop ship player={0} rec={1} launch={2:F0} from={3:F1} until={4:F1} ut={5:F1}", flown.PlayerId, flown.RecordingId,
-                next.Number, next.StartUT, next.EndUT, ut), 1.0);
+            RivalFlightHeader flown = ship.AsFlown.Header;
+            ParsekLog.InfoRateLimited(RivalFlight.LogTag, "loop-" + flown.PlayerId + flown.RecordingId + ship.Number.ToString(CultureInfo.InvariantCulture), string.Format(CultureInfo.InvariantCulture,
+                "loop ship player={0} rec={1} launch={2:F0} from={3:F1} until={4:F1} ut={5:F1}" + (ship.Number > 0 ? " number={6}" : ""), flown.PlayerId, flown.RecordingId,
+                next.Number, next.StartUT, next.EndUT, ut, ship.Number), 1.0);
         }
     }
 }

@@ -199,7 +199,8 @@ namespace Parsek
                 KeepOut(KeptOutNoTree, rows.Count);
         }
 
-        // A mission's loops are rows of their own dates, so a recording has one ship however often its loop was changed.
+        // A mission's loops are rows of their own dates, so a recording has one ship however often its loop was changed,
+        // or as many as fly the loop at the same time.
         private void AddLoops(string playerId, Standing standing, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             foreach (string reason in standing.LoopsPassedOver)
@@ -222,7 +223,7 @@ namespace Parsek
                         continue;
                     }
                     foreach (string id in loop.LoopWays.SelectMany(w => w.Ships).Select(s => s.RecordingId).Distinct())
-                        ShipOf(id)?.AddListed(loop);
+                        ShipOf(id, loop.Number)?.AddListed(loop);
                     continue;
                 }
                 foreach (StandingLoopShip row in loop.Ships)
@@ -233,9 +234,10 @@ namespace Parsek
                 }
             }
 
-            RivalLoopShip ShipOf(string recordingId)
+            RivalLoopShip ShipOf(string recordingId, int number = 0)
             {
-                if (ships.TryGetValue(recordingId, out RivalLoopShip ship))
+                string key = StandingLoop.KeyOf(recordingId, number);
+                if (ships.TryGetValue(key, out RivalLoopShip ship))
                     return ship;
                 string without = !flown.TryGetValue(recordingId, out RivalFlight flight) ? NotLoopedNoFlight
                     : !flight.Playable ? NotLoopedUnplayable
@@ -245,7 +247,7 @@ namespace Parsek
                     Count(notLooped, without, 1);
                     return null;
                 }
-                ships[recordingId] = ship = new RivalLoopShip(flight);
+                ships[key] = ship = new RivalLoopShip(flight, number);
                 loopShips.Add(ship);
                 return ship;
             }

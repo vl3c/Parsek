@@ -141,6 +141,9 @@ namespace Parsek
         internal double FromUT;
         /// <summary>When it was turned off, changed or deleted; null while it flies.</summary>
         internal double? UntilUT;
+        /// <summary>Which of the ships that fly one listed loop at the same time: a flight longer than the time between two
+        /// launches has several under way, each with a row of its own (<c>number</c>); 0 for the first or only one.</summary>
+        internal int Number;
         internal readonly List<StandingLoopShip> Ships = new List<StandingLoopShip>();
         internal readonly List<StandingLoopWay> LoopWays = new List<StandingLoopWay>();
         /// <summary>In order of date, one over before the next leaves.</summary>
@@ -164,8 +167,16 @@ namespace Parsek
         internal static int Compare(StandingLoop a, StandingLoop b)
         {
             int order = string.CompareOrdinal(a.TreeId, b.TreeId);
-            return order != 0 ? order : a.FromUT.CompareTo(b.FromUT);
+            if (order == 0)
+                order = a.FromUT.CompareTo(b.FromUT);
+            return order != 0 ? order : a.Number.CompareTo(b.Number);
         }
+
+        /// <summary>What at most one row that has not ended tells of.</summary>
+        internal string Key => KeyOf(TreeId, Number);
+
+        internal static string KeyOf(string treeId, int number)
+            => number == 0 ? treeId : treeId + "#" + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>One recording of a looped mission and the part of it each launch shows (<c>SHIP</c>), in recorded dates.</summary>
@@ -231,6 +242,9 @@ namespace Parsek
         internal double TurnDegrees;
         /// <summary>It stays at <see cref="RecordedUT"/> and goes round with the ground, from the turn it begins with on.</summary>
         internal bool Stands;
+        /// <summary>With <see cref="Stands"/>: it hangs in space at that place, of the recording or of <see cref="Orbit"/>, while
+        /// the ground turns on.</summary>
+        internal bool InSpace;
         /// <summary>Which of the launch's orbits it flies in place of the recording; -1 for the recording itself.</summary>
         internal int Orbit;
 

@@ -181,14 +181,15 @@ namespace Parsek
         /// </summary>
         /// <param name="over">The copy it takes the place of, whose lists are written over so that a fast clock
         /// leaves no garbage behind; nobody may read it any more. Null for none.</param>
-        internal RivalFlight MovedCopy(RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over = null)
+        /// <param name="number">Of the ship (<see cref="RivalLoopShip.Number"/>): several copies are flown at once then.</param>
+        internal RivalFlight MovedCopy(RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over = null, int number = 0)
         {
             if (copyOf != null)
                 throw new InvalidOperationException("a copy is made of the flight itself");
-            return new RivalFlight(this, move, bodies, over);
+            return new RivalFlight(this, move, bodies, over, number);
         }
 
-        private RivalFlight(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over)
+        private RivalFlight(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over, int number)
         {
             double by = move.Seconds;
             bool isTold = move.Flies != null;
@@ -197,7 +198,7 @@ namespace Parsek
             header.LeftoverUntilUT = move.DrawnUntilUT;
             // The same for every date: the map keeps one vessel for it, and nothing that is kept by this id
             // outlives the ghost, which goes with each copy.
-            playbackId = flown.playbackId + CopySuffix;
+            playbackId = flown.playbackId + CopySuffix + (number > 0 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
             shownFromUT = move.ShownFromUT;
             shownUntilUT = move.ShownUntilUT;
             if (isTold)

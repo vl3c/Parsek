@@ -273,6 +273,38 @@ namespace Parsek.Tests
             Assert.False(copy.IsNotDrawnAt(6151));
         }
 
+        /// <summary>A quarter of a day on it is over other ground and at the same place in space, and it goes on the orbit that was
+        /// told where another begins at the same date.</summary>
+        [Fact]
+        public void AShipThatHangsInSpace_GoesBackOverTheGround()
+        {
+            StandingLoopPart hangs = Part(200, 300, Period / 4, 0, true, 0);
+            hangs.InSpace = true;
+            StandingLoop loop = Loop(new[] { 5000.0 }, Part(0, 100, 200), hangs, Part(200 + Period / 4, 700, 200));
+            loop.Launches[0].Orbits.Add(Orbit(0, 0));
+            RivalFlight copy = Launch(Flown(), loop);
+            TrackSection waits = copy.TrackSections[1];
+            Assert.Equal((5200.0, 5200.0 + Period / 4, ReferenceFrame.Absolute), (waits.startUT, waits.endUT, waits.referenceFrame));
+            Assert.InRange(waits.frames.Count, 1800, 1803);
+            TrajectoryPoint first = waits.frames[0], last = waits.frames[waits.frames.Count - 1];
+            Assert.Equal(-90.0, Math.IEEERemainder(last.longitude - first.longitude, 360.0), 6);
+            Assert.All(waits.frames, f => Assert.Equal((first.latitude, first.altitude), (f.latitude, f.altitude)));
+            string body;
+            double latitude, longitude, altitude;
+            Assert.True(TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(new List<OrbitSegment> { Orbit(200, 400) }, 300, name => RivalFlightFlattenTests.Body(name)?.Rotation,
+                out body, out latitude, out longitude, out altitude));
+            Assert.Equal(0, Math.IEEERemainder(first.longitude + 360 * 5200 / Period - (longitude + 360 * 300 / Period) - 66, 360), 6);
+            Assert.Equal(altitude, first.altitude, 3);
+        }
+
+        [Fact]
+        public void EachShipThatFliesTheLoopAtOnce_HasAnIdOfItsOwn()
+        {
+            RivalMove move = Ship(Flown(), Loop(new[] { 5000.0 })).At(5000).Move;
+            Assert.Equal("a/ana/again", Flown().MovedCopy(move, RivalFlightFlattenTests.Body).RecordingId);
+            Assert.Equal("a/ana/again2", Flown().MovedCopy(move, RivalFlightFlattenTests.Body, null, 2).RecordingId);
+        }
+
         [Fact]
         public void PartsThatTouchToAThousandth_LeaveNoGap_AndDoNotOverlap()
         {

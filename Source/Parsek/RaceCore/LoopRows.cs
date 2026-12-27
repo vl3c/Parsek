@@ -41,16 +41,16 @@ namespace Parsek
                 foreach (StandingLoop plan in now.Planned)
                 {
                     if (IsShared(plan, treeOf))
-                        plans[plan.TreeId] = plan;
+                        plans[plan.Key] = plan;
                 }
                 for (int i = 0; i < rows.Count; i++)
                 {
                     StandingLoop row = rows[i], plan;
                     if (row.UntilUT.HasValue || stays(row.TreeId))
                         continue;
-                    StandingLoop next = plans.TryGetValue(row.TreeId, out plan) ? GoOn(row, plan, now.NowUT) : null;
+                    StandingLoop next = plans.TryGetValue(row.Key, out plan) ? GoOn(row, plan, now.NowUT) : null;
                     if (next != null)
-                        plans.Remove(row.TreeId);
+                        plans.Remove(row.Key);
                     rows[i] = next ?? With(row, row.FromUT, now.NowUT);
                 }
                 rows.RemoveAll(NeverFlew);

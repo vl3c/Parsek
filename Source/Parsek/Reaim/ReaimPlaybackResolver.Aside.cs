@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek.Reaim
 {
@@ -42,6 +43,30 @@ namespace Parsek.Reaim
             }
 
             public void Dispose() => aside = before;
+        }
+
+        // What a clock of the game's units would have kept for itself, by the clock and its window.
+        private readonly Dictionary<(object Clock, long Window), object> keptForClocks = new Dictionary<(object Clock, long Window), object>();
+
+        /// <summary>What <see cref="KeepsAside"/> kept for a window; false whenever the game itself asks.</summary>
+        internal static bool TryKeptAside<T>(object clock, long window, out T kept)
+        {
+            object known = null;
+            bool has = aside != null && aside.keptForClocks.TryGetValue((clock, window), out known);
+            kept = has ? (T)known : default(T);
+            return has;
+        }
+
+        /// <summary>
+        /// The clocks of a unit keep what a window's own arc says of it, and that must go with the arc the game draws. So
+        /// what one worked out from the store beside the game's is kept there: true then, and the clock does not keep it.
+        /// </summary>
+        internal static bool KeepsAside(object clock, long window, object answer)
+        {
+            if (aside == null)
+                return false;
+            aside.keptForClocks[(clock, window)] = answer;
+            return true;
         }
 
         private bool TryTakeFromTheGame((string memberId, ulong digest, long window) key, out CacheEntry entry)

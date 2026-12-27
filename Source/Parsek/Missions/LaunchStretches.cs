@@ -20,6 +20,8 @@ namespace Parsek
         /// <summary>It stays at <see cref="RecordedUT"/> and goes round with the ground, from the turn it has at
         /// <see cref="GameUT"/> on: the launch waits there for longer than was recorded.</summary>
         internal bool Stands;
+        /// <summary>With <see cref="Stands"/>: it does not go round with the ground, it hangs at that place in space.</summary>
+        internal bool InSpace;
         /// <summary>Flown in place of what was recorded, read at the recorded dates too: more laps than recorded, a coast
         /// aimed anew, or the last orbit after the recording ended. Null for the recording itself.</summary>
         internal OrbitSegment? Orbit;
@@ -30,7 +32,7 @@ namespace Parsek
 
         /// <summary>The turn at a date, for a body that turns once in <paramref name="rotationPeriodSeconds"/>.</summary>
         internal double TurnAt(double gameUT, double rotationPeriodSeconds)
-            => Stands ? TurnDegrees + 360.0 * ((gameUT - GameUT) / rotationPeriodSeconds) : TurnDegrees;
+            => Stands && !InSpace ? TurnDegrees + 360.0 * ((gameUT - GameUT) / rotationPeriodSeconds) : TurnDegrees;
     }
 
     /// <summary>A recording in one launch. Between two stretches, and outside them, it is not drawn.</summary>
@@ -76,7 +78,6 @@ namespace Parsek
         internal const string FinishesEarlier = "finishes-an-earlier-run";
         internal const string SeveralShips = "several-ships";
         internal const string Overlaps = "shorter-than-the-flight";
-        internal const string BetweenPlanets = "between-planets";
         internal const string Tour = "tour";
         internal const string HidesParts = "hides-parts";
         internal const string NoLaunch = "no-such-launch";
@@ -86,8 +87,8 @@ namespace Parsek
         internal const string BesideAnother = "beside-another-ship";
         internal const string Circles = "circles-while-it-waits";
         internal const string Tilted = "tilted-turn";
-        internal const string StandsInSpace = "stands-in-space";
-        internal const string NoBody = "no-body";
+        internal const string TurnsAndWaits = "turns-while-it-waits";
+        internal const string BetweenBodies = "waits-between-two-bodies";
         internal const string TooManyParts = "too-many-parts";
 
         /// <summary>Two dates show the same stretch when they are this close: less than a metre on the fastest path near
@@ -105,6 +106,7 @@ namespace Parsek
         private readonly LoopTurnBackBodiesCache turnBodies = new LoopTurnBackBodiesCache();
         private long launch;
         private string refusal;
+        private bool betweenBodies;
 
         private LaunchStretchReader(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
             IReadOnlyList<Recording> rows, IBodyInfo bodies)
@@ -177,7 +179,8 @@ namespace Parsek
             List<ClockPart> clock = ReadClock(launchUT, end);
             foreach (int index in ShownRows())
             {
-                var ship = new LaunchShip { RecordingId = rows[index].RecordingId };
+                // A further ship of the flight has rows of its own for the same recordings.
+                var ship = new LaunchShip { RecordingId = ShipRowId.Recorded(rows[index].RecordingId) };
                 List<ShownPart> parts = ReadParts(index, clock);
                 if (refusal != null)
                     return drawn;
@@ -267,6 +270,7 @@ namespace Parsek
             internal double DegreesPerSecond; // of the body
             internal OrbitSegment? On;
             internal bool OnItsOwn; // of the launch, not of the recording
+            internal bool IsBetweenBodies;
 
             // From where it was over the ground.
             internal double GroundTurn => TurnDegrees - (UT - RecordedUT) * DegreesPerSecond;
@@ -276,8 +280,13 @@ namespace Parsek
         {
             internal ShownAt From;
             internal double FromUT, UntilUT;
-            internal bool Stands;
+            internal Going How;
+            internal bool Stands => How != Going.On;
         }
+
+        // How a ship goes from one date to a later one: with the dates of its recording, or it stays at one of them, with the
+        // ground or in space.
+        private enum Going { On, WithTheGround, InSpace }
 
         private List<ShownPart> ReadParts(int index, List<ClockPart> clock)
         {
@@ -345,11 +354,10 @@ namespace Parsek
                 return;
             }
             ShownAt middle = LookAt(index, 0.5 * (fromUT + untilUT));
-            bool stands;
-            if (IsSame(first, middle, out stands) && IsSame(middle, last, out bool stillStands) && stands == stillStands)
+            if (IsSame(first, middle, out Going how) && IsSame(middle, last, out Going still) && how == still)
             {
                 if (first.IsDrawn)
-                    parts.Add(new ShownPart { From = first, FromUT = fromUT, UntilUT = untilUT, Stands = stands });
+                    parts.Add(new ShownPart { From = first, FromUT = fromUT, UntilUT = untilUT, How = how });
                 return;
             }
             if (untilUT - fromUT < EdgeSeconds)
@@ -358,9 +366,9 @@ namespace Parsek
             Split(index, middle.UT, middle, untilUT, last, parts);
         }
 
-        private bool IsSame(in ShownAt a, in ShownAt b, out bool stands)
+        private bool IsSame(in ShownAt a, in ShownAt b, out Going how)
         {
-            stands = false;
+            how = Going.On;
             if (a.IsDrawn != b.IsDrawn)
                 return false;
             if (!a.IsDrawn)
@@ -369,10 +377,16 @@ namespace Parsek
                 return false;
             if (Math.Abs((b.UT - b.RecordedUT) - (a.UT - a.RecordedUT)) < SameSeconds)
                 return IsSameTurn(a.TurnDegrees, b.TurnDegrees);
-            stands = Math.Abs(a.RecordedUT - b.RecordedUT) < SameSeconds;
-            if (stands && !IsSameTurn(a.GroundTurn, b.GroundTurn))
-                refusal = refusal ?? StandsInSpace;
-            return stands;
+            if (Math.Abs(a.RecordedUT - b.RecordedUT) >= SameSeconds)
+                return false;
+            // Where nothing was recorded from one body to the next the game has the ship on the line between two samples, each
+            // over its own body: that is another place on every date, and none the ship was ever at.
+            if (a.IsBetweenBodies)
+                refusal = refusal ?? BetweenBodies;
+            how = IsSameTurn(a.GroundTurn, b.GroundTurn) ? Going.WithTheGround : Going.InSpace;
+            if (how == Going.InSpace && !IsSameTurn(a.TurnDegrees, b.TurnDegrees))
+                refusal = refusal ?? TurnsAndWaits;
+            return true;
         }
 
         private static bool IsSameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360.0)) < SameDegrees;
@@ -399,9 +413,13 @@ namespace Parsek
             turn.TurnedConicBodies = ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
             string body;
             BodyFixedTurn shift;
+            betweenBodies = false;
             string why = WhereItIsRead(drawn, at, turn, out look.On, out body, out shift);
-            if (why != null || body == null)
-                return Refuse(look, why ?? NoBody, rec, at);
+            if (why != null)
+                return Refuse(look, why, rec, at);
+            // Nowhere to put it, so no scene does.
+            if (body == null)
+                return look;
             if (shift.Tilts)
                 return Refuse(look, Tilted, rec, at);
             double day = bodies.RotationPeriod(body);
@@ -409,6 +427,7 @@ namespace Parsek
             look.DegreesPerSecond = day > 0.0 ? 360.0 / day : 0.0;
             look.TurnDegrees = Math.IEEERemainder((ut - at - shift.Seconds) * look.DegreesPerSecond, 360.0);
             look.RecordedUT = look.On.HasValue ? turn.OrbitUT(at) : at;
+            look.IsBetweenBodies = betweenBodies;
             double further;
             if (look.On.HasValue && TryRecordedTurned(rec, look.On.Value, look.RecordedUT, out OrbitSegment recorded, out further))
             {
@@ -546,6 +565,7 @@ namespace Parsek
                 body = drawn.Points[0].bodyName;
                 foreach (TrajectoryPoint point in drawn.Points)
                 {
+                    betweenBodies = point.ut > at && point.bodyName != body;
                     if (point.ut > at)
                         break;
                     body = point.bodyName;
@@ -630,8 +650,9 @@ namespace Parsek
             var next = new LaunchStretch
             {
                 GameUT = part.FromUT, Seconds = part.UntilUT - part.FromUT, RecordedUT = RecordedAtStart(part), Stands = part.Stands,
-                TurnDegrees = part.Stands ? part.From.TurnDegrees - (part.From.UT - part.FromUT) * part.From.DegreesPerSecond : part.From.TurnDegrees,
-                Orbit = part.From.OnItsOwn ? part.From.On : null,
+                InSpace = part.How == Going.InSpace, TurnDegrees = part.How == Going.WithTheGround ? part.From.TurnDegrees - (part.From.UT - part.FromUT) * part.From.DegreesPerSecond : part.From.TurnDegrees,
+                // It hangs where one orbit goes over into the next, and a date there is read on either: which one is said.
+                Orbit = part.From.OnItsOwn || part.How == Going.InSpace ? part.From.On : null,
             };
             int last = stretches.Count - 1;
             if (last >= 0 && GoesOn(stretches[last], next))
@@ -645,8 +666,8 @@ namespace Parsek
         }
 
         private static bool GoesOn(in LaunchStretch a, in LaunchStretch b)
-            => !a.Stands && !b.Stands && b.GameUT - a.UntilUT < EdgeSeconds && Math.Abs(a.RecordedAt(b.GameUT) - b.RecordedUT) < SameSeconds
-                && IsSameTurn(a.TurnDegrees, b.TurnDegrees)
+            => a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
+                && b.GameUT - a.UntilUT < EdgeSeconds && Math.Abs(a.RecordedAt(b.GameUT) - b.RecordedUT) < SameSeconds && IsSameTurn(a.TurnDegrees, b.TurnDegrees)
                 && (a.Orbit.HasValue ? b.Orbit.HasValue && IsSameOrbit(a.Orbit.Value, b.Orbit.Value) : !b.Orbit.HasValue);
     }
 }

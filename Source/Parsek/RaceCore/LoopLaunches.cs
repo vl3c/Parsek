@@ -80,6 +80,7 @@ namespace Parsek
             var copy = new StandingLoop
             {
                 TreeId = row.TreeId, FirstUT = row.FirstUT, EverySeconds = row.EverySeconds, StartUT = row.StartUT, FromUT = row.FromUT, UntilUT = row.UntilUT,
+                Number = row.Number,
             };
             copy.Ships.AddRange(row.Ships);
             foreach (StandingLoopLaunch launch in row.Launches)
@@ -152,7 +153,7 @@ namespace Parsek
                 for (int k = 0; k < of.Count; k++)
                 {
                     StandingLoopPart p = of[k], q = with[k];
-                    if (p.Stands != q.Stands || p.Orbit != q.Orbit || Math.Abs(p.AfterSeconds - q.AfterSeconds) > edge || Math.Abs(p.UntilSeconds - q.UntilSeconds) > edge
+                    if (p.Stands != q.Stands || p.InSpace != q.InSpace || p.Orbit != q.Orbit || Math.Abs(p.AfterSeconds - q.AfterSeconds) > edge || Math.Abs(p.UntilSeconds - q.UntilSeconds) > edge
                         || Math.Abs((p.AfterSeconds - p.RecordedUT) - (q.AfterSeconds - q.RecordedUT)) > place || !IsSameAngle(p.TurnDegrees, q.TurnDegrees, degrees))
                         return false;
                 }

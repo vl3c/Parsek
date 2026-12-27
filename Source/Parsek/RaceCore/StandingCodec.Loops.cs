@@ -56,6 +56,8 @@ namespace Parsek
                 {
                     row.AddValue(KeyFromUT, Number(loop.FromUT));
                     row.AddValue(KeyUntilUT, NumberOrEmpty(loop.UntilUT));
+                    if (loop.Number > 0)
+                        row.AddValue(KeyLoopNumber, Number(loop.Number));
                     AddLaunches(row, loop);
                     continue;
                 }
@@ -111,14 +113,14 @@ namespace Parsek
                 }
                 double free;
                 if (TryReadLoop(row, shared, out loop, out why)
-                    && freeFrom.TryGetValue(loop.TreeId, out free) && loop.FromUT < free)
+                    && freeFrom.TryGetValue(loop.Key, out free) && loop.FromUT < free)
                     why = ReasonLoopOverlaps;
                 if (why != null)
                 {
                     s.LoopsPassedOver.Add(why);
                     continue;
                 }
-                freeFrom[loop.TreeId] = loop.UntilUT ?? double.PositiveInfinity;
+                freeFrom[loop.Key] = loop.UntilUT ?? double.PositiveInfinity;
                 s.Loops.Add(loop);
             }
         }
@@ -135,6 +137,7 @@ namespace Parsek
                 return TryReadId(row, KeyTree, out loop.TreeId, out reason)
                     && TryReadNumber(row, KeyFromUT, out loop.FromUT, out reason)
                     && TryReadEnd(row, KeyUntilUT, loop.FromUT, out loop.UntilUT, out reason)
+                    && TryReadLoopNumber(row, loop, out reason)
                     && TryReadLaunches(row, loop, shared, out reason);
             if (kind != LoopKindEven)
                 return Refuse(UnknownLoopKindPrefix + (kind.Length > 40 ? kind.Substring(0, 40) : kind), out reason);

@@ -46,10 +46,14 @@ namespace Parsek
         // In order of date, no two at one date: one mission has one loop at a time.
         private readonly List<Row> rows = new List<Row>();
 
-        internal RivalLoopShip(RivalFlight flown)
+        /// <param name="number">Which of the ships that fly the loop at the same time (<see cref="StandingLoop.Number"/>).</param>
+        internal RivalLoopShip(RivalFlight flown, int number = 0)
         {
             AsFlown = flown;
+            Number = number;
         }
+
+        internal int Number { get; }
 
         internal RivalFlight AsFlown { get; }
 

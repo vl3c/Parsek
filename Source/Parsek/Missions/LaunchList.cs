@@ -2,18 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using Parsek.Reaim;
 
 namespace Parsek
 {
     /// <summary>
     /// The next launches of one looped mission as the game draws them, read one after the other from the one that is under way
     /// on. One takes a few milliseconds, so whoever wants them asks for one at a time. It never waits for a launch that is not
-    /// found yet, and it leaves the later ones to the game's own time once finding one took long.
+    /// found yet, and it leaves the later ones to the game's own time once finding one took long. What it has to work out for a
+    /// flight between planets it works out beside the game (<see cref="ReaimPlaybackResolver.Ask"/>), which draws the loop as if
+    /// nobody had asked.
     /// </summary>
     internal sealed class LaunchList
     {
         /// <summary>So many launches ahead of the clock are read.</summary>
         internal const int MostAhead = 12;
+        /// <summary>The same between planets, where each has an arc of its own to be worked out and the next is years away.</summary>
+        internal const int MostAheadBetweenPlanets = 2;
         /// <summary>So many that have left are kept; behind by more than that it begins anew.</summary>
         internal const int MostPast = 40;
         /// <summary>A launch that took longer than this was searched for.</summary>
@@ -25,6 +30,7 @@ namespace Parsek
         private readonly GhostPlaybackLogic.LoopUnit unit;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
         private readonly IBodyInfo bodies;
+        private readonly ReaimPlaybackResolver beside = ReaimPlaybackResolver.Beside();
 
         // The dates looked at, those of launches that cannot be said among them.
         private readonly List<double> looked = new List<double>();
@@ -32,16 +38,21 @@ namespace Parsek
         private double restsUntilUT = double.NegativeInfinity;
         private double totalMs, longestMs;
 
-        private LaunchList(Mission mission, RecordingTree tree, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units, IBodyInfo bodies)
+        private LaunchList(Mission mission, RecordingTree tree, int ship, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units, IBodyInfo bodies)
         {
             this.mission = mission;
             this.tree = tree;
+            Ship = ship;
             this.unit = unit;
             this.units = units;
             this.bodies = bodies;
         }
 
-        internal string MissionId => mission.Id;
+        /// <summary>Which of the flight's ships it is of: one that takes longer than the time to the next window has several under
+        /// way (<see cref="GhostPlaybackLogic.FlightShips"/>), and each launches by itself. 0 for the first or only one.</summary>
+        internal int Ship { get; }
+        /// <summary>The mission and the ship.</summary>
+        internal string Key => ShipRowId.Of(mission.Id, Ship);
         internal string TreeId => tree.Id;
         internal List<DrawnLaunch> Launches { get; } = new List<DrawnLaunch>();
         /// <summary>Another number when <see cref="Launches"/> changed.</summary>
@@ -51,16 +62,25 @@ namespace Parsek
         /// <summary>Why the last launch that is left out cannot be said; null for none.</summary>
         internal string Why { get; private set; }
 
-        /// <summary>False, with the reason, for a loop none of whose launches can be said; it is asked for none.</summary>
+        /// <summary>One list for each ship. False, with the reason, for a loop none of whose launches can be said; it is asked for
+        /// none.</summary>
         internal static bool TryMake(Mission mission, RecordingTree tree, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
-            IBodyInfo bodies, double nowUT, out LaunchList list, out string why)
+            IBodyInfo bodies, double nowUT, out List<LaunchList> lists, out string why)
         {
-            list = null;
-            why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, unit, PlaybackRows.All, nowUT);
-            if (why == null)
-                list = new LaunchList(mission, tree, unit, units, bodies);
+            lists = new List<LaunchList>();
+            why = null;
+            GhostPlaybackLogic.FlightShips ships = null;
+            units.Ships?.TryGet(unit.OwnerIndex, out ships);
+            for (int s = 0; s < (ships?.Count ?? 1) && why == null; s++)
+            {
+                GhostPlaybackLogic.LoopUnit of = ships != null ? ships[s] : unit;
+                why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, of, PlaybackRows.All, nowUT);
+                lists.Add(new LaunchList(mission, tree, s, of, units, bodies));
+            }
             return why == null;
         }
+
+        private int Wanted => unit.IsReaim ? MostAheadBetweenPlanets : MostAhead;
 
         internal int Ahead(double nowUT) => looked.FindAll(ut => ut > nowUT).Count;
 
@@ -68,12 +88,15 @@ namespace Parsek
         /// left when no more were found.</summary>
         internal void FillUp(double nowUT)
         {
-            if (!IsRead || Ahead(nowUT) >= MostAhead || nowUT < restsUntilUT)
+            if (!IsRead || Ahead(nowUT) >= Wanted || nowUT < restsUntilUT)
                 return;
             IsRead = false;
             totalMs = longestMs = 0.0;
             long active;
-            if (unit.Launches.TryGetActive(nowUT, out active) && active > newest + MostPast)
+            bool flies;
+            using (ReaimPlaybackResolver.Ask(beside))
+                flies = unit.Launches.TryGetActive(nowUT, out active);
+            if (flies && active > newest + MostPast)
             {
                 looked.Clear();
                 Launches.Clear();
@@ -94,14 +117,24 @@ namespace Parsek
             if (IsRead)
                 return;
             var watch = Stopwatch.StartNew();
-            bool any = TryNext(nowUT, out long launch, out double launchUT);
+            bool any, said = false;
+            double launchUT;
+            DrawnLaunch drawn = null;
+            string why = null;
+            // The game writes a line for each window it works out, when it does.
+            using (unit.IsReaim ? ParsekLog.SuppressScope() : null)
+            using (ReaimPlaybackResolver.Ask(beside))
+            {
+                any = TryNext(nowUT, out long launch, out launchUT);
+                if (any)
+                {
+                    newest = launch;
+                    said = LaunchStretchReader.TryRead(mission, unit, units, PlaybackRows.All, bodies, launch, nowUT, out drawn, out why);
+                }
+            }
             if (any)
             {
-                newest = launch;
                 looked.Add(launchUT);
-                DrawnLaunch drawn;
-                string why;
-                bool said = LaunchStretchReader.TryRead(mission, unit, units, PlaybackRows.All, bodies, launch, nowUT, out drawn, out why);
                 if (said && drawn.Ships.Exists(s => !tree.Recordings.ContainsKey(s.RecordingId)))
                 {
                     said = false;
@@ -121,13 +154,13 @@ namespace Parsek
             totalMs += ms;
             longestMs = Math.Max(longestMs, ms);
             int ahead = Ahead(nowUT);
-            if (any && ahead < MostAhead && ms <= LongMs)
+            if (any && ahead < Wanted && ms <= LongMs)
                 return;
             IsRead = true;
-            restsUntilUT = ahead > 0 && ahead < MostAhead ? looked[looked.Count - ahead] : double.NegativeInfinity;
-            ParsekLog.VerboseOnChange(Tag, "loop-launches." + MissionId, newest.ToString(CultureInfo.InvariantCulture), string.Format(CultureInfo.InvariantCulture,
-                "loop launches read: tree={0} launches={1} ahead={2} last={3:F0} ms={4:F1} longestMs={5:F1}",
-                TreeId, Launches.Count, ahead, looked.Count > 0 ? looked[looked.Count - 1] : double.NaN, totalMs, longestMs));
+            restsUntilUT = ahead > 0 && ahead < Wanted ? looked[looked.Count - ahead] : double.NegativeInfinity;
+            ParsekLog.VerboseOnChange(Tag, "loop-launches." + Key, newest.ToString(CultureInfo.InvariantCulture), string.Format(CultureInfo.InvariantCulture,
+                "loop launches read: tree={0} launches={1} ahead={2} last={3:F0} ms={4:F1} longestMs={5:F1}" + (Ship > 0 ? " ship={6}" : ""),
+                TreeId, Launches.Count, ahead, looked.Count > 0 ? looked[looked.Count - 1] : double.NaN, totalMs, longestMs, Ship));
         }
 
         private bool TryNext(double nowUT, out long launch, out double launchUT)

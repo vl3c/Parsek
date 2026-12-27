@@ -41,7 +41,7 @@ namespace Parsek
             ReadLaunches(nowUT, open);
             // With the clock's steps back: they end rows, and the plan can be the same after one.
             var token = new StringBuilder(timesWentBack.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(loopsText);
-            foreach (LaunchList list in loopReader.Lists.OrderBy(l => l.TreeId, StringComparer.Ordinal))
+            foreach (LaunchList list in loopReader.Lists.OrderBy(l => l.TreeId, StringComparer.Ordinal).ThenBy(l => l.Ship))
             {
                 StandingLoop row, plan = list.IsRead ? RowOf(list) : null;
                 open.TryGetValue(list, out row);
@@ -67,7 +67,7 @@ namespace Parsek
             var open = new Dictionary<LaunchList, StandingLoop>();
             foreach (LaunchList list in loopReader.Lists)
             {
-                StandingLoop row = shared?.FirstOrDefault(r => r.IsListed && r.TreeId == list.TreeId && !r.UntilUT.HasValue);
+                StandingLoop row = shared?.FirstOrDefault(r => r.IsListed && r.TreeId == list.TreeId && r.Number == list.Ship && !r.UntilUT.HasValue);
                 if (row != null)
                     open[list] = row;
             }
@@ -142,13 +142,13 @@ namespace Parsek
                 return null;
             ListedRow made;
             if (!listedRows.TryGetValue(list, out made) || made.Version != list.Version)
-                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches) };
+                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches, list.Ship) };
             return made.Row;
         }
 
-        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches)
+        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches, int number = 0)
         {
-            var row = new StandingLoop { TreeId = treeId };
+            var row = new StandingLoop { TreeId = treeId, Number = number };
             foreach (DrawnLaunch drawn in launches)
             {
                 // All ships of a launch are turned alike, in every loop there is so far: what is beside it is written with the part.
@@ -165,7 +165,7 @@ namespace Parsek
                             AfterSeconds = Math.Max(0.0, stretch.GameUT - drawn.LaunchUT), RecordedUT = stretch.RecordedUT, Seconds = stretch.Seconds,
                             // A rounding of the turn is none.
                             TurnDegrees = Math.Abs(turn) < 1e-9 ? 0.0 : turn,
-                            Stands = stretch.Stands, Orbit = stretch.Orbit.HasValue && !stretch.Stands ? OrbitOf(launch, stretch.Orbit.Value) : -1,
+                            Stands = stretch.Stands, InSpace = stretch.InSpace, Orbit = stretch.Orbit.HasValue && (!stretch.Stands || stretch.InSpace) ? OrbitOf(launch, stretch.Orbit.Value) : -1,
                         });
                     }
                     way.Ships.Add(of);
