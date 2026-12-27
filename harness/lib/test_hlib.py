@@ -8270,6 +8270,13 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "LadderGhost": 1,
             "ForeignAnchor": 1,
         }),
+        # Single-category until 2026-12-27, when MainWindow (todo
+        # MAIN-WINDOW-BLINKS-WHILE-SCROLLING) joined; it needs only a drawn main window,
+        # which this host has. EscClose stays pinned whole off its 2026-12-22 flight.
+        "ESC-1-esc-closes-windows": ("FLIGHT", {
+            "MainWindow": 1,
+            "EscClose": 7,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8287,7 +8294,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # ESC-1 ENTERED on 2026-12-27 with MainWindow, narrowed to it below; not flown yet.
+    INTERIM_PIN_IDS: set = {"ESC-1-esc-closes-windows"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8300,7 +8308,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {}
+    INTERIM_CONSTITUENTS: dict = {
+        "ESC-1-esc-closes-windows": {"MainWindow"},
+    }
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:

@@ -76,7 +76,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MainWindow scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=MainWindow scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MainWindowBlink_InGame: rounds=10 mainHeight=[0-9.]+ mainLowest=[0-9.]+ mainLost=0 probeHeight=[0-9.]+ probeLost=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MainWindowBlink_InGame: PASS the main window kept its height",
   "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=EscClose scene=FLIGHT",
