@@ -3,7 +3,7 @@
 No new lane. Since 2026-12-27 a loop whose interval nobody set flies one ship at a time and a flight to a moon is
 turned to where the moon is now (todos LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES, LOOP-OWN-SHIPS-READ-AS-STATIONS). Six
 lanes asked for the old launches: their patterns and jump times are changed. A seventh, V8F, needs the copies and now
-sets its interval by hand. All seven flew green on 2026-12-27, each on its first attempt.
+sets its interval by hand. All seven, and four more as a check, flew green on 2026-12-27, each on its first attempt.
 
 - V28M: `2026-12-27_2303` PASS, 58 s. One ship, turned to Tylo; first launch 29017670.7, seam clean.
 - V16M: `2026-12-27_2304` PASS, 66 s. Both arrivals at Laythe clean; both `EnterWatchMode` steps refused as expected, `range=F`.
@@ -44,4 +44,9 @@ What only a flight could tell, and did: the lines the map writes (`factory chain
 line's body), and in V16M that both `EnterWatchMode` steps are still refused: the ghost is now at Laythe with the real
 ship, about 250 km off by reckoning where the limit is 200 km.
 
-Still to fly, as a check: LX-1, LX-2, SWS-2, FW-21.
+Flown as a check, green on the first attempt, nothing changed in them:
+
+- LX-1: `2026-12-27_2318` PASS, 153 s.
+- LX-2: `2026-12-27_2326` PASS, 82 s.
+- SWS-2: `2026-12-27_2328` PASS, 177 s.
+- FW-21: `2026-12-27_2336` PASS, 124 s.
