@@ -158,11 +158,12 @@ namespace Parsek
                 return null;
             ListedRow made;
             if (!listedRows.TryGetValue(list, out made) || made.Version != list.Version)
-                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches, list.Ship, LeftByAFlight) };
+                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches, list.Ship, LeftByAFlight, list.HiddenParts()) };
             return made.Row;
         }
 
-        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches, int number = 0, LeftBy leftBy = null)
+        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches, int number = 0, LeftBy leftBy = null,
+            IEnumerable<KeyValuePair<string, HashSet<uint>>> hiddenParts = null)
         {
             var row = new StandingLoop { TreeId = treeId, Number = number };
             foreach (DrawnLaunch drawn in launches)
@@ -193,6 +194,9 @@ namespace Parsek
                 way.Ships.Sort((a, b) => string.CompareOrdinal(a.RecordingId, b.RecordingId));
                 LoopLaunches.Add(row, way, launch);
             }
+            // The recordings of one stay have the same station.
+            foreach (IGrouping<HashSet<uint>, KeyValuePair<string, HashSet<uint>>> stay in (hiddenParts ?? new KeyValuePair<string, HashSet<uint>>[0]).GroupBy(h => h.Value, HashSet<uint>.CreateSetComparer()))
+                LoopLaunches.AddHides(row, stay.Select(h => h.Key), stay.Key);
             return row;
         }
 

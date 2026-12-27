@@ -62,6 +62,8 @@ namespace Parsek
         public string VesselName;
         /// <summary>Landed, splashed or prelaunch (stock keeps a pseudo-orbit on those).</summary>
         public bool OnSurface;
+        /// <summary>Where a vessel on the surface stands (degrees, metres above the sea).</summary>
+        public double Latitude, Longitude, Altitude;
         /// <summary>On rails (<c>Vessel.packed</c>): its elements stay fixed, so a derived
         /// bias is stable. A loaded vessel's elements carry per-frame physics noise.</summary>
         public bool Packed;

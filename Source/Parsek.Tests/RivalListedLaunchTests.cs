@@ -305,6 +305,24 @@ namespace Parsek.Tests
             Assert.Equal(5600, copy.EndUT);
         }
 
+        /// <summary>The parts of the station that a docked ship's recording has too are gone before the ship is first drawn, and what
+        /// is placed among them later stays away.</summary>
+        [Fact]
+        public void PartsThatALaunchHides_AreGoneFromTheStart()
+        {
+            RivalFlight flown = Flown();
+            flown.PartEvents.Add(new PartEvent { ut = 760, partPersistentId = 8, eventType = PartEventType.InventoryPartPlaced });
+            flown.PartEvents.Add(new PartEvent { ut = 770, partPersistentId = 6, eventType = PartEventType.InventoryPartPlaced });
+            StandingLoop loop = Loop(new[] { 5000.0 });
+            LoopLaunches.AddHides(loop, new[] { "a", "of another way" }, new[] { 9u, 8u });
+            RivalFlight copy = Launch(flown, loop);
+            Assert.Equal(new[] { (4990.0, 8u), (4990.0, 9u) }, copy.PartEvents.TakeWhile(e => e.eventType == PartEventType.InventoryPartRemoved).Select(e => (e.ut, e.partPersistentId)));
+            Assert.Equal(new[] { (4990.0, 7u), (5050.0, 7u), (5400.0, 7u), (5550.0, 7u), (5650.0, 7u), (5670.0, 6u) }, copy.PartEvents.Skip(2).Select(e => (e.ut, e.partPersistentId)));
+            // The flight itself has the station.
+            Assert.DoesNotContain(flown.PartEvents, e => e.eventType == PartEventType.InventoryPartRemoved);
+            Assert.Equal(new[] { "a" }, loop.Hides.Single().RecordingIds);
+        }
+
         [Fact]
         public void LapsFlownOnceMore_AreFlownBeforeTheDateGoesBack()
         {

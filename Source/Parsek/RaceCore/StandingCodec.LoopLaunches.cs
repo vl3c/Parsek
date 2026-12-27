@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -14,17 +15,21 @@ namespace Parsek
     // What was recorded at a body where the launch is turned into the tilted orbit of a station takes that turn first, about an
     // axis in the frame of the orbits:
     //   tilt = <body> <latitude of the axis> <longitude of it> <degrees>
+    // Parts of a recording that no launch shows, by their numbers in the shared craft:
+    //   HIDES { recordingId = <one of the ships>, any number of times; parts = <number> <number> ... }
     // A build that does not know "hangs" leaves out the row. The ships that fly one loop at the same time have a row each; a
     // build that does not know their "number" reads the first of them and passes over the others as overlapping it.
     internal static partial class StandingCodec
     {
         internal const string NodeLoopWay = "WAY";
         internal const string NodeLoopLaunch = "LAUNCH";
+        internal const string NodeLoopHides = "HIDES";
         internal const string KeyWay = "way";
         internal const string KeyTurn = "turn";
         internal const string KeyPart = "part";
         internal const string KeyOrbit = "orbit";
         internal const string KeyTilt = "tilt";
+        internal const string KeyHiddenParts = "parts";
         private const string PartAsRecorded = "-", PartStands = "stands", PartHangs = "hangs";
         internal const string KeyLoopNumber = "number";
         /// <summary>One for each transfer window that passes on the way: more than the game sends.</summary>
@@ -36,6 +41,8 @@ namespace Parsek
         internal const int MaxLoopParts = 200;
         /// <summary>A flight goes to a station round a few moons at most.</summary>
         internal const int MaxLoopTilts = 10;
+        /// <summary>The most hidden parts of one recording: a station of so many is more than the game runs.</summary>
+        internal const int MaxLoopHiddenParts = 2000;
         internal const double LoopPartSlack = LoopLaunches.PartSlack;
 
         private static void AddLaunches(ConfigNode row, StandingLoop loop)
@@ -53,6 +60,13 @@ namespace Parsek
                             + (part.Beside == 0 ? "" : " " + Number(part.Beside)));
                     AddBesides(of, ship);
                 }
+            }
+            foreach (StandingLoopHides hides in loop.Hides)
+            {
+                ConfigNode node = row.AddNode(NodeLoopHides);
+                foreach (string id in hides.RecordingIds)
+                    node.AddValue(KeyRecordingId, id);
+                node.AddValue(KeyHiddenParts, string.Join(" ", hides.Parts.ConvertAll(pid => pid.ToString(CultureInfo.InvariantCulture))));
             }
             foreach (StandingLoopLaunch launch in loop.Launches)
             {
@@ -100,6 +114,11 @@ namespace Parsek
                     return Refuse(RaceLinkCodec.MissingPrefix + NodeLoopShip, out reason);
                 loop.LoopWays.Add(way);
                 orbits.Add(needs);
+            }
+            foreach (ConfigNode node in Rows(row, NodeLoopHides))
+            {
+                if (!TryReadHides(node, loop, out reason))
+                    return false;
             }
             StandingLoopLaunch before = null;
             foreach (ConfigNode node in Rows(row, NodeLoopLaunch))
@@ -179,6 +198,31 @@ namespace Parsek
                 ship.Parts.Add(part);
             }
             return ship.Parts.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + KeyPart, out reason);
+        }
+
+        private static bool TryReadHides(ConfigNode node, StandingLoop loop, out string reason)
+        {
+            reason = null;
+            var hides = new StandingLoopHides();
+            foreach (string id in node.GetValues(KeyRecordingId))
+            {
+                if (hides.RecordingIds.Contains(id) || loop.HiddenPartsOf(id) != null || !loop.RecordingIds().Contains(id))
+                    return Bad(KeyRecordingId, out reason);
+                hides.RecordingIds.Add(id);
+            }
+            if (hides.RecordingIds.Count == 0)
+                return Refuse(RaceLinkCodec.MissingPrefix + KeyRecordingId, out reason);
+            string[] words = (node.GetValue(KeyHiddenParts) ?? "").Split(' ');
+            if (words.Length > MaxLoopHiddenParts)
+                return Bad(KeyHiddenParts, out reason);
+            foreach (string word in words)
+            {
+                if (!uint.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out uint pid))
+                    return Bad(KeyHiddenParts, out reason);
+                hides.Parts.Add(pid);
+            }
+            loop.Hides.Add(hides);
+            return true;
         }
 
         private static bool TryReadLaunchOrbit(string text, out OrbitSegment orbit, out string reason)

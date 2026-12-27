@@ -445,6 +445,13 @@ namespace Parsek.Tests.LoopRules
             s.Orbit = o;
         }
 
+        /// <summary>A base so many metres north of where it stood.</summary>
+        internal void MoveBase(uint pid, double metersNorth)
+        {
+            Station s = Get(pid);
+            s.Lat += metersNorth / this[s.Orbit.bodyName].Radius * 180.0 / Math.PI;
+        }
+
         internal void RemoveStation(uint pid)
         {
             stations.RemoveAll(x => x.Pid == pid);
@@ -595,8 +602,8 @@ namespace Parsek.Tests.LoopRules
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
-                    // ReplayProbe.StationAttitude: it does not turn in space.
-                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    // ReplayProbe.AttitudeOf: a base turns with its ground, a station does not turn in space.
+                    SurfaceAttitude = s.OnSurface ? UnityEngine.Quaternion.identity : TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Altitude = s.Alt, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };

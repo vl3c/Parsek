@@ -148,6 +148,8 @@ namespace Parsek
         internal readonly List<StandingLoopWay> LoopWays = new List<StandingLoopWay>();
         /// <summary>In order of date, one over before the next leaves.</summary>
         internal readonly List<StandingLoopLaunch> Launches = new List<StandingLoopLaunch>();
+        /// <summary>The parts that no launch of a listed loop shows; for each recording one at most.</summary>
+        internal readonly List<StandingLoopHides> Hides = new List<StandingLoopHides>();
 
         internal bool IsListed => Launches.Count > 0;
 
@@ -163,6 +165,9 @@ namespace Parsek
                 foreach (StandingLoopWayShip ship in way.Ships)
                     yield return ship.RecordingId;
         }
+
+        /// <summary>The parts of a recording that its launches do not show; null for none.</summary>
+        internal List<uint> HiddenPartsOf(string recordingId) => Hides.Find(h => h.RecordingIds.Contains(recordingId))?.Parts;
 
         internal static int Compare(StandingLoop a, StandingLoop b)
         {
@@ -187,6 +192,15 @@ namespace Parsek
         internal double EndUT;
         /// <summary>How long the ship is drawn on where its recording left it: <see cref="EndUT"/>, or later.</summary>
         internal double DrawnUntilUT;
+    }
+
+    /// <summary>Parts that were there in the flown flight and are none of the ship's (<c>HIDES</c>): while it is docked on its way,
+    /// its recording has the station too, which stands there by itself.</summary>
+    internal sealed class StandingLoopHides
+    {
+        internal readonly List<string> RecordingIds = new List<string>();
+        /// <summary>By the numbers they have in the shared craft, from the lowest.</summary>
+        internal readonly List<uint> Parts = new List<uint>();
     }
 
     /// <summary>

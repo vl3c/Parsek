@@ -951,6 +951,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
           LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ...
                   { BESIDE recordingId orbit comes leaves then at at ... } ... } ...
+            HIDES recordingId ... parts
             LAUNCH ut turn way orbit orbit ... tilt ... } ... }
                             - the missions the player flies again and again (7.7,
                               R7-12): launch n leaves at firstUT + n x everyS and is
@@ -989,7 +990,10 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               attitude in the station's axes), between which dates it
                               comes over from its own path or leaves for it, and the
                               orbit the station had when the ship was recorded
-                              (then), for a path that moves with it. A build that
+                              (then), for a path that moves with it. HIDES names the
+                              parts of a recording that no launch shows, by their
+                              numbers in the shared craft: those of a station the ship
+                              is docked at on its way. A build that
                               does not know it shows the flight once. Between planets 2
                               launches ahead, else 12 launches ahead, filled up when 4 are
                               left, and the newest 40 past ones, 52 at most: a new
@@ -2410,14 +2414,15 @@ Rival ghosts play at the game dates they were recorded, against the local player
     that is not shown there, or stands over 50 km from where the row has it, is taken from the row, so the ship docks where its owner sees it. A
     vessel of the local game is never asked, whatever its id: the stretch is written out as samples over the ground when the copy is made
     (`RivalFlight.Beside.cs`), at most 2 cm off the station's orbit between two. A station that moved changes the plan of its owner's game, and the row at his next sync.
-    A ship that starts at a station leaves the rival's station in the same way. Docked, it is written out for a lap at most, up to 1,300 km over Kerbin; a launch that stays longer is
+    A ship that starts at a station leaves the rival's station in the same way. At a base on the ground it flies its own path; once
+    the base was moved, no launch that starts there is told. While it is docked on its way, only the ship is drawn (`HIDES`, 6.1), since the station stands there by itself. Docked, it is written out for a lap at most, up to 1,300 km over Kerbin; a launch that stays longer is
     left out. Shown once: a loop led along the station's orbit (the stations of Duna and Ike), and one whose ship flies faster or slower to its station at every launch.
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its
     row at the date the rival's game noticed it, and a ship under way is gone then, as in that game. What it carries, what a station holds,
     what it costs and why it waits are not in the file, nor that it is a route. A route that cannot be told, by the
-    same reasons as a loop (most of those have a station on the ground or hide parts), shows its recorded flight once and nothing after it. A flight has a loop or a route, never both.
+    same reasons as a loop, shows its recorded flight once and nothing after it. A flight has a loop or a route, never both.
   - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own
     (`RivalPlaces`), so everything that draws a flight draws it. The files are opened once per scene. Near the
     player its ship takes the places left over after the flights that are under way (`RivalGhostRoom`), and in a fast warp one

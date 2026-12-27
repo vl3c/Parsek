@@ -132,6 +132,14 @@ namespace Parsek
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
+        /// <summary>The parts of each recording that its launches do not show: those of a station it is docked at on its way.</summary>
+        internal IEnumerable<KeyValuePair<string, HashSet<uint>>> HiddenParts()
+        {
+            foreach (int index in unit.MemberIndices)
+                if (unit.TryGetMemberHiddenPartPids(index, out HashSet<uint> pids) && pids.Count > 0)
+                    yield return new KeyValuePair<string, HashSet<uint>>(ShipRowId.Recorded(rows[index].RecordingId), pids);
+        }
+
         internal int Ahead(double nowUT) => looked.FindAll(ut => ut > nowUT).Count;
 
         /// <summary>Asks for as many launches ahead as there may be. Nothing to do while there are, and until the next one has

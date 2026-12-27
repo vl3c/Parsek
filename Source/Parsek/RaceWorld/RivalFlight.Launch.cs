@@ -472,11 +472,19 @@ namespace Parsek
             {
                 while (at + 1 < parts.Count && soonest[at + 1] <= happened.ut)
                     at++;
+                if (happened.eventType == PartEventType.InventoryPartPlaced && move.Hides?.Contains(happened.partPersistentId) == true)
+                    continue;
                 PartEvent moved = happened;
                 double when = move.Told.UT + parts[at].AfterSeconds + (happened.ut - parts[at].RecordedUT);
                 moved.ut = at + 1 < parts.Count ? Math.Min(when, move.Told.UT + parts[at + 1].AfterSeconds) : when;
                 partEvents.Add(moved);
             }
+            if (move.Hides == null)
+                return;
+            // Taken away before the ship is first drawn. Nothing recorded brings them back but the placing of a part.
+            double first = partEvents.Count > 0 ? Math.Min(startUT, partEvents[0].ut) : startUT;
+            partEvents.InsertRange(0, move.Hides.ConvertAll(pid => new PartEvent
+                { ut = first, partPersistentId = pid, eventType = PartEventType.InventoryPartRemoved, partName = "" }));
         }
     }
 }

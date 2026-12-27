@@ -109,6 +109,8 @@ namespace Parsek
         private const int MostParts = 4000;
         /// <summary>The most stretches of one ship that another game reads.</summary>
         internal const int MostStretches = 200;
+        /// <summary>The most parts of one ship that another game is told to leave out.</summary>
+        internal const int MostHiddenParts = 2000;
 
         private readonly GhostPlaybackLogic.LoopUnit unit;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
@@ -176,7 +178,7 @@ namespace Parsek
             {
                 if (index < 0 || index >= rows.Count || rows[index] == null)
                     return OtherMission;
-                if (unit.TryGetMemberHiddenPartPids(index, out _))
+                if (unit.TryGetMemberHiddenPartPids(index, out HashSet<uint> hidden) && hidden.Count > MostHiddenParts)
                     return HidesParts;
             }
             return null;
