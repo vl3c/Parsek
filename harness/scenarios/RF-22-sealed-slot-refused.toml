@@ -51,7 +51,7 @@ tier = "operator"
 #   (5) No coast.
 #   (6) Fail fast: both InvokeRewind verdicts are decided synchronously at the gate.
 #       Retry `once`, for the boot only, as RH-1 / CI-2.
-#   (7) Count window: exact, at RH-1 run 2's and CI-2's measured 22 for this same tail
+#   (7) Count window: exact, 23 since 2026-12-27 (22 when RH-1 run 2 and CI-2 measured this same tail)
 #       (the fixture's 21 plus the merged re-fly provisional).
 #   (8) Tier: operator until measured; RH-1's flight is about 4 min.
 #   (9) Run flight_efficiency.py after the first green flight.
@@ -106,7 +106,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RH-1 run 2 and CI-2 measured 22 for this tail on this fixture.
-count = { min = 22, max = 22 }
+# RE-PINNED 2026-12-27 to 23 off `2026-12-27_0023`: the ship, committed under the old split rules, continues in a
+# new segment (`was committed under split rules v1; continuing in a new segment`), whose files stay behind.
+count = { min = 23, max = 23 }
 
 [expectations.logContracts]
 # Ordered as the lane runs: the slot-0 refusal (the gate's reason, then the seam's

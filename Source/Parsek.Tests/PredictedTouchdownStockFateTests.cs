@@ -700,6 +700,126 @@ namespace Parsek.Tests
             Assert.False(PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree(booster, live));
         }
 
+        // ------------------------------------------------------------------ merged into another ship
+
+        // Stock's Part.Couple destroys the Vessel of the coupling part's ship and keeps the
+        // target's, so the absorbed craft's launch guid is gone for good. catches: once the
+        // flight that docked is discarded (no live tree names the craft any more), the craft
+        // read as deleted by stock: Destroyed, crew dead, while it flies in the merged ship.
+        [Fact]
+        public void DiscardedDock_AbsorbedCraft_IsNotReadAsStockDeleted()
+        {
+            Recording booster = PredictedTouchdownBooster();
+            booster.StockHeldVesselUT = 1000.0;
+            CommitTreeWith(Core(), booster);
+            var live = new RecordingTree { Id = "tree-live" };
+            live.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp-dock", Type = BranchPointType.Dock, UT = 1040.0,
+                TargetVesselPersistentId = BoosterPid, TargetVesselGuid = BoosterGuid,
+            });
+            Assert.Equal(1, PredictedTouchdownStockFate.NoteMergedAway(
+                EffectiveState.ComputeERS(), new Guid(BoosterGuid).ToString("D"), 1040.0, "couple", "Station"));
+            Assert.Contains(logLines, l => l.Contains("[PredictedTouchdownReconcile]")
+                && l.Contains("merged into another ship") && l.Contains("how=couple"));
+
+            // While the flight lives its tree owns the craft.
+            var firstObserved = new Dictionary<string, double>();
+            var owned = PredictedTouchdownStockFate.EvaluatePass(EffectiveState.ComputeERS(),
+                r => PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree(r, live), null,
+                r => default(PredictedCrashLiveFacts), 1050.0, true, 1.0, firstObserved);
+            Assert.Equal(1, owned.Count(PredictedTouchdownOutcome.OwnedElsewhere));
+
+            // Discarded: nothing owns it, no vessel carries its guid, two passes over 2 s apart.
+            for (int i = 0; i < 2; i++)
+            {
+                var pass = PredictedTouchdownStockFate.EvaluatePass(EffectiveState.ComputeERS(), null, null,
+                    r => default(PredictedCrashLiveFacts), 1060.0 + i, true, 10.0 + 5.0 * i, firstObserved);
+                Assert.Empty(pass.StockDeleted);
+                Assert.False(pass.NeedsRecheck);
+                Assert.Equal(1, pass.Count(PredictedTouchdownOutcome.MergedIntoAnotherShip));
+            }
+            Assert.Equal(TerminalState.Landed, booster.TerminalStateValue);
+            Assert.True(booster.TerminalPredicted);
+
+            // The replay must not put a second copy beside the merged ship.
+            PredictedTouchdownStockFate.LiveVesselByGuidOverrideForTesting = guid => false;
+            Assert.True(GhostPlaybackLogic.TryRejectSpawnForTerminalAndSituation(booster, out string reason));
+            Assert.Contains("merged into another ship", reason);
+        }
+
+        // catches: another launch of the same craft file, a flown landing or a replayed copy
+        // stamped by a dock that is not theirs
+        [Fact]
+        public void NoteMergedAway_StampsOnlyPredictedEndingsOfThatVessel()
+        {
+            Recording other = PredictedTouchdownBooster("rec-other", "fedcba9876543210fedcba9876543210");
+            Recording flown = PredictedTouchdownBooster("rec-flown");
+            flown.StampTerminalState(TerminalState.Landed, "test-flown");
+            Recording spawned = PredictedTouchdownBooster("rec-spawned");
+            spawned.SpawnedVesselPersistentId = BoosterPid + 1;
+            var all = new[] { other, flown, spawned };
+            Assert.Equal(0, PredictedTouchdownStockFate.NoteMergedAway(all, BoosterGuid, 1040.0, "couple", "Station"));
+            Assert.All(all, r => Assert.True(double.IsNaN(r.MergedAwayUT)));
+        }
+
+        // catches: the merge remembered in a timeline where it has not happened (a rewind or a
+        // quickload to before the dock), and a craft seen alone again still read as merged
+        [Fact]
+        public void MergedAway_ForgottenByTimeTravelAndByALaterSighting()
+        {
+            Recording booster = PredictedTouchdownBooster();
+            var all = new[] { booster };
+            PredictedTouchdownStockFate.NoteMergedAway(all, BoosterGuid, 1040.0, "couple", "Station");
+            Assert.Equal(1040.0, booster.StockHeldVesselUT, 6);
+            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(all, 1041.0, "QuickloadFlight");
+            Assert.Equal(1040.0, booster.MergedAwayUT, 6);
+            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(all, 1020.0, "QuickloadFlight");
+            Assert.True(double.IsNaN(booster.MergedAwayUT));
+            Assert.True(double.IsNaN(booster.StockHeldVesselUT));
+
+            PredictedTouchdownStockFate.NoteMergedAway(all, BoosterGuid, 1040.0, "couple", "Station");
+            Assert.True(PredictedTouchdownStockFate.NoteStockHeld(booster, 1045.0));
+            Assert.True(double.IsNaN(booster.MergedAwayUT));
+        }
+
+        // catches: the key written on every recording, or lost on save, load or clone
+        [Fact]
+        public void Codec_MergedAwayIsSparseAndRoundTrips()
+        {
+            Recording booster = PredictedTouchdownBooster();
+            var plain = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(plain, booster);
+            Assert.Null(plain.GetValue("mergedAwayUT"));
+            booster.MergedAwayUT = 1040.25;
+            var node = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(node, booster);
+            Assert.Equal("1040.25", node.GetValue("mergedAwayUT"));
+            var loaded = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(node, loaded);
+            Assert.Equal(1040.25, loaded.MergedAwayUT, 9);
+            Assert.Equal(1040.25, Recording.DeepClone(booster).MergedAwayUT, 9);
+        }
+
+        // catches: the couple or boarding event no longer reaching the stamp, or only while a
+        // recorder runs (an unrecorded flight docks too)
+        [Fact]
+        public void CoupleAndBoardEvents_ReachTheStamp_BeforeAnyEarlyReturn()
+        {
+            string root = System.IO.Path.Combine(
+                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot(), "Controllers");
+            string flight = SourceScanText.ReadCode(System.IO.Path.Combine(root, "ParsekFlight.cs"));
+            int note = flight.IndexOf("internal void NoteCoupleAbsorbedVessel(", StringComparison.Ordinal);
+            Assert.True(flight.IndexOf("ParsekScenario.NoteStockFateVesselMerged(from, to, \"couple\");", note,
+                StringComparison.Ordinal) > note);
+            string brancher = SourceScanText.ReadCode(System.IO.Path.Combine(root, "ParsekFlightSplitBrancher.cs"));
+            int board = brancher.IndexOf("internal void OnCrewBoardVessel(", StringComparison.Ordinal);
+            int call = brancher.IndexOf("ParsekScenario.NoteStockFateVesselMerged(data.from?.vessel, data.to?.vessel, \"board\");",
+                board, StringComparison.Ordinal);
+            int firstReturn = brancher.IndexOf("return;", board, StringComparison.Ordinal);
+            Assert.True(board >= 0 && call > board && call < firstReturn);
+        }
+
         // ------------------------------------------------------------------ recovery evidence
 
         // Q13 catches: a recovery of the craft before its predicted touchdown writing no

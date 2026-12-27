@@ -49,6 +49,7 @@ for _p in (_LIB_DIR, _HARNESS_DIR):
         sys.path.insert(0, _p)
 
 import flighteff  # noqa: E402
+import slimrun  # noqa: E402
 
 # Longest suffix first: "_mission.json" must win over ".json".
 _SUFFIXES = (
@@ -81,8 +82,7 @@ def _read_log_text(path: str) -> Optional[str]:
     if not path.endswith(".gz"):
         return _read_text(path)
     try:
-        with gzip.open(path, "rt", encoding="utf-8", errors="replace") as f:
-            return f.read()
+        return slimrun.read_log_text(path)
     except (OSError, EOFError):
         return None
 
@@ -117,8 +117,8 @@ def discover(results_dir: str) -> List[Dict]:
     for c in by_id.values():
         shots = c.get("shots")
         if shots:
-            ksp = os.path.join(shots, "KSP.log")
-            if os.path.isfile(ksp):
+            ksp = slimrun.resolve_log(os.path.join(shots, "KSP.log"))
+            if ksp:
                 c["kspLog"] = ksp
     return list(by_id.values())
 

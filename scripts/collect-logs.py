@@ -17,6 +17,7 @@ KSP directory resolution (first match wins):
 """
 
 import argparse
+import gzip
 import os
 import platform
 import re
@@ -117,6 +118,23 @@ def copy_file(src, dst_dir):
         return True
     except (OSError, shutil.Error) as exc:
         print(f"  {src.name}  (copy failed: {exc})")
+        return False
+
+
+def compress_file(src, dst_dir):
+    """Copy a single file gzipped, as <name>.gz. Returns True if copied."""
+    src = Path(src)
+    if not src.is_file():
+        return False
+    dst = Path(dst_dir) / (src.name + ".gz")
+    try:
+        with src.open("rb") as fin, gzip.open(dst, "wb", compresslevel=6) as fout:
+            shutil.copyfileobj(fin, fout, 1024 * 1024)
+        print(f"  {dst.name}  ({human_size(dst.stat().st_size)} of {human_size(src.stat().st_size)})")
+        return True
+    except (OSError, shutil.Error) as exc:
+        print(f"  {dst.name}  (copy failed: {exc})")
+        dst.unlink(missing_ok=True)
         return False
 
 
@@ -299,6 +317,34 @@ def copy_tree(src, dst):
     return True
 
 
+def copy_save(save_dir, save_name, out_dir, skip_recordings):
+    """Copy the save's own files and its Parsek data, save-relative and flat."""
+    print(f"Save snapshot ({save_name}):")
+    save_out = out_dir / "saves" / save_name
+    copy_file(save_dir / "persistent.sfs", save_out)
+    copy_file(save_dir / "quicksave.sfs", save_out)
+    loadmetas = list(save_dir.glob("*.loadmeta"))
+    if loadmetas:
+        copied_loadmetas = 0
+        for lm in loadmetas:
+            if copy_file(lm, save_out):
+                copied_loadmetas += 1
+        print(f"  {copied_loadmetas}/{len(loadmetas)} .loadmeta files")
+    # Every Parsek sidecar directory rides along (Recordings, Saves, GameState,
+    # RewindPoints, and whatever is added next): the analyzer and a fixture harvest
+    # run over THIS copy, and a save missing Parsek/Saves or Parsek/RewindPoints
+    # reads as INV9 rewind-save loss that the live save does not have.
+    copy_parsek_sidecar_dirs(save_dir / "Parsek", save_out / "Parsek", skip_recordings)
+    write_race_listing(save_dir / "Parsek", out_dir)
+    print()
+
+    # Parsek data (flat, for readers that do not want the save-relative layout)
+    print("Parsek data:")
+    parsek_out = out_dir / "parsek"
+    copy_parsek_sidecar_dirs(save_dir / "Parsek", parsek_out, skip_recordings)
+    print()
+
+
 def _detect_save_from_ksp_log(ksp_dir):
     """Return the last save folder KSP wrote to according to KSP.log, or None.
 
@@ -460,6 +506,11 @@ def main():
     parser.add_argument("--player-log", default=None,
                         help="Player.log to copy instead of the machine-wide one (the harness passes "
                              "a private copy taken before the next KSP boot rewrites it)")
+    # The harness passes the next three for a lane on an operator-local fixture
+    # (harness/lib/slimrun.py): it keeps the save and KSP.log itself, once.
+    parser.add_argument("--compress-logs", action="store_true", help="Store KSP.log and Player.log gzipped")
+    parser.add_argument("--skip-ksp-log", action="store_true", help="Do not copy KSP.log (it is still validated)")
+    parser.add_argument("--skip-save", action="store_true", help="Do not copy the save or its Parsek data")
     args = parser.parse_args()
 
     # Resolve KSP directory
@@ -505,10 +556,14 @@ def main():
 
     # KSP logs
     print("KSP logs:")
-    copy_file(ksp_dir / "KSP.log", out_dir)
+    copy_log = compress_file if args.compress_logs else copy_file
+    if args.skip_ksp_log:
+        print("  KSP.log  (skipped)")
+    else:
+        copy_log(ksp_dir / "KSP.log", out_dir)
     player_log = Path(args.player_log) if args.player_log else find_player_log()
     if player_log:
-        copy_file(player_log, out_dir)
+        copy_log(player_log, out_dir)
     copy_file(ksp_dir / "parsek-test-results.txt", out_dir)
     # M-A7: the render-composition manifest is a KSP-root artifact like the test
     # results file; absent unless PARSEK_RENDER_MANIFEST armed the recorder. Nothing
@@ -520,31 +575,11 @@ def main():
     copy_file(ksp_dir / "Logs" / "ModuleManager" / "MMPatch.log", out_dir)
     print()
 
-    # Save games
-    print(f"Save snapshot ({save_name}):")
-    save_out = out_dir / "saves" / save_name
-    copy_file(save_dir / "persistent.sfs", save_out)
-    copy_file(save_dir / "quicksave.sfs", save_out)
-    loadmetas = list(save_dir.glob("*.loadmeta"))
-    if loadmetas:
-        copied_loadmetas = 0
-        for lm in loadmetas:
-            if copy_file(lm, save_out):
-                copied_loadmetas += 1
-        print(f"  {copied_loadmetas}/{len(loadmetas)} .loadmeta files")
-    # Every Parsek sidecar directory rides along (Recordings, Saves, GameState,
-    # RewindPoints, and whatever is added next): the analyzer and a fixture harvest
-    # run over THIS copy, and a save missing Parsek/Saves or Parsek/RewindPoints
-    # reads as INV9 rewind-save loss that the live save does not have.
-    copy_parsek_sidecar_dirs(save_dir / "Parsek", save_out / "Parsek", args.skip_recordings)
-    write_race_listing(save_dir / "Parsek", out_dir)
-    print()
-
-    # Parsek data (flat, for readers that do not want the save-relative layout)
-    print("Parsek data:")
-    parsek_out = out_dir / "parsek"
-    copy_parsek_sidecar_dirs(save_dir / "Parsek", parsek_out, args.skip_recordings)
-    print()
+    if args.skip_save:
+        print(f"Save snapshot ({save_name}): skipped")
+        print()
+    else:
+        copy_save(save_dir, save_name, out_dir, args.skip_recordings)
 
     # Log validation
     ksp_log = ksp_dir / "KSP.log"
@@ -574,6 +609,11 @@ def main():
     git_file.write_text(git_state(), encoding="utf-8")
     print("  git-state.txt")
     print()
+
+    # Same files, less disk: Windows compresses the text files in place.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import compress_text
+    compress_text.compress([str(out_dir)])
 
     # Summary
     total = human_size(dir_size(out_dir))

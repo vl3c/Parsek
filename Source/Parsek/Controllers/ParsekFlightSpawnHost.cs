@@ -304,8 +304,12 @@ namespace Parsek
                     {
                         ghostedCount++;
                         // A Re-Fly can keep the tip stamped as this very vessel; it is gone now.
+                        string claimContext = "chain=" + pid.ToString(CultureInfo.InvariantCulture);
                         VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(
-                            tipRecording, claimPid, "chain=" + pid.ToString(CultureInfo.InvariantCulture));
+                            tipRecording, claimPid, claimContext);
+                        VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                            tipRecording?.RecordingId, tipRecording, claimPid, claimContext,
+                            PendingTreeSlot.PendingTree, host.activeTree);
                     }
                     else
                     {

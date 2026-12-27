@@ -122,6 +122,9 @@ steps = [
   # ---- two vessels created after the held relay ----
   { cmd = "EvaExit",        args = { release = "true" },                                                    expect = "OK", budget = 120 },
   { cmd = "PlantFlag",                                                                                      expect = "OK", budget = 180 },
+  # Stock refuses a far switch while the active vessel moves ("Active Vessel is moving (sqrVel = 1.34). Cannot save.",
+  # run 2026-12-27_0028), and the kerbal still sways when the plant answers (UT 409 to 411): stand still first.
+  { cmd = "WarpToUT",       args = { ut = "422", maxRate = "1" },                                           expect = "OK", budget = 120 },
 
   # ---- the far switch ----
   { cmd = "MissionMark",    args = { label = "save-idx2-jump" },                                            expect = "OK" },

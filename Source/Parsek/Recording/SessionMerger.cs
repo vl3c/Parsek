@@ -151,6 +151,7 @@ namespace Parsek
                     ? new List<string>(srcRec.RecoveredCrewNames)
                     : null;
                 merged.StockHeldVesselUT = srcRec.StockHeldVesselUT;
+                merged.MergedAwayUT = srcRec.MergedAwayUT;
                 merged.GroundScienceClusterNode = srcRec.GroundScienceClusterNode?.CreateCopy();
                 merged.ParentBranchPointId = srcRec.ParentBranchPointId;
                 merged.ChildBranchPointId = srcRec.ChildBranchPointId;

@@ -292,8 +292,8 @@ namespace Parsek
         /// Regenerate vessel identity fields to avoid PID collisions with the original vessel.
         /// After revert, the original vessel is back on the pad with the same PIDs.
         /// Spawning a copy with identical PIDs causes map view / tracking station issues.
-        /// Regenerates vessel-level GUID + per-part persistentId/flightID/missionID (#234; the
-        /// parts keep the launch numbers they were launched with),
+        /// Regenerates vessel-level GUID + per-part persistentId/flightID (#234; the parts keep
+        /// the launch and mission numbers they were launched with),
         /// cleans old PIDs from global registry (#237), patches robotics references (#238).
         /// The fresh guid is linked to the source recording's guid (a Spawn link, design
         /// vessel names 7.5; the snapshot's own guid when no recording is known), and the
@@ -350,6 +350,9 @@ namespace Parsek
             if (pidMap.Count > 0)
                 roboticsPatched = VesselSnapshotOps.PatchRoboticsReferences(spawnNode, pidMap);
 
+            // Struts and fuel lines name a part of another launch by persistentId.
+            int linkTargetsRemapped = VesselSnapshotOps.RemapCompoundPartTargets(spawnNode, pidMap);
+
             // Dock records name parts by flightID: carry the regenerated uids into them, and
             // into the dock-absorb rows, so an undock of the spawned stack is recognized.
             int dockRefsRemapped = VesselNameSpawn.RemapDockRecordUids(spawnNode, uidMap);
@@ -368,7 +371,9 @@ namespace Parsek
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
                 $" scienceDataRemapped={scienceDataRemapped}" +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
-                $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}");
+                $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
+                $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +
+                $" linkTargetsRemapped={linkTargetsRemapped}");
             return uidMap;
         }
 

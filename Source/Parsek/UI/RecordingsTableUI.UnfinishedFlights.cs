@@ -173,7 +173,7 @@ namespace Parsek
             bool newEnabled = RewatchEditLock.Toggle("recordings-stash-enable", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every unfinished flight in this folder."),
-                rowToggle, GUILayout.Width(ColW_Enable));
+                rowToggle, KeptGUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-stash-enable"))
             {
                 foreach (int idx in descendants)
@@ -183,7 +183,7 @@ namespace Parsek
             }
 
             // # spacer (indent column)
-            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
+            GUILayout.Label("", indexRowStyle, KeptGUILayout.Width(ColW_Index));
             GUILayout.Space(NameColumnLeadGap);
             if (indent > 0f)
                 GUILayout.Space(indent);
@@ -195,7 +195,7 @@ namespace Parsek
                 $"{arrow} {groupName} ({memberCount})",
                 UnfinishedFlightsGroup.Tooltip);
             if (GUILayout.Button(ufGroupContent, rowFolderHeaderLabel,
-                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
+                    KeptGUILayout.Fill))
             {
                 if (expanded) expandedGroups.Remove(groupName);
                 else expandedGroups.Add(groupName);
@@ -205,25 +205,25 @@ namespace Parsek
             }
 
             // Phase placeholder.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Phase));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Phase));
 
             // Site from main recording if any.
             int mainIdx = FindGroupMainRecordingIndex(descendants, committed);
             string grpSite = mainIdx >= 0 ? committed[mainIdx].LaunchSiteName : null;
-            GUILayout.Label(grpSite ?? "", bodyCellLabel, GUILayout.Width(ColW_Site));
+            GUILayout.Label(grpSite ?? "", bodyCellLabel, KeptGUILayout.Width(ColW_Site));
 
             // Earliest start UT.
             double grpEarliest = GetGroupEarliestStartUT(descendants, committed);
             string grpLaunchText = (memberCount > 0 && grpEarliest < double.MaxValue)
-                ? KSPUtil.PrintDateCompact(grpEarliest, true)
+                ? rowFigures.Date(grpEarliest)
                 : "-";
-            GUILayout.Label(grpLaunchText, bodyCellLabel, GUILayout.Width(ColW_Launch));
+            GUILayout.Label(grpLaunchText, bodyCellLabel, KeptGUILayout.Width(ColW_Launch));
 
             // Duration placeholder. STASH is a to-do list of re-flyable separations picked
             // out of the mission it sits under; neither a sum nor a span of those unrelated
             // siblings describes a flight, so the cell stays blank like the virtual group's
             // Loop / Period / Rewind cells.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Dur));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Dur));
 
             // Status.
             string grpStatusText;
@@ -232,7 +232,7 @@ namespace Parsek
             GUIStyle grpStatusStyle = grpStatusOrder == 0 ? statusStyleFuture
                 : grpStatusOrder == 1 ? statusStyleActive
                 : statusStylePast;
-            GUILayout.Label(grpStatusText, grpStatusStyle, GUILayout.Width(ColW_Status));
+            GUILayout.Label(grpStatusText, grpStatusStyle, KeptGUILayout.Width(ColW_Status));
 
             // Loop aggregate placeholder — the virtual Unfinished Flights group
             // hides its loop toggle (and the per-member rows hide theirs too,
@@ -242,26 +242,26 @@ namespace Parsek
             // TODO-surface intent. The per-recording loop state stays
             // editable from the same recording's row in its real (mission)
             // group. Render an empty cell to keep the column aligned.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Loop));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Loop));
 
             // Period placeholder — paired with the suppressed loop aggregate
             // above so the virtual group exposes no playback configuration.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Period));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Period));
 
             // Watch placeholder (flight only) — Unfinished Flights row does
             // not expose a group-level W button; per-row W remains available.
             if (parentUI.InFlightMode)
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Watch));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Watch));
 
             // Rewind / Forward placeholder.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
 
             // Re-Fly placeholder — the virtual group has no group-level
             // Re-Fly button because STASH is a special system group: each
             // member maps to a specific RP child slot, so a single aggregate
             // "re-fly all" makes no sense. The per-row Re-Fly cell is the
             // only action surface for this group.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_ReFly));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_ReFly));
 
             // Hide checkbox — design §7.30: system group cannot be hidden.
             // We consult GroupHierarchyStore.CanHide so the gate lives in the
@@ -275,7 +275,7 @@ namespace Parsek
                 foreach (int idx in descendants)
                     if (committed[idx].Hidden) hiddenCount++;
                 bool allHidden = memberCount > 0 && hiddenCount == memberCount;
-                GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
+                GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Hide));
                 GUILayout.FlexibleSpace();
                 bool newAllHidden = RewatchEditLock.Toggle("recordings-stash-archive", allHidden,
                     GUIContent.none, rowToggle);
@@ -308,7 +308,7 @@ namespace Parsek
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Hide));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Hide));
             }
 
             GUILayout.EndHorizontal();
@@ -340,12 +340,12 @@ namespace Parsek
             int slotListIndex;
             string routeReason;
             UnfinishedFlightRewindRoute route = ResolveUnfinishedFlightRewindRoute(
-                rec, out rp, out slotListIndex, out routeReason);
+                rec, out rp, out slotListIndex, out routeReason, rewindPass);
             if (route == UnfinishedFlightRewindRoute.NotUnfinishedFlight)
             {
                 if (reserveCellWhenUnavailable)
                 {
-                    GUILayout.Label("", bodyCellLabel, GUILayout.Width(reFlyCellWidth));
+                    GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(reFlyCellWidth));
                     return true;
                 }
 
@@ -393,7 +393,7 @@ namespace Parsek
         {
             RewindPoint rp;
             int slotListIndex;
-            if (!TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex))
+            if (!TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex, out _, rewindPass))
                 return false;
 
             DrawFlySealButtons(rec, ri, rp, slotListIndex, FlySafeEndingTooltip);
@@ -491,16 +491,17 @@ namespace Parsek
         }
 
         internal static UnfinishedFlightRewindRoute ResolveUnfinishedFlightRewindRoute(
-            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason)
+            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             rp = null;
             slotListIndex = -1;
             reason = null;
 
-            if (!IsVisibleUnfinishedFlight(rec, out reason))
+            if (!UnfinishedFlightClassifier.IsVisibleUnfinishedFlight(rec, out reason, claims))
                 return UnfinishedFlightRewindRoute.NotUnfinishedFlight;
 
-            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex))
+            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, claims))
             {
                 reason = RewindInvoker.SeparationGoneReason;
                 return UnfinishedFlightRewindRoute.MissingSlot;
@@ -573,10 +574,11 @@ namespace Parsek
         }
 
         internal static bool TryResolveSafeEndingRewindPoint(
-            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason)
+            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             if (!UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording(
-                    rec, out rp, out slotListIndex, out reason))
+                    rec, out rp, out slotListIndex, out reason, claims))
                 return false;
 
             string originId, anchorId;
@@ -593,11 +595,6 @@ namespace Parsek
             rp = null;
             slotListIndex = -1;
             return false;
-        }
-
-        internal static bool IsVisibleUnfinishedFlight(Recording rec, out string reason)
-        {
-            return UnfinishedFlightClassifier.IsVisibleUnfinishedFlight(rec, out reason);
         }
     }
 }

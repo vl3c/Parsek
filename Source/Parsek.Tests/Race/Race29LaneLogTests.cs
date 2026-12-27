@@ -23,9 +23,9 @@ namespace Parsek.Tests.Race
         /// <summary>stock-minimal, as the automation has it.</summary>
         private static readonly List<RaceInstalledMod> Mods = new List<RaceInstalledMod>
         {
-            new RaceInstalledMod { Folder = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true },
-            new RaceInstalledMod { Folder = "MechJeb2", Title = "MechJeb 2", Version = "2.14.3.0", IsGameplay = true, IsTestTool = true, Parts = 2 },
-            new RaceInstalledMod { Folder = "ProbesBeforeCrew", Title = "Probes Before Crew", Version = "2.93", IsGameplay = true },
+            new RaceInstalledMod { FolderName = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true },
+            new RaceInstalledMod { FolderName = "MechJeb2", Title = "MechJeb 2", Version = "2.14.3.0", IsGameplay = true, IsTestTool = true, Parts = 2 },
+            new RaceInstalledMod { FolderName = "ProbesBeforeCrew", Title = "Probes Before Crew", Version = "2.93", IsGameplay = true },
         };
 
         public Race29LaneLogTests()
@@ -53,9 +53,9 @@ namespace Parsek.Tests.Race
         private static RaceContentSeen Seen()
         {
             RaceContentSeen seen = SyntheticRaceContent.Seen();
-            RaceSeenPart box = seen.Parts.Single(p => p.Folder == "MechJeb2");
+            RaceSeenPart box = seen.Parts.Single(p => p.FolderName == "MechJeb2");
             foreach (string name in new[] { Case, "mk1pod.v2", "solidBooster.sm.v2", "parachuteSingle" })
-                seen.Parts.Add(new RaceSeenPart { Name = name, Title = name, Node = "start", Values = box.Values, Folder = "MechJeb2" });
+                seen.Parts.Add(new RaceSeenPart { Name = name, Title = name, Node = "start", Values = box.Values, FolderName = "MechJeb2" });
             return seen;
         }
 

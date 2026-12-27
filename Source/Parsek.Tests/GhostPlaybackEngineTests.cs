@@ -5937,12 +5937,13 @@ namespace Parsek.Tests
         [Fact]
         public void ClearLoadedVisualReferences_ResetsSpawnedAtSeatDismount()
         {
-            var state = new GhostPlaybackState { spawnedAtSeatDismount = true, heldDismountKerbalPartPid = 7u };
+            var state = new GhostPlaybackState { spawnedAtSeatDismount = true, heldDismountKerbalPartPid = 7u, heldDismountEvaRecordingId = "jeb" };
             Assert.True(state.SpawnedAtContinuousSeam);
             state.ClearLoadedVisualReferences();
             Assert.False(state.spawnedAtSeatDismount);
             Assert.False(state.SpawnedAtContinuousSeam);
             Assert.Equal(0u, state.heldDismountKerbalPartPid);
+            Assert.Null(state.heldDismountEvaRecordingId);
         }
 
         [Theory]

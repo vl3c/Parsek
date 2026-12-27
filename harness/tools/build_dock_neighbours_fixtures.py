@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the four committed `dkn-*` fixtures BY CONSTRUCTION (the DKN-1 to DKN-7 hosts).
+"""Build the five committed `dkn-*` fixtures BY CONSTRUCTION (the DKN lanes' hosts).
 
 WHY THESE FIXTURES EXIST. The 2026-12-22 project review found three docking bugs no
 committed lane can reach: a claw grab of a ship that outranks the claw's own (the Klaw
@@ -22,6 +22,9 @@ WHAT EACH FIXTURE CARRIES:
                           ellipse 125 s above the 70 km atmosphere edge. DKN-3
   dkn-drift-dock-depot    `DKN Depot` (type Ship, 2710525000), a battery and a port with no
                           command part, and the same tug, ACTIVE, drifting onto it. DKN-5
+  dkn-dead-base-lko       `DKN Lander` (active, type Lander, 2710526000) alone on the station's
+                          orbit: the depot and the tug above it built as ONE ship, joined by a
+                          PreAttached port pair, the root on the half with no command. DKN-11
 
 THE DERELICT. A full Rockomax X200-16 tank as root and an OKTO on its top node, standing
 with its long axis on world up (`rot` identity). In a near-equatorial orbit world up is the
@@ -84,7 +87,8 @@ CLAW = "dkn-claw-lko"
 DRIFT_LKO = "dkn-drift-dock-lko"
 DRIFT_DESCENT = "dkn-drift-dock-descent"
 DRIFT_DEPOT = "dkn-drift-dock-depot"
-FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT)
+DEAD_BASE = "dkn-dead-base-lko"
+FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT, DEAD_BASE)
 
 D_TANK = ("bdock-recorded", "Rockomax16.BW")
 
@@ -94,10 +98,12 @@ WATCHER = "DKN Watcher"
 STATION = "DKN Station"
 TUG = "DKN Tug"
 DEPOT = "DKN Depot"
+LANDER = "DKN Lander"
 VESSEL_PIDS = {DERELICT: 2710521000, WATCHER: 2710522000, STATION: 2710523000,
-               TUG: 2710524000, DEPOT: 2710525000}
+               TUG: 2710524000, DEPOT: 2710525000, LANDER: 2710526000}
 # Fixture-vessel slots for akf.part_ids (AST 1 to 4, station-pair-lko 11 to 13).
-SLOTS = {KLAW_NAME: 1, DERELICT: 21, WATCHER: 22, STATION: 23, TUG: 24, DEPOT: 25}
+SLOTS = {KLAW_NAME: 1, DERELICT: 21, WATCHER: 22, STATION: 23, TUG: 24, DEPOT: 25,
+         LANDER: 26}
 
 DERELICT_AHEAD_M = 60.0
 WATCHER_BEHIND_M = 100.0
@@ -152,6 +158,25 @@ def tug_parts() -> List[PartSpec]:
                      att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
             PartSpec(akf.D_Z200, 0, akf._pos(0, akf.OKTO_TO_Z200, 0), akf.IDENT,
                      att=(("top", -1), ("bottom", 0)))]
+
+
+def lander_parts() -> List[PartSpec]:
+    """`depot_parts` as root with `tug_parts` built onto its port (a PreAttached pair).
+
+    An undock leaves the root's half (battery and port, no command) the old vessel id, so
+    the ship's only probe core leaves with the NEW vessel."""
+    upper_port = Z200_TO_PORT + akf.PORT_TO_PORT
+    okto = upper_port + akf.OKTO_TO_PORT
+    lower = depot_parts()
+    lower[1].att = (("top", 2), ("bottom", 0))
+    lower[1].dock_state = "PreAttached"
+    return lower + [
+        PartSpec(akf.D_JR, 1, akf._pos(0, upper_port, 0), akf.FLIP,
+                 att=(("top", 1), ("bottom", 3)), dock_state="PreAttached"),
+        PartSpec(akf.D_OKTO, 2, akf._pos(0, okto, 0), akf.IDENT,
+                 att=(("bottom", 2), ("top", 4))),
+        PartSpec(akf.D_Z200, 3, akf._pos(0, okto + akf.OKTO_TO_Z200, 0), akf.IDENT,
+                 att=(("top", -1), ("bottom", 3)))]
 
 
 # ---------------------------------------------------------------------------
@@ -269,6 +294,10 @@ def build_vessels(name: str, labx: List[str], used: set) -> Tuple[List[List[str]
         klaw = akf.build_ship(labx, KLAW_NAME, "Probe", SLOTS[KLAW_NAME], akf.klaw_probe(),
                               0.0, used, akf.rock_guid(derelict))
         return [derelict, klaw], KLAW_NAME
+    if name == DEAD_BASE:
+        lander = akf.build_ship(labx, LANDER, "Lander", SLOTS[LANDER], lander_parts(), 0.0,
+                                used)
+        return [place(lander, read_orbit(lander), "ORBITING")], LANDER
     depot = name == DRIFT_DEPOT
     lower, parts = (DEPOT, depot_parts()) if depot else (STATION, station_parts())
     station = akf.build_ship(labx, lower, "Ship", SLOTS[lower], parts, 0.0, used)

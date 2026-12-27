@@ -155,8 +155,9 @@ namespace Parsek
             IReadOnlyList<Recording> committed = request.Committed;
             uint ship = ShipThatDocks(request).VesselPersistentId;
             HashSet<int> hidden = HiddenAtTheStation(request);
+            bool knowsLoneStands = request.Settings.KnowsLoneStands;
             bool IsUp(Recording rec) => rec.StartUT < standsUT && rec.EndUT > standsUT + 1.0
-                && !StandsOnTheGround(new List<int> { 0 }, standsUT, new[] { rec });
+                && !StandsOnTheGround(new List<int> { 0 }, standsUT, new[] { rec }, knowsLoneStands);
             foreach (int m in request.MemberWindowByIndex.Keys)
                 if (!hidden.Contains(m) && !committed[m].IsDebris && committed[m].VesselPersistentId != ship && IsUp(committed[m]))
                 {

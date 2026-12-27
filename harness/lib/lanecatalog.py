@@ -67,6 +67,7 @@ VERB_TIMELINE_OPS: Dict[str, Tuple[str, ...]] = {
     "RevertToLaunch": ("revert",),
     "SaveGame": ("save",),
     "TimeJump": ("time-jump",),
+    "TrackingStationWarpToSpawn": ("time-jump",),
     "ExitToSpaceCenter": ("scene-change",),
     "ExitToMainMenu": ("scene-change",),
     "GoToEditor": ("scene-change",),

@@ -32,7 +32,8 @@ namespace Parsek
     ///     (see "Recorded velocity frame" below) instead of trusted.</item>
     ///   <item><see cref="TryFromHistoricalLatLonAltAndRecordedVelocity"/> - the same pair,
     ///     placed at the tail's historical inertial position (body rotation phase at the
-    ///     tail UT) for the map-presence seeds.</item>
+    ///     tail UT) for the map-presence seeds. That state is in the stored element frame, so it
+    ///     sets the orbit's elements and does not go through <c>UpdateFromStateVectors</c>.</item>
     ///   <item><see cref="ResolveRecordedSampleSeedVelocity"/> - one recorded sample's velocity
     ///     resolved into this session's axes from it and its neighbour, for seeds whose
     ///     position is rebuilt in this session (state-vector map ghosts, spawner state-vector
@@ -199,7 +200,9 @@ namespace Parsek
         /// </summary>
         internal struct HistoricalTailPairSeedInputs
         {
-            // Position and velocity for Orbit.UpdateFromStateVectors (Zup-swizzled).
+            // Position and velocity in the stored element frame at the tail UT, z-up. Not for
+            // Orbit.UpdateFromStateVectors, which turns its input by Planetarium.Zup
+            // (TryBuildStoredFrameElements).
             internal StateVectorInputs Inputs;
             // The tail's longitude lifted by the body rotation phase at the tail UT.
             internal double InertialLongitude;
@@ -1232,20 +1235,29 @@ namespace Parsek
                 out result);
             if (ok)
             {
-                dst.UpdateFromStateVectors(
-                    result.Inputs.PositionForUpdate,
-                    result.Inputs.VelocityForUpdate,
-                    body,
-                    result.SeedEpochUT);
+                ok = TryBuildStoredFrameElements(
+                    result.Inputs, body.bodyName, body.gravParameter, result.SeedEpochUT, out OrbitSegment seg);
+                if (ok)
+                    dst.SetOrbit(
+                        seg.inclination,
+                        seg.eccentricity,
+                        seg.semiMajorAxis,
+                        seg.longitudeOfAscendingNode,
+                        seg.argumentOfPeriapsis,
+                        seg.meanAnomalyAtEpoch,
+                        seg.epoch,
+                        body);
+                else
+                    result.FailureReason = DeclineNonFiniteElements;
             }
 
             LogHistoricalTailPairSeedLine(
                 ok,
                 recordingId,
-                body.name,
+                body.bodyName,
                 result.FailureReason,
                 FormatHistoricalTailPairSeedLine(
-                    body.name,
+                    body.bodyName,
                     previous,
                     tail,
                     epochUT,
@@ -1255,6 +1267,32 @@ namespace Parsek
                     ok ? dst.eccentricity : double.NaN,
                     ok ? dst.inclination : double.NaN));
             return ok;
+        }
+
+        internal const string DeclineNonFiniteElements = "non-finite-elements";
+
+        /// <summary>
+        /// The conic of a state in the STORED element frame, as elements (z = the
+        /// body's polar axis, longitude = body-fixed longitude + <c>rotationAngle(ut)</c>), the frame
+        /// stock's LAN is measured in. Never through <c>Orbit.UpdateFromStateVectors</c>: that takes
+        /// a state in the world axes of now and turns it by <c>Planetarium.Zup</c> itself (decompiled:
+        /// <c>pos = Zup.LocalToWorld(pos)</c>, then <c>UpdateFromFixedVectors</c>), and a body-fixed
+        /// point is in those axes only after the body's <c>directRotAngle</c>, which is
+        /// <c>rotationAngle - Planetarium.InverseRotAngle</c>. A state lifted by the whole
+        /// <c>rotationAngle</c> would come out turned by <c>InverseRotAngle</c>, which is zero only
+        /// until a vessel first flies in a body's inverse-rotation regime. False when the state
+        /// gives no finite conic. Pure.
+        /// </summary>
+        private static bool TryBuildStoredFrameElements(
+            StateVectorInputs stored, string bodyName, double gravParameter, double epochUT, out OrbitSegment elements)
+        {
+            elements = default(OrbitSegment);
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                    stored.PositionForUpdate, stored.VelocityForUpdate, gravParameter, epochUT,
+                    out BallisticExtrapolator.TwoBodyOrbit orbit))
+                return false;
+            elements = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, bodyName, epochUT, epochUT);
+            return TrajectoryMath.HasUsableOrbitSegmentElements(elements);
         }
 
         internal const double HistoricalTailPairDeclineLogIntervalSeconds = 5.0;

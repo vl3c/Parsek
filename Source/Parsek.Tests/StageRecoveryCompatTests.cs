@@ -305,7 +305,7 @@ namespace Parsek.Tests
             AddFundsEvent(1240.0, 20000.0, 26500.0, null);
 
             var rows = new List<GameAction>();
-            AddRecoveryCost.Invoke(null, new object[] { rows, stage.RecordingId, 1240.0, stage });
+            AddRecoveryCost.Invoke(null, new object[] { rows, stage.RecordingId, 1240.0, stage, Ledger.Actions });
 
             Assert.Single(rows);
             Assert.Equal(GameActionType.FundsEarning, rows[0].Type);
@@ -321,7 +321,7 @@ namespace Parsek.Tests
             AddFundsEvent(1240.0, 20000.0, 26500.0, null);
 
             var rows = new List<GameAction>();
-            AddRecoveryCost.Invoke(null, new object[] { rows, stage.RecordingId, 1240.0, stage });
+            AddRecoveryCost.Invoke(null, new object[] { rows, stage.RecordingId, 1240.0, stage, Ledger.Actions });
 
             Assert.Empty(rows);
         }

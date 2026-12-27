@@ -165,6 +165,9 @@ namespace Parsek
             public int ThrottleResets;
             public int SidecarEpochsRefreshed;
             public int SidecarEpochRefreshSkipped;
+
+            /// <summary>Kept ships whose stored orbit stock could not use (<see cref="RewindPointOrbitRepair"/>).</summary>
+            public int OrbitsRepaired;
         }
 
         /// <summary>
@@ -290,6 +293,10 @@ namespace Parsek
                 return result;
             }
 
+            // Before the removal: the standing ship of the split is often another slot's.
+            if (!RepairStoredOrbitsOfKeptVessels(vesselNodes, slotPids, ref result))
+                return result;
+
             for (int i = 0; i < remove.Count; i++)
                 flightState.RemoveNode(remove[i]);
 
@@ -308,11 +315,43 @@ namespace Parsek
                 $"vesselsBefore={result.VesselCountBefore} kept={result.VesselsKept} " +
                 $"preserved={result.VesselsPreserved} " +
                 $"removed={result.VesselsRemoved} activeVessel={result.SelectedActiveIndex} " +
-                $"throttleResets={result.ThrottleResets} " +
+                $"throttleResets={result.ThrottleResets} orbitsRepaired={result.OrbitsRepaired} " +
                 $"sidecarEpochsRefreshed={result.SidecarEpochsRefreshed} " +
                 $"sidecarEpochRefreshSkipped={result.SidecarEpochRefreshSkipped} " +
                 $"path='{sfsPath}'");
             return result;
+        }
+
+        /// <summary>
+        /// Runs <see cref="RewindPointOrbitRepair"/> over the vessels the scrub keeps, unrelated
+        /// ones included: debris of the same split loses its orbit the same way. False when the
+        /// selected ship cannot be loaded, so the Re-Fly is refused before the load instead of
+        /// opening a flight with no ship.
+        /// </summary>
+        private static bool RepairStoredOrbitsOfKeptVessels(
+            ConfigNode[] vesselNodes, ReFlySlotPidSets slotPids, ref ReFlySaveScrubResult result)
+        {
+            var splitVessels = new List<ConfigNode>();
+            var kept = new List<ConfigNode>();
+            for (int i = 0; i < vesselNodes.Length; i++)
+            {
+                ReFlySlotAffinity affinity = ClassifySlotAffinity(vesselNodes[i], slotPids);
+                if (affinity != ReFlySlotAffinity.Unrelated)
+                    splitVessels.Add(vesselNodes[i]);
+                if (affinity != ReFlySlotAffinity.OtherSlot)
+                    kept.Add(vesselNodes[i]);
+            }
+
+            for (int i = 0; i < kept.Count; i++)
+            {
+                RewindPointOrbitRepair.Outcome outcome = RewindPointOrbitRepair.Repair(kept[i], splitVessels);
+                if (outcome == RewindPointOrbitRepair.Outcome.HeldInPlace)
+                    result.OrbitsRepaired++;
+                else if (outcome == RewindPointOrbitRepair.Outcome.CannotLoad
+                    && ClassifySlotAffinity(kept[i], slotPids) == ReFlySlotAffinity.SelectedSlot)
+                    return false;
+            }
+            return true;
         }
 
         internal static int RefreshRecordingSidecarEpochsForTempSave(

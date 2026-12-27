@@ -264,6 +264,8 @@ namespace Parsek.Tests
             "Parsek.Patches.EditorLaunchMark.Apply",
             "Parsek.Patches.LaunchSiteButtonsMark.Apply",
             "Parsek.Patches.SentinelDetectionScopePatch.Prefix",
+            "Parsek.Patches.ProgressSoiChangeScopePatch.Prefix",
+            "Parsek.Patches.ProgressSituationChangeScopePatch.Prefix",
             "Parsek.Patches.ResourceScannerScopePatch.Prefix",
             "Parsek.Patches.OrbitalSurveyCreditPatch.Postfix",
             "Parsek.Patches.VesselSpawnDialogLaunchButtonPatch.Postfix",

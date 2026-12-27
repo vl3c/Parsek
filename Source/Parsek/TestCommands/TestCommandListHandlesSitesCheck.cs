@@ -101,7 +101,7 @@ namespace Parsek.TestCommands
                     else if (point.PointName == "Runway")
                         off[3] = RunwayOffset(point, site);
                 }
-            string pad = TestCommandSitesReadback.SamplePoints[site.Slot == 0 ? 0 : site.Slot + 2].Name;
+            string pad = TestCommandSitesReadback.SamplePoints[site.SiteSlot == 0 ? 0 : site.SiteSlot + 2].Name;
             if (r.Samples != null)
                 foreach (TerrainSampleRow sample in r.Samples)
                     if (sample.Name == pad && sample.Measured)

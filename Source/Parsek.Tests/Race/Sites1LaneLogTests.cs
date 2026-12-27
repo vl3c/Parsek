@@ -42,9 +42,9 @@ namespace Parsek.Tests.Race
             log.Clear();
             foreach (SiteRow home in Rows)
             {
-                string letter = "abcd".Substring(home.Slot, 1);
+                string letter = "abcd".Substring(home.SiteSlot, 1);
                 RaceSites.Reconcile(SitesState.Stock, "MAINMENU");
-                var wanted = new SitesState(Table, home.Slot);
+                var wanted = new SitesState(Table, home.SiteSlot);
                 // The race's game starts before its first scene is asked for (ParsekRaceBoot.RefuseStart).
                 RaceSites.Reconcile(wanted, "start-SPACECENTER");
                 RaceSites.Reconcile(wanted, "SPACECENTER");
@@ -53,7 +53,7 @@ namespace Parsek.Tests.Race
                 RaceSites.Reconcile(wanted, "FLIGHT");
                 ParsekLog.Info("TestCommands", TestCommandEditorRoute.FormatLaunchCompleteLine(
                     "Jumping Flea", 7, "LaunchPad", "PRELAUNCH", 8.0));
-                if (home.Slot == 1)
+                if (home.SiteSlot == 1)
                 {
                     ParsekLog.Info("TestCommands", TestCommandMissionMark.FormatMarkMessage("sites1-revert", 12.5));
                     RaceSites.Reconcile(wanted, "FLIGHT");

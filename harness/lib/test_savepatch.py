@@ -1479,6 +1479,8 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # The CAREER copy (`build_route_career.py`: vessels byte-identical to the
         # sandbox source). H75 empties rover A's tank, as RVR-8 does.
         FIXTURE_NAME + "-career": (PID_A,),
+        # RVR-26 empties rover A's containers, as RVR-24 does on the relay save.
+        "rover-relay-c-trimmed-only": (PID_A,),
         # SAT-1 removes the asteroid.
         "satellite-carrier-lko": (1490391000,),
         # IR-5 lowers the Mun station's two LF/Ox tanks with `partResources`.
@@ -1492,6 +1494,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # IR-17 empties the station far enough for both of its deliveries.
         "minmus-station-recorded": (
             3421361342,   # `Minmus Station`, as the recorded undock cut it loose
+        ),
+        # MINE-18 empties the miner's fuel tank for its own ISRU and fills its two
+        # monopropellant tanks as ballast.
+        "miner-rover-relay": (
+            110406740,    # `Mining Rover RC`, the active vessel
         ),
         # LSD-19 empties the Depot far enough for the route's whole cargo.
         "depot-route-recorded": (
@@ -1535,6 +1542,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # SPW-1 / SPW-3 remove the index-0 asteroid so the Space Center save after the
         # strip focuses the first `Duna Rocket Debris` (1165394793, Kerbin orbit).
         "laythe-park-nerv": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
+        # SPW-13 removes the same asteroid (build_left_ship_stacks.ROCK), as SAT-1 does.
+        "minmus-crossing-stack": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
         ),
         "tylo-park-nerv": (

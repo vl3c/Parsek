@@ -143,7 +143,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("laythe-orbit-recorded", 600.0, LoopRule.EdgeJump)]
         public void ALaunchShiftedInTime_IsRed(string fixture, double seconds, object rule)
         {
-            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
+            // The one to Laythe has an even row of launches, which is what is shifted, only with an interval set by hand.
+            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop(m => { if (fixture == "laythe-orbit-recorded") OneShipAtATimeTests.Every(m, 30.0); });
             Assert.Empty(Broken(f, out _));
             object boxed = f.Unit;
             string field = f.Unit.RelaunchSchedule == null ? "<PhaseAnchorUT>k__BackingField" : null;

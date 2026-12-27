@@ -72,7 +72,7 @@ namespace Parsek
         {
             if (site.HasGrassTint)
                 ParsekLog.Verbose(GrassTag, string.Format(CultureInfo.InvariantCulture,
-                    "Grass tinted: slot={0} on={1} plates={2}", site.Slot, root.name, plates));
+                    "Grass tinted: slot={0} on={1} plates={2}", site.SiteSlot, root.name, plates));
         }
 
         internal static Color Tinted(Color stock, SiteRow site)

@@ -48,14 +48,15 @@ tier = "operator"
 # IR-3's (`CS Flea Probe`, `PartAction decouple` on the pad leaves two controllable
 # vessels, so the split authors a rewind point; IR-3's header has the derivation).
 #
-# THE CLOCK. The loop is armed at ~979.5 in FLIGHT. With Auto timing the span-clock cadence
-# is the span (39.66 s) and the launch-to-launch cadence the auto interval (30 s), so the
-# member self-overlaps and always has a ghost after the anchor. A phase lock may snap the
+# THE CLOCK. The loop is armed at ~979.5 in FLIGHT. The loop keeps the interval it is
+# made with, so one ship flies at a time: the flight takes 40.76 s and the next one leaves
+# 45 s after the last (measured, and the same on a headless build of 2026-12-27), so there is
+# a ghost for all but 4 s of each round. A phase lock may snap the
 # anchor to the next faithful window (IR-6 measured P = 5 s on tree B of this host), so a
 # WarpToUT 1000 runs before G is flown: G launches at ~1002 (IR-3 measured ~1.7 s of KSC
 # time for the exit + editor), the rewind point lands at ~1003, after any anchor. Each
 # Re-Fly warps to 1060 at 10x (under the >50x ghost hide), the merge then warps to 1110
-# (past at least one 30 s relaunch; the merge ends at the Space Center, which publishes the unit live).
+# (past at least one relaunch, every 45 s; the merge ends at the Space Center, which publishes the unit live).
 #
 # THE FLIGHT:
 #   boot     LoadGame (FLIGHT on rover B), kill pair, settings (verbose + ghostRenderTracing).
@@ -207,7 +208,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # IR-3's measured chain on the same host (host 5, G's two legs, the merged attempt): the
 # loop records nothing. IR-3 MEASURED 9 on `2026-10-31_2346`.
-count = { min = 9, max = 9 }
+# Files: the 9 recordings, and the one of the segment ship B went on in at the first re-entry load
+# (`Resumed spawn continues in a new segment`), left behind when the second Re-Fly started.
+count = { min = 10, max = 10 }
 
 [expectations.logContracts]
 required = [
@@ -240,7 +243,7 @@ required = [
   "(?s)MISSIONMARK label=lx1-refly2-armed (?:(?!MISSIONMARK label=lx1-merge-armed ).)*Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT (?:(?!MISSIONMARK label=lx1-merge-armed ).)*\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=1 beforeFirstInstance=0",
   "(?s)MISSIONMARK label=lx1-refly2-armed (?:(?!MISSIONMARK label=lx1-merge-armed ).)*Load classified: early=ReFlyStart (?:(?!MISSIONMARK label=lx1-merge-armed ).)*phase=MeshSpawned rec=\\S+ recId=3582d724892245c8939f6a354baff278 ",
   "answermergedialog complete choice=merge result=committed",
-  # AFTER THE MERGE: the loop keeps relaunching (one 30 s launch cadence at least).
+  # AFTER THE MERGE: the loop keeps relaunching (one launch every 45 s).
   # The merge leaves FLIGHT (AnswerMergeDialog completes only once the scene is no longer
   # FLIGHT), so the post-merge window is the Space Center, which prints no GhostRenderTrace
   # phases; the loop proves itself there by the KSC publish of the live unit.

@@ -30,6 +30,8 @@ namespace Parsek.Tests
 
         public GameStateRecorderLedgerTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -52,6 +54,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             GameStateRecorder.ResetForTesting();
             RecordingStore.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();

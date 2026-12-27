@@ -217,6 +217,9 @@ namespace Parsek
             pose.worldRotation = anchorPose.WorldRotation;
             TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
                 ref pose.worldPos, ref pose.worldRotation);
+            if (turnBack.ShadowSections && !anchorPose.IsLiveVessel && string.IsNullOrEmpty(anchorPose.BodyFixedRecordingId))
+                TurnOrbitAnchorWithTheShip(recordingId, focusSections, focusIndex, targetUT, turnBack,
+                    ref pose.worldPos, ref pose.worldRotation);
             if (anchorPose.IsLiveVessel)
             {
                 Recording station = null;
@@ -244,6 +247,48 @@ namespace Parsek
                 localOffset: Vector3d.zero,
                 outputPosition: pose.worldPos);
             return true;
+        }
+
+        /// <summary>
+        /// The pose of an anchor that was recorded as an orbit, for a ship that is drawn from its own samples
+        /// (<see cref="LoopTurnBack.ShadowSections"/>) and has none at <paramref name="targetUT"/>: a section ends up to
+        /// a sample interval after its last one. Nothing has turned such a pose, so the ship would stand beside its
+        /// anchor's recorded place, on the other side of the planet, between two stretches on its own path. It goes on
+        /// along its own path, and where that does not reach, the anchor takes the turn its orbit is drawn with.
+        /// </summary>
+        private void TurnOrbitAnchorWithTheShip(
+            string recordingId, List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack,
+            ref Vector3d worldPos, ref Quaternion worldRotation)
+        {
+            if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count)
+                return;
+            string outcome;
+            if (TryResolveOwnPathAnchor(sections, sectionIndex, targetUT, turnBack, out Vector3d place, out Quaternion attitude,
+                    DebrisRelativePlaybackPolicy.CarryOnMaxSeconds))
+            {
+                worldPos = place;
+                worldRotation = attitude;
+                outcome = "its own path";
+            }
+            else
+            {
+                List<TrajectoryPoint> frames = sections[sectionIndex].frames;
+                CelestialBody body = frames == null || frames.Count == 0
+                    ? null : FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), frames[0].bodyName);
+                if (body == null || !GhostPlaybackLogic.TryResolveTailPlanetTurn(
+                        body, ResolveCheckpointOrbitTurnSeconds(turnBack, body.bodyName), out GhostPlaybackLogic.TailPlanetTurn turn))
+                    return;
+                worldPos = turn.Apply(body.position, worldPos);
+                worldRotation = turn.ApplyRotation(worldRotation);
+                outcome = "its anchor's turned orbit";
+            }
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited("Playback", "own-path-past-samples|" + recordingId,
+                    () => "between its own samples: rec=" + ParsekFlightPlaybackLane.ShortRecordingId(recordingId)
+                        + " section=" + sectionIndex.ToString(CultureInfo.InvariantCulture)
+                        + " ut=" + targetUT.ToString("F2", CultureInfo.InvariantCulture)
+                        + " drawn on " + outcome,
+                    5.0);
         }
 
         /// <summary>
@@ -325,9 +370,12 @@ namespace Parsek
         /// The anchor pose that puts a Relative section's ship on its own body-fixed samples: the samples'
         /// place and attitude, turned as the ship's Absolute sections are, less the recorded offset from the
         /// anchor. Read from the ship alone: the station's recording often ends a few seconds after an undock.
+        /// With <paramref name="onlyWithinSeconds"/> false farther than that from the samples, instead of held at the
+        /// nearest one.
         /// </summary>
         internal bool TryResolveOwnPathAnchor(
-            List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack, out Vector3d worldPos, out Quaternion worldRotation)
+            List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack, out Vector3d worldPos, out Quaternion worldRotation,
+            double? onlyWithinSeconds = null)
         {
             worldPos = Vector3d.zero;
             worldRotation = Quaternion.identity;
@@ -343,8 +391,10 @@ namespace Parsek
             if (!TryResolvePointWorldPosition(own, ref cached, sampleUT, out Vector3d place, coastScope: coast))
                 return false;
             double past = targetUT - sampleUT;
+            if (System.Math.Abs(past) > onlyWithinSeconds)
+                return false;
             double beside = past > 0.0 ? own[own.Count - 2].ut : own[1].ut;
-            if (past != 0.0 && beside != sampleUT && System.Math.Abs(past) <= LoopStationAnchor.RunGapToleranceSeconds)
+            if (past != 0.0 && beside != sampleUT && System.Math.Abs(past) <= (onlyWithinSeconds ?? LoopStationAnchor.RunGapToleranceSeconds))
             {
                 cached = 0;
                 if (!TryResolvePointWorldPosition(own, ref cached, beside, out Vector3d other, coastScope: coast))

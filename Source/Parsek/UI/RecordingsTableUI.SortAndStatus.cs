@@ -80,7 +80,8 @@ namespace Parsek
                     ? ParsekTimeFormat.FormatCountdown(rec.StartUT - now)
                     : "future";
             }
-            if (now <= rec.EndUT && !rec.TerminalStateValue.HasValue)
+            bool hasEnding = rec.TerminalStateValue.HasValue && !RecordingChainQueries.EndingWasFlownPast(rec);
+            if (now <= rec.EndUT && !hasEnding)
             {
                 statusOrder = 1;
                 return rec.Points.Count > 0
@@ -88,13 +89,18 @@ namespace Parsek
                     : "active";
             }
             statusOrder = 2;
-            if (rec.TerminalStateValue.HasValue)
+            if (hasEnding)
             {
                 statusTextIsTerminalState = true;
-                return rec.TerminalStateValue.Value.ToString();
+                return TerminalStatusWord(rec);
             }
             return "past";
         }
+
+        /// <summary>The ending word of a finished recording's Status cell and of its folder's.</summary>
+        private static string TerminalStatusWord(Recording rec)
+            => EscapingEnding.Is(rec)
+                ? EscapeTrajectoryTerminal.EndingWord : rec.TerminalStateValue.Value.ToString();
 
         /// <summary>
         /// The place half of a recording row's Status hover: an EVA's "EVA from vessel" (the
@@ -137,7 +143,9 @@ namespace Parsek
         internal static int GetStatusOrder(Recording rec, double now)
         {
             if (now < rec.StartUT) return 0;  // future
-            if (now <= rec.EndUT && !rec.TerminalStateValue.HasValue) return 1;    // active
+            if (now <= rec.EndUT
+                && (!rec.TerminalStateValue.HasValue || RecordingChainQueries.EndingWasFlownPast(rec)))
+                return 1;                      // active
             return 2;                          // past
         }
 
@@ -403,9 +411,6 @@ namespace Parsek
                 CompareRecordings(committed[a], committed[b], column, ascending, now));
             return indices;
         }
-
-        internal static string FormatDuration(double seconds)
-            => ParsekTimeFormat.FormatDuration(seconds);
 
         internal static string FormatAltitude(double meters)
             => RecordingsTableFormatters.FormatAltitude(meters);

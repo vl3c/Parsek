@@ -352,6 +352,14 @@ namespace Parsek
                 $"Re-Fly failed after its load: sess={RewindInvokeContext.SessionId ?? "<none>"} " +
                 $"sessionLive={ParsekScenario.Instance?.ActiveReFlySessionMarker != null} message='{message}'");
             ShowUserError(message);
+            // The loaded save already lacks the separation's other ships; with no session to
+            // replay them, only the replay scope brings them back.
+            if (ParsekScenario.Instance?.ActiveReFlySessionMarker == null)
+                ParsekScenario.KeepSessionTreeReplaying(
+                    RecordingStore.TryFindCommittedRecordingById(
+                        RewindInvokeContext.SelectedOriginChildRecordingId)?.TreeId,
+                    RewindInvokeContext.RewindPoint?.UT ?? double.NaN,
+                    null, duringLoad: false, sessionEnd: "refly-failed-after-load");
             try
             {
                 RecalculateLedgerAfterInvokeLoad(retireCutoffUT);
@@ -392,6 +400,7 @@ namespace Parsek
                 FailAfterLoad("Rewind failed: the flight did not finish loading", retireCutoffUT);
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
+                LeaveFlightWithoutShip();
                 yield break;
             }
 
@@ -412,6 +421,49 @@ namespace Parsek
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
             }
+            // The action reports its own failures and returns, so this runs after every end of it.
+            LeaveFlightWithoutShip();
+        }
+
+        internal const string ShipDidNotLoadMessage = "Rewind failed: the ship did not load, so the flight was closed";
+
+        /// <summary>Test seam: when non-null, replaces the read of the active vessel.</summary>
+        internal static Func<bool> NoLiveShipForTesting;
+
+        /// <summary>
+        /// Takes the player out of a flight that has no ship after a Re-Fly that failed once its
+        /// save had loaded (todo REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT): stock's flight scene
+        /// throws every frame there. The way out is <see cref="ClaimedPlayerVesselLeave"/>'s: one
+        /// message, a save, the Space Center. Runs after <see cref="RewindInvokeContext.Clear"/>
+        /// (the next scene's OnLoad would otherwise start the same Re-Fly again). Does nothing while
+        /// a Re-Fly session is live or a ship is there to fly: then the pause menu works.
+        /// </summary>
+        private static void LeaveFlightWithoutShip()
+        {
+            if (ParsekScenario.Instance?.ActiveReFlySessionMarker != null
+                || RewindInvokeContext.Pending
+                || HighLogic.LoadedScene != GameScenes.FLIGHT)
+                return;
+            if (!HasNoLiveShip())
+            {
+                ParsekLog.Info(InvokeTag, "Failed Re-Fly: the flight has a ship, staying in it");
+                return;
+            }
+
+            ParsekLog.Warn(InvokeTag, "Failed Re-Fly left a flight with no ship - leaving for the Space Center");
+            // Before the save and the load: outside flight a pending tree is committed.
+            ParsekScenario.DropResumeCopyOfCommittedTree("failed Re-Fly");
+            using (SettledSceneNotices.SceneChangeFollows())
+                SettledSceneNotices.Post(ShipDidNotLoadMessage, SettledSceneNotices.AfterLoadSeconds);
+            ParsekFlight.SaveAndLoadSpaceCenter(InvokeTag, "reason=failed-refly");
+        }
+
+        private static bool HasNoLiveShip()
+        {
+            if (NoLiveShipForTesting != null)
+                return NoLiveShipForTesting();
+            Vessel ship = FarWatchPlayerVessel.Resolve();
+            return ship == null || ship.state == Vessel.State.DEAD;
         }
     }
 }

@@ -570,9 +570,131 @@ namespace Parsek.Tests.Logistics
             int n = RouteStore.MaterializeDueDormantRoutes(960.0);
 
             Assert.Equal(1, n); // B materialized, C dropped occupied
-            Assert.Contains(RouteStore.CommittedRoutes, r => r.Id == "B" && r.Status == RouteStatus.Paused);
+            Assert.Contains(RouteStore.CommittedRoutes, r => r.Id == "B" && r.Status == RouteStatus.Active);
             Assert.DoesNotContain(RouteStore.CommittedRoutes, r => r.Id == "C");
             Assert.Empty(RouteStore.DormantRoutes);
+        }
+
+        // ------------------------------------------------------------------
+        // A Re-Fly's sleeping route switches itself back on (owner, 2026-12-27)
+        // ------------------------------------------------------------------
+
+        [Theory]
+        [InlineData(nameof(RouteStatus.Active), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.WaitingForResources), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.DestinationFull), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.EndpointLost), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.MissingSourceRecording), nameof(RouteStatus.InTransit), false, false, true)]
+        [InlineData(nameof(RouteStatus.Paused), nameof(RouteStatus.Active), false, false, false)]
+        [InlineData(nameof(RouteStatus.MissingSourceRecording), nameof(RouteStatus.Paused), false, false, false)]
+        [InlineData(nameof(RouteStatus.SourceChanged), nameof(RouteStatus.Paused), false, false, false)]
+        [InlineData(nameof(RouteStatus.EndpointLost), nameof(RouteStatus.Paused), false, false, false)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), true, false, false)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), false, true, false)]
+        public void ReFly_RouteComesBackAsThePlayerLeftIt(
+            string status, string preMissing, bool sendOnce, bool pauseAfterRun, bool runsAgain)
+        {
+            var route = MakeRoute("mine", 900.0);
+            route.Status = (RouteStatus)Enum.Parse(typeof(RouteStatus), status);
+            route.PreMissingStatus = (RouteStatus)Enum.Parse(typeof(RouteStatus), preMissing);
+            route.SendOnceArmed = sendOnce;
+            route.PauseAfterCurrentCycle = pauseAfterRun;
+            RouteStore.InstallRoutesAtRewind(new List<Route> { route }, new List<Route>());
+
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 500.0);
+            Assert.Equal(runsAgain, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(890.0);
+            Assert.Empty(RouteStore.CommittedRoutes);
+            RouteStore.MaterializeDueDormantRoutes(5000.0);
+
+            Route back = Assert.Single(RouteStore.CommittedRoutes);
+            Assert.Equal(runsAgain ? RouteStatus.Active : RouteStatus.Paused, back.Status);
+            Assert.False(back.RunsWhenBack);
+            Assert.False(back.SendOnceArmed);
+            List<RouteEvent> resumed = RouteEventLog.Events
+                .Where(e => e.RouteId == "mine" && e.Type == RouteEventType.RouteResumed).ToList();
+            if (runsAgain)
+            {
+                RouteEvent row = Assert.Single(resumed);
+                Assert.Equal(900.0, row.UT);   // its creation, not the late tick
+                Assert.Equal(RouteOrchestrator.RunningBeforeReFlyReason, row.RouteEndpointReason);
+            }
+            else
+            {
+                Assert.Empty(resumed);
+            }
+        }
+
+        [Fact]
+        public void PlainRewind_RunningRouteComesBackPaused()
+        {
+            var route = MakeRoute("mine", 900.0);
+            RouteRewindClassifier.ReconcileStoreAtRewind(
+                new List<Route> { route }, new List<Route>(), 500.0, new List<RouteEvent>(), "Rewind", "test");
+            Assert.False(Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(950.0);
+            Assert.Equal(RouteStatus.Paused, Assert.Single(RouteStore.CommittedRoutes).Status);
+        }
+
+        // catches: a discard after the route came back (its mark used up) bringing it back paused,
+        // while an earlier discard brings it back running.
+        [Theory]
+        [InlineData(800.0, false, true)]
+        [InlineData(950.0, false, true)]
+        [InlineData(950.0, true, false)]
+        public void DiscardedReFly_RouteComesBackAsItWas(double discardUT, bool pausedMeanwhile, bool runsAgain)
+        {
+            RouteStore.InstallRoutesAtRewind(
+                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 500.0);
+            RouteStore.MaterializeDueDormantRoutes(discardUT);
+            if (pausedMeanwhile)
+                Assert.True(RouteOrchestrator.TryPause(Assert.Single(RouteStore.CommittedRoutes), 940.0));
+
+            Assert.Equal(RouteLoadReconcileOutcome.Reconciled, RouteLoadReconcile.ReconcileAtInSessionLoad(
+                LoadKind.DiscardReFly, 500.0, 500.0, new Route[0]));
+            Assert.Equal(runsAgain, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(950.0);
+            Assert.Equal(runsAgain ? RouteStatus.Active : RouteStatus.Paused,
+                Assert.Single(RouteStore.CommittedRoutes).Status);
+        }
+
+        [Fact]
+        public void SecondReFly_SleepingRouteKeepsItsMark()
+        {
+            RouteStore.InstallRoutesAtRewind(
+                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 500.0);
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 400.0);
+            Assert.True(Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+        }
+
+        [Fact]
+        public void ReFly_RunningRouteWithoutItsRecordings_RecoversToRunning()
+        {
+            var route = MakeRoute("mine", 900.0, "tree-gone");
+            RouteStore.InstallRoutesAtRewind(new List<Route> { route }, new List<Route>());
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 500.0);
+            RouteStore.MaterializeDueDormantRoutes(950.0);
+            Assert.Equal(RouteStatus.MissingSourceRecording, route.Status);
+            Assert.Equal(RouteStatus.Active, route.PreMissingStatus);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SaveLoad_RunsWhenBack_RoundTripsSparse(bool runs)
+        {
+            Route route = MakeCodecValidRoute("mine", 900.0);
+            route.RunsWhenBack = runs;
+            RouteStore.InstallRoutesAtRewind(new List<Route>(), new List<Route> { route });
+            var node = new ConfigNode("PARSEK");
+            RouteStore.SaveRoutesTo(node);
+            Assert.Equal(runs, node.ToString().Contains("runsWhenBack"));
+            RouteStore.InstallRoutesAtRewind(new List<Route>(), new List<Route>());
+            RouteStore.LoadRoutesFrom(node);
+            Assert.Equal(runs, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
         }
     }
 }

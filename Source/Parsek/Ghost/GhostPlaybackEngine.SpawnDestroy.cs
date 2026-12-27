@@ -839,6 +839,10 @@ namespace Parsek
             return Mathf.Clamp01(vesselLength / GhostAudioPresets.VesselLengthPowerDivisor);
         }
 
+        /// <summary>The host's answer to which parts of a Destroyed ending fly on in other
+        /// recordings (<see cref="BreakupCarriedParts"/>); null for none. Asked once an ending.</summary>
+        internal Func<IPlaybackTrajectory, HashSet<uint>> ResolvePartsCarriedOn;
+
         // Not inlined: it holds the Unity calls TriggerExplosionIfDestroyed must compile without (a
         // copy with no mesh reaches it on a headless host).
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -858,9 +862,11 @@ namespace Parsek
                 ? state.reentryFxInfo.vesselLength
                 : GhostVisualBuilder.ComputeGhostLength(state.ghost);
 
-            // Stock's crash: one Part.explode per part still on the ghost, merged by FXMonger.
+            // Stock's crash: one Part.explode per part still on the ghost, merged by FXMonger. A part
+            // that a piece of the breakup carries on is not lost.
             if (GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(traj),
-                    vesselLength, state.audioPaused, $"ghost #{recIdx} \"{traj.VesselName}\""))
+                    vesselLength, state.audioPaused, $"ghost #{recIdx} \"{traj.VesselName}\"",
+                    ResolvePartsCarriedOn?.Invoke(traj)))
             {
                 GhostPlaybackLogic.HideAllGhostParts(state);
                 ParsekLog.VerboseRateLimited("Engine", "parts-hidden-explosion",

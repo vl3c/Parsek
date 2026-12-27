@@ -102,12 +102,12 @@ namespace Parsek.Tests.Race
             const string file = "RaceSitesInGameTests.cs", tag = "RaceSitesInGame";
             string home = link.SiteSlot.ToString();
             foreach (SiteRow site in SiteTable.Get(link.SiteTableId))
-                Line(file, tag, "PatchHeights: slot=", site.Slot.ToString(), " ", "70.00(0.00)");
+                Line(file, tag, "PatchHeights: slot=", site.SiteSlot.ToString(), " ", "70.00(0.00)");
             Line(file, tag, "CheckHome: slot=", home, " cameraAboveSpaceCenter=", "459.00", " altitudeInitial=", "70.00");
             Line(file, tag, "Copies: ", RaceScenery.NamePrefix + "0", "'s launch point is ", "0.02", " m from the real one's, turned");
             foreach (SiteRow site in SiteTable.Get(link.SiteTableId))
-                Line("RaceSitesInGameTests.Grass.cs", tag, "Grass: slot=", site.Slot.ToString(), " on ",
-                    site.Slot == link.SiteSlot ? "KSC" : RaceScenery.NamePrefix + site.Slot, " plates=", "27", " last=",
+                Line("RaceSitesInGameTests.Grass.cs", tag, "Grass: slot=", site.SiteSlot.ToString(), " on ",
+                    site.SiteSlot == link.SiteSlot ? "KSC" : RaceScenery.NamePrefix + site.SiteSlot, " plates=", "27", " last=",
                     site.HasGrassTint ? "RGBA(0.329, 0.443, 0.226, 1.000)" : "RGBA(0.000, 0.000, 0.000, 0.000)");
         }
 

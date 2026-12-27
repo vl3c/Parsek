@@ -77,7 +77,7 @@ namespace Parsek
             }
             loaded.Add(id, table);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Content table: id={0} parts={1} nodes={2} mods={3} first={4}",
-                id, table.Parts.Count, table.Nodes.Count, table.Mods.Count, table.Mods[0].Folder));
+                id, table.Parts.Count, table.Nodes.Count, table.Mods.Count, table.Mods[0].FolderName));
             return true;
         }
 

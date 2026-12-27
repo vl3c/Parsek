@@ -686,6 +686,8 @@ namespace Parsek
                     "If origin had pre-rewind sampled content its launch row " +
                     "will be hidden in the timeline; for the stale-Explicit " +
                     "no-content subset, whole-recording supersede is the correct outcome.");
+                RerootWholeSupersedeAtSeparationPiece(
+                    marker, stretchSpanning, scenario, "OriginDoesNotSpanRewindUT");
                 return new SplitOriginResult
                 {
                     Skipped = true,
@@ -764,17 +766,18 @@ namespace Parsek
                     // minimum bodyFixedFrames sample count, precondition
                     // violations such as origin not strictly spanning
                     // splitUT or NaN splitUT) all return null without
-                    // mutating origin. Marker stays as-is so the caller's
-                    // AppendRelations writes today's whole-recording
-                    // supersede row (the bug remains for this one
-                    // recording, but the merge completes cleanly).
+                    // mutating origin. The caller's AppendRelations then
+                    // writes a whole-recording supersede row for the closure
+                    // root; a stretch ancestor that starts at the separation
+                    // becomes that root first.
                     // Note: straddling OrbitSegments no longer return null;
                     // SplitAtSection tail-clones them into TIP.
                     ParsekLog.Warn(Tag,
                         $"SplitOriginAtRewindUT: SplitAtUT returned null for origin " +
                         $"'{origin.RecordingId}' at rewindUT={rewindUT.ToString("F2", ic)} — " +
-                        "falling back to whole-recording supersede; " +
-                        "marker.SupersedeTargetId unchanged");
+                        "falling back to whole-recording supersede");
+                    RerootWholeSupersedeAtSeparationPiece(
+                        marker, stretchSpanning, scenario, "SplitAtUT_Guarded");
                     return new SplitOriginResult
                     {
                         HeadRecordingId = origin.RecordingId,
@@ -1493,6 +1496,97 @@ namespace Parsek
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/> (or the head of its chain) starts at the
+        /// separation <paramref name="rewindPoint"/> was made for. A rewind point is written
+        /// up to one coalesce window after its separation, so such a recording holds a
+        /// fraction of a second before the rewind UT and nothing older: replacing all of it
+        /// takes no history from before the separation. False for the tree-branching parent
+        /// that flew through the separation (section 4.8) and when either link is unknown.
+        /// </summary>
+        internal static bool StartsAtRewindPointSeparation(
+            Recording rec, RecordingTree tree, RewindPoint rewindPoint)
+        {
+            if (rec == null || rewindPoint == null || string.IsNullOrEmpty(rewindPoint.BranchPointId))
+                return false;
+            Recording head = EffectiveState.ResolveChainHeadRecording(rec, tree);
+            return head != null
+                && string.Equals(head.ParentBranchPointId, rewindPoint.BranchPointId,
+                    StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The whole-recording fallback for an own-vessel stretch ancestor the split could not
+        /// cut. The closure root is still the vessel's later tip, and the closure walk stops
+        /// before a recording that starts before the rewind UT, so without this the first
+        /// piece of the replaced flight stays in the timeline beside the new one. When the
+        /// ancestor starts at the rewind point's own separation
+        /// (<see cref="StartsAtRewindPointSeparation"/>) the marker's supersede target moves
+        /// to it, which is the closure root a slot that was never flown on has: the forward
+        /// walk from there reaches every later piece of the vessel. An ancestor with older
+        /// history keeps the root where it is, so that history is never replaced. Safe to
+        /// repeat on a journal resume. Returns true when the root moved.
+        /// </summary>
+        internal static bool RerootWholeSupersedeAtSeparationPiece(
+            ReFlySessionMarker marker, Recording stretchAncestor, ParsekScenario scenario, string cause)
+        {
+            if (marker == null || stretchAncestor == null
+                || string.IsNullOrEmpty(stretchAncestor.RecordingId))
+                return false;
+
+            RewindPoint rewindPoint = null;
+            if (!object.ReferenceEquals(null, scenario) && scenario.RewindPoints != null
+                && !string.IsNullOrEmpty(marker.RewindPointId))
+            {
+                for (int i = 0; i < scenario.RewindPoints.Count && rewindPoint == null; i++)
+                {
+                    if (string.Equals(scenario.RewindPoints[i]?.RewindPointId, marker.RewindPointId,
+                            StringComparison.Ordinal))
+                        rewindPoint = scenario.RewindPoints[i];
+                }
+            }
+
+            if (!StartsAtRewindPointSeparation(
+                    stretchAncestor, EffectiveState.ResolveOwningTree(stretchAncestor, null), rewindPoint))
+            {
+                ParsekLog.Warn(Tag,
+                    $"Whole-recording supersede: stretch ancestor '{stretchAncestor.RecordingId}' keeps its " +
+                    $"place (cause={cause}, rp={marker.RewindPointId ?? "<none>"} found={rewindPoint != null}): " +
+                    "it does not start at the rewind point's separation, so it holds older history; " +
+                    $"closure root stays '{marker.SupersedeTargetId ?? "<none>"}'");
+                return false;
+            }
+
+            string priorTarget = marker.SupersedeTargetId;
+            marker.SupersedeTargetId = stretchAncestor.RecordingId;
+            ParsekLog.Info(Tag,
+                $"Whole-recording supersede: closure root moved from '{priorTarget ?? "<none>"}' to the " +
+                $"vessel's first piece '{stretchAncestor.RecordingId}' (cause={cause}, " +
+                $"bp={rewindPoint.BranchPointId}): it starts at the separation the rewind point was made for");
+            return true;
+        }
+
+        /// <summary>
+        /// <see cref="RerootWholeSupersedeAtSeparationPiece"/> for the merge journal finisher's
+        /// second stage, which skips the split: finds the stretch ancestor the split would
+        /// have cut. False when the closure root spans the rewind point itself or no ancestor
+        /// does.
+        /// </summary>
+        internal static bool RerootWholeSupersedeAtSpanningAncestor(
+            ReFlySessionMarker marker, ParsekScenario scenario)
+        {
+            if (marker == null || double.IsNaN(marker.RewindPointUT) || marker.RewindPointUT <= 0.0)
+                return false;
+            string closureRootId = !string.IsNullOrEmpty(marker.SupersedeTargetId)
+                ? marker.SupersedeTargetId
+                : marker.OriginChildRecordingId;
+            Recording ancestor = FindSpanningOwnVesselStretchAncestor(
+                FindCommittedRecordingById(closureRootId), marker, marker.RewindPointUT,
+                EffectiveState.PidPeerStartUtEpsilonSeconds);
+            return ancestor != null && RerootWholeSupersedeAtSeparationPiece(
+                marker, ancestor, scenario, "SplitSkipped");
         }
 
         private static bool StrictlySpans(Recording rec, double rewindUT, double epsilon)

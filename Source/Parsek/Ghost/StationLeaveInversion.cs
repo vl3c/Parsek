@@ -105,16 +105,9 @@ namespace Parsek
             List<Recording> stationLine, List<Recording> shipLine, List<TrajectoryPoint> offsets, out string refusal)
         {
             // A station the ship was recorded against has the same shape with the roles changed.
-            Recording undocked = null;
-            if (undock.ParentRecordingIds != null && undock.ParentRecordingIds.Count > 0)
-                tree.Recordings.TryGetValue(undock.ParentRecordingIds[0] ?? "", out undocked);
             ConfigNode shipSnapshot = head.GhostVisualSnapshot ?? head.VesselSnapshot;
             ConfigNode stationSnapshot = station.GhostVisualSnapshot ?? station.VesselSnapshot;
-            UndockStationHalf.Decision half = UndockStationHalf.Decide(
-                tree, undocked,
-                new UndockStationHalf.Half { Snapshot = shipSnapshot },
-                new UndockStationHalf.Half { Snapshot = stationSnapshot },
-                undocked?.StartDockedOriginRootPartUId ?? 0u);
+            UndockStationHalf.Decision half = UndockStationHalf.DecideRecorded(tree, undock, head, station);
             refusal = half.Rule == UndockStationHalf.RuleNone ? NoEvidence : !half.SecondIsStation ? IsTheStation : null;
             if (refusal != null)
                 return null;

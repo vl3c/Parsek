@@ -69,6 +69,9 @@ namespace Parsek
             // Sparse too: only a predicted touchdown whose vessel stock held carries it.
             if (!double.IsNaN(rec.StockHeldVesselUT) && !double.IsInfinity(rec.StockHeldVesselUT))
                 recNode.AddValue("stockHeldUT", rec.StockHeldVesselUT.ToString("R", ic));
+            // Sparse too: only a predicted ending whose vessel another ship absorbed.
+            if (!double.IsNaN(rec.MergedAwayUT) && !double.IsInfinity(rec.MergedAwayUT))
+                recNode.AddValue("mergedAwayUT", rec.MergedAwayUT.ToString("R", ic));
             if (rec.EndpointPhase != RecordingEndpointPhase.Unknown)
                 recNode.AddValue("endpointPhase", ((int)rec.EndpointPhase).ToString(ic));
             if (!string.IsNullOrEmpty(rec.EndpointBodyName))
@@ -764,6 +767,13 @@ namespace Parsek
                 && double.TryParse(stockHeldText, NumberStyles.Float, ic, out stockHeldUT)
                 && !double.IsNaN(stockHeldUT) && !double.IsInfinity(stockHeldUT)
                 ? stockHeldUT
+                : double.NaN;
+            double mergedAwayUT;
+            string mergedAwayText = recNode.GetValue("mergedAwayUT");
+            rec.MergedAwayUT = mergedAwayText != null
+                && double.TryParse(mergedAwayText, NumberStyles.Float, ic, out mergedAwayUT)
+                && !double.IsNaN(mergedAwayUT) && !double.IsInfinity(mergedAwayUT)
+                ? mergedAwayUT
                 : double.NaN;
 
             string endpointPhaseStr = recNode.GetValue("endpointPhase");

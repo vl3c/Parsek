@@ -55,6 +55,8 @@ namespace Parsek.Logistics
             internal double TakenHome;
             /// <summary>The last stop that receives this cargo, -1 when none does.</summary>
             internal int LastDelivery = -1;
+            /// <summary>The stops the player leaves this cargo out at (<see cref="RouteCargoSettings"/>).</summary>
+            internal bool[] LeftOut;
 
             // The run so far, per stop.
             internal double[] PickedUp;
@@ -115,7 +117,12 @@ namespace Parsek.Logistics
                             cargo.LineOf(item.IdentityHash, item).Cost += item.Quantity;
             }
             foreach (CargoLine line in cargo.lines)
+            {
                 Settle(line);
+                for (int i = 0; i < cargo.StopCount; i++)
+                    line.LeftOut[i] = !RouteCargoSettings.Delivers(
+                        route.Stops[i], line.IsPart ? line.Part.PartName : line.Key, line.IsPart);
+            }
             cargo.lines.Sort((a, b) => a.IsPart != b.IsPart
                 ? (a.IsPart ? 1 : -1)
                 : string.CompareOrdinal(a.Key, b.Key));
@@ -169,7 +176,7 @@ namespace Parsek.Logistics
                     case RouteEventType.RouteCargoDelivered:
                         // A row an older build wrote names no stored parts: read it as
                         // the recorded parts, as far as they were aboard.
-                        line.Delivered[stop] += line.IsPart
+                        line.Delivered[stop] += line.IsPart && !e.RoutePartsCounted
                             && e.RouteInventoryManifest == null && e.RouteRequestedInventoryManifest == null
                                 ? line.Delivery[stop]
                                 : AmountOf(line, e);
@@ -237,12 +244,13 @@ namespace Parsek.Logistics
         }
 
         // What is not aboard of the cargo a stop takes, and at the last delivering stop also the
-        // surplus the recorded run took home; never past the recorded total for the whole run.
+        // surplus the recorded run took home (of a stored part only where it is not left out: a part
+        // left out stays in the depot); never past the recorded total for the whole run.
         private static double OriginShare(CargoLine line, int stop, double taken, double aboard, double paidSoFar)
         {
             double left = Math.Max(0.0, line.Cost - paidSoFar);
             double pay = Math.Min(Math.Max(0.0, taken - aboard), left);
-            if (stop == line.LastDelivery && line.Surplus > 0.0)
+            if (stop == line.LastDelivery && line.Surplus > 0.0 && !(line.IsPart && line.LeftOut[stop]))
             {
                 double keptAboard = Math.Max(0.0, aboard + pay - taken);
                 double surplus = Math.Min(line.Surplus, line.TakenHome - keptAboard);
@@ -323,13 +331,13 @@ namespace Parsek.Logistics
         /// </summary>
         internal RouteRunForecast Forecast(int fromStop, RouteRunRoom room)
         {
-            var forecast = new RouteRunForecast(this, fromStop);
+            var forecast = new RouteRunForecast(this, fromStop) { Room = room };
             // The room a payment frees is known only once the payments are: the second pass
             // counts what the first one takes out.
             Walk(forecast, fromStop, room, null);
             if (room != null && room.HasSharedVessels)
             {
-                var second = new RouteRunForecast(this, fromStop);
+                var second = new RouteRunForecast(this, fromStop) { Room = room };
                 Walk(second, fromStop, room, forecast);
                 return second;
             }
@@ -344,7 +352,7 @@ namespace Parsek.Logistics
                 CargoLine line = lines[l];
                 for (int k = fromStop; k < StopCount; k++)
                 {
-                    double wants = line.Delivery[k];
+                    double wants = line.LeftOut[k] ? 0.0 : line.Delivery[k];
                     if (!(wants > 0.0))
                         continue;
                     double free = room?.RoomFor(l, k) ?? double.PositiveInfinity;
@@ -547,6 +555,7 @@ namespace Parsek.Logistics
                 Pickup = new double[StopCount],
                 Delivery = new double[StopCount],
                 Free = new double[StopCount],
+                LeftOut = new bool[StopCount],
                 PickedUp = new double[StopCount],
                 Paid = new double[StopCount],
                 Delivered = new double[StopCount],
@@ -609,6 +618,8 @@ namespace Parsek.Logistics
         private readonly double[][] room;
         private readonly int[] vesselOfStop;
         private readonly int originVessel;
+        // The stored-part lines whose type already fills its number of spaces at a stop; null when none does.
+        private HashSet<KeyValuePair<int, int>> atNumber;
 
         /// <param name="room">Per line (<see cref="RouteRunCargo.Lines"/> order) and stop.
         /// Earlier stops on the same vessel are not taken off a resource's room here
@@ -650,6 +661,7 @@ namespace Parsek.Logistics
             }
             var vesselOfStop = new int[cargo.StopCount];
             var probes = new List<IDeliveryCapacityProbe>();
+            HashSet<KeyValuePair<int, int>> atNumber = null;
             for (int k = fromStop; k < cargo.StopCount; k++)
             {
                 IDeliveryCapacityProbe probe = cargo.MovesCargoAt(k) ? probeForStop?.Invoke(k) : null;
@@ -657,6 +669,7 @@ namespace Parsek.Logistics
                     continue;
                 vesselOfStop[k] = NumberOf(probes, probe);
                 Dictionary<string, double> parts = null;
+                DeliveryPlan plan = default(DeliveryPlan);
                 for (int l = 0; l < room.Length; l++)
                 {
                     RouteRunCargo.CargoLine line = cargo.Lines[l];
@@ -668,12 +681,20 @@ namespace Parsek.Logistics
                         continue;
                     }
                     if (parts == null)
-                        parts = RouteDeliveryPlanner.PlacedParts(
-                            RouteDeliveryPlanner.PrepareDelivery(route, k, probe));
+                    {
+                        plan = RouteDeliveryPlanner.PrepareDelivery(route, k, probe);
+                        parts = RouteDeliveryPlanner.PlacedParts(plan);
+                    }
                     parts.TryGetValue(line.Key, out room[l][k]);
+                    if (RouteDeliveryPlanner.IsAtItsNumber(plan, line.Key))
+                        (atNumber ?? (atNumber = new HashSet<KeyValuePair<int, int>>()))
+                            .Add(new KeyValuePair<int, int>(l, k));
                 }
             }
-            return new RouteRunRoom(room, vesselOfStop, originProbe != null ? NumberOf(probes, originProbe) : 0);
+            return new RouteRunRoom(room, vesselOfStop, originProbe != null ? NumberOf(probes, originProbe) : 0)
+            {
+                atNumber = atNumber,
+            };
         }
 
         private static int NumberOf(List<IDeliveryCapacityProbe> probes, IDeliveryCapacityProbe probe)
@@ -691,6 +712,11 @@ namespace Parsek.Logistics
 
         internal double RoomFor(int line, int stop) => room[line][stop];
 
+        /// <summary>True when the stop takes none of this stored part because its type already fills
+        /// the player's number of inventory spaces there.</summary>
+        internal bool AtItsNumber(int line, int stop) =>
+            atNumber != null && atNumber.Contains(new KeyValuePair<int, int>(line, stop));
+
         internal bool SameVessel(int a, int b) => vesselOfStop[a] != 0 && vesselOfStop[a] == vesselOfStop[b];
 
         internal bool OriginIs(int stop) => originVessel != 0 && vesselOfStop[stop] == originVessel;
@@ -707,6 +733,8 @@ namespace Parsek.Logistics
         internal readonly double[][] PickedUp;
         internal readonly double[][] Paid;
         internal readonly double[][] Delivered;
+        /// <summary>The room the forecast was made with; null when none was read.</summary>
+        internal RouteRunRoom Room;
 
         internal RouteRunForecast(RouteRunCargo cargo, int fromStop)
         {

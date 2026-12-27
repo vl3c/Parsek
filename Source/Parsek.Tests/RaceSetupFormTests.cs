@@ -104,7 +104,7 @@ namespace Parsek.Tests
         public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePage()
         {
             RaceSetupForm form = Filled();
-            Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, form.Mods.Select(m => m.Folder));
+            Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, form.Mods.Select(m => m.FolderName));
             Assert.True(form.Mods.TrueForAll(form.HasMod));
             Assert.Null(form.ModsProblem());
             RaceInstalledMod mech = form.Mods[1];

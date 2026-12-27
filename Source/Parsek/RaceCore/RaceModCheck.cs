@@ -39,13 +39,13 @@ namespace Parsek
         /// <summary>The names of the game's mods that are not here.</summary>
         internal static List<string> Missing(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {
-            return ofGame.Where(m => RaceModCatalog.Find(here, m.Folder) == null).Select(Name).ToList();
+            return ofGame.Where(m => RaceModCatalog.Find(here, m.FolderName) == null).Select(Name).ToList();
         }
 
         /// <summary>The names of the gameplay mods here that are not the game's.</summary>
         internal static List<string> Extra(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {
-            return here.Where(m => m.IsGameplay && !m.IsTestTool && RaceModCatalog.Find(ofGame, m.Folder) == null).Select(Name).ToList();
+            return here.Where(m => m.IsGameplay && !m.IsTestTool && RaceModCatalog.Find(ofGame, m.FolderName) == null).Select(Name).ToList();
         }
 
         /// <summary>The mods a game's creator ticked, by the content table it names, which must be known; none for no table.</summary>
@@ -58,7 +58,7 @@ namespace Parsek
         /// <summary>The game's mods that are here in another version, as <c>name 1.1 (here 1.0)</c>: allowed, and named.</summary>
         internal static List<string> OtherVersions(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {
-            return ofGame.Select(m => new KeyValuePair<RaceGameMod, RaceInstalledMod>(m, RaceModCatalog.Find(here, m.Folder)))
+            return ofGame.Select(m => new KeyValuePair<RaceGameMod, RaceInstalledMod>(m, RaceModCatalog.Find(here, m.FolderName)))
                 .Where(p => p.Value != null && p.Value.Version != p.Key.Version)
                 .Select(p => WithVersion(p.Key) + " (here " + RaceText.CleanTitle(p.Value.Version) + ")").ToList();
         }

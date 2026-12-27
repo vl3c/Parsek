@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -12,7 +13,8 @@ namespace Parsek
     ///
     /// <para>One write sets the driver's body-relative position and velocity and its update UT, the
     /// vessel's transform and its cached CoMD / CoM (the map icon reads CoMD), and reseeds the orbit
-    /// with <c>Orbit.UpdateFromStateVectors</c> from that pose and a finite-difference velocity. A
+    /// with <c>Orbit.UpdateFromStateVectors</c> from that pose and the velocity between it and the
+    /// last one, kept on a frame the clock did not move on (<see cref="ClassifyVelocityStep"/>). A
     /// seed velocity that is near zero or purely radial gets a 0.5 m/s eastward nudge, so the
     /// elements never divide by a zero angular momentum. A reseed with any non-finite element is
     /// rolled back to the last good orbit and logged. The same pose is re-applied on every physics
@@ -80,9 +82,14 @@ namespace Parsek
             public string NudgeKey;
             public bool HasPose;
             public CelestialBody Body;
+            public string RecordingId;
             public Vector3d BodyRelative;
             public Vector3d Velocity;
+            /// <summary><see cref="Velocity"/> was measured between two poses (or kept from such a
+            /// frame), not the zero of a first pose.</summary>
+            public bool VelocityMeasured;
             public double UT;
+            public double SampleUT;
             public bool HasHeldConic;
             public Elements HeldConic;
             public bool HasWritten;
@@ -132,10 +139,19 @@ namespace Parsek
         /// vessel rides the carrier orbit; false when none is kept.</summary>
         internal static bool TryGetHeldSemiMajorAxis(uint pid, out double semiMajorAxis)
         {
-            semiMajorAxis = double.NaN;
+            bool held = TryGetHeldConic(pid, out Elements conic);
+            semiMajorAxis = held ? conic.SemiMajorAxis : double.NaN;
+            return held;
+        }
+
+        /// <summary>The conic kept aside for <paramref name="pid"/> while its vessel rides the
+        /// carrier orbit; false when none is kept.</summary>
+        internal static bool TryGetHeldConic(uint pid, out Elements conic)
+        {
+            conic = default(Elements);
             if (!states.TryGetValue(pid, out PidState state) || !state.HasHeldConic)
                 return false;
-            semiMajorAxis = state.HeldConic.SemiMajorAxis;
+            conic = state.HeldConic;
             return true;
         }
 
@@ -171,10 +187,74 @@ namespace Parsek
             Vector3d current, double currentUT)
         {
             double dt = currentUT - previousUT;
-            if (!hasPrevious || !sameBody || !(dt > 1e-6) || !IsFinite(dt))
+            if (!hasPrevious || !sameBody || !(dt > SameInstantSeconds) || !IsFinite(dt))
                 return Vector3d.zero;
             Vector3d v = (current - previous) / dt;
             return IsFinite(v) ? v : Vector3d.zero;
+        }
+
+        /// <summary>What a Placed frame does with the velocity of the frame before it.</summary>
+        internal enum VelocityStep
+        {
+            /// <summary>Nothing carries over: the poses are not two instants of one motion.</summary>
+            Restart = 0,
+
+            /// <summary>The clock stood still (a frame with no physics tick, a paused game): the
+            /// ghost is where it was and moves as it did.</summary>
+            Keep = 1,
+
+            /// <summary>The clock advanced: the velocity is measured between the two poses.</summary>
+            Measure = 2,
+        }
+
+        /// <summary>A clock step at most this long, seconds, is no step.</summary>
+        internal const double SameInstantSeconds = 1e-6;
+
+        /// <summary>The recorded clock may lag the live one by this much, or run ahead of twice its
+        /// step by this much, before the two poses count as a jump of the replay, seconds.</summary>
+        internal const double SampleJumpSlackSeconds = 1.0;
+
+        /// <summary>
+        /// PURE: does the last frame's pose and velocity say anything about this frame's motion? Not
+        /// across another body or another recording, not when the live clock went back (a rewind), and
+        /// not when the recorded clock jumped under a live clock that did not (a loop that starts
+        /// again goes back, a cut wait jumps ahead). An unknown recorded clock decides nothing.
+        /// </summary>
+        internal static VelocityStep ClassifyVelocityStep(
+            bool hasPrevious, bool sameBody, bool sameRecording,
+            double clockStep, double sampleStep)
+        {
+            if (!hasPrevious || !sameBody || !sameRecording
+                || !IsFinite(clockStep) || clockStep < -SameInstantSeconds)
+                return VelocityStep.Restart;
+            if (IsFinite(sampleStep)
+                && (sampleStep < -SampleJumpSlackSeconds
+                    || sampleStep > 2.0 * Math.Max(clockStep, 0.0) + SampleJumpSlackSeconds))
+                return VelocityStep.Restart;
+            return clockStep > SameInstantSeconds ? VelocityStep.Measure : VelocityStep.Keep;
+        }
+
+        /// <summary>
+        /// PURE: the inertial velocity of a Placed frame. A measured step is the difference of the
+        /// two poses plus <paramref name="frameVelocity"/> (the world axes' own turn in the
+        /// inverse-rotation regime, zero outside it). A kept one is the last velocity as it is: it
+        /// already holds the frame velocity of its instant. Without a usable earlier velocity the
+        /// ghost is at rest in the world axes, and the seed rule nudges it.
+        /// </summary>
+        internal static Vector3d NextVelocity(
+            VelocityStep step, Vector3d previous, double previousUT, Vector3d previousVelocity,
+            bool previousMeasured, Vector3d current, double currentUT, Vector3d frameVelocity,
+            out bool measured)
+        {
+            if (step == VelocityStep.Keep && previousMeasured && IsFinite(previousVelocity))
+            {
+                measured = true;
+                return previousVelocity;
+            }
+            measured = step == VelocityStep.Measure;
+            return measured
+                ? FiniteDifferenceVelocity(true, true, previous, previousUT, current, currentUT) + frameVelocity
+                : frameVelocity;
         }
 
         /// <summary>
@@ -208,7 +288,9 @@ namespace Parsek
         /// the driver is unusable; the caller then shows the plain marker (Fallback).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool TryWrite(Vessel v, uint pid, CelestialBody body, Vector3d bodyRelative, double ut)
+        internal static bool TryWrite(
+            Vessel v, uint pid, CelestialBody body, Vector3d bodyRelative, double ut,
+            string recordingId, double sampleUT)
         {
             OrbitDriver driver = v != null ? v.orbitDriver : null;
             if (driver == null || driver.orbit == null || ReferenceEquals(body, null)
@@ -224,21 +306,35 @@ namespace Parsek
                 states[pid] = state;
             }
 
-            Vector3d velocity = FiniteDifferenceVelocity(
-                state.HasPose, ReferenceEquals(state.Body, body), state.BodyRelative, state.UT,
-                bodyRelative, ut);
-            Vector3d worldPos = body.position + bodyRelative;
-            if (body.inverseRotation)
-                velocity += body.getRFrmVel(worldPos);
+            Vector3d frameVelocity = body.inverseRotation
+                ? body.getRFrmVel(body.position + bodyRelative)
+                : Vector3d.zero;
+            VelocityStep step = ClassifyVelocityStep(
+                state.HasPose, ReferenceEquals(state.Body, body),
+                string.Equals(state.RecordingId, recordingId, StringComparison.Ordinal),
+                ut - state.UT, sampleUT - state.SampleUT);
+            if (step == VelocityStep.Restart && state.HasPose)
+                ParsekLog.VerboseRateLimited(Tag, "velocity-restart-" + pid.ToString(ic),
+                    string.Format(ic,
+                        "Placed velocity dropped: pid={0} body={1}->{2} rec={3}->{4} clockStep={5:F3} sampleStep={6:F3}",
+                        pid, state.Body != null ? state.Body.name : "-", body.name,
+                        state.RecordingId ?? "-", recordingId ?? "-", ut - state.UT, sampleUT - state.SampleUT),
+                    5.0);
+            Vector3d velocity = NextVelocity(
+                step, state.BodyRelative, state.UT, state.Velocity, state.VelocityMeasured,
+                bodyRelative, ut, frameVelocity, out bool measured);
 
             HoldConicIfFirstOrReplaced(driver.orbit, state, pid);
             Reseed(driver.orbit, body, bodyRelative, velocity, ut, state, pid);
 
             state.HasPose = true;
             state.Body = body;
+            state.RecordingId = recordingId;
             state.BodyRelative = bodyRelative;
             state.Velocity = velocity;
+            state.VelocityMeasured = measured;
             state.UT = ut;
+            state.SampleUT = sampleUT;
             ApplyPose(driver, body, bodyRelative, velocity, ut);
             return true;
         }

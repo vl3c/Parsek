@@ -1,0 +1,135 @@
+schema = 1
+id = "FAR-8-duna-refly"
+tier = "operator"
+# =====================================================================================
+# FAR-8: A RE-FLY FROM A SEPARATION ROUND DUNA. The hosts of all other lanes that start a
+# Re-Fly stand on Kerbin or fly round it.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0116`, 87 s).
+#
+# THE FLIGHT. The host's committed flight left Duna Station II 15 s before the save. The
+# station's slot of that undock is open, the ship's is closed. The player re-flies the STATION from
+# the undock: 10 s beside the ghost of the ship that leaves it, 590 s round Duna on rails, and
+# the merge. The ship's recording ends 15 s in, in the middle of that, so the real ship must be
+# put back beside a flight that is still going on, on its recorded orbit round Duna.
+#
+# WHAT COULD BREAK. The rewind point's save, the ghost beside the re-flown vessel (its place is an
+# offset from the vessel at the separation; a wrong body rotation put such an anchor up to
+# 22,820 km off, todo REFLY-ANCHOR-EPSILON-1300KM), the ship's spawn on an orbit round a body that
+# is not the home world, and which of the two ships the merge replaces.
+#
+# HOST: `duna-two-stations-recorded` (DSS-1's flight), sandbox, UT 72353605.18. A second
+# station, `Depot Station Duna I`, is left in orbit there and must stay where it is.
+#
+# NUMBERS. Undock at UT 72353590.14, the ship's end at 72353604.96 (both in the save). The wait on rails is
+# for room: two ships that part at a docking port's speed are only metres apart after the ship's 15 s,
+# and the spawn, held back while the warp runs, comes at its end.
+#
+# FAST-LANE CHECKLIST: (1) FFL-42's flight is this host's shape in a loop, none re-flies it.
+# (2) explicit-UT waits. (3) 20 s at 1x, the rest on rails. (4)(5) no burn. (6) seam steps, each budgeted; retry none. (8) operator.
+# =====================================================================================
+description = "FAR-8 (not flown yet): on duna-two-stations-recorded the station a supply ship has just left round Duna is re-flown from the undock for ten minutes and merged: the ship's ghost leaves it from metres away, the ship itself comes back once on its recorded orbit, only the station's old recording is replaced, and in the Tracking Station both stand round Duna on their recorded orbits."
+instanceProfile = "stock-minimal"
+tags = ["FAR-8", "far-body", "duna", "refly", "rewind-to-separation", "refly-merge", "docking-port",
+        "station", "deferred-spawn", "leaf-placement", "scene-ts", "sandbox"]
+
+[fixture]
+saveTemplate = "fixtures/saves/duna-two-stations-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING both: the [GhostNearVessel] samples need the tracing and the verbose log.
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "far8-before-${r1.count}-end" },         expect = "OK" },
+  # ---- the station re-flown from the undock ----
+  { cmd = "InvokeRewind",   args = { rp = "rp_01b1c8144e7b4da398c59038b49c3905", slot = "1" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                              expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "far8-live" },                           expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "72353600", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "far8-away" },                           expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "72354190", maxRate = "50" },           expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "72354200", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "far8-merge" },                          expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "far8-merged" },                         expect = "OK" },
+  # ---- the check, in the Tracking Station ----
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "far8-place-${r2.count}-end" },          expect = "OK" },
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["duna", "sandbox", "scene-flight", "scene-ts", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the host's 17 and the attempt; read on the first flight.
+count = { min = 18, max = 18 }
+
+# Report-only until the first green flight: both slots of the undock are closed, so its point goes.
+[expectations.rewind]
+rewindPoints  = { min = 0, max = 0 }
+supersedeRows = { min = 1, max = 1 }
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+vesselNames    = { "Duna Supply 1" = { min = 1, max = 1 }, "Duna Station II" = { min = 1, max = 1 }, "Depot Station Duna I" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=far8-before-1-end ",
+  "(?s)MISSIONMARK label=far8-before-.*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_01b1c8144e7b4da398c59038b49c3905 slot=1\\..*?Invocation complete: sess=\\S+ rp=rp_01b1c8144e7b4da398c59038b49c3905 slot=1 activePid=[1-9][0-9]*.*?recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly reFlyMarker=true.*?MISSIONMARK label=far8-live ",
+  # --- the ghost of the ship that leaves, under 100 m from the re-flown station on every axis ---
+  "(?s)MISSIONMARK label=far8-live (?:(?!MISSIONMARK label=far8-away ).)*?\\[GhostNearVessel\\] sample ghostRec=2e0abdee916b420695edbb1a8671d885 vesselPid=2180933816 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  # --- the ship itself comes back while the station is still being re-flown ---
+  "(?s)MISSIONMARK label=far8-away .*?(?:[Vv]essel spawn for #[0-9]+ \\(Duna Supply 1\\)|Chain tip spawn complete: #[0-9]+ \"Duna Supply 1\") pid=[1-9].*?MISSIONMARK label=far8-place-",
+  # --- the merge replaces the station's old recording ---
+  "(?s)MISSIONMARK label=far8-merge .*?rel=rsr_[0-9a-f]{32} old=33986f2b80f941b2927af5d86db3abfe new=rec_[0-9a-f]{32}.*?provisional=rec_[0-9a-f]{32} mergeState=Immutable [^\\r\\n]*slot=1 rp=rp_01b1c8144e7b4da398c59038b49c3905.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=far8-merged ",
+  "MISSIONMARK label=far8-place-0-end ",
+  # --- both round Duna, each on the orbit its counting recording ended on ---
+  "LeafPlacement: rec=2e0abdee916b420695edbb1a8671d885 vessel='Duna Supply 1' pid=[1-9][0-9]* kind=orbit body=Duna liveBody=Duna [^\\r\\n]*verdict=ok",
+  "LeafPlacement: rec=rec_[0-9a-f]{32} vessel='Duna Station II' pid=[1-9][0-9]* kind=orbit body=Duna liveBody=Duna [^\\r\\n]*verdict=ok",
+  "LeafPlacement summary: scene=TRACKSTATION compared=[2-9] ok=[2-9] bad=0 absent=[0-9]+ duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=TRACKSTATION",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewind refused",
+  "warptout refused",
+  "listhandles kind=chains .* evaluated=false",
+  # The ship was not re-flown: its recording may not be replaced.
+  "rel=rsr_[0-9a-f]{32} old=2e0abdee916b420695edbb1a8671d885 ",
+  # One ship, and no second station from the recording that was replaced.
+  "(?s)MISSIONMARK label=far8-live (?:.*?(?:[Vv]essel spawn for #[0-9]+ \\(Duna Supply 1\\)|Chain tip spawn complete: #[0-9]+ \"Duna Supply 1\") pid=[1-9]){2}",
+  "(?s)MISSIONMARK label=far8-live .*?(?:[Vv]essel spawn for #[0-9]+ \\(Duna Station II\\)|Chain tip spawn complete: #[0-9]+ \"Duna Station II\") pid=[1-9]",
+  "Spawn ABANDONED for ",
+  "\\[Pipeline-Anchor\\] Anchor \\S+ exceeds bubble radius",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+[runtime]
+# Two loads and an invoke 900 + three waits 480 + merge 180 + save 120 + batch 300 + the short steps.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

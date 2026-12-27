@@ -15,28 +15,27 @@ tier = "nightly"
 #
 # THE STAGED STATE, both on rover A (the delivery stop):
 #   * `LiquidFuel = 0`: 400 of room for the 200 recorded.
-#   * `fill` clones A's own recorded `evaChute` into its three free slots (c0s1, c0s2, c1s2),
-#     so six of six are taken. `harness/lib/test_savepatch.py` pins those addresses against
-#     the committed bytes.
+#   * `clear` empties both containers and `fill` clones A's own recorded `evaChute` into every
+#     slot, so six of six are taken.
 # Rover B (the pickup stop) is untouched: 200 LiquidFuel and three stored parts.
 #
 # THE AMOUNTS (production writers over the fixture's own vessels):
 #   * A receives all 200 recorded fuel (0 -> 200), so B gives its whole recorded pickup:
 #     154.3999999999952 (200 -> 45.6000000000048); the other 45.6 is free from the Space
 #     Center.
-#   * None of the four recorded part units fits, so B is asked for no part: no
+#   * None of the four recorded part units lands: the two kits and the DeployedCentralStation find
+#     no slot, and the evaChute is far over its one space (which is no shortfall). So B is asked for no part: no
 #     `Inventory remove`, and the source line reads `resources=1 inventory=0`.
 #   * The run counts as a completed partial delivery: completed 1, skipped 0.
 #
 # THE STAGING IS FALSIFIABLE. If the `fill` did nothing, A would be in RVR-15's staged state,
 # which takes all four parts: `Inventory store:`, `Inventory remove` and
 # `inventoryUnitsSkipped=0` are forbidden for that reason. The slots are what refuse the
-# parts, not the volume: the two containers hold 120 and carry 85 as staged, which leaves
-# room for every recorded part.
+# parts: every one of the six is taken, and no stack in them is of a kind the route brings.
 #
 # A run of this route is 116.02 s; the jump sends one run far past its end.
 # =====================================================================================
-description = "THE FILL-UNTIL-FULL RULE, PARTS SIDE (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each resource and each stored part on its own, and a pickup source gives only what this and later stops still have room for). Rover A is staged with an empty tank and all six inventory slots taken, so the run delivers the recorded 200 fuel (0 to 200) and no part; rover B gives its recorded 154.4 fuel and keeps its three parts. The run counts as a completed partial delivery with four part units not placed. The mirror of RVR-14. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run on stored-part:evaChute (live-proven on 2026-09-06_2027). FLOWN GREEN `2026-12-23_1437`."
+description = "THE FILL-UNTIL-FULL RULE, PARTS SIDE (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each resource and each stored part on its own, and a pickup source gives only what this and later stops still have room for). Rover A is staged with an empty tank and all six inventory slots taken, so the run delivers the recorded 200 fuel (0 to 200) and no part; rover B gives its recorded 154.4 fuel and keeps its three parts. The run counts as a completed partial delivery with three part units not placed. The mirror of RVR-14. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run on stored-part:evaChute (live-proven on 2026-09-06_2027). FLOWN GREEN `2026-12-23_1437`. RE-STAGED 2026-12-27 for stacks filled first: rover A's containers are cleared before the fill, so no half full stack is left; not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-pickup",
         "partial-delivery", "live-state", "recorded-fixture", "RVR-20", "matrix"]
@@ -49,15 +48,20 @@ craft              = []
 [[fixture.liveState]]
 # Rover A, the DELIVERY DESTINATION: the most fuel room it can have, and no slot.
 #
-# `fill` clones A's OWN `evaChute` STOREDPART into its three free slots. The template tier
+# `fill` clones A's OWN `evaChute` STOREDPART into every slot. The template tier
 # that wins is the vessel's own container (`savepatch.find_stored_part_template` walks
 # this vessel -> any other FLIGHTSTATE vessel -> any route window's snapshot), so the
 # cloned bytes are the ones this craft already carries; only `slotIndex` and the nested
 # PART's `persistentId` are authored. `slots = 3` is the per-container capacity, declared
 # because the save does not record it and cross-checked by the applier against every
 # occupied `slotIndex` - a wrong capacity is refused pre-boot, never worked around.
+#
+# RE-STAGED 2026-12-27 for stacks filled first (owner rulings of that day): `clear` empties both
+# containers before the `fill`, so all six slots hold an evaChute. As committed A also holds a
+# half full stack of evaScienceKits, and the two recorded kits would land on it. NOT FLOWN SINCE.
 pid       = 4280917262
 resources = { LiquidFuel = 0 }
+inventory = "clear"
 fill      = { part = "evaChute", slots = 3 }
 
 [driver]
@@ -122,8 +126,8 @@ required  = [
   "PickupHalf: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ endpointPid=90564594 pickedUpResources=1 requestedResources=0 pickedUpInventory=0 requestedInventory=0 short=0 unresolved=0",
   "Delivery write: route=.* dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=0 tankAfter=200 capacity=400 path=loaded",
   # THE PARTS DO NOT, and the delivery says so part by part.
-  "Delivery: route [0-9a-f]{8} cycle=cycle-0 PARTIAL - delivered less than recorded: evaChute 1/1 not placed; evaScienceKit 2/2 not placed; DeployedCentralStation 1/1 not placed",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=0/0 inventoryUnitsSkipped=4 partial=1",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 PARTIAL - delivered less than recorded: evaScienceKit 2/2 not placed; DeployedCentralStation 1/1 not placed",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=0/0 inventoryUnitsSkipped=3 partial=1",
   "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause",
   "reason=delivered-partial-then-paused",
 ]

@@ -85,6 +85,11 @@ namespace Parsek
         /// for production. Zero or negative collapses immediately to
         /// <see cref="ChainBridgeAction.Expired"/> after the first open frame.
         /// </param>
+        /// <param name="nextStartUT">
+        /// When the continuation starts, NaN when that is not known. Known, the bridge ends
+        /// <paramref name="bridgeMaxSeconds"/> after it whenever it opened: the ship is somewhere
+        /// else by then, perhaps as a real vessel.
+        /// </param>
         /// <returns>
         /// <see cref="ChainBridgeAction.None"/> when no continuation exists
         /// or the continuation is already rendering;
@@ -97,10 +102,15 @@ namespace Parsek
             bool continuationHasActiveGhost,
             double currentUT,
             double bridgeOpenedUT,
-            double bridgeMaxSeconds)
+            double bridgeMaxSeconds,
+            double nextStartUT = double.NaN)
         {
             if (chainNextIndex < 0) return ChainBridgeAction.None;
             if (continuationHasActiveGhost) return ChainBridgeAction.None;
+            if (!double.IsNaN(nextStartUT))
+                return currentUT < nextStartUT + bridgeMaxSeconds
+                    ? ChainBridgeAction.Hold
+                    : ChainBridgeAction.Expired;
             if (double.IsNaN(bridgeOpenedUT)) return ChainBridgeAction.Hold;
             if (bridgeMaxSeconds <= 0.0) return ChainBridgeAction.Expired;
             return (currentUT - bridgeOpenedUT) < bridgeMaxSeconds

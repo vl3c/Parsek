@@ -181,7 +181,7 @@ namespace Parsek
                 case ProfileEventKind.Reflown: return MissionCountingFlight.FlownAgainText;
                 case ProfileEventKind.Recovered: return "Recovered";
                 case ProfileEventKind.FlagPlanted: return MissionStructureListBuilder.FlagPlantedLabel(name);
-                default: return EndLabel(e.Anchor?.Terminal, endBody);
+                default: return EndLabel(e.Anchor?.Terminal, endBody, e.Anchor?.Escaping == true);
             }
         }
 
@@ -227,20 +227,23 @@ namespace Parsek
         private static string Named(string head, string name, string bare)
             => string.IsNullOrEmpty(name) ? bare : head + name;
 
-        /// <summary>"End: Orbiting Kerbin", "End: Landed", "End: Destroyed" (the Log's words, the
-        /// body added to an orbit).</summary>
-        internal static string EndLabel(TerminalState? terminal, string body)
+        /// <summary>"End: Orbiting Kerbin", "End: Escaping Sun", "End: Landed", "End: Destroyed"
+        /// (the Log's words, the body added to an orbit).</summary>
+        internal static string EndLabel(TerminalState? terminal, string body, bool escaping = false)
         {
-            string label = MissionStructureListBuilder.FormatEndLabel(terminal);
+            string label = MissionStructureListBuilder.FormatEndLabel(terminal, escaping);
             if ((terminal == TerminalState.Orbiting || terminal == TerminalState.SubOrbital) && !string.IsNullOrEmpty(body))
                 return label + " " + body;
             return label;
         }
 
-        /// <summary>The outcome a line header shows: "Recovered", "Landed, Mun", "Orbiting Kerbin".</summary>
-        internal static string Outcome(TerminalState? terminal, string body)
+        /// <summary>The outcome a line header shows: "Recovered", "Landed, Mun", "Orbiting Kerbin",
+        /// "Escaping Sun".</summary>
+        internal static string Outcome(PhasePlan plan) => Outcome(plan.Terminal, plan.EndBody, plan.EndsEscaping);
+
+        internal static string Outcome(TerminalState? terminal, string body, bool escaping = false)
         {
-            string word = MissionCompositionBuilder.TerminalName(terminal);
+            string word = MissionCompositionBuilder.TerminalName(terminal, escaping);
             if (string.IsNullOrEmpty(word)) return "";
             switch (terminal)
             {

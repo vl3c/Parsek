@@ -232,6 +232,7 @@ SidecarGateRewrites = "process: monotonic count of recordings whose sidecars the
 prelaunchEntryLedgerActionIds = "process: Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9"
 lastWrittenSaveStamp = "process: the stamp the last OnSave of the process wrote"
 CurrentTimelineUTProviderForTesting = "test-hook"
+SessionEndWorldForTesting = "test-hook"
 initialLoadDone = "process: the cold-branch selector, false until the first cold branch"
 lastOnSaveScene = "process: scene of the last OnSave"
 lastSaveFolder = "process: folder-change detector owned by DetectSaveFolderChange"
@@ -318,9 +319,20 @@ default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); what this process last wrote to each snapshot file and to its readable copy"
 
 [[type]]
+name = "Parsek.SnapshotQuickRead"
+default = "scoped"
+reason = "set by BeginColdLoad at every Cold load's start and ended in OnLoad's finally; whether this load is a Mission Rewatch's return, and how many snapshot texts it read which way"
+
+[[type]]
 name = "Parsek.TrajectoryPointTextCache"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the text of the points last written to each readable copy, compared by value"
+
+[[type]]
+name = "Parsek.ParsekFileCollector"
+reason = "what this run of the game knows of each save folder"
+[type.fields]
+listFileDiffers = "process: keyed by the save folder's absolute path; whether its list file was looked at in this run of the game, and whether it is behind what this run knows"
 
 [[type]]
 name = "Parsek.ReadableMirrorWriter"
@@ -550,6 +562,11 @@ default = "process"
 reason = "the spawn carry's path cache, keyed on the seed's elements, the start UT, the boundary suppressions and every body's constants and position at the start UT; a path depends on nothing else, so no load makes an entry wrong"
 
 [[type]]
+name = "Parsek.EscapingEnding"
+default = "process"
+reason = "liveBodies: dependency-inversion body lookup installed once by ParsekHarmony.Awake; it reads the live bodies on every call and holds nothing"
+
+[[type]]
 name = "Parsek.LoopTurnBack"
 default = "process"
 reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid; a key's text depends on nothing else, so no load makes an entry wrong"
@@ -669,6 +686,11 @@ default = "process"
 reason = "graph cache keyed on a topology signature (StateVersion, SupersedeStateVersion, per-tree counts)"
 
 [[type]]
+name = "Parsek.KeptGUILayout"
+default = "process"
+reason = "table cell layout options, kept by the width and height they are made of; an option depends on nothing else"
+
+[[type]]
 name = "Parsek.DisplayNames"
 default = "process"
 reason = "name change counter and its change event"
@@ -738,6 +760,11 @@ arcLogStates = "process: log-only state per ghost map vessel pid (the arc lines'
 name = "Parsek.TestCommands.EvaMoveInputPatch"
 default = "scoped"
 reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): armed by one EvaMove step's applier, disarmed by its completion, its reset and the addon's two-phase clear"
+
+[[type]]
+name = "Parsek.TestCommands.CycleKeyInputPatch"
+default = "scoped"
+reason = "the CycleVessel key press (automation only, Prepare-gated): armed and disarmed inside one CycleVessel key=true call, in its finally"
 
 [[type]]
 name = "Parsek.TestCommands.PartParityBurstDriver"
@@ -1259,10 +1286,7 @@ lastDeleted = "process: the last visit's return result (files deleted)"
 lastVerified = "process: the last visit's return result (re-digest clean)"
 lastReturnColdLoaded = "process: the last visit's return result (the return load read cold reason rewatch-return)"
 lastLeaveReason = "process: the last visit's leave reason"
-diskCheckedReal = "process: the entry gate's disk cache (time of the last folder walk)"
-diskCheckedFolder = "process: the entry gate's disk cache (the folder it walked)"
-diskFreeBytes = "process: the entry gate's disk cache (free bytes)"
-diskFolderBytes = "process: the entry gate's disk cache (folder bytes)"
+diskFacts = "process: the entry gate's disk facts (save folder size and free space), keyed by the save folder's name"
 
 [[type]]
 name = "Parsek.RewatchHooks"
@@ -1535,6 +1559,12 @@ name = "Parsek.RelativeAnchorResolver"
 reason = "the anchor resolver's per-frame diagnostics"
 [type.fields]
 liveBindLogKeys = "process: log keys cached by (focus id, anchor id); a key is the same text in every save"
+
+[[type]]
+name = "Parsek.AnchorOrbitJoins"
+reason = "how far each stored orbit lies from the points beside it, derived from the recording"
+[type.fields]
+entries = "process: weak table keyed by a recording's section list, checked against its length and end; a load builds new lists"
 
 [[type]]
 name = "Parsek.RelativeAnchorCoastArc"

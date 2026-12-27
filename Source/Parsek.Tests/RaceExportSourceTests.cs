@@ -1478,7 +1478,7 @@ namespace Parsek.Tests
 
         /// <summary>What the save's own writer gives a recording and the exporter cuts. A key in neither list reds.</summary>
         private const string KeptPrivate =
-            "treeOrder terminalRemnantSurvives stockHeldUT "
+            "treeOrder terminalRemnantSurvives stockHeldUT mergedAwayUT "
             + "ghostSnapshotMode sidecarEpoch precHash vesselHash ghostHash "
             + "loopPlayback loopIntervalSeconds loopTimeUnit loopStartUT loopEndUT loopAnchorPid loopAnchorBodyName "
             + "playbackEnabled hidden parentRecordingId evaCrewName segmentPhase segmentBodyName "

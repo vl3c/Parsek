@@ -1144,6 +1144,118 @@ def apply_rewind_point_clock(text: str, later_seconds: float) -> Tuple[str, str]
     return ("\r\n" if crlf else "\n").join(lines), "UT %s->%s" % (before, after)
 
 
+# ---------------------------------------------------------------------------
+# The old damaged-point surface: `[[fixture.rewindPointDamage]]`.
+# ---------------------------------------------------------------------------
+
+# Two states of a rewind point that no step of this build can make, written into the
+# STAGED copy (todo MISSING-MOD-DISABLES-REWIND-POINT):
+#
+#     [[fixture.rewindPointDamage]]
+#     rp          = "rp_f4edbb9721bc43649a6c1727dca67b1e"
+#     corrupted   = true                  # the lasting mark versions before 1.0.6 saved
+#     missingPart = "mediumDishAntenna"   # rename that part, as if its mod were gone
+#
+# `corrupted` adds the mark to the point's POINT node in persistent.sfs. `missingPart`
+# renames every ship part of that name in the point's own plain quicksave to
+# `<name>.modgone`, a name no install has. Anything the bytes do not satisfy fails closed.
+RP_DAMAGE_KEY = "rewindPointDamage"
+RP_DAMAGE_KEYS = ("rp", "corrupted", "missingPart")
+RP_MISSING_PART_SUFFIX = ".modgone"
+_PART_NAME_RE = _re.compile(r"[0-9A-Za-z.\-]+")
+
+
+def validate_rewind_point_damage(fixture: Any) -> List[str]:
+    """Validate `[[fixture.rewindPointDamage]]`. Pure; pre-launch."""
+    if not isinstance(fixture, dict) or RP_DAMAGE_KEY not in fixture:
+        return []
+    where = "fixture.%s" % RP_DAMAGE_KEY
+    entries = fixture[RP_DAMAGE_KEY]
+    if not isinstance(entries, list) or not entries:
+        return ["%s: must be a list of tables { rp = \"rp_...\", corrupted = true, "
+                "missingPart = \"<part>\" }" % where]
+    errs: List[str] = []
+    seen = set()
+    for index, entry in enumerate(entries):
+        at = "%s[%d]" % (where, index)
+        if not isinstance(entry, dict):
+            errs.append("%s: must be a table" % at)
+            continue
+        unknown = sorted(k for k in entry if k not in RP_DAMAGE_KEYS)
+        if unknown:
+            errs.append("%s: unknown key(s) %s (accepted: %s)"
+                        % (at, unknown, list(RP_DAMAGE_KEYS)))
+        rp = entry.get("rp")
+        # The id becomes a file name, so it is matched whole.
+        if not isinstance(rp, str) or _RP_ID_RE.fullmatch(rp) is None:
+            errs.append("%s.rp: %r is not a rewind point id" % (at, rp))
+        elif rp in seen:
+            errs.append("%s.rp: %r is named twice" % (at, rp))
+        else:
+            seen.add(rp)
+        if "corrupted" in entry and entry["corrupted"] is not True:
+            errs.append("%s.corrupted: only `true` is accepted" % at)
+        part = entry.get("missingPart")
+        if "missingPart" in entry and (
+                not isinstance(part, str) or _PART_NAME_RE.fullmatch(part) is None):
+            errs.append("%s.missingPart: %r is not a part name" % (at, part))
+        if "corrupted" not in entry and "missingPart" not in entry:
+            errs.append("%s: names no damage (corrupted / missingPart)" % at)
+    return errs
+
+
+def declared_rewind_point_damage(fixture: Any) -> List[Dict]:
+    """The declared entries, [] when absent. Called after validation."""
+    if not isinstance(fixture, dict):
+        return []
+    return list(fixture.get(RP_DAMAGE_KEY) or [])
+
+
+def apply_rewind_point_corrupted(text: str, rp_id: str) -> Tuple[str, str]:
+    """Add `corrupted = True` to one POINT of ParsekScenario / REWIND_POINTS. Pure.
+
+    Returns (patchedText, note)."""
+    crlf = "\r\n" in text
+    lines = text.replace("\r\n", "\n").split("\n")
+    scenario = parsek_scenario_node(lines)
+    lists = [] if scenario is None else child_nodes(lines, scenario, "REWIND_POINTS")
+    points = [node for holder in lists for node in child_nodes(lines, holder, "POINT")
+              if get_value(lines, node, "rewindPointId") == rp_id]
+    if len(points) != 1:
+        raise LiveStatePatchError("%s: expected one POINT %s in the save, found %d"
+                                  % (RP_DAMAGE_KEY, rp_id, len(points)))
+    node = points[0]
+    if get_value(lines, node, "corrupted") is not None:
+        raise LiveStatePatchError("%s: %s already carries a corrupted value"
+                                  % (RP_DAMAGE_KEY, rp_id))
+    at = next(i for i in range(node[0] + 2, node[1])
+              if lines[i].strip().startswith("rewindPointId ="))
+    indent = lines[at][:len(lines[at]) - len(lines[at].lstrip())]
+    lines.insert(at + 1, "%scorrupted = True" % indent)
+    return ("\r\n" if crlf else "\n").join(lines), "corrupted = True"
+
+
+def apply_rewind_point_missing_part(text: str, part: str) -> Tuple[str, str]:
+    """Rename every ship part called `part` in a rewind point quicksave. Pure.
+
+    Returns (patchedText, note)."""
+    crlf = "\r\n" in text
+    lines = text.replace("\r\n", "\n").split("\n")
+    state = flightstate_node(lines)
+    renamed = 0
+    if state is not None:
+        for vessel in child_nodes(lines, state, "VESSEL"):
+            for node in child_nodes(lines, vessel, "PART"):
+                if get_value(lines, node, "name") == part:
+                    set_value(lines, node, "name", part + RP_MISSING_PART_SUFFIX)
+                    renamed += 1
+    if renamed == 0:
+        raise LiveStatePatchError("%s: no ship part '%s' in the rewind point quicksave"
+                                  % (RP_DAMAGE_KEY, part))
+    return (("\r\n" if crlf else "\n").join(lines),
+            "part %s->%s%s x%d" % (part, part, RP_MISSING_PART_SUFFIX, renamed))
+
+
 def _roster_kerbal_node(lines: List[str], kerbal: str) -> Tuple[int, int]:
     """The (single) ROSTER KERBAL span named ``kerbal``, re-read after a splice."""
     roster = find_node(lines, "ROSTER")

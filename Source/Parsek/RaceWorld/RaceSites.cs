@@ -110,7 +110,7 @@ namespace Parsek
             SiteRow home = SiteTable.Get(wanted.SiteTableId)[wanted.HomeSlot];
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Sites applied: table={0} home={1} lat={2:F4} lon={3:F4} height={4:F1} ms={5}",
-                wanted.SiteTableId, home.Slot, home.CentreLatitude, home.CentreLongitude,
+                wanted.SiteTableId, home.SiteSlot, home.CentreLatitude, home.CentreLongitude,
                 home.GroundHeightMeters, took));
         }
 

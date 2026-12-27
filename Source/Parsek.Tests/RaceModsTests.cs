@@ -33,15 +33,15 @@ namespace Parsek.Tests
         {
             return new List<RaceInstalledMod>
             {
-                new RaceInstalledMod { Folder = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true },
-                new RaceInstalledMod { Folder = "MechJeb2", Title = "MechJeb 2", Version = "2.14.3.0", IsGameplay = true, Parts = 1 },
-                new RaceInstalledMod { Folder = "Scatterer", Title = "Scatterer", Version = "?" },
+                new RaceInstalledMod { FolderName = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true },
+                new RaceInstalledMod { FolderName = "MechJeb2", Title = "MechJeb 2", Version = "2.14.3.0", IsGameplay = true, Parts = 1 },
+                new RaceInstalledMod { FolderName = "Scatterer", Title = "Scatterer", Version = "?" },
             };
         }
 
         private static List<RaceGameMod> Ticked(params string[] folders)
         {
-            return folders.Select(f => new RaceGameMod { Folder = f, Title = RaceModCatalog.TitleOf(f), Version = "1.0" }).ToList();
+            return folders.Select(f => new RaceGameMod { FolderName = f, Title = RaceModCatalog.TitleOf(f), Version = "1.0" }).ToList();
         }
 
         [Theory]
@@ -145,14 +145,14 @@ namespace Parsek.Tests
             {
                 "Konstruction ? 0", "loose ? 0", "MechJeb 2 2.14.3.0 1", "Near Future Electrical 1.2.3 40", "PatchOnly ? 0", "USI Life Support ? 0",
             }, mods.Where(m => m.IsGameplay).Select(m => m.Title + " " + m.Version + " " + m.Parts));
-            Assert.Equal(new[] { "ModuleManager", "PluginOnly", "Scatterer" }, mods.Where(m => !m.IsGameplay).Select(m => m.Folder));
+            Assert.Equal(new[] { "ModuleManager", "PluginOnly", "Scatterer" }, mods.Where(m => !m.IsGameplay).Select(m => m.FolderName));
             Assert.DoesNotContain(mods, m => m.IsTestTool);
             Assert.Contains(log, l => l.Contains("[Race] Mods read: mods=9 gameplay=6 unknown=1 filesRead=") && l.Contains(" filesUnread=0 "));
 
             // What the database holds decides without a file, and the automation has its own MechJeb.
             mods = RaceModProbe.ReadFolder(gameData, parts, new[] { "PluginOnly" }, true, folder => null);
-            Assert.True(mods.Single(m => m.Folder == "PluginOnly").IsGameplay);
-            Assert.Equal("MechJeb2", mods.Single(m => m.IsTestTool).Folder);
+            Assert.True(mods.Single(m => m.FolderName == "PluginOnly").IsGameplay);
+            Assert.Equal("MechJeb2", mods.Single(m => m.IsTestTool).FolderName);
         }
 
         [Fact]
@@ -188,7 +188,7 @@ namespace Parsek.Tests
         [Fact]
         public void ManyNames_AreCounted()
         {
-            string reason = RaceModCheck.Check(Enumerable.Range(1, 30).Select(i => new RaceGameMod { Folder = "m" + i, Title = "Mod<b> " + i, Version = "?" }).ToList(),
+            string reason = RaceModCheck.Check(Enumerable.Range(1, 30).Select(i => new RaceGameMod { FolderName = "m" + i, Title = "Mod<b> " + i, Version = "?" }).ToList(),
                 new RaceInstalledMod[0]);
             Assert.StartsWith("mods-missing ", reason);
             Assert.EndsWith(" more", reason);
@@ -222,7 +222,7 @@ namespace Parsek.Tests
         internal static byte[] Bytes(RaceContentSeen seen, params string[] folders)
         {
             return RaceGameTable.Build(SyntheticRaceContent.Table(), seen, SyntheticRaceContent.World(),
-                RaceModsTests.Installed().Where(m => folders.Contains(m.Folder)).ToArray());
+                RaceModsTests.Installed().Where(m => folders.Contains(m.FolderName)).ToArray());
         }
 
         private static RaceContentTable Read(byte[] bytes)
@@ -240,7 +240,7 @@ namespace Parsek.Tests
         {
             return new RaceSeenPart
             {
-                Name = name, Title = "The " + name, Folder = folder, Node = node, EntryCost = 10,
+                Name = name, Title = "The " + name, FolderName = folder, Node = node, EntryCost = 10,
                 Values = GameplayFingerprint.Read(SyntheticRaceContent.Cfg(config), cost),
             };
         }
@@ -264,7 +264,7 @@ namespace Parsek.Tests
             RaceContentDiff diff = Compare(table, seen);
             Assert.True(!diff.Any, string.Join("; ", diff.Differences.Select(d => d.What + ":" + d.Id)));
             Assert.Empty(diff.Changed);
-            Assert.Equal("MechJeb2 MechJeb 2 2.14.3.0", string.Join(" ", table.Mods.Select(m => m.Folder + " " + m.Title + " " + m.Version)));
+            Assert.Equal("MechJeb2 MechJeb 2 2.14.3.0", string.Join(" ", table.Mods.Select(m => m.FolderName + " " + m.Title + " " + m.Version)));
             foreach (string name in new[] { "mumech.box", "big|tank", "tank.copy" })
                 Assert.Equal(RaceContentTable.GameSet, table.CountedPart(name, new string[0]).Set);
             Assert.Null(table.CountedPart("glow.lamp", new string[0]));
@@ -554,15 +554,15 @@ namespace Parsek.Tests
             Assert.Equal(game.ContentFile, save.Folder.Files["content.cfg"]);
             Assert.DoesNotContain("content.cfg", shared.Writes);
 
-            install.Mods.RemoveAll(m => m.Folder == "MechJeb2");
+            install.Mods.RemoveAll(m => m.FolderName == "MechJeb2");
             JoinsOrNot(install, allow, "mods-missing MechJeb 2", "This game has gameplay mods that you do not have: MechJeb 2.");
             JoinsOrNot(install, allow, "mods-missing MechJeb 2", "This game has gameplay mods that you do not have: MechJeb 2.", game.Link.PlayerId);
             install = Install();
-            install.Mods.Add(new RaceInstalledMod { Folder = "Kerbalism", Title = "Kerbalism", Version = "3", IsGameplay = true });
+            install.Mods.Add(new RaceInstalledMod { FolderName = "Kerbalism", Title = "Kerbalism", Version = "3", IsGameplay = true });
             JoinsOrNot(install, allow, "mods-not-allowed Kerbalism", "You have gameplay mods that are not in this game: Kerbalism.");
             // Kerbal Engineer is no difference, and an install without it is none either.
             install = Install();
-            install.Mods.Add(new RaceInstalledMod { Folder = "KerbalEngineer", Title = "KerbalEngineer", Version = "1" });
+            install.Mods.Add(new RaceInstalledMod { FolderName = "KerbalEngineer", Title = "KerbalEngineer", Version = "1" });
             Assert.Null(TryJoin(shared, install, out plan));
             Assert.False(Diff(plan, install).Any);
             // Another version may join, and is named.
@@ -628,8 +628,8 @@ namespace Parsek.Tests
             Assert.Contains("You have exactly the gameplay mods of this game.", form.Notes());
             Assert.Contains("A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.", rules);
 
-            install.Mods.RemoveAll(m => m.Folder == "MechJeb2");
-            install.Mods.Add(new RaceInstalledMod { Folder = "Trajectories", Title = "Trajectories", Version = "2", IsGameplay = true });
+            install.Mods.RemoveAll(m => m.FolderName == "MechJeb2");
+            install.Mods.Add(new RaceInstalledMod { FolderName = "Trajectories", Title = "Trajectories", Version = "2", IsGameplay = true });
             form.Show(view, install);
             Assert.Equal("You will not score. Gameplay mods of this game that you do not have: MechJeb 2. "
                 + "Gameplay mods of yours that are not in it: Trajectories.", form.Notes()[0]);

@@ -79,9 +79,9 @@ namespace Parsek.Tests.Race
                 foreach (SiteRow asked in SitesLaneReadings.Rows)
                 {
                     SitesReading reading = SitesLaneReadings.Reading(home, fullyBuilt: fullyBuilt);
-                    Dictionary<string, string> payload = Check(reading, asked.Slot, 3.0, out List<string> lines);
+                    Dictionary<string, string> payload = Check(reading, asked.SiteSlot, 3.0, out List<string> lines);
                     // The ground is flat at all four sites whoever's home it is.
-                    Assert.Equal(home.Slot == asked.Slot ? "0" : "4", payload["mismatches"]);
+                    Assert.Equal(home.SiteSlot == asked.SiteSlot ? "0" : "4", payload["mismatches"]);
                     Assert.Equal(TestCommandSitesCheck.CheckNames.Length + 1, lines.Count);
                 }
         }

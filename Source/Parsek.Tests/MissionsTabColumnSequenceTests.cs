@@ -32,7 +32,7 @@ namespace Parsek.Tests
 
         /// <summary>The row opener every Missions-tab table row starts with.</summary>
         private const string RowOpener =
-            "GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight))";
+            "GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight))";
 
         /// <summary>Helper calls that draw exactly one fixed column, by width.</summary>
         private static readonly Dictionary<string, string> CallWidths =
@@ -329,20 +329,20 @@ namespace Parsek.Tests
             }
 
             string row = MethodBody(prepared, "DrawMissionLoopRow");
-            Assert.Contains("GUILayout.Width(LoopCellWidth)", row);
+            Assert.Contains("KeptGUILayout.Size(LoopCellWidth, LoopCellHeight)", row);
             // Route-bound: column B less the Route button, then the button (Log's width), so
             // the button sits beside Log as it does in Basic and column B keeps its width.
             Assert.Contains("GUILayout.Space(LoopCellWidth - LoopGridColumnCWidth);", row);
             Assert.Contains("DrawMissionRouteButton(mission, bindingRoute, ParsekUI.AppliedUiComplexityMode)", row);
             string toggle = MethodBody(prepared, "DrawMissionLoopToggle");
-            Assert.Contains("GUILayout.Width(LoopRowLabelWidth)", toggle);
+            Assert.Contains("KeptGUILayout.Size(LoopRowLabelWidth, LoopCellHeight)", toggle);
             Assert.Contains("BeginLoopCellSlot(LoopRowToggleSlotWidth)", toggle);
-            Assert.Contains("GUILayout.Width(LoopRowEveryWidth)", toggle);
+            Assert.Contains("KeptGUILayout.Size(LoopRowEveryWidth, LoopCellHeight)", toggle);
             string period = MethodBody(prepared, "DrawMissionLoopPeriodCell");
             Assert.Contains("= LoopPeriodValueWidth", period);
             Assert.Contains("= LoopPeriodUnitButtonWidth", period);
             Assert.Contains("GUILayout.Space(LoopPeriodGap)", period);
-            Assert.Contains("GUILayout.Width(LoopPeriodSlotWidth)", period);  // locked value
+            Assert.Contains("KeptGUILayout.Size(LoopPeriodSlotWidth, LoopCellHeight)", period);  // locked value
             // A content-sized control would make the row's width depend on its text.
             Assert.DoesNotContain("ExpandWidth(false)", period);
 

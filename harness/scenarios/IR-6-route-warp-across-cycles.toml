@@ -37,11 +37,15 @@ tier = "nightly"
 # (pid 2123618197, PRELAUNCH on the runway, two ConformalStorageUnit containers of three
 # slots). MEASURED manifest per cycle (flight 2026-10-31_1847_a2): 97.6 LiquidFuel plus
 # THREE inventory items (evaChute, evaScienceKit, DeployedCentralStation), one container
-# per delivery (`inventoryUnits=3/3`).
+# per delivery (`inventoryUnits=3/3` with the containers cleared, as that flight had them).
 #
-# THE LIVE STATE sets the endpoint so exactly two FULL deliveries fit, then 4.8 of fuel:
+# THE LIVE STATE sets the endpoint so exactly two FULL fuel deliveries fit, then 4.8:
 #   * LiquidFuel 200 / 400: 200 -> 297.6 -> 395.2 -> 400;
-#   * inventory cleared: six free slots = two runs of three items, none for the third.
+#   * inventory as committed: one evaChute, one DeployedCentralStation and a stack of two
+#     evaScienceKits (it holds four). At the default of one space per part type (owner ruling
+#     2026-12-27) runs 0 and 1 each put one kit on the stack, run 1 on the unloaded rover, and
+#     hold the other two parts back; run 2 stores nothing. RE-PINNED 2026-12-27, FLOWN GREEN `2026-12-27_2241`
+#     (the containers used to be cleared, and with the stack rule that would let four runs land).
 # The third run (cycle-2) is the partial one; from cycle-3 on nothing fits, and the hold
 # names the fuel (resources before stored parts).
 #
@@ -94,7 +98,7 @@ tier = "nightly"
 #   - phase C read-back short of skipped=1177 cursor=1179: a run that came due was not
 #     flown (product defect: the 2b rule is every owed run).
 # =====================================================================================
-description = "On rover-route-recorded with the endpoint set so two full deliveries fit (LiquidFuel 200 / 400, inventory cleared: six slots, three items per run), create and activate the rover route and drive REAL warp across several cycles: FLIGHT at 10x past one crossing (tank 297.6), the Space Center at 10x past one more (unloaded path, tank 395.2), then a same-instant reload at the Space Center and 100000x across hundreds of periods: the first of those runs delivers the 4.8 LiquidFuel that still fits and no part (tank 400), every later one is held DestinationFull because nothing fits, and frames longer than a period fly several owed runs in one tick. The read-back must show completed=3 dispatched=3 delivered=3 and every other crossed cycle held (skipped=1177 cursor=1179): cargo conserved, no run lost or doubled at any warp. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). FLOWN GREEN `2026-12-23_1459`; live-proven under the old rules on 2026-11-01_0029."
+description = "On rover-route-recorded with the endpoint set so two full deliveries fit (LiquidFuel 200 / 400, inventory as committed, so each of them also puts one kit on its stack), create and activate the rover route and drive REAL warp across several cycles: FLIGHT at 10x past one crossing (tank 297.6), the Space Center at 10x past one more (unloaded path, tank 395.2), then a same-instant reload at the Space Center and 100000x across hundreds of periods: the first of those runs delivers the 4.8 LiquidFuel that still fits and no part (tank 400), every later one is held DestinationFull because nothing fits, and frames longer than a period fly several owed runs in one tick. The read-back must show completed=3 dispatched=3 delivered=3 and every other crossed cycle held (skipped=1177 cursor=1179): cargo conserved, no run lost or doubled at any warp. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). FLOWN GREEN `2026-12-23_1459`; live-proven under the old rules on 2026-11-01_0029. RE-PINNED 2026-12-27 for the cargo settings (one space per part type, stacks filled first), not flown since."
 instanceProfile = "stock-minimal"
 tags = ["IR-6", "logistics", "route", "warp", "timeline-ops", "recorded-fixture"]
 
@@ -106,7 +110,6 @@ craft              = []
 [[fixture.liveState]]
 pid       = 2123618197
 resources = { LiquidFuel = 200 }
-inventory = "clear"
 
 [driver]
 kind = "seam"
@@ -179,11 +182,13 @@ required = [
   "(?s)MISSIONMARK label=ir6-ksc (?:(?!MISSIONMARK label=ir6-ksc-warped ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=unloaded",
   "(?s)MISSIONMARK label=ir6-ksc-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6 Rover Supply' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir6-ksc-warped (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[12][0-9]{3} [^\\r\\n]*match=true",
+  # The kit goes on the stack of an unloaded rover: units into its saved node, no new slot.
+  "(?s)MISSIONMARK label=ir6-ksc (?:(?!MISSIONMARK label=ir6-ksc-warped ).)*Inventory store: route=\\S+ dest=rover fuel 0 pid=2123618197 part=evaScienceKit slot=\\S+ units=1/1 path=unloaded topUp=1",
   # PHASE C: the same route after the same-instant reload, then one top-up and every later run
   # held, with frames that span several periods flying several runs in one tick.
   "(?s)MISSIONMARK label=ir6-reloaded (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6 Rover Supply' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=unloaded",
-  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery: route [0-9a-f]{8} cycle=cycle-2 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6; evaChute 1/1 not placed; evaScienceKit 1/1 not placed; DeployedCentralStation 1/1 not placed",
+  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery: route [0-9a-f]{8} cycle=cycle-2 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6(?!;)",
   "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*LoopRoute: route \\S+ cycle=cycle-3 BLOCKED kind=DestinationFull reason=LiquidFuel ",
   # Frames longer than a period fly several owed runs in one tick (catch-up summary).
   "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window\\(s\\) ",

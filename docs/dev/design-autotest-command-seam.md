@@ -461,7 +461,7 @@ the updates below record how each verb arrived.
 > Update (2026-12-23, reworded 2026-12-24): `MissionConfig` takes an optional `olderClock=<UT|true|false>` (applied only
 > on an enable; anything else is `REJECTED older-clock-arg-invalid`, subkind `driver-arg`). A UT
 > puts the loop where the first load of an older save at that UT puts it
-> (`Mission.LoopTrueWindowsFromUT`): the run under way then is finished on the 1.0.5 clock, and
+> (`Mission.LoopTrueWindowsFromUT`, and `LoopRules107FromUT` with it): the run under way then is finished on the 1.0.5 clock, and
 > today's timing follows. `true` leaves the date out, as a 1.0.5 save holds the loop, so a SaveGame
 > and a LoadGame make the hand-over. The reply reads the unit that flies at the current UT. No
 > player path sets it. Additive.
@@ -556,7 +556,7 @@ the updates below record how each verb arrived.
 > create or operate a supply route, so every committed route fixture in the suite is a
 > HARVEST of a hand-flown session (`fixtures/saves/depot-route-recorded`, the suite's only
 > committed Active route, exists for exactly this reason - see the B27 amendment on
-> roadmap G1). The cause is a chain of two: route candidacy requires a FULLY SEALED tree
+> roadmap G1). The cause was a chain of two: route candidacy required a FULLY SEALED tree until 2026-12-27
 > (`RouteCandidateFinder.IsTreeFullySealed` - every recording at `MergeState.Immutable`),
 > and an automated profile ending on a flight-class terminal leaves `CommittedProvisional`
 > members behind BY DESIGN, so no automated mission produces a sealed tree; and sealing is
@@ -826,6 +826,19 @@ the updates below record how each verb arrived.
 > Unity object counts, Parsek's store sizes and the save folder's footprint, logged as one
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
+
+> Update (TrackingStationTerminate and DifficultySettings, 2026-12-27): two ADDITIVE verbs,
+> `TrackingStationTerminate pid=` and `DifficultySettings [fundsGain=] [scienceGain=] [repGain=]
+> [fundsLoss=] [repLoss=] [crewRespawn=] [allowNegative=]`, taking the table to **78 implemented / 4
+> reserved** (from 76). A player's Terminate in the Tracking Station, and
+> a player's change of the career sliders in stock's own difficulty dialog. Full contracts below
+> (`#### TrackingStationTerminate`, `#### DifficultySettings`); lanes `TSD-1` / `TSD-2` and `DIF-1` to `DIF-3`.
+
+> Update (TrackingStationWarpToSpawn and `CycleVessel key=`, 2026-12-27): one ADDITIVE verb,
+> `TrackingStationWarpToSpawn rec=`, taking the table to **79 implemented / 4 reserved**: a ghost's
+> popup in the Tracking Station and its `Warp to Spawn` button, lane `TSW-1`. `CycleVessel` gains
+> `key=true`, the press of `[` / `]` through stock's own `VesselSwitching.Update`, lane `SWK-1`. Full
+> contracts below (`#### TrackingStationWarpToSpawn`, `#### CycleVessel`).
 
 > Update (SetVesselOrbit, 2026-12-19): one ADDITIVE verb, `SetVesselOrbit pid= op=shift|restore
 > [dSma=] [dInc=]`, taking the table to **76 implemented / 4 reserved** (MenusKey took it to 75).
@@ -1648,7 +1661,7 @@ and is not.** `TrySeal` never seals the recording it is handed - it flips that r
 slot's EFFECTIVE chain+supersede tip. A tree can carry a member that is not its own slot's
 tip and stays `CommittedProvisional` for good (`TreeCommitService.CommitTree` demotes both a
 qualifying HEAD and a chain tip, and the optimizer split copies the state onto the new tip),
-so the pass, like `RouteCandidateFinder.IsTreeFullySealed`, reads every member through its
+so the pass, like `RouteCandidateFinder.IsTreeFullySealed` (a report since 2026-12-27, no longer the route gate), reads every member through its
 own effective tip (`EffectiveState.ResolveMemberSealState`): a split chain head of a sealed
 slot reads sealed and is neither listed nor counted as remaining (todo
 SEAL-LEAVES-SPLIT-CHAIN-HEAD-PROVISIONAL; before that fix it read open, and AST-3's run
@@ -1697,13 +1710,17 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` \| `cargo` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
 | `route` | route id, unique id PREFIX, or exact name | the three operations |
 | `start` | `default` \| `stop:<n>` \| `mining` | `trim` (required) and `create` (optional); where the trimmed run starts |
 | `end` | `<n>` | `trim` and `create`, optional; the stop the trimmed run ends at |
+| `item` | resource name or KSP part name | `cargo`, required; an item some stop recorded a delivery of |
+| `stop` | stop index from 0 | `cargo`, optional; absent = the first stop that recorded a delivery of the item |
+| `deliver` | `true` \| `false` | `cargo`; the item's tick |
+| `spaces` | whole number 1 to 99 | `cargo`, stored parts only; the inventory spaces the part type may fill |
 
 `interval=` absent resolves through `RouteCreationDialog.ComputeRootToUndockSpan`, the SAME
 helper both production create paths funnel their default through, so a driven create and a
@@ -1732,7 +1749,7 @@ picking.
 | REJECTED | `interval-arg-invalid` | `interval=` present and not a finite positive double |
 | REJECTED | `unknown-tree` | no committed tree carries that id |
 | REJECTED | `candidate-dismissed` | the candidate was dismissed in the Logistics window |
-| REJECTED | `tree-not-sealed` | not every recording is Immutable - run `SealSlot` first |
+| REJECTED | `tree-not-finished` | a recording is not committed, or a Re-Fly of the flight is running (until 2026-12-27 `tree-not-sealed`: an open Re-Fly slot refused too) |
 | REJECTED | `candidate-ineligible <RouteAnalysisStatus>` | route analysis rejected the tree |
 | REJECTED | `candidate-already-promoted` | a stored route already claims the source recording |
 | REJECTED | `route-build-rejected <builderReason>` | `RouteBuilder` declined (nothing was stored); e.g. `source-no-longer-eligible`, `endpoint-missing`. NOT `interval-below-transit`: the funnel passes `allowIntervalBelowTransit: true`, so a short interval is CLAMPED rather than refused |
@@ -1743,7 +1760,27 @@ picking.
 | REJECTED | `trim-arg-invalid` | `start=` / `end=` misspelled, numbered past the cargo windows, or `start=` absent on `trim` |
 | REJECTED | `trim-not-eligible <reason>` | the recorded flight cannot be repeated from that start or to that end; the tail is the analysis `TrimRefusal` token (e.g. `start-window-no-load`) or the builder reason |
 | REJECTED | `trim-route-not-paused` / `trim-run-in-flight` / `trim-route-dormant` / `trim-route-missing` / `trim-source-missing` / `trim-breaks-link` | `trim` only: the `RouteTrimService.Apply` gates, in that service's order (missing, not Paused, run in flight, dormant, source missing, then the analysis, then the link check) |
+| REJECTED | `cargo-arg-invalid` | `cargo` without `item=`, with neither `deliver=` nor `spaces=`, or with a value outside its range (`spaces=` on a resource included) |
+| REJECTED | `cargo-item-unknown` | no stop, or not the named one, recorded a delivery of the item |
+| REJECTED | `cargo-unchanged` | the settings already have those values; nothing was written |
 | ERROR | `route-action-refused <action>` | the orchestrator declined (wrong status for the action); for `delete`, `RouteStore.RemoveRoute` found no route between resolve and remove |
+
+**`cancel`** (added 2026-12-27) is the route row's Cancel button:
+`RouteOrchestrator.TryCancelSendOnce`, the call the Logistics window's click makes. The
+window draws the button while a Send is armed and `RouteOrchestrator.IsSendRunLaunched` is
+false, and the method reads the same predicate, so a refusal is the answer "the button is
+not there". It takes only `route=`, answers the status payload of `send-once` / `pause` /
+`activate` (`status=Paused` on success, no route event written), and ERRORs
+`route-action-refused cancel` with no Send pending, on a Paused route, or once the run has
+left. A run has left while some of its cargo is taken and still to be delivered, which only a
+route with two or more stops shows between ticks: a one-stop run is dispatched and delivered
+in one tick.
+
+**`cargo`** (added 2026-12-27) is a cargo row of the route's details: its tick (`deliver=`) and its
+`Spaces: - N +` stepper (`spaces=`), either or both, through the click body the window uses
+(`RouteCargoConfig`). It works in every route status, a ship under way included, and answers with
+`stop`, `item`, `isPart`, `deliver` and `spaces` as they are afterwards. The settings read back
+through `ListHandles kind=routes` (`route<i>cargo`).
 
 **`delete`** (added 2026-11-20) is the Logistics window's Delete button AFTER its confirm:
 `RouteStore.RemoveRoute`, the one call the "Confirm: Delete Route" Delete callback makes
@@ -1763,9 +1800,9 @@ the args it is `candidate-ineligible <RouteAnalysisStatus>` as before. The gate 
 op=target window=routetrim mission=`); the seam never picks one.
 
 **The create refusals are walked in `RouteCandidateFinder.DeriveCandidates`' OWN gate
-order** (dismissed -> sealed -> eligible -> already-promoted) so the token names the FIRST
-gate that closed and a lane's fix is the right one: `tree-not-sealed` wants an earlier
-`SealSlot` step, `candidate-ineligible` means the FLIGHT did not produce a promotable
+order** (dismissed -> finished -> eligible -> already-promoted) so the token names the FIRST
+gate that closed and a lane's fix is the right one: `tree-not-finished` wants the
+flight merged or discarded first, `candidate-ineligible` means the FLIGHT did not produce a promotable
 supply run and is a fixture question. The analysis status rides as a compound tail
 (`candidate-ineligible%20MissingRouteProof` on the wire, the `refly-gate` shape) so a lane
 learns WHY the analysis rejected rather than merely that it did; the harness classifies off
@@ -2061,7 +2098,8 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   route<i>stopPids=<pid,...> route<i>stopFired=<LastFiredCycleIndex,...>
   route<i>dispatched= debited= pickedUp= delivered= paused= resumed= held=<n>
   route<i>sources=<m> route<i>sourceIds=<short id,...>
-  route<i>sourceEpochs=<captured/live,...> route<i>sourceDrift=<token>` from
+  route<i>sourceEpochs=<captured/live,...> route<i>sourceDrift=<token>
+  route<i>cargo=<stop:item=off|spaces,...>` from
   `RouteStore.CommittedRoutes` in store order, capped at 16 routes and 8 listed stops and 8
   listed sources per route (a stop or source cut raises `truncated`; `stops` and `sources`
   are the full counts); the seven event counts are the route event log rows carrying the
@@ -2073,7 +2111,8 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   next `RevalidateSources` would see: `none`, `missing:<id>`, `<field>:<id>` (the drift
   field, e.g. `sidecar-epoch`) or `no-sources`. RSF-1 reads them to show a reflight of
   the route's transport left the sources unchanged. Scene-agnostic:
-  the route store is a process static every scene ticks. This is the route read-back the
+  the route store is a process static every scene ticks. The `cargo` key (2026-12-27) lists the
+  cargo settings that are not at their default, e.g. `0:LiquidFuel=off,0:evaChute=2`, or `none`. This is the route read-back the
   reload lanes take right after a load and before the next tick (roadmap C2, IR-1 / IR-2):
   the cursor and the event counts separate "the load put the route back where the loaded
   save had it" from "the abandoned future's cursor swallowed the next crossing" and from
@@ -5391,6 +5430,10 @@ mirrors the reasons (`MEMORYPROBE_REASONS` / `MEMORYPROBE_ERROR_REASONS`) and
 `TestCommandMemoryProbeTests`. The judge over the lines is the harness's `soak` row
 (`harness/README.md` -> "The soak row"); lane `RFF-8-c1-soak-ten-cycles`.
 
+A second line follows from the second probe on: `memprobe-materials label=<l> since=<label before>
+added=<n> removed=<n> names=<n> grown: '<name>'+<n>, ...` (at most 40 names, the largest growth first).
+It says whose materials stay when `materials` grows; the soak row does not read it.
+
 #### FrameProbe (additive; per-frame cost of three map passes over N frames)
 
 **Why.** Map icons plan step 12 compares frame time, the ghost map vessel count and the
@@ -5718,7 +5761,7 @@ way a player clicks them, and read the part's module state back.
 
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
-transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall>
+transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall>
 [part=<part name>]
 [converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5816,6 +5859,17 @@ stock offers it on the active vessel only (`partaction-collect-not-active-vessel
 refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
 counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
 receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
+`button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
+container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
+as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
+decompiled, `TransferToContainer`: only a `CollectOnlyOwnData` container gives its own store alone), so a pod gives its
+crew report and its stored results together, where `takedata` takes one experiment's. Stock sets the button live in
+`updateModuleUI`, which it runs when the part menu opens and when the container's own store changes, not when an
+experiment beside it gains data, so the verb runs that private refresh first and then reads `active`. The gates and the
+tail are `takedata`'s (`partaction-takedata-not-eva`, `dataBefore= dataAfter=`, `partaction-science-not-moved`); a part
+without a container is `partaction-container-not-found`, one holding nothing `partaction-event-unavailable`. Stock asks
+no confirmation on this route, so `takedata-needs-confirm` never applies. No distance check, as on `takedata`: stock
+shows the button within the container's `storageRange` only, so a lane presses it from the ladder.
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
@@ -6165,10 +6219,25 @@ not a `DeployedSciencePart` and not `vesselType <= SpaceObject`, then switches w
 `ForceSetActiveVessel`. GC-4 (PR #2156) fronts it with `VesselCycleReFlySwitchPatch` and backs it
 with `GhostVesselForceSwitchPatch`; no seam can press a key, so neither was ever flown.
 
-**Grammar.** `cmd=CycleVessel direction=next|prev [forceGhost=true|false]`, issued in FLIGHT.
+**Grammar.** `cmd=CycleVessel direction=next|prev [forceGhost=true|false] [key=true|false]`, issued
+in FLIGHT.
 `direction=` is REQUIRED and exact (`next` is `]`, `prev` is `[`; `cyclevessel-direction-arg-missing`
 / `-direction-arg-invalid`, deterministic); `forceGhost=` is `true` / `false` (case-insensitive,
-`cyclevessel-forceghost-arg-invalid`, deterministic), absent means false.
+`cyclevessel-forceghost-arg-invalid`, deterministic), absent means false; `key=` the same (`cyclevessel-key-arg-invalid`, deterministic,
+also for `key=true` together with `forceGhost=true`).
+
+**The key itself (`key=true`, 2026-12-27).** A press the Prefix leaves to stock switches nothing
+under the plain verb, and that is the player's ordinary press: two ships in range and nothing to drop.
+`key=true` makes the press stock's own: `CycleKeyInputPatch` (automation only, `Prepare` gated on the
+seam env var like `EvaMoveInputPatch`), a Postfix on `KeyBinding.GetKeyDown(bool)`, answers true for
+the one armed binding (`GameSettings.FOCUS_NEXT_VESSEL` / `FOCUS_PREV_VESSEL`) unless that binding is
+input-locked, and the applier calls the live `VesselSwitching`'s `Update` by reflection. Parsek's
+Prefix reads the key, runs `RunCycle(prev, null)`, and stock's own Update then switches
+(`ForceSetActiveVessel` + `ResumeVesselCtrlState`), in the order of a real press. Lines `cyclevessel
+key press direction= active= vessel=` and the result line with `outcome=key-press detail=key-read`
+(`key-not-read` when nothing read the key as down) and `before= after= switched=`; the candidate
+fields are empty. No `VesselSwitching` in the scene is REJECTED `cyclevessel-no-stock-switcher`
+(gate-class).
 
 **Behavior.** Refuses with no active vessel (`cyclevessel-no-active-vessel`, gate-class). Otherwise
 logs `cyclevessel press direction= active= vessel= forceGhost=`, runs the game-mode gate and then
@@ -6204,7 +6273,7 @@ call for a loaded target), `RequiresFlight`, default 60 s budget, world-mutating
 switched candidates candidatePids ghostPids ghostsDropped refusedDropped leftToStock picked
 stockWouldPick stockWouldPickGhost forceGhost forceGhostPid`; `outcome` is one of `stock-early-return
 no-active-vessel no-candidates left-to-stock only-ghosts only-refused switched set-active-fallback
-pre-switch-handoff inert`, `forceGhost` one of `skipped no-ghost refused switched unexpected`, pid lists comma-joined
+pre-switch-handoff inert key-press`, `forceGhost` one of `skipped no-ghost refused switched unexpected`, pid lists comma-joined
 in stock's candidate order (`none` when empty). Line `cyclevessel result` plus the payload as
 `key=value`. Pure half `TestCommandCycleVessel`, applier `ParsekTestCommandAddon.CycleVessel.cs`,
 mirrored by `CycleVesselSourceSyncTests`.
@@ -6395,6 +6464,83 @@ failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKe
 
 **Unproven:** whether Unity's legacy input reads a posted (not sent) key message on every build
 the harness flies, focused or not; the first KEY-1 flight answers it.
+
+#### TrackingStationTerminate (additive; Terminate in the Tracking Station)
+
+`cmd=TrackingStationTerminate pid=<persistentId>`, issued IN the Tracking Station
+(`GoToTrackingStation` first, `LeaveTrackingStation` after), `RequiresGameLoaded`, world-mutating,
+never over a load in flight or a merge journal (lanes TSD-1 / TSD-2).
+
+**Production path** (decompiled, KSP 1.12.5): `SpaceTracking.SetVessel(v, true)` (what a list-row
+click reaches; retried when stock drops a second call in one frame), `DeleteButton.onClick`, which
+spawns `MultiOptionDialog("TerminateMission", ...)`, and the confirm button's own
+`DialogGUIButton.OptionSelected()`. The button is found by its callback, `OnVesselDeleteConfirm`,
+never by position or label (the finder is shared with `TrackingStationRecover`). Parsek's
+`GhostTrackingDeletePatch` prefix runs as for a click. Stock unlocks Delete only for an owned vessel it
+can NOT recover (`CanAbortVessel`), so a ship landed on Kerbin is refused here and belongs to
+`TrackingStationRecover`; a ship Parsek holds for a committed later flight has the button greyed.
+`OnVesselDeleteConfirm` fires `onVesselTerminated`, calls `StartRespawnPeriod()` for each kerbal
+aboard (Missing, not dead), deletes the ship and saves `persistent`. It moves no pool.
+
+**Answers.** TWO-PHASE. OK once `onVesselTerminated` was observed for the pid and the ship is gone
+for 5 frames: `pid vessel crew terminated=true ut` (`ut` round-trip, for `${t.ut+30}`). REJECTED
+before a press: `tsterminate-pid-arg-missing` / `-pid-arg-invalid` (deterministic), `-wrong-scene`,
+`-target-is-ghost`, `-vessel-not-found`, `-not-owned`, `-button-locked` (the line says
+`recoverable=` and `canAbort=`, which tell stock's reason from Parsek's hold). ERROR:
+`tsterminate-select-failed`, `-confirm-not-found`, `-not-terminated`, `-not-removed`,
+`-left-tracking-station`, `-timeout`. Lines `tsterminate pressed pid= vessel= situation= crew= ut=`,
+`tsterminate observed onVesselTerminated pid= vessel=`, `tsterminate complete pid= vessel= ut=
+crew=[<name>:<roster status>@<respawn UT>] elapsed=`, `tsterminate rejected|error reason= ...`.
+
+#### TrackingStationWarpToSpawn (additive; a ghost's popup and its button)
+
+`cmd=TrackingStationWarpToSpawn rec=<recordingId>`, issued IN the Tracking Station
+(`GoToTrackingStation` first), `RequiresGameLoaded`, world-mutating, never over a load in flight or a
+merge journal (lane TSW-1).
+
+**Production path.** The ghost of `rec=` is clicked through stock's own icon click handler,
+`SpaceTracking.onVesselIconClick(Vessel)` (decompiled KSP 1.12.5: private, the icon's click callback),
+which `GhostTrackingStationPatch` turns into Parsek's popup. Once `ParsekTrackingStation` has that popup
+open for that ghost (at most 120 frames), the seam reads the one button's own
+`OptionInteractableCondition` and presses it with `DialogGUIButton.OptionSelected()`: the callback is
+`MaterializeSelectedGhost` (forward jump to the recording's end, the spawn, the selection). The seam
+calls none of those itself.
+
+**Answers.** TWO-PHASE, default 60 s. OK once the recording's ship is in the world and is
+`SpaceTracking.SelectedVessel`: `rec ghostPid promisedUT landedUT onTime pid vessel selected=true fly`.
+`promisedUT` is the recording's end (what the label counts down to), `landedUT` the clock right after
+the press, `onTime` whether they agree to 0.05 s, `fly` whether stock's Fly button is live. REJECTED:
+`tswarp-rec-arg-missing` (deterministic), `-wrong-scene`, `-recording-not-found`, `-no-ghost`,
+`-click-unavailable`, and `-button-greyed` (decided once the popup is open; nothing pressed, the
+selection cleared). ERROR: `tswarp-popup-not-opened`, `-not-spawned`, `-not-selected`,
+`-left-tracking-station`, `-timeout`. Lines `tswarp click icon rec= ghostPid= vessel=`, `tswarp pressed
+rec= ghostPid= label='..' ut= promisedUT=`, `tswarp complete` plus the payload, `tswarp rejected|error
+reason= ...`. Pure half `TestCommandTrackingStationWarpToSpawn`, mirrored by
+`TrackingStationWarpToSpawnSourceSyncTests`.
+
+#### DifficultySettings (additive; the career's sliders in stock's difficulty dialog)
+
+`cmd=DifficultySettings [fundsGain=<m>] [scienceGain=<m>] [repGain=<m>] [fundsLoss=<m>] [repLoss=<m>]
+[crewRespawn=true|false] [allowNegative=true|false]`, `RequiresGameLoaded`, FLIGHT or the Space Center,
+career only (lanes DIF-1 to DIF-3). A multiplier is 0.1 to 10 in steps of 0.1, as stock's sliders are.
+It exists for the owner's ruling on these settings: Parsek's own rewinds, a Re-Fly and a Discard keep
+the current ones, F9 and Load restore the save's, "allow negative funds / science" is locked.
+
+**With no argument** it is SINGLE-PHASE and read-only: OK `op=read fundsGain scienceGain repGain
+fundsLoss repLoss crewRespawn allowNegative allowNegativeLock=<on|off|none> preset`, the live
+`HighLogic.CurrentGame.Parameters`; line `difficultysettings op=read ...` with the same pairs.
+
+**With a change** it is TWO-PHASE and goes the way of the pause menu's Difficulty Options button
+(decompiled `MiniSettings.OpenDifficultyOptions`): `DifficultyOptionsMenu.Create` on the live game
+parameters, the values written to the object that dialog edits, then its own Accept button. Accept
+runs `Dismiss(true)`, which fires `GameEvents.OnDifficultySettingsDismiss(menu, true)`; it does not
+fire `OnGameSettingsApplied`. Parsek's `AllowNegativeCurrencyLockPatch` works on the open dialog, so
+a changed `allowNegative` reads the dialog's own switch: when it is greyed the verb presses Cancel,
+nothing changes, and it answers REJECTED `difficultysettings-allow-negative-locked`. OK `op=set` with
+the values read back after the dialog closed. Other REJECTED: `-multiplier-arg-invalid` /
+`-switch-arg-invalid` (deterministic), `-wrong-scene`, `-not-career`, `-dialog-already-open`. ERROR:
+`difficultysettings-dialog-not-found`, `-button-not-found`, `-not-applied`, `-dialog-not-closed`,
+`-timeout`. A change also logs `difficultysettings open difficultysettings op=before ...`.
 
 #### SetVesselOrbit (additive; a non-active orbiting vessel moved off its orbit or along it on rails, and back)
 
@@ -7422,6 +7568,9 @@ wall-clock. Some verbs need a different bound and override the default:
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
 | `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
 | `MenusKey` | (default) 60 s | TWO-PHASE for `op=press` only: at most 120 polls for the key-down read and 120 for the release, a few frames when the post lands; the completion answers ERROR `menuskey-key-not-seen` / `-key-not-released` before the budget runs out; NOT a `DEFERRED_SEAM_VERB` |
+| `TrackingStationTerminate` | (default) 60 s | TWO-PHASE: already in the Tracking Station, so a few frames for the selection, the confirm popup and the removal; no scene change; NOT a `DEFERRED_SEAM_VERB` |
+| `DifficultySettings` | (default) 60 s | TWO-PHASE for a change only: a few frames for the dialog to open, Accept or Cancel, and close; a read answers at once; NOT a `DEFERRED_SEAM_VERB` |
+| `TrackingStationWarpToSpawn` | (default) 60 s | TWO-PHASE: at most 120 frames for the popup and 1500 for the ship and its selection (Parsek retries the selection for 20 s); the jump is one step and changes no scene; NOT a `DEFERRED_SEAM_VERB` |
 | `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |

@@ -286,6 +286,60 @@ namespace Parsek.Tests
                 (candidate.moduleName, candidate.animationName, candidate.restNormalizedTime));
         }
 
+        // Bluedog's EVA floodlight: one clip folds the arm and darkens the lens.
+        [Theory]
+        [InlineData("ModuleAnimateGeneric", "fold", true)]
+        [InlineData("ModuleAnimationGroup", "fold", true)]
+        [InlineData("FXModuleAnimateThrottle", "fold", false)] // the nozzle glow plays it
+        [InlineData("ModuleAnimateGeneric", "other", false)]
+        [InlineData("ModuleAnimateGeneric", null, false)]
+        public void AnimationRest_ColoursOfAPosedClip_JoinTheInfoThatPlaysIt(string module, string clip, bool joins)
+        {
+            var info = new DeployableGhostInfo { poseClip = "fold" };
+            Assert.Same(joins ? info : null, GhostVisualBuilder.FindPoseClipInfo(info, module, clip));
+        }
+
+        [Fact]
+        public void AnimationRest_ColoursOfAPosedClip_FindTheirOwnOfSeveralClips()
+        {
+            var hatch = new DeployableGhostInfo { poseClip = "hatch" };
+            var bay = new DeployableGhostInfo();
+            var lamp = new DeployableGhostInfo { poseClip = "lamp" };
+            hatch.clips = bay.clips = lamp.clips = new List<DeployableGhostInfo> { hatch, bay, lamp };
+            Assert.Same(lamp, GhostVisualBuilder.FindPoseClipInfo(hatch, "ModuleAnimateGeneric", "lamp"));
+            Assert.Same(hatch, GhostVisualBuilder.FindPoseClipInfo(hatch, "ModuleAnimateGeneric", "hatch"));
+        }
+
+        [Fact]
+        public void AnimationRest_ColoursOfAPosedClip_StayTheModelsWhereStockStopsTheClipAtStart()
+        {
+            var info = new DeployableGhostInfo { poseClip = "door", startPoses = new DeployStartPose[0] };
+            Assert.Null(GhostVisualBuilder.FindPoseClipInfo(info, "ModuleAnimateGeneric", "door"));
+            Assert.Null(GhostVisualBuilder.FindPoseClipInfo(null, "ModuleAnimateGeneric", "door"));
+            // A bay, surface or panel names no clip here.
+            Assert.Null(GhostVisualBuilder.FindPoseClipInfo(new DeployableGhostInfo(), "ModuleAnimateGeneric", "door"));
+        }
+
+        private static string ReadGhostSource(string file) => SourceScanText.ReadCode(System.IO.Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file));
+
+        // The sampling and the material writes are Unity calls: the wiring is read off the source.
+        [Fact]
+        public void AnimationRest_ColoursOfAPosedClip_AreSampledAndWrittenWithThePose()
+        {
+            string rest = ReadGhostSource("GhostVisualBuilder.AnimationRestState.cs");
+            Assert.Contains("FindPoseClipInfo(deployableInfo, candidate.moduleName, candidate.animationName)", rest);
+            Assert.Contains("DeployableGhostInfo colorClip = poseClip;", rest);
+            string sampler = rest.Substring(rest.IndexOf("AnimationRestSample SampleAnimationRestState(", StringComparison.Ordinal));
+            int moves = sampler.IndexOf("sample.movesTransforms = true;", StringComparison.Ordinal);
+            int colours = sampler.IndexOf("sample.colors.Add(", StringComparison.Ordinal);
+            Assert.True(moves >= 0 && colours > moves);
+            Assert.DoesNotContain("return sample;", sampler.Substring(moves, colours - moves));
+            Assert.Contains("deployableInfo.poseClip = standaloneAnimateGenericAnimName;",
+                ReadGhostSource("GhostVisualBuilder.PartInfoBuilders.cs"));
+            Assert.Contains("clip.poseClip = module.animationName;", ReadGhostSource("GhostVisualBuilder.DeployClips.cs"));
+        }
+
         [Fact]
         public void AnimationRest_Candidates_SameClipListedOnce_NoAnimationNameSkipped()
         {

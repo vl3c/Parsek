@@ -3,6 +3,36 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-27, the cargo of a supply route (owner rulings, `supply-routes-index.md` 5.4,
+todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION; seen in the pictures of GUI-20 to GUI-22, which cut a long
+part name off, so the name column went from 250 to 330 wide). In a route's details (3.6),
+Basic and Advanced, one row per delivered item under the `Delivers each run:` line: a tick with the
+item and its recorded amount, and for a stored part `Spaces: - 1 +`. An item left out also leaves
+the `Delivers` line and cell. Four hold texts join: a part at its number of spaces and all cargo left
+out, full and compact. No window, dialog, message or column.
+
+SURFACE CHANGE 2026-12-27, a supply flight is offered without Seal (owner ruling, todo ROUTE-NOT-OFFERED-OPEN-REFLY): in the
+Logistics window's list of flights that cannot be a route, `Not finished yet` (`N flights can still be re-flown`) is gone; a flight
+whose Re-Fly is running reads `Still being flown`, hover `This flight is still being flown. Merge or discard it first.` The Fly
+buttons of the part after the route's last undock stay live. No control is new.
+
+SURFACE CHANGE 2026-12-27, a fly-by's ending (owner report, todo FLYBY-ENDS-SUBORBITAL): wording
+only, no new control. A flight whose last orbit ahead leaves its body reads `Escaping` where it read
+`Suborbital`: the Missions rows and summary line, the Log (`End: Escaping`), the Profile (`End:
+Escaping Sun`, `ends Escaping Sun`), the Recordings Status cell, its hover and its folder
+(`Escaping`, `Escaping Sun`), the Timeline (`Spawn: X (Escaping Sun)`, `Ends escaping Sun.`). A
+fly-by phase of the Profile reads `closest 10 km`, not `reached <height>` (owner decision 2026-12-27, replacing 2026-11-22); the Missions summary line's
+bodies go on to the one the last orbit is around.
+
+SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (todo
+MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY). No new control: the Missions row of such a ship shows the
+two buttons its own row in the Recordings tab already had.
+
+SURFACE CHANGE 2026-12-27, a failed Re-Fly with no ship (todo REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT):
+one screen message producer joins (3.14, **108** producers, was 107), no window, dialog, overlay or
+control. `Rewind failed: the ship did not load, so the flight was closed` (`RewindInvoker.LeaveFlightWithoutShip`), shown at
+the Space Center through `SettledSceneNotices`, once per Re-Fly whose flight had no ship.
+
 SURFACE CHANGE 2026-12-26, Fly instead of Stash (owner ruling, todo STASH-BUTTON-BECOMES-FLY,
 `docs/parsek-rewind-to-separation-design.md` 6.25.3). The `Stash` button, its hover and its refusal
 message (3.14, **118** producers with multiplayer's) are gone. The row of a ship that ended safely shows `Fly` + `Seal`, in both tabs, on one row
@@ -1253,10 +1283,10 @@ expanded `after undock: Depot Station Duna I (mission 'Kerbal X #5') left - (pod
 and the partner's half is a partner row beside it
 (`Depot Station Duna I (mission 'Kerbal X #5')   Undocked (Duna Supply 1) -> Orbiting`); when
 the ship kept the identity, the partner's half is likewise a partner row beside it. A vessel
-row's Interact `Fly` + `Seal` resolves off the run the row ENDS on
-(`MissionVesselRow.InteractHeadId`): across an own-side undock that is the ship's own
-post-undock recording (an Undock is a Re-Fly split, so it is a real slot), and a split partner
-half carries its own leg's. A double-click on one of the mission's own ship rows (both
+row's Interact `Fly` + `Seal` resolves off the recording the ship was in as it came out of its
+last separation (`MissionVesselRow.InteractHeadId`), the one the rewind point lists as its slot:
+after an undock the half's own new recording, on either side of it; after a decouple or a
+break-up the recording that ran through it. A split partner half carries its own leg's. A double-click on one of the mission's own ship rows (both
 modes; owner ruling 2026-12-04) turns its name cell into a text field that renames that SHIP:
 Enter or a click elsewhere commits through the Recordings tab's own vessel name decision
 (`MissionVesselNaming.ApplyRecordingRename` on the row's head recording), Escape cancels, the
@@ -1450,7 +1480,7 @@ then in Career the Funds and Science cells (headers `Funds` / `Sci`; Science mod
 right-aligned in the row's colour: what is spendable at the row's UT
 (`SpendableCurve.SpendableAt`, the ledger's curve installed by every walk), in the short floored
 format of `TimelineResourceColumns.FormatCompact` (`950`, `12.5k`, `1.52m`), blank while it
-repeats the drawn row above except on the first row in view and the first row after the now
+repeats the drawn row above except on the first row that can be read and the first row after the now
 divider (`TimelineResourceColumns.ShouldPrint`; always one Label either way, so Layout and
 Repaint emit the same controls; texts recomputed only when the cached timeline or a curve
 object changes, `RefreshResourceCellsIfStale`), a
@@ -1680,7 +1710,13 @@ width. Each cell is exactly one button in every state.
 `Delivers each run: <manifest> to <destination>.` (a route that picks cargo up names every
 stop's cargo in visit order instead, a stop's pickup before its delivery: `Picks up each run:
 154.4 LiquidFuel at B.`, `Picks up each run: 154.4 LiquidFuel at B, then delivers 200.0
-LiquidFuel to A.`; `FormatRouteCargoLine`), the next run (`Next launch window on
+LiquidFuel to A.`; `FormatRouteCargoLine`), the cargo rows (since 2026-12-27, `DrawCargoRows` over
+`UI/RouteCargoPresentation.cs`, cached with the legibility: per delivering stop the resources by name,
+then the part types, `[x] LiquidFuel 200.0` and `[x] 2x EVA Science Kit   Spaces: - 1 +`; with more than
+one delivering stop a line `At <stop>:` leads each stop's rows. Tick hover `Ticked: each run delivers
+this. Untick to leave it out.`; Spaces hover `How many inventory spaces this part may fill at the
+destination. Runs stop adding it at this number.`; `-` greys at one space, `+` at 99, both while the
+item is left out, each with its reason; everything greys in a Mission Rewatch), the next run (`Next launch window on
 <date>; arrives <duration> later.`), the dated hold (`Last run held on <date>: <clause>.`,
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began) and partial-delivery lines, the capacity line and `Re-scan for endpoint`
@@ -2404,7 +2440,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (118 producers)
+### 3.14 Screen messages (119 producers)
 
 The whole non-window notification budget, grouped by trigger class: 118 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -2493,12 +2529,13 @@ Two have left (117, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `L
 `Loop resumed: ...`; a loop no longer stops for its station. Two have joined (119, 2026-12-26, multiplayer R7-03):
 the two messages of `ParsekRaceCheatHold`, in a race save only.
 One has left (118, 2026-12-26, todo STASH-BUTTON-BECOMES-FLY): `Cannot stash ...`, with its button.
+One has joined (119, 2026-12-27): a failed Re-Fly that closed a flight with no ship (`RewindInvoker.LeaveFlightWithoutShip`).
 
 | trigger class | producers | notes |
 |---|---|---|
 | Recorder lifecycle | 6 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 1) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording discarded - vessel idle on pad` |
 | Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit is announced in flight; an ordinary scene exit commits during the load, when stock drops screen messages, and stays silent on purpose (2026-12-23). `Re-Fly slot sealed` and its failure line wait for the next settled scene |
-| Re-Fly / rewind | 13 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 2, `RevertInterceptor` 1, `RewindLauncher` 2) | the `RewindLauncher` ones are the damaged compressed launch save and the save file in use (2026-12-22), and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
+| Re-Fly / rewind | 14 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 3, `RevertInterceptor` 1, `RewindLauncher` 2) | the `RewindLauncher` ones are the damaged compressed launch save and the save file in use (2026-12-22), and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 12 (`Patches/GhostVesselLoadPatch.cs` 7, `Patches/GhostTrackingStationPatch.cs` 4, `Patches/VesselRenameCapturePatch.cs` 1: a rival's ghost) | the main REFUSAL surface that is not log-only |
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) and the main menu's recovery message predate this count and are not in it |

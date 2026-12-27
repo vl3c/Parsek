@@ -22,7 +22,9 @@ id = "MWS-1-missions-window-scroll-steam-career"
 #
 # FLOWN 2026-12-26, PASS in 202 s: 24 of 173 rows drawn, 16.8 ms a frame at the top and in the
 # middle, as with the window closed; main took 35.4 ms at the top. The 600-frame reading holds
-# one frame of 139 ms (todo LIST-WINDOW-HITCH-EVERY-5-S).
+# one frame of 139 ms (todo LIST-WINDOW-HITCH-EVERY-5-S: the Rewatch buttons read the size of the
+# save folder in one pass every 5 s; now in steps). Read for it: `passMsMax` and `rowMsMax` of the
+# `Missions tab:` lines, and `[Rewatch] Save folder size read in steps: files= ms= stepMsMax=`.
 #
 # Fast-lane checklist: 1 reuse: no other steam-c1-save42 lane opens a window; 2 waits: none;
 # 3 dwell: 120 frames a reading, 600 for the last, so that a `Missions tab:` line (at most one

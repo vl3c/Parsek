@@ -31,7 +31,7 @@ namespace Parsek.Tests
         {
             Steps.Add("add-ground");
             Assert.Empty(Ground);
-            Ground.AddRange(Fails == "add-ground" ? sites.Take(1).Select(s => s.Slot) : sites.Select(s => s.Slot));
+            Ground.AddRange(Fails == "add-ground" ? sites.Take(1).Select(s => s.SiteSlot) : sites.Select(s => s.SiteSlot));
             return Outcome("add-ground");
         }
 
@@ -48,8 +48,8 @@ namespace Parsek.Tests
         {
             Steps.Add("move-home");
             Assert.Equal(0, Home);
-            Assert.Contains(home.Slot, Ground);
-            Home = home.Slot;
+            Assert.Contains(home.SiteSlot, Ground);
+            Home = home.SiteSlot;
             return Outcome("move-home");
         }
 
@@ -65,9 +65,9 @@ namespace Parsek.Tests
         public string BuildCopies(SiteRow home, IReadOnlyList<SiteRow> sites)
         {
             Steps.Add("build-copies");
-            Assert.Equal(Home, home.Slot);
+            Assert.Equal(Home, home.SiteSlot);
             Assert.Empty(Copies);
-            Copies.AddRange(sites.Take(Fails == "build-copies" ? 1 : 3).Select(s => s.Slot));
+            Copies.AddRange(sites.Take(Fails == "build-copies" ? 1 : 3).Select(s => s.SiteSlot));
             return Outcome("build-copies");
         }
 

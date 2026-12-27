@@ -294,6 +294,61 @@ namespace Parsek.TestCommands
             return sb.ToString();
         }
 
+        /// <summary>The first token of the material line. It must not read as
+        /// <see cref="LinePrefix"/> followed by a label, or the soak row would take it for a probe.</summary>
+        internal const string MaterialLinePrefix = "memprobe-materials";
+
+        /// <summary>How many grown names the material line lists.</summary>
+        internal const int MaterialNamesListed = 40;
+
+        /// <summary>Counts objects per name; a null or blank name counts as <c>(unnamed)</c>.</summary>
+        internal static Dictionary<string, int> CountByName(IEnumerable<string> names)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (names == null) return counts;
+            foreach (string raw in names)
+            {
+                string name = string.IsNullOrEmpty(raw) || raw.Trim().Length == 0 ? "(unnamed)" : raw.Trim();
+                counts.TryGetValue(name, out int n);
+                counts[name] = n + 1;
+            }
+            return counts;
+        }
+
+        /// <summary>
+        /// The material line: which names have more materials than at the probe before, largest
+        /// growth first, so a soak that grows says WHOSE materials stay. Null when there is no
+        /// probe before (<paramref name="before"/> null).
+        /// </summary>
+        internal static string FormatMaterialGrowthLine(string label, string sinceLabel,
+            IDictionary<string, int> before, IDictionary<string, int> now)
+        {
+            if (before == null || now == null) return null;
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            var grown = new List<KeyValuePair<string, int>>();
+            int added = 0, removed = 0;
+            foreach (var kv in now)
+            {
+                before.TryGetValue(kv.Key, out int was);
+                int delta = kv.Value - was;
+                if (delta > 0) { grown.Add(new KeyValuePair<string, int>(kv.Key, delta)); added += delta; }
+                else removed -= delta;
+            }
+            foreach (var kv in before)
+                if (!now.ContainsKey(kv.Key)) removed += kv.Value;
+            grown.Sort((a, b) => a.Value != b.Value
+                ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key));
+            var sb = new StringBuilder();
+            sb.Append(MaterialLinePrefix).Append(" label=").Append(label ?? string.Empty)
+              .Append(" since=").Append(sinceLabel ?? string.Empty)
+              .Append(" added=").Append(added.ToString(ic))
+              .Append(" removed=").Append(removed.ToString(ic))
+              .Append(" names=").Append(grown.Count.ToString(ic)).Append(" grown:");
+            for (int i = 0; i < grown.Count && i < MaterialNamesListed; i++)
+                sb.Append(i == 0 ? " '" : ", '").Append(grown[i].Key).Append("'+").Append(grown[i].Value.ToString(ic));
+            return sb.ToString();
+        }
+
         /// <summary>The OK payload: the label, then each <see cref="PayloadKeys"/> metric the
         /// measurement carries, in that order.</summary>
         internal static List<KeyValuePair<string, string>> BuildPayload(

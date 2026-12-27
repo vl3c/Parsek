@@ -259,7 +259,7 @@ namespace Parsek
                 case "mod":
                     if (!ofGame || cells.Length != 3 || cells[0].Length == 0 || RaceModCatalog.Find(Mods, cells[0]) != null)
                         return false;
-                    Mods.Add(new RaceGameMod { Folder = cells[0], Title = cells[1], Version = cells[2] });
+                    Mods.Add(new RaceGameMod { FolderName = cells[0], Title = cells[1], Version = cells[2] });
                     return true;
                 case "node":
                     if (cells.Length != 5 || Nodes.ContainsKey(cells[0]))

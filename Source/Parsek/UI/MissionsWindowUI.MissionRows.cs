@@ -37,11 +37,11 @@ namespace Parsek
             MissionPeriodicityDisplay periodicity, MissionPresentation.MissionSummaryFacts summary,
             string startEvent)
         {
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
 
             // First column = blank enable slot + the index number, totalling the recordings tab's
             // [enable+index] width so the title lines up with the recordings "Name" column.
-            GUILayout.Label("", missionHeaderTextStyle, GUILayout.Width(ColW_Enable));
+            GUILayout.Label("", missionHeaderTextStyle, KeptGUILayout.Width(ColW_Enable));
             // Index cell: the per-tree number, non-modifiable. Bold transparent
             // text on the row bubble (no box of its own). Shown in BOTH modes: T1.7 originally
             // hid it in Basic as a support ordinal, but a numberless first column read as a
@@ -49,9 +49,9 @@ namespace Parsek
             // modes the number is what the sort is BY.
             GUILayout.Label(
                 index > 0
-                    ? index.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    ? figures.Number(index)
                     : "",
-                missionHeaderTextStyle, GUILayout.Width(ColW_Index));
+                missionHeaderTextStyle, KeptGUILayout.Width(ColW_Index));
 
             // Small left inset on the title so its text starts at the same x as the "Missions and
             // vessels" column header text (the header box insets its label; the bare title label
@@ -104,7 +104,7 @@ namespace Parsek
         private void DrawMissionProfileButton(Mission mission)
         {
             if (GUILayout.Button(new GUIContent("Profile", MissionPresentation.ProfileButtonTooltip),
-                    interactButtonStyle, GUILayout.Width(LoopGridColumnCWidth)))
+                    interactButtonStyle, KeptGUILayout.Width(LoopGridColumnCWidth)))
             {
                 ParsekLog.Info("UI",
                     $"Mission Profile button: tree={mission.TreeId ?? "<null>"} mission={mission.Id ?? "<null>"} " +
@@ -117,7 +117,7 @@ namespace Parsek
         // dock / undock, terminal). Column C, line 2, under Profile, in both modes.
         private void DrawMissionLogButton(Mission mission)
         {
-            if (GUILayout.Button("Log", interactButtonStyle, GUILayout.Width(LoopGridColumnCWidth)))
+            if (GUILayout.Button("Log", interactButtonStyle, KeptGUILayout.Width(LoopGridColumnCWidth)))
             {
                 ParsekLog.Info("UI",
                     $"Mission Log button: tree={mission.TreeId ?? "<null>"} mission={mission.Id ?? "<null>"} " +
@@ -140,17 +140,17 @@ namespace Parsek
             MissionPeriodicityDisplay periodicity, MissionPresentation.MissionSummaryFacts summary,
             bool collapsed)
         {
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
             // Same leading cells as line 1, so the caret sits under the index and the summary
             // starts under the title.
-            GUILayout.Label("", missionHeaderInlineLabel, GUILayout.Width(ColW_Enable));
+            GUILayout.Label("", missionHeaderInlineLabel, KeptGUILayout.Width(ColW_Enable));
             DrawMissionCollapseCaret(mission, collapsed);
             GUILayout.Space(BodyCellTextIndent);
             DrawMissionSummaryNameCell(mission, view, periodicity, summary);
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_StartTime));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_StartEvent));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_StartTime));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_StartEvent));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndEvent));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndTime));
             DrawInteractRewindForward(view);
             GUILayout.EndHorizontal();
         }
@@ -209,8 +209,7 @@ namespace Parsek
                 || !string.IsNullOrEmpty(summary.TerminalWord)
                 || !string.IsNullOrEmpty(summary.BodyPath);
 
-            string text = "";
-            string tooltip = null;
+            GUIContent content = GUIContent.none;
             if (hasSummary)
             {
                 // The countdown ("Next launch T- ...") is Advanced-only, with the loop controls it
@@ -235,7 +234,7 @@ namespace Parsek
                 string startText = summary.StartDateText ?? "";
                 string endText = summary.EndDateText ?? "";
                 string durationText = summary.HasSpan
-                    ? ParsekTimeFormat.FormatDuration(summary.EndUT - summary.StartUT)
+                    ? figures.Duration(summary.EndUT - summary.StartUT)
                     : "";
 
                 // The warning the old Next launch cell carried as an amber tint (D3 drift, M4c
@@ -257,20 +256,10 @@ namespace Parsek
 
                 // No "Loops ~P" piece: the period cell beside the summary already shows the loop
                 // period (owner decision 2026-09-30).
-                text = MissionPresentation.BuildNarrativeSummaryLine(
-                    summary.BodyPath, startText, endText, durationText,
-                    MissionPresentation.BuildCrewNamesText(summary.CrewNames), summary.CrewCount,
-                    summary.TerminalWord, nextLaunch, countdownWarned);
-
-                string nextLaunchNote = !loopAuthoring ? null
-                    : MissionPresentation.BuildNextLaunchCellTooltip(
-                        cellText, warning);
-                tooltip = MissionPresentation.BuildSummaryTooltip(
-                    summary.DetailTooltip ?? MissionPresentation.MissionSummaryTooltip,
-                    nextLaunchNote);
+                content = SummaryContent(summaryLabels.Next(), summary, startText, endText, durationText,
+                    nextLaunch, countdownWarned, loopAuthoring, cellText, warning);
             }
 
-            var content = tooltip != null ? new GUIContent(text, tooltip) : new GUIContent(text);
             string key = mission != null ? mission.Id ?? "" : "";
             if (missionSummaryCellWidth.TryGetValue(key, out float w) && w > 1f)
             {
@@ -289,6 +278,43 @@ namespace Parsek
                 if (r.width > 1f)
                     missionSummaryCellWidth[key] = r.width;
             }
+        }
+
+        /// <summary>A mission's summary line. Every value it is made of goes into the label's
+        /// inputs.</summary>
+        internal static GUIContent SummaryContent(KeptLabels.Label label,
+            MissionPresentation.MissionSummaryFacts summary, string startText, string endText,
+            string durationText, string nextLaunch, bool countdownWarned, bool loopAuthoring,
+            string cellText, string warning)
+        {
+            label.Inputs.Text(summary.BodyPath);
+            label.Inputs.Text(startText);
+            label.Inputs.Text(endText);
+            label.Inputs.Text(durationText);
+            label.Inputs.Number((long)summary.CrewCount);
+            for (int c = 0; summary.CrewNames != null && c < summary.CrewNames.Count; c++)
+                label.Inputs.Text(summary.CrewNames[c]);
+            label.Inputs.Text(summary.TerminalWord);
+            label.Inputs.Text(summary.DetailTooltip);
+            label.Inputs.Text(nextLaunch);
+            label.Inputs.Flag(countdownWarned);
+            label.Inputs.Flag(loopAuthoring);
+            label.Inputs.Text(cellText);
+            label.Inputs.Text(warning);
+            if (label.Inputs.End())
+            {
+                string text = MissionPresentation.BuildNarrativeSummaryLine(
+                    summary.BodyPath, startText, endText, durationText,
+                    MissionPresentation.BuildCrewNamesText(summary.CrewNames), summary.CrewCount,
+                    summary.TerminalWord, nextLaunch, countdownWarned);
+                string nextLaunchNote = !loopAuthoring ? null
+                    : MissionPresentation.BuildNextLaunchCellTooltip(cellText, warning);
+                string tooltip = MissionPresentation.BuildSummaryTooltip(
+                    summary.DetailTooltip ?? MissionPresentation.MissionSummaryTooltip,
+                    nextLaunchNote);
+                label.Content = tooltip != null ? new GUIContent(text, tooltip) : new GUIContent(text);
+            }
+            return label.Content;
         }
 
         // The warning text for the mission's next launch, or null when there is none: the amber

@@ -127,9 +127,12 @@ namespace Parsek.Tests
                 Assert.True(RenderSessionState.TryLookup(id, 3, AnchorSide.Start, out AnchorCorrection ac));
                 Assert.Equal(2.0, ac.Epsilon.y);
                 Assert.True(RenderSessionState.LookupForSegmentInterval(id, 3).HasValue);
+                Assert.True(RenderSessionState.HasAnchors(id));
                 Assert.False(RenderSessionState.LookupForSegmentInterval(id, 4).HasValue);
             }
             Assert.False(SectionAnnotationStore.TryGetSmoothingSpline("ship2#ship1", 3, out _));
+            Assert.False(RenderSessionState.HasAnchors("ship2"));
+            Assert.False(RenderSessionState.HasAnchors(null));
         }
 
         // A Relative stretch is placed from the tree the recording lies in, whichever ship flies it.

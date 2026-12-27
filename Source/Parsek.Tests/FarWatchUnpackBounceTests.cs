@@ -230,7 +230,7 @@ namespace Parsek.Tests
             string teardown = Body(main, "private void TickTeardown()");
             int ray = At(teardown, "RaycastGroundUnder(");
             int record = At(teardown, "RecordTeardownHit(hitTerrain, hit);");
-            int ready = At(teardown, "terrainReadyTicks = hitTerrain ?");
+            int ready = At(teardown, "terrainReadyTicks = CountReadyTicks(terrainReadyTicks, hitTerrain, tv,");
             Assert.True(ray < record && record < ready, teardown);
             Assert.True(At(teardown, "ResetTeardownHitTrace();") < ray, teardown);
 

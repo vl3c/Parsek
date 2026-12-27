@@ -1,0 +1,30 @@
+# Declared param schema for mission landed_transmit (the CS-8 lane: science sent from a ship
+# that has stood still for a while). Every default lives in `mlib.ltx_params_from_dict`.
+
+# Rise of the career science pool that counts as credited. A floor, not a prediction.
+[params.transmitMinScienceGain]
+required = true
+type = "number"
+min = 0.001
+max = 10000.0
+
+# The most experiments sent over the whole run, in part order.
+[params.transmitMaxExperiments]
+required = false
+type = "int"
+min = 1
+max = 32
+
+# From the start to a landed ship with data and a readable pool.
+[params.readyTimeoutSeconds]
+required = false
+type = "number"
+min = 5.0
+max = 300.0
+
+# From the first Transmit to the credit.
+[params.transmitTimeoutSeconds]
+required = false
+type = "number"
+min = 10.0
+max = 600.0

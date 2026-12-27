@@ -465,7 +465,7 @@ namespace Parsek.Tests
             Assert.Equal(1, Lines("Content table: taken from the shared folder, own=other-bytes putBack=true"));
 
             // The same KSP as the creator's: nothing differs, the part of the mod counts.
-            mods.Add(new RaceInstalledMod { Folder = "mechjeb2", Title = "MechJeb 2", Version = "0", IsGameplay = true, Parts = 1 });
+            mods.Add(new RaceInstalledMod { FolderName = "mechjeb2", Title = "MechJeb 2", Version = "0", IsGameplay = true, Parts = 1 });
             Assert.Null(Judge(Link(false, id), out _));
             Assert.Null(shown);
             Assert.Equal(1, Lines("Content check: result=pass table=" + id));

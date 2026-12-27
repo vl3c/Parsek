@@ -87,7 +87,7 @@ namespace Parsek
                 unknown += kind == RaceModKind.Unknown && !isGameplay ? 1 : 0;
                 var read = new RaceInstalledMod
                 {
-                    Folder = mod.Key, Title = RaceModCatalog.TitleOf(mod.Key), Version = RaceModCatalog.NoVersion, IsGameplay = isGameplay,
+                    FolderName = mod.Key, Title = RaceModCatalog.TitleOf(mod.Key), Version = RaceModCatalog.NoVersion, IsGameplay = isGameplay,
                     IsTestTool = withTestTools && mod.Key == RaceModCatalog.TestToolFolder, Parts = count,
                 };
                 if (isGameplay)
@@ -97,13 +97,13 @@ namespace Parsek
             mods.Sort((a, b) =>
             {
                 int byTitle = string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase);
-                return byTitle != 0 ? byTitle : string.CompareOrdinal(a.Folder, b.Folder);
+                return byTitle != 0 ? byTitle : string.CompareOrdinal(a.FolderName, b.FolderName);
             });
             List<RaceInstalledMod> gameplay = mods.FindAll(m => m.IsGameplay);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Mods read: mods={0} gameplay={1} unknown={2} filesRead={3} filesUnread={4} ms={5:F0} list={6}",
                 mods.Count, gameplay.Count, unknown, files, unread, watch.Elapsed.TotalMilliseconds,
-                RaceJoinPlan.Names(gameplay.ConvertAll(m => m.Folder))));
+                RaceJoinPlan.Names(gameplay.ConvertAll(m => m.FolderName))));
             return mods;
         }
 
@@ -206,7 +206,7 @@ namespace Parsek
         /// <summary>From the file KSP-AVC reads, the mod's own before one of something it brings along; else its plugin's.</summary>
         private static void ReadVersion(RaceInstalledMod mod, ModFiles files, Func<string, string> pluginVersion, ref int read, ref int unread)
         {
-            string own = mod.Folder.Substring(mod.Folder.LastIndexOf('/') + 1), title = null, version = null;
+            string own = mod.FolderName.Substring(mod.FolderName.LastIndexOf('/') + 1), title = null, version = null;
             foreach (string path in files.Folders.SelectMany(f => FilesIn(f, ".version"))
                 .OrderBy(p => string.Equals(Path.GetFileNameWithoutExtension(p), own, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(p => p.Split('/', '\\').Length))
@@ -217,7 +217,7 @@ namespace Parsek
             }
             if (!string.IsNullOrEmpty(title))
                 mod.Title = title;
-            mod.Version = version ?? pluginVersion(mod.Folder) ?? RaceModCatalog.NoVersion;
+            mod.Version = version ?? pluginVersion(mod.FolderName) ?? RaceModCatalog.NoVersion;
         }
 
         // ---- the running game ----

@@ -137,10 +137,12 @@ namespace Parsek
 
         /// <summary>
         /// Writes the rest state of the part's material / active-state animation clips onto the
-        /// ghost, once, at build time. Only clips that move NO transform between their two ends
-        /// are applied (ionEngine 'colorAnimation', ReStock SurfaceScanner 'screenon'): a clip
+        /// ghost, once, at build time. A clip that moves NO transform between its two ends
+        /// (ionEngine 'colorAnimation', ReStock SurfaceScanner 'screenon') is applied whole. A clip
         /// that moves transforms belongs to the deployable / heat pose sampling, which stays the
-        /// only pose authority, so nothing here ever writes a transform. The values are read on a
+        /// only pose authority, so nothing here ever writes a transform; its colours are written
+        /// only where the ghost's deploy info plays that very clip (<see cref="FindPoseClipInfo"/>:
+        /// a folding lamp whose clip also darkens the lens), and they join it. The values are read on a
         /// temporary prefab clone and written as plain material colours (a clone per drawn
         /// material, reused when another ghost info already owns it), never as a property block,
         /// so later material writes by the heat, light and colour-changer drivers still show.
@@ -171,7 +173,7 @@ namespace Parsek
 
             int applied = 0, skippedMovesTransforms = 0, skippedNoClip = 0;
             int colorsWritten = 0, colorsLeftToOwner = 0, activeWritten = 0, heatStates = 0;
-            int deployColors = 0;
+            int deployColors = 0, poseClips = 0;
             bool besideBay = deployableInfo?.clips != null && deployableInfo.clips.Exists(d => d.cargoBay);
             List<DeployClipModule> several = (string.IsNullOrEmpty(deployAnimateGenericAnimName) && !besideBay)
                 || (deployableInfo != null && deployableInfo.clips == null)
@@ -186,10 +188,22 @@ namespace Parsek
                     skippedNoClip++;
                     continue;
                 }
+                DeployableGhostInfo poseClip = null;
+                AnimationRestSample atStop = null;
                 if (sample.movesTransforms)
                 {
-                    skippedMovesTransforms++;
-                    continue;
+                    poseClip = sample.colors.Count == 0 ? null
+                        : FindPoseClipInfo(deployableInfo, candidate.moduleName, candidate.animationName);
+                    if (poseClip == null)
+                    {
+                        skippedMovesTransforms++;
+                        continue;
+                    }
+                    poseClips++;
+                    // The same colours in the same order: only the rest time differs.
+                    if (poseClip.poseClipStop.HasValue)
+                        atStop = GetAnimationRestSample(prefab, modelRoot, partKey, candidate.animationName,
+                            poseClip.poseClipStop.Value);
                 }
                 applied++;
 
@@ -204,8 +218,10 @@ namespace Parsek
                 bool feedsDeploy = IsAnimateGenericDeployColorClip(
                     candidate.moduleName, candidate.animationName, deployAnimateGenericAnimName);
                 // With several deploy modules each colour clip follows its own module.
-                DeployableGhostInfo colorClip = null;
-                if (several != null)
+                DeployableGhostInfo colorClip = poseClip;
+                if (poseClip != null)
+                    feedsDeploy = true;
+                else if (several != null)
                     feedsDeploy = candidate.moduleName == AnimationRestModuleAnimateGeneric && sample.colors.Count > 0
                         && (colorClip = ResolveColorClipInfo(prefab, several, candidate.animationName,
                             persistentId, partName, ref deployableInfo)) != null;
@@ -262,7 +278,7 @@ namespace Parsek
                             material = material,
                             property = s.property,
                             stowed = s.cold,
-                            deployed = s.hot,
+                            deployed = atStop != null && i < atStop.colors.Count ? atStop.colors[i].rest : s.hot,
                         });
                         deployColors++;
                     }
@@ -285,7 +301,7 @@ namespace Parsek
                     }
                 }
 
-                for (int i = 0; i < sample.activeStates.Count; i++)
+                for (int i = 0; poseClip == null && i < sample.activeStates.Count; i++)
                 {
                     int index = sample.activeStates[i].Key;
                     if (index >= modelTransforms.Length) continue;
@@ -303,7 +319,29 @@ namespace Parsek
                 $"applied={applied} skippedMovesTransforms={skippedMovesTransforms} " +
                 $"skippedNoClip={skippedNoClip} colorsWritten={colorsWritten} " +
                 $"colorsLeftToOwner={colorsLeftToOwner} activeWritten={activeWritten} " +
-                $"heatStates={heatStates} deployColors={deployColors}", 60.0);
+                $"heatStates={heatStates} deployColors={deployColors} poseClips={poseClips}", 60.0);
+        }
+
+        /// <summary>
+        /// Pure: the deploy info that poses the ghost by this very clip, so the colours the clip
+        /// animates can move with the pose; null when none does (the clip belongs to a heat, bay or
+        /// surface family), and for a clip stock stops at start, whose part shows the model's own
+        /// colours until the clip first plays (<see cref="DeployableGhostInfo.startPoses"/>).
+        /// </summary>
+        internal static DeployableGhostInfo FindPoseClipInfo(
+            DeployableGhostInfo info, string moduleName, string animationName)
+        {
+            if (info == null || string.IsNullOrEmpty(animationName)
+                || (moduleName != AnimationRestModuleAnimateGeneric && moduleName != AnimationRestModuleAnimationGroup))
+                return null;
+            int count = info.clips?.Count ?? 1;
+            for (int i = 0; i < count; i++)
+            {
+                DeployableGhostInfo clip = info.clips != null ? info.clips[i] : info;
+                if (string.Equals(clip.poseClip, animationName, System.StringComparison.Ordinal))
+                    return clip.startPoses == null ? clip : null;
+            }
+            return null;
         }
 
         /// <summary>
@@ -469,13 +507,6 @@ namespace Parsek
                         break;
                     }
                 }
-                if (sample.movesTransforms)
-                {
-                    ParsekLog.Verbose("GhostVisual",
-                        $"  AnimationRest '{partKey}': clip '{animName}' moves transforms; left to the pose sampling");
-                    return sample;
-                }
-
                 SampleAt(animations, states, 0.5f);
                 var colorsMid = ReadRendererColors(renderers);
                 SampleAt(animations, states, restTime);
@@ -510,7 +541,8 @@ namespace Parsek
 
                 ParsekLog.Verbose("GhostVisual",
                     $"  AnimationRest '{partKey}': clip '{animName}' at t={restTime.ToString("0.###", CultureInfo.InvariantCulture)} " +
-                    $"animates {sample.colors.Count} colour(s), {sample.activeStates.Count} active state(s)");
+                    $"animates {sample.colors.Count} colour(s), {sample.activeStates.Count} active state(s)" +
+                    (sample.movesTransforms ? "; moves transforms, left to the pose sampling" : ""));
             }
             finally
             {

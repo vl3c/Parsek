@@ -86,11 +86,11 @@ namespace Parsek.InGameTests
                     heights.Add(F(here) + "(" + F(off) + ")");
                     // Elsewhere stock's patch lets some of the natural ground through.
                     if (i < LevelPoints && Math.Abs(off) > 0.5)
-                        problems.Add("site " + site.Slot + " point " + i + " is " + F(off) + " m off the stock KSC's ground, raised");
+                        problems.Add("site " + site.SiteSlot + " point " + i + " is " + F(off) + " m off the stock KSC's ground, raised");
                     if (here > site.GroundHeightMeters + 1.0)
-                        problems.Add("site " + site.Slot + " point " + i + ": the ground, " + F(here) + " m, reaches the paving");
+                        problems.Add("site " + site.SiteSlot + " point " + i + ": the ground, " + F(here) + " m, reaches the paving");
                 }
-                ParsekLog.Info(Tag, "PatchHeights: slot=" + site.Slot + " " + string.Join(" ", heights.ToArray()));
+                ParsekLog.Info(Tag, "PatchHeights: slot=" + site.SiteSlot + " " + string.Join(" ", heights.ToArray()));
             }
             foreach (RaceSitePatch patch in patches)
                 CheckOneSided(terrain, patch);
@@ -156,7 +156,7 @@ namespace Parsek.InGameTests
             // opening view, over the stock KSC and over all three race sites (flown 2026-12-23). Zoom or
             // turn the view first and this fails.
             double above = world.GetAltitude(camera.GetCameraTransform().position) - world.GetAltitude(city.transform.position);
-            ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " cameraAboveSpaceCenter=" + F(above)
+            ParsekLog.Info(Tag, "CheckHome: slot=" + site.SiteSlot + " cameraAboveSpaceCenter=" + F(above)
                 + " altitudeInitial=" + F(camera.altitudeInitial));
             InGameAssert.IsTrue(Math.Abs(above - CameraAboveSpaceCenterMeters) < 20.0,
                 "the opening view of the Space Center hangs " + F(above) + " m over it");
@@ -177,7 +177,7 @@ namespace Parsek.InGameTests
                 world.GetLatLonAlt(live, out double latitude, out double longitude, out double altitude);
                 string at = latitude.ToString("F5", CultureInfo.InvariantCulture) + ","
                     + longitude.ToString("F5", CultureInfo.InvariantCulture) + " altitude=" + F(altitude);
-                ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " " + point.name + " at=" + at + " remembered="
+                ParsekLog.Info(Tag, "CheckHome: slot=" + site.SiteSlot + " " + point.name + " at=" + at + " remembered="
                     + point.latitude.ToString("F5", CultureInfo.InvariantCulture) + ","
                     + point.longitude.ToString("F5", CultureInfo.InvariantCulture) + " altitude=" + F(point.altitude));
                 InGameAssert.IsTrue(LaunchAreaGeometry.Contains(area, latitude, longitude, world.Radius),
@@ -280,14 +280,14 @@ namespace Parsek.InGameTests
             CelestialBody world = FlightGlobals.GetHomeBody();
             SiteRow home = HomeSite;
             InGameAssert.AreEqual(3, Terrain().GetComponentsInChildren<RaceSceneryCopy>(true).Length, "scenery copies");
-            InGameAssert.IsTrue(Copy(home.Slot) == null, "a copy stands where the working space center does");
+            InGameAssert.IsTrue(Copy(home.SiteSlot) == null, "a copy stands where the working space center does");
             Vector2d real = CheckPadSurface(world, null, LaunchPad.spawnPoints[0].GetSpawnPointTransform(), home);
             foreach (SiteRow site in Rows)
             {
                 if (site == home)
                     continue;
-                GameObject copy = Copy(site.Slot);
-                InGameAssert.IsTrue(copy != null && copy.activeInHierarchy, "the copy at site " + site.Slot);
+                GameObject copy = Copy(site.SiteSlot);
+                InGameAssert.IsTrue(copy != null && copy.activeInHierarchy, "the copy at site " + site.SiteSlot);
                 foreach (Component c in copy.GetComponentsInChildren<Component>(true))
                 {
                     var solid = c as Collider;
@@ -354,23 +354,23 @@ namespace Parsek.InGameTests
             {
                 if (site == HomeSite)
                     continue;
-                GameObject copy = Copy(site.Slot);
-                InGameAssert.IsTrue(copy != null, "the copy at site " + site.Slot);
+                GameObject copy = Copy(site.SiteSlot);
+                InGameAssert.IsTrue(copy != null, "the copy at site " + site.SiteSlot);
                 world.GetLatLonAlt(CopyLaunchPoint(copy).position, out double latitude, out double longitude, out double altitude);
                 yield return SetDown(craft, latitude, longitude, altitude + stands);
-                InGameAssert.IsTrue(craft != null && craft.state != Vessel.State.DEAD, "the craft survives the copy at site " + site.Slot);
+                InGameAssert.IsTrue(craft != null && craft.state != Vessel.State.DEAD, "the craft survives the copy at site " + site.SiteSlot);
                 double over = craft.altitude - altitude - stands;
                 bool drawn = false;
                 foreach (Renderer r in copy.GetComponentsInChildren<Renderer>())
                     drawn |= r.enabled;
-                ParsekLog.Info(Tag, "CraftStandsOnEachCopy: slot=" + site.Slot + " situation=" + craft.situation + " overPad=" + F(over)
+                ParsekLog.Info(Tag, "CraftStandsOnEachCopy: slot=" + site.SiteSlot + " situation=" + craft.situation + " overPad=" + F(over)
                     + " parts=" + craft.parts.Count + "/" + parts + " landedAt='" + craft.landedAt + "' drawn=" + drawn
                     + " biome=" + ScienceUtil.GetExperimentBiome(world, craft.latitude, craft.longitude));
                 InGameAssert.IsTrue(craft.LandedOrSplashed && Math.Abs(over) < 3.0 && craft.parts.Count == parts,
-                    "the craft stands whole on the copy at site " + site.Slot + ": " + F(over) + " m over the pad, "
+                    "the craft stands whole on the copy at site " + site.SiteSlot + ": " + F(over) + " m over the pad, "
                     + craft.parts.Count + " of " + parts + " parts");
                 InGameAssert.IsTrue(string.IsNullOrEmpty(craft.landedAt), "the craft is at '" + craft.landedAt + "' on a copy");
-                InGameAssert.IsTrue(drawn, "the copy at site " + site.Slot + " is not drawn from its own pad");
+                InGameAssert.IsTrue(drawn, "the copy at site " + site.SiteSlot + " is not drawn from its own pad");
             }
         }
 
@@ -401,9 +401,9 @@ namespace Parsek.InGameTests
                     hitName = hit.collider.name;
                     surface = world.GetAltitude(hit.point);
                 }
-            ParsekLog.Info(Tag, "Copies: " + whose + " slot=" + site.Slot + " launchPointBeside=" + F(beside)
+            ParsekLog.Info(Tag, "Copies: " + whose + " slot=" + site.SiteSlot + " launchPointBeside=" + F(beside)
                 + " altitude=" + F(altitude) + " surface=" + F(surface) + " hit=" + hitName);
-            InGameAssert.IsTrue(beside < LaunchPointBesideMeters, whose + "'s launch point is " + F(beside) + " m from the pad of site " + site.Slot);
+            InGameAssert.IsTrue(beside < LaunchPointBesideMeters, whose + "'s launch point is " + F(beside) + " m from the pad of site " + site.SiteSlot);
             InGameAssert.IsTrue(Math.Abs(surface - altitude) < 5.0, whose + "'s pad surface lies at " + F(surface)
                 + " m, its launch point at " + F(altitude));
             InGameAssert.IsTrue(altitude > site.GroundHeightMeters
@@ -487,11 +487,11 @@ namespace Parsek.InGameTests
             {
                 double pad = Height(terrain, Direction(site.PadLatitude, site.PadLongitude, 0.0));
                 double runway = Height(terrain, Direction(site.RunwayStartLatitude, site.RunwayStartLongitude, 0.0));
-                ParsekLog.Info(Tag, "NoPatchesWhenStock: slot=" + site.Slot + " pad=" + F(pad) + " runway=" + F(runway));
-                if (site.Slot != 0)
+                ParsekLog.Info(Tag, "NoPatchesWhenStock: slot=" + site.SiteSlot + " pad=" + F(pad) + " runway=" + F(runway));
+                if (site.SiteSlot != 0)
                     InGameAssert.IsTrue(Math.Abs(pad - stockPad - site.HeightAboveStockMeters) > 0.5
                         || Math.Abs(runway - stockRunway - site.HeightAboveStockMeters) > 0.5,
-                        "site " + site.Slot + " still has the ground a race lays there");
+                        "site " + site.SiteSlot + " still has the ground a race lays there");
             }
         }
     }

@@ -813,7 +813,8 @@ namespace Parsek
             }
 
             AddVesselBuildCostActions(result, recordingId, startUT, rec, firstFunds, buildCost, adoptionCandidate);
-            consumesAwaitingStockPayout = AddVesselRecoveryCostActions(result, recordingId, endUT, rec);
+            consumesAwaitingStockPayout = AddVesselRecoveryCostActions(
+                result, recordingId, endUT, rec, ledgerActions);
 
             return result;
         }
@@ -886,7 +887,8 @@ namespace Parsek
             List<GameAction> result,
             string recordingId,
             double endUT,
-            Recording rec)
+            Recording rec,
+            IReadOnlyList<GameAction> ledgerActions)
         {
             bool readsAwaitingPayout = false;
             // Recovery funds: prefer the paired FundsChanged(VesselRecovery) event near
@@ -904,7 +906,9 @@ namespace Parsek
                         skipConsumed: false,
                         recoveryIdentity,
                         out GameStateEvent pairedRecoveryEvent,
-                        out string pairedDedupKey))
+                        out string pairedDedupKey,
+                        key => LedgerRecoveryFundsPairing.IsBookedByAnotherRow(
+                            ledgerActions, key, recordingId)))
                 {
                     AddPairedRecoveryFundsAction(
                         result, recordingId, pairedRecoveryEvent, pairedDedupKey);
@@ -920,6 +924,16 @@ namespace Parsek
                     ParsekLog.Verbose(Tag,
                         $"CreateVesselCostActions: '{recordingId}' recovered in flight - " +
                         "payout not yet paid, the stock recovery writes it (no heuristic row)");
+                }
+                else if (TryFindRecoveryFundsEvent(GameStateStore.Events, endUT, skipConsumed: false,
+                    recoveryIdentity, out _, out string bookedDedupKey))
+                {
+                    // Another vessel's payout of the same name and moment (a launch clamp's
+                    // refund, booked when stock paid it). The points' funds difference would
+                    // hold the same money, so the fallback below must not read it either.
+                    ParsekLog.Verbose(Tag,
+                        $"CreateVesselCostActions: recovery payout near the end of '{recordingId}' " +
+                        $"already has its own row (dedupKey='{bookedDedupKey}') - no second row");
                 }
                 else if (rec.Points.Count >= 2)
                 {

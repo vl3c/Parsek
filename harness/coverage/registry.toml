@@ -205,8 +205,9 @@ values = ["single-node", "undock-split", "staging-debris-ttl", "staging-debris-p
 #   when the period is at least the flight span (the engine reuses the same ghost object
 #   across the boundary, but a claim of this mode witnesses one-at-a-time, not the reuse,
 #   unless it names a reuse witness), (2) OVERLAPPING copies when the
-#   period is shorter than the span, (3) the global Auto period (`LoopTimeUnit.Auto` reads
-#   the shared auto interval and the auto launch queue). Sec / Min / Hour are DISPLAY units
+#   period is shorter than the span, (3) Auto (`LoopTimeUnit.Auto`: a mission near one planet
+#   flies one ship at a time and leaves again when the last is done, since 2026-12-27; before,
+#   and for a recording that loops on its own, the shared auto interval). Sec / Min / Hour are DISPLAY units
 #   only: `GhostPlaybackLogic.ResolveLoopInterval` reads one seconds value for all three, so
 #   they are not modes. A claim names the mode(s) it witnesses in its spec comment.
 #   overlap-expiry-soft-caps: the soft-cap system is gone (commit 1fee51149). The cell now

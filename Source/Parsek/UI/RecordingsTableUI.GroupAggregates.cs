@@ -181,7 +181,7 @@ namespace Parsek
             int activeIdx = -1;
             int futureIdx = -1;
             bool anyPast = false;
-            TerminalState? bestTerminal = null;
+            Recording bestTerminal = null;
             double bestTerminalEndUT = double.MinValue;
 
             foreach (int idx in descendants)
@@ -215,7 +215,7 @@ namespace Parsek
                     if (rec.TerminalStateValue.HasValue && !rec.IsDebris && rec.EndUT > bestTerminalEndUT
                         && !LinkedOldTip.Is(rec, committed))
                     {
-                        bestTerminal = rec.TerminalStateValue.Value;
+                        bestTerminal = rec;
                         bestTerminalEndUT = rec.EndUT;
                     }
                 }
@@ -240,7 +240,7 @@ namespace Parsek
             else if (anyPast)
             {
                 statusOrder = 2;
-                statusText = bestTerminal.HasValue ? bestTerminal.Value.ToString() : "past";
+                statusText = bestTerminal != null ? TerminalStatusWord(bestTerminal) : "past";
             }
             else
             {
@@ -489,7 +489,8 @@ namespace Parsek
             string groupName, string rootBlockKey, List<int> absorbedMembers)
         {
             bool absorbed = absorbedMembers != null;
-            if (!UpdateEnclosingSuppressionCache(lastRootBlockAbsorbedByGroup, groupName, absorbed))
+            if (!UpdateEnclosingSuppressionCache(lastRootBlockAbsorbedByGroup, groupName, absorbed)
+                || !rootBlockLines.Print())
                 return;
             ParsekLog.Verbose("UI", absorbed
                 ? $"Group '{groupName}': the launched vessel's block is drawn as the folder's own rows "

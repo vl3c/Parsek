@@ -257,7 +257,7 @@ craft              = []
 
 # RVR-18's liveState block verbatim: the recorded destination is removed so the pid step
 # misses; `A` keeps its tanks (4.8 of fuel room after one run) and gets an
-# empty inventory, which holds the three parts of two runs.
+# empty inventory, which takes the three parts of the first run.
 [[fixture.liveState]]
 pid    = 2123618197
 remove = true

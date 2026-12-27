@@ -495,6 +495,7 @@ namespace Parsek
         /// next, the place that orbit takes over. Null at a <paramref name="playbackUT"/> the section's own samples
         /// reach and when nothing on the same body follows. A stretch without samples of
         /// <see cref="UnrecordedCoastBridge.MinHoleSeconds"/> or more before the orbit is no straight way to it.
+        /// The recording's own last section in space goes on as the ship flew into it (<see cref="TryGoOnToTheRecordingsEnd"/>).
         /// </summary>
         internal static List<TrajectoryPoint> FramesPastSectionEnd(
             List<TrackSection> trackSections, int sectionIdx, TrajectoryPoint last, double playbackUT)
@@ -504,6 +505,9 @@ namespace Parsek
             double endUT = trackSections[sectionIdx].endUT;
             List<TrajectoryPoint> past = null;
             TrajectoryPoint reached = last;
+            if (sectionIdx == trackSections.Count - 1)
+                return TryGoOnToTheRecordingsEnd(trackSections, last, endUT, out TrajectoryPoint atEnd)
+                    ? new List<TrajectoryPoint> { atEnd } : null;
             for (int i = sectionIdx + 1; i < trackSections.Count; i++)
             {
                 TrackSection next = trackSections[i];
@@ -539,15 +543,60 @@ namespace Parsek
             => section.environment == SegmentEnvironment.SurfaceMobile
                 || section.environment == SegmentEnvironment.SurfaceStationary;
 
-        // The last sample moved over the ground as the recorded orbit moves from the sample's time to the instant the
-        // checkpoint takes over. Only the way it goes is read from the orbit: the samples of a piece turned with its
-        // planet are longitudes of their own, so a place read off the orbit can be thousands of km from them.
+        /// <summary>
+        /// Where a ship in space is at the end of its recording, the recorder having taken its last sample up to a sample
+        /// interval before it: on along the orbit it coasted in on, else along its own last stretch
+        /// (<see cref="DebrisRelativePlaybackPolicy.TryCarryOn"/>). In the air or on the ground the last sample holds: a
+        /// straight way down could end under the ground.
+        /// </summary>
+        private static bool TryGoOnToTheRecordingsEnd(
+            List<TrackSection> trackSections, TrajectoryPoint last, double endUT, out TrajectoryPoint point)
+        {
+            point = last;
+            int own = trackSections.Count - 1;
+            if (trackSections[own].environment != SegmentEnvironment.ExoBallistic
+                && trackSections[own].environment != SegmentEnvironment.ExoPropulsive)
+                return false;
+            var flown = new List<TrajectoryPoint>();
+            bool coasts = true;
+            for (int i = own; i >= 0; i--)
+            {
+                TrackSection section = trackSections[i];
+                if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                {
+                    if (coasts && TryGoOnAlongOrbit(section, endUT, last, out point))
+                        return true;
+                    break;
+                }
+                List<TrajectoryPoint> frames = GetAbsolutePlaybackFrameList(section);
+                if (frames == null)
+                    break;
+                coasts &= section.environment == SegmentEnvironment.ExoBallistic;
+                for (int k = frames.Count - 1; k >= 0 && !HasStretch(flown); k--)
+                    if (flown.Count == 0 || frames[k].ut < flown[0].ut)
+                        flown.Insert(0, frames[k]);
+                if (!coasts && HasStretch(flown))
+                    break;
+            }
+            return DebrisRelativePlaybackPolicy.TryCarryOn(flown, endUT, out point);
+        }
+
+        private static bool HasStretch(List<TrajectoryPoint> samples)
+            => samples.Count > 1
+                && samples[samples.Count - 1].ut - samples[0].ut >= DebrisRelativePlaybackPolicy.CarryOnMinBaselineSeconds;
+
         private static bool TryGoOnAlongNextOrbit(
             TrackSection checkpoint, double sectionEndUT, TrajectoryPoint last, out TrajectoryPoint point)
+            => TryGoOnAlongOrbit(checkpoint, Math.Max(sectionEndUT, checkpoint.startUT), last, out point);
+
+        // The last sample moved over the ground as the recorded orbit moves from the sample's time to the given instant.
+        // Only the way it goes is read from the orbit: the samples of a piece turned with its
+        // planet are longitudes of their own, so a place read off the orbit can be thousands of km from them.
+        private static bool TryGoOnAlongOrbit(
+            TrackSection checkpoint, double ut, TrajectoryPoint last, out TrajectoryPoint point)
         {
             point = last;
             List<OrbitSegment> orbits = checkpoint.recordedCheckpoints ?? checkpoint.checkpoints;
-            double ut = Math.Max(sectionEndUT, checkpoint.startUT);
             if (!(ut > last.ut + 1e-6) || ut - last.ut >= UnrecordedCoastBridge.MinHoleSeconds
                 || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, last.ut, PlaybackBodyRotation,
                     out string fromBody, out double fromLat, out double fromLon, out double fromAlt)

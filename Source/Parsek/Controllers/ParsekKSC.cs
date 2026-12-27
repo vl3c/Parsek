@@ -224,6 +224,8 @@ namespace Parsek
         // S9: true when this instance started in an inert game mode (ParsekGameModeGate).
         private bool inertForGameMode;
 
+        private readonly ScenarioAbsenceGate scenarioGate = new ScenarioAbsenceGate("KSC");
+
         void Start()
         {
             // S9 game-mode gate: no UI, toolbar button, KSC ghosts or store subscriptions
@@ -368,7 +370,7 @@ namespace Parsek
         // units here.
         private void DrawKscWindows()
         {
-            windowRect.height = 0f;
+            windowRect = ParsekUiScale.ContentSizedRequest(windowRect, Event.current.type);
             var mainWindowStyle = ui.GetMainWindowStyle();
             if (mainWindowStyle == null)
                 return;
@@ -488,6 +490,10 @@ namespace Parsek
             // A claimed player vessel's leave from FLIGHT queued its one screen message for
             // this scene (stock drops messages on a scene load). Inert when none is queued.
             ClaimedPlayerVesselLeave.TickPendingNotice();
+
+            // The scene is being left and its scenario is gone: nothing below may read the
+            // timeline without the supersede rows.
+            if (scenarioGate.SkipFrame(!object.ReferenceEquals(null, ParsekScenario.Instance))) return;
 
             // During rewind, Planetarium UT is still the pre-rewind future value until
             // the deferred coroutine sets the correct UT. Skip all playback + spawn logic
@@ -3045,10 +3051,12 @@ namespace Parsek
             // as FXMonger merges; the length-sized single blast only when no part resolves.
             // Owner ruling 2026-11-28 (SCR-1) with Q2 (a): a part lost in the water draws nothing here.
             JudgeKscWaterDeaths(recIdx, rec, state, double.MaxValue, destroyedEnd: true);
+            HashSet<uint> carriedOn = BreakupCarriedParts.OfEnding(rec);
             bool perPartBlasts = GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(rec),
                 vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower,
-                out bool onlyWater);
-            ParsekLog.Info("KSCGhost", GhostPlaybackLogic.FormatKscEndingLine(recIdx, vesselName, vesselLength, onlyWater));
+                out bool onlyWater, carriedOn);
+            ParsekLog.Info("KSCGhost", GhostPlaybackLogic.FormatKscEndingLine(recIdx, vesselName, vesselLength, onlyWater,
+                allCarriedOn: onlyWater && carriedOn != null && !(state.splashWaterDeathPids?.Count > 0)));
             if (perPartBlasts)
             {
                 power = loudestPower;

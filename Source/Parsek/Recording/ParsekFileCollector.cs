@@ -14,7 +14,9 @@ namespace Parsek
     /// <c>Backup/*.sfs</c> and the lost switch link repair's copies in
     /// <c>Parsek/Backups/pre-switch-link-repair/*.sfs</c>, the referrers) or the in-memory state
     /// names it; everything else is
-    /// collected. A referrer that cannot be read stops the whole run (fail closed).
+    /// collected. A referrer that cannot be read stops the whole run (fail closed). What each save
+    /// names is remembered between runs of the game (<see cref="SaveReferenceListFile"/>), but a
+    /// file is only ever deleted for want of a name after this process read every save itself.
     ///
     /// <para>Decision table: a retained version <c>_versions/&lt;id&gt;.&lt;hash&gt;&lt;suffix&gt;</c>
     /// goes when nothing names <c>(id, hash)</c>; a leftover <c>.incoming.</c> backup is filed
@@ -37,6 +39,12 @@ namespace Parsek
         internal const string BackupDirName = "Backup";
         /// <summary>Days an unnamed recording file waits in <c>_quarantine</c> before it is deleted.</summary>
         internal const int QuarantineGraceDays = 14;
+        /// <summary>Days more an expired quarantined file waits for a run that has read every save
+        /// itself, before it is worth reading them all for it.</summary>
+        internal const int QuarantinePurgeWaitDays = 7;
+        /// <summary>A save written this shortly before it was read is not remembered for the next
+        /// run of the game: a second write could carry the same time.</summary>
+        internal static readonly TimeSpan ListFileMinAge = TimeSpan.FromSeconds(10);
         internal const string QuarantineDateFormat = "yyyy-MM-dd";
         private const string QuarantineDupMarker = ".dup";
 
@@ -56,10 +64,18 @@ namespace Parsek
             public long Length;
             public DateTime LastWriteUtc;
             public SaveReferences References;
+            /// <summary>When this process read the save, or took over the list an earlier run of
+            /// the game had read (<see cref="Remembered"/>).</summary>
+            public DateTime KnownSinceUtc;
+            public bool Remembered;
         }
 
         private static readonly Dictionary<string, CacheEntry> referrerCache =
             new Dictionary<string, CacheEntry>(StringComparer.Ordinal);
+        /// <summary>Save folders whose <see cref="SaveReferenceListFile"/> this process has looked
+        /// at, with whether what it knows now differs from that file.</summary>
+        private static readonly Dictionary<string, bool> listFileDiffers =
+            new Dictionary<string, bool>(StringComparer.Ordinal);
         private static readonly HashSet<string> warnedUnreadable =
             new HashSet<string>(StringComparer.Ordinal);
         private static readonly Stopwatch processClock = Stopwatch.StartNew();
@@ -72,6 +88,12 @@ namespace Parsek
             public int Referrers;
             public int Scanned;
             public int Cached;
+            /// <summary>Saves of this run whose list an earlier run of the game read. While there
+            /// is one, a file is deleted only through <see cref="ConfirmUnnamed"/>.</summary>
+            public readonly List<string> RememberedPaths = new List<string>();
+            public int Remembered;
+            public int RememberedReadAgain;
+            public bool ReadAgainFailed;
             public int IncomingFiled;
             public int VersionsDeleted;
             public int VersionsQuarantined;
@@ -94,6 +116,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             referrerCache.Clear();
+            listFileDiffers.Clear();
             warnedUnreadable.Clear();
             lastRunSeconds = double.NaN;
             SaveDirectoryOverrideForTesting = null;
@@ -248,7 +271,15 @@ namespace Parsek
             CollectRewindPointFiles(Path.Combine(saveDir, "Parsek", "RewindPoints"), references, result);
             CollectRewindSaves(Path.Combine(saveDir, "Parsek", "Saves"), references, result);
 
+            WriteListFile(saveDir);
+
             result.Ran = true;
+            if (result.Remembered > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"Save lists remembered from an earlier run of the game: saves={result.Remembered} " +
+                    $"readAgainBeforeDeleting={result.RememberedReadAgain} readAgainFailed={result.ReadAgainFailed}");
+            }
             result.Milliseconds = sw.ElapsedMilliseconds;
             lastRunSeconds = NowSeconds();
             ParsekLog.Info(Tag,
@@ -325,6 +356,7 @@ namespace Parsek
                 return false;
             }
 
+            LoadListFile(saveDir, referrers);
             result.Referrers = referrers.Count;
             for (int i = 0; i < referrers.Count; i++)
             {
@@ -347,6 +379,8 @@ namespace Parsek
             failure = null;
             long length;
             DateTime lastWrite;
+            // Before the read: a write after this moment carries a later time than the one kept.
+            DateTime readAtUtc = DateTime.UtcNow;
             try
             {
                 var info = new FileInfo(path);
@@ -363,7 +397,15 @@ namespace Parsek
                 && cached.Length == length && cached.LastWriteUtc == lastWrite)
             {
                 refs = cached.References;
-                result.Cached++;
+                if (cached.Remembered)
+                {
+                    result.Remembered++;
+                    result.RememberedPaths.Add(path);
+                }
+                else
+                {
+                    result.Cached++;
+                }
                 return true;
             }
 
@@ -389,8 +431,189 @@ namespace Parsek
                 return false;
             }
 
-            referrerCache[path] = new CacheEntry { Length = length, LastWriteUtc = lastWrite, References = refs };
+            referrerCache[path] = new CacheEntry
+            {
+                Length = length,
+                LastWriteUtc = lastWrite,
+                References = refs,
+                KnownSinceUtc = readAtUtc,
+            };
+            MarkListFileOutdated();
             result.Scanned++;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- lists of earlier runs
+
+        /// <summary>
+        /// Takes over, once per folder and process, the lists <see cref="SaveReferenceListFile"/>
+        /// holds for saves this process has not read. A list counts only for the save whose length
+        /// and write time it was read at (<see cref="TryGetReferrerReferences"/>), and by itself it
+        /// only keeps files or moves them into the quarantine: before anything is deleted because
+        /// no save names it, <see cref="ConfirmUnnamed"/> reads those saves.
+        /// </summary>
+        private static void LoadListFile(string saveDir, List<string> referrers)
+        {
+            if (listFileDiffers.ContainsKey(saveDir))
+                return;
+            listFileDiffers[saveDir] = false;
+            List<SaveReferenceListFile.Entry> entries =
+                SaveReferenceListFile.TryRead(saveDir, SaveReferenceListFile.CurrentBuild, out string reason);
+            if (entries == null)
+            {
+                ParsekLog.Verbose(Tag, $"Save list file not used: reason={reason} - every save is read");
+                return;
+            }
+            var present = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < referrers.Count; i++)
+                present[RelativeTo(saveDir, referrers[i])] = referrers[i];
+            DateTime now = DateTime.UtcNow;
+            int taken = 0;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (!present.TryGetValue(entries[i].RelativePath, out string path) || referrerCache.ContainsKey(path))
+                    continue;
+                referrerCache[path] = new CacheEntry
+                {
+                    Length = entries[i].Length,
+                    LastWriteUtc = entries[i].LastWriteUtc,
+                    References = entries[i].References,
+                    KnownSinceUtc = now,
+                    Remembered = true,
+                };
+                taken++;
+            }
+            if (taken != entries.Count)
+                listFileDiffers[saveDir] = true;
+            ParsekLog.Verbose(Tag, $"Save list file read: entries={entries.Count} taken={taken}");
+        }
+
+        private static void MarkListFileOutdated()
+        {
+            foreach (string dir in new List<string>(listFileDiffers.Keys))
+                listFileDiffers[dir] = true;
+        }
+
+        /// <summary>
+        /// Writes what is known of the folder's saves when that differs from the file. Only into a
+        /// <c>Parsek</c> folder that exists: a folder made for it would read as a Parsek footprint
+        /// to <see cref="PreParsekBackup"/>.
+        /// </summary>
+        private static void WriteListFile(string saveDir)
+        {
+            if (!listFileDiffers.TryGetValue(saveDir, out bool differs) || !differs)
+                return;
+            string path = SaveReferenceListFile.PathFor(saveDir);
+            if (!Directory.Exists(Path.GetDirectoryName(path)))
+                return;
+            try
+            {
+                var entries = new List<SaveReferenceListFile.Entry>();
+                int tooNew = 0;
+                foreach (string referrer in ListReferrers(saveDir))
+                {
+                    if (!referrerCache.TryGetValue(referrer, out CacheEntry known))
+                        continue;
+                    if (!known.Remembered && known.KnownSinceUtc - known.LastWriteUtc < ListFileMinAge)
+                    {
+                        tooNew++;
+                        continue;
+                    }
+                    entries.Add(new SaveReferenceListFile.Entry
+                    {
+                        RelativePath = RelativeTo(saveDir, referrer),
+                        Length = known.Length,
+                        LastWriteUtc = known.LastWriteUtc,
+                        References = known.References,
+                    });
+                }
+                if (entries.Count == 0 && !File.Exists(path))
+                    return;
+                byte[] data = SaveReferenceListFile.Encode(saveDir, SaveReferenceListFile.CurrentBuild, entries);
+                FileIOUtils.SafeWriteBytes(data, path, Tag, flushToDisk: false);
+                listFileDiffers[saveDir] = false;
+                ParsekLog.Verbose(Tag,
+                    $"Save list file written: saves={entries.Count} tooNew={tooNew} bytes={data.Length}");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"Save list file not written: {ex.GetType().Name}:{ex.Message} - the next run of the game reads every save");
+            }
+        }
+
+        private static string RelativeTo(string saveDir, string path)
+        {
+            return path.Substring(saveDir.Length).Replace('\\', '/').TrimStart('/');
+        }
+
+        /// <summary>
+        /// The gate before a file is deleted because no save names it: reads every save whose list
+        /// came from an earlier run of the game and adds what it names to
+        /// <paramref name="references"/>, so the caller must ask again whether the file is named.
+        /// False when one cannot be read; then nothing more is deleted in this run.
+        /// </summary>
+        private static bool ConfirmUnnamed(SaveReferences references, Result result)
+        {
+            if (result.ReadAgainFailed)
+                return false;
+            if (result.RememberedPaths.Count == 0)
+                return true;
+            for (int i = 0; i < result.RememberedPaths.Count; i++)
+            {
+                string path = result.RememberedPaths[i];
+                referrerCache.Remove(path);
+                if (!TryGetReferrerReferences(path, result, out SaveReferences refs, out string failure))
+                {
+                    result.ReadAgainFailed = true;
+                    ParsekLog.Warn(Tag,
+                        $"Deletions stopped reason=unreadable-referrer path={path} detail={failure} - retried on the next run");
+                    return false;
+                }
+                references.UnionWith(refs);
+                result.RememberedReadAgain++;
+            }
+            result.RememberedPaths.Clear();
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a quarantined file past its grace period may be judged for deletion now: at once
+        /// when this process has read every save, else only when it has waited
+        /// <see cref="QuarantinePurgeWaitDays"/> more, so that not every day's first load reads all
+        /// saves for the files set aside that day two weeks ago.
+        /// </summary>
+        private static bool PurgeIsDue(DateTime folderDate, DateTime nowUtc, Result result)
+        {
+            return result.RememberedPaths.Count == 0
+                || IsQuarantineExpired(folderDate.AddDays(QuarantinePurgeWaitDays), nowUtc);
+        }
+
+        /// <summary>
+        /// Whether every one of the files was written after the last remembered list was taken over.
+        /// An earlier run of the game read those saves, so none of them can name such a file.
+        /// </summary>
+        private static bool WrittenSinceListsWereTaken(string[] paths, Result result)
+        {
+            // A save that could not be read again has lost its entry, so its time is no longer counted.
+            if (result.ReadAgainFailed)
+                return false;
+            DateTime taken = DateTime.MinValue;
+            for (int i = 0; i < result.RememberedPaths.Count; i++)
+            {
+                if (referrerCache.TryGetValue(result.RememberedPaths[i], out CacheEntry entry)
+                    && entry.KnownSinceUtc > taken)
+                    taken = entry.KnownSinceUtc;
+            }
+            DateTime now = DateTime.UtcNow;
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (!File.Exists(paths[i]))
+                    continue;
+                DateTime written = File.GetLastWriteTimeUtc(paths[i]);
+                if (written <= taken || written > now)
+                    return false;
+            }
             return true;
         }
 
@@ -697,7 +920,12 @@ namespace Parsek
             for (int i = 0; i < files.Count; i++)
             {
                 TryParseQuarantineFolderDate(files[i].Value, out DateTime folderDate);
-                if (!IsQuarantineExpired(folderDate, now))
+                if (!IsQuarantineExpired(folderDate, now)
+                    || !PurgeIsDue(folderDate, now, result)
+                    || !ConfirmUnnamed(references, result)
+                    || (SidecarVersions.TryParseVersionFileName(
+                            Path.GetFileName(files[i].Key), out string id, out string hash, out _)
+                        && references.NamesVersion(id, hash)))
                 {
                     waiting++;
                     continue;
@@ -1058,7 +1286,10 @@ namespace Parsek
                 }
 
                 TryParseQuarantineFolderDate(folderName, out DateTime folderDate);
-                if (!IsQuarantineExpired(folderDate, now))
+                if (!IsQuarantineExpired(folderDate, now)
+                    || !PurgeIsDue(folderDate, now, result)
+                    || !ConfirmUnnamed(references, result)
+                    || references.RecordingIds.Contains(id))
                 {
                     keptWaiting++;
                     continue;
@@ -1232,6 +1463,8 @@ namespace Parsek
                     continue;
                 if (references.RewindPointIds.Contains(rpId))
                     continue;
+                if (!ConfirmUnnamed(references, result) || references.RewindPointIds.Contains(rpId))
+                    continue;
                 if (TryDelete(files[i], result))
                 {
                     result.RewindPointFilesDeleted++;
@@ -1294,17 +1527,22 @@ namespace Parsek
                 string rpId = rpIds[i];
                 if (string.IsNullOrEmpty(rpId) || RecordingPaths.BuildRewindPointRelativePath(rpId) == null)
                     continue;
-                if (references.RewindPointIds.Contains(rpId))
+                string[] stored = RewindPointStoredPaths(rewindPointsDir, rpId);
+                // A point of this flight needs no second look at the saves, which would stop the
+                // game for seconds in the middle of a revert.
+                bool confirmed = references.RewindPointIds.Contains(rpId)
+                    || WrittenSinceListsWereTaken(stored, result)
+                    || ConfirmUnnamed(references, result);
+                if (!confirmed || references.RewindPointIds.Contains(rpId))
                 {
                     kept++;
                     ParsekLog.Info(Tag,
-                        $"Rewind point file kept on revert: rp={rpId} reason=named-by-save-or-memory " +
+                        $"Rewind point file kept on revert: rp={rpId} reason={(confirmed ? "named-by-save-or-memory" : "unreadable-referrer")} " +
                         $"referrers={result.Referrers.ToString(ic)}");
                     continue;
                 }
                 // Every stored name of the point: <rpId>.sfs, <rpId>.sfs.gz and a crashed
                 // compressed write's <rpId>.sfs.gz.tmp.
-                string[] stored = RewindPointStoredPaths(rewindPointsDir, rpId);
                 int present = 0;
                 bool anyDeleted = false;
                 for (int k = 0; k < stored.Length; k++)
@@ -1389,6 +1627,9 @@ namespace Parsek
                     continue;
                 string stem = RewindSaveStem(fileName);
                 if (references.RewindSaveNames.Contains(stem) || references.RewindSaveNames.Contains(fileName))
+                    continue;
+                if (!ConfirmUnnamed(references, result)
+                    || references.RewindSaveNames.Contains(stem) || references.RewindSaveNames.Contains(fileName))
                     continue;
                 if (TryDelete(files[i], result))
                 {

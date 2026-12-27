@@ -793,7 +793,10 @@ it); it does not fail. Every literal the checks key on is listed in
 `ledgeraudit.SOURCE_ANCHORS` with its C# file, and `test_ledgeraudit.SourceSyncTests`
 reads those files comment-stripped, so a rewording reds `harness/lib` instead of a
 check silently reading 0. Most of the input is `Verbose` (on by default);
-`ledgerTracing` (off by default) gates the two `[LedgerTrace]` checks.
+`ledgerTracing` (off by default) gates the two `[LedgerTrace]` checks and the row lines of
+every walk: `paid-twice`, `subject-over-cap`, `debt`, `stock-pool-adjustment` and the
+zeroed-row half of `leak-shape` name how many walks printed no rows, and the first three read
+SKIP when none did.
 
 ## Contact sheets (V3): what a run leaves for the human eye
 
@@ -820,7 +823,9 @@ captured images next to the run's key log lines (`BATCH_COMPLETE`, every
 `results/index.html` (all runs newest-first, verdict-colored). Self-contained
 static HTML, no external assets; generated failure-isolated at the end of
 every attempt (a sheet failure is a Warn, never a verdict change), and safe on
-every partial input (no KSP.log, no images, malformed result JSON). By hand:
+every partial input (no KSP.log, no images, malformed result JSON). A lane on an
+operator-local fixture keeps no `_shots/KSP.log` (see "Flights on a local fixture are
+kept slim"). By hand:
 
 ```
 python tools/contact_sheet.py                # all sheets + index
@@ -1374,6 +1379,18 @@ instance does not carry, without re-provisioning it for everyone:
 - Consumers: `VB-1-ghost-vessel-budget` (ghost map vessels vs a binding stock budget) and
   `RACE-28-older-saves-refused` (a multiplayer game over a budget that is off).
 
+### Ledger walk row lines (`[runtime] ledgerTracing`)
+
+A ledger walk prints a line for each row of the career (`Earning: subject=`,
+`Credited milestone '`, `Reservation bounded by`, `Complete: contractId=` and the like) only
+while the `ledgerTracing` setting is on; off, it prints one
+`Ledger walk row lines off (ledgerTracing=False): rows=N` line. With it off a `required`
+pattern on a row line never matches and a `forbidden` one never fires. A lane that reads one
+declares `ledgerTracing = true` under `[runtime]` (the settings sidecar is staged with it on,
+so the first load's walks print too; teardown puts it back off) or turns it on with a
+`SetSetting` step. `hlib.LEDGER_WALK_ROW_LITERALS` lists the line heads and
+`LedgerWalkRowReaderTests` holds every lane to it.
+
 ### The census frame (`[runtime] screenResolution`)
 
 Every GUI census lane (`gui-census` tag) declares `screenResolution = "1920x1080"` under
@@ -1445,6 +1462,11 @@ authoring summary.
 | `dismiss` | `op=dismiss popup=<same> [press=<OK\|Cancel>]` | takes it down. NO `press=` is the DEFAULT and means `PopupDialog.DismissPopup`, because most of these confirms mutate the save; the seam REFUSES every mutating confirm (`press-not-allowed`), so the only pressable labels across the whole table are the informational `OK` and the confirms' `Cancel` |
 | `mock` | `op=mock window=<kerbals\|structure\|profile\|spacerace> mockState=<catalogue id\|none>` or `op=mock describe=true` | THE GUI STATE GALLERY primitive: hands ONE window a synthetic VIEW MODEL from a catalogue compiled into `Parsek.dll` while the real IMGUI draw code computes every rect and every string, so a census can photograph states no save reaches (43 states in P1: lost / retired / stand-in chains on Kerbals, the divergence banner and the Flow column on Career State, six unphotographed terminal statuses and the route pickup forms on Structure List). A PAIRED op - `mockState=none` is the clear (and a clear naming another window is refused rather than tearing down whatever was live), and every exit path clears unconditionally. SPELLED `mockState=` AND NOT `state=` because that key is ONE closed true/false vocabulary across three other ops, the same rule that made `op=find`'s filter `ctrl=` rather than `kind=`. ITS READ-BACK IS DRAW-PRODUCED AND THREE-PHASE, which is the whole point: phase 1 applies the window's chrome and captures it WITHOUT the mock, phase 2 installs the data and captures again, and every WITNESS string - derived from the payload through the real per-column formatters, the row carrying the state's declared branch first - must be present in the second capture over THAT WINDOW's own subtree and absent from the first. Reading back the field just written is the vacuous read-back `op=rect` had to be fixed for; a witness the unmocked window already draws witnesses nothing, which is what the baseline catches. NOTHING IT INJECTS CAN REACH A SAVE: every member is a UI-layer field no writer reads, enforced by `scripts/grep-audit-gui-mock-writeset.ps1`, and `SaveGame` refuses `save-refused-gui-mock` while a scope is live. A mocked capture announces itself forever through a `mock` block in its `.gui.json`. Ten typed refusals (`mock-arg-missing`, `mock-state-unknown`, `mock-window-unsupported`, `mock-state-window-mismatch`, `mock-refused-scene`, `mock-refused-session-live`, `mock-refused-mode` - the current complexity mode hides that window's launcher, so no player can have it on screen - `mock-not-applied`, `mock-restore-failed`, and `mock-scope-broken`, which means the model was there and WENT AWAY and sends an author to a missing suppression site). `SaveGame`, `LoadGame` and `RunTests` each refuse `save-refused-gui-mock` while a scope is live. NEVER FLOWN. The hlib gate that refused a committed spec driving it lifted when `tools/gui_mirror.py` learned the dump's `mock` block (a mocked capture files under the `mock` dataset, so it cannot pair against a real one in Compare); the first committed use is `GUI-4-census-missions-docked`'s two Mission Profile states, unflown. Design: `docs/dev/design-gui-state-gallery.md` |
 | `warp` | `op=warp window=spawncontrol` | presses the Real Spawn Control table's FIRST row "Warp" button (to the spawn on a `Ready` row, to just before the departure on a `Leaves` row) through the button's own click body `SpawnControlUI.ExecuteRowWarp`, so the `Real Spawn Control: warp to '<vessel>' recording #N` line and the time jump it triggers are the ones a player's click produces. `op=sort` picks which row is first. ONE-PHASE (the jump runs inside the call; the spawn at recording end belongs to the playback loop, so assert it with log contracts). Refuses, pressing nothing: `window-not-open` (the window is shut - it auto-closes with zero candidates), `warp-no-candidate-row`, `warp-button-disabled` (the row is `Too fast`, `Leaving` or `Passed` - a greyed button is not clicked; the refusal carries the button's own disabled-hover text), and `warp-unsupported-window` for any other window. First consumer: `RSC-1-real-spawn-control-warp` |
+
+`RouteCommand action=cargo route=<sel> item=<resource or part name> [stop=<n>] [deliver=true|false]
+[spaces=1..99]` (2026-12-27) presses a cargo row of the route's details; RVR-35 is its lane. A route
+stores each part type in one inventory space unless a lane raises it, so a spec whose later runs are to
+store the same part again sets `spaces=` first (RVR-2, RVR-16).
 
 `RouteCommand` GREW THREE ACTIONS in the same wave, and they are not `UiAction` ops - the
 verb is its own. `action=link route=<sel> [partner=<sel>]` calls `RouteStore.LinkRoutes`;
@@ -1591,7 +1613,8 @@ Every attempt also copies its PRODUCED SAVE into
 results/<runId>_save/
 ```
 
-before the machine lock is released. It is the whole save directory verbatim -
+before the machine lock is released (a lane on an operator-local fixture keeps only the
+files it changed: "Flights on a local fixture are kept slim"). It is the whole save directory verbatim -
 `persistent.sfs` plus the `Parsek/` sidecar tree (Recordings, Saves, GameState,
 RewindPoints) - and the naming mirrors `*_shots` (the runId already carries the
 scenario id, so it is not spelled twice).
@@ -3230,7 +3253,8 @@ attempt's durable small artifacts to
     <runId>_mission.stdout.log  <stamp>_harness.log.gz  KSP.log.gz  manifest.json
 ```
 
-`KSP.log.gz` is the collected `_shots/KSP.log` gzipped. `<stamp>_harness.log.gz`
+`KSP.log.gz` is the collected `_shots/KSP.log` gzipped (for a lane on an operator-local
+fixture it is the run's only copy). `<stamp>_harness.log.gz`
 is only THIS scenario's block of the per-invocation harness log
 (`hlib.slice_harness_log_for_run`: from after the previous scenario's
 `[Cost] scenario cost` line to this scenario's own, with the invocation's
@@ -3251,7 +3275,9 @@ HEAD, the deployed Parsek.dll sha256 and every file's archived and source size.
 Missing optional files are listed there, not fatal. The copy runs after the
 scenario's `[Cost]` line (so the archived harness log holds its retry and cost
 facts), is built in a dot-prefixed temp dir and renamed into place (re-archiving
-a run id replaces it whole), and is verdict-neutral: a failure is one
+a run id replaces it whole, except an entry of another run or one whose `KSP.log.gz`
+the new copy lacks: a run id has a resolution of one minute, so two worktrees flying
+one lane can share it, and the first keeps the entry), and is verdict-neutral: a failure is one
 `[Warn][Archive]` line. Decisions: `hlib.plan_results_archive` /
 `build_results_archive_manifest`; copy: `run.archive_run_results`.
 
@@ -3261,13 +3287,55 @@ a run id replaces it whole), and is verdict-neutral: a failure is one
 - Back-fill an existing results dir (a surviving snapshot, an old worktree):
   `python tools/archive_results.py --from <results-dir> [--from ...] [--since
   YYYY-MM-DD] [--overwrite] [--dry-run]`. Runs already archived are skipped
-  unless `--overwrite`; nothing in `--from` is touched. Source harness logs may
+  unless `--overwrite`, which counts an entry it may not replace as failed; nothing in `--from` is touched. Source harness logs may
   be plain or `.gz`; each run keeps only its own block, gzipped.
 - Size: about 0.4 MB per run (median 384 KB, max 437 KB over 10 flown runs): the
   2.2 MB KSP.log gzips to about 210 KB, the harness-log block to about 14 KB, and
   the uncompressed mission stdout (about 250 KB) is most of the rest. Growth is
   linear in runs. A KSP.log at the 256 MB artifact cap gzips to 10-25 MB. Nothing
   prunes the archive; it is meant to be permanent.
+
+### Trimming old flights (`tools/trim_results.py`)
+
+The retention passes above bound each worktree by COUNT (3 saves per scenario, 40
+`_shots` dirs, 6 `_partparity` dirs), which over many worktrees is still tens of GB.
+This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_results.py`.
+
+- **What goes:** the `_save` copies, the pictures and the archived KSP.log in `_shots`, and
+  the `_partparity` pictures of parts that passed.
+- **What must hold for a run, all of it:** older than 3 days by its run id and by its newest
+  write (14 days when its verdict is not PASS); its result JSON is in the results archive;
+  no document names its minute; no `results/<runId>.keep` file; its archived harness log
+  says it staged only saves committed under `fixtures/saves/`, and its spec names no
+  `local-saves` fixture (anything else may be a copy of the owner's own save).
+  Anything unreadable keeps the run, and a document source that cannot be read stops the
+  whole trim.
+- **Where:** only a `harness/results` folder inside the umbrella, reached through no link or
+  junction; anything else is refused, and a link found inside a save copy is not followed.
+- **What never goes:** result files, logs, contact sheets, sidecars, dumps, every picture of
+  a part that failed, warned or was flagged in any sweep still in the results dir, and the
+  loose pictures of the part comparison lanes. While a sweep there has no readable
+  verdicts, no part picture goes at all.
+- **Documents read:** tracked text on `origin/main`, `origin/multiplayer` and the head of
+  every worktree on the PC and their uncommitted text files (not `harness/coverage`, whose
+  run ids are timing data), and the umbrella's `docs`, `logs/flights` and
+  `logs/for-threads`. A run named only in a pull request comment or on a branch that is not
+  checked out is NOT seen: mark it with a `.keep` file.
+- **By hand:** `python tools/trim_results.py` lists (`--from DIR`, `--salvage` for the results
+  of removed worktrees, `--verbose` for every item); `--delete` asks for a typed `yes`.
+- **By itself:** `run.py` trims its own worktree after a selection, at most every 12 hours,
+  only while `<umbrella>/automation/results-trim.txt` holds the word `on`. That file is the
+  owner's switch and does not exist by default; an agent never creates it. A `--slot` child
+  never trims. Each trimmed run leaves a line in `results/trim-log.jsonl`.
+
+### Compressed text (`scripts/compress_text.py`)
+
+After a selection `run.py` compresses the text files (saves, logs, dumps over 8 KB) of the last
+day's results in place with Windows' own lossless compression, and `collect-logs.py` does the
+same with its folder. Every program reads them as before: name, date, length and content stay,
+only the space on disk shrinks, to about a seventh. So a folder's size on disk is below the sum
+of its file lengths. Verdict-neutral, below normal priority, not in a `--slot` child, nothing on
+Linux.
 
 ### The run index and lane health (`tools/run_index.py`)
 
@@ -4220,6 +4288,48 @@ Two consequences worth knowing BEFORE asking for such a lane:
   COPIED OUT of `results/` - the per-run `_contact.html` / `index.html` survive
   pruning, but they then point at images that are gone.
 
+### Flights on a local fixture are kept slim
+
+A lane on an operator-local fixture stages the owner's whole career (429 MB, 5871 files) and
+changes a few MB of it, so `run.py` keeps only those (`lib/slimrun.py`). It applies to every
+lane whose `fixture.saveTemplate` is under `fixtures/local-saves/`, after the verifier chain
+has read the full files, on a private copy as well as in place; no other lane and no verdict
+changes. `PARSEK_HARNESS_KEEP_FULL=1` keeps everything as for any other lane.
+
+| | PASS | not PASS |
+| --- | --- | --- |
+| produced save, changed files only | `results/<runId>_save/` | `logs/<stamp>_<lane>/saves/<name>/` (outlives the worktree and the retention pass); no `_save` |
+| `KSP.log.gz` | results archive; not archived: `results/<runId>_shots/` | results archive; not archived: `logs/<stamp>_<lane>/` |
+| `Player.log.gz`, test results, ModuleManager logs, git state | - | `logs/<stamp>_<lane>/` |
+| pictures and dumps | `results/<runId>_shots/` | `results/<runId>_shots/` |
+
+- **The save.** A file is left out only when the template holds the same content (sha256 over
+  both, never size and time), under its own path or another one: Parsek moves recordings into
+  `_quarantine`. `persistent.sfs` is always kept. `slim-save.json` beside the kept files names
+  the template and lists every file left out with size and hash. The template is only read,
+  never linked to. A file that cannot be compared or read makes the run keep the whole save.
+- **Put it together again** before giving it to the analyzer, a harvest tool or KSP, since a
+  slim save read as it is looks like one that lost its recordings:
+
+  ```
+  python tools/rebuild_local_save.py <folder with slim-save.json> --out <new folder> [--template DIR]
+  ```
+
+  It checks every file against its hash and writes nothing when one is missing or changed. So
+  the template must still be there: staging the leaf again or removing the worktree takes the
+  unchanged files away, and then `--template` has to name another folder that holds them (the
+  save it was staged from, another worktree's copy).
+- **The log.** Kept whole up to 2 GiB of text (then head and tail). Where a `KSP.log` would have
+  been, `KSP.log.where.txt` names the kept file in its first line; `slimrun.resolve_log(path)`
+  follows it and `slimrun.read_log_text` reads it, as the contact sheet, `gui_mirror.py`,
+  `flight_efficiency.py` and `ledger_audit.py` do. The run's own copy is deleted only when the
+  archive holds the same bytes and the pointer is written. With the archive off or failed, and
+  for a `--hold` run, which is never archived, the log stays with the run, and only a PASS then
+  has it where the retention pass can take it.
+- `tools/mutation_check.py` reads neither: it needs a run kept in full.
+- Measured on `2026-12-27_1556_CLG-1-career-mun-landing-loop-and-rewatch` (15 minutes): a
+  run that did not pass keeps 61 MB (1.55 GB before), a PASS 37 MB (0.6 GB before).
+
 ### Stock copies of an operator-local mission (`tools/build_stock_landing_copy.py`)
 
 A local fixture never leaves the operator's PC. When a lane needs one of HIS
@@ -4589,6 +4699,18 @@ in `persistent.sfs` stays. A missing or compressed point, or a save without one 
 FLIGHTSTATE `UT`, aborts pre-boot `INVALID(staging)`. Log line: `rewindPointClock patched rp=<id>
 UT <old>-><new>`. Contract: `savepatch.apply_rewind_point_clock`; cells
 `test_savepatch_rp_clock.py`; lane RF-23.
+
+### An old damaged rewind point (`[[fixture.rewindPointDamage]]`)
+
+`{ rp = "rp_...", corrupted = true, missingPart = "<part>" }`, one table per point, either key or
+both. `corrupted` adds `corrupted = True` to the point's `POINT` node in the staged
+`persistent.sfs`, the lasting mark versions before 1.0.6 saved and this build never writes for a
+missing mod. `missingPart` renames every ship part of that name in the staged
+`Parsek/RewindPoints/<rp>.sfs` to `<part>.modgone`, as if the mod that brings it were gone. A
+point or part that is not there, a compressed point, or a point already marked aborts pre-boot
+`INVALID(staging)`. Log line: `rewindPointDamage patched rp=<id> <what>`. Contract:
+`savepatch.apply_rewind_point_corrupted` / `apply_rewind_point_missing_part`; cells
+`test_savepatch_rp_damage.py`; lane RF-30.
 
 ### Recording sidecars: what is committed and what is derived
 

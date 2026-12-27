@@ -43,6 +43,10 @@ namespace Parsek
         StockMayStillRemove,
         // Gone, and the player recovered or terminated it (a ledger row says so, Q13).
         RemovedByPlayer,
+        // Gone, because another ship absorbed it in a dock or a grab, or its kerbal boarded
+        // (Recording.MergedAwayUT), in a flight no committed tree records: it flies on under
+        // another guid, so nothing here says how it ended. Left as committed.
+        MergedIntoAnotherShip,
         // Gone, but stock was never seen holding it in this timeline (a rewind to before it,
         // an older recording): the replay materializes it at the touchdown as usual.
         NotInThisTimeline,
@@ -69,6 +73,8 @@ namespace Parsek
         public bool RemovedByPlayer;
         public double TouchdownUT;
         public double StockHeldUT;
+        // The vessel was merged into another ship (Recording.MergedAwayUT).
+        public bool MergedAway;
     }
 
     /// <summary>One <see cref="PredictedTouchdownStockFate.EvaluatePass"/> pass.</summary>
@@ -232,6 +238,7 @@ namespace Parsek
             facts.RemovedByPlayer = isRemovedByPlayer != null && isRemovedByPlayer(rec);
             facts.TouchdownUT = rec.EndUT;
             facts.StockHeldUT = rec.StockHeldVesselUT;
+            facts.MergedAway = IsFinite(rec.MergedAwayUT);
             return facts;
         }
 
@@ -284,6 +291,8 @@ namespace Parsek
 
             if (candidate.RemovedByPlayer)
                 return PredictedTouchdownOutcome.RemovedByPlayer;
+            if (candidate.MergedAway)
+                return PredictedTouchdownOutcome.MergedIntoAnotherShip;
             if (!IsFinite(candidate.StockHeldUT))
                 return PredictedTouchdownOutcome.NotInThisTimeline;
             return confirmed
@@ -456,7 +465,7 @@ namespace Parsek
                 "failed={5} consistent={6} stillDeciding={7} stillSimulating={8} mayStillRemove={9} " +
                 "awaitingConfirmation={10} removedByPlayer={11} notInThisTimeline={12} spawned={13} " +
                 "active={14} ownedElsewhere={15} noLaunchGuid={16} recheck={17} finalOrbitHeld={18} " +
-                "finalOrbitNotCompared={19} linkedOldTips={20}",
+                "finalOrbitNotCompared={19} linkedOldTips={20} mergedAway={21}",
                 scene ?? "(none)",
                 FormatUT(nowUT),
                 pass.Candidates,
@@ -477,7 +486,8 @@ namespace Parsek
                 pass.NeedsRecheck ? "true" : "false",
                 pass.Count(PredictedTouchdownOutcome.FinalOrbitHeld),
                 pass.Count(PredictedTouchdownOutcome.FinalOrbitNotCompared),
-                pass.LinkedOldTips);
+                pass.LinkedOldTips,
+                pass.Count(PredictedTouchdownOutcome.MergedIntoAnotherShip));
         }
 
         /// <summary>
@@ -503,7 +513,9 @@ namespace Parsek
 
         /// <summary>
         /// Records that stock held the recording's vessel at <paramref name="ut"/> in the
-        /// current timeline (keeps the later of the two). Returns true when it moved.
+        /// current timeline (keeps the later of the two). Returns true when it moved. A vessel
+        /// held after its merge stamp is one of its own again (the world went back to before the
+        /// merge), so the merge stamp goes.
         /// </summary>
         internal static bool NoteStockHeld(Recording rec, double ut)
         {
@@ -512,7 +524,48 @@ namespace Parsek
             if (IsFinite(rec.StockHeldVesselUT) && rec.StockHeldVesselUT >= ut)
                 return false;
             rec.StockHeldVesselUT = ut;
+            if (IsFinite(rec.MergedAwayUT) && rec.MergedAwayUT < ut)
+                rec.MergedAwayUT = double.NaN;
             return true;
+        }
+
+        /// <summary>
+        /// The vessel with launch guid <paramref name="guid"/> is being merged into another ship
+        /// right now (<c>onPartCouple</c>: stock destroys the <c>from</c> vessel and its
+        /// <c>Vessel.id</c> with it; or its kerbal boarded). Every predicted touchdown or final
+        /// orbit of that vessel notes it, so neither a later pass nor the spawn gate takes its
+        /// absence for a stock deletion once nothing else explains it (the flight that docked was
+        /// discarded, or never recorded). Stock held it until this moment, so the stock-held stamp
+        /// moves too: the end spawn must not make a second copy beside the merged ship. A
+        /// recording whose vessel the replay spawned is skipped, as in <see cref="Decide"/>.
+        /// Returns the number stamped; one Info line when any was.
+        /// </summary>
+        internal static int NoteMergedAway(
+            IEnumerable<Recording> recordings, string guid, double ut, string how, string intoVesselName)
+        {
+            string key = VesselLaunchIdentity.NormalizeGuid(guid);
+            if (recordings == null || key == null || !IsFinite(ut))
+                return 0;
+            int stamped = 0;
+            string firstId = null;
+            var seen = new HashSet<Recording>();
+            foreach (Recording rec in recordings)
+            {
+                if (rec == null || !seen.Add(rec) || !IsStockFatePrediction(rec) || IsMaterializedBySpawn(rec)
+                    || !string.Equals(UsableLaunchGuid(rec), key, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                NoteStockHeld(rec, ut);
+                rec.MergedAwayUT = ut;
+                stamped++;
+                firstId = firstId ?? rec.RecordingId;
+            }
+            if (stamped > 0)
+                ParsekLog.Info(LogTag,
+                    $"Vessel of a predicted ending merged into another ship: guid={key} how={how ?? "(none)"} " +
+                    $"into='{intoVesselName ?? ""}' ut={FormatUT(ut)} recordings=" +
+                    stamped.ToString(CultureInfo.InvariantCulture) + $" first={firstId ?? "(null)"}" +
+                    " - its absence is no stock deletion");
+            return stamped;
         }
 
         /// <summary>
@@ -560,21 +613,27 @@ namespace Parsek
         {
             if (recordings == null || !IsFinite(loadedUT))
                 return 0;
-            int cleared = 0;
+            int cleared = 0, unmerged = 0;
             var seen = new HashSet<Recording>();
             foreach (Recording rec in recordings)
             {
                 if (rec == null || !seen.Add(rec))
                     continue;
+                if (IsFinite(rec.MergedAwayUT) && rec.MergedAwayUT > loadedUT + UtEpsilon)
+                {
+                    rec.MergedAwayUT = double.NaN;
+                    unmerged++;
+                }
                 if (!IsFinite(rec.StockHeldVesselUT) || rec.StockHeldVesselUT <= loadedUT + UtEpsilon)
                     continue;
                 rec.StockHeldVesselUT = double.NaN;
                 cleared++;
             }
-            if (cleared > 0)
+            if (cleared > 0 || unmerged > 0)
                 ParsekLog.Info(LogTag,
                     $"Time-travel load kind={kind ?? "(none)"} loadedUT={FormatUT(loadedUT)}: cleared " +
-                    $"{cleared.ToString(CultureInfo.InvariantCulture)} stock-held stamp(s) newer than the " +
+                    $"{cleared.ToString(CultureInfo.InvariantCulture)} stock-held and " +
+                    $"{unmerged.ToString(CultureInfo.InvariantCulture)} merged-away stamp(s) newer than the " +
                     "loaded state (those vessels are not in this timeline yet)");
             return cleared;
         }
@@ -594,7 +653,9 @@ namespace Parsek
                 return false;
             ParsekLog.InfoRateLimited(LogTag, "spawn-refused|" + (rec.RecordingId ?? "(null)"),
                 $"Spawn refused: rec={rec.RecordingId ?? "(null)"} vessel='{rec.VesselName ?? ""}' - " + reason +
-                "; the reconciler records stock's verdict (Destroyed, crew dead)");
+                (IsFinite(rec.MergedAwayUT)
+                    ? "; it flies on in that ship"
+                    : "; the reconciler records stock's verdict (Destroyed, crew dead)"));
             return true;
         }
 
@@ -603,7 +664,9 @@ namespace Parsek
         /// line: a predicted touchdown whose vessel stock held in this timeline
         /// (<see cref="Recording.StockHeldVesselUT"/>) and no longer holds. The spawn-death check
         /// asks it before counting a death, so an adopted craft stock deleted is never counted
-        /// (or reset for a re-spawn the gate would refuse). An unknown live answer is false.
+        /// (or reset for a re-spawn the gate would refuse). A vessel merged into another ship
+        /// answers true with its own reason: it is no loss, and a spawn would double it. An
+        /// unknown live answer is false.
         /// </summary>
         internal static bool IsStockDeletedTouchdown(Recording rec, out string reason)
         {
@@ -615,6 +678,12 @@ namespace Parsek
                 return false;
             if (IsVesselWithGuidLive(guid) != false)
                 return false;
+            if (IsFinite(rec.MergedAwayUT))
+            {
+                reason = "predicted " + KindLabel(rec) + " of a vessel merged into another ship (at ut=" +
+                    FormatUT(rec.MergedAwayUT) + ")";
+                return true;
+            }
             reason = "predicted " + KindLabel(rec) + " of a vessel stock deleted (held at ut=" +
                 FormatUT(rec.StockHeldVesselUT) + ", now gone with no recovery)";
             return true;

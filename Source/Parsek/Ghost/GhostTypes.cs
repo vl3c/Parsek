@@ -452,6 +452,15 @@ namespace Parsek
         /// Null when the clip animates no colour.
         /// </summary>
         public List<DeployableColorState> colors;
+        /// <summary>
+        /// The clip these transforms were sampled from, for a clip stock holds at clip time 0 stowed
+        /// and 1 (or its deploy limit) deployed: the clip's own colours join the info by it
+        /// (<see cref="GhostVisualBuilder.FindPoseClipInfo"/>). Null for every other family.
+        /// </summary>
+        public string poseClip;
+        /// <summary>The clip time of the deployed end when a saved deploy limit stops the clip there;
+        /// null for the clip's end. Read with <see cref="poseClip"/>.</summary>
+        public float? poseClipStop;
 
         /// <summary>
         /// S6: the ghost-side clone of the part's <c>panelBreakTransform</c> subtree — what stock

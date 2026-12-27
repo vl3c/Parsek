@@ -38,6 +38,8 @@ tier = "operator"
 #
 # FLOWN GREEN 2026-12-25 (`2026-12-25_0226`, PASS, 201 s). Its Kerbal X ghost had its engine lit
 # (6 units of light more than the real ship); the cell switches the engine off since.
+# RED 2026-12-27 (`2026-12-27_0157`, the pod's light 2.37 times): Kerbin stood behind the ghost and
+# moved between the dark picture and the lit one. The cells look away from the planet since.
 # =====================================================================================
 description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): the mod Firefly's flames, sparks and smoke on a ghost beside a real ship burning at the same strength, the Kerbal X and Bluedog's Apollo pod in one frame each, the smoke's life on a moving ghost, and no flame shape drawn as hull."
 instanceProfile = "modded-bluedog"

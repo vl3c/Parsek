@@ -4077,6 +4077,15 @@ class SettingsSidecarResetSmokeTests(unittest.TestCase):
         self.assertEqual([], hlib.settings_sidecar_tracers_on(self._read()))
         self.assertEqual(hlib.render_settings_sidecar_baseline(), self._read())
 
+    def test_a_spec_that_asks_for_ledger_tracing_gets_it_staged_and_reverted(self):
+        spec = _make_spec(self.template, 30, 600)
+        spec["runtime"]["ledgerTracing"] = True
+        ok, _, subkind = run.stage_fixture(spec, self.instance, run.Runtime(), self.logger)
+        self.assertTrue(ok, subkind)
+        self.assertEqual(["ledgerTracing"], hlib.settings_sidecar_tracers_on(self._read()))
+        run.reset_settings_sidecar(self.instance, self.logger, "teardown")
+        self.assertEqual(hlib.render_settings_sidecar_baseline(), self._read())
+
     def test_pass_run_leaves_the_instance_at_the_baseline(self):
         self._contaminate()
         result, _ = self._run("pass")
@@ -5637,6 +5646,32 @@ class SharedShipOverlayStagingTests(unittest.TestCase):
         for sub in ("SPH", "VAB"):
             self.assertEqual([], os.listdir(os.path.join(ships, sub)),
                              "an unlisted save must receive no overlaid craft")
+
+    def test_a_second_save_is_staged_beside_the_run_save(self):
+        # A two-career lane (SWS-2). A previous run's copy is replaced, not merged into.
+        second = os.path.join(self.tmp, "other-career")
+        os.makedirs(second)
+        with open(os.path.join(second, "persistent.sfs"), "w") as fh:
+            fh.write("GAME { B }\n")
+        stale = os.path.join(self.instance, "saves", "ships-fixture-b")
+        os.makedirs(stale)
+        with open(os.path.join(stale, "stale.sfs"), "w") as fh:
+            fh.write("x")
+        spec = _make_spec(self.template, 30, 600)
+        spec["fixture"][run.hlib.SECOND_SAVE_KEY] = second
+        ok, name, subkind = run.stage_fixture(spec, self.instance, FakeRuntime("pass"), self.logger)
+        self.assertEqual((True, "ships-fixture", ""), (ok, name, subkind))
+        self.assertEqual(["Ships", "persistent.sfs"], sorted(os.listdir(stale)))
+        with open(os.path.join(stale, "persistent.sfs")) as fh:
+            self.assertEqual("GAME { B }\n", fh.read())
+        with open(os.path.join(self.instance, "saves", name, "persistent.sfs")) as fh:
+            self.assertEqual("GAME { }\n", fh.read())
+
+    def test_a_missing_second_save_fails_closed_before_boot(self):
+        spec = _make_spec(self.template, 30, 600)
+        spec["fixture"][run.hlib.SECOND_SAVE_KEY] = os.path.join(self.tmp, "no-such-career")
+        ok, _name, subkind = run.stage_fixture(spec, self.instance, FakeRuntime("pass"), self.logger)
+        self.assertEqual((False, "staging"), (ok, subkind))
 
     def test_a_missing_manifest_fails_closed(self):
         # This used to assert the opposite - that a missing manifest "degrades to
@@ -8410,7 +8445,7 @@ class _InstanceReadWalker:
     READERS = {"os.path.isfile", "os.path.isdir", "os.path.exists", "os.path.getsize",
                "os.path.getmtime", "os.listdir", "os.scandir", "os.stat", "os.walk",
                "shutil.copy", "shutil.copy2", "shutil.copyfile", "shutil.copytree",
-               "gzip.open", "open", "raceparse.read_save_tree"}
+               "gzip.open", "open", "slimrun.compare_save", "raceparse.read_save_tree"}
     SUBPROCESS_READERS = {"runtime.run_analyzer", "runtime.run_log_validate",
                           "runtime.run_seed_analyzer"}
     NON_READS = {"bool", "os.path.basename"}
@@ -8626,8 +8661,10 @@ def _collect_logs_problems(text):
     files, dirs = _copy_set()
     tree = ast.parse(text)
     exempt = {"detect_save", "_detect_save_from_ksp_log", "_detect_save_from_mtime"}
-    readers = {"copy_file", "copy_parsek_sidecar_dirs", "write_race_listing",
-               "run_log_validation"}
+    readers = {"copy_file", "copy_log", "compress_file", "copy_parsek_sidecar_dirs",
+               "write_race_listing", "run_log_validation"}
+    # A function that is handed a folder of the install is walked from that folder.
+    handed = {"copy_save": {"save_dir": ("saves", "<runSave>")}}
     method_reads = {"is_file", "is_dir", "exists", "read_text", "read_bytes", "stat"}
     problems, reads = [], set()
     for fn in tree.body:
@@ -8635,10 +8672,10 @@ def _collect_logs_problems(text):
             continue
         params = {a.arg for a in fn.args.args}
         names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
-        if "ksp_dir" not in params and "ksp_dir" not in names:
+        if "ksp_dir" not in params and "ksp_dir" not in names and fn.name not in handed:
             continue
         nodes, parents = _function_nodes(fn)
-        taint = {"ksp_dir": ()}
+        taint = dict(handed.get(fn.name, {"ksp_dir": ()}))
 
         def chain(expr, rel):
             parent = parents.get(expr)
@@ -8694,6 +8731,8 @@ def _collect_logs_problems(text):
                     if not _covered(rel, files, dirs):
                         problems.append("%s: %s reads %s" % (where, fname, "/".join(rel)))
                     continue
+                if fname in handed and rel == handed[fname]["save_dir"]:
+                    continue  # walked as its own function
                 if fname in ("copy_render_manifest_if_current", "detect_save") and rel == ():
                     continue  # walked as its own function / only reached without --save
                 if fname == "write_log_validation_failure":
@@ -8821,7 +8860,7 @@ class PipelinedVerifyCopySetTests(unittest.TestCase):
 
     def test_the_collect_logs_walk_reds_a_deeper_uncopied_read(self):
         text = self._collect_logs_text()
-        anchor = '    copy_file(ksp_dir / "KSP.log", out_dir)\n'
+        anchor = '    copy_file(ksp_dir / "parsek-test-results.txt", out_dir)\n'
         self.assertEqual(1, text.count(anchor))
         for inject, needle in (
                 ('    copy_file(ksp_dir / "Logs" / "kRPC" / "x.log", out_dir)\n',
@@ -10333,6 +10372,75 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
         self.assertIn("2026-01-01_0000_X_partparity", left)      # protected
         self.assertNotIn("2026-01-02_0000_X_partparity", left)   # oldest unprotected
         self.assertTrue(os.path.isdir(os.path.join(run.RESULTS_DIR, "2026-01-01_0000_X_shots")))
+
+    def test_retention_keeps_the_pictures_of_red_and_yellow_parts(self):
+        def sweep(day, verdicts, invalid=None):
+            root = os.path.join(run.RESULTS_DIR, "2026-01-%02d_0000_X_partparity" % day)
+            os.makedirs(os.path.join(root, "pp1"))
+            for part in list(verdicts or {"A": None}) + ["ctl"] * (verdicts is not None):
+                if part == "ctl":
+                    with open(os.path.join(root, "pp1", _pp.CONTROL_IDS[0] + ".png"), "w") as fh:
+                        fh.write("x")
+                    continue
+                for tail in (".png", ".thumb.png", ".part.json"):
+                    with open(os.path.join(root, "pp1", part + "--1" + tail), "w") as fh:
+                        fh.write("x")
+            if verdicts is not None:
+                with open(os.path.join(root, "pp1", _pp.VERDICTS_FILE), "w") as fh:
+                    json.dump({"invalidSubkind": invalid, "cases": [
+                        {"caseId": p + "--1", "part": p, "verdict": v, "reasons": []}
+                        for p, v in verdicts.items()]}, fh)
+            os.utime(root, (1000 + day, 1000 + day))
+            return root
+
+        def pictures(root):
+            return sorted(n for n in os.listdir(os.path.join(root, "pp1")) 
+                          if n.endswith(".png") and n != _pp.CONTROL_IDS[0] + ".png")
+
+        mixed = sweep(1, {"A": "pass", "B": "fail", "C": "warn", "D": "pass"})
+        green = sweep(2, {"A": "pass"})
+        unread = sweep(3, None)
+        invalid = sweep(4, {"A": "pass"}, invalid="parity-controls")
+        newest = [sweep(10 + i, {"A": "pass", "D": "fail" if i == 0 else "pass"})
+                  for i in range(hlib.PARTPARITY_KEEP_DIRS)]
+        for _ in range(2):   # a second pass changes nothing
+            run._prune_partparity_dirs("", self.logger)
+            self.assertEqual(["B--1.png", "B--1.thumb.png", "C--1.png", "C--1.thumb.png",
+                              "D--1.png", "D--1.thumb.png"], pictures(mixed))
+            self.assertTrue(os.path.isfile(os.path.join(mixed, "pp1", "A--1.part.json")))
+            self.assertTrue(os.path.isfile(os.path.join(mixed, "pp1", _pp.THINNED_MARKER)))
+            self.assertFalse(os.path.isdir(green))
+            self.assertEqual(2, len(pictures(unread)))
+            self.assertEqual(2, len(pictures(invalid)))
+            self.assertTrue(all(len(pictures(n)) == 4 for n in newest))
+
+    @unittest.skipUnless(os.name == "nt", "junctions")
+    def test_retention_never_goes_behind_a_link(self):
+        away = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, away, True)
+        for sub in ("sweep/pp1", "label"):
+            d = os.path.join(away, *sub.split("/"))
+            os.makedirs(d)
+            with open(os.path.join(d, "A--1.png"), "w") as fh:
+                fh.write("x")
+            with open(os.path.join(d, _pp.VERDICTS_FILE), "w") as fh:
+                json.dump({"cases": [{"caseId": "A--1", "part": "A", "verdict": "pass"}]}, fh)
+        os.makedirs(run.RESULTS_DIR, exist_ok=True)
+        for i in range(hlib.PARTPARITY_KEEP_DIRS):
+            os.makedirs(os.path.join(run.RESULTS_DIR, "2026-01-1%d_0000_X_partparity" % i, "pp1"))
+        old = os.path.join(run.RESULTS_DIR, "2026-01-01_0000_X_partparity")
+        os.makedirs(old)
+        links = {os.path.join(run.RESULTS_DIR, "2026-01-02_0000_X_partparity"): "sweep",
+                 os.path.join(old, "pp1"): "label"}
+        for link, target in links.items():
+            subprocess.run(["cmd", "/c", "mklink", "/J", link, os.path.join(away, target)],
+                           check=True, capture_output=True)
+            self.addCleanup(lambda p=link: os.path.lexists(p) and os.rmdir(p))
+        os.utime(old, (1000, 1000))
+        run._prune_partparity_dirs("", self.logger)
+        for sub in ("sweep/pp1", "label"):
+            self.assertEqual(sorted(os.listdir(os.path.join(away, *sub.split("/")))),
+                             sorted(["A--1.png", _pp.VERDICTS_FILE]))
 
     def test_a_lane_with_no_sweep_has_no_row_and_no_dir(self):
         result = self._run(_make_spec(self.template, 30, 600), source=False)

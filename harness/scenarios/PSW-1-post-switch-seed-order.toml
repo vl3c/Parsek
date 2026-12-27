@@ -16,15 +16,16 @@ tier = "daily"
 # lastRecordedUT=...` line.
 #
 # THE SHAPE, on CI-1's host (eva2-lko-crewed: the crewed Kerbal X ORBITING ~101.8 km):
-#   StartRecording on the ship, then EvaExit (release, 10 s settle). The EVA branch parks
-#   the kerbal's recording in the BackgroundMap and the switch to the kerbal arms the
-#   watch on it as a TRACKED member (`Post-switch auto-record armed: vessel='Valentina
-#   Kerman' ... tracked=True`), baseline captured on its first frame (UT ~424). For the
-#   settle the background recorder samples the kerbal (RELATIVE to the ship, about every
-#   0.2 s: measured on CI-1 `2026-11-24_1741`, where nothing promotes the kerbal for 11 s).
-#   SpinVessel then rolls the kerbal: a tracked member's attitude is measured from the
+#   With the post-switch watch switched off, StartRecording on the ship, then EvaExit
+#   (release, 4 s settle). The EVA branch parks the kerbal's recording in the BackgroundMap.
+#   A first SpinVessel at 0.001 rad/s stills the kerbal, one press of stock's `]` key leaves
+#   for the next loaded ship, the watch is switched on, and a press of `[` comes back: that
+#   switch arms the watch on the kerbal as a TRACKED member (`Post-switch auto-record armed:
+#   vessel='Valentina Kerman' ... tracked=True`), baseline captured on its first frame.
+#   Until 436 the background recorder samples the kerbal (RELATIVE to the ship, about every
+#   0.2 s). SpinVessel then rolls the kerbal: a tracked member's attitude is measured from the
 #   baseline, so the 3 deg threshold plus its 0.2 s debounce promotes it on
-#   `trigger=AttitudeChange decision=PromoteTrackedRecording`, about 10 s after the
+#   `trigger=AttitudeChange decision=PromoteTrackedRecording`, about 6 s after the
 #   baseline, with the background tail newer than the baseline point. That is the bug's
 #   exact path (the owner's play test: 5 to 16 s between switch and promotion).
 #   Then StopRecording, CommitTree, StopRecording (the in-flight commit resumes the
@@ -32,13 +33,21 @@ tier = "daily"
 #   (`playerLoad=true`), so the loader re-reads every sidecar and would report the
 #   non-monotonic point.
 #
+# WHY THE WATCH ARMS AFTER THE LET-GO (2026-12-27_1523, PARSEK-FAIL). The watch used to arm at
+# the EVA itself, so the let-go happened under it. One let-go in the last 26 archived flights of CI-1 and this lane touched
+# the hull: the kerbal lost 0.24 m/s (149 m of semi-major axis, the limit is
+# 5 m) and turned at 38 deg/s within 0.1 s, while the ship gained 0.8 m, the other half of the
+# push. `trigger=OrbitChange` promoted the kerbal 10 s before the lane's own spin, which is
+# right for the mod and leaves nothing of this lane's subject. A push now comes before the
+# baseline: the drift it leaves is a steady orbit, and the first SpinVessel takes the turn out.
+#
 # WHY THIS LANE REDS WITHOUT THE FIX (reasoned from the code). The seed runs in the same
 # call as the promotion, right after `StartRecording` opened the promoted recorder's
 # first section as ABSOLUTE (`InitializeEnvironmentAndAnchorTracking`; RELATIVE entry
 # waits for the first physics frame's `UpdateAnchorDetection`), so the old
 # `ShouldSkipSeedDueToRelativeSection` guard does not catch it and the old code logs
 # `Seed point committed: reason=post-switch attitude baseline UT=<baseline>` (the same
-# line GS-11 logs on every archived run). The committed point is ~10 s older than the
+# line GS-11 logs on every archived run). The committed point is ~6 s older than the
 # background tail, so the reload's rebuilt flat points run backwards. Three gates read
 # that: the REQUIRED skip line is missing, the FORBIDDEN `Seed point committed: reason=
 # post-switch attitude baseline` is present, and the FORBIDDEN `non-monotonic flat
@@ -50,12 +59,12 @@ tier = "daily"
 #     the two subjects cannot share one flight; a new spec.
 #   2 waits: explicit-UT WarpToUT at 1x only (the kerbal must stay unpacked and in physics
 #     for the attitude trigger and the background sampler).
-#   3 dwell: 442 is the EvaExit settle end (~435 measured on CI-1) plus a few seconds for
-#     the debounce and the promoted recorder's first samples.
+#   3 dwell: the EvaExit settle ends about 429; 436 leaves a background tail of about 6 s
+#     behind the baseline, 442 a few seconds for the debounce and the first samples.
 #   4, 5 no burns, no coasts.  6 deterministic: `[retry] policy = "none"`.
 #   7 count windows pinned after the reading flight.  8, 9 measured after the first green.
 # =====================================================================================
-description = "Post-switch seed order (todo POST-SWITCH-BASELINE-SEED-BACKDATED): StartRecording on the orbiting Kerbal X, EvaExit so the kerbal becomes a tracked background member watched by the post-switch watch while the background recorder keeps sampling it, SpinVessel on the kerbal ~10 s later so the attitude trigger promotes it, then commit, save and a Cold save-file reload. Gates the Verbose `Seed point skipped` line for the post-switch attitude baseline and forbids a committed backdated seed, load-time non-monotonic flat points and failed unrecorded-gap heals."
+description = "Post-switch seed order (todo POST-SWITCH-BASELINE-SEED-BACKDATED): StartRecording on the orbiting Kerbal X, EvaExit with the post-switch watch off so the kerbal becomes a tracked background member, ] away and [ back with the watch on so it is watched while the background recorder keeps sampling it, SpinVessel on the kerbal ~6 s later so the attitude trigger promotes it, then commit, save and a Cold save-file reload. Gates the Verbose `Seed point skipped` line for the post-switch attitude baseline and forbids a committed backdated seed, load-time non-monotonic flat points and failed unrecorded-gap heals."
 instanceProfile = "stock-minimal"
 tags = ["PSW-1", "post-switch", "auto-record-first-mod-switch", "bg-member", "eva",
         "seed-order", "cold-reload", "kerbin", "sandbox"]
@@ -73,15 +82,24 @@ steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
-  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   # The skip line and the seed lines are Verbose.
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   # CI-1's LoadGame race wait: past onFlightReady and the unpack before recording starts.
   { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                      expect = "OK" },
-  # The EVA split parks the kerbal in the BackgroundMap; the switch to it arms the watch
-  # as a tracked member. The 10 s settle is the background tail the baseline falls behind.
-  { cmd = "EvaExit",    args = { release = "true", settleSeconds = "10" },        expect = "OK", budget = 120 },
+  # The EVA split parks the kerbal in the BackgroundMap. The watch is still off: a let-go that
+  # touches the hull changes the kerbal's orbit here, where nothing is armed.
+  { cmd = "EvaExit",    args = { release = "true", settleSeconds = "4" },         expect = "OK", budget = 120 },
+  # Whatever turn the let-go gave the kerbal is taken out (0.001 rad/s: 0.4 deg until 436).
+  { cmd = "SpinVessel", args = { rate = "0.001" },                                expect = "OK" },
+  # `]` away and `[` back, stock's own keys over one fixed ring of loaded vessels. The switch
+  # back arms the watch as a tracked member, on a kerbal that drifts freely.
+  { cmd = "CycleVessel", args = { direction = "next", key = "true" },             expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "CycleVessel", args = { direction = "prev", key = "true" },             expect = "OK" },
+  # The background tail the baseline falls behind.
+  { cmd = "WarpToUT",   args = { ut = "436", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "psw1-spin" },                          expect = "OK" },
   # THE SUBJECT: roll the watched kerbal past the 3 deg attitude threshold.
   { cmd = "SpinVessel", args = { rate = "0.5" },                                  expect = "OK" },
@@ -133,10 +151,10 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame x2 660 each, SetSetting x4 480, WarpToUT x2 660 each, StartRecording 240,
-# EvaExit 180, MissionMark x2 240, SpinVessel 120, RecordingState 120, StopRecording x2 240,
-# CommitTree 180, SaveGame 180, FlushAndQuit 120 -> 4620. The ceiling clears it.
-budgetSeconds = 4680
+# LoadGame x2 660 each, SetSetting x5 600, WarpToUT x3 660 each, StartRecording 240,
+# EvaExit 180, SpinVessel x2 240, CycleVessel x2 240, MissionMark x2 240, RecordingState 120,
+# StopRecording x2 240, CommitTree 180, SaveGame 180, FlushAndQuit 120 -> 5760.
+budgetSeconds = 5820
 
 [retry]
 policy = "none"

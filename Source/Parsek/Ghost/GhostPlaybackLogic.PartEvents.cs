@@ -255,7 +255,7 @@ namespace Parsek
                         break;
                     }
                     // A seat dismount the recording ends on: the kerbal stays in his seat until
-                    // the ghost ends (ReleaseHeldDismountKerbalPart), then his EVA ghost takes over.
+                    // his EVA ghost is drawn or this ghost ends (ReleaseHeldDismountKerbalPart).
                     if (IsHeldDismountEvent(state, evt))
                     {
                         tally.Record(

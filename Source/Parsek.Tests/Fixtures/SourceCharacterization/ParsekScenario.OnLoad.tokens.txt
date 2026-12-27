@@ -616,6 +616,7 @@ A:ctx.Phase
 S:"cold-start"
 A:initialLoadDone
 C:SidecarVersionResolution.BeginColdLoad
+C:SnapshotQuickRead.BeginColdLoad
 A:ctx.Phase
 S:"quarantine-restore"
 C:ParsekFileCollector.RestoreQuarantinedNamedBy
@@ -687,6 +688,8 @@ S:" rp="
 S:"<no-rp>"
 S:") for takeover "
 S:": the load-time sweep discards its attempt, no pool is written down"
+C:KeepSessionTreeReplaying
+S:"uninstall-gap"
 C:scenario.ClearActiveReFlySessionMarker
 S:"uninstall-gap"
 C:ParsekLog.Info
@@ -940,6 +943,7 @@ C:LogSidecarLockSummary
 C:SidecarLockRetry.EndScope
 C:SidecarVersionResolution.End
 S:"cold-onload"
+C:SnapshotQuickRead.End
 C:KerbalLoadRepairDiagnostics.Reset
 A:ctx.LoadedRecordingCount
 C:SafeCommittedRecordingCount

@@ -1,8 +1,9 @@
 """Drift and shape gates for `CS Orbiter.craft` (CS-4's craft, in the `cs-career-mc1`
 fixture), `CS Mun Flyby.craft` (CS-5's, `--variant mun`, in `cs-career-ts1`),
 `CS Mun Lander.craft` (CS-7's first cut, `--variant lander`, in `cs-career-mun2`),
-`CS Mun Science.craft` (CS-6c's, `--variant munsci`, in `cs-career-mun3`) and
-`CS Mun Solar Lander.craft` (CS-7's re-cut, `--variant solar`, in `cs-career-mun4`).
+`CS Mun Science.craft` (CS-6c's, `--variant munsci`, in `cs-career-mun3`),
+`CS Mun Solar Lander.craft` (CS-7's re-cut, `--variant solar`, in `cs-career-mun4`) and
+`CS Tour Orbiter.craft` (TOUR-2's, `--variant tour`, in `cs-career-mun4`).
 
 The craft is BUILT BY CONSTRUCTION by `harness/tools/build_cs_orbiter_craft.py` from
 part tails lifted byte-for-byte out of stock craft. A hand edit to the craft, a change to
@@ -932,6 +933,56 @@ class CsMunSolarLanderCraftTests(unittest.TestCase):
         predicted = round(self.fig["cost"]) + 35
         self.assertRegex("Game state: FundsChanged -%d (VesselRollout)" % predicted,
                          rollout[0])
+
+
+TOUR_CRAFT = os.path.join(HARNESS_ROOT, "fixtures", "saves", "cs-career-mun4",
+                          "Ships", "VAB", "CS Tour Orbiter.craft")
+TOUR_SPEC = os.path.join(HARNESS_ROOT, "scenarios",
+                         "TOUR-2-tour-flown-home-then-rewound.toml")
+
+
+class CsTourOrbiterCraftTests(unittest.TestCase):
+    """`CS Tour Orbiter.craft` (TOUR-2's craft, `--variant tour`, in `cs-career-mun4`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.b = _load_builder()
+
+    def test_the_committed_craft_is_byte_identical_to_a_fresh_derivation(self):
+        self.assertEqual([], self.b.tour_check())
+        self.assertEqual([], self.b.check())
+
+    def test_it_is_cs_orbiter_with_a_probe_core_and_a_battery_above_the_pod(self):
+        mine = _parts(_read(TOUR_CRAFT))
+        for name in ("batteryBankMini", "probeCoreOcto.v2"):
+            mine.remove(name)
+        self.assertEqual(sorted(_parts(_read(CRAFT))), sorted(mine))
+        text = _read(TOUR_CRAFT)
+        self.assertRegex(text, r"(?m)^\tattN = top,batteryBankMini_\d+_0\|0\.6423756\|0$")
+        self.assertRegex(text, r"(?m)^\tattN = bottom,probeCoreOcto\.v2_\d+_0\|-0\.01508113\|0$")
+        self.assertRegex(text, r"(?m)^ship = CS Tour Orbiter$")
+        self.assertEqual("mk1pod.v2", _parts(text)[0])
+
+    def test_every_child_is_linked_from_its_parent(self):
+        text = _read(TOUR_CRAFT)
+        for token in re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]:
+            with self.subTest(part=token):
+                self.assertIn("\tlink = %s\n" % token, text)
+
+    def test_every_part_is_on_the_hosts_tech(self):
+        allowed = set()
+        for node in TECH_ON_TS1 + TECH_RESEARCHED_FOR_CS7 + TECH_RESEARCHED_FOR_POWER:
+            allowed |= _unlocks(node)
+        self.assertEqual([], sorted(set(_parts(_read(TOUR_CRAFT))) - allowed))
+
+    def test_the_spec_flies_it_as_cs4_flew_cs_orbiter(self):
+        spec = load_toml(TOUR_SPEC)
+        self.assertEqual("fixtures/saves/cs-career-mun4", spec["fixture"]["saveTemplate"])
+        crafts = [s["args"]["craft"] for s in spec["driver"]["steps"]
+                  if s.get("cmd") == "GoToEditor"]
+        self.assertEqual(self.b.TOUR_SHIP_NAME, crafts[0])
+        self.assertEqual(load_toml(SPEC)["driver"]["missionParams"],
+                         spec["driver"]["missionParams"])
 
 
 if __name__ == "__main__":

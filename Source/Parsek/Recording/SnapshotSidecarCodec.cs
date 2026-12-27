@@ -557,7 +557,9 @@ namespace Parsek
         private static ConfigNode DeserializeWrappedPayload(string serialized, out string nodeName)
         {
             nodeName = null;
-            ConfigNode parsed = ConfigNode.Parse(serialized);
+            bool quick = SnapshotQuickRead.TryRead(serialized, out ConfigNode parsed);
+            if (!quick)
+                parsed = ConfigNode.Parse(serialized);
             if (parsed == null)
                 return null;
 
@@ -569,7 +571,9 @@ namespace Parsek
                 return null;
 
             nodeName = wrapper.nodes[0].name;
-            return wrapper.nodes[0].CreateCopy();
+            // The quick reader gives back only trees a copy would not change, and nothing else
+            // holds this one.
+            return quick ? wrapper.nodes[0] : wrapper.nodes[0].CreateCopy();
         }
 
         private static byte[] Compress(byte[] payload)

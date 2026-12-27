@@ -53,7 +53,7 @@ namespace Parsek
         {
             var body = new StringBuilder();
             foreach (RaceGameMod mod in ticked)
-                Add(body, "mod", mod.Folder, Cell(mod.Title), Cell(mod.Version));
+                Add(body, "mod", mod.FolderName, Cell(mod.Title), Cell(mod.Version));
             foreach (IGrouping<string, RaceTechNode> node in seen.Nodes.GroupBy(n => n.Id))
                 Add(body, "node", node.First().Line);
             AddAll(body, "upgrade", shipped.Upgrades, seen.Upgrades);
@@ -92,9 +92,9 @@ namespace Parsek
                 string name = GameplayFingerprint.Clean(part.Name);
                 RaceContentPart known;
                 shipped.Parts.TryGetValue(name, out known);
-                bool ofMod = RaceModCatalog.Find(ticked, part.Folder) != null
+                bool ofMod = RaceModCatalog.Find(ticked, part.FolderName) != null
                     // A patch that copies a stock part leaves the copy in stock's file.
-                    || (known == null && RaceModCatalog.KindOf(part.Folder) == RaceModKind.Stock);
+                    || (known == null && RaceModCatalog.KindOf(part.FolderName) == RaceModKind.Stock);
                 if (!ofMod && known == null)
                     continue;
                 RacePartMatch match = ofMod ? null : known.Match(part.Values, GameplayFingerprint.Clean(part.Node), part.EntryCost, none);

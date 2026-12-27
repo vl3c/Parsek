@@ -84,7 +84,7 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 34, max = 34 }
+count = { min = 35, max = 35 }
 
 # Armed 2026-09-24 off the first flight on the fix, `2026-09-23_2210` (PASS attempt 1):
 # the fixture's 30 recordings plus the undock's two children, the re-docked child and
@@ -95,7 +95,8 @@ count = { min = 34, max = 34 }
 gating          = true
 trees           = { min = 3, max = 3 }
 committedTrees  = { min = 3, max = 3 }
-recordings      = { min = 34, max = 34 }
+# 34 -> 35 on 2026-12-27: the resumed ship goes on in a new segment, one more recording without a terminal.
+recordings      = { min = 35, max = 35 }
 branchPoints    = { Dock = { min = 3, max = 3 }, Undock = { min = 2, max = 2 }, JointBreak = { min = 15, max = 15 } }
 # Destroyed RE-PINNED 19 -> 18 2026-10-13: since #2015 a non-final chain segment is not finalized
 # as a leaf (`FinalizeIndividualRecording: '8267c27c...' is a non-final chain segment`), so one

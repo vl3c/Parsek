@@ -8,7 +8,9 @@ namespace Parsek
     // parent recording ends one recorded frame after the Decoupled event of the kerbal part. The
     // parent ghost keeps that part drawn until its end and the EVA ghost starts with no settle,
     // so the kerbal is never blank between the seat and his EVA ghost
-    // (todo SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24). The hold reads the recording's own EVA split,
+    // (todo SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24). A parent ghost carried on past its end until the
+    // ship's next piece is drawn (SeamCarry) lets the kerbal go when his EVA ghost is drawn
+    // (todo SEAT-DISMOUNT-KERBAL-TWICE). The hold reads the recording's own EVA split,
     // never the event alone: a crash that throws a seated kerbal also decouples his part near the
     // end, and his own ghost is drawn from the break. No recorded UT moves.
     internal static partial class GhostPlaybackLogic
@@ -131,6 +133,7 @@ namespace Parsek
             if (FindKerbalDecoupledAtRecordingEnd(traj) == 0u)
             {
                 state.heldDismountKerbalPartPid = 0u;
+                state.heldDismountEvaRecordingId = null;
                 return;
             }
             BindHeldDismountKerbalPart(state, traj, GetHeldDismountTree(traj));
@@ -143,6 +146,7 @@ namespace Parsek
             if (state == null) return;
             string reason = ClassifyHeldDismount(traj, tree, out uint pid, out string evaChildId);
             state.heldDismountKerbalPartPid = pid;
+            state.heldDismountEvaRecordingId = evaChildId;
             if (reason == HeldDismountNoKerbalDecouple) return;
             string endUT = traj != null ? traj.EndUT.ToString("F3", CultureInfo.InvariantCulture) : "?";
             if (pid == 0u)
@@ -158,7 +162,7 @@ namespace Parsek
                 $"Seat dismount at recording end: vessel='{state.vesselName ?? "unknown"}' " +
                 $"rec={state.recordingId ?? "(none)"} kerbalPartPid={pid.ToString(CultureInfo.InvariantCulture)} " +
                 $"evaRec={evaChildId ?? "(none)"} endUT={endUT}: " +
-                "the kerbal part stays drawn until the ghost ends");
+                "the kerbal part stays drawn until his own ghost is or this one ends");
         }
 
         /// <summary>Pure: whether a part event is the held dismount (its hide waits for the
@@ -170,10 +174,12 @@ namespace Parsek
                && evt.partPersistentId == state.heldDismountKerbalPartPid;
 
         /// <summary>
-        /// The ghost reached its end: the held kerbal part goes now, so a ghost held past its end
-        /// (a watch hold) never draws the kerbal beside his EVA ghost. Idempotent.
+        /// The ghost reached its end, or his EVA ghost is drawn while this one is carried past it: the
+        /// held kerbal part goes now, so a ghost drawn past its end (a seam, a watch hold) never
+        /// shows the kerbal beside his EVA ghost. <paramref name="when"/> words the log line. Idempotent.
         /// </summary>
-        internal static void ReleaseHeldDismountKerbalPart(GhostPlaybackState state, int recIdx)
+        internal static void ReleaseHeldDismountKerbalPart(
+            GhostPlaybackState state, int recIdx, string when = "at the ghost's end")
         {
             if (state == null || state.heldDismountKerbalPartPid == 0u || state.ghost == null) return;
             uint pid = state.heldDismountKerbalPartPid;
@@ -185,7 +191,7 @@ namespace Parsek
                 HideGhostPart(state.ghost, pid);
             RemovePartSubtreeFromLogicalPresence(state.logicalPartIds, pid, tree);
             ParsekLog.VerboseRateLimited("GhostVisual", "seat-dismount-release-" + recIdx.ToString(CultureInfo.InvariantCulture),
-                $"Seat dismount kerbal part hidden at the ghost's end: #{recIdx.ToString(CultureInfo.InvariantCulture)} " +
+                $"Seat dismount kerbal part hidden {when}: #{recIdx.ToString(CultureInfo.InvariantCulture)} " +
                 $"vessel='{state.vesselName ?? "unknown"}' kerbalPartPid={pid.ToString(CultureInfo.InvariantCulture)}", 5.0);
         }
 

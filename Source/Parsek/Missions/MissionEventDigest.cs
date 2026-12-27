@@ -455,7 +455,8 @@ namespace Parsek
                 TerminalState state = rec.TerminalStateValue.Value;
                 if (state == TerminalState.Docked || state == TerminalState.Boarded)
                     continue;
-                string verb = MissionCompositionBuilder.TerminalName(rec.TerminalStateValue);
+                string verb = MissionCompositionBuilder.TerminalName(rec.TerminalStateValue,
+                    EscapingEnding.Is(rec));
                 if (string.IsNullOrEmpty(verb))
                     continue;
                 rows.Add(new MissionEventRow

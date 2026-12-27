@@ -76,6 +76,8 @@ namespace Parsek
             {
                 clearedMarkerSessionId = marker.SessionId;
                 LogMarkerInvalid(marker, validation.Reason, validation.Details);
+                // The loaded world is the session's: the ships its start took out are not in it.
+                ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: true, sessionEnd: "invalid-marker");
                 scenario.ClearActiveReFlySessionMarker("marker-cleared");
                 // The session-scoped prune hand-over dies with the session it
                 // belonged to (see ReFlyProvisionalRetirement): reaching this
@@ -367,8 +369,9 @@ namespace Parsek
                         Recording tip = EffectiveState.FindCommittedRecordingByIdRaw(tipId);
                         if (tip != null && tip.MergeState != MergeState.Immutable)
                         {
+                            // .sfs metadata only: not FilesDirty, which would advance the sidecar epoch a
+                            // supply route built from this recording compares (as TreeCommitService does).
                             tip.MergeState = MergeState.Immutable;
-                            tip.FilesDirty = true;
                             ParsekLog.Verbose(SweepTag,
                                 $"Missing rewind-point quicksave concluded slot={s} " +
                                 $"rp={rp.RewindPointId} tip={tipId} -> Immutable");
@@ -476,8 +479,9 @@ namespace Parsek
                         continue;
                     }
 
+                    // .sfs metadata only: not FilesDirty, which would advance the sidecar epoch a
+                    // supply route built from this recording compares (as TreeCommitService does).
                     tip.MergeState = MergeState.Immutable;
-                    tip.FilesDirty = true;
                     result.Sealed++;
                     if (result.Sealed <= SupersedeCommit.PreRewindKeepLogCap)
                     {

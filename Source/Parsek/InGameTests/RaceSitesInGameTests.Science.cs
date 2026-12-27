@@ -59,7 +59,7 @@ namespace Parsek.InGameTests
         {
             InGameAssert.IsTrue(craft != null && craft.LandedOrSplashed, "the craft stands on the " + where);
             string name = Vessel.GetLandedAtString(craft.landedAt);
-            ParsekLog.Info(Tag, "HomeMiniBiomes: home=" + HomeSite.Slot + " " + where + " landedAt='" + craft.landedAt + "' biome='"
+            ParsekLog.Info(Tag, "HomeMiniBiomes: home=" + HomeSite.SiteSlot + " " + where + " landedAt='" + craft.landedAt + "' biome='"
                 + name + "' map='" + ScienceUtil.GetExperimentBiome(world, craft.latitude, craft.longitude) + "' parts=" + craft.parts.Count);
             return name;
         }

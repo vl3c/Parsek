@@ -62,7 +62,9 @@ namespace Parsek
     ///     <c>tree.Recordings</c> as a zero-point leaf, but it is STILL in the
     ///     flat committed-recordings list where
     ///     <c>RewindInvoker.AddProvisional</c> put it at invoke time, so the merge
-    ///     finds it and reaches the named refusal.
+    ///     finds it and reaches the named refusal. (That journaled merge kept the empty
+    ///     attempt as a row, so <c>MergeDialog.DetachEmptyReFlyAttempt</c> now takes it off
+    ///     the list first and both routes conclude the same way.)
     ///   </description></item>
     ///   <item><description>
     ///     S4.2 (2026-08-11, red): a quicksave/quickload happened between the

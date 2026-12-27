@@ -10,6 +10,9 @@ namespace Parsek
         // The rows carried this frame that wait for their successors' ghosts.
         private readonly List<int> seamCarriedRows = new List<int>();
 
+        // IsGhostDrawnNow, made once so that asking allocates nothing.
+        private Func<int, bool> isGhostDrawnNow;
+
         /// <summary>
         /// Is row <paramref name="i"/>'s ghost carried across its seam at <paramref name="ut"/>, and from which UT?
         /// Only a ghost that is already drawn, and only while a recording that takes its ship over is played.
@@ -42,11 +45,12 @@ namespace Parsek
         private bool AreSeamSuccessorsDrawn(int[] successors)
         {
             for (int k = 0; k < successors.Length; k++)
-                if (!IsSkippedThisFrame(successors[k])
-                    && !(HasDrawnGhost(successors[k]) && IsGhostMeshActive(ghostStates[successors[k]])))
+                if (!IsSkippedThisFrame(successors[k]) && !IsGhostDrawnNow(successors[k]))
                     return false;
             return true;
         }
+
+        private bool IsGhostDrawnNow(int index) => HasDrawnGhost(index) && IsGhostMeshActive(ghostStates[index]);
 
         private bool IsSkippedThisFrame(int index) =>
             frameFlags != null && index < frameFlags.Length && frameFlags[index].skipGhost;
@@ -109,13 +113,18 @@ namespace Parsek
 
         /// <summary>
         /// After every row had its turn: a carried ghost whose successors came up this frame goes off in it, so the ship is
-        /// not drawn twice. A watched one stays until the watch has moved on.
+        /// not drawn twice. A watched one stays until the watch has moved on. A kerbal it shows in his seat goes in the
+        /// frame his own ghost comes up, which is some frames before the ship he left does (todo SEAT-DISMOUNT-KERBAL-TWICE).
         /// </summary>
         private void HideCarriedGhostsTakenOver(TrajectoryPlaybackFlags[] flags)
         {
             for (int k = 0; k < seamCarriedRows.Count; k++)
             {
                 int i = seamCarriedRows[k];
+                if (ghostStates.TryGetValue(i, out GhostPlaybackState carried) && carried != null
+                    && SeamCarry.IsSeatedKerbalTakenOver(flags, i, carried.heldDismountEvaRecordingId,
+                        isGhostDrawnNow ?? (isGhostDrawnNow = IsGhostDrawnNow)))
+                    GhostPlaybackLogic.ReleaseHeldDismountKerbalPart(carried, i, "as his own ghost is drawn");
                 if (i >= flags.Length || flags[i].seamSuccessors == null || (IsGhostHeld != null && IsGhostHeld(i))
                     || !ghostStates.TryGetValue(i, out GhostPlaybackState state) || !HasLoadedGhostVisuals(state)
                     || !AreSeamSuccessorsDrawn(flags[i].seamSuccessors) || !IsGhostMeshActive(state))

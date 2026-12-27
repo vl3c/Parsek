@@ -273,6 +273,15 @@ namespace Parsek.Logistics
         /// </summary>
         public double CreatedUT = -1.0;
 
+        /// <summary>
+        /// Dormant routes only: true when a Re-Fly put this route to sleep while it was running,
+        /// so it switches itself on when the clock reaches <see cref="CreatedUT"/> again (owner
+        /// ruling 2026-12-27). False comes back Paused. Set by
+        /// <c>RouteRewindClassifier.ReconcileStoreAtRewind</c>, cleared when the route comes
+        /// back; sparse in the codec.
+        /// </summary>
+        public bool RunsWhenBack;
+
         /// <summary>Lifecycle state. Always mutate through <see cref="TransitionTo"/>.</summary>
         public RouteStatus Status = RouteStatus.Active;
 
@@ -561,6 +570,14 @@ namespace Parsek.Logistics
         /// (Phase 4). Default -1 (unset / no backing mission).
         /// </summary>
         public double RecordedDockUT = -1.0;
+
+        /// <summary>
+        /// Recorded undock UT that ends the part of the flight this route uses: the last undock
+        /// of its last stop. The flight after it stays re-flyable while the route exists (owner
+        /// ruling 2026-12-27); read through <see cref="RouteLastUndock.Of"/>, which finds it in
+        /// the flight for a route stored without it. Default -1; sparse in the codec.
+        /// </summary>
+        public double LastUsedUndockUT = -1.0;
 
         /// <summary>
         /// (M-MIS-5 P2b) Recorded ORIGIN UNDOCK UT lifted from the origin

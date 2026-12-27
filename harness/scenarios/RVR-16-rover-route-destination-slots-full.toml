@@ -3,8 +3,8 @@ id = "RVR-16-rover-route-destination-slots-full"
 tier = "nightly"
 # =====================================================================================
 # THE SLOTS FILL UP: a full tank and three free inventory slots. The first run delivers its
-# three stored parts and no fuel, and takes the last slots; the second is held because nothing
-# fits any more. RVR-2 is the same route with room for both; RVR-20 is the mirror (an empty
+# three stored parts and no fuel, the second the two parts that still fit, and the third is held
+# because nothing fits any more. RVR-2 is the same route with room for both; RVR-20 is the mirror (an empty
 # tank, no free slot).
 #
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day): a run flies when
@@ -14,20 +14,29 @@ tier = "nightly"
 # FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on `2026-09-03_2025`, last flown on
 # `2026-09-27_1327`.
 #
+# RE-PINNED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more, and a part goes on a stack of its kind
+# before it takes an empty slot). NOT FLOWN SINCE. Two `action=cargo` steps raise the numbers of
+# the two parts the endpoint already holds one space of, so it is the slots that run out here and
+# not the numbers; the stack takes a kit per run, so the slots last one run longer (three runs).
+#
 # WHAT THE LANE NO LONGER SHOWS, AND WHY IT CANNOT. Under the old rule the second run was held
 # with the `stored-part:evaChute` token. The token of a held run names the first cargo of the
 # first delivering stop, resources before stored parts, so a route that records any fuel names
 # the fuel. `stored-part:<name>` is now reachable only on a route whose first delivering stop
-# records no resource at all; no committed fixture has one, and that spelling is covered by
-# xUnit alone (`RouteDestinationCapacityCheckTests`).
+# records no resource at all: lane RVR-33 (authored 2026-12-27) and xUnit
+# (`RouteDestinationCapacityCheckTests`) hold that spelling.
 #
 # THE AMOUNTS, from the recorded window and the endpoint `rover fuel 0` (pid 2123618197):
 #   * Run 1 (`cycle-0`): 97.6 LiquidFuel into a full tank is 0 of 97.6, so no fuel is written at
-#     all; one evaChute, one evaScienceKit and one DeployedCentralStation go into the three free
-#     slots of six. A partial delivery, which counts as a completed run.
-#   * Run 2 (`cycle-1`): no fuel room, no slot. Held.
+#     all; one evaChute, one evaScienceKit and one DeployedCentralStation go in: the kit
+#     on the stack of two already there, the other two into two of the three free slots. A partial
+#     delivery, which counts as a completed run.
+#   * Run 2 (`cycle-1`): the chute takes the last slot and the kit fills the stack; no room for the
+#     DeployedCentralStation. Partial again.
+#   * Run 3 (`cycle-2`): no fuel room, no slot, no room on the stack. Held.
 # =====================================================================================
-description = "The slots fill up. The destination's tank is staged full at 400/400 with three of six inventory slots free, so run 1 delivers its three stored parts and no fuel (a partial delivery, LiquidFuel 0 of 97.6, no Delivery write line at all), and run 2 is held DestinationFull because nothing fits any more, naming LiquidFuel, and spends the armed pause as a held run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): the tank was staged at 100, and with room for fuel run 2 would now fly on the fuel alone. The stored-part: hold token this lane used to show is now reachable only on a route that records no resource, which no committed fixture is. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2025."
+description = "The slots fill up. The destination's tank is staged full at 400/400 with three of six inventory slots free, so run 1 delivers its three stored parts and no fuel (a partial delivery, LiquidFuel 0 of 97.6, no Delivery write line at all), run 2 delivers the two parts that still fit, and run 3 is held DestinationFull because nothing fits any more, naming LiquidFuel, and spends the armed pause as a held run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): the tank was staged at 100, and with room for fuel the last run would now fly on the fuel alone. The stored-part: hold token this lane used to show is now reachable only on a route that records no resource (lane RVR-33). FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2025. RE-PINNED 2026-12-27 for the cargo settings (one space per part type, stacks filled first), not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-hold",
         "partial-delivery", "destination-full", "live-state", "recorded-fixture", "RVR-16", "matrix"]
@@ -35,7 +44,7 @@ tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-hold
 [fixture]
 # `rover-route-recorded`, RVR-2's host, unchanged. What this lane needs from it is
 # RVR-2's list plus ONE thing that lane never used: an endpoint whose inventory has
-# exactly THREE free slots of six, so three stored parts fit once and not twice.
+# exactly THREE free slots of six and a half full stack of evaScienceKits.
 # That is the post-repair state `build_rover_route_recorded.py` step 3 produces and
 # `verify_endpoint_inventory` pins, and it is re-derived against this lane's tokens by
 # `RoverRouteEndpointMatrixTests` in `harness/lib`.
@@ -56,7 +65,7 @@ resources = { LiquidFuel = 400 }
 
 [driver]
 kind = "seam"
-# RVR-2's steps up to its second run, apart from the route name: the driver is the control and
+# RVR-2's steps, apart from the route name: the driver is the control and
 # the `liveState` block is the variable. `verboseLogging = true` is REQUIRED: several tokens
 # below are Verbose lines.
 steps = [
@@ -67,10 +76,14 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "SealSlot",     args = { tree = "73e50f1e3aa24c299919016cd9e92269" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "create", tree = "73e50f1e3aa24c299919016cd9e92269", name = "RVR16 Slot Limit" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR16 Slot Limit", item = "evaChute", spaces = "9" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "RVR16 Slot Limit", item = "DeployedCentralStation", spaces = "9" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "send-once", route = "RVR16 Slot Limit" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump",     args = { ut = "1600" },                             expect = "OK", budget = 300 },
   { cmd = "RouteCommand", args = { action = "send-once", route = "RVR16 Slot Limit" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump",     args = { ut = "2200" },                             expect = "OK", budget = 300 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR16 Slot Limit" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "2800" },                             expect = "OK", budget = 300 },
   { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
@@ -109,8 +122,9 @@ count = { min = 5, max = 5 }
 #   6-11  RUN 1, parts only: room found, three stores in plan order, the partial line with
 #         `LiquidFuel 0/97.6` (the witness of the staged tank), and the summary with
 #         `resources=0`.
-#   12-14 RUN 2 held, at three producers: the check, the stored hold, the BLOCKED line.
-#   15-17 the armed pause spent by a BLOCKED run, and its lifecycle marker.
+#   12-14 RUN 2, the last slot: two parts of three, `partial=1`.
+#   15-17 RUN 3 held, at three producers: the check, the stored hold, the BLOCKED line.
+#   18-20 the armed pause spent by a BLOCKED run, and its lifecycle marker.
 # The route ends `Paused` with `LastHoldKind = DestinationFull`; no `status=DestinationFull`
 # exists on the loop path.
 required  = [
@@ -125,9 +139,12 @@ required  = [
   "Inventory store: route=.* dest=rover fuel 0 pid=2123618197 part=DeployedCentralStation .* units=1/1 path=loaded",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 PARTIAL - delivered less than recorded: LiquidFuel 0/97\\.6",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=0 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=1",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 0/97\\.6; DeployedCentralStation 1/1 not placed",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=0 inventoryUnits=2/2 inventoryUnitsSkipped=1 partial=1",
+  "LifecycleMarker: route .* type=RoutePaused reason=delivered-partial-then-paused",
   "DestinationHasCapacity: route [0-9a-f]{8} destination FULL stop=0 short=LiquidFuel - nothing fits at any stop",
   "Route [0-9a-f]{8} hold recorded kind=DestinationFull detail=LiquidFuel",
-  "cycle=cycle-1 BLOCKED kind=DestinationFull reason=LiquidFuel",
+  "cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
   "ArmedPause: route .* BLOCKED cycle consumed the armed pause",
   "reason=blocked-then-paused armedBy=send-once hold kind=DestinationFull",
   "LifecycleMarker: route .* type=RoutePaused reason=blocked-then-paused",
@@ -135,12 +152,12 @@ required  = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "routecommand rejected",
-  # THE STAGING'S OWN FALSIFICATION: any fuel written means the tank was not full. A hold on the
-  # first run would mean the free slots were not free. The route starts at the Space Center, so
+  # THE STAGING'S OWN FALSIFICATION: any fuel written means the tank was not full. A hold on either
+  # of the first two runs would mean the free slots were not free. The route starts at the Space Center, so
   # nothing can be short at the source.
   "Delivery write:",
-  "cycle=cycle-0 BLOCKED",
-  "(?s)(?:Inventory store: .*){4}",
+  "cycle=cycle-[01] BLOCKED",
+  "(?s)(?:Inventory store: .*){6}",
   "BLOCKED kind=OriginLacksCargo",
 ]
 
@@ -163,24 +180,24 @@ branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
 [expectations.routes]
 # ARMED 2026-09-10 off the reading run `2026-09-10_1726`. RE-PINNED 2026-12-23: the numbers are
 # the same ones (one completed run, one held run), but the run they count is a parts-only
-# delivery now, read on `2026-12-23_1435`.
+# delivery now, read on `2026-12-23_1435`. RE-PINNED 2026-12-27: two completed runs, one held.
 gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { min = 0, max = 0 }
 stops           = { min = 1, max = 1 }
 sourceRefs      = { min = 2, max = 2 }
-completedCycles = { min = 1, max = 1 }
+completedCycles = { min = 2, max = 2 }
 skippedCycles   = { min = 1, max = 1 }
 statuses        = { Paused = { min = 1, max = 1 } }
 
 [runtime]
 # RVR-2's budget arithmetic, unchanged: `run.py` gives EVERY deferred seam verb
 # `required_step_wait(max(step budget, SEAM_FALLBACK_DEFERRAL_SECONDS=600))` = 660 s
-# regardless of the declared step budget. LoadGame and both TimeJumps are deferred, so
-# the worst case is 660 x 3 = 1980; the six synchronous route/seal/save verbs add their
-# own budgets on top. 2400 clears it, and RVR-2's runs came in at 50 s wall on the
+# regardless of the declared step budget. LoadGame and the three TimeJumps are deferred,
+# so the worst case is 660 x 4 = 2640; the synchronous route/seal/save verbs add their
+# own budgets on top. 3000 clears it, and RVR-2's runs came in at 50 s wall on the
 # identical driver.
-budgetSeconds = 2400
+budgetSeconds = 3000
 
 [retry]
 policy = "once"

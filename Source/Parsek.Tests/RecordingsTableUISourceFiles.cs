@@ -26,9 +26,11 @@ namespace Parsek.Tests
         internal const string GroupTree = "RecordingsTableUI.GroupTree.cs";
         internal const string LoopPeriod = "RecordingsTableUI.LoopPeriod.cs";
         internal const string RewindColumns = "RecordingsTableUI.RewindColumns.cs";
+        internal const string RowTexts = "RecordingsTableUI.RowTexts.cs";
         internal const string SectionHeaders = "RecordingsTableUI.SectionHeaders.cs";
         internal const string SortAndStatus = "RecordingsTableUI.SortAndStatus.cs";
         internal const string TableRows = "RecordingsTableUI.TableRows.cs";
+        internal const string TreeModel = "RecordingsTableUI.TreeModel.cs";
         internal const string UnfinishedFlights = "RecordingsTableUI.UnfinishedFlights.cs";
         internal const string VisibleRows = "RecordingsTableUI.VisibleRows.cs";
         internal const string WatchButton = "RecordingsTableUI.WatchButton.cs";
@@ -36,8 +38,8 @@ namespace Parsek.Tests
 
         internal static readonly string[] SplitFileNames =
         {
-            GroupAggregates, GroupTree, LoopPeriod, RewindColumns, SectionHeaders, SortAndStatus, TableRows,
-            UnfinishedFlights, VisibleRows, WatchButton, Window,
+            GroupAggregates, GroupTree, LoopPeriod, RewindColumns, RowTexts, SectionHeaders, SortAndStatus,
+            TableRows, TreeModel, UnfinishedFlights, VisibleRows, WatchButton, Window,
         };
 
         /// <summary>

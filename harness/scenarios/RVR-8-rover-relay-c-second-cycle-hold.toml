@@ -15,8 +15,8 @@ tier = "nightly"
 #
 # THE AMOUNTS, all from the fixture's own windows and tanks:
 #   * Run 1: B gives 154.3999999999952 (200 -> 45.6000000000048) and its three parts; A gets
-#     200 (0 -> 200) and four parts, which take its last three slots. Nothing is short.
-#   * Run 2: A has room for 200 fuel and no part. B would have to give 154.3999999999952 and
+#     200 (0 -> 200) and four parts, one space each. Nothing is short.
+#   * Run 2: A has room for 200 fuel and for two more kits on the stack. B would have to give 154.3999999999952 and
 #     has 45.6000000000048, so it is short by 108.7999999999904, pinned as `108.79` on all
 #     three producers (the gate, the stored hold, the BLOCKED line). The hold-side two printed
 #     0 until PR #1623.
@@ -35,7 +35,7 @@ tier = "nightly"
 #
 # A run of this route is 116.02 s; each jump sends one run far past its end.
 # =====================================================================================
-description = "The second run finds the source spent, reached by PLAYING. Run 1 takes 154.4 LiquidFuel and three parts from rover B and delivers 200 and four parts to rover A; run 2 is held OriginLacksCargo because B has 45.6 left, short by 108.79 on the gate, the stored hold and the BLOCKED line, and nothing moves. The lane then activates the paused route and pins the resume at three producers. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a source is asked only for what still fits at the destination): rover A's tank is now staged empty, because on the unstaged fixture run 1 fills A and run 2 would be held DestinationFull instead. FLOWN GREEN `2026-12-23_1434`; live-proven under the old rule on 2026-09-03_1830."
+description = "The second run finds the source spent, reached by PLAYING. Run 1 takes 154.4 LiquidFuel and three parts from rover B and delivers 200 and four parts to rover A; run 2 is held OriginLacksCargo because B has 45.6 left, short by 108.79 on the gate, the stored hold and the BLOCKED line, and nothing moves. The lane then activates the paused route and pins the resume at three producers. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a source is asked only for what still fits at the destination): rover A's tank is now staged empty, because on the unstaged fixture run 1 fills A and run 2 would be held DestinationFull instead. FLOWN GREEN `2026-12-23_1434`; live-proven under the old rule on 2026-09-03_1830. RE-STAGED 2026-12-27 for the cargo settings (one space per part type): rover A's containers start empty; not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-hold", "origin-lacks-cargo",
         "route-activate", "live-state", "recorded-fixture", "RVR-8", "matrix"]
@@ -47,10 +47,16 @@ craft              = []
 
 [[fixture.liveState]]
 # Rover A, the DELIVERY DESTINATION, emptied (RVR-15's declaration) so that it still has
-# room for 200 after the first run. Its inventory stays as the fixture has it. Rover B, the
-# source whose shortage is the subject, is NOT staged: the first run spends it.
+# room for 200 after the first run. Rover B, the source whose shortage is the subject, is NOT
+# staged: the first run spends it.
+# RE-STAGED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more): rover A as committed already holds one
+# space of every part this route brings, so only the kits would land. Its containers start empty
+# here, every part finds room, and the lane's subject and tokens stay what they were. NOT FLOWN
+# SINCE. RVR-10 / RVR-11 and RVR-35 read the default over stations that hold the parts.
 pid       = 4280917262
 resources = { LiquidFuel = 0 }
+inventory = "clear"
 
 [driver]
 kind = "seam"

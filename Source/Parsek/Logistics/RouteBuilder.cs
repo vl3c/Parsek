@@ -603,6 +603,7 @@ namespace Parsek.Logistics
                 BackingMissionTreeId = source.TreeId,
                 ExcludedIntervalKeys = excludedIntervalKeys,
                 RecordedDockUT = recordedDockUT,
+                LastUsedUndockUT = RouteLastUndock.OfStop(lastAnalysisStop),
                 // A2 review fold: the route-span pair (RecordedDockUT /
                 // DockMemberRecordingId) must reference the SAME leaf - the
                 // run-end (last, max-DockUT) dock. RecordedDockUT already uses
@@ -1124,6 +1125,7 @@ namespace Parsek.Logistics
                 // uses (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY). Harvest is already
                 // out of its pool, so the D8 reduction below does not run.
                 costManifest = new Dictionary<string, double>(analysis.DefaultDepotDrawManifest);
+                DropHarvestEdgeResidue(costManifest, analysis, ic);
                 inventoryCostManifest = analysis.DefaultDepotDrawInventory != null
                     ? RouteProofMetadata.CloneInventoryPayloadItems(analysis.DefaultDepotDrawInventory)
                     : new List<InventoryPayloadItem>();
@@ -1162,6 +1164,7 @@ namespace Parsek.Logistics
                         costManifest,
                         analysis.PlausibleHarvestedManifest ?? analysis.HarvestedManifest,
                         ic);
+                    DropHarvestEdgeResidue(costManifest, analysis, ic);
                 }
             }
         }
@@ -1365,6 +1368,49 @@ namespace Parsek.Logistics
             if (charged.Count > 0)
                 ParsekLog.Info(Tag,
                     "BuildRoute: costManifestChargedConvertedInput=[" + string.Join(",", charged) + "]");
+        }
+
+        /// <summary>
+        /// Removes, in place, each debit the harvest has already paid for except for the
+        /// frame a harvest window misses at its edges (ROUTE-REFINED-CARGO-FRAME-RESIDUE).
+        /// A window's start is read after the converters' first frame, so a run that made
+        /// ALL its cargo on the way still shows a sliver no window covers, and the origin
+        /// gate is all or nothing: a depot with none of that resource held the route for
+        /// ever over it. Only a resource the run harvested is looked at, and only a
+        /// remainder no larger than the slack the eligibility verdict already grants
+        /// (<see cref="RouteAnalysisResult.HarvestEdgeSlack"/>); anything larger is left
+        /// whole. Logs one <c>costManifestDroppedEdgeResidue=[...]</c> line when anything
+        /// was removed. Pure apart from the log.
+        /// </summary>
+        internal static void DropHarvestEdgeResidue(
+            Dictionary<string, double> costManifest,
+            RouteAnalysisResult analysis,
+            CultureInfo ic)
+        {
+            Dictionary<string, double> slack = analysis?.HarvestEdgeSlack;
+            Dictionary<string, double> harvested =
+                analysis?.PlausibleHarvestedManifest ?? analysis?.HarvestedManifest;
+            if (costManifest == null || costManifest.Count == 0
+                || slack == null || slack.Count == 0 || harvested == null)
+                return;
+
+            var names = new List<string>(costManifest.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var dropped = new List<string>();
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i];
+                if (!harvested.TryGetValue(name, out double made) || !(made > 0.0)
+                    || !slack.TryGetValue(name, out double allowed)
+                    || !(costManifest[name] <= RouteHarvestAnalysis.GainEpsilon + allowed))
+                    continue;
+                dropped.Add(name + ":" + costManifest[name].ToString("R", ic)
+                    + "<=" + allowed.ToString("R", ic));
+                costManifest.Remove(name);
+            }
+            if (dropped.Count > 0)
+                ParsekLog.Info(Tag,
+                    "BuildRoute: costManifestDroppedEdgeResidue=[" + string.Join(",", dropped) + "]");
         }
 
         internal static void ReduceCostManifestByHarvested(

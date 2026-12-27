@@ -15,6 +15,7 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
+`minmus-crossing-stack`, `mun-fall-target-stack`, `root-autostrut-stack`,
 `satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
@@ -751,6 +752,25 @@ trajectory that leaves an SOI without a burn. Built and drift-gated by
 committed elements and checks SOI-3's WarpToUT target against it; no `AddOns/` and no
 `Ships/VAB` overlay (the lane launches nothing). Host of `SOI-3-bg-probe-mun-exit-on-rails`.
 
+## minmus-crossing-stack, mun-fall-target-stack, root-autostrut-stack (GAME Mode = SANDBOX, derived)
+
+Three saves with the crewed `Kerbal X` stack of `gs2-orbital-stack`, UT 416.91, each changed
+only in the lines named here. Built and drift-gated by
+`harness/tools/build_left_ship_stacks.py` (`--check`) and
+`harness/lib/test_left_ship_stacks.py`; no `AddOns/`, no `Ships/`.
+
+* `minmus-crossing-stack` (host of `SPW-13`): the stack on a closed Kerbin orbit, periapsis
+  radius 24.1 Mm, apoapsis radius 52.2 Mm, half a degree off Minmus' plane, so it meets
+  Minmus again and again over the years. The first meeting is 1.8 million s ahead. The
+  elements were picked by running the mod's own spawn carry over 60 starts jittered by 0.5
+  m/s: 35 years later all 60 still had a ship and 54 had changed sphere 8 times or more.
+* `mun-fall-target-stack` (host of `ASR-12`): `mun-escape-probe-stack` with the save's
+  asteroid (pid 1490391000) on a closed Mun orbit that hits the surface: apoapsis 200 km up
+  at the save's UT, impact near UT 1450. The lane moves the ship beside it with
+  `PlaceBeside`.
+* `root-autostrut-stack` (host of `DKN-12`): the stack with `autostrutMode = Heaviest` on its
+  root part, the command pod, and the asteroid 1 km behind it on the same orbit.
+
 ## gs2-orbital-stack-career-station (GAME Mode = CAREER, 1 VESSEL + 1 asteroid, derived from gs2-orbital-stack + fresh-career)
 
 `gs2-orbital-stack` put through `build_route_career.py`'s career conversion (mode, PARAMETERS,
@@ -1262,7 +1282,7 @@ orbit, which moves C up to about 3.3 km by the end of STY-1's three laps at Stat
 first two docks. The builder's module comment has the bounds. Never loaded in the game yet.
 Drift-gated by `--check` and `harness/lib/test_station_pair_lko.py`.
 
-## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
+## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent, dkn-drift-dock-depot, dkn-dead-base-lko (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
 `harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same
 save edits, UT 355.83). Ships about to join, for three docking cases no recorded flight holds:
@@ -1277,11 +1297,16 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
   with nobody flying.
 - `dkn-drift-dock-descent` (DKN-3): the same station and tug, the tug active, both SUB_ORBITAL on
   a 100 x 30 km ellipse on the way down, 125 s before 70 km.
+- `dkn-drift-dock-depot` (DKN-5): `DKN Depot` (type Ship, pid 2710525000), a battery and a port with
+  no command part, and the same tug, active, drifting onto it.
+- `dkn-dead-base-lko` (DKN-11): `DKN Lander` (active, type Lander, pid 2710526000) alone on the
+  station's orbit: that depot as root with the tug built onto its port (a PreAttached pair), so an
+  undock leaves the half with no command the old vessel id. Never loaded in the game yet.
 
 The tug's elements come from the station's state vector with the offset and the speed added
 along world up, so the approach is a straight line on the port axis. Part bodies are donor text
 byte for byte (`lab-lko-sandbox`, `bdock-recorded`, `miner-rover-full`); positions and
-identities are invented. All three flew 2026-12-22: the claw took hold and the ports docked by
+identities are invented. The first three flew 2026-12-22: the claw took hold and the ports docked by
 the drift alone. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_fixtures.py`.
 
 ## collision-pair-lko (GAME Mode = SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-sandbox)
@@ -1954,6 +1979,17 @@ source: that window, `Title` and `Description`. Built by
 `harness/tools/build_rover_relay_c_trimmed_only.py`, drift-gated by
 `harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
 flown and recorded.
+
+### rover-relay-c-parts-only (GAME Mode = SANDBOX, derived from rover-relay-c-recorded)
+
+The host of `RVR-33-parts-only-route`: a supply flight whose two stops move stored parts and no
+resource. **PARTLY EDITED, NOT FLOWN.** It is `rover-relay-c-recorded` with its two fuel transfers
+(154.4 LiquidFuel at B, 200 at A) edited out of the amounts the tree's recordings hold, so each rover
+reads 200 of 400 before and after every dock. The stored parts (three taken at B, four units given at
+A), the ships in the world and every sidecar are the source's. Only `persistent.sfs` differs: those 15
+amounts, `Title` and `Description`. Built by `harness/tools/build_rover_relay_c_parts_only.py`,
+drift-gated by `harness/lib/test_build_rover_relay_c_parts_only.py`. Replace it when a drive that moves
+only parts has been flown and recorded.
 
 ### bdock-origin-redock-recorded (GAME Mode = SANDBOX, flown and recorded)
 

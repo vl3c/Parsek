@@ -74,14 +74,14 @@ namespace Parsek
             return Counts(set) ? name : name + "\n(installed, will not score)";
         }
 
-        internal bool HasMod(RaceInstalledMod mod) => !unticked.Contains(mod.Folder);
+        internal bool HasMod(RaceInstalledMod mod) => !unticked.Contains(mod.FolderName);
 
         internal void SetMod(RaceInstalledMod mod, bool ofGame)
         {
             if (ofGame)
-                unticked.Remove(mod.Folder);
+                unticked.Remove(mod.FolderName);
             else
-                unticked.Add(mod.Folder);
+                unticked.Add(mod.FolderName);
         }
 
         /// <summary>The mod's name, its version and its parts, and what an unticked one asks of the creator.</summary>
@@ -121,7 +121,7 @@ namespace Parsek
                 SharedFolderPath = SharedFolder,
                 AlternateSites = AlternateSites,
                 PartSets = counted.ToArray(),
-                Mods = TickedMods().ConvertAll(m => m.Folder).ToArray(),
+                Mods = TickedMods().ConvertAll(m => m.FolderName).ToArray(),
                 EndRealTime = end,
                 NoRetakes = NoRetakes,
                 AllowUnscoredPlay = AllowUnscoredPlay,

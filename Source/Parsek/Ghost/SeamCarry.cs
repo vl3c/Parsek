@@ -35,7 +35,8 @@ namespace Parsek
         /// stretch nobody recorded (<c>ParsekPlaybackPolicy</c>'s continuation coast).</summary>
         internal const double MaxGapSeconds = 0.5;
 
-        /// <summary>The longest pause of a chain the ended ghost stands through when it has no orbit to coast on.</summary>
+        /// <summary>The longest pause of a chain the ended ghost stands through when it has no orbit to coast on and
+        /// did not end on the ground (there it stands through any pause).</summary>
         internal const double MaxStandingPauseSeconds = 5.0;
 
         /// <summary>How long past the successors' start the old ghost waits for their ghosts.</summary>
@@ -89,12 +90,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// How long the ended ghost of a chain stands waiting for the next piece's: the pause itself when it is known
-        /// (<paramref name="untilUT"/>, 0 for none), and a moment more for the build.
+        /// When the next piece of the chain starts, until which the ended ghost stands (<paramref name="untilUT"/>,
+        /// 0 for none). NaN when no pause is known.
         /// </summary>
-        internal static double StandingSeconds(double endUT, double untilUT) =>
-            Math.Max(ChainHandoffLogic.DefaultBridgeMaxSeconds,
-                untilUT > endUT ? untilUT - endUT + ChainHandoffLogic.DefaultBridgeMaxSeconds : 0.0);
+        internal static double NextStartUT(double endUT, double untilUT) => untilUT > endUT ? untilUT : double.NaN;
+
+        /// <summary>
+        /// Is the kerbal the ending ghost of <paramref name="row"/> still shows in his seat drawn by his own ghost now?
+        /// <paramref name="evaRecordingId"/> is his recording, null for a ghost that holds none. The other
+        /// successors may need more frames: his takes over the drawn kerbal alone, not the ship he left.
+        /// </summary>
+        internal static bool IsSeatedKerbalTakenOver(
+            TrajectoryPlaybackFlags[] flags, int row, string evaRecordingId, Func<int, bool> isDrawn)
+        {
+            if (string.IsNullOrEmpty(evaRecordingId) || flags == null || row < 0 || row >= flags.Length
+                || flags[row].seamSuccessors == null)
+                return false;
+            foreach (int successor in flags[row].seamSuccessors)
+                if (successor < flags.Length && !flags[successor].skipGhost
+                    && ShipRowId.Recorded(flags[successor].recordingId) == evaRecordingId)
+                    return isDrawn(successor);
+            return false;
+        }
 
         /// <summary>The way the ghost has gone <paramref name="carrySeconds"/> after <paramref name="atBase"/>, at the
         /// speed it had over the <paramref name="baselineSeconds"/> before.</summary>
@@ -111,9 +128,12 @@ namespace Parsek
         /// <summary>
         /// Every recording that ends at a seam: its chain's next piece, or the recordings its ending branch point
         /// opens, start within <see cref="MaxGapSeconds"/> of its end. Debris is no successor (a stage is not the
-        /// ship going on), and a ship that was destroyed is not carried on.
+        /// ship going on), and a ship that was destroyed is not carried on
+        /// (one whose predicted crash a later flight flew past is, <see cref="LinkedOldTip"/>).
+        /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
+        /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
         /// </summary>
-        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings)
+        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings, HashSet<int> seamless = null)
         {
             var links = new List<SeamCarryLink>();
             var openedBy = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -132,14 +152,17 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording rec = recordings[i];
-                if (rec == null || rec.TerminalStateValue == TerminalState.Destroyed)
+                if (rec == null
+                    || (rec.TerminalStateValue == TerminalState.Destroyed && !LinkedOldTip.Is(rec, recordings)))
                     continue;
                 int next = NextPiece(recordings, chains, rec);
                 if (next >= 0)
                 {
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[next]);
                     double pause = startUT - rec.EndUT;
-                    if (pause > Epsilon && pause <= MaxStandingPauseSeconds)
+                    if (pause <= Epsilon && pause >= -MaxGapSeconds)
+                        seamless?.Add(i);
+                    if (pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
                         links.Add(new SeamCarryLink
                         {
                             From = i, Successors = pause <= MaxGapSeconds ? new[] { next } : null,
@@ -170,6 +193,13 @@ namespace Parsek
             }
             return links;
         }
+
+        // A ship that ended on the ground is still there when the next piece starts, however long nobody recorded it. One
+        // that ended in the air is not where it ended. A section keeps its name for a moment after a touchdown.
+        private static bool EndsOnTheGround(Recording rec) =>
+            rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed
+            || (rec.TrackSections != null && rec.TrackSections.Count > 0
+                && EnvironmentDetector.IsSurfaceEnvironment(rec.TrackSections[rec.TrackSections.Count - 1].environment));
 
         // A recording's first section can stand empty for some frames: the map has no place for the ship before the first sample.
         private static double PlacedUT(Recording rec, double startUT)
@@ -226,6 +256,7 @@ namespace Parsek
         private int count = -1;
         private object ships;
         private List<SeamCarryLink> links = new List<SeamCarryLink>();
+        private readonly HashSet<int> seamless = new HashSet<int>();
 
         private static readonly SeamCarryTable OfRows = new SeamCarryTable();
 
@@ -257,6 +288,18 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Does another recording take over the ship of <paramref name="row"/> where its recording ends?</summary>
+        internal static bool GoesOn(int row)
+        {
+            OfRows.FindRows();
+            if (OfRows.seamless.Contains(row))
+                return true;
+            for (int k = 0; k < OfRows.links.Count; k++)
+                if (OfRows.links[k].From == row)
+                    return OfRows.links[k].Successors != null;
+            return false;
+        }
+
         /// <summary><see cref="Stamp"/> for the flags of every row of the scene.</summary>
         internal static void StampRows(TrajectoryPlaybackFlags[] rowFlags)
         {
@@ -275,10 +318,12 @@ namespace Parsek
             version = stateVersion;
             count = recordings.Count;
             ships = shipRows;
-            links = SeamCarry.BuildLinks(recordings);
+            seamless.Clear();
+            links = SeamCarry.BuildLinks(recordings, seamless);
             ParsekLog.Verbose("SeamCarry", "Seams between recordings: links="
                 + links.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recordings="
-                + count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " seamless="
+                + seamless.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         /// <summary>Writes each seam into the flags of the row that ends at it.</summary>

@@ -141,7 +141,9 @@ namespace Parsek
         /// <summary>
         /// Puts each recording of <paramref name="recordingIds"/> into replay scope although the
         /// playhead is past its start: the plain rewind's materialize step, for committed history
-        /// the rewind save does not hold (<see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>).
+        /// the rewind save does not hold (<see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>),
+        /// and the end of a Re-Fly session, for the mission's ships its start removed
+        /// (<see cref="RewindSpawnScope.ResolveSessionTreeReplays"/>).
         /// The strict seen-before latch is left alone: the playhead never stood before these.
         /// Returns how many were newly latched; null or empty ids are skipped.
         /// </summary>

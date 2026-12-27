@@ -131,6 +131,46 @@ namespace Parsek.Tests
         private static DockEventGraph BuildAll(Func<string, bool> visible = null)
             => DockEventGraph.Build(AllTrees(), visible);
 
+        // catches: the cache keeping an old graph after one of the topology's parts moved.
+        [Fact]
+        public void Cache_EachTopologyPart_BuildsANewGraph()
+        {
+            RecordingStore.ResetForTesting();
+            DockEventGraphCache.ResetForTesting();
+            var scenario = new ParsekScenario();
+            ParsekScenario.SetInstanceForTesting(scenario);
+            try
+            {
+                foreach (RecordingTree tree in AllTrees()) RecordingStore.AddCommittedTreeForTesting(tree);
+                List<RecordingTree> trees = RecordingStore.CommittedTrees;
+                DockEventGraph last = DockEventGraphCache.GetOrBuild();
+                Assert.Same(last, DockEventGraphCache.GetOrBuild());
+                foreach (Action change in new Action[]
+                         {
+                             () => RecordingStore.BumpStateVersion(),
+                             () => scenario.BumpSupersedeStateVersion(),
+                             () => DisplayNames.NoteChanged("test", "dock graph"),
+                             () => trees[0].Id = "renamed",
+                             () => trees[1].BranchPoints.RemoveAt(2),
+                             () => trees[1].Recordings.Remove("AD"),
+                             () => trees.RemoveAt(2),
+                         })
+                {
+                    change();
+                    DockEventGraph next = DockEventGraphCache.GetOrBuild();
+                    Assert.NotSame(last, next);
+                    Assert.Same(next, DockEventGraphCache.GetOrBuild());
+                    last = next;
+                }
+            }
+            finally
+            {
+                ParsekScenario.ResetInstanceForTesting();
+                RecordingStore.ResetForTesting();
+                DockEventGraphCache.ResetForTesting();
+            }
+        }
+
         // ------------------------------------------------------------------
         // Build: statuses, nodes, indexes
         // ------------------------------------------------------------------

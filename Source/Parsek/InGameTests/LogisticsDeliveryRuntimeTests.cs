@@ -516,7 +516,7 @@ namespace Parsek.InGameTests
             AllowBatchExecution = false,
             RestoreBatchFlightBaselineAfterExecution = true,
             BatchSkipReason = "Isolated-run only - mutates a live ModuleInventoryPart slot under live KSP statics; excluded from ordinary Run All / Run category. Use Run All + Isolated or the row play button in a disposable FLIGHT session.",
-            Description = "LiveDeliveryWriters.WriteInventory with units>1 against the LOADED active vessel stores the payload via stock StoreCargoPartAtSlot AND raises the slot's stack to the planned unit count via UpdateStackAmountAtSlot; the actual-count reader reports the unit-accurate total. PENDING-OPERATOR precondition: the active vessel needs an inventory container holding at least one STACKABLE cargo part (e.g. an EVA Repair Kit) plus one empty slot")]
+            Description = "LiveDeliveryWriters.WriteInventory with units>1 against the LOADED active vessel stores the payload via stock StoreCargoPartAtSlot AND raises the slot's stack to the planned unit count via UpdateStackAmountAtSlot; a second write to the same slot puts its unit on that stack; the actual-count reader reports the unit-accurate total. PENDING-OPERATOR precondition: the active vessel needs an inventory container holding at least one STACKABLE cargo part (e.g. an EVA Repair Kit) plus one empty slot")]
         public IEnumerator Delivery_LoadedVessel_StacksInventoryQuantityIntoSlot()
         {
             // Post-restore unpack wait (see Delivery_LoadedVessel_AppliesResourceTransfer).
@@ -573,15 +573,20 @@ namespace Parsek.InGameTests
                 // Address the SAME first module (part/module index in the
                 // probe's coordinate space) at the chosen empty slot.
                 InventorySlotAddress targetAddress = ResolveModuleAddress(activeVessel, module, targetSlot);
-                writers.WriteInventory(item, targetAddress, units);
+                // The last unit goes onto the stack in a write of its own: a delivery that fills a
+                // stack already there. Stock's StoreCargoPartAtSlot would replace the stack.
+                writers.WriteInventory(item, targetAddress, units - 1);
                 stored = module.storedParts != null && module.storedParts.ContainsKey(targetSlot);
 
                 InGameAssert.IsTrue(stored,
-                    $"WriteInventory(units={units.ToString(IC)}) should store the payload at slot {targetSlot.ToString(IC)}");
+                    $"WriteInventory(units={(units - 1).ToString(IC)}) should store the payload at slot {targetSlot.ToString(IC)}");
+                InGameAssert.AreEqual(units - 1, module.storedParts[targetSlot].quantity,
+                    "The first write must stack its own unit count into the empty slot");
+                writers.WriteInventory(item, targetAddress, 1);
                 StoredPart storedPart = module.storedParts[targetSlot];
                 InGameAssert.IsNotNull(storedPart, "Stored slot must hold a StoredPart");
                 InGameAssert.AreEqual(units, storedPart.quantity,
-                    $"Loaded path must stack the planned unit count into the slot (Gap A: stock StoreCargoPartAtSlot alone stores quantity=1); got quantity={storedPart.quantity.ToString(IC)} expected {units.ToString(IC)}");
+                    $"Loaded path must stack the planned unit count into the slot (Gap A: stock StoreCargoPartAtSlot alone stores quantity=1) and the second write must land on that stack; got quantity={storedPart.quantity.ToString(IC)} expected {units.ToString(IC)}");
                 InGameAssert.AreEqual(units, writers.ReadInventoryActualCount(),
                     $"Actual-count reader must be unit-accurate; got {writers.ReadInventoryActualCount().ToString(IC)} expected {units.ToString(IC)}");
 

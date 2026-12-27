@@ -1,0 +1,165 @@
+# =============================================================================
+# QL-25: F5, STAGE, F9, STAGE AGAIN, COMMIT, THEN RE-FLY THE DROPPED PROBE.
+#
+# THE STORY. The player saves with F5, drops a probe core off the ship, presses F9 and drops it
+# again twenty seconds later. After the commit the Re-Fly of the probe must start at the second
+# separation, the one that happened, and merge.
+#
+# WHAT COULD BREAK. Each drop writes a rewind point, its own save file and a split branch. The F9
+# takes back the first drop. If its point, file or branch survives, the committed flight has two
+# separations, the Re-Fly starts at the abandoned one, or the sweep after the load collects the
+# file the second point needs. RFN-1 presses F9 inside a Re-Fly and QL-18 / QL-19 over a split
+# made BEFORE the F5; none loads back over the split and then flies from it.
+#
+# HOST: `gs2-orbital-stack` (UT 416.91, SANDBOX): `Kerbal X` (3620499050) in orbit with its
+# probe-cored core on `Decoupler.2` (part 2923926328). RF-20 / RF-21 measured the split here:
+# slot 0 is the pod stack and keeps the focus, slot 1 is the probe, and slot 1 opens at commit.
+#
+# THE FLIGHT. F5 at UT 420; drop, coast to 428, save (an autosave), F9 with the recorder running;
+# coast to UT 440, drop, coast to 460, commit; Re-Fly slot 1; to UT 600; merge. No engine.
+#
+# READING A RED. `ql25-refly-live` at UT 42x is the abandoned separation.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) RF-21's host, its Re-Fly costs a Mun transfer;
+# (2) explicit-UT waits; (3) minimal dwells; (4)(5) no burn, no coast; (6) no retry, no input to
+# miss; (7) three recordings (the stack, the probe, the attempt), read on the first flight;
+# (8) operator until flown; (9) owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0427`, 123 s).
+# =============================================================================
+schema = 1
+id = "QL-25-quickload-across-a-staging-then-refly"
+tier = "operator"
+description = "QL-25: a quicksave, a probe dropped, a player F9 with the recorder running, the probe dropped again 20 s later and the flight committed. The first drop's rewind point must be gone, the committed flight must hold one separation, and the Re-Fly of the probe must start at the second one and merge."
+instanceProfile = "stock-minimal"
+tags = ["QL-25", "quickload", "live-recorder", "rewind", "refly", "rewind-to-separation",
+        "staging", "supersede", "merge-journal", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # Past the LoadGame race (fixture UT 416.91) at 1x, so recording starts unpacked (QL-18).
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "SaveGame",       args = { name = "quicksave" },                                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql25-f5" },                                  expect = "OK" },
+  # ---- the first drop, the one that is abandoned ----
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "428", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql25-f9-${h1.count}" },                      expect = "OK" },
+  # ---- the F9 ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql25-back-${h2.count}" },                    expect = "OK" },
+  # ---- the second drop, the one that counts ----
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "460", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # InvokeRewind refuses the recorder CommitTree re-takes (RF-21).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c",                    expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h3",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql25-committed-${c.count}-points-${h3.count}" }, expect = "OK" },
+  # ---- the Re-Fly of the probe ----
+  { cmd = "InvokeRewind",   args = { rp = "${h3.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  # The flight-ready wait (RF-2's REFLY-LANES-JUMP-BEFORE-FLIGHT-READY order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql25-refly-live" },                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "600" },                                         expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "ql25-merged" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# controlled-decoupled-child <- `RewindPoint begin: ... slots=2` after the F9
+# rewind-to-separation       <- StartInvoke + Invocation complete on that point
+# supersede-relation / merge-journal <- `Added N supersede relations`, `Completed sess=`
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation", "supersede-relation", "merge-journal"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The pod stack, the probe and the Re-Fly's own recording. 4 if a recorder CommitTree re-takes
+# got two frames in (ASR-9), and one more: the file of the probe whose split the quickload took
+# back. Nothing names it any more, and the next cold load moves it to the quarantine folder
+# (ParsekFileCollector, 14 days).
+count = { min = 3, max = 5 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+
+[expectations.rewind]
+# RF-21's reading for the same Re-Fly: the merge seals the slot, the point goes, one row.
+gating        = false
+rewindPoints  = { min = 0, max = 0 }
+supersedeRows = { min = 1, max = 1 }
+tombstones    = { max = 0 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # The F5 comes before the first drop, which writes its own point.
+  "savegame name=quicksave folder=[^\\r\\n]* saved=true[\\s\\S]*?MISSIONMARK label=ql25-f5 [\\s\\S]*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=42[0-9]\\.[0-9]{2}[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0[\\s\\S]*?MISSIONMARK label=ql25-f9-1 ",
+  # THE F9, the recorder running, takes the first drop and its point back.
+  "MISSIONMARK label=ql25-f9-1 [\\s\\S]*?loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=quickload recorderLive=true playerLoad=true",
+  "MISSIONMARK label=ql25-f9-1 [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b[\\s\\S]*?RestoreActiveTreeFromPending: resumed recording tree '[^'\\r\\n]*' activeRec='[0-9a-f]+' vessel='Kerbal X' pid=3620499050 [\\s\\S]*?MISSIONMARK label=ql25-back-0 ",
+  # The second drop writes a point of its own, and the commit opens the probe's slot on it.
+  "MISSIONMARK label=ql25-back-0 [\\s\\S]*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=44[0-9]\\.[0-9]{2}[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0[\\s\\S]*?CommitTree promoted (?:chain-tip )?rec=\\S+ [^\\r\\n]*slot=1 rp=\\1 reason=stableLeafUnconcluded to CommittedProvisional[\\s\\S]*?MISSIONMARK label=ql25-committed-2-points-1 ",
+  # THE SUBJECT: the Re-Fly flies that point, and is live at the second separation (UT 44x).
+  "MISSIONMARK label=ql25-back-0 [\\s\\S]*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) [\\s\\S]*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=(sess_[0-9a-f]{32}) rp=\\1 slot=1\\.[\\s\\S]*?Invocation complete: sess=\\2 rp=\\1 slot=1 activePid=[1-9][0-9]*[\\s\\S]*?MISSIONMARK label=ql25-refly-live ut=4[45][0-9]\\.",
+  # The merge.
+  "MISSIONMARK label=ql25-refly-live [\\s\\S]*?Added [1-9][0-9]* supersede relations for subtree rooted at",
+  "StartInvoke: sess=(sess_[0-9a-f]{32}) [\\s\\S]*?End reason=merged sess=\\1 provisional=",
+  "StartInvoke: sess=(sess_[0-9a-f]{32}) [\\s\\S]*?\\[MergeJournal\\] Completed sess=\\1(?![0-9a-f])",
+  "answermergedialog complete choice=merge result=committed[\\s\\S]*?MISSIONMARK label=ql25-merged ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error)",
+  "Quickload resume prep skipped",
+  "Single-controllable split: no RP",
+  # The abandoned separation, flown or counted again.
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ql25-f9-1 [\\s\\S]*StartInvoke: sess=\\S+ rp=\\1 ",
+  "MISSIONMARK label=ql25-back-0 [\\s\\S]*SEPARATION emitted: [\\s\\S]*SEPARATION emitted: ",
+  "outcome=refused-unflown-provisional",
+  # RF-21: the first save of any Re-Fly raises it by construction, so only after the mark.
+  "MISSIONMARK label=ql25-refly-live [\\s\\S]*outcome=unbound-refly-provisional",
+  "outcome=unbound-refly-provisional reason=refly-restore-gave-up-on-",
+  "Spawn-death detected",
+]
+
+[runtime]
+# Two loads and the invoke 300 each, the merge 240, the start 180, the waits, the commit and
+# four saves 120 each; about 70 s of 1x game time.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

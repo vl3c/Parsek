@@ -263,11 +263,8 @@ namespace Parsek
                     return false;
                 List<ModuleDockingNode> nodes = v.FindPartModulesImplementing<ModuleDockingNode>();
                 for (int k = 0; k < nodes.Count; k++)
-                {
-                    string s = nodes[k].state;
-                    if (s != null && (s.Contains("Acquire") || s.Contains("PreAttached")))
+                    if (FarWatchShipSafety.IsDockingCaptureState(nodes[k].state))
                         return true;
-                }
             }
             catch (Exception)
             {

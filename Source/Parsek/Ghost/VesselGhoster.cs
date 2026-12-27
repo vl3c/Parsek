@@ -1025,6 +1025,41 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// <see cref="ReleaseTipSpawnClaimOnGhostedVessel"/> for the live session tree's own
+        /// copies of the recording. During a session the tree holds another instance than the
+        /// committed row, and the commit puts that instance in the row's place: a claim
+        /// released on the row alone comes back with it and the vessel never spawns again
+        /// (todo REFLY-MERGE-LOSES-A-SHIP). Same exact-pid rule. Returns the copies released.
+        /// </summary>
+        internal static int ReleaseSpawnClaimOnSessionTreeCopies(
+            string recordingId,
+            Recording committedRow,
+            uint ghostedPid,
+            string logContext,
+            RecordingTree pendingTree,
+            RecordingTree activeTree)
+        {
+            if (string.IsNullOrEmpty(recordingId) || ghostedPid == 0)
+                return 0;
+            string copyContext = (logContext ?? "(none)") + " session-tree-copy";
+            int released = 0;
+            Recording pendingCopy = null;
+            if (pendingTree?.Recordings != null
+                && pendingTree.Recordings.TryGetValue(recordingId, out pendingCopy)
+                && !ReferenceEquals(pendingCopy, committedRow)
+                && ReleaseTipSpawnClaimOnGhostedVessel(pendingCopy, ghostedPid, copyContext))
+                released++;
+            Recording activeCopy;
+            if (activeTree?.Recordings != null
+                && activeTree.Recordings.TryGetValue(recordingId, out activeCopy)
+                && !ReferenceEquals(activeCopy, committedRow)
+                && !ReferenceEquals(activeCopy, pendingCopy)
+                && ReleaseTipSpawnClaimOnGhostedVessel(activeCopy, ghostedPid, copyContext))
+                released++;
+            return released;
+        }
+
         private uint TryAdoptExistingSourceForChainTip(
             GhostChain chain,
             Recording tipRecording,
