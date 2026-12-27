@@ -21,7 +21,7 @@ namespace Parsek.TestCommands
 
         /// <summary>Not every recording is <c>MergeState.Immutable</c> - run
         /// <c>SealSlot</c> first.</summary>
-        TreeNotSealed = 3,
+        TreeNotFinished = 3,
 
         /// <summary>The route analysis rejected the tree; the status rides along.</summary>
         CandidateIneligible = 4,
@@ -186,8 +186,8 @@ namespace Parsek.TestCommands
         /// InvariantCulture double. Shares <c>MissionConfig</c>'s token.</summary>
         internal const string IntervalArgInvalidReason = "interval-arg-invalid";
 
-        /// <summary>The tree is not fully sealed (run <c>SealSlot</c> first).</summary>
-        internal const string TreeNotSealedReason = "tree-not-sealed";
+        /// <summary>The flight is not committed yet, or a Re-Fly of it is running.</summary>
+        internal const string TreeNotFinishedReason = "tree-not-finished";
 
         /// <summary>Route analysis rejected the tree; the <c>RouteAnalysisStatus</c>
         /// rides as the compound tail.</summary>
@@ -443,20 +443,20 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Which candidacy gate closed, walked in
-        /// <c>RouteCandidateFinder.DeriveCandidates</c>' own order (dismissed, sealed,
+        /// <c>RouteCandidateFinder.DeriveCandidates</c>' own order (dismissed, finished,
         /// eligible, already-promoted) so the token names the FIRST closed gate and a
         /// lane's fix is the right one. Pure.
         /// </summary>
         internal static RouteCreateRefusal ClassifyCreateRefusal(
             bool treeFound,
             bool dismissed,
-            bool treeSealed,
+            bool treeFinished,
             bool analysisEligible,
             bool alreadyPromoted)
         {
             if (!treeFound) return RouteCreateRefusal.UnknownTree;
             if (dismissed) return RouteCreateRefusal.CandidateDismissed;
-            if (!treeSealed) return RouteCreateRefusal.TreeNotSealed;
+            if (!treeFinished) return RouteCreateRefusal.TreeNotFinished;
             if (!analysisEligible) return RouteCreateRefusal.CandidateIneligible;
             if (alreadyPromoted) return RouteCreateRefusal.CandidateAlreadyPromoted;
             return RouteCreateRefusal.None;
@@ -469,7 +469,7 @@ namespace Parsek.TestCommands
             {
                 case RouteCreateRefusal.UnknownTree: return TestCommandSealSlot.UnknownTreeReason;
                 case RouteCreateRefusal.CandidateDismissed: return CandidateDismissedReason;
-                case RouteCreateRefusal.TreeNotSealed: return TreeNotSealedReason;
+                case RouteCreateRefusal.TreeNotFinished: return TreeNotFinishedReason;
                 case RouteCreateRefusal.CandidateIneligible: return CandidateIneligibleReason;
                 case RouteCreateRefusal.CandidateAlreadyPromoted: return CandidateAlreadyPromotedReason;
                 default: return null;

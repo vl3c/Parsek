@@ -124,9 +124,6 @@ namespace Parsek.Tests.Logistics
             return rows;
         }
 
-        private static int Flights(RecordingTree tree, List<RecordingSupersedeRelation> rows)
-            => RouteCandidateFinder.CountReflyableFlights(tree, rows);
-
         private static bool Sealed(RecordingTree tree, List<RecordingSupersedeRelation> rows)
             => RouteCandidateFinder.IsTreeFullySealed(tree, rows);
 
@@ -143,7 +140,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(MergeState.Immutable, EffectiveState.ResolveMemberSealState(
                 tree.Recordings["head"], "head", tree, NoRows));
             Assert.True(Sealed(tree, NoRows));
-            Assert.Equal(0, Flights(tree, NoRows));
             Assert.Empty(TestCommandSealSlot.RecordingIdsNeedingSeal(tree, NoRows));
             Assert.Contains(logLines, l => l.Contains("[Route]")
                 && l.Contains("IsTreeFullySealed: tree=" + TreeId)
@@ -160,7 +156,6 @@ namespace Parsek.Tests.Logistics
                 Rec("tip", MergeState.CommittedProvisional, "c1", 1));
 
             Assert.False(Sealed(tree, NoRows));
-            Assert.Equal(1, Flights(tree, NoRows));
             Assert.Equal(new[] { "head", "tip" },
                 TestCommandSealSlot.RecordingIdsNeedingSeal(tree, NoRows).ToArray());
         }
@@ -193,9 +188,7 @@ namespace Parsek.Tests.Logistics
 
             Assert.False(Sealed(tree, rows));
             // One open flight: the old recording reads through to the fork.
-            Assert.Equal(1, Flights(tree, rows));
             // Without the row they are two separate open recordings.
-            Assert.Equal(2, Flights(tree, NoRows));
         }
 
         [Fact]
@@ -250,8 +243,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(MergeState.NotCommitted, EffectiveState.ResolveMemberSealState(
                 tree.Recordings["head"], "head", tree, NoRows));
             Assert.False(Sealed(tree, NoRows));
-            // One flight: the head resolves to the NotCommitted tip, which counts as itself.
-            Assert.Equal(1, Flights(tree, NoRows));
         }
 
         [Fact]
@@ -321,41 +312,6 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(TestCommandSealSlot.RecordingIdsNeedingSeal(tree));
         }
 
-        // ---- the re-flyable flight count ----
-
-        [Fact]
-        public void FlightCount_TwoOpenSlots_CountsTwo_SealedOnesNotAtAll()
-        {
-            // Two independent open slots (one a split chain) and a sealed split chain.
-            var tree = Tree(
-                Rec("a0", MergeState.CommittedProvisional, "ca", 0),
-                Rec("a1", MergeState.CommittedProvisional, "ca", 1),
-                Rec("b", MergeState.CommittedProvisional),
-                Rec("s0", MergeState.CommittedProvisional, "cs", 0),
-                Rec("s1", MergeState.Immutable, "cs", 1));
-            Assert.Equal(2, Flights(tree, NoRows));
-        }
-
-        [Fact]
-        public void FlightCount_SupersededSubtreeOnOneOpenFork_CountsOne()
-        {
-            // A superseded split chain whose tip points at one open fork: one flight.
-            var tree = Tree(
-                Rec("h", MergeState.CommittedProvisional, "c", 0),
-                Rec("t", MergeState.CommittedProvisional, "c", 1),
-                Rec("fork", MergeState.CommittedProvisional));
-            Assert.Equal(1, Flights(tree, Row("t", "fork")));
-        }
-
-        [Fact]
-        public void FlightCount_NotCommittedMember_CountsAsItsOwnFlight()
-        {
-            var tree = Tree(
-                Rec("head", MergeState.NotCommitted, "c1", 0),
-                Rec("tip", MergeState.CommittedProvisional, "c1", 1));
-            Assert.Equal(2, Flights(tree, NoRows));
-        }
-
         // ---- walk boundaries: the chain hop must stop where the vessel changes ----
 
         [Fact]
@@ -417,7 +373,6 @@ namespace Parsek.Tests.Logistics
                 Rec("A", MergeState.Immutable, pid: 1, childBp: "bpS"),
                 Rec("C", MergeState.CommittedProvisional, pid: 1, parentBp: "bpS"));
             Assert.False(Sealed(tree, NoRows));
-            Assert.Equal(1, Flights(tree, NoRows));
         }
 
         [Fact]
@@ -469,7 +424,6 @@ namespace Parsek.Tests.Logistics
                 Rec("a1", MergeState.Immutable, "c", 1),
                 Rec("a2", MergeState.CommittedProvisional, "c", 2));
             Assert.False(Sealed(open, NoRows));
-            Assert.Equal(1, Flights(open, NoRows));
         }
 
         [Fact]
@@ -504,48 +458,7 @@ namespace Parsek.Tests.Logistics
             RouteCandidateFinder.DeriveCandidates(new List<RecordingTree> { tree }, new List<Route>());
 
             Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("DeriveCandidates: trees=1") && l.Contains("notSealed=0"));
-        }
-
-        [Fact]
-        public void DeriveNearMisses_ReadsTheLoadedScenarioRows()
-        {
-            var tree = Tree(
-                Rec("old", MergeState.CommittedProvisional),
-                Rec("fork", MergeState.Immutable));
-            ParsekScenario.SetInstanceForTesting(new ParsekScenario
-            {
-                RecordingSupersedes = Row("old", "fork"),
-            });
-
-            List<RouteNearMiss> nearMisses =
-                NearMissDerivation.Derive(new List<RecordingTree> { tree });
-
-            Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("DeriveNearMisses: trees=1") && l.Contains("notSealed=0"));
-            Assert.All(nearMisses, nm => Assert.False(nm.NotSealed));
-        }
-
-        [Fact]
-        public void DeriveNearMisses_ReflyableCount_ReadsTheLoadedScenarioRows()
-        {
-            // One genuinely open recording plus one superseded by a concluded fork: one
-            // flight can still be re-flown, not two.
-            var tree = Tree(
-                Rec("open", MergeState.CommittedProvisional),
-                Rec("old", MergeState.CommittedProvisional),
-                Rec("fork", MergeState.Immutable));
-            ParsekScenario.SetInstanceForTesting(new ParsekScenario
-            {
-                RecordingSupersedes = Row("old", "fork"),
-            });
-
-            List<RouteNearMiss> nearMisses =
-                NearMissDerivation.Derive(new List<RecordingTree> { tree });
-
-            RouteNearMiss nm = Assert.Single(nearMisses);
-            Assert.True(nm.NotSealed);
-            Assert.Equal(1, nm.ReflyableCount);
+                && l.Contains("DeriveCandidates: trees=1") && l.Contains("notFinished=0"));
         }
     }
 }

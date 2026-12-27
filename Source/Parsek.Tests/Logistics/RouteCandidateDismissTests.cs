@@ -129,8 +129,8 @@ namespace Parsek.Tests.Logistics
         public void DeriveNearMisses_DismissedTree_SkippedWithBatchCounter()
         {
             RecordingTree tree = BuildEligibleTree("t-nm");
-            // Un-seal one recording so the undismissed tree WOULD be a near-miss.
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            // An uncommitted recording: the undismissed tree WOULD be a near-miss.
+            tree.Recordings["mid"].MergeState = MergeState.NotCommitted;
 
             var withoutDismiss = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });

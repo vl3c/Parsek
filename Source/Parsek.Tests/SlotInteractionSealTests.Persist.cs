@@ -48,7 +48,7 @@ namespace Parsek.Tests
                 Assert.True(TreeCommitService.CommitTree(MissionBDocks(stampedGuid: StationGuid)));
 
                 Assert.Equal(MergeState.Immutable, Tip(a, "a_station").MergeState);
-                Assert.True(Tip(a, "a_station").FilesDirty);
+                Assert.False(Tip(a, "a_station").FilesDirty);
                 Assert.Equal(MergeState.CommittedProvisional, Tip(a, "a_stage").MergeState);
                 Assert.Single(ParsekScenario.Instance.RewindPoints);
                 Assert.Contains(logLines, l => l.Contains("[Supersede]")

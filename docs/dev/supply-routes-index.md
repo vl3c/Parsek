@@ -202,6 +202,8 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 22:23 (card) a loop waits at most 10 years for a clean launch | 12-23 23:20, 23:21 at most 20 years, 30 for Eeloo |
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
+| a flight is offered as a route only when all of it is sealed | 12-27 19:45 launch to the last undock is the supply run, offered without Seal (5.4) |
+| 11-18 (Q17) no part of a route's flight can be re-flown | 12-27 19:45 only the part up to the last undock the route uses (5.4) |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
 | 12-23 20:21 loops fly whole laps of a flown orbit, the rest at the edge | 12-24 10:57 a round, level orbit is left at any point of a lap |
 | 12-23 20:36 the cheapest path of each window | 12-24 11:04 the cheapest one within 20% of the flown flight time |
@@ -317,6 +319,12 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2026-12-27 19:45 WHAT THE SUPPLY RUN IS: "there's the part from launch to undock which is the supply run which should be offered as a candidate
+  route; that part is sealed, it ended at the undocking; then there's the second part, from undocking to.. deorbiting and projected crash; I can
+  understand that this part of the mission stays re-fly-able, but it does not affect the supply route, its not part of it". Asked again with a
+  recommendation to close Fly on the whole flight, 19:46: "no, read what i told you". Built the same day (design 5.3).
+- Worked out from it, not his words: with several stops the run ends at the last undock the route uses; the part before that undock keeps the older
+  refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
@@ -341,7 +349,8 @@ Looped missions:
   adopted endpoint parts (2026-10-07, 7.1); room checked once at dispatch for a multi-stop run
   (2026-10-25, 10.13; what does not fit is no longer paid for, see 5.2); a mission spanning a route tree is route-bound (2026-10-31, 0.6); route
   overview lines retired (2026-11-12, 17); a route seals the Re-Fly of its destination
-  (2026-11-30, 5.3); a Re-Fly of a route's source is refused (Q17, 10.16).
+  (2026-11-30, 5.3); a Re-Fly of a route's source is refused (Q17, 10.16; since 2026-12-27 only up to
+  the last undock, see the top of this list).
 - 2026-12-16 (launch-site thread, 14:52Z): a launch site on another world (a Kerbal Konstructs site
   on the Mun) counts as a free cargo source for routes, like the KSC.
   `docs/dev/plans/launch-site-mod-support-priority.md` section 1; built 2026-12-22
