@@ -351,7 +351,7 @@ The second is taken. A standing is written whole at each change (`RaceCore/RaceS
 | Loop stopped, changed, deleted | The old launches up to that date, then the new ones or none. A ship under way is gone at that date, as in the owner's game |
 | Friend behind or ahead in game time | The launches of the viewer's date, whatever the friend's clock says (question 1) |
 | The loop's station moved or is gone | The loop goes on, beside a ghost of the station where it was recorded, as its owner sees it |
-| A route that waits | No ship once it is known that it stayed home (question 2) |
+| A route that waits | No ship from the sync on that says it waits, until one leaves again (question 2) |
 | Between two planets | One ship per window, each on its own arc, at most 20 |
 
 A change shows at the next scene, like everything of a friend (design 7.6). They earn nothing, are never relays and cannot be docked to.
@@ -366,7 +366,7 @@ friends' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 1
 
 1. **Plain loops, whole.** (L) Loops round one planet, no dock, not shorter than the flight, on whole turns of the planet or with no orbit in them, flying as they do in the
    owner's game: ground to orbit, an orbit and home, a plane, a rover. The exporter checks each of these and logs every loop it leaves out and why. Block, reader, the place
-   that takes the next launch, map and Tracking Station. A ship that the owner's game draws on past its last recording (`Ghost/LoopTails.cs`) ends with it until the next pull request.
+   that takes the next launch, map and Tracking Station.
    Every other loop shows its flight once, as today. Useful alone.
    *Tests:* codec (bad row, limits, `de-DE`, an older reader); same digest after 1,000 launches; each date of the table; the place of a moved flight against the own
    engine's, within 1 m; the isolation gate over the lane's files (`RivalLaneWiringGateTests`), single player byte-identical.
@@ -380,14 +380,24 @@ friends' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 1
 4. **Supply routes.** (M) Held launches (`Logistics/RouteLaunchGate.cs`), pause, delete, several stops. *Tests:* a held, a paused and a deleted route; no cargo word in the
    standing. *Lane:* RACE-47, a route to a station whose second ship stays home.
 
-**Questions for the owner**
+**Three questions, answered for now** (2026-12-27; the owner was asleep and had said "for any particular questions or decisions ask both an Opus xhigh and
+a Fable agent"; both agreed on all three, each is easy to change later, and the owner sees them in the morning)
 
-1. *Your friend stopped playing at year 2 and you are in year 5. Do his loops still fly?* (a) Yes: a loop round one planet flies on and on, one to a moon or
-   another planet for as many launches as his game listed (12). (b) Only up to his own date. (c) One year past his date. **Pick: (a)**: a busy sky is the point, and his next session fills the list again.
-2. *A friend's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* (a) Yes, and it is taken out once his game says that it
-   stayed home. (b) Only ships that really left, so when you are ahead of him you see none. **Pick: (a)**: (b) leaves the sky empty for whoever plays ahead.
-3. *Ten loops of each friend are 30 more icons, lines and Tracking Station rows.* (a) Show them all; the switch that hides a friend hides his loops too. (b) Lines only for
-   the ship you point at. (c) Icons only near the planet you are at. **Pick: (a)**: it is what you asked for, with nothing new to learn.
+1. *Your friend stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
+   moon or another planet for as many launches as his game listed (12: about a month of Mun trips, about 25 years of Duna trips). Not taken: only up to his own date; one year past it.
+2. *A friend's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
+   once it waits, none until one leaves again. A planned ship never stands in the Timeline or in a message. Not taken: only ships that really left, which leaves the sky empty for whoever plays ahead.
+3. *Ten loops of each friend are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a friend hides his loops too. If it is too much, the lines
+   go first. Not taken: lines only for the ship you point at; icons only near your planet.
+
+**What both second opinions added, for the first pull request**
+
+- *A rewind of the friend.* His game goes back to day 50 and keeps no stop date, so a kept row of days 60 to 100 would show launches that no longer are, and a loop switched on
+  again would fly twice. When his clock goes back, every kept row is cut at that date, and a row that begins after it is dropped.
+- *A ship never disappears where its last recording ends* (the owner, 2026-12-26: a looped ship is always drawn). One that ends in orbit stays on its last orbit until its loop
+  takes it away, as in the owner's game (`Ghost/LoopTails.cs`). A loop for which that cannot be said is left out and logged, and shows its flight once.
+- *Two builds.* A row of a kind this build does not know is dropped alone, and its flight shows once.
+- The list of launches (cut waits, turns, arcs) belongs to the second pull request, also in the block. Fast warp may start with the icon alone.
 
 **Size:** XL (four pull requests). **Depends on:** the final merge of 1.0.6. **PC:** flight.
 
