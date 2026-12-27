@@ -12,6 +12,8 @@ Not released yet.
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
+  (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.

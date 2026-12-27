@@ -40,16 +40,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `OwnShips` (read by `MissionTripReader.ReadOwnShips`) says which vessels came with the flight, by where each recording of the tree came from: split off from the ship, not docked or boarded from another flight. They ask for nothing. A station stays a station, also when its own recording lies in the tree or is the first one the loop flies (`HasNot`), and so does a half of an undock that may be one. A pid counts only with its launch.
 - A ship of another flight that the crew boarded and brought down, or that was recovered or lost, asks for nothing either: it is no longer where they met (rules file, the table of clocks: "something the flight itself moved elsewhere"). While it stays in orbit it is waited for as before.
 - Routes name their stations by their stops and are not changed. `MissionTrip` reads its stops as before.
-- After it: the first two meet their moon exactly at every launch. For the third see LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME.
+- After it: the first two meet their moon exactly at every launch. The third needed LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME too.
 - Tests: `OwnShipsTests`, `ForgedSaveTests`, `MotherShipTests.ALanderRecordedAgainstItsShip_IsNoStationTheLoopWaitsFor`.
 
 ---
 
-## LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME: a looped Minmus landing and back leaves years apart and still passes beside Minmus [FOUND 2026-12-27 with LOOP-OWN-SHIPS-READ-AS-STATIONS; mission loops, medium; computed, not looked at in the game; OPEN]
+## ~~LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME: a looped Minmus landing and back leaves years apart and still passes beside Minmus~~ [FOUND and FIXED 2026-12-27 with LOOP-OWN-SHIPS-READ-AS-STATIONS; mission loops, medium; computed, not looked at in the game]
 
-- One Minmus landing of the owner's career has no foreign ship any more, but no method that turns or aims it fits: it leaves on whole periods, first some 3,270 Kerbin days ahead, and passes 0.4 to 0.9 of the radius of Minmus' space beside its recorded way in. Another trip of the same kind with one long coast home leaves every 56 days and meets Minmus.
-- Two causes. 1. The science instruments it left on Minmus are read as a ship that "flies on beside" it: their recordings are landed ones on rails with a surface position alone and no track section, which `StandsOnTheGround` does not know. 2. With that answered as standing (tried) the launches do not change: the ship burns 1,140 s after it leaves Minmus' space, and only the coast next to the edge is stretched, 57 s at most, not the 175,000 s after the burn.
-- To do: stretch the coast after a burn near the edge, and read a landed row without sections as standing.
+- One Minmus landing of the owner's career had no foreign ship any more, but no method that turns or aims it fitted: it left on whole periods, first some 3,270 Kerbin days ahead, and passed 0.4 to 0.9 of the radius of Minmus' space beside its recorded way in. Now it leaves 13 days ahead and then about every 23, and meets Minmus exactly.
+- Cause: 1,140 s after it leaves Minmus' space the ship burns 166 m/s, more than the 143 m/s a new burn on the way may cost, and then coasts home for 175,000 s. Only the coast next to the edge was aimed again, and 1,140 s are too short to turn anything.
+- Fix (`MoonBend.EarlyBurn.cs`, `MoonBends.BurnSoonAfterTheEdge`): where the last burn dearer than that limit comes within the first tenth of the way home, the coast after it is the one aimed again. The ship leaves the moon as recorded, flies on to the burn with the moon's motion of that launch, burns at the recorded instant, and the burn itself is what changes. Its change counts as the new burn and has the same two limits (143 m/s for Minmus, 44 degrees). Tried only when nothing else turns the flight, so no other flight changes: launches of 46 committed fixtures and 249 forged flights are the same.
+- Also: a vessel left on the ground, on record with its place alone or with gaps between its sections, counts as standing (`StandsOnTheGround`), no longer as one that "flies on beside" the landing.
+- Neither is used by a supply route or by a run that left on the timing of 1.0.6 (`LaunchSettings.KeepsEarlyBurns`, `KnowsLoneStands`).
+- Not covered: a big burn shortly before the ship arrives at a moon, a flight to several moons of one planet, and routes. None is known to need it.
+- Tests: `MoonAimTests.ABurnSoonAfterTheMoon_Stays_AndTheCoastAfterItIsAimed`, `AFlightThatCanBeAimedFromTheEdge_KeepsNoBurnApart`, `LandingAfterLapsTests.AVesselLeftAloneOnTheGround_StandsThere`, `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
 
 ---
 

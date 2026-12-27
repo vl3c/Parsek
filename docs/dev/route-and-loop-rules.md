@@ -732,6 +732,10 @@ The game leaves a launch out when its burn is above the change of plane plus 100
 The 100 is for an oval orbit and is a choice of the build, not a ruling. From another planet such a launch flies the larger burn instead
 of jumping at the planet's edge (section 11), also a choice of the build.
 
+**As built, a burn soon after the moon** (12-27, loops). A ship that leaves the moon into a high orbit and burns for home a little later
+keeps that burn, at its recorded instant. The few minutes before it cannot turn the path, so the coast after the burn is the new one, and the burn itself is made
+a little different. The change has the limits above. Only for a flight that nothing else turns, and only when the burn comes in the first tenth of the way home.
+
 **As built, from such a moon to another planet** (12-24). There is one launch per window and no other one to take, so the ship is aimed
 at every window: the way out turns to the side the trip needs, the climb turns with the moon's own ground (or with the way out, from an
 orbit), and between the moon's edge and the edge of the planet's space the ship flies a new coast, as long as the recorded one, with one

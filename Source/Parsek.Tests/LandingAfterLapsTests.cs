@@ -133,12 +133,12 @@ namespace Parsek.Tests
 
         private static PhasingKnobInput Keep(
             List<Recording> committed, PhasingKnobInput run, ConstraintExtraction extraction,
-            Dictionary<int, MemberWindow> windows = null, RecordingTree tree = null, double day = Day)
+            Dictionary<int, MemberWindow> windows = null, RecordingTree tree = null, double day = Day, bool knowsLoneStands = true)
             => MissionLoopUnitBuilder.KeepLandingInPlace(
                 run, new Mission("m", "t", "laps"), tree ?? new RecordingTree { Id = "t" }, extraction, default(StationLockResult),
                 windows ?? Enumerable.Range(0, committed.Count).ToDictionary(
                     i => i, i => new MemberWindow(committed[i].StartUT, committed[i].EndUT)),
-                committed, new Bodies { KerbinDay = day });
+                committed, new Bodies { KerbinDay = day }, knowsLoneStands);
 
         private static MissionRelaunchSchedule Schedule(ConstraintExtraction x, PhasingKnobInput run)
         {
@@ -380,6 +380,35 @@ namespace Parsek.Tests
             }
             Assert.Null(Keep(committed, Run(), Extraction(shape == "timedAfter" ? TouchdownUT : DockUT)));
             Assert.Contains(logLines, l => l.Contains(why) && l.Contains("every launch flies its recorded laps"));
+        }
+
+        // catches: an instrument left on the ground, on record with its place alone while nobody was near, taken for a ship that
+        // flies on beside the landing; or a ship taken for one that stands because it was left on the ground before.
+        [Theory]
+        [InlineData("alone", true, true)]
+        [InlineData("alone-then-visited", true, true)]
+        [InlineData("alone", false, false)]         // the timing of 1.0.6 and a route
+        [InlineData("no-place", true, false)]
+        [InlineData("flies-off", true, false)]
+        [InlineData("orbits-after", true, false)]
+        public void AVesselLeftAloneOnTheGround_StandsThere(string shape, bool knows, bool stands)
+        {
+            var left = new Recording
+            {
+                RecordingId = "left", VesselName = "Instrument", VesselPersistentId = 9u, ExplicitStartUT = 0.0, ExplicitEndUT = End,
+                SurfacePos = shape == "no-place" ? (SurfacePosition?)null : new SurfacePosition { body = "Kerbin" },
+            };
+            if (shape != "alone" && shape != "orbits-after")
+                left.TrackSections.Add(Section(
+                    shape == "flies-off" ? SegmentEnvironment.ExoBallistic : SegmentEnvironment.SurfaceStationary, RunStart + 10.0, RunStart + 60.0));
+            if (shape == "orbits-after")
+            {
+                // Two of them, so that it does not go on by itself either.
+                left.OrbitSegments.Add(Orbit(RunStart, LastEnd + 100.0));
+                left.OrbitSegments.Add(Orbit(LastEnd + 100.0, End, 900000.0));
+            }
+            PhasingKnobInput kept = Keep(new List<Recording> { Ship(), left }, Run(), Extraction(), knowsLoneStands: knows);
+            Assert.Equal(stands, kept != null);
         }
 
         // catches: laps left out of every launch kept although they put the landing out of reach.

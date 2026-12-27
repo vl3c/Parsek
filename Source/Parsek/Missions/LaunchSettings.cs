@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
+            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -85,6 +85,14 @@ namespace Parsek
         /// <summary>A ship or a kerbal that came with the flight is no station its launches wait for
         /// (<see cref="OwnShips"/>). Off for a route, which names its stations by its stops, and before 1.0.7.</summary>
         internal readonly bool LeavesOutOwnShips;
+
+        /// <summary>A flight home from a moon with a big burn soon after it left is aimed on the coast after that burn
+        /// (<see cref="MoonBend.Burn"/>). Off for a route and before 1.0.7: such a flight waits for the moon to come back.</summary>
+        internal readonly bool KeepsEarlyBurns;
+
+        /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off for a route and
+        /// before 1.0.7: it counts as one that flies on beside the ship.</summary>
+        internal readonly bool KnowsLoneStands;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

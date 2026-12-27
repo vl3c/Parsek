@@ -61,7 +61,7 @@ namespace Parsek
                     return null;
                 stops = null;
             }
-            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops);
+            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops, keepsEarlyBurn: request.Settings.KeepsEarlyBurns);
             if (turned == null && stops?.Count > 0 && !needsStations)
             {
                 stops = null;
@@ -212,11 +212,13 @@ namespace Parsek
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at. With `aimedWays` its
         // ships are aimed whatever the moon does: the planet's end asks for more, or the part at the moon is turned into the orbit
         // of its station (`tilt`), or the way home ends at a station on the turned path (`homeStation`). `endsAt`: the last of
-        // several moons, where the way to it is flown longer or shorter (MoonTour.EndsAt).
+        // several moons, where the way to it is flown longer or shorter (MoonTour.EndsAt). `keepsEarlyBurn`: a flight that cannot be
+        // aimed on the short way to a big burn soon after the moon is aimed after that burn.
         private static MoonTurn TurnToMoon(
             in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
             IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null,
-            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null)
+            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null,
+            bool keepsEarlyBurn = false)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -267,6 +269,10 @@ namespace Parsek
                     moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default,
                     moon ?? default, tilt, homeStation);
                 turned = aimed ?? turned;
+                if (turned == null && keepsEarlyBurn && !aimedWays.HasValue)
+                    turned = MoonTurn.TryBuildAimed(
+                        trip, pieces, moonOrbit, planet.Value, moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out _,
+                        new MoonBends.Ways { KeepsEarlyBurn = true }, moon ?? default);
                 reason = turned != null ? null : reason != null ? reason + "; " + notAimed : notAimed;
             }
             if (turned != null)
