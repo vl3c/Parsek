@@ -92,11 +92,11 @@ leave out of delivery", and for each stored part "a number of inventory spaces t
    fills them "if there's room". A route that exists already starts at one too, and what is on the station stays there.
 2. The number counts every part of that type on the station, whoever brought it. When one is there the route brings no more; when a kerbal uses it up,
    the next run brings a new one.
-3. Stacks such as repair kits are topped up first, so one space stays full.
+3. Stacks such as repair kits are topped up first, so one slot stays full.
 4. When nothing on the list is needed, the ship stays home.
 5. With several stations, each has its own list.
 
-Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The timing of the ships does not change.
+Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The row reads "Slots" (12-27 23:50: "not "Spaces", "Slots""). The timing of the ships does not change.
 
 **What a supply run is** (12-27 19:45; routes only): "there's the part from launch to undock which is the supply run which should be offered as a
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply
