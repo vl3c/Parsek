@@ -31,6 +31,8 @@ namespace Parsek.Tests
 
         public ReFlyMergedDeathCoRowTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             RecordingStore.SuppressLogging = true;
@@ -50,6 +52,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
             GameStateStore.ResetForTesting();

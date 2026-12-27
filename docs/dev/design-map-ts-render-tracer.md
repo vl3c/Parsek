@@ -1073,6 +1073,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   `ledger-vs-truth` anomaly via pure predicates (NaN/Inf actual not flagged, NaN/Inf target
   flagged - RewindReadbackGuard semantics). Monotonic `recalcSeq` stamped on every line so
   one recalc burst is grep-sliceable.
+- `ledgerTracing` also gates the ledger walk's Verbose row lines
+  (`LedgerOrchestrator.RunWalkWithRowLinesGated`); a harness lane that reads one turns it on
+  (`harness/README.md`, "Ledger walk row lines").
 - Formatters SELF-CONTAINED (do not refactor a shared formatter out of the render tracers).
 
 ### `GhostPartEventApplyLog.cs` (flight-scene applier family lines, P8 step 1, 2026-09-02)

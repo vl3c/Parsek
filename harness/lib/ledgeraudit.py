@@ -181,6 +181,8 @@ LIT_ABORT = "ABORTING rewind ledger patch"
 LIT_DESERIALIZE = "Failed to deserialize action"
 LIT_REFUSE_UPGRADE = "refusing to upgrade to amount="
 LIT_NOT_AFFORDABLE = "NOT affordable"
+# A walk with ledgerTracing off prints none of its row lines, only this one after it.
+LIT_ROWS_OFF = "Ledger walk row lines off (ledgerTracing=False): rows="
 LIT_DEFERRED = "RecalculateAndPatch: deferred KSP state patch ("
 LIT_PATCHED = "RecalculateAndPatch: drawdown-guard authoritativeReduction="
 LIT_CLASSIFIED = "Load classified: early="
@@ -239,6 +241,7 @@ SOURCE_ANCHORS: Tuple[Tuple[str, str, str], ...] = (
     ("recalc-rate", SRC_LEDGER_TRACE, LIT_STRUCTURAL),
     ("paid-twice", SRC_MILESTONES, LIT_MILESTONE_RESET),
     ("paid-twice", SRC_MILESTONES, LIT_CREDITED),
+    ("paid-twice", SRC_ORCHESTRATOR, LIT_ROWS_OFF),
     ("subject-over-cap", SRC_SCIENCE, LIT_EARNING_CAP),
     ("subject-over-cap", SRC_SCIENCE, LIT_EARNING),
     ("take-back", SRC_TAKE_BACK, LIT_TOOK_BACK),
@@ -713,6 +716,32 @@ def _is_milestone_reset(r: Rec) -> bool:
     head = r.msg[len(_MILESTONE_RESET_PREFIX):]
     count, _, rest = head.partition(" ")
     return count.isdigit() and (" " + rest).startswith(_MILESTONE_RESET_SUFFIX)
+
+
+def _is_rows_off(r: Rec) -> bool:
+    return r.sub == "LedgerOrchestrator" and r.msg.startswith(LIT_ROWS_OFF)
+
+
+# The checks that read a walk's row lines, which print only with ledgerTracing on.
+ROW_LINE_CHECKS = ("paid-twice", "subject-over-cap", "stock-pool-adjustment", "debt",
+                   "leak-shape")
+
+
+def note_rows_off(results: Sequence[Dict], recs: Sequence[Rec]) -> None:
+    """Say so in each row-line check when walks ran with their row lines off, so a check
+    that had nothing to read never reads as one that looked and found nothing. When no
+    walk printed its rows a PASS becomes SKIP, except leak-shape, whose Discard Re-fly half
+    reads no row line. A FAIL or EXPECTED keeps its status."""
+    off = sum(1 for r in recs if r.is_parsek and _is_rows_off(r))
+    if not off:
+        return
+    shown = any(_is_milestone_reset(r) for r in recs if r.is_parsek)
+    for res in results:
+        if res["check"] not in ROW_LINE_CHECKS:
+            continue
+        res["summary"] += "; %d walk(s) printed no rows (ledgerTracing off)" % off
+        if not shown and res["status"] == PASS and res["check"] != "leak-shape":
+            res["status"] = SKIP
 
 
 def split_milestone_walks(recs: Sequence[Rec]) -> List[Dict]:
@@ -1666,7 +1695,7 @@ def check_leak_shape(recs: Sequence[Rec], exp: Expectations) -> Dict:
             continue
         if not r.is_parsek:
             continue
-        if _is_milestone_reset(r):
+        if _is_milestone_reset(r) or _is_rows_off(r):
             zeroed = []
             continue
         z = _zeroed_amount(r)
@@ -1881,6 +1910,7 @@ def audit(lines: Sequence[str], expectations: Optional[Expectations] = None,
         check_warnings(recs, exp, base),
         check_ledger_ut0(ledgers),
     ]
+    note_rows_off(results, recs)
     unused = [n for n in exp.expected if n not in used] + \
              [lit for lit in exp.expected_lines if lit not in used]
     times = [r.t for r in recs if r.t is not None]

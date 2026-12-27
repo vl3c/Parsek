@@ -145,6 +145,8 @@ forbidden = [
 [runtime]
 # One LoadGame into FLIGHT (~300 s ceiling), one switch, one EVA attempt.
 budgetSeconds = 900
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

@@ -277,6 +277,8 @@ forbidden = [
 # CL-2's 1200 s flight-and-exit class, plus the rewind (300 s ceiling), two editor round
 # trips (120 s each), two warps, one launch (180 s) and the LedgerGroundTruth batch (540 s).
 budgetSeconds = 2700
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

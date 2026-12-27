@@ -230,6 +230,8 @@ tombstones    = { max = 0 }
 # second save, the research press and two synchronous refusals. Sum of the step budgets plus
 # the inert steps: about 2,300 s.
 budgetSeconds = 2700
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"
