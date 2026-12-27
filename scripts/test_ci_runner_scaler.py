@@ -240,8 +240,9 @@ class RerouteTests(unittest.TestCase):
     def run_of(self, run_id, branch, status="in_progress"):
         return {"id": run_id, "event": "pull_request", "head_branch": branch, "status": status}
 
-    def job(self, age, status="queued", labels=("self-hosted", "parsek-pc")):
-        return {"status": status, "labels": list(labels), "created": NOW - age}
+    def job(self, age, status="queued", labels=("self-hosted", "parsek-pc"), ended=None):
+        return {"status": status, "labels": list(labels), "created": NOW - age,
+                "completed": None if ended is None else NOW - ended}
 
     def test_only_the_newest_run_of_a_branch_with_an_old_queued_pc_job(self):
         jobs = {1: [self.job(600)], 2: [self.job(600)], 3: [self.job(60)],
@@ -251,8 +252,30 @@ class RerouteTests(unittest.TestCase):
                 self.run_of(4, "c"), self.run_of(5, "d"), self.run_of(6, "old")]
         self.assertEqual(scaler.stranded_runs(runs, lambda i: jobs[i], NOW), [1])
 
+    def test_a_run_with_a_job_running_on_the_pc_is_not_cancelled(self):
+        def stranded(*jobs):
+            return scaler.stranded_runs([self.run_of(1, "a")], lambda i: list(jobs), NOW) == [1]
+        waiting, cloud = self.job(600), ("ubuntu-latest",)
+        self.assertFalse(stranded(waiting, self.job(600, "in_progress")))
+        self.assertFalse(stranded(self.job(600, "in_progress"), waiting))
+        self.assertFalse(stranded(waiting, self.job(600, "completed", ended=60)))
+        self.assertTrue(stranded(waiting, self.job(600, "completed", ended=200)))
+        self.assertTrue(stranded(waiting, self.job(600, "in_progress", cloud)))
+        self.assertTrue(stranded(waiting, self.job(600, "completed", cloud, ended=60)))
+
+    def test_job_times_are_read(self):
+        jobs = [{"status": "completed", "labels": ["parsek-pc"], "created_at": "2026-12-27T01:43:39Z",
+                 "completed_at": "2026-12-27T01:49:23Z"},
+                {"status": "queued", "labels": [], "created_at": "2026-12-27T01:43:39Z", "completed_at": None}]
+        with mock.patch.object(scaler, "gh_api", lambda path: {"jobs": jobs}):
+            done, queued = scaler.read_jobs(1)
+        self.assertEqual((done["completed"] - done["created"], queued["completed"]), (344, None))
+
     def test_a_pending_run_does_not_hide_the_stranded_one_before_it(self):
         runs = [self.run_of(8, "main", "pending"), self.run_of(7, "main")]
+        self.assertEqual(scaler.stranded_runs(runs, lambda i: [self.job(600)], NOW), [7])
+        runs = [dict(self.run_of(i, "main", status), event="push")
+                for i, status in ((9, "pending"), (8, "completed"), (7, "in_progress"))]
         self.assertEqual(scaler.stranded_runs(runs, lambda i: [self.job(600)], NOW), [7])
 
     def test_when_a_cancelled_run_runs_again(self):
@@ -283,7 +306,7 @@ class RerouteTests(unittest.TestCase):
                 mock.patch.object(scaler, "read_runners", lambda: [runner(1, labelled=False)]), \
                 mock.patch.object(scaler, "local_mode", lambda: "on"), \
                 mock.patch.object(scaler.time, "time", lambda: NOW), \
-                mock.patch.object(scaler, "queued_jobs", lambda i: [self.job(600)]):
+                mock.patch.object(scaler, "read_jobs", lambda i: [self.job(600)]):
             scaler.reroute(False)
             scaler.reroute(False)
             # Still queued: the first cancel did not get through, so again.

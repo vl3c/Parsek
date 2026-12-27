@@ -43,7 +43,8 @@ measurement lane wants that).
 `--reroute` is the second half, run after the heartbeat: a job that was
 already queued for the PC when the last runner lost its label would wait until
 memory frees up, so its run is cancelled and, on a later pass, run again in
-full, which sends it to GitHub. Only the newest run of a branch is touched,
+full, which sends it to GitHub. A run with a job running on the PC is left
+alone until that job ends. Only the newest run of a branch is touched,
 only after REROUTE_AFTER_SECONDS in the queue and only while no runner has the
 label. The cancelled runs that still have to be run again are kept in
 REROUTE_FILE until they are; one whose pull request got a newer run meanwhile is
@@ -310,12 +311,14 @@ def plan_labels(runners, target):
 
 def stranded_runs(runs, jobs_of, now):
     """Run ids to send to GitHub: the newest run of its branch, with a job
-    queued for the PC for REROUTE_AFTER_SECONDS. runs: newest first."""
+    that has waited for the PC for REROUTE_AFTER_SECONDS, counted from the end
+    of the run's last job there. A run with a job running on the PC is left
+    alone: the cancel would kill that job. runs: newest first."""
     out, seen = [], set()
     for run in runs:
         # A pending run has no jobs yet: on main it waits behind the run
-        # that may be the stranded one.
-        if run["status"] == "pending":
+        # that may be the stranded one, and the next push cancels it there.
+        if run["status"] == "pending" or run["status"] == "completed" and run["event"] != "pull_request":
             continue
         key = (run["event"], run["head_branch"])
         if key in seen:
@@ -323,11 +326,12 @@ def stranded_runs(runs, jobs_of, now):
         seen.add(key)
         if run["status"] == "completed":
             continue
-        for job in jobs_of(run["id"]):
-            if job["status"] == "queued" and LABEL in job["labels"] \
-                    and now - job["created"] >= REROUTE_AFTER_SECONDS:
-                out.append(run["id"])
-                break
+        jobs = [j for j in jobs_of(run["id"]) if LABEL in j["labels"]]
+        if any(j["status"] == "in_progress" for j in jobs):
+            continue
+        since = max([j["completed"] for j in jobs if j["completed"]], default=0)
+        if any(j["status"] == "queued" and now - max(since, j["created"]) >= REROUTE_AFTER_SECONDS for j in jobs):
+            out.append(run["id"])
     return out
 
 
@@ -491,11 +495,12 @@ def scale(dry_run):
     write_file(STATE_FILE, json.dumps({"runners": target, "shards": shards, "streak": streak, "at": int(now)}))
 
 
-def queued_jobs(run_id):
+def read_jobs(run_id):
+    def seconds(text):
+        return text and datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     jobs = gh_api("actions/runs/%d/jobs?per_page=50" % run_id)["jobs"]
-    return [{"status": j["status"], "labels": j["labels"],
-             "created": datetime.strptime(j["created_at"], "%Y-%m-%dT%H:%M:%SZ")
-             .replace(tzinfo=timezone.utc).timestamp()} for j in jobs]
+    return [{"status": j["status"], "labels": j["labels"], "created": seconds(j["created_at"]),
+             "completed": seconds(j["completed_at"])} for j in jobs]
 
 
 def rerun_decision(run, runs):
@@ -542,7 +547,7 @@ def reroute(dry_run):
         write_cancelled(cancelled)
     if not no_room:
         return
-    for run_id in stranded_runs(runs, queued_jobs, time.time()):
+    for run_id in stranded_runs(runs, read_jobs, time.time()):
         print("run %d waits for a PC runner that takes no jobs: cancel it, then run it again" % run_id)
         if dry_run:
             continue
