@@ -288,6 +288,7 @@ Owner: "we need notification messages in the color of the player when they do so
   - *Two ships that dock while a third is flown* scored nothing in orbit: stock gives the milestone, but the recording of the docked
     ship has no start situation. The exporter reads the snapshot that recording begins with. No save gets anything new, and dockings
     flown before this build count at the next sync.
+    Left as it is: the game's own snapshot says "orbiting" for a ship whose low point is in the upper air, so two such ships would score.
   - *Parked ships* open from 80 km and are drawn from 50 km (design 7.7). That was decided on 2026-12-23 (a84f56900), only the design was not changed then.
   - *The index* names the pull requests of R7-06 to R7-13.
 

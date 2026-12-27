@@ -114,8 +114,8 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # The end is not there before the flight, and is told once.
-  "(?:Final board: | is over: )[\\s\\S]*MISSIONMARK label=race41-flying ut=",
-  " is over: [\\s\\S]* is over: ",
+  "(?:Final board: | has ended: )[\\s\\S]*MISSIONMARK label=race41-flying ut=",
+  " has ended: [\\s\\S]* has ended: ",
   "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
   "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
   "\\[RaceSync\\] rival's standing withdrawn: ",
