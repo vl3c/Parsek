@@ -14,6 +14,8 @@ Not released yet.
   stays. (EMPTY-REFLY-LEAVES-A-ROW)
 - **The Missions tab offers Fly and Seal on a ship that let another one undock,** as the Recordings
   tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
+- **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
+  (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 
 ---
 
