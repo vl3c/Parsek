@@ -64,7 +64,7 @@ namespace Parsek.Tests.Race
             Batch(4, "SPACECENTER");
             lane.Label("race42-center");
 
-            Race9LaneLogTests.Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", "RaceSaveLock", " isolated=", "false");
+            Race9LaneLogTests.Line("InGameTestRunner.cs", "TestRunner", "batch dispatch: entry=", "RunCategory", " category=", "RaceSaveLock", " isolated=", "false");
             WriteAndRead("parsek-save-lock-f9", true, "flight", made(GameScenes.FLIGHT));
             Cell("F9_OpensTheLockedQuicksaveOfThisFlight: back in the flight");
             Batch(1, "FLIGHT");

@@ -12,7 +12,7 @@ tier = "operator"
 # at the end the 14 ships in orbit and Dan's lander on the Mun are on her map, of all three friends. The game stays
 # quick: all rivals together take under 5 ms of a frame. In the Tracking Station the same 15 are there.
 #
-# WHAT IT DOES NOT PROVE. The messages about so many arrivals (R7-10 is changing them; none is pinned here), and
+# WHAT IT DOES NOT PROVE. That each of the thirty was drawn (most are over within one step of the warp). The messages about so many arrivals (R7-10 is changing them; none is pinned here), and
 # real recordings, which are larger than the generator's (RACE-12 plays real ones, RACE-34 and RACE-35 four players').
 #
 # THE FOLDER. `fixtures/race/weeks-away` (RaceFixtureFolders.WeeksAway): even missions are hops, odd ones go to an

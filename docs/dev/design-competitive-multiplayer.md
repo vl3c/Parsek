@@ -2415,6 +2415,12 @@ Rival ghosts play at the game dates they were recorded, against the local player
   vehicle that later moves out of the area in a new flight is shown again from that flight
   on.
 
+  A ship whose mission still goes on beside it is not parked yet (13.B, built 2026-12-27): when the pilot climbs
+  out on the pad and walks about, the ship's own recording is cut ten seconds after its last event, and the ship
+  vanished beside him. It stays in view until the last flight of the same mission is over that was under way then
+  and that ends on the ground within 2.5 km of it, and an hour at most. A launch tower is not kept by the rocket
+  that flew away. The viewer's game works it out; nothing about it is in the shared files.
+
   This extends a rule single player already has: a flight that ends parked on the KSC pad or
   runway start spot, or on a stock alternate site, is retired and never becomes a real vessel
   (`SpawnCollisionDetector.DecideLaunchSiteEndOfFlightRetirement`, 50 m circles: the KSC
@@ -4094,6 +4100,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Under "no retakes": a block lasts only while the rival's claim stands, and improving your own date never costs you the date you had | 7.11 |
 | Moving to a new PC is copying the save folder; "start over in my seat" exists only for a lost save and says what it costs | 7.2 |
 | The 60-second standing-still rule is not in the first build | 7.7 |
+| A friend's ship on a launch site stays in view while the rest of its mission goes on beside it (a pilot who walks about), an hour at most | 7.7 |
 | Rival sites get no map marker (how the folder location is entered is the owner's, 13.A) | 0, 7.2 |
 | Every file access is on the main thread first; one background worker that only copies files comes only with the owner's yes, as an exception to the no-threads rule, after spike S8, which runs last (question Q-18) | 15.9 |
 | A rival's docking approach, or a kerbal beside its lander, is played from the stored body-fixed positions, not relative to the other vessel | 15.5 |

@@ -63,12 +63,12 @@ namespace Parsek.Tests
             return h;
         }
 
-        private static string Add(ref RivalFlightHeader header, double? until = Until, string type = "Station")
+        private static string Add(ref RivalFlightHeader header, double? until = Until, string type = "Station", IReadOnlyList<RivalFlightHeader> mission = null)
         {
             bool added = RivalLeftover.TryAdd(ref header, new StandingLeftover
             {
                 RecordingId = header.RecordingId, FromUT = header.EndUT, UntilUT = until, TypeName = type,
-            }, Bodies, out string dropped);
+            }, Bodies, out string dropped, mission);
             Assert.Equal(added, dropped == null);
             Assert.Equal(added, header.LeftoverUntilUT.HasValue);
             return dropped;
@@ -210,6 +210,45 @@ namespace Parsek.Tests
         {
             RivalFlightHeader header = OnGround(lat, lon, body);
             Assert.Equal(inside ? "launch-area" : null, Add(ref header));
+        }
+
+        /// <summary>
+        /// Owner, 2026-11-14: nothing parks on a launch site. A ship whose pilot still walks beside it is not
+        /// parked: it goes with him.
+        /// </summary>
+        [Theory]
+        [InlineData(105, 240, -0.0980, 240.0)]    // he climbed out and walks 50 m away
+        [InlineData(105, 9999, -0.0980, 3800.0)]  // an hour at most
+        [InlineData(201, 240, -0.0980, null)]     // a flight that began later
+        [InlineData(105, 199, -0.0980, null)]     // he was back before
+        [InlineData(105, 240, 0.4, null)]         // 50 km away
+        public void AShipOnALaunchSite_StaysWhileItsPilotIsOutside(double from, double to, double lat, double? until)
+        {
+            RivalFlightHeader ship = OnGround(-0.0972, -74.5577, "Kerbin"), pilot = OnGround(lat, 285.4423, "Kerbin");
+            pilot.RecordingId = "pilot";
+            pilot.StartUT = from;
+            pilot.EndUT = to;
+            Assert.Equal(until.HasValue ? null : "launch-area", Add(ref ship, mission: new[] { ship, pilot }));
+            Assert.Equal(until, ship.LeftoverUntilUT);
+        }
+
+        [Fact]
+        public void AShipOnALaunchSite_IsNotKept_ByWhatFlewAway_FellOff_OrCannotBeSeen()
+        {
+            RivalFlightHeader ship = OnGround(-0.0972, -74.5577, "Kerbin"), rocket = InOrbit(), piece = OnGround(-0.0972, -74.5577, "Kerbin"), unseen = piece;
+            rocket.EndUT = piece.EndUT = unseen.EndUT = 300;
+            piece.IsDebris = true;
+            unseen.Playable = false;
+            Assert.Equal("launch-area", Add(ref ship, mission: new[] { ship, rocket, piece, unseen }));
+        }
+
+        [Fact]
+        public void TheOwnersEndOfAShip_ComesFirst()
+        {
+            RivalFlightHeader ship = OnGround(-0.0972, -74.5577, "Kerbin"), pilot = OnGround(-0.0972, -74.5577, "Kerbin");
+            pilot.EndUT = 300;
+            Assert.Null(Add(ref ship, 250, mission: new[] { ship, pilot }));
+            Assert.Equal(250, ship.LeftoverUntilUT);
         }
 
         [Fact]

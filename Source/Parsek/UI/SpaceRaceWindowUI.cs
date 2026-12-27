@@ -123,8 +123,20 @@ namespace Parsek
             drawBody = DrawBody;
             chrome = new TableWindowChrome(parentUI, WindowIdKey, InputLockId, "SpaceRace", "Space Race window",
                 MinWindowWidth, MinWindowHeight,
-                main => LogTableWindowFrame.DefaultRect(main, CascadeOffset, DefaultWindowWidth, DefaultWindowHeight),
+                main => FirstOpenRect(main, ParsekUiScale.ScaledScreenWidth),
                 tooltipEcho, Close);
+        }
+
+        /// <summary>
+        /// Beside the main window, or as far left as it takes to be whole on the screen: four columns are wider
+        /// than what a small one has there. Pure.
+        /// </summary>
+        internal static Rect FirstOpenRect(Rect main, float screenWidth)
+        {
+            Rect rect = LogTableWindowFrame.DefaultRect(main, CascadeOffset, DefaultWindowWidth, DefaultWindowHeight);
+            rect.width = Mathf.Clamp(screenWidth, MinWindowWidth, rect.width);
+            rect.x = Mathf.Max(0f, Mathf.Min(rect.x, screenWidth - rect.width));
+            return rect;
         }
 
         /// <summary>A race is running in this scene, so there is something to show.</summary>
@@ -367,7 +379,9 @@ namespace Parsek
                 gameName = GameName(rules);
             if (rules == null || board == viewOf)
                 return;
-            ForgetTabs();
+            // Each look at the shared folder makes a board, so the place in the list and the open spans stay.
+            ranking = null;
+            timeline = null;
             ForgetTexts();
             timeLeft = null;
             view = board == null ? null
@@ -416,7 +430,9 @@ namespace Parsek
 
         private void NoteIfCut(Rect at, GUIContent text, GUIStyle style)
         {
-            if (galleryView != null && Event.current.type == EventType.Repaint && style.CalcSize(text).x > at.width + 0.5f)
+            // An empty text has its style's insets for a width.
+            if (galleryView != null && !string.IsNullOrEmpty(text.text) && Event.current.type == EventType.Repaint
+                && style.CalcSize(text).x > at.width + 0.5f)
                 CutForTesting.Add(text.text);
         }
 

@@ -87,7 +87,7 @@ namespace Parsek
         internal static int LastAppliedPatchCount { get; private set; }
 
         /// <summary>Patch classes that failed in this process's sweep.</summary>
-        internal static IReadOnlyList<string> LastFailedPatchNames { get; private set; } = new string[0];
+        internal static IReadOnlyList<string> LastFailedPatchNames { get; set; } = new string[0];
 
         /// <summary>
         /// Applies each patch class on its own so one failure does not block the rest.

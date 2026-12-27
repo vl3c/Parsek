@@ -199,6 +199,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AShipOnAPad_StaysWithThePilotOfItsOwnMission()
+        {
+            const double pad = -74.5575;
+            RacePlayerBuilder cy = race.Player("Cy").Fly(new[] { "ship", "pilot" }.Select((id, i) => RaceFolderBuilder.Flight(id, 10 + i, 20 + 30 * i)
+                    .WithTerminalState((int)TerminalState.Landed).WithTerminalPosition("Kerbin", -0.0972, pad, 70)).ToArray())
+                .Share("2026-12-22T19:20:00Z").Says(s =>
+                {
+                    s.Leftovers.Clear();
+                    s.Leftovers.Add(new StandingLeftover { RecordingId = "ship", FromUT = 20, TypeName = "Ship" });
+                });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            Assert.Equal(new double?[] { 50, null }, Build().Flights.Select(f => f.Header.LeftoverUntilUT));
+        }
+
+        [Fact]
         public void LeftoversPastTheLimitOfARival_AreNotShown()
         {
             int count = RivalStore.MaxLeftoversPerRival + 2;

@@ -108,6 +108,42 @@ namespace Parsek.Tests.Race
             Assert.Equal(ranking.FlyOn.OrderByDescending(g => g.Points).ToList(), ranking.FlyOn);
         }
 
+        /// <summary>The window makes the list anew when a rival's date passes, not only with the next day.</summary>
+        [Fact]
+        public void WhatCanBeGained_IsOver_WhenTheOwnClockPassesARivalsDate()
+        {
+            SpaceRaceView view = View(new BoardFixture().Reached(Ana, "Mun/Flyby", Day(3)).Reached(Bogdan, "Mun/Orbit", Day(8)));
+            RaceRanking ranking = RaceRanking.Build(view, Day(8) - 60, AllOpen);
+            Assert.Equal(1, Gain(ranking.FlyOn, "Mun/Orbit").PlaceTaken);
+            Assert.False(ranking.IsOver(Day(8) - 60, Day(8) - 1));
+            Assert.True(ranking.IsOver(Day(8) - 60, Day(8)));
+            Assert.Equal(2, Gain(RaceRanking.Build(view, Day(8), AllOpen).FlyOn, "Mun/Orbit").PlaceTaken);
+            Assert.False(ranking.IsOver(Day(8), Day(9)));
+            // Back again.
+            Assert.True(ranking.IsOver(Day(8), Day(7)));
+        }
+
+        [Theory]
+        [InlineData(24, 1, "24")]
+        [InlineData(31, 3, "10.3")]
+        [InlineData(21, 2, "10.5")]
+        [InlineData(325, 3, "108")]
+        public void ANarrowBox_HasOneDecimalAtMost(int points, int holders, string says)
+        {
+            Assert.Equal(says, RacePoints.FromWhole(points).Share(holders).ToBox());
+        }
+
+        /// <summary>On a screen 1280 wide the four columns do not fit beside the main window.</summary>
+        [Theory]
+        [InlineData(1920f, 320f, 1000f)]
+        [InlineData(1280f, 280f, 1000f)]
+        [InlineData(853f, 0f, 853f)]
+        public void TheWindowOpensWholeOnTheScreen(float screen, float x, float width)
+        {
+            UnityEngine.Rect rect = SpaceRaceWindowUI.FirstOpenRect(new UnityEngine.Rect(20f, 100f, 250f, 316f), screen);
+            Assert.Equal(new[] { x, width }, new[] { rect.x, rect.width });
+        }
+
         [Fact]
         public void GoingBack_GivesThe1stPlaceOfADateThatIsOver_LessWhatThePlayerHas()
         {
