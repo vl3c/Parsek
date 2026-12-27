@@ -105,6 +105,7 @@ namespace Parsek
                     + " rp=" + (RewindInvokeContext.RewindPointId ?? "<null>")
                     + " reason=" + (reason ?? "unspecified"));
             RewindInvokeContext.Clear();
+            ReFlyReturnSave.Drop("cold load");
             RouteRunPrompt.ResetForSaveLoad("save-scoped-reset");
             // A claimed-vessel leave's queued message belongs to the scene the leave opened.
             ClaimedPlayerVesselLeave.ResetPendingNotice();

@@ -349,6 +349,7 @@ ReFlyInvokeHold                         core
 ReFlyMergeDominance                     core
 ReFlyProvisionalBinding                 cut 3
 ReFlyProvisionalRetirement              core
+ReFlyReturnSave                         cut 3
 ReFlyRevertButtonGate                   cut 3
 ReFlyRevertDialog                       core
 ReFlySessionMarker                      core

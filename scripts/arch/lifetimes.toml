@@ -514,6 +514,17 @@ default = "load-transition"
 reason = "armed by the save-file load click, consumed (or dropped) by the next OnLoad"
 
 [[type]]
+name = "Parsek.ReFlyReturnSave"
+default = "load-transition"
+reason = "the game kept for a Re-Fly that fails, written before its load; dropped once the Re-Fly runs, by a Cold load, or used by the way back"
+
+[[type]]
+name = "Parsek.RewindInvoker"
+reason = "the starter of a Re-Fly"
+[type.fields]
+automationShipMissing = "test-hook: the armed command seam's fault for lane RF-31, taken by the next Re-Fly"
+
+[[type]]
 name = "Parsek.DiscardReFlyLoadIntent"
 default = "load-transition"
 reason = "armed by DiscardReFlyHandler after its LoadGame, consumed scene-checked by the next OnLoad"

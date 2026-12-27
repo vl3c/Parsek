@@ -3635,6 +3635,13 @@ LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
 LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
 LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
 
+# `InvokeRewind reflyFault=ship-missing` (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD, lane RF-31):
+# the Re-Fly waits for a ship no save holds, so it fails after its load. Mirrored by
+# InvokeRewindFaultSourceSyncTests; the arm is refused unless PARSEK_TEST_COMMANDS=1 armed the seam.
+INVOKEREWIND_FAULT_KEY = "reflyFault"
+INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
+INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -8651,6 +8658,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
+    INVOKEREWIND_FAULT_KEY: ("InvokeRewind", INVOKEREWIND_FAULT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -15702,6 +15710,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # LoadGame loadFault= (the load-fault hold): a spelling fault, and the arg on a load that
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
+    "refly-fault-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
@@ -16946,7 +16955,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "allow-live-recorder-arg-invalid", "allow-live-recorder-needs-player-load",
     "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
-    "load-fault-arg-invalid", "load-fault-not-from-main-menu",
+    "load-fault-arg-invalid", "load-fault-not-from-main-menu", "refly-fault-arg-invalid",
     "cadence-arg-invalid", "cadence-arg-missing",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",

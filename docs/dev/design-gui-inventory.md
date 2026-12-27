@@ -7,6 +7,12 @@ SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (t
 MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY). No new control: the Missions row of such a ship shows the
 two buttons its own row in the Recordings tab already had.
 
+SURFACE CHANGE 2026-12-27, a failed Re-Fly puts the game back (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD):
+one screen message producer joins (3.14, **109** producers, was 108), no window, dialog, overlay or
+control. `Rewind failed: the game is back as it was before the Re-Fly` (`RewindInvoker.ReturnToGameBeforeReFly`), shown at the
+Space Center through `SettledSceneNotices`, once per Re-Fly that failed after its load. The message of the next
+note is left for a game that could not be put back.
+
 SURFACE CHANGE 2026-12-27, a failed Re-Fly with no ship (todo REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT):
 one screen message producer joins (3.14, **108** producers, was 107), no window, dialog, overlay or
 control. `Rewind failed: the ship did not load, so the flight was closed` (`RewindInvoker.LeaveFlightWithoutShip`), shown at
@@ -2255,6 +2261,7 @@ Two have left (108, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `L
 `Loop resumed: ...`; a loop no longer stops for its station.
 One has left (107, 2026-12-26, todo STASH-BUTTON-BECOMES-FLY): `Cannot stash ...`, with its button.
 One has joined (108, 2026-12-27): a failed Re-Fly that closed a flight with no ship (`RewindInvoker.LeaveFlightWithoutShip`).
+One has joined (109, 2026-12-27): a failed Re-Fly that put the game back (`RewindInvoker.ReturnToGameBeforeReFly`).
 
 | trigger class | producers | notes |
 |---|---|---|

@@ -318,6 +318,8 @@ namespace Parsek
                 // in the save root is user-visible clutter.
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
+                if (ParsekScenario.Instance?.ActiveReFlySessionMarker != null)
+                    ReFlyReturnSave.Drop("the Re-Fly started");
             }
         }
 

@@ -14,8 +14,8 @@ Not released yet.
   part of it. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly whose ship does not load takes you back to the Space Center** instead of leaving you in
-  an empty flight. (REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT)
+- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
+  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly

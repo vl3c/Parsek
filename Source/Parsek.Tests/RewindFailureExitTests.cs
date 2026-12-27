@@ -65,6 +65,10 @@ namespace Parsek.Tests
             RewindLauncher.RewindWritePersistentForTesting = null;
             SceneExitInterceptor.ResetTestOverrides();
             RewindInvoker.NoLiveShipForTesting = null;
+            RewindInvoker.StartReturnWaitForTesting = null;
+            RewindInvoker.TakeAutomationShipMissingFault();
+            ReFlyReturnSave.ResetForTesting();
+            SaveFileLoadIntent.ResetForTesting();
             HighLogic.LoadedScene = SceneBefore;
             SettledSceneNotices.Clear();
             ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady = ParsekScenario.ActiveTreeRestoreMode.None;
@@ -263,6 +267,144 @@ namespace Parsek.Tests
                 ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady);
             Assert.Same(committed, RecordingStore.FindCommittedTreeById("t"));
             Assert.Equal(1, sceneLoads);
+        }
+
+        // ---------- the game before the Re-Fly comes back
+
+        private const string GameBefore = "GAME { before }";
+
+        // As StartInvoke leaves it: the game before the Re-Fly in its own file, and the rewind
+        // point's world in persistent.sfs (the flight's first save writes it during the wait).
+        private string SaveTheGameBefore()
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            ReFlyReturnSave.SaveGameForTesting = name =>
+            {
+                File.WriteAllText(Path.Combine(saveDir, name + ".sfs"), GameBefore);
+                File.WriteAllText(Path.Combine(saveDir, name + ".loadmeta"), "before");
+                return name;
+            };
+            Assert.True(ReFlyReturnSave.Write("sess_x"));
+            File.WriteAllText(PersistentPath, "GAME { separation }");
+            NoSaveSceneExit.FrameForTesting = () => 7;
+            SceneExitInterceptor.SaveFileLoadIntentFrameForTesting = () => 7;
+            SceneExitInterceptor.SaveFileLoadIntentRealtimeForTesting = () => 1.0;
+            return ReFlyReturnSave.FilePath;
+        }
+
+        [Theory]
+        [InlineData("never ready", true)]
+        [InlineData("never ready", false)] // a flight with a ship stands at the separation too
+        [InlineData("throws", false)]
+        public void FailedReFly_PutsTheGameBeforeItBack(string end, bool noShip)
+        {
+            string file = SaveTheGameBefore();
+
+            RunToTheEnd(end, noShip);
+
+            Assert.Equal(GameBefore, File.ReadAllText(PersistentPath));
+            Assert.Equal("before", File.ReadAllText(Path.ChangeExtension(PersistentPath, ".loadmeta")));
+            Assert.Equal(1, sceneLoads);
+            Assert.Equal(0, saveAttempts); // the failed Re-Fly's world is not saved over it
+            // As a quit without saving: the flight is dropped, not committed, and the load is Cold.
+            Assert.True(NoSaveSceneExit.IsArmedFor(GameScenes.SPACECENTER));
+            Assert.True(SaveFileLoadIntent.IsArmed);
+            Assert.Equal(RewindInvoker.GamePutBackMessage, Assert.Single(SettledSceneNotices.TakePending()).Text);
+            Assert.False(File.Exists(file));
+            Assert.False(File.Exists(Path.ChangeExtension(file, ".loadmeta")));
+            Assert.Null(ReFlyReturnSave.FilePath);
+        }
+
+        [Fact]
+        public void AReFlyThatStarted_IsNotUndoneByItsReturnSave()
+        {
+            SaveTheGameBefore();
+            RunToTheEnd("session live", noShip: false);
+            Assert.Equal("GAME { separation }", File.ReadAllText(PersistentPath));
+            Assert.Equal(0, sceneLoads);
+            Assert.False(ReFlyReturnSave.ReturnAsked);
+        }
+
+        // Without the file (never written, or lost since) the way out is the old one.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WithoutAReturnSave_TheShiplessFlightIsLeftAsBefore(bool lostSince)
+        {
+            if (lostSince)
+                File.Delete(SaveTheGameBefore());
+            RunToTheEnd("never ready", noShip: true);
+            Assert.Equal(1, sceneLoads);
+            Assert.Equal(1, saveAttempts);
+            Assert.False(NoSaveSceneExit.IsArmedFor(GameScenes.SPACECENTER));
+            Assert.False(SaveFileLoadIntent.IsArmed);
+            Assert.Equal(RewindInvoker.ShipDidNotLoadMessage, Assert.Single(SettledSceneNotices.TakePending()).Text);
+        }
+
+        // A failure inside OnLoad comes back once the flight has loaded, not from the load itself.
+        [Fact]
+        public void AFailureDuringTheLoad_ComesBackOnceTheFlightHasLoaded()
+        {
+            SaveTheGameBefore();
+            IEnumerator wait = null;
+            RewindInvoker.StartReturnWaitForTesting = it => wait = it;
+            Prefix(typeof(HighLogic).GetMethod("LoadScene", new[] { typeof(GameScenes) }), nameof(NoteSceneLoad));
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            double now = 100.0;
+            RewindInvoker.RealtimeSecondsForTesting = () => now;
+
+            ReFlyWhoseStripOrRestoreFails_UsesTheSameExit("restore throws", "Rewind failed: reconcile error (injected)");
+
+            Assert.Equal(0, sceneLoads);
+            Assert.NotNull(wait);
+            RewindInvoker.FlightReadyProbeOverrideForTesting = () => false;
+            Assert.True(wait.MoveNext());
+            Assert.True(wait.MoveNext());
+            Assert.Equal(0, sceneLoads);
+            RewindInvoker.FlightReadyProbeOverrideForTesting = () => true;
+            Assert.False(wait.MoveNext());
+            Assert.Equal(1, sceneLoads);
+            Assert.Equal(GameBefore, File.ReadAllText(PersistentPath));
+        }
+
+        // A session left alone when the save cannot be written: nothing is deleted or promised.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AReturnSaveThatCannotBeWritten_IsLoggedAndTheReFlyGoesOn(bool throws)
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            ReFlyReturnSave.SaveGameForTesting = _ => throws ? throw new IOException("disk full") : string.Empty;
+            Assert.False(ReFlyReturnSave.Write("sess_x"));
+            Assert.Null(ReFlyReturnSave.FilePath);
+            Assert.False(ReFlyReturnSave.AskForReturn());
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewind]") && l.Contains("Game before the Re-Fly not saved"));
+        }
+
+        [Fact]
+        public void AReturnSaveLeftByACrash_GoesWithTheColdLoadSweep()
+        {
+            Assert.True(ParsekScenario.IsStaleParsekTempSaveFileName(ReFlyReturnSave.FileNameFor("sess_x") + ".sfs"));
+            Assert.True(ParsekScenario.IsStaleParsekTempSaveFileName(ReFlyReturnSave.FileNameFor("sess_x") + ".loadmeta"));
+        }
+
+        // Restart cancels the running attempt first: its world is no game to go back to.
+        [Fact]
+        public void ARestart_KeepsNoReturnSave()
+        {
+            string body = RewindPointSurvivesRewindTests.ReadSource("Rewind/RevertInterceptor.cs");
+            Assert.Contains("RewindInvoker.StartInvoke(rp, slot, keepReturnSave: false);", body);
+            Assert.DoesNotContain("RewindInvoker.StartInvoke(rp, slot);", body);
+        }
+
+        [Fact]
+        public void TheShipMissingFault_NeedsAnArmedSeamAndIsTakenOnce()
+        {
+            Assert.False(RewindInvoker.ArmAutomationShipMissingFault(false));
+            Assert.False(RewindInvoker.TakeAutomationShipMissingFault());
+            Assert.True(RewindInvoker.ArmAutomationShipMissingFault(true));
+            Assert.True(RewindInvoker.TakeAutomationShipMissingFault());
+            Assert.False(RewindInvoker.TakeAutomationShipMissingFault());
         }
 
         public static bool Throw() { throw new InvalidOperationException("injected"); }
@@ -552,9 +694,21 @@ namespace Parsek.Tests
             var slot = new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "probe" };
             ParsekScenario.SetInstanceForTesting(new ParsekScenario { RewindPoints = new List<RewindPoint>() });
 
+            string saved = null;
+            ReFlyReturnSave.SaveGameForTesting = name =>
+            {
+                Assert.Empty(IdTableSteps); // before anything of the Re-Fly runs
+                saved = Path.Combine(saveDir, name + ".sfs");
+                File.WriteAllText(saved, GameBefore);
+                return name;
+            };
+
             RewindInvoker.StartInvoke(new RewindPoint
                 { RewindPointId = "rp_ids", UT = 42.0, ChildSlots = new List<ChildSlot> { slot } }, slot);
 
+            Assert.NotNull(saved);
+            Assert.False(File.Exists(saved)); // the game was never left
+            Assert.False(ReFlyReturnSave.ReturnAsked);
             Assert.Equal(message, Assert.Single(Messages));
             Assert.Equal(new[] { "clear", "refill" }, IdTableSteps);
             Assert.False(RewindInvokeContext.Pending);
