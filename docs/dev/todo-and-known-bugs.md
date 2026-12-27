@@ -59,7 +59,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: the scrub of the Re-Fly's temporary save (`RewindPointOrbitRepair`, called from `ScrubQuicksaveToSelectedSlotForReFly`) stores such a ship LANDED at the place it was released, when a ship of the same split stands on the ground beside it. Stock holds a LANDED ship there until physics starts and then reads the ground contact again. An orbit made from the position and the ground's speed was the other way: stock keeps a loaded ship packed for at least 25 frames, and a FLYING one falls along its orbit into the pad for that time. Points already stored in players' saves are repaired too, since the stored file is not changed and the repair runs at each Re-Fly.
 - A selected ship with such an orbit and no standing ship beside it is refused before the load (`Rewind failed: could not stage quicksave`), and the game stays as it is.
 - Not exposed: the ship on the pad and the debris of that point; the saves a plain rewind loads (the launch is still in one piece); spawns, which already refuse a non-finite orbit (`VesselSnapshotOps.TryValidateFiniteOrbitMetadata`). A Discard Re-Fly loads the point as stored and stock removes the released part at the Space Center; its recording holds what became of it.
-- Tests: `RewindPointOrbitRepairTests`. Not flown yet with the fix: MRW-26 is the lane.
+- Tests: `RewindPointOrbitRepairTests`. Flown with the fix: MRW-26 (`2026-12-27_0311`, green).
 
 ---
 

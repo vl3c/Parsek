@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # FAR-8: A RE-FLY FROM A SEPARATION ROUND DUNA. The hosts of all other lanes that start a
 # Re-Fly stand on Kerbin or fly round it.
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0116`, 87 s).
 #
 # THE FLIGHT. The host's committed flight left Duna Station II 15 s before the save. The
 # station's slot of that undock is open, the ship's is closed. The player re-flies the STATION from

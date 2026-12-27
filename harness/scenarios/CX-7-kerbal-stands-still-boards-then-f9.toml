@@ -36,7 +36,7 @@ id = "CX-7-kerbal-stands-still-boards-then-f9"
 tier = "operator"
 description = "On gloops-airshow-career Jebediah leaves the pad pod, stands still for over a minute, boards, the player quicksaves, flies on, loads the quicksave and recovers the pod: the Board point sits at the board and not at the kerbal's last sample, and after a cold load he is free, with no open-ended hold and no stand-in."
 instanceProfile = "stock-minimal"
-tags = ["CX-7", "career", "crew", "reservation", "eva", "board", "quickload", "recover", "scene-exit", "recorded-fixture", "pending-flight"]
+tags = ["CX-7", "career", "crew", "reservation", "eva", "board", "quickload", "recover", "scene-exit", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow-career"

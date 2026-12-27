@@ -31,14 +31,14 @@ id = "MRW-26-rewatch-with-an-open-slot-then-refly"
 # FAST-LANE CHECKLIST: 1 RFK-1 has no hop and no visit. 2 explicit-UT WarpToUT only. 3 the visit
 # stays 20 s past the start, the Re-Fly 25 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0311`, 359 s).
 # =====================================================================================
 tier = "operator"
 description = "A Mission Rewatch between a separation and its Re-Fly: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, hops and lands, the stand's slot stays open; the player upgrades the Runway, rewatches the mission and returns. The career save and both slots are what they were, the stand is then re-flown from the split and merged, the upgrade crosses once and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["MRW-26", "rewatch", "far-watch", "watch-mode", "career", "ledger", "refly", "refly-merge", "rewind",
         "unfinished-flights", "controlled-child", "facilities", "save-compare", "editor",
-        "ground-truth", "ingame-batch", "kerbin", "pending-flight"]
+        "ground-truth", "ingame-batch", "kerbin", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

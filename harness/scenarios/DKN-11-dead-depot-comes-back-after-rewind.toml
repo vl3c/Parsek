@@ -31,7 +31,7 @@
 # waits; (3) minimal dwells; (4)(5) no burn, no coast; (6) no retry, no input to miss; (7) three
 # recordings, read on the first flight; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27, not flown yet; the fixture was never loaded in the game.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0053`, 118 s).
 # =============================================================================
 schema = 1
 id = "DKN-11-dead-depot-comes-back-after-rewind"
@@ -39,7 +39,7 @@ tier = "operator"
 description = "DKN-11 (todo REMNANT-AFTER-UNDOCK-SEALED-DESTROYED): a lander's cabin, its only probe core, undocks from a base with no command part and the base goes on rails beside it. The base's recording must end by its situation and not as a destroyed ship, and after a Rewind to Launch the Tracking Station must put the base and the cabin back, each exactly once."
 instanceProfile = "stock-minimal"
 tags = ["DKN-11", "undock", "remnant", "background", "on-rails", "rewind", "end-spawn",
-        "tracking-station", "kerbin", "sandbox", "pending-flight"]
+        "tracking-station", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-dead-base-lko"

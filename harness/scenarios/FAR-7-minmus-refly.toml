@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # FAR-7: A RE-FLY FROM A SEPARATION ROUND MINMUS. The hosts of all other lanes that start a
 # Re-Fly stand on Kerbin or fly round it (RF-21 crosses into the Mun's sphere).
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0114`, 88 s).
 #
 # THE FLIGHT. The host's committed flight left Minmus Station 15 s before the save. The
 # station's slot of that undock is open, the ship's is closed. The player re-flies the STATION from

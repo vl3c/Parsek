@@ -30,7 +30,7 @@
 # burn, no coast; (6) no retry, the drift is deterministic; (7) two recordings, read on the first
 # flight; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27, not flown yet.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0057`, 162 s).
 # =============================================================================
 schema = 1
 id = "QL-24-quickload-across-a-dock"
@@ -38,7 +38,7 @@ tier = "operator"
 description = "QL-24: a recorded tug drifts onto a station with a quicksave made 15 s before contact; the player presses F9 with the recorder running and docks again. The committed flight must hold one docking (the tug and the joined ship), and after a cold load and the Tracking Station there must be one joined station, no tug and no spawned copy."
 instanceProfile = "stock-minimal"
 tags = ["QL-24", "quickload", "live-recorder", "dock", "tracking-station", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"

@@ -36,7 +36,7 @@ id = "LSD-26-looped-dock-station-recovered"
 tier = "operator"
 description = "On bdock-relative-recorded the chaser's mission loops; 20 s into a launch its real station is recovered; the loop goes on at the same launch, timed by the recorded orbit, through the Space Center and a reload into flight, draws the recorded docked pair at the dock, and has a next launch."
 instanceProfile = "stock-minimal"
-tags = ["LSD26", "missions", "loop", "docking", "station", "station-hold", "recover", "pending-flight"]
+tags = ["LSD26", "missions", "loop", "docking", "station", "station-hold", "recover", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-relative-recorded"

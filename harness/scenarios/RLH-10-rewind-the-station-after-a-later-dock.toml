@@ -30,7 +30,7 @@
 # coast; (6) no retry, the drift is deterministic; (7) three recordings, read on the first
 # flight; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27, not flown yet.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0100`, 199 s).
 # =============================================================================
 schema = 1
 id = "RLH-10-rewind-the-station-after-a-later-dock"
@@ -38,7 +38,7 @@ tier = "operator"
 description = "RLH-10: a station's mission is committed, then a tug's mission that docks with it; Rewind to Launch of the station's mission, watched from a third ship. The station's ghost must wait for the docking and one real joined ship must stand there past its end: no 3-part station of its own, no tug."
 instanceProfile = "stock-minimal"
 tags = ["RLH-10", "rewind", "dock", "end-spawn", "two-missions", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"

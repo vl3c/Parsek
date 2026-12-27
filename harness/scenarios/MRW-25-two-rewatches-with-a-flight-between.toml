@@ -30,13 +30,13 @@ id = "MRW-25-two-rewatches-with-a-flight-between"
 # are explicit-UT WarpToUT. 3 each visit stays 20 s past the liftoff. 4-5 n/a (no burn is warped, no
 # coast). 6 `none`: nothing here is random. 7 above. 8-9 owed on the first green flight.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0055`, 568 s).
 # =====================================================================================
 tier = "operator"
 description = "Two Mission Rewatches with a flight between them: on cs-career-mun4 a Jumping Flea hop is flown, committed, recovered and rewatched; back at the Space Center a second hop records by itself, is committed and recovered; then the second hop and the first one again are rewatched. Every visit starts, every return reads verified=True, the career save after a visit equals the one before it, the committed list survives a cold load and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["MRW-25", "rewatch", "far-watch", "watch-mode", "career", "ledger", "auto-record", "editor",
-        "save-compare", "reload", "ground-truth", "ingame-batch", "kerbin", "pending-flight"]
+        "save-compare", "reload", "ground-truth", "ingame-batch", "kerbin", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
