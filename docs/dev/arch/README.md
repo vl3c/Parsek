@@ -850,23 +850,23 @@ for instructions, and the leaks of the headless ones (`*`):
 | LogIO | 338 | 7% | 3% | 4% | 12,443 | 12% | 7% |  |
 | Trajectory * | 438 | 14% | 11% | 3% | 29,680 | 18% | 8% | 80 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,747 | 25% | 0% | 5 |
-| Missions * | 3,716 | 12% | 2% | 10% | 292,925 | 27% | 2% | 207 |
+| Missions * | 3,746 | 12% | 2% | 10% | 295,236 | 27% | 2% | 208 |
 | Reaim * | 1,405 | 10% | 3% | 6% | 92,107 | 30% | 10% | 98 |
 | GameActions | 2,963 | 20% | 9% | 11% | 208,148 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,374 | 32% | 1% |  |
 | Recording | 4,927 | 21% | 14% | 7% | 381,564 | 32% | 19% |  |
-| Logistics | 1,880 | 19% | 6% | 14% | 168,234 | 33% | 9% |  |
-| Rewind | 1,508 | 21% | 8% | 13% | 129,809 | 34% | 11% |  |
+| Logistics | 1,884 | 19% | 6% | 14% | 168,555 | 33% | 9% |  |
 | MapRender | 888 | 16% | 7% | 9% | 37,838 | 34% | 19% |  |
+| Rewind | 1,510 | 21% | 8% | 13% | 129,938 | 35% | 11% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,564 | 44% | 20% |  |
 | Display | 400 | 24% | 18% | 6% | 35,360 | 48% | 42% |  |
-| UI | 2,580 | 36% | 22% | 13% | 142,894 | 56% | 39% |  |
-| Ghost | 5,781 | 34% | 23% | 11% | 430,427 | 56% | 43% |  |
-| Controllers | 5,747 | 43% | 29% | 14% | 423,513 | 63% | 47% |  |
+| UI | 2,580 | 36% | 22% | 13% | 142,880 | 56% | 39% |  |
+| Ghost | 5,782 | 34% | 23% | 11% | 430,469 | 56% | 43% |  |
+| Controllers | 5,750 | 43% | 28% | 14% | 423,667 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,359 | 66% | 48% | 18% | 59,686 | 79% | 64% |  |
-At the pin: 404 leaks in 195 methods, 135 seam calls.
+At the pin: 405 leaks in 196 methods, 135 seam calls.
 The live things leaked to most: `CelestialBody` 84, `Orbit` 69, `UnityEngine.Object` 60, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description

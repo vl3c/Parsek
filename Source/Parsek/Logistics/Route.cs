@@ -563,6 +563,14 @@ namespace Parsek.Logistics
         public double RecordedDockUT = -1.0;
 
         /// <summary>
+        /// Recorded undock UT that ends the part of the flight this route uses: the last undock
+        /// of its last stop. The flight after it stays re-flyable while the route exists (owner
+        /// ruling 2026-12-27); read through <see cref="RouteLastUndock.Of"/>, which finds it in
+        /// the flight for a route stored without it. Default -1; sparse in the codec.
+        /// </summary>
+        public double LastUsedUndockUT = -1.0;
+
+        /// <summary>
         /// (M-MIS-5 P2b) Recorded ORIGIN UNDOCK UT lifted from the origin
         /// connection window's <c>UndockUT</c> on a mid-tree docked-origin
         /// (shuttle) route: the rendered span STARTS here instead of the

@@ -33,7 +33,7 @@ agent work with tests, M several files with a lane, L a design of its own.
 
 | No. | Question for Vlad | Ids | Recommended | Size | Decision |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Offer a cargo flight as a route at once, although its tanker could still be re-flown? | S5-G1 | Yes | S to M | **NEEDS VLAD'S DECISION** |
+| 1 | Offer a cargo flight as a route at once, although its tanker could still be re-flown? | S5-G1 | Yes | S to M | **DECIDED 2026-12-27, built** |
 | 2 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes | S to M | **NEEDS VLAD'S DECISION** |
 | 3 | Does a new loop fly one copy at a time instead of up to 20? | S9-G1 | Yes | S | **NEEDS VLAD'S DECISION** |
 | 4 | Stand-ins only when a rewind makes them needed, with the kerbal's level on that date? | S4-G2, X1-G5 | Yes, both or neither | M | **NEEDS VLAD'S DECISION** |
@@ -64,7 +64,9 @@ Ranked by how much a normal player meets them.
 
 ### 1. Cargo flights that are not offered as a route (S5-G1)
 
-**NEEDS VLAD'S DECISION**
+**DECIDED 2026-12-27 19:45 and built** (todo ROUTE-NOT-OFFERED-OPEN-REFLY). Offered at once, but not as proposed below: only the
+part from launch to the last undock is the supply run and closed to a Re-Fly while the route exists; the part after it stays
+re-flyable. His words are in `../supply-routes-index.md` 5.4. The rest of this item is the text he was asked with.
 
 - Today: dock, unload, undock, throw the tanker away is the usual cargo flight. The tanker could still
   be re-flown, so the flight counts as not finished and no route is offered until the player presses
@@ -229,7 +231,7 @@ Ranked by how much a normal player meets them.
 - Proposed rule: the ship you came with is your mission and is offered only if it crashed. A ship that
   was there before you docked is never offered. For two pieces of one launch today's rule stays.
 - Trap: both halves or neither. The first alone lists the station after every visit and keeps every
-  tanker flight "Not finished yet" (item 1).
+  tanker flight open for a Re-Fly (since 2026-12-27 that no longer keeps it off the route list, item 1).
 - Two opinions: both agree.
 - Code: `RewindPointAuthor.cs` (`ResolveFocusSlotIndex`), `UnfinishedFlightClassifier.cs`. Size: M.
 

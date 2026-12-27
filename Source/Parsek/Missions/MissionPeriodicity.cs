@@ -516,7 +516,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             StationLockFocus rendezvousFocus = default(StationLockFocus),
-            bool leavesOutBases = true)
+            bool leavesOutBases = true,
+            OwnShips ownShips = null)
         {
             var result = new ConstraintExtraction
             {
@@ -820,17 +821,19 @@ namespace Parsek
                 focus = StationLockFocus.None;
             }
             result.RendezvousFocusApplied = focus.IsSet;
+            if (focus.IsSet)
+                ownShips = null;
             if (leavesOutBases)
                 result.BasesLeftOut = LeaveOutBases(
                     vesselAnchors, memberWindows, selfPid, selfGuid, committed, bodyInfo, missionTag,
-                    out result.BaseMeetings);
+                    out result.BaseMeetings, ownShips);
             if (vesselAnchors.Count > 0)
             {
                 VesselOrbitalClassification cls = ClassifyVesselOrbitalConstraint(
                     vesselAnchors, launchBody, ut0, selfPid, selfGuid, bodyInfo, committed,
                     result.Constraints, focus,
                     out PhaseConstraint stationConstraint, out string rejectReason,
-                    out string driftAmber, out RendezvousFocusTally tally);
+                    out string driftAmber, out RendezvousFocusTally tally, ownShips);
                 result.RendezvousFocusIgnoredAnchors = tally.Ignored;
                 result.RendezvousFocusUnresolvedAnchors = tally.Unresolved;
                 if (focus.IsSet && !SuppressLogging)
@@ -2936,7 +2939,8 @@ namespace Parsek
             out PhaseConstraint constraint,
             out string rejectReason,
             out string driftAmberReason,
-            out RendezvousFocusTally tally)
+            out RendezvousFocusTally tally,
+            OwnShips ownShips = null)
         {
             constraint = default;
             rejectReason = null;
@@ -2963,7 +2967,7 @@ namespace Parsek
                 VesselAnchorInfo raw = kv.Value;
 
                 AnchorCandidateOutcome outcome = ResolveAnchorCandidate(
-                    raw, selfPid, selfGuid, committed,
+                    raw, selfPid, selfGuid, ownShips, committed,
                     out uint candPid, out string candGuid, out string candRecId, out rejectReason);
                 if (outcome == AnchorCandidateOutcome.Rejected)
                 {
@@ -3111,14 +3115,16 @@ namespace Parsek
         /// Rule-1 per-entry resolve + partition: resolves one anchor entry's recorded
         /// identity (pid + launch guid) and partitions it against the SELF launch line to
         /// produce the foreign candidate (candPid / candGuid / candRecId), or returns
-        /// Skip / Rejected (with <paramref name="rejectReason"/> set). Extracted verbatim
-        /// from ClassifyVesselOrbitalConstraint; the cross-entry merge into the running
-        /// candidate stays inline in the caller (no logic change).
+        /// Skip / Rejected (with <paramref name="rejectReason"/> set). Every ship and kerbal of
+        /// <paramref name="ownShips"/> counts as SELF: the flight's lander that docks again, or a kerbal
+        /// back from the ground, is no station, whichever of the two carries the section. The cross-entry
+        /// merge into the running candidate stays in the caller.
         /// </summary>
         private static AnchorCandidateOutcome ResolveAnchorCandidate(
             VesselAnchorInfo raw,
             uint selfPid,
             string selfGuid,
+            OwnShips ownShips,
             IReadOnlyList<Recording> committed,
             out uint candPid,
             out string candGuid,
@@ -3132,6 +3138,7 @@ namespace Parsek
 
             uint anchorPid = raw.SectionPid;
             string anchorGuid = raw.SectionGuid;
+            string anchorRecordingId = null; // when that recording is the anchor's own
             if (anchorPid == 0)
             {
                 Recording anchorRec = FindCommittedRecordingById(committed, raw.AnchorRecordingId);
@@ -3151,6 +3158,7 @@ namespace Parsek
                 }
                 anchorPid = anchorRec.VesselPersistentId;
                 anchorGuid = anchorRec.RecordedVesselGuid;
+                anchorRecordingId = raw.AnchorRecordingId;
             }
             else if (!string.IsNullOrEmpty(raw.AnchorRecordingId))
             {
@@ -3158,17 +3166,29 @@ namespace Parsek
                 // launch guid for the identity gates when the recorded pids agree.
                 Recording anchorRec = FindCommittedRecordingById(committed, raw.AnchorRecordingId);
                 if (anchorRec != null && anchorRec.VesselPersistentId == anchorPid)
+                {
                     anchorGuid = anchorRec.RecordedVesselGuid;
+                    anchorRecordingId = raw.AnchorRecordingId;
+                }
             }
 
             // Partition: a SELF-anchored section lives on a PARTNER member (the dock merge's
             // mutual anchoring) - the rendezvous target is the OWNER's vessel at that UT.
             bool anchorIsSelf = selfPid != 0 && anchorPid == selfPid
                 && !VesselLaunchIdentity.GuidsConclusivelyDiffer(selfGuid, anchorGuid);
+            bool ownerIsSelf = raw.OwnerPid == selfPid
+                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(selfGuid, raw.OwnerGuid);
+            if (ownShips != null)
+            {
+                // A mission that begins at a station has the station's recording for its earliest: beside an own ship it is the
+                // one met, not SELF.
+                bool anchorIsOwn = ownShips.Has(anchorRecordingId, anchorPid, anchorGuid);
+                bool ownerIsOwn = ownShips.Has(raw.OwnerRecordingId, raw.OwnerPid, raw.OwnerGuid);
+                anchorIsSelf = anchorIsOwn || (anchorIsSelf && !(ownerIsOwn && ownShips.HasNot(anchorRecordingId, anchorPid, anchorGuid)));
+                ownerIsSelf = ownerIsOwn || (ownerIsSelf && !(anchorIsOwn && ownShips.HasNot(raw.OwnerRecordingId, raw.OwnerPid, raw.OwnerGuid)));
+            }
             if (anchorIsSelf)
             {
-                bool ownerIsSelf = raw.OwnerPid == selfPid
-                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(selfGuid, raw.OwnerGuid);
                 if (ownerIsSelf)
                     return AnchorCandidateOutcome.Skip; // an intra-self relative pair carries no foreign target
                 if (raw.OwnerPid == 0)

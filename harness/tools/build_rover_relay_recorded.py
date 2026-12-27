@@ -174,7 +174,7 @@ WHAT IT DELIBERATELY DOES NOT DO:
     SIBLING: RVR-5's product is a REFUSAL, and a refusal is only attributable to
     the analysis if the two cheap gates ahead of it
     (`ClassifyCreateRefusal`: found -> dismissed -> sealed -> eligible) are known
-    to pass. An unsealed tree would refuse `tree-not-sealed` and the lane would
+    to pass. An unsealed tree would refuse `tree-not-finished` and the lane would
     prove nothing about candidacy at all.
   * NO ENDPOINT REPAIR, and that is a MEASUREMENT rather than an omission. The
     sibling needed one because the operator had hand-driven a route delivery over
@@ -863,7 +863,7 @@ def verify_seal_state(lines: List[str], scn: Tuple[int, int]) -> List[str]:
 
     IT MATTERS MORE HERE THAN ON THE SIBLING. `ClassifyCreateRefusal` walks
     found -> dismissed -> sealed -> eligible and returns the FIRST failure, so an
-    unsealed tree would refuse `tree-not-sealed` and RVR-5 would prove nothing
+    unsealed tree would refuse `tree-not-finished` and RVR-5 would prove nothing
     about candidacy. The refusal is only attributable to the ANALYSIS when the
     three gates ahead of it are known to pass.
 

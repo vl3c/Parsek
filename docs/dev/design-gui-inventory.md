@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-27, a supply flight is offered without Seal (owner ruling, todo ROUTE-NOT-OFFERED-OPEN-REFLY): in the
+Logistics window's list of flights that cannot be a route, `Not finished yet` (`N flights can still be re-flown`) is gone; a flight
+whose Re-Fly is running reads `Still being flown`, hover `This flight is still being flown. Merge or discard it first.` The Fly
+buttons of the part after the route's last undock stay live. No control is new.
+
 SURFACE CHANGE 2026-12-27, a fly-by's ending (owner report, todo FLYBY-ENDS-SUBORBITAL): wording
 only, no new control. A flight whose last orbit ahead leaves its body reads `Escaping` where it read
 `Suborbital`: the Missions rows and summary line, the Log (`End: Escaping`), the Profile (`End:

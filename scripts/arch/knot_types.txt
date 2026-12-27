@@ -293,6 +293,7 @@ OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitWaitArrivalAim                     core
 OrbitalCheckpointDensifier              core
+OwnShips                                cut 1
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
 ParsekFlight                            cut 2
@@ -460,6 +461,7 @@ RouteHistoryBuilder                     core
 RouteIds                                core
 RouteIntervalSwitch                     core
 RouteLadderChain                        core
+RouteLastUndock                         core
 RouteLaunchGate                         core
 RouteLegibility                         core
 RouteLoadReconcile                      core
