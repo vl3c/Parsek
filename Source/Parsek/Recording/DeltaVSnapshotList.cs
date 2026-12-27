@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -155,6 +156,68 @@ namespace Parsek
                     unknown++;
             }
             return unknown;
+        }
+
+        /// <summary>
+        /// A copy of <paramref name="list"/> with the zero readings of a ship that merely had its
+        /// engine off put right. The stock calculation leaves an engine of the current stage out
+        /// while it is not ignited (<c>DeltaVStageInfo</c>, KSP 1.12.5), so such a ship reads 0
+        /// with full tanks. A zero with nothing between it and the last reading that could use up,
+        /// drop or add fuel takes that reading's figures. A zero that starts a new stretch and is
+        /// followed by a higher reading, with no vessel event between them, becomes Unknown. A
+        /// zero read after a burn stays 0: the tanks can be empty.
+        /// <paramref name="vesselChanged"/> / <paramref name="engineFired"/> answer for the span
+        /// from an earlier to a later snapshot. The stored snapshots are never changed.
+        /// </summary>
+        internal static List<DeltaVSnapshot> WithoutEngineOffZeros(
+            IList<DeltaVSnapshot> list,
+            Func<DeltaVSnapshot, DeltaVSnapshot, bool> vesselChanged,
+            Func<DeltaVSnapshot, DeltaVSnapshot, bool> engineFired,
+            out int corrected)
+        {
+            corrected = 0;
+            var result = new List<DeltaVSnapshot>(list != null ? list.Count : 0);
+            if (list == null)
+                return result;
+            DeltaVSnapshot last = null;
+            for (int i = 0; i < list.Count; i++)
+            {
+                DeltaVSnapshot s = list[i];
+                if (s != null && s.IsOk && s.TotalVacuum <= 0.0)
+                {
+                    bool fired = last != null && engineFired(last, s);
+                    if (last != null && !fired && !vesselChanged(last, s))
+                    {
+                        if (last.TotalVacuum > 0.0)
+                        {
+                            s = new DeltaVSnapshot(s.UT, s.Trigger, DeltaVSnapshotStatus.Ok,
+                                last.TotalVacuum, last.TotalSeaLevel, last.TotalActual, ToList(last.Stages));
+                            corrected++;
+                        }
+                    }
+                    else if (!fired && HigherReadingFollows(list, i, vesselChanged))
+                    {
+                        s = DeltaVSnapshot.Unknown(s.UT, s.Trigger);
+                        corrected++;
+                    }
+                }
+                if (s != null && s.IsOk)
+                    last = s;
+                result.Add(s);
+            }
+            return result;
+        }
+
+        private static bool HigherReadingFollows(
+            IList<DeltaVSnapshot> list, int index, Func<DeltaVSnapshot, DeltaVSnapshot, bool> vesselChanged)
+        {
+            for (int k = index + 1; k < list.Count; k++)
+            {
+                DeltaVSnapshot next = list[k];
+                if (next != null && next.IsOk && next.TotalVacuum > 0.0)
+                    return !vesselChanged(list[index], next);
+            }
+            return false;
         }
 
         /// <summary>

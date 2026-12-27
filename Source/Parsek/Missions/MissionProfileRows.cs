@@ -130,6 +130,7 @@ namespace Parsek
         public int MeasureBurnPoints;
         // Of those coasts, the ones a firing cuts: each side measured apart, or unknown.
         public int MeasureCutCoasts;
+        public int EngineOffReadings;
         public readonly SortedDictionary<string, int> MeasureRefusals =
             new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;
