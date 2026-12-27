@@ -54,6 +54,12 @@ import sys
 import urllib.parse
 from typing import Dict, List, Optional, Sequence, Tuple
 
+_LIB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+
+import slimrun  # noqa: E402  (finds the KSP.log a slim run kept elsewhere)
+
 # ---------------------------------------------------------------------------
 # Extraction contract (the consumed log-line shapes; see .claude/CLAUDE.md and
 # hlib's anomaly anchoring). Substring markers, deliberately not regexes: the
@@ -491,13 +497,17 @@ def _read_result_json(path: str):
 
 
 def _read_log_text(path: str) -> Optional[str]:
-    """The collected KSP.log body, or None when absent/unreadable."""
-    if not os.path.isfile(path):
+    """The collected KSP.log body, or None when absent/unreadable. A slim run's
+    (``lib/slimrun.py``) is gzipped, there or where its pointer says."""
+    found = slimrun.resolve_log(path)
+    if found is None:
         return None
     try:
+        if found != path:
+            return slimrun.read_log_text(found)
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
             return fh.read()
-    except OSError:
+    except (OSError, EOFError):
         return None
 
 

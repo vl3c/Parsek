@@ -15,7 +15,9 @@ Usage::
         [--from DIR ...] [--umbrella-root DIR | --archive-dir DIR]
         [--since YYYY-MM-DD] [--overwrite] [--dry-run]
 
-Runs already in the archive are left alone unless ``--overwrite``. It never
+Runs already in the archive are left alone unless ``--overwrite``, which still keeps
+an entry of another run with the same id, and one whose KSP.log.gz this results dir
+no longer has (counted as failed). It never
 deletes anything from ``--from``. The opt-out env var does not apply here: the
 tool only runs when asked.
 """

@@ -1008,6 +1008,9 @@ Two DISTINCT stores, deliberately not merged:
   collect-logs snapshot runs only on non-PASS, and a PASS is precisely the run
   whose save a fixture is harvested from. Bounded by a per-scenario retention
   window rather than left to grow.
+- **A lane on an operator-local fixture** keeps the files of its save that differ from
+  the template, once, and each log once, gzipped (`harness/lib/slimrun.py`; rules and
+  places in `harness/README.md`, "Flights on a local fixture are kept slim").
 
 ## Behavior
 
