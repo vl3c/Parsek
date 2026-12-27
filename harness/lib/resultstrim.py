@@ -11,7 +11,8 @@ A run is touched only when EVERY one of these holds; anything unknown keeps it:
 * it is older than ``KEEP_DAYS`` by its run id AND by the newest write to its files
   (``KEEP_DAYS_NOT_PASS`` when its verdict is not PASS);
 * its result JSON is readable in the machine-wide results archive;
-* no document cites it (``citation_stamps``) and no ``<runId>.keep`` file marks it.
+* no document cites it (``citation_stamps``) and no ``<runId>.keep`` file marks it;
+* its scenario spec is readable and does not fly a save of the owner's (``spec_keeps_run``).
 
 Result files, logs, contact sheets and sidecars are never touched. Of the part comparison
 pictures only those of green parts go, by the rule run.py's own retention uses
@@ -40,7 +41,7 @@ KEEP_MARKER_SUFFIX = ".keep"
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 # hlib.format_run_id: ``<stamp>_<scenario>[_run<N>][_a<N>]``.
-_RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})_[A-Za-z0-9.-]+(?:_run\d+)?(?:_a\d+)?$")
+_RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})_([A-Za-z0-9.-]+)(?:_run\d+)?(?:_a\d+)?$")
 _DIR_RE = re.compile(r"^(?P<run>.+?)_(?P<kind>save(?:-[a-z0-9]+)?|shots|partparity)$")
 _CITATION_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[_ T](\d{2}):?(\d{2})")
 # The same shape for ``git grep -E``.
@@ -52,6 +53,8 @@ REASON_RECENT = "recent"
 REASON_CITED = "cited"
 REASON_MARKED = "marked keep"
 REASON_NOT_ARCHIVED = "not archived"
+REASON_PRIVATE = "flew the owner's own save"
+REASON_NO_SPEC = "no scenario spec here"
 REASON_OK = "ok"
 
 
@@ -63,6 +66,20 @@ def run_stamp(run_id: str) -> Optional[str]:
     """``YYYY-MM-DD_HHMM`` of a run id, None for any other name."""
     m = _RUN_ID_RE.match(run_id or "")
     return m.group(1) if m else None
+
+
+def run_scenario(run_id: str) -> Optional[str]:
+    m = _RUN_ID_RE.match(run_id or "")
+    return m.group(2) if m else None
+
+
+def spec_keeps_run(spec_text: Optional[str]) -> Optional[str]:
+    """Why a run stays because of its scenario spec, None when it need not. A spec that names
+    the operator-local saves anywhere flew a copy of the owner's own save, which exists in no
+    committed fixture; without the spec nobody can tell."""
+    if spec_text is None:
+        return REASON_NO_SPEC
+    return REASON_PRIVATE if "local-saves" in spec_text else None
 
 
 def split_bulky_dir(name: str) -> Optional[Tuple[str, str]]:

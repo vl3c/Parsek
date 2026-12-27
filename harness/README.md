@@ -2590,8 +2590,12 @@ This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_res
   the `_partparity` pictures of parts that passed.
 - **What must hold for a run, all of it:** older than 3 days by its run id and by its newest
   write (14 days when its verdict is not PASS); its result JSON is in the results archive;
-  no document names its minute; no `results/<runId>.keep` file. Anything unreadable keeps
-  the run, and a document source that cannot be read stops the whole trim.
+  no document names its minute; no `results/<runId>.keep` file; its scenario spec is there
+  and names no `local-saves` fixture (such a flight flew a copy of the owner's own save).
+  Anything unreadable keeps the run, and a document source that cannot be read stops the
+  whole trim.
+- **Where:** only a `harness/results` folder inside the umbrella, reached through no link or
+  junction; anything else is refused, and a link found inside a save copy is not followed.
 - **What never goes:** result files, logs, contact sheets, sidecars, dumps, every picture of
   a part that failed, warned or was flagged in any sweep still in the results dir, and the
   loose pictures of the part comparison lanes. While a sweep there has no readable

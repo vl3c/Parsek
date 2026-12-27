@@ -109,6 +109,9 @@ class _Box(unittest.TestCase):
         self.results = os.path.join(self.box, "wt", "harness", "results")
         self.archive = os.path.join(self.box, *hlib.RESULTS_ARCHIVE_RELPATH)
         os.makedirs(self.results)
+        self.specs = os.path.join(self.box, "wt", "harness", "scenarios")
+        for rid in (OLD, OLD_FAIL, OLD_PP, NEW):
+            self._write(os.path.join(self.specs, rid[16:] + ".toml"), b'id = "x"\n')
         self._run(OLD, "PASS")
         self._run(OLD_FAIL, "PARSEK-FAIL")
         self._run(NEW, "PASS", when=NOW - 3600)
@@ -147,7 +150,7 @@ class _Box(unittest.TestCase):
         self._write(os.path.join(self.box, *rt.SWITCH_RELPATH), text.encode())
 
     def _plan(self, cited=()):
-        return tr.build_plan(self.results, self.archive, lambda: set(cited), NOW)
+        return tr.build_plan(self.results, self.box, lambda: set(cited), NOW)
 
 
 class PlanAndDeleteTests(_Box):
@@ -175,7 +178,7 @@ class PlanAndDeleteTests(_Box):
         def boom():
             raise AssertionError("read")
         shutil.rmtree(os.path.join(self.archive, OLD))
-        self.assertEqual(tr.build_plan(self.results, self.archive, boom, NOW).items, [])
+        self.assertEqual(tr.build_plan(self.results, self.box, boom, NOW).items, [])
 
     def test_an_item_written_after_the_plan_stays(self):
         plan = self._plan()
@@ -189,9 +192,65 @@ class PlanAndDeleteTests(_Box):
     def test_an_item_outside_the_results_dir_is_refused(self):
         other = os.path.join(self.box, "saves", "mine")
         self._write(os.path.join(other, "persistent.sfs"))
-        plan = tr.Plan(self.results, [tr.Item(OLD, other, 1, True)])
+        plan = tr.Plan(self.results, self.box, [tr.Item(OLD, other, 1, True)])
         self.assertEqual(tr.apply_plan(plan, NOW), (0, 0, 1))
         self.assertTrue(os.path.isdir(other))
+
+    def _link(self, link, target):
+        if os.name != "nt":
+            os.symlink(target, link)
+        elif subprocess.run(["cmd", "/c", "mklink", "/J", link, target],
+                            capture_output=True).returncode:
+            self.skipTest("no junction")
+
+    def test_a_results_dir_behind_a_link_or_outside_the_umbrella_is_refused(self):
+        away = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, away, True)
+        plan = self._plan()
+        real = os.path.join(away, "harness", "results")
+        shutil.copytree(self.results, real)
+        moved = self.results + "-moved"
+        os.rename(self.results, moved)
+        self._link(self.results, real)
+        self.addCleanup(lambda: os.path.lexists(self.results) and (
+            os.rmdir if os.name == "nt" else os.unlink)(self.results))
+        count = sum(len(fs) for _d, _s, fs in os.walk(away))
+        for path in (self.results, real, moved):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                tr.build_plan(path, self.box, lambda: set(), NOW)
+        self.assertEqual(tr.apply_plan(plan, NOW), (0, 0, len(plan.items)))
+        self._switch("on")
+        log = _MemLogger()
+        self.assertIsNone(tr.auto_trim(self.results, self.box, log, now=NOW))
+        self.assertTrue(any("refused" in l for l in log.lines), log.lines)
+        self.assertEqual(sum(len(fs) for _d, _s, fs in os.walk(away)), count)
+
+    def test_a_link_inside_the_umbrella_is_refused_too(self):
+        self._link(os.path.join(self.box, "wt2"), os.path.join(self.box, "wt"))
+        self.addCleanup(os.rmdir if os.name == "nt" else os.unlink, os.path.join(self.box, "wt2"))
+        path = os.path.join(self.box, "wt2", "harness", "results")
+        self.assertEqual(tr.results_dir_problem(path, self.box), "reached through a link")
+        self.assertIsNone(tr.results_dir_problem(self.results, self.box))
+
+    def test_a_link_inside_a_save_is_removed_not_followed(self):
+        other = os.path.join(self.box, "saves", "mine")
+        self._write(os.path.join(other, "persistent.sfs"))
+        link = os.path.join(self.results, OLD + "_save", "lnk")
+        self._link(link, other)
+        later = time.time() + 30 * 86400
+        tr.apply_plan(tr.build_plan(self.results, self.box, lambda: set(), later), later)
+        self.assertFalse(os.path.exists(os.path.join(self.results, OLD + "_save")))
+        self.assertTrue(os.path.isfile(os.path.join(other, "persistent.sfs")))
+
+    def test_a_flight_on_the_owners_save_or_without_a_spec_stays(self):
+        spec = os.path.join(self.specs, OLD[16:] + ".toml")
+        self._write(spec, b'[fixture]\nsaveTemplate = "fixtures/local-saves/mine"\n')
+        plan = self._plan()
+        self.assertEqual((plan.items, rt.REASON_PRIVATE in plan.kept), ([], True))
+        os.remove(spec)
+        plan = self._plan()
+        self.assertEqual((plan.items, rt.REASON_NO_SPEC in plan.kept), ([], True))
+        self.assertEqual(rt.run_scenario("2026-12-20_1015_B11-mun-orbit_run2_a2"), "B11-mun-orbit")
 
     def test_a_linked_save_dir_is_never_followed(self):
         other = os.path.join(self.box, "saves", "mine")
