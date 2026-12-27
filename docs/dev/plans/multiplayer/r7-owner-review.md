@@ -104,7 +104,7 @@ Owner: "lets stay close to stock proportions"; then "Exactly stock's proportions
   record has the ship in orbit then; without that proof it is shown at 0 points.
 - **The name stays `standard-1`:** no player has a game with the old points. After the release a change of points
   needs a new ladder id and both tables.
-- **Second place** earns nothing (owner, 2026-12-26). `RaceBoard.Award` does not change.
+- **The later places** come with R7-13. This task still gives points to the first alone.
 - **Proof:** a test works the numbers out again from the formula and the bodies' values and compares; R4-13's in-game cell
   compares the four new ids with stock; `harness/lib/raceboard.py` (the board oracle) takes the same table; the pinned totals in the lanes.
 - **Size:** S-M. **Depends on:** nothing open. **PC:** in-game, lanes with pinned points (RCA, RCB, RACE-14).
@@ -151,15 +151,39 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
     piece before it, which no Re-Fly made). A piece with no recording is known by stock's launch number (`FLYBY`, `mission`).
     A coasting ship's fly-by has one row while its mission is flown on (`MilestoneTable.Build`).
 
+### R7-13 Points for 2nd, 3rd and 4th place
+
+Owner: "yeah we should give points for 2nd, 3rd and 4th place - not just 0"; "i guess it can be proportional to first,
+100%, 75%, 50%, 25% of max points for that event".
+
+- **Change:** `RaceBoard.Award` places every player who reached a milestone, by their own earliest scoring date (design 7.8).
+  `RacePoints.OfPlace` gives the part, rounded to a whole point. Players of the same second share the points of the places they take.
+- **No retakes:** a date the rule keeps from being 1st still gets a place, behind every date its player had already seen (design 7.11).
+- **Words:** 1st, 2nd, 3rd, 4th in the hover and in the list by date. The end of the game says "nobody has points".
+- **Proof:** `RaceBoardTests`, `NoRetakesTests`; the board readback writes `later=` at the end of each row; the
+  harness's own oracle (`harness/lib/raceboard.py`) works the places out again from the handed-on dates.
+- **As built** (2026-12-26, branch `mp/r7-13-later-places`): the lanes with points or winners other than before are RACE-14, RACE-26,
+  RACE-31, RACE-34 and RACE-35. A game of two in which both reach everything is worth 175% of the ladder now.
+- **Size:** S-M. **Depends on:** R7-04. **PC:** lanes.
+
 ### R7-06 The Space Race window: Ranking and Timeline tabs
 
 Owner: "each player ranked with their score, and we need to show where that score comes from [...] we need a ranking tab and
 a common timeline tab at least". How to win has to be clear from the window itself.
 
-- **Change:** the window gets tabs. **Ranking:** the players by score; under each one what the score is made of, body by body
-  with the milestones held, their points and dates, and who holds what they do not. **Timeline:** everything all
-  players did, by game date, each row in its player's color with the ship's name and the exact time. **Milestones:** today's table. The view switch
-  of today goes, since the Timeline replaces it. One line at the top of Ranking says the rule: "The earliest date holds a milestone."
+- **Seen by the owner on 2026-12-26** (sketch https://claude.ai/artifact/FogUgTgb4XQw4EktftXFSk ; its generators and pictures are in the
+  project files under `multiplayer/space-race-sketch/v3/`): "Ranking looks nice"; on four Timelines "first Timeline version is still the
+  best", picked on the card as "Columns, one row per day". On the way he had "points ahead" and "points behind" removed, asked for
+  "synced" in place of "shared", for 1st, 2nd, 3rd or 4th at each event, and for alternating row colors, "so its easy to
+  spot what belongs to which day".
+- **Change:** the window gets tabs, and the players stand in the same columns, by score, in the first two.
+  **Ranking:** under each name the points and what they are made of: every milestone the player reached, with place and points, body
+  by body. **Timeline:** one row per game day that has anything, the days striped in two shades; in each player's column the
+  launches and milestones of that day with ship, place and points. A line says which day the player is on; what the others
+  have flown after it is tinted and says so. **Milestones:** today's table, every milestone of the game. The view switch
+  of today goes, since the Timeline replaces it.
+- **From the review of the sketch:** hovering a milestone lights up the same one in every column; a player's last flown day closes
+  their column; nothing says that an earlier day alone makes a player 1st, since the exact second decides.
 - **A row leads to its flight:** today's "It flies on day 30" stays in the hover; a click offers stock's warp or Parsek's own Warp to Time where
   the date is ahead.
 - **Proof:** row model tests; gallery states for one, two and four players at the smallest width and at UI Scale 2; RACE-9 and
@@ -177,12 +201,12 @@ Owner: "we should list launches in the Space Race window like we do milestones".
 - **Proof:** unit tests over built race folders; the exported key in `RaceExportSourceTests`; RACE-6 counts the rows.
 - **Size:** M. **Depends on:** R7-06. **PC:** lanes.
 
-### R7-08 "Shared 9 days ago" by the name
+### R7-08 "Synced 9 days ago" by the name
 
 Owner: "Show 'shared 9 days ago'" on the card.
 
 - **Change:** the time of a player's last share stands in their block of the Ranking tab and not only in the hover, in real time
-  ("shared today", "shared 9 days ago"). The player's own status says what it is: "in your folder", since Parsek cannot know
+  ("synced today", "synced 9 days ago"; the owner: "\"synced\" instead of \"shared\""). The player's own status says what it is: "in your folder", since Parsek cannot know
   whether the others have it yet.
 - **Why not a count of flights held back:** sharing is automatic, so who holds back pauses the sync program, and the count would be
   held back with it.
@@ -423,4 +447,4 @@ defect of that kind.
 - The Watch camera on friends' ships, and friends in the Space Center view: a known limitation for now.
 - Without an end date a first can be retaken for as long as the players like: it takes effort, and the creator can set an end date.
 - A strict game that refuses changed gameplay mods: a known limitation for now, "we are conservative at the start".
-- Second place earns nothing.
+- (Second place earned nothing for a few hours on 2026-12-26. R7-13 replaces it.)

@@ -94,7 +94,7 @@ namespace Parsek
         /// <summary>Somebody has already shared: the joiner sees dates to beat at once.</summary>
         internal readonly bool Late;
 
-        /// <summary>Late in a race without retakes: only what nobody has reached yet can still be won.</summary>
+        /// <summary>Late in a race without retakes: only where nobody has been yet can one still be the first.</summary>
         internal bool OnlyUntouchedFirsts => Late && noRetakes;
 
         internal readonly RaceModDiff Mods;

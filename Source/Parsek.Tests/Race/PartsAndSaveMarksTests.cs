@@ -172,7 +172,7 @@ namespace Parsek.Tests.Race
         {
             BoardFixture race = Race(Mark("outside", "mod.engine", Day(10)), Mark("changed", "tank", Day(10)), Mark("outside", "late", Day(40)));
             race.Of(Bogdan).SaveMarks.Add(Mark("k", "d", 7.5));
-            Assert.EndsWith(" marks='bogdan@241200:parts:mod.engine,tank=changed bogdan@241200:save-mark:k@7.5'",
+            Assert.EndsWith(" marks='bogdan@241200:parts:mod.engine,tank=changed bogdan@241200:save-mark:k@7.5' later=none",
                 TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board).Last());
         }
 

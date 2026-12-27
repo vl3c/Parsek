@@ -353,15 +353,16 @@ section below still describes today's build, it names the ruling. The tasks are 
 - Teleport test mode "should be a toggle when creating the multiplayer game" (7.2, 7.12, R7-03).
 - The points follow stock: "lets stay close to stock proportions", then "Exactly stock's proportions" (decision card).
   One point per 1,000 funds that stock pays for the milestone (7.9, R7-04).
-- Second place earns nothing (decision card "Give later players a share of a milestone's points?", answer "Keep it as it
-  is"; 7.8).
+- The later places earn too: "yeah we should give points for 2nd, 3rd and 4th place - not just 0", "i guess it can be
+  proportional to first, 100%, 75%, 50%, 25% of max points for that event" (7.8, R7-13; built). This replaces the answer
+  "Keep it as it is" he gave the same evening.
 - A fly-by reached while the player is outside the flight counts for the ship it happened to (decision card "Count the
   fly-by and warn"; 7.8, R7-05). Built 2026-12-26.
 - The Space Race window has a Ranking tab and a common Timeline tab at least: "it should be clear from the structure of the
   Space Race window - each player ranked with their score, and we need to show where that score comes from" (7.13,
   R7-06).
 - "we should list launches in the Space Race window like we do milestones" (7.13, R7-07).
-- "Shared 9 days ago" stands by each player's name (decision card; 7.13, R7-08). Holding flights back stays allowed.
+- "Synced 9 days ago" stands by each player's name (decision card, then "\"synced\" instead of \"shared\""; 7.13, R7-08). Holding flights back stays allowed.
 - Words replace the one-letter marks, only where needed (decision card; 7.13, R7-09).
 - "we need notification messages in the color of the player when they do something for the first time (when that event gets
   synced basically)". This replaces, for what the others do, the ruling of 2026-11-15 that a first is announced only
@@ -578,7 +579,8 @@ board is a comparison, not an economy.
 | Rival store | The in-memory, read-only set of rivals' recordings, flags and milestones built from the latest complete standing of each rival and the small tree files it names (never a trajectory or a craft file). Not part of the save. |
 | Ladder | The fixed list of milestones that count in a race, each with a point value (section 7.9). |
 | First / holder | For a ladder milestone, the earliest game date any player reached it, and the player or players who did. |
-| Board | The derived table of every player's date for every ladder milestone, the holders and the points. |
+| Place | 1st to 4th: the order in which the players reached a milestone, by game date (7.8). |
+| Board | The derived table of every player's date for every ladder milestone, the places and the points. |
 | Frontier | The latest game date a player has committed anything at. Shows whether a rival is pushing forward or polishing early dates. |
 | End date | The optional real-time moment after which the board is final. |
 | House rule | An optional race setting chosen by the creator, for example "no retakes". |
@@ -1672,7 +1674,7 @@ at the next sync ("Dan joined the game"). What a late joiner gets:
 - The same chance at every first: a first belongs to the earliest game date, so the newcomer
   takes one by reaching it earlier in game time than its holder did. Under the "no retakes"
   house rule a late joiner has seen everything already shared, so they can only take firsts
-  nobody has reached yet; the Join dialog says so before they commit. (To make that true of
+  nobody has reached yet, and later places in the rest; the Join dialog says so before they commit. (To make that true of
   the files, a game that has just joined writes its first standing only after its first
   import has completed, 7.5.)
 - A first sync that may be large. It runs on in small steps, frame after frame, until it is
@@ -2557,14 +2559,20 @@ keeps none from the next player, and the player's own next date, if they have on
 instead. A date the player's game completed
 from the debug menu, outside any flight, is not on the board at all (7.12). The first is the
 earliest scoring date, compared to the exact second of game time (6.6), and its holder takes
-the milestone's full points (owner, 2026-11-15). Being one second earlier is enough; a
-player on the same game day but later holds nothing. Only players who reached it in the very
-same second are co-holders, which is expected almost never; they share its points exactly.
+the milestone's full points (owner, 2026-11-15). Being one second earlier is enough.
+
+**The later places** (owner, 2026-12-26; R7-13). The other players who reached the milestone follow by the same rule, each with
+their own earliest scoring date: 2nd gets 75%, 3rd 50% and 4th 25% of the row's points, each rounded to a whole
+number, a half up (`RacePoints.OfPlace`: a row of 25 gives 25, 19, 13, 6). A player has one place in a row, and a later date
+never costs the others anything: whoever takes a first moves the rest one place down.
+Only players who reached it in the very same second are level, which is expected almost never. They stand at the same place and
+share the points of the places they take, so two level firsts of a row of 24 get (24 + 18) / 2 = 21 each and the next player is 3rd.
 That share is the one place a fraction can appear, so the smallest exact form does: the
 board counts points in twelfths internally (at most four players can share a second, and 12
-divides by 2, 3 and 4), so a share is a whole number of twelfths, "level on points" is exact,
-and nothing is rounded. The window shows totals to two decimals. A player's score is the sum
-over the milestones they hold.
+divides by 2, 3 and 4), so a share is a whole number of twelfths and "level on points" is exact.
+The window shows totals to two decimals. A player's score is the sum
+over the milestones they reached. "Holder" stays the word for who is 1st, and messages about a first that changes hands
+are about 1st place only.
 
 The board is recomputed from the applied standings at every sync and whenever the local
 player's own table changes. Nothing about it is stored.
@@ -2732,7 +2740,9 @@ milestone entry records the standing in which that date first appeared (`since`)
 date for a milestone is **blocked by a rival** when a scoring entry of that rival for that
 milestone (any of them, if the rival lists two, 7.8) had already been seen by the player's game
 when the player's date first appeared. Under this rule the holder is the earliest date that is
-not blocked. Two players who each reached the Mun before seeing the other's claim compare by
+not blocked. A blocked date still earns a later place (7.8): it stands behind every rival whose scoring date its player's game had seen,
+however early it is, also behind one who is blocked too, so flying a milestone after the others is worth 2nd, 3rd or 4th place here too. With nobody else left who may be
+1st, the places begin at 2nd. Two players who each reached the Mun before seeing the other's claim compare by
 game date as usual, to the second; once a player's game has seen a rival's Mun landing,
 flying an earlier one no longer takes it.
 
@@ -2771,7 +2781,7 @@ Details the reviews asked for:
   when a date appeared. The window shows a blocked date as "seen first" with the standing
   that proves it.
 - A late joiner has seen everything already shared, so they can only take firsts nobody has
-  reached yet; the Join dialog says so before they commit. A recorded opponent (15.10) sees
+  reached yet, and later places in the rest; the Join dialog says so before they commit. A recorded opponent (15.10) sees
   nothing and blocks nobody.
 
 The standings that answer "when did this date first appear" are the ones the exporter keeps
@@ -3075,7 +3085,8 @@ a game with other planets cannot join (7.2).
 ### 7.13 The Space Race window
 
 **Ruled on 2026-12-26, not built yet** (R7-06 to R7-09): tabs for the ranking (each player's score and what it is made of) and for a common
-timeline of all players with their launches, beside today's table of milestones; "shared 9 days ago" by each name; and
+timeline of all players with their launches, one column per player and the days striped ("first Timeline version is still the
+best"), beside today's table of milestones; each player's place, 1st to 4th, at every milestone; "synced 9 days ago" by each name; and
 words ("0 points", "after the end", "other settings") in place of the marks. The rest of this section describes the build of today.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek

@@ -172,6 +172,8 @@ class BoardView:
     synced_changes: Tuple[Tuple[str, Optional[Player], Player], ...] = ()
     shared: Dict[str, Player] = field(default_factory=dict)
     shared_changes: Tuple[Tuple[str, Optional[Player], Player], ...] = ()
+    synced_places: Dict[str, Tuple[Player, ...]] = field(default_factory=dict)  # row -> 1st, 2nd, ...
+    shared_places: Dict[str, Tuple[Player, ...]] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -384,10 +386,15 @@ def _commit_index(steps: Sequence[Dict]) -> Optional[int]:
 # ---------------------------------------------------------------------------
 
 
+def _by_day(lanes: Sequence[Lane]) -> Tuple[Lane, ...]:
+    """Each lane once, however many folders brought it, the earliest launch first."""
+    return tuple(sorted({l.lane_id: l for l in lanes}.values(), key=lambda l: l.launch_ut))
+
+
 def board_views(schedule: Schedule) -> Dict[str, BoardView]:
     """Per lane, by the days alone. A change is worth a ``Holder changed:`` line only
     against what the player was last told in this save, so a player's first board has none."""
-    launched: Dict[str, Dict[str, Lane]] = {}      # lane id -> row -> the lane that holds it
+    launched: Dict[str, Dict[str, Tuple[Lane, ...]]] = {}      # lane id -> row -> by launch day
     told: Dict[str, Dict[str, Player]] = {}
     out: Dict[str, BoardView] = {}
 
@@ -399,19 +406,20 @@ def board_views(schedule: Schedule) -> Dict[str, BoardView]:
             if before.get(row) != holder)
 
     for lane in schedule.lanes:
-        rows: Dict[str, Lane] = {}
+        rows: Dict[str, Tuple[Lane, ...]] = {}
         for folder in lane.folders:
             for row, by in launched[folder].items():
-                if row not in rows or by.launch_ut < rows[row].launch_ut:
-                    rows[row] = by
-        synced = {row: by.player for row, by in rows.items()}
+                rows[row] = _by_day(rows.get(row, ()) + by)
+        synced_places = {row: tuple(l.player for l in by) for row, by in rows.items()}
+        synced = {row: by[0] for row, by in synced_places.items()}
         synced_changes = changes(lane.player, synced)
         for row in lane.takes:
-            if row not in rows or lane.launch_ut < rows[row].launch_ut:
-                rows[row] = lane
-        shared = {row: by.player for row, by in rows.items()}
+            rows[row] = _by_day(rows.get(row, ()) + (lane,))
+        shared_places = {row: tuple(l.player for l in by) for row, by in rows.items()}
+        shared = {row: by[0] for row, by in shared_places.items()}
         launched[lane.lane_id] = rows
-        out[lane.lane_id] = BoardView(synced, synced_changes, shared, changes(lane.player, shared))
+        out[lane.lane_id] = BoardView(synced, synced_changes, shared, changes(lane.player, shared),
+                                      synced_places, shared_places)
     return out
 
 
@@ -571,8 +579,9 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
 def final_winners(view: BoardView) -> List[Player]:
     """Everybody with the most points on the board a lane finds, by the oracle's table."""
     sums: Counter = Counter()
-    for row, player in view.synced.items():
-        sums[player] += raceboard.row_points(row)
+    for row, places in view.synced_places.items():
+        for place, player in enumerate(places, 1):
+            sums[player] += raceboard.row_points(row, place)
     return [p for p, n in sums.items() if n == max(sums.values())]
 
 

@@ -26,8 +26,8 @@ plan's `Depends on` lines, not from hand counting.
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| `r7-owner-review.md` | r7 | 12 | 0 | 12 | 0 | 12 | 14 |
-| Total | | 283 | 17 | 266 | 237 | 28 | 29 |
+| `r7-owner-review.md` | r7 | 12 | 0 | 12 | 5 | 7 | 9 |
+| Total | | 283 | 17 | 266 | 242 | 23 | 24 |
 
 The twelve R7 tasks came with the owner's review of 2026-12-26 (A.12, F.16). They wait for the owner to have seen the
 list. The waves, chains and counts below are older than they are and leave them out: "the 16 tasks left" and "the 15" mean
@@ -454,20 +454,21 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-### A.12 `r7-owner-review.md` (12 tasks, 0 dropped, 0 merged, 14 pull requests left)
+### A.12 `r7-owner-review.md` (12 tasks, 0 dropped, 5 merged, 9 pull requests left)
 
 In the order to build them.
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R7-01 | A pasted folder path corrects itself | S | - | - | - | sees the list | no | - | 0 |
-| R7-02 | How to connect, said first | S | - | - | - | sees the list | lanes (pictures) | - | 0 |
-| R7-03 | Debug cheats are blocked in a multiplayer game | M | - | - | - | sees the list | in-game | - | 0 |
-| R7-04 | The points follow stock's own payments | S-M | - | - | - | sees the list | in-game, lanes | - | 0 |
-| R7-05 | A fly-by reached outside a flight counts | M | - | - | - | sees the list | flight | - | 0 |
+| R7-01 | A pasted folder path corrects itself | S | - | - | - | sees the list | no | - | merged #3861 |
+| R7-02 | How to connect, said first | S | - | - | - | sees the list | lanes (pictures) | - | merged #3861 |
+| R7-03 | Debug cheats are blocked in a multiplayer game | M | - | - | - | sees the list | in-game | - | merged #3862 |
+| R7-04 | The points follow stock's own payments | S-M | - | - | - | sees the list | in-game, lanes | - | merged #3864 |
+| R7-05 | A fly-by reached outside a flight counts | M | - | - | - | sees the list | flight | - | merged #3863 |
+| R7-13 | Points for 2nd, 3rd and 4th place | S-M | R7-04 | - | - | ruled | lanes | - | in review |
 | R7-06 | The Space Race window: Ranking and Timeline tabs | L | R7-04 | - | - | sees the list | in-game | - | 1 |
 | R7-07 | Launches in the timeline | M | R7-06 | - | - | sees the list | lanes | - | 2 |
-| R7-08 | "Shared 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
+| R7-08 | "Synced 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 2 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | 1 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | lanes | - | 0 |

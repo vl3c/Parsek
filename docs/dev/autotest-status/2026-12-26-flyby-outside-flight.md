@@ -15,4 +15,4 @@ stock's time step, and one with nobody flying by the date the game shares (`Fly-
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-33-flyby-outside-flight | operator by the calibration discipline (stock-tree; tag `pending-flight`) | **NEVER FLOWN.** The capture of the ship that reached a body first, its place in the save, the date worked out from the recorded orbit in a real flight, and the board that counts it | D19 ship-left-alone |
+| RACE-33-flyby-outside-flight | operator by the calibration discipline (stock-tree; tag `pending-flight`) | First full flight `2026-12-26_2342` (32c5c821e6): the game was right (the crossing at 17129.883 as stock has it, Ana 1st with 26 points, also after the load), two patterns of the lane were not; corrected, next flight owed. The capture of the ship that reached a body first, its place in the save, the date worked out from the recorded orbit in a real flight, and the board that counts it | D19 ship-left-alone |

@@ -48,17 +48,20 @@ def shared_flyby(milestone, ut, date, flight="r1"):
             "date=%.2f flight=%s how=on-its-orbit" % (milestone, ut, date, flight)]
 
 
-def board(rows, players=(ANA, BOB), ladder="standard-1"):
-    """``rows``: row id -> (holder or None, points)."""
+def board(rows, players=(ANA, BOB), ladder="standard-1", later=None):
+    """``rows``: row id -> (holder or None, points); ``later``: row id -> [(player, place)]."""
+    later = {row: [(p, n, rb.row_points(row, n)) for p, n in at] for row, at in (later or {}).items()}
     held = {p: [r for r in rows.values() if r[0] == p] for p in players}
     out = ["listhandles kind=board count=%d truncated=false ladder=%s testGame=true players=%d "
            "held=%d" % (len(rows), ladder, len(players), sum(1 for h, _ in rows.values() if h))]
     out += ["listhandles board player index=%d id=%s name='%s' seq=1 points=%.2f held=%d"
-            % (i, p, NAMES.get(p, "x"), sum(r[1] for r in held[p]), len(held[p]))
+            % (i, p, NAMES.get(p, "x"), sum(r[1] for r in held[p])
+               + sum(worth for at in later.values() for who, _, worth in at if who == p), len(held[p]))
             for i, p in enumerate(players)]
     out += ["listhandles board row index=%d id=%s holders=%s names='%s' ut=22000.123 points=%.2f "
-            "marks='%s@22000.123:test-tools'"
-            % (i, row, h or "none", NAMES.get(h, ""), pts if h else 0, h or ANA)
+            "marks='%s@22000.123:test-tools' later=%s"
+            % (i, row, h or "none", NAMES.get(h, ""), pts if h else 0, h or ANA,
+               ",".join("%s:%d:%.2f" % x for x in later.get(row, ())) or "none")
             for i, (row, (h, pts)) in enumerate(rows.items())]
     return ["[LOG 12:00:02.000] [Parsek][INFO][TestCommands] " + line for line in out]
 
@@ -87,10 +90,15 @@ def block(gating=False, readings=BOTH):
 HANDED = awarded(ANA, 2 * DAY + 500)
 
 
+def behind(rows):
+    """Ana and Bob both reached every row, and the one who does not hold it is 2nd."""
+    return {row: [(ANA if by == BOB else BOB, 2)] for row, (by, _) in rows.items() if row in ORBIT}
+
+
 def bobs_turn(before=held(ANA), after=held(BOB), ut=DAY + 500):
     lines = [gate(BOB)] + board(before) + mark("synced", 400)
     lines += reached("ReachedSpace", ut) + reached("Kerbin/Orbit", ut + 200)
-    lines += reached("RecordsAltitude", ut + 210) + board(after) + mark("shared", ut + 5000)
+    lines += reached("RecordsAltitude", ut + 210) + board(after, later=behind(after) if before else {}) + mark("shared", ut + 5000)
     return "\n".join(lines) + "\n"
 
 
@@ -123,7 +131,11 @@ class OracleTests(unittest.TestCase):
                  "Kerbin/Orbit gives 2.00, the ladder says 24.00"),
                 ("a wrong sum", bobs_turn().replace("name='Bob' seq=1 points=40.00 held=2",
                                                     "name='Bob' seq=1 points=41.00 held=2"),
-                 "Bob (%s) has 41.00 points for 2 firsts, should have 40.00 for 2" % BOB)):
+                 "Bob (%s) has 41.00 points and 2 firsts, should have 40.00 and 2" % BOB),
+                ("nobody is 2nd", re.sub("later=p_1{32}:2:18.00", "later=none", bobs_turn()),
+                 "shared: Kerbin/Orbit has the later places none, should have %s:2:18.00" % ANA),
+                ("the 2nd gets it all", bobs_turn().replace(":2:18.00", ":2:24.00"),
+                 "Kerbin/Orbit has the later places %s:2:24.00" % ANA)):
             with self.subTest(what=what):
                 res = self.judge(log)
                 self.assertEqual((rb.STATUS_FAIL, ()), (res.status, res.errors))
@@ -155,7 +167,8 @@ class OracleTests(unittest.TestCase):
         handed = [{"player": ANA, "milestone": "Mun/Flyby", "ut": 9 * DAY + 1000}]
         late = reached("Mun/Flyby", 9 * DAY + 1600)
         for lines, holder in ((noted("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 600) + late, BOB), (late, ANA)):
-            log = "\n".join([gate(BOB)] + lines + board({"Mun/Flyby": (holder, 26)})
+            log = "\n".join([gate(BOB)] + lines + board({"Mun/Flyby": (holder, 26)}, later={
+                "Mun/Flyby": [(ANA if holder == BOB else BOB, 2)]})
                             + mark("shared", 9 * DAY + 5000)) + "\n"
             res = self.judge(log, handed, block(readings=("shared",)))
             self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
@@ -167,7 +180,8 @@ class OracleTests(unittest.TestCase):
         for flight, holder, date in (("r1", ANA, 1005), ("<none>", BOB, 995)):
             log = "\n".join([gate(BOB)] + seen
                             + shared_flyby("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 1005, flight)
-                            + board({"Mun/Flyby": (holder, 26)}) + mark("shared", 9 * DAY + 5000)) + "\n"
+                            + board({"Mun/Flyby": (holder, 26)}, later={"Mun/Flyby": [
+                                (ANA if holder == BOB else BOB, 2)]}) + mark("shared", 9 * DAY + 5000)) + "\n"
             res = self.judge(log, handed, block(readings=("shared",)))
             self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
             self.assertEqual([9 * DAY + 1000, 9 * DAY + date], [a["ut"] for a in res.to_dict()["awards"]])
@@ -248,7 +262,8 @@ def final_line(winners, held, players=(ANA, BOB)):
 
 
 class FinalBoardTests(unittest.TestCase):
-    """A look after the end: Bob holds both firsts of Kerbin, Ana the later one of the Mun."""
+    """A look after the end: Bob holds both firsts of Kerbin, Ana the later one of the Mun, and
+    with her second places she wins."""
 
     HANDED = (awarded(ANA, 2 * DAY + 500.4) + awarded(BOB, DAY + 500.4)
               + [{"player": ANA, "milestone": "Mun/Flyby", "ut": 4 * DAY + 9.6}])
@@ -257,17 +272,16 @@ class FinalBoardTests(unittest.TestCase):
 
     def judge(self, line, handed=None, viewer=BOB):
         rows = {row: (by, rb._ROW_OF[row].points) for row, (by, _) in self.HELD.items()}
-        log = [gate(viewer), line] + board(rows) + mark("synced", 9 * DAY)
+        log = [gate(viewer), line] + board(rows, later=behind(rows)) + mark("synced", 9 * DAY)
         spec = block(gating=True, readings=("synced",))
         spec["board"]["final"] = True
         return rb.board_oracle(spec, "\n".join(log), self.HANDED if handed is None else handed)
 
     def test_the_same_board_passes_in_every_save(self):
-        points = {ANA: rb._ROW_OF["Mun/Flyby"].points,
-                  BOB: rb._ROW_OF["ReachedSpace"].points + rb._ROW_OF["Kerbin/Orbit"].points}
-        self.assertGreater(points[BOB], points[ANA])
+        self.assertEqual({ANA: 26 + 12 + 18, BOB: 16 + 24},
+                         rb.expected_sums(rb.awards_from(self.HANDED)))
         for viewer in (ANA, BOB):
-            res = self.judge(final_line([BOB], self.HELD), viewer=viewer)
+            res = self.judge(final_line([ANA], self.HELD), viewer=viewer)
             self.assertEqual((rb.STATUS_PASS, (), ()), (res.status, res.mismatches, res.errors))
 
     def test_every_difference_is_a_mismatch(self):
@@ -277,17 +291,17 @@ class FinalBoardTests(unittest.TestCase):
         short = {k: v for k, v in self.HELD.items() if k != "Mun/Flyby"}
         for what, line, says in (
                 ("no final board", "", "was not written"),
-                ("another winner", final_line([ANA], self.HELD), "says that %s won" % ANA),
+                ("another winner", final_line([BOB], self.HELD), "says that %s won" % BOB),
                 ("a tie", final_line([ANA, BOB], self.HELD), "says that %s and %s won" % (ANA, BOB)),
                 ("nobody wins", final_line([], self.HELD), "says that none won"),
-                ("another holder", final_line([BOB], but(Mun_Flyby=(BOB, 4 * DAY + 9))),
+                ("another holder", final_line([ANA], but(Mun_Flyby=(BOB, 4 * DAY + 9))),
                  "has %s for Mun/Flyby, should be %s" % (BOB, ANA)),
-                ("a row too few", final_line([BOB], short), "has nobody for Mun/Flyby"),
-                ("a row too many", final_line([BOB], but(Mun_Orbit=(ANA, 9))),
+                ("a row too few", final_line([ANA], short), "has nobody for Mun/Flyby"),
+                ("a row too many", final_line([ANA], but(Mun_Orbit=(ANA, 9))),
                  "has %s for Mun/Orbit, should be none" % ANA),
-                ("another date", final_line([BOB], but(Mun_Flyby=(ANA, 4 * DAY + 12))),
+                ("another date", final_line([ANA], but(Mun_Flyby=(ANA, 4 * DAY + 12))),
                  "has Mun/Flyby at UT %d" % (4 * DAY + 12)),
-                ("a player left out", final_line([BOB], self.HELD, players=(BOB,)),
+                ("a player left out", final_line([ANA], self.HELD, players=(BOB,)),
                  "counts no share of %s" % ANA)):
             with self.subTest(what=what):
                 res = self.judge(line)
@@ -296,15 +310,26 @@ class FinalBoardTests(unittest.TestCase):
 
     def test_what_cannot_be_judged_is_an_error(self):
         near = self.HANDED + [{"player": CORA, "milestone": "Mun/Flyby", "ut": 4 * DAY + 10.2}]
-        self.assertEqual(rb.STATUS_ERROR, self.judge(final_line([BOB], self.HELD), near).status)
+        self.assertEqual(rb.STATUS_ERROR, self.judge(final_line([ANA], self.HELD), near).status)
         self.assertEqual(rb.STATUS_ERROR, self.judge(
             "[RaceBoard] Final board: something else").status)
 
     def test_a_lane_that_does_not_ask_is_not_held_to_it(self):
         rows = {row: (by, rb._ROW_OF[row].points) for row, (by, _) in self.HELD.items()}
-        log = [gate(BOB)] + board(rows) + mark("synced", 9 * DAY)
+        log = [gate(BOB)] + board(rows, later=behind(rows)) + mark("synced", 9 * DAY)
         self.assertEqual(rb.STATUS_PASS, rb.board_oracle(
             block(readings=("synced",)), "\n".join(log), self.HANDED).status)
+
+    def test_the_later_places_get_their_share_by_date(self):
+        dan = "p_" + "4" * 32
+        four = [rb.Award(p, "Kerbin/Orbit", ut) for p, ut in ((dan, 9.0), (ANA, 40.0), (CORA, 5.0), (BOB, 20.0))]
+        self.assertEqual({CORA: 24, dan: 18, BOB: 12, ANA: 6}, rb.expected_sums(four))
+        # A half goes up: 26, 19.5, 13 and 6.5.
+        self.assertEqual([26, 20, 13, 7], [rb.row_points("Mun/Flyby", n) for n in (1, 2, 3, 4)])
+        # Two for the 3rd place who are too close to tell apart leave the sums open, not the holder.
+        near = four + [rb.Award(ANA, "Kerbin/Orbit", 21.0)]
+        self.assertIsNone(rb.expected_sums(near))
+        self.assertEqual({"Kerbin/Orbit": (CORA,)}, rb.expected_holders(near))
 
     def test_a_level_score_has_two_winners(self):
         two = [rb.Award(BOB, "Mun/Flyby", 9.0), rb.Award(ANA, "Minmus/Flyby", 9.0)]

@@ -33,12 +33,12 @@ namespace Parsek.Tests
             List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(race.Board(), new RaceManifest { TestGame = true });
             Assert.Equal(new[]
             {
-                "listhandles board player index=0 id=ana name='Ana' seq=1 points=83.00 held=3",
-                "listhandles board player index=1 id=bogdan name='Bo Jr' seq=7 points=8.00 held=1",
-                "listhandles board row index=0 id=ReachedSpace holders=ana,bogdan names='Ana,Bo Jr' ut=100.25 points=8.00 marks=''",
-                "listhandles board row index=1 id=Mun/Orbit holders=none names='' ut=none points=0.00 marks='bogdan@700:unverified:no-flight'",
-                "listhandles board row index=2 id=Mun/Landing holders=ana names='Ana' ut=900 points=31.00 marks='bogdan@-1:bad-date bogdan@-1:unverified:flight-not-listed bogdan@800:unverified:no-flight'",
-                "listhandles board row index=3 id=Duna/Flyby holders=ana names='Ana' ut=2000 points=44.00 marks='ana@2000:cannot-watch-here'",
+                "listhandles board player index=0 id=ana name='Ana' seq=1 points=89.00 held=3",
+                "listhandles board player index=1 id=bogdan name='Bo Jr' seq=7 points=14.00 held=1",
+                "listhandles board row index=0 id=ReachedSpace holders=ana,bogdan names='Ana,Bo Jr' ut=100.25 points=14.00 marks='' later=none",
+                "listhandles board row index=1 id=Mun/Orbit holders=none names='' ut=none points=0.00 marks='bogdan@700:unverified:no-flight' later=none",
+                "listhandles board row index=2 id=Mun/Landing holders=ana names='Ana' ut=900 points=31.00 marks='bogdan@-1:bad-date bogdan@-1:unverified:flight-not-listed bogdan@800:unverified:no-flight' later=none",
+                "listhandles board row index=3 id=Duna/Flyby holders=ana names='Ana' ut=2000 points=44.00 marks='ana@2000:cannot-watch-here' later=none",
             }, TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board));
             Assert.Equal(" ladder=standard-1 testGame=true players=2 held=3", TestCommandListHandles.ChainsLogTail(payload, ListHandlesKind.Board));
             Assert.Equal("4", TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Board));
@@ -47,7 +47,7 @@ namespace Parsek.Tests
 
             race.Of(Bogdan).FormatClass = RaceFormatClass.Newer;
             Assert.Contains(TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board),
-                l => l.EndsWith("id=Mun/Orbit holders=bogdan names='Bo Jr' ut=700 points=25.00 marks='bogdan@700:not-checked-here'"));
+                l => l.EndsWith("id=Mun/Orbit holders=bogdan names='Bo Jr' ut=700 points=25.00 marks='bogdan@700:not-checked-here' later=none"));
         }
 
         [Theory]
@@ -60,7 +60,7 @@ namespace Parsek.Tests
                 .Reached(Bogdan, "Mun/Orbit", 950).With(Bogdan, ToolKind.CheatOption, 950);
             string line = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board).Last();
             Assert.Contains(" holders=" + holder + " ", line);
-            Assert.EndsWith(" marks='" + marks + "'", line);
+            Assert.EndsWith(" marks='" + marks + "' later=none", line);
         }
 
         [Fact]
@@ -74,9 +74,9 @@ namespace Parsek.Tests
             RaceFinal.NoteShares(board, null);
             string[] lines = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).ToArray();
             Assert.Equal("listhandles board row index=0 id=Mun/Flyby holders=bogdan names='Bogdan' ut=700 points=26.00 marks='ana@800:after-the-end "
-                + "bogdan@700:history-incomplete bogdan@700:after-the-end bogdan@990:after-the-end'", lines[2]);
+                + "bogdan@700:history-incomplete bogdan@700:after-the-end bogdan@990:after-the-end' later=ana:2:20.00", lines[2]);
             Assert.Equal("listhandles board row index=1 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950.5 points=25.00 marks='ana@900:seen-first:bogdan@950.5 "
-                + "ana@900:after-the-end bogdan@950.5:after-the-end'", lines[3]);
+                + "ana@900:after-the-end bogdan@950.5:after-the-end' later=ana:2:19.00", lines[3]);
         }
 
         /// <summary>The parts there were by then, each once; the save's first mark; and what this PC saw more than an hour after the end.</summary>
@@ -103,9 +103,9 @@ namespace Parsek.Tests
             RaceFinal.NoteShares(board, end);
             string[] lines = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).ToArray();
             Assert.Equal("listhandles board row index=0 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950 points=25.00 "
-                + "marks='ana@900:parts:mod.engine,tank=changed bogdan@950:arrived-late'", lines[2]);
+                + "marks='ana@900:parts:mod.engine,tank=changed bogdan@950:arrived-late' later=none", lines[2]);
             Assert.Equal("listhandles board row index=1 id=Mun/Landing holders=none names='' ut=none points=0.00 "
-                + "marks='bogdan@990:save-mark:debug-progression@960.5 bogdan@990:arrived-late'", lines[3]);
+                + "marks='bogdan@990:save-mark:debug-progression@960.5 bogdan@990:arrived-late' later=none", lines[3]);
         }
 
         [Fact]

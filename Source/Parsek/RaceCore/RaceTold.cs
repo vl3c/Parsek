@@ -19,7 +19,7 @@ namespace Parsek
         internal string[] Winners;
         /// <summary>Every player on it.</summary>
         internal string[] Players;
-        /// <summary>The hash of who holds what.</summary>
+        /// <summary>The hash of who holds what and of everybody's points.</summary>
         internal string Held;
     }
 

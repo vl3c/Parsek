@@ -30,7 +30,7 @@ namespace Parsek
             }
             for (int player = 0; player < board.Scores.Length; player++)
             {
-                if (board.HeldCounts[player] > 0 && board.Scores[player].CompareTo(most) == 0)
+                if (most.CompareTo(default(RacePoints)) > 0 && board.Scores[player].CompareTo(most) == 0)
                     Winners.Add(player);
             }
         }

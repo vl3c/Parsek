@@ -90,6 +90,20 @@ namespace Parsek.Tests.Race
             Assert.Equal(said, Said(before, after));
         }
 
+        /// <summary>A date "no retakes" keeps from the first can be the earlier one: it beats nothing and is not beaten.</summary>
+        [Theory]
+        [InlineData(Ana, Bogdan, "Bogdan now holds Mun Landing: day 40")]
+        [InlineData(Bogdan, Ana, "Mun Landing is yours now: day 40")]
+        public void ADateThatCameTooLateForTheFirst_IsNotCompared(string late, string other, string said)
+        {
+            var world = new BoardFixture { NoRetakes = true };
+            world.ReachedSince(late, Landing, 29 * 21600, 1).Of(other);
+            RaceTold told = Told(world.Board());
+            world = new BoardFixture { NoRetakes = true };
+            world.ReachedSince(other, Landing, 39 * 21600, 2).ReachedSince(late, Landing, 19 * 21600, 5).Saw(late, 5, other, 2);
+            Assert.Equal(new[] { said }, Since(told, world.Board()).Messages);
+        }
+
         // M10. The day is the same, so the time of day says who was first.
         [Fact]
         public void TwoDatesOfOneDay_HaveTheirTime()
@@ -222,7 +236,7 @@ namespace Parsek.Tests.Race
         [InlineData("ana 42", "The race is over: you win")]
         [InlineData("bogdan 40, carol 40", "The race is over: Bogdan and Carol are joint winners")]
         [InlineData("bogdan 40, ana 40", "The race is over: you and Bogdan are joint winners")]
-        [InlineData("", "The race is over: nobody holds a first")]
+        [InlineData("", "The race is over: nobody has points")]
         public void TheEndIsSaidOnce_AlsoAWeekLate(string dates, string said)
         {
             RaceBoard board = World(dates);
@@ -241,7 +255,7 @@ namespace Parsek.Tests.Race
         [InlineData("ana 42, bogdan 42", "A late share changed the final board: you and Bogdan are joint winners now")]
         [InlineData("ana 41", "A late share changed the final board")]
         [InlineData("ana 42", null)]
-        [InlineData("ana 42, bogdan 43", null)]
+        [InlineData("ana 42, bogdan 43", "A late share changed the final board")]
         public void ALateShare_IsSaidOnce_WhenItChangesTheFinalBoard(string late, string said)
         {
             RaceBoard board = World("ana 42");

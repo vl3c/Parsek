@@ -515,9 +515,9 @@ namespace Parsek
             float at = SpaceRaceColumns.DateWidth + SpaceRaceColumns.NameWidth;
             Text(new Rect(line.x + at, line.y, Mathf.Max(0f, columns.PointsX - at), line.height),
                 SpaceRaceText.Milestone(date.Row.LadderRow.Id), cell);
-            if (date.Holds)
+            if (date.PlaceTaken > 0)
                 Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
-                    date.Row.Share.ToDisplay(), right);
+                    date.Points.ToDisplay(), right);
         }
 
         /// <summary>A date, on its player's color when it holds the first (every one of them is light enough for black), dimmed when the first is shared.</summary>

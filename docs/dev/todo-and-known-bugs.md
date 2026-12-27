@@ -2843,6 +2843,8 @@ multiplayer game". Every scene of the save switches off what is on (`ParsekRaceC
 are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plans/multiplayer/r7-owner-review.md`, R7-03.
 - Open: a physics value changed in the debug menu before the load is not put back; the content check compares it.
 - Open: another mod that writes a cheat switch during a flight is not stopped until the next scene; the flight carries the mark.
+- Open: the content check does not compare `SolarLuminosityAtHome`, `SolarInsolationAtHome`,
+  `ApplyDragToNonPhysicsPartsAtParentCoM` and the EVA material (`RaceWorldValues.Settings`), so a change of those is not seen.
 
 ## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
 
@@ -4072,6 +4074,11 @@ frontier and space center, a hover that says why a date counts or not and how to
 shows or hides that rival's flights. It wears the look of stock's own dialogs
 (`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
 each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
+
+Points for the later places (R7-13, 2026-12-26, branch `mp/r7-13-later-places`; owner ruling, design 7.8, 7.11): 2nd, 3rd and 4th
+get 75, 50 and 25% of a row, whole points, a half up. Under "no retakes" an overtaker stands behind every date it had seen. Level
+dates share the points of the places they take. Two choices there are the builder's and easy to change: the rounding, and that two
+level firsts share 1st and 2nd place's points (21 each of a row of 24) and not 1st place's alone (12 each, as before).
 
 Owed:
 - a look at it in the game (the copied skin, the switch, long names at the smallest width): the

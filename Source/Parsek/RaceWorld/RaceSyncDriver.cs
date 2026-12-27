@@ -646,7 +646,7 @@ namespace Parsek
 
         private void LogBoard(RaceFinal final)
         {
-            bool isNew = IsNews("board", Board == null ? "" : "held " + Board.HoldersText());
+            bool isNew = IsNews("board", Board == null ? "" : "held " + Board.StateText());
             if (Board == null && isNew)
                 ParsekLog.Verbose(BoardTag, "No board: the race's file did not read or its ladder is not known");
             if (Board == null)
