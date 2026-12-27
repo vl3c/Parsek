@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE FIRST EVENING OF TWO PLAYERS, ON TWO COPIES OF KSP: ANA'S HALF
 # (docs/dev/plans/multiplayer/r7-owner-review.md, "Two copies in place of a second person"; design
-# docs/dev/design-competitive-multiplayer.md 7.1, 7.7). NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.1, 7.7). LIVE-PROVEN 2026-12-27.
 #
 # RACE-30a and RACE-30b are the two halves of the group RACE-30 and need the whole machine:
 #   python tools/parallel_runner.py run --name race-30 --ids RACE-30a-first-evening --slots 2

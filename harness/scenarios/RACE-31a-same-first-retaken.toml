@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: ANA'S HALF
 # (docs/dev/plans/multiplayer/r7-owner-review.md, "Two copies in place of a second person"; design
-# docs/dev/design-competitive-multiplayer.md 7.6, 7.8, 7.12). NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.6, 7.8, 7.12). FLOWN ONCE, 2026-12-27; owes a green one.
 #
 # RACE-31a and RACE-31b are the two halves of the group RACE-31 and need the whole machine:
 #   python tools/parallel_runner.py run --name race-31 --ids RACE-31a-same-first-retaken --slots 2
@@ -187,15 +187,15 @@ required = [
   "MISSIONMARK label=race31-in ut=[\\s\\S]*?Game state: MilestoneAchieved 'ReachedSpace'[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit'[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race31-first ut=",
   "MISSIONMARK label=race31-in ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=none to=p_1{32} ut=4[34][0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-first ut=",
   "MISSIONMARK label=race31-in ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=none to=p_1{32} ut=4[34][0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-first ut=",
-  "listhandles kind=board count=2 [^\\n]* testGame=true players=2 held=2\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-first ut=",
+  "listhandles kind=board count=3 [^\\n]* testGame=true players=2 held=3\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-first ut=",
 
   # ---- Bob's earlier flight comes while she sits there, and nobody asked for the look ----
   "MISSIONMARK label=race31-first ut=[\\s\\S]*?rival's standing applied: player=p_2{32} seq=\\d+ flights=[1-9]\\d* [\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-told ut=",
   "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-told ut=",
   "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-told ut=",
-  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Bob took First to Space: day 2 beats your day 3\\s[\\s\\S]*?MISSIONMARK label=race31-told ut=",
-  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Bob took Kerbin Orbit: day 2 beats your day 3\\s[\\s\\S]*?MISSIONMARK label=race31-told ut=",
-  "MISSIONMARK label=race31-first ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* testGame=true players=2 held=2\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-told ut=",
+  # Three at once, the return too, so they come as one line.
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Bob: 3 milestones, all taken from you\\s[\\s\\S]*?MISSIONMARK label=race31-told ut=",
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?listhandles kind=board count=3 [^\\n]* testGame=true players=2 held=3\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-told ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

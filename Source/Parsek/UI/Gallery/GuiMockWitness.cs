@@ -460,7 +460,7 @@ namespace Parsek.UI.Gallery
             if (mock.View.Winners != null)
                 Add(into, SpaceRaceText.FinalBoard);
             if (tab == RankingTab)
-                AppendRanking(mock.View, into);
+                AppendRanking(mock.View, mock.IsNarrow, into);
             else if (tab == TimelineTab)
                 AppendTimeline(mock.View, into);
             else
@@ -468,13 +468,16 @@ namespace Parsek.UI.Gallery
                     Add(into, date.Value);
         }
 
-        // The names over the columns: they are drawn whole at every width, the rest can be cut. The last first,
-        // which tells the races apart.
-        private static void AppendRanking(SpaceRaceView view, List<string> into)
+        // The names over the columns, the last first, which tells the races apart. In the narrowest window a wide
+        // name is cut, so only its beginning is asked for.
+        private static void AppendRanking(SpaceRaceView view, bool isNarrow, List<string> into)
         {
             List<RaceColumn> columns = RaceColumn.Of(view);
             for (int i = columns.Count - 1; i >= 0; i--)
-                Add(into, SpaceRaceText.ColumnName(view.Players[columns[i].Player], columns[i].Rank));
+            {
+                string name = SpaceRaceText.ColumnName(view.Players[columns[i].Player], columns[i].Rank);
+                Add(into, isNarrow ? name.Substring(0, Math.Min(name.Length, 5)) : name);
+            }
         }
 
         // The line of the own day, which the tab opens on, and the row above it.

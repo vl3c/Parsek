@@ -92,6 +92,8 @@ namespace Parsek
             internal int By = -1;
             /// <summary>It was this player's before.</summary>
             internal bool IsTaken;
+            /// <summary>It is this player's alone now.</summary>
+            internal bool IsWon;
             internal string Text;
         }
 
@@ -138,7 +140,8 @@ namespace Parsek
                 int count = of.Count(), taken = of.Count(i => i.IsTaken);
                 string number = count.ToString(Ic);
                 news.Messages.Add(InColor(board, of.Key, count == 1 ? of.First().Text
-                    : of.Key < 0 ? (away ? "While you were away " : "Space Race: ") + number + " firsts changed hands - see the Space Race window"
+                    : of.Key < 0 ? (away ? "While you were away " : "Space Race: ") + number
+                        + (of.All(i => i.IsWon) ? " firsts became yours" : " firsts changed hands") + " - see the Space Race window"
                     : Name(board, of.Key) + ": " + number + " milestones" + (away ? " while you were away" : "")
                         + (taken == 0 ? "" : taken == count ? ", all taken from you" : ", " + taken.ToString(Ic) + " taken from you")));
             }
@@ -211,6 +214,7 @@ namespace Parsek
                 return null;
             if (wasMine && row.HeldUT >= Math.Floor(before.UT))
                 return Names(board, gone) + (gone.Count == 1 ? " no longer shares " : " no longer share ") + first + " with you";
+            item.IsWon = has.Count == 0;
             // The earliest of those who held it is the one to beat.
             int beaten = gone.OrderBy(p => Rivalling(row, p)?.Reached.UT ?? double.PositiveInfinity).First();
             BoardEntry theirs = Rivalling(row, beaten);
