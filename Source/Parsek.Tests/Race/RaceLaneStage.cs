@@ -461,6 +461,8 @@ namespace Parsek.Tests.Race
                         // A far ghost on a recorded orbit is placed under warp; any other keeps the place it was first put at.
                         if (flight.OrbitSegments.Count > 0 || FromShip.ContainsKey(flight.Header.RecordingId) || !ghostAltitudes.ContainsKey(flight.RecordingId))
                             ghostAltitudes[flight.RecordingId] = altitude;
+                        if (reading.Ghosts.Count == MostGhosts)
+                            continue;
                         reading.Ghosts.Add(new RivalGhostRow
                         {
                             PlayerId = flight.Header.PlayerId, BodyName = body,
@@ -559,6 +561,9 @@ namespace Parsek.Tests.Race
                 name => true, out string reason), flight.RecordingId + ": " + reason);
         }
 
+        /// <summary>How many flights the engine has a ghost of: one that finds no room (<see cref="RivalGhostRoom"/>) is on the map only.</summary>
+        protected int MostGhosts = int.MaxValue;
+
         /// <summary>The rival ships that stand near enough to be drawn, by recording, with the metres to the player's ship.</summary>
         protected readonly Dictionary<string, double> FromShip = new Dictionary<string, double>();
 
@@ -594,8 +599,8 @@ namespace Parsek.Tests.Race
                     1001, body, place.Segment.semiMajorAxis, place.Segment.eccentricity, orbitStart, place.Segment.longitudeOfAscendingNode));
             orbitOnMap[flight.RecordingId] = orbitStart;
             if (onMap.Add(flight.RecordingId))
-                ParsekLog.Info(RivalFlight.LogTag, string.Format("map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}",
-                    flight.Header.PlayerId, flight.Header.RecordingId, 1000 + onMap.Count, place.PlaceKind, body, ut));
+                ParsekLog.Info(RivalFlight.LogTag, string.Format("map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}{6}",
+                    flight.Header.PlayerId, flight.Header.RecordingId, 1000 + onMap.Count, place.PlaceKind, body, ut, RivalMapPresence.LoopNote(flight)));
             return true;
         }
 

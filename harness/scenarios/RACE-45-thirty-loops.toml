@@ -4,16 +4,24 @@ tier = "operator"
 # =====================================================================================
 # THREE FRIENDS WITH TEN LOOPS EACH: WHAT THIRTY LOOPS COST A FRAME
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.7, 15.6). AUTHORED 2026-12-27, never flown.
+# docs/dev/design-competitive-multiplayer.md 7.7, 15.6). AUTHORED 2026-12-27, flown once on
+# 50e6feb9b3: thirty loops at the cost below, and red by two counts that the lane had wrong (put right since; not flown again).
 #
 # WHAT IT PROVES. Dan joins a race in which Ada, Bela and Cora loop ten missions each (`fixtures/race/thirty-loops`): twelve
 # hops that leave every 600 s, twelve ships to an orbit that leave once a turn of Kerbin, and six flights past the Mun
-# told launch by launch. At 99900 s a ship of each is under way and on the map, and all rivals together take under 5 ms
-# of a frame, as thirty flights do in RACE-38. A warp of 900000 s flies some 19000 launches past, up to thirty of them new in a frame;
+# told launch by launch. At 99900 s a ship of each is on the map, and all rivals together take under 5 ms
+# of a frame, as thirty flights do in RACE-38 (measured: 0.18 to 0.53 ms; 93.5 ms the longest frame, while the first sixteen were built). A warp of 900000 s flies some 19000 launches past, up to thirty of them new in a frame;
 # at 999900 s the thirty are there again at the same cost, and in the Tracking Station too.
 #
 # WHAT IT DOES NOT PROVE. Where each ship is (RACE-43, RACE-44, the tests). The cost of real recordings, which are larger than the
-# generator's. The cost of ships close by: these are all far away, so none is built.
+# generator's. The cost of more than 16 ships close by: 12 to 16 are built, as many as loops may take
+# (`RivalGhostRoom`: 24 less the 8 kept for flights), and the rest are refused (`refused=24`).
+#
+# THE COUNTS. `onMap=42`: thirty ships of loops, and the twelve that a flight left in orbit round Kerbin. Eighteen flights left one
+# (`leftovers=18` in the store's line), but the six past the Mun leave its reach at about 51650 s and are gone from there
+# (design 7.7). `listhandles kind=rivals ghosts=` counts those of the 42 that the engine has a ghost of, near enough to be built or not:
+# eighteen on that flight, and the 24 that found no room are not among them. Which ones, and so how many, hangs on the warp. In the
+# Tracking Station `rec=ada-4` to `ada-9` round Kerbin are the loops of those six (`loop=true`), not what the flights left.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race45LaneLogTests (xUnit), as RACE-43 has it; the `lane cost:` lines are typed.
 #
@@ -21,7 +29,7 @@ tier = "operator"
 #   - `loopShips` under 30 in the `[RivalStore] built` line: read its `notLooped[reason]`.
 #   - `meanMs=` of 5 or more: thirty loops cost a third of a frame. A finding for the frame budget (design 15.6): the lines on
 #     the map go first (the plan's third question). The `lane cost:` lines DURING the warp are not gated; read them as well.
-#   - `onMap=` under 48: thirty ships of loops, and eighteen that are where a flight left them; some have no icon.
+#   - `onMap=` under 42: some ships have no icon (see THE COUNTS).
 #   - `[RivalLane] stopped for this scene`: the lane threw, a product defect.
 #
 # TIME. One boot, one new game, one launch, warps of 1000000 s at the fastest rate the ground allows, one visit of the
@@ -109,12 +117,13 @@ required = [
   "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-9 [\\s\\S]*?MISSIONMARK label=race45-steady ut=",
   "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_2{32} rec=bela-9 [\\s\\S]*?MISSIONMARK label=race45-steady ut=",
   "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_3{32} rec=cora-9 [\\s\\S]*?MISSIONMARK label=race45-steady ut=",
-  "MISSIONMARK label=race45-under-way ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=\\d+ ghosts=\\d+ onMap=48 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on ghosts=48\\s[\\s\\S]*?MISSIONMARK label=race45-steady ut=",
-  "MISSIONMARK label=race45-warped ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=\\d+ ghosts=\\d+ onMap=48 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on ghosts=48\\s[\\s\\S]*?MISSIONMARK label=race45-steady-again ut=",
+  "MISSIONMARK label=race45-under-way ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=\\d+ ghosts=1[2-6] onMap=42 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on ghosts=(?:1[2-9]|[234]\\d)\\s[\\s\\S]*?MISSIONMARK label=race45-steady ut=",
+  "MISSIONMARK label=race45-warped ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=\\d+ ghosts=1[2-6] onMap=42 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on ghosts=(?:1[2-9]|[234]\\d)\\s[\\s\\S]*?MISSIONMARK label=race45-steady-again ut=",
 
-  # ---- in the Tracking Station too: thirty, and the eighteen that are where a flight left them. Each step of the count
-  # stops at the next line of its kind, or a red lane would be searched for hours ----
-  "MISSIONMARK label=race45-steady-again ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=30 loopShips=30\\s(?:(?:(?!map vessel built )[\\s\\S])*map vessel built player=p_[123]{32} rec=(?:ada|bela|cora)-\\d ){48}[\\s\\S]*?MISSIONMARK label=race45-station ut=",
+  # ---- in the Tracking Station too: thirty, and the twelve that a flight left in orbit. A hop's vessel is taken away and built
+  # again while the warp runs, so there may be more lines. Each step of the count stops at the next line of its kind, or a red lane
+  # would be searched for hours ----
+  "MISSIONMARK label=race45-steady-again ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=30 loopShips=30\\s(?:(?:(?!map vessel built )[\\s\\S])*map vessel built player=p_[123]{32} rec=(?:ada|bela|cora)-\\d ){42}[\\s\\S]*?MISSIONMARK label=race45-station ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
