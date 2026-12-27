@@ -191,7 +191,7 @@ namespace Parsek.Tests
         public void AWindowWithNoScalarStateIsItsOwnReject()
         {
             Assert.False(TestCommandUiWindowState.TryResolveKey(
-                TestCommandUiAction.KerbalsWindow, "srcActions", out UiStateKeySpec _,
+                TestCommandUiAction.LogisticsWindow, "srcActions", out UiStateKeySpec _,
                 out string reject));
             Assert.Equal(TestCommandUiWindowState.StateUnsupportedWindowReason, reject);
         }

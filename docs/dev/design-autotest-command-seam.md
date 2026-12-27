@@ -3811,7 +3811,7 @@ window states against about 150 captured, and found the gap concentrated in auth
 controls, filters and in-progress states rather than spread evenly. Three of the four ops
 below are pure view state; the fourth writes mission selection and says so.
 
-`op=state window=<timeline|missions|kerbals> key=<name> state=|value=` drives a window's SCALAR
+`op=state window=<timeline|missions|kerbals|settings|spacerace> key=<name> state=|value=` drives a window's SCALAR
 view state - the sibling of `op=expand` for the states that are a single named field with
 no enumeration behind them, so there is nothing for `key=all` to mean and nothing for a
 candidate list to list. ONE op rather than the three the audit proposed (`op=columns`,

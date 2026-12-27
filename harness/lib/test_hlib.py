@@ -25728,7 +25728,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                 "state": "true"}))
         # A window with no scalar state names the ones that have it.
         errors = hlib.validate_ui_action_step(
-            0, {"op": "state", "window": "kerbals", "key": "archived",
+            0, {"op": "state", "window": "logistics", "key": "archived",
                 "state": "true"})
         self.assertTrue(
             any("state-unsupported-window" in e for e in errors), errors)
