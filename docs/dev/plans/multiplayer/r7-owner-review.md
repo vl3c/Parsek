@@ -513,7 +513,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   row for each ship under way, as here; 2 `tour` (each launch is searched for); 2 `tilted-turn` (`minmus-duna`, `minmus-kpark-duna`: a turn about another axis than the body's, which a
   stretch cannot say); 1 `waits-between-two-bodies` (`interbody-route`: the own game draws the ship on a line between two samples over two bodies, 8.7 million km from Duna, so there is no place to tell).
 - *Not proven yet:* how it looks in the game.
-- *Lane:* `RACE-48-friends-duna-loop`, authored 2026-12-27, not flown. No committed loop to Duna has two ships under way at once, and one to Duna and back is refused (`tour`), so its folder
+- *Lane:* `RACE-48-friends-duna-loop`, LIVE-PROVEN 2026-12-27 on b5849aa7f6. No committed loop to Duna has two ships under way at once, and one to Duna and back is refused (`tour`), so its folder
   is a made-up flight that stays there, looped and shared by the export itself (`FlownLoopFolders`). The size and the node of each launch's arc are in the lane's patterns.
 - *Proof:* `LoopRules/LaunchStretchesTests`, `LoopRules/LaunchListTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `RivalStoreBuildTests`.
 
@@ -533,7 +533,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the friend has the depot's own.
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
 - *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's.
-- *Lane:* `RACE-46-friends-station-dock`, authored 2026-12-27, not flown. No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
+- *Lane:* `RACE-46-friends-station-dock`: the dock passed on its first flight (2026-12-27), a later reading came too early; to fly again. No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
   by the export itself (`FlownLoopFolders`). The in-game cell `RaceRivalDock` watches the last 100 m and the dock from the player's own ship, which has the station's
   persistentId: the friend's station was given the one that stock's Jumping Flea is saved with.
 

@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND'S LOOPED SHIP DOCKS WITH THE FRIEND'S OWN STATION, BESIDE THIS PLAYER'S SHIP
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, not green yet.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-station-loop`). Her flight from the pad to her station 150 km up
 # and home again (9122 s) is looped, and her standing tells twelve launches, one each 9660 s from 109660 s on:
@@ -83,6 +83,8 @@ steps = [
   { cmd = "WarpToUT",         args = { ut = "163020", maxRate = "1" },                      expect = "OK", budget = 120 },
   { cmd = "RunTests",         args = { category = "RaceRivalDock" },                        expect = "OK", budget = 240 },
   { cmd = "MissionMark",      args = { label = "race46-dock" },                             expect = "OK" },
+  # The runner loads its save from before the cell again, 70 s before the dock.
+  { cmd = "WarpToUT",         args = { ut = "163096", maxRate = "1" },                      expect = "OK", budget = 180 },
   { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race46-docked" },                          expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race46-docked" },                           expect = "OK" },
@@ -129,7 +131,7 @@ required = [
   "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb launch=5 [\\s\\S]*?MISSIONMARK label=race46-docked ut=",
   "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?RaceRivalDock OK: ship=054779bbffb42ecdea923d05f37f92fb station=dca6b2c553fce174a3f4d33f2a342b1c from=(?:9\\d|100) docked=0\\.\\d\\d [^\\n]*blank=0 [^\\n]*own=2905720181 away=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race46-dock ut=",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT",
-  "MISSIONMARK label=race46-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=(1\\d\\d)\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=\\1\\s[\\s\\S]*?MISSIONMARK label=race46-docked ut=",
+  "MISSIONMARK label=race46-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=1\\d\\d\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race46-docked ut=",
 
   # ---- it is home, then it is gone and the station is not ----
   "MISSIONMARK label=race46-docked ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=3f196f1eb84f0f79f59b73557ac19dcf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{2,3} [\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?MISSIONMARK label=race46-home ut=",

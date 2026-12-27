@@ -70,6 +70,10 @@ namespace Parsek
         /// </summary>
         internal static bool HeldOffline;
 
+        /// <summary>The clock of the transports opened from now on: a test on a loaded machine would meet
+        /// <see cref="SlowMs"/> by chance.</summary>
+        internal static Func<double> NowMsForTesting;
+
         private readonly string sharedRoot;
         private readonly RaceFolder local;
         private readonly RaceFileCalls files;
@@ -102,7 +106,7 @@ namespace Parsek
             if (!RacePathRules.CheckRoot(sharedRoot))
                 return null;
             Stopwatch clock = Stopwatch.StartNew();
-            return new RaceMainThreadTransport(sharedRoot, local, new RaceFileCalls(), () => clock.Elapsed.TotalMilliseconds);
+            return new RaceMainThreadTransport(sharedRoot, local, new RaceFileCalls(), NowMsForTesting ?? (() => clock.Elapsed.TotalMilliseconds));
         }
 
         public void BeginPoll()
