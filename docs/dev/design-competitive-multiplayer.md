@@ -121,8 +121,8 @@ These are binding. Quotes are the owner's words.
   code, the 1.1.x build) it names that code structure, not a version (2026-11-14).
 - Multiplayer ships in version 1.1.0 (2026-11-14), and version 1.1.0 holds multiplayer only
   (2026-11-15): the smaller single-player fixes made after 1.0.2 ship as versions of their own.
-  1.0.3, planned then as the stable release the race is built on, was followed by 1.0.4 and
-  1.0.5; 1.0.6 is in work (2026-12-22), and the race is built on whatever `main` is.
+  1.0.3, planned then as the stable release the race is built on, was followed by 1.0.4,
+  1.0.5 and 1.0.6; main carries 1.0.7 since 2026-12-27, and the race is built on whatever `main` is.
 - The two single-player launch pad defects (a parked flight whose stored longitude has wound
   past the date line, and alternate launch sites read before they were built) are fixed in
   base Parsek in a work item of their own, outside this feature, so the prerefactors change
