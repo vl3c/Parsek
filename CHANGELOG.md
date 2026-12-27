@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
+  planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** that went back to
@@ -80,6 +82,8 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
+- **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
+  (LEDGER-WALK-LINES-STALL-THE-MERGE)
 - **Loading a career with many recordings or save files is faster,** most of all the first time.
   (LOAD-SLOW-MANY-SAVES)
 - **The Recordings tab opens faster in a long career,** and opens all its folders without a long
@@ -96,6 +100,10 @@ Not released yet.
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
+- **The refund for launch clamps is booked when the game pays it,** without a "Kept your earned
+  funds" message later. (LAUNCH-CLAMP-REFUND-UNLEDGERED)
+- **A milestone another ship reaches on its own no longer counts for the flight you are on,** so
+  dropping that flight does not take it away. (OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT)
 - **The Mission Profile no longer says a ship has no delta-v left** because its engine was switched
   off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
 - **The Recordings tab no longer says "Destroyed" for a ship you later flew on,** and a watched loop

@@ -13,6 +13,9 @@ namespace Parsek
             internal object Sections, NextSections;
             internal OrbitSegment Segment;
             internal OrbitPointJoin Join;
+            // The Re-Fly anchor map the join was made beside.
+            internal string AnchorSession;
+            internal int AnchorCount;
         }
 
         // By the orbit cache's key, and gone with it (ClearOrbitPlaybackCaches). A row of a loop is a view made anew
@@ -40,7 +43,10 @@ namespace Parsek
 
         private bool TryGetOrbitJoin(OrbitJoinRequest request, OrbitSegment segment, long cacheKey, out OrbitPointJoin join)
         {
+            string anchorSession = Rendering.RenderSessionState.CurrentSessionId;
+            int anchorCount = Rendering.RenderSessionState.Count;
             if (orbitJoins.TryGetValue(cacheKey, out OrbitJoinEntry entry)
+                && entry.AnchorCount == anchorCount && string.Equals(entry.AnchorSession, anchorSession, StringComparison.Ordinal)
                 && entry.Request.PastEnd == request.PastEnd
                 && ReferenceEquals(entry.Request.Rec.Tail, request.Rec.Tail) && entry.Request.Rec.EndUT == request.Rec.EndUT
                 && ReferenceEquals(entry.Request.Next, request.Next)
@@ -54,6 +60,7 @@ namespace Parsek
                 join = entry.Join;
                 return true;
             }
+            request.PointsMoved = anchorCount > 0 && Rendering.RenderSessionState.HasAnchors(request.Rec.RecordingId);
             if (!OrbitPointJoin.TryBuild(segment, request, CoastBridgePlayback.LiveBodies, out join))
             {
                 ParsekLog.VerboseRateLimited("Playback", "orbit-join-no-body|" + (segment.bodyName ?? "(none)"),
@@ -63,14 +70,16 @@ namespace Parsek
             orbitJoins[cacheKey] = new OrbitJoinEntry
             {
                 Request = request, Sections = request.Rec.TrackSections, NextSections = request.Next?.TrackSections,
-                Segment = segment, Join = join,
+                Segment = segment, Join = join, AnchorSession = anchorSession, AnchorCount = anchorCount,
             };
             string line = string.Format(CultureInfo.InvariantCulture,
-                "Orbit {0} its recorded points: rec={1} vessel=\"{2}\" body={3} segmentUT=[{4:F3},{5:F3}] pastEnd={6} next={7} before={8} after={9}",
+                "Orbit {0} its recorded points: rec={1} vessel=\"{2}\" body={3} segmentUT=[{4:F3},{5:F3}] pastEnd={6} next={7} before={8} after={9}{10}",
                 join.Active ? "joined to" : "drawn as stored beside", request.Rec.RecordingId ?? "(none)",
                 request.Rec.VesselName ?? "?", segment.bodyName, segment.startUT, segment.endUT,
-                request.PastEnd, request.Next?.RecordingId ?? "none", join.StartNote, join.EndNote);
-            if (join.Active)
+                request.PastEnd, request.Next?.RecordingId ?? "none", join.StartNote, join.EndNote,
+                request.PointsMoved ? " pointsMoved=refly-anchors" : "");
+            // Every coast near a planet is joined by the few metres to its root part.
+            if (join.LargestMeters > OrbitPointJoin.ShipReachMeters)
                 ParsekLog.Info("Playback", line);
             else
                 ParsekLog.Verbose("Playback", line);

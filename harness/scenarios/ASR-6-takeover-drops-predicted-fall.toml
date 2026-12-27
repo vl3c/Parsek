@@ -203,6 +203,8 @@ vesselNames    = { "Kerbal X Probe" = { min = 1, max = 1 } }
 #   SetSetting 120 + SimulateStockSwitchClick 360 + RecordingState 120 + WarpToUT 180 +
 #   StopRecording 240 + CommitTree 180 = 1980) = 7120. 7200 clears it.
 budgetSeconds = 7200
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

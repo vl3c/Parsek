@@ -19,6 +19,8 @@ namespace Parsek.Tests
 
         public RecalculateCoreExtractedUnitsTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             tempDir = Path.Combine(Path.GetTempPath(), "parsek-w7-recalc-units-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDir);
             ParsekLog.ResetTestOverrides();
@@ -39,6 +41,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             GameStateRecorder.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             KspStatePatcher.ResetForTesting();

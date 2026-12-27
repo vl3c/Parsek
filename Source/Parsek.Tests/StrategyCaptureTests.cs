@@ -27,6 +27,8 @@ namespace Parsek.Tests
         private readonly List<string> logLines = new List<string>();
         public StrategyCaptureTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -40,6 +42,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             GameStateRecorder.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             KspStatePatcher.ResetForTesting();

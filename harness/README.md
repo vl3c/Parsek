@@ -772,7 +772,10 @@ it); it does not fail. Every literal the checks key on is listed in
 `ledgeraudit.SOURCE_ANCHORS` with its C# file, and `test_ledgeraudit.SourceSyncTests`
 reads those files comment-stripped, so a rewording reds `harness/lib` instead of a
 check silently reading 0. Most of the input is `Verbose` (on by default);
-`ledgerTracing` (off by default) gates the two `[LedgerTrace]` checks.
+`ledgerTracing` (off by default) gates the two `[LedgerTrace]` checks and the row lines of
+every walk: `paid-twice`, `subject-over-cap`, `debt`, `stock-pool-adjustment` and the
+zeroed-row half of `leak-shape` name how many walks printed no rows, and the first three read
+SKIP when none did.
 
 ## Contact sheets (V3): what a run leaves for the human eye
 
@@ -1353,6 +1356,18 @@ instance does not carry, without re-provisioning it for everyone:
   declaring or not, because the file may still carry another lane's values. The
   window-size override below only warns, because a cropped frame is still a frame.
 - Consumer: `VB-1-ghost-vessel-budget` (ghost map vessels vs a binding stock budget).
+
+### Ledger walk row lines (`[runtime] ledgerTracing`)
+
+A ledger walk prints a line for each row of the career (`Earning: subject=`,
+`Credited milestone '`, `Reservation bounded by`, `Complete: contractId=` and the like) only
+while the `ledgerTracing` setting is on; off, it prints one
+`Ledger walk row lines off (ledgerTracing=False): rows=N` line. With it off a `required`
+pattern on a row line never matches and a `forbidden` one never fires. A lane that reads one
+declares `ledgerTracing = true` under `[runtime]` (the settings sidecar is staged with it on,
+so the first load's walks print too; teardown puts it back off) or turns it on with a
+`SetSetting` step. `hlib.LEDGER_WALK_ROW_LITERALS` lists the line heads and
+`LedgerWalkRowReaderTests` holds every lane to it.
 
 ### The census frame (`[runtime] screenResolution`)
 

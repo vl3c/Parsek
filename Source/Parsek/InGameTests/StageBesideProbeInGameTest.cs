@@ -20,7 +20,7 @@ namespace Parsek.InGameTests
     {
         private const double AsideMeters = 300.0, PushMetersPerSecond = 0.12, ProbeMetersPerSecond = 1.0;
         private const double SplitBeforeEnd = 10.0, StoredBeforeEnd = 40.0, SampleStep = 0.2, CoastSeconds = 6.0;
-        private const double GhostLimitMeters = 2.0;
+        private const double GhostLimitMeters = 2.0, RootLimitMeters = 1.0;
         private const float BuildSeconds = 8f;
         private static readonly double[] Pushes = { 0.0, PushMetersPerSecond };
 
@@ -203,6 +203,79 @@ namespace Parsek.InGameTests
                 }
         }
 
+        /// <summary>
+        /// Todo REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a ship 11 m long below its root part flies in recorded points, on
+        /// a recorded orbit near the body and in points again. The points are its root part's places and the orbit is its
+        /// centre of mass's, as KSP hands them out; the ghost must be at the root part all the way.
+        /// </summary>
+        [InGameTest(Category = "StageBesideProbe", Scene = GameScenes.FLIGHT,
+            Description = "A ghost does not step by the ship's centre of mass where recorded points and a recorded orbit meet")]
+        public IEnumerator ShipOnACoastNearABody_StaysAtItsRootPart()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekFlight flight = ParsekFlight.Instance;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (flight == null || active == null || active.mainBody == null)
+            {
+                InGameAssert.Skip("needs a FLIGHT scene with a ParsekFlight instance and an active vessel");
+                yield break;
+            }
+            string part = PartLoader.getPartInfoByName("mk1pod.v2") != null ? "mk1pod.v2" : active.rootPart.partInfo.name;
+            double coastUT = Planetarium.GetUniversalTime() + BuildSeconds + 4.0, backUT = coastUT + 4.0, endUT = backUT + 4.0;
+            Flight f = Overhead(active, coastUT, 0.0, part, 0);
+            OrbitSegment orbit = BallisticExtrapolator.CreateSegmentStoredFrame(f.Before, f.Body.bodyName, coastUT, backUT);
+            var root = new Vector3d(0.4, 11.2, 0.1);
+            Recording ship = Recorded("ingame-coasting-ship", f, coastUT - StoredBeforeEnd, coastUT, ut => f.Before, part, root);
+            ship.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, environment = SegmentEnvironment.ExoBallistic,
+                source = TrackSectionSource.Checkpoint, startUT = coastUT, endUT = backUT,
+                checkpoints = new List<OrbitSegment> { orbit }, frames = new List<TrajectoryPoint>(),
+            });
+            ship.OrbitSegments.Add(orbit);
+            Recording after = Recorded("ingame-coasting-ship", f, backUT, endUT, ut => f.Before, null, root);
+            ship.TrackSections.AddRange(after.TrackSections);
+            ship.Points.AddRange(after.Points);
+            ship.ExplicitEndUT = endUT;
+            var rows = new IPlaybackTrajectory[] { ship };
+            var engine = new GhostPlaybackEngine(flight.Positioner);
+            GameObject ghost = null;
+            try
+            {
+                double worstPoints = 0.0, worstCoast = 0.0, stored = 0.0;
+                int points = 0, coasting = 0;
+                for (double ut = Planetarium.GetUniversalTime(); ut < endUT - 0.2; ut = Planetarium.GetUniversalTime())
+                {
+                    Frame(engine, rows, ut);
+                    yield return new WaitForEndOfFrame();
+                    if (IsShown(engine, 0))
+                    {
+                        ghost = engine.ghostStates[0].ghost;
+                        double off = ((Vector3d)ghost.transform.position - World(f, f.Before, ut, root)).magnitude;
+                        bool coast = ut > coastUT && ut < backUT;
+                        points += coast ? 0 : 1;
+                        coasting += coast ? 1 : 0;
+                        worstPoints = Math.Max(worstPoints, coast ? 0.0 : off);
+                        worstCoast = Math.Max(worstCoast, coast ? off : 0.0);
+                        stored = Math.Max(stored, (World(f, f.Before, ut) - World(f, f.Before, ut, root)).magnitude);
+                    }
+                    yield return null;
+                }
+                ParsekLog.Info("TestRunner", string.Format(ic,
+                    "CoastAtTheRootPart: body={0} pointFrames={1} coastFrames={2} worstInPointsM={3:F2} worstCoastM={4:F2} centreOfMassOffM={5:F1}",
+                    f.Body.bodyName, points, coasting, worstPoints, worstCoast, stored));
+                InGameAssert.IsTrue(points >= 20 && coasting >= 20, "too few frames: " + points + " and " + coasting);
+                InGameAssert.IsLessThan(worstPoints, RootLimitMeters, "the ghost left its recorded points");
+                InGameAssert.IsLessThan(worstCoast, RootLimitMeters, "the ghost stepped off its root part on the recorded orbit");
+            }
+            finally
+            {
+                flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
+                engine.DestroyAllGhosts();
+                engine.Dispose();
+            }
+        }
+
         private static long CoastKey(int k) => -(1L << 40) - k;
 
         private static bool IsShown(GhostPlaybackEngine engine, int i)
@@ -282,8 +355,10 @@ namespace Parsek.InGameTests
             return f;
         }
 
-        // A recording in space of a ship that flies these orbits, five samples a second.
-        private static Recording Recorded(string id, Flight f, double startUT, double endUT, Func<double, TwoBodyOrbit> orbitAt, string part)
+        // A recording in space of a ship that flies these orbits, five samples a second. Its root part lies
+        // rootOffset (radial, forward, normal) from the centre of mass that flies them.
+        private static Recording Recorded(string id, Flight f, double startUT, double endUT, Func<double, TwoBodyOrbit> orbitAt, string part,
+            Vector3d rootOffset = default(Vector3d))
         {
             var rec = new Recording
             {
@@ -300,6 +375,7 @@ namespace Parsek.InGameTests
             {
                 double ut = i == count ? endUT : startUT + i * SampleStep;
                 orbitAt(ut).GetStateAtUT(ut, out Vector3d at, out Vector3d velocity);
+                at += OrbitPointJoin.ToFrame(rootOffset, at, velocity);
                 InGameAssert.IsTrue(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(at, f.Rotation, ut,
                     out double lat, out double lon, out double alt), "a sample could not be written");
                 section.frames.Add(new TrajectoryPoint
@@ -326,9 +402,10 @@ namespace Parsek.InGameTests
             return rec;
         }
 
-        private static Vector3d World(Flight f, TwoBodyOrbit orbit, double ut)
+        private static Vector3d World(Flight f, TwoBodyOrbit orbit, double ut, Vector3d rootOffset = default(Vector3d))
         {
-            orbit.GetStateAtUT(ut, out Vector3d at, out _);
+            orbit.GetStateAtUT(ut, out Vector3d at, out Vector3d velocity);
+            at += OrbitPointJoin.ToFrame(rootOffset, at, velocity);
             InGameAssert.IsTrue(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(at, f.Rotation, ut,
                 out double lat, out double lon, out double alt), "a place could not be read");
             return f.Body.GetWorldSurfacePosition(lat, lon, alt);

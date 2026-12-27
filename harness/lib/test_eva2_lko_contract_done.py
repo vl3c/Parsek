@@ -161,9 +161,9 @@ class L15SpecFixtureSyncTests(unittest.TestCase):
                      "DeadlineExpired: contractId='",
                      "Implausible contract deadline IGNORED")
         guid = self.builder.CONTRACT_GUID
-        text = ("[Parsek][INFO][Contracts] Accept: contractId='%s' type='PartTest' title='t' "
+        text = ("[Parsek][VERBOSE][Contracts] Accept: contractId='%s' type='PartTest' title='t' "
                 "advance=0 activeSlots=1/2\n"
-                "[Parsek][INFO][Contracts] Complete: contractId='%s' effective=true, "
+                "[Parsek][VERBOSE][Contracts] Complete: contractId='%s' effective=true, "
                 "fundsReward=0 repReward=0 scienceReward=0\n" % (guid, guid))
         for r in self.required:
             if "Contracts" in r:
