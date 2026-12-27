@@ -971,7 +971,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               the launch's turn, and "-" for the recording, "stands"
                               for a ship that waits on the ground, or which orbit of
                               the launch. 12 launches ahead, filled up when 4 are
-                              left, and the newest 40 past ones: a new standing for
+                              left, and the newest 40 past ones, 52 at most: a new
+                              standing for
                               every eighth launch, and a launch once written stays
                               Optional: a build without it shows the flight once. At
                               most 2,000 nodes. A row that does not read, names a

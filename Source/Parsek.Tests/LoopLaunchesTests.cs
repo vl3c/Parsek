@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -191,6 +192,29 @@ namespace Parsek.Tests
             Assert.Equal("t1 50000.. 1+12", Text(60000));
         }
 
+        /// <summary>Rewind after rewind, each over less than the list holds: nearly all of it is ahead of the clock then.</summary>
+        [Fact]
+        public void AfterManyRewinds_TheListIsNoLongerThanAReaderTakes()
+        {
+            double now = 50000 + 200 * Gap + 1;
+            Share(now, Plan(now));
+            for (int i = 0; i < 15; i++)
+            {
+                now -= 12 * Gap;
+                Share(now, Plan(now));
+                Assert.InRange(rows.Single().Launches.Count, 1, LoopLaunches.Most);
+                Assert.Equal(now - 1, rows[0].Launches[0].UT, 3);
+                Assert.True(LoopLaunches.Ahead(rows[0], now) >= 12);
+                AssertReadsBack();
+            }
+            // Played on again, the ones that were dropped come back.
+            for (int i = 0; i < 100; i++, now += Gap)
+            {
+                Share(now, Plan(now));
+                Assert.True(LoopLaunches.Ahead(rows.Single(), now) > LoopLaunches.FewAhead);
+            }
+        }
+
         [Fact]
         public void AfterARewind_AnEndAheadOfTheClock_IsCut_WithItsLaunches()
         {
@@ -214,6 +238,82 @@ namespace Parsek.Tests
             Assert.Equal(50, rows.Count);
             Assert.True(rows.Sum(StandingCodec.LoopRows) <= StandingCodec.MaxLoopRows);
             Assert.All(rows, r => Assert.Equal(12, LoopLaunches.Ahead(r, now)));
+        }
+
+        // ------------------------------------------------------------------ what is written is read
+
+        private void AssertReadsBack(string context = "")
+        {
+            ConfigNode node = StandingBuilder.Node();
+            ConfigNode trees = node.GetNode("STANDING").GetNode("TREES"), recs = node.GetNode("STANDING").GetNode("RECORDINGS");
+            trees.GetNodes("TREE")[0].SetValue("id", "t1");
+            foreach (ConfigNode rec in recs.GetNodes("RECORDING"))
+                rec.SetValue("tree", "t1");
+            StandingBuilder.AddRec(recs, "a").SetValue("tree", "t1");
+            Standing s, back;
+            string reason;
+            Assert.True(StandingCodec.TryRead(StandingBuilder.Bytes(node), out s, out reason), reason);
+            s.Loops.AddRange(rows);
+            Assert.True(StandingCodec.TryRead(StandingCodec.Write(s, 1), out back, out reason), reason);
+            Assert.True(back.LoopsPassedOver.Count == 0, context + string.Join(" ", back.LoopsPassedOver));
+            Assert.Equal(StandingCodec.LoopsText(rows), StandingCodec.LoopsText(back.Loops));
+        }
+
+        /// <summary>
+        /// Days of play with a loop whose launches leave the moment the one before is over, each plan made with a little noise in
+        /// its dates and lengths, some of them another loop, with rewinds and with warps past the end of the list.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void WhateverIsWritten_IsReadBackWhole(int seed)
+        {
+            var random = new Random(seed);
+            double now = 100000, first = 60007, gap = 20000;
+            int sameLoop = 0;
+            for (int d = 0; d < 400; d++)
+            {
+                now += gap * random.NextDouble() * (random.Next(15) == 0 ? 30 : 4);
+                if (random.Next(12) == 0)
+                    now = Math.Max(100000, now - random.NextDouble() * 25 * gap);
+                bool changed = random.Next(25) == 0;
+                if (changed)
+                    first += random.NextDouble() * gap;
+                if (random.Next(50) == 0)
+                    gap = 10000 + 20000 * random.NextDouble();
+                Func<double> noise = () => 0.0499 * (2 * random.NextDouble() - 1);
+                double late = noise(), longer = noise();
+                long from = Math.Max(0, (long)Math.Floor((now - first) / gap));
+                StandingLoop plan = List("t1", "a", Enumerable.Range(0, 13).Select(i => first + (from + i) * gap + late), late);
+                foreach (StandingLoopWay way in plan.LoopWays)
+                {
+                    StandingLoopPart last = way.Ships[0].Parts[1];
+                    last.Seconds = gap - 5000 + longer;
+                    way.Ships[0].Parts[1] = last;
+                }
+                int before = rows.Count;
+                Share(now, plan);
+                if (rows.Count == before)
+                    sameLoop++;
+                rows.RemoveAll(r => r.UntilUT < now - 100 * gap);
+                AssertReadsBack("day " + d + ": ");
+                Assert.All(rows, r => Assert.InRange(r.Launches.Count, 1, LoopLaunches.Most));
+            }
+            // Noise alone ends no row.
+            Assert.True(sameLoop > 300, "only " + sameLoop);
+        }
+
+        /// <summary>The list ran out while nothing was shared, and what flies now left before its last launch was over: another loop.</summary>
+        [Fact]
+        public void APlanThatLeavesTooSoonAfterTheLastLaunch_IsAnotherLoop()
+        {
+            Share(60000, Plan(60000));
+            double last = 50000 + 12 * Gap;
+            Share(last + 7000, List("t1", "a", new[] { last + 6000, last + 6000 + Gap }));
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(last + 7000, rows[0].UntilUT);
+            AssertReadsBack();
         }
 
         // ------------------------------------------------------------------ against a brute-force answer

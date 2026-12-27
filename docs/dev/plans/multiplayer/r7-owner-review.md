@@ -444,7 +444,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Size:* 91 to 94 bytes a launch flown as recorded, 241 to 248 with an orbit of its own, about 395 with two; the way once, 0.3 to 2.7 KB. Twelve launches: 1.4 to 6.5 KB.
 - *Rows* (`RaceCore/LoopLaunches.cs`): 12 ahead, filled up when 4 are left, the newest 40 past ones, so a standing for every eighth launch and none between. A launch planned
   again is the same up to 0.1 s and 0.01 degrees (an orbit: a millionth of its size); a plan made twice comes out the same to the last digit in all 17. More is a changed
-  loop: the old row ends there and a new one begins. Too many rows for a standing cost the launches that have left first.
+  loop: the old row ends there and a new one begins. Too many rows for a standing cost the launches that have left first. A row has 52 at most:
+  rewinds over less than it holds would leave ever more ahead of the clock, and a reader takes 100.
 - *When they are read:* 12 launches take 9 to 80 ms in all, one at most 7 ms (25 ms for the very first, on mono in the tests). `Missions/LaunchList.cs` reads them one by one, for 5 ms at each
   look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing is searched for: the loops whose launches are (`tour`) are refused before one is
   asked for, and a launch that took over 100 ms is the last until the next one has left. The row then has fewer ahead.
