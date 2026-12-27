@@ -384,8 +384,12 @@ namespace Parsek
             public double LeftUT, FromUT, DocksUT;
         }
 
-        private static double[] StopUTsOf(MissionTrip trip)
-            => trip == null ? null : new[] { trip.StartUndockUT }.Concat(trip.Stops.SelectMany(s => new[] { s.DockUT, s.UndockUT })).ToArray();
+        // The run ends within this of its last undock: the ship leaves on no way.
+        private const double EndsAtItsUndockSeconds = 1.0;
+
+        private static double[] StopUTsOf(MissionTrip trip, double spanEndUT)
+            => trip == null ? null : new[] { trip.StartUndockUT }.Concat(trip.Stops.SelectMany(s => new[]
+                { s.DockUT, s.UndockUT > spanEndUT - EndsAtItsUndockSeconds ? double.NaN : s.UndockUT })).ToArray();
 
         // False while the ship is docked, or has not left its first station yet: nothing is on its way then.
         private static bool TryGetWayUnderWay(in GhostPlaybackLogic.LoopUnit unit, double nowUT, out WayUnderWay way)
