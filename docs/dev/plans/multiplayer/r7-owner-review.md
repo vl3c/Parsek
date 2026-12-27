@@ -274,7 +274,14 @@ Owner: "we need notification messages in the color of the player when they do so
   - The color is rich text round the message; the log has it behind the words, `Message posted: .. color=#4FA83A`, and
     `[RaceBoard] First reached: milestone=.. player=.. ut=.. place=..` for each first date.
   - RACE-7 goes on to a third folder, `holder-gen3`, for a first date that nobody had before.
+  - Since R7-14 the milestone has the window's words in every message: "Ana: Mun landing, day 31 (2nd)".
 - **Size:** S-M. **Depends on:** R7-04. **PC:** lanes.
+
+### R7-14 Small things left over from the review
+
+- **As built** (2026-12-27, branch `mp/r7-14-leftovers`):
+  - *One wording for a milestone:* `RaceCore/MilestoneWords.cs`, for the window and the messages. "Bogdan took Mun landing", "Ana: Home from
+    Mun orbit, day 31 (2nd)". Space is "Reach space" in both. Flags and the messages of the end name no milestone. RACE-7 has the new words.
 
 ### R7-11 A multiplayer save opens only with Parsek
 

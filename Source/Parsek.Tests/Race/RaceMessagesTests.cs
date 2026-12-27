@@ -71,36 +71,36 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData("ana 42", "ana 42, bogdan 30", "Bogdan took Mun Landing: day 30 beats your day 42")] // M1, M11
-        [InlineData("ana 42, bogdan 30", "ana 42", "Mun Landing is yours now: day 42")] // M2
-        [InlineData("ana 42", "ana 42, bogdan 42", "Bogdan matched your day 42 on Mun Landing: you share its points")] // M3
-        [InlineData("bogdan 40", "bogdan 40, ana 31", "Mun Landing is yours: day 31 beats Bogdan's day 40")] // M4
-        [InlineData("bogdan 40", "bogdan 40, carol 31", "Carol: Mun Landing, day 31 (1st)")] // M5
+        [InlineData("ana 42", "ana 42, bogdan 30", "Bogdan took Mun landing: day 30 beats your day 42")] // M1, M11
+        [InlineData("ana 42, bogdan 30", "ana 42", "Mun landing is yours now: day 42")] // M2
+        [InlineData("ana 42", "ana 42, bogdan 42", "Bogdan matched your day 42 on Mun landing: you share its points")] // M3
+        [InlineData("bogdan 40", "bogdan 40, ana 31", "Mun landing is yours: day 31 beats Bogdan's day 40")] // M4
+        [InlineData("bogdan 40", "bogdan 40, carol 31", "Carol: Mun landing, day 31 (1st)")] // M5
         [InlineData("", "ana 42", "")] // M8
         [InlineData("ana 42, bogdan 30", "ana 42, bogdan 29", "")] // M9
-        [InlineData("ana 42, bogdan 42", "ana 42", "Bogdan no longer shares Mun Landing with you")]
-        [InlineData("ana 42, bogdan 42", "ana 42, bogdan 30", "Bogdan took Mun Landing: day 30 beats your day 42")]
-        [InlineData("ana 42, bogdan 42", "ana 31, bogdan 42", "Mun Landing is yours: day 31 beats Bogdan's day 42")]
-        [InlineData("ana 42", "ana 30, bogdan 30", "You share Mun Landing with Bogdan: day 30")]
-        [InlineData("bogdan 30", "ana 30, bogdan 30", "You share Mun Landing with Bogdan: day 30")]
-        [InlineData("ana 42", "ana 42, bogdan 30, carol 30", "Bogdan and Carol took Mun Landing: day 30 beat your day 42")]
-        [InlineData("ana 42, bogdan 42", "ana 42, bogdan 42, carol 42", "Carol matched your day 42 on Mun Landing: you share its points")]
+        [InlineData("ana 42, bogdan 42", "ana 42", "Bogdan no longer shares Mun landing with you")]
+        [InlineData("ana 42, bogdan 42", "ana 42, bogdan 30", "Bogdan took Mun landing: day 30 beats your day 42")]
+        [InlineData("ana 42, bogdan 42", "ana 31, bogdan 42", "Mun landing is yours: day 31 beats Bogdan's day 42")]
+        [InlineData("ana 42", "ana 30, bogdan 30", "You share Mun landing with Bogdan: day 30")]
+        [InlineData("bogdan 30", "ana 30, bogdan 30", "You share Mun landing with Bogdan: day 30")]
+        [InlineData("ana 42", "ana 42, bogdan 30, carol 30", "Bogdan and Carol took Mun landing: day 30 beat your day 42")]
+        [InlineData("ana 42, bogdan 42", "ana 42, bogdan 42, carol 42", "Carol matched your day 42 on Mun landing: you share its points")]
         // The player's own date is gone (a rewind of the flight): nothing of theirs was beaten.
-        [InlineData("ana 42, bogdan 50", "bogdan 50", "Bogdan now holds Mun Landing: day 50")]
+        [InlineData("ana 42, bogdan 50", "bogdan 50", "Bogdan now holds Mun landing: day 50")]
         [InlineData("ana 42, bogdan 42", "", "")]
         // Nobody else's business: a better date of a first that was this player's alone.
         [InlineData("ana 42", "ana 31", "")]
         [InlineData("ana 42, bogdan 50", "ana 42, bogdan 45", "")]
         [InlineData("bogdan 40, carol 50", "bogdan 40, carol 31", "")]
         // The first date of another player (R7-10), whoever is 1st.
-        [InlineData("", "bogdan 31", "Bogdan: Mun Landing, day 31 (1st)")]
-        [InlineData("ana 30", "ana 30, bogdan 31", "Bogdan: Mun Landing, day 31 (2nd)")]
-        [InlineData("ana 30, bogdan 31", "ana 30, bogdan 31, carol 45", "Carol: Mun Landing, day 45 (3rd)")]
-        [InlineData("ana 30", "ana 30, bogdan 31, carol 45", "Bogdan: Mun Landing, day 31 (2nd); Carol: Mun Landing, day 45 (3rd)")]
-        [InlineData("carol 45", "bogdan 45, carol 45", "Bogdan: Mun Landing, day 45 (1st)")]
+        [InlineData("", "bogdan 31", "Bogdan: Mun landing, day 31 (1st)")]
+        [InlineData("ana 30", "ana 30, bogdan 31", "Bogdan: Mun landing, day 31 (2nd)")]
+        [InlineData("ana 30, bogdan 31", "ana 30, bogdan 31, carol 45", "Carol: Mun landing, day 45 (3rd)")]
+        [InlineData("ana 30", "ana 30, bogdan 31, carol 45", "Bogdan: Mun landing, day 31 (2nd); Carol: Mun landing, day 45 (3rd)")]
+        [InlineData("carol 45", "bogdan 45, carol 45", "Bogdan: Mun landing, day 45 (1st)")]
         // One date that is somebody's first and takes the row is told once; the other player's own is told beside it.
-        [InlineData("ana 42", "ana 42, bogdan 30, carol 50", "Bogdan took Mun Landing: day 30 beats your day 42; Carol: Mun Landing, day 50 (3rd)")]
-        [InlineData("bogdan 40", "ana 31, bogdan 40, carol 50", "Mun Landing is yours: day 31 beats Bogdan's day 40; Carol: Mun Landing, day 50 (3rd)")]
+        [InlineData("ana 42", "ana 42, bogdan 30, carol 50", "Bogdan took Mun landing: day 30 beats your day 42; Carol: Mun landing, day 50 (3rd)")]
+        [InlineData("bogdan 40", "ana 31, bogdan 40, carol 50", "Mun landing is yours: day 31 beats Bogdan's day 40; Carol: Mun landing, day 50 (3rd)")]
         public void AFirstThatChangesHands(string before, string after, string said)
         {
             Assert.Equal(said, Said(before, after));
@@ -108,8 +108,8 @@ namespace Parsek.Tests.Race
 
         /// <summary>A date "no retakes" keeps from the first can be the earlier one: it beats nothing and is not beaten.</summary>
         [Theory]
-        [InlineData(Ana, Bogdan, "Bogdan now holds Mun Landing: day 40")]
-        [InlineData(Bogdan, Ana, "Mun Landing is yours now: day 40")]
+        [InlineData(Ana, Bogdan, "Bogdan now holds Mun landing: day 40")]
+        [InlineData(Bogdan, Ana, "Mun landing is yours now: day 40")]
         public void ADateThatCameTooLateForTheFirst_IsNotCompared(string late, string other, string said)
         {
             var world = new BoardFixture { NoRetakes = true };
@@ -128,7 +128,7 @@ namespace Parsek.Tests.Race
             before.Of(Bogdan);
             RaceTold told = Told(before.Board());
             before.Reached(Bogdan, Landing, 41 * 21600 + 3605.9);
-            Assert.Equal(new[] { "Bogdan took Mun Landing: day 42, 1:00:05 beats your day 42, 2:00:00" }, Texts(Since(told, before.Board())));
+            Assert.Equal(new[] { "Bogdan took Mun landing: day 42, 1:00:05 beats your day 42, 2:00:00" }, Texts(Since(told, before.Board())));
         }
 
         // M6. A newcomer, or a save whose files were rebuilt.
@@ -169,13 +169,13 @@ namespace Parsek.Tests.Race
         /// <summary>Of three things from three sides each keeps its own words; of more, a player's become a number.</summary>
         [Theory]
         [InlineData("bogdan Mun/Orbit 30, carol Mun/Landing 50, bogdan Mun/Flyby 50", false,
-            "Bogdan: 2 milestones, 1 taken from you; Carol: Mun Landing, day 50 (2nd)")]
+            "Bogdan: 2 milestones, 1 taken from you; Carol: Mun landing, day 50 (2nd)")]
         [InlineData("bogdan Mun/Orbit 50, carol Mun/Landing 50, bogdan Mun/Flyby 50, bogdan Mun/Landing 60", true,
-            "Bogdan: 3 milestones while you were away; Carol: Mun Landing, day 50 (2nd)")]
+            "Bogdan: 3 milestones while you were away; Carol: Mun landing, day 50 (2nd)")]
         [InlineData("ana Duna/Orbit 30, ana Duna/Landing 30, bogdan Mun/Orbit 50, carol Mun/Landing 50, ana Duna/Flyby 30", false,
-            "Bogdan: Mun Orbit, day 50 (2nd); Carol: Mun Landing, day 50 (2nd); Space Race: 3 firsts became yours - see the Space Race window")]
+            "Bogdan: Mun orbit, day 50 (2nd); Carol: Mun landing, day 50 (2nd); Space Race: 3 firsts became yours - see the Space Race window")]
         [InlineData("ana Duna/Orbit 30, bogdan Mun/Orbit 50, carol Mun/Landing 50", false,
-            "Bogdan: Mun Orbit, day 50 (2nd); Carol: Mun Landing, day 50 (2nd); Duna Orbit is yours: day 30 beats Bogdan's day 40")]
+            "Bogdan: Mun orbit, day 50 (2nd); Carol: Mun landing, day 50 (2nd); Duna orbit is yours: day 30 beats Bogdan's day 40")]
         public void ThingsOfSeveralPlayers_AreGatheredForEach(string flown, bool away, string said)
         {
             var world = new BoardFixture();
@@ -200,7 +200,7 @@ namespace Parsek.Tests.Race
             RaceNews news = Since(told, new BoardFixture().Reached(Ana, Landing, Day(42)).Board());
             Assert.Empty(news.Messages);
             Assert.Same(told, news.Told);
-            Assert.Equal(new[] { "Mun Landing is yours now: day 42" }, Texts(Since(news.Told, World("ana 42"))));
+            Assert.Equal(new[] { "Mun landing is yours now: day 42" }, Texts(Since(news.Told, World("ana 42"))));
         }
 
         [Fact]
@@ -222,7 +222,7 @@ namespace Parsek.Tests.Race
             RaceNews news = Since(told, world.Reached(Bogdan, Landing, Day(42)).Board());
             Assert.Empty(news.Messages);
             Assert.Same(told, news.Told);
-            Assert.Equal(new[] { "Bogdan: Mun Landing, day 42 (2nd)" }, Texts(Since(news.Told, World("carol 30, bogdan 42"))));
+            Assert.Equal(new[] { "Bogdan: Mun landing, day 42 (2nd)" }, Texts(Since(news.Told, World("carol 30, bogdan 42"))));
         }
 
         /// <summary>After a rewind it is flown again, on another day: it was news once.</summary>
@@ -245,7 +245,7 @@ namespace Parsek.Tests.Race
             world.Reached(Bogdan, Landing, Day(42)).With(Bogdan, ToolKind.CheatTeleport, Day(42) - 50);
             Assert.Empty(Since(told, world.Board()).Messages);
             world.Reached(Bogdan, Landing, Day(45));
-            Assert.Equal(new[] { "Bogdan: Mun Landing, day 45 (2nd)" }, Texts(Since(told, world.Board())));
+            Assert.Equal(new[] { "Bogdan: Mun landing, day 45 (2nd)" }, Texts(Since(told, world.Board())));
         }
 
         private static BoardFixture Of(BoardFixture world, string player)
@@ -255,9 +255,9 @@ namespace Parsek.Tests.Race
         }
 
         [Fact]
-        public void SpaceItself_HasOtherWordsForAFirstDate()
+        public void SpaceItself_HasNoWorldInItsName()
         {
-            Assert.Equal(new[] { "Bogdan: Reached Space, day 31 (2nd)" },
+            Assert.Equal(new[] { "Bogdan: Reach space, day 31 (2nd)" },
                 Texts(Since(Told(World("ana 30", "ReachedSpace")), World("ana 30, bogdan 31", "ReachedSpace"))));
         }
 
@@ -271,10 +271,10 @@ namespace Parsek.Tests.Race
             RaceNews news = Since(RaceTold.Read(older), World("ana 42, carol 50"));
             Assert.Empty(news.Messages);
             Assert.Empty(news.Reached);
-            Assert.Equal(new[] { "Bogdan: Mun Landing, day 60 (3rd)" },
+            Assert.Equal(new[] { "Bogdan: Mun landing, day 60 (3rd)" },
                 Texts(Since(RaceTold.Read(news.Told.Write()), World("ana 42, carol 50, bogdan 60"))));
             // The change of hands goes by what that build noted.
-            Assert.Equal(new[] { "Bogdan took Mun Landing: day 30 beats your day 42" }, Texts(Since(RaceTold.Read(older), World("ana 42, bogdan 30"))));
+            Assert.Equal(new[] { "Bogdan took Mun landing: day 30 beats your day 42" }, Texts(Since(RaceTold.Read(older), World("ana 42, bogdan 30"))));
         }
 
         /// <summary>The player who did it; stock's own color for this player, and for two at once.</summary>
@@ -294,10 +294,10 @@ namespace Parsek.Tests.Race
         [Fact]
         public void TheColor_IsRichTextOnTheScreen_AndBesideTheWordsInTheLog()
         {
-            var message = new RaceMessage("Bogdan: Mun Landing, day 31 (2nd)", 3);
-            Assert.Equal("<color=#3FA9F5>Bogdan: Mun Landing, day 31 (2nd)</color>", message.ForScreen());
-            Assert.Equal("Bogdan: Mun Landing, day 31 (2nd) color=#3FA9F5", message.ForLog());
-            RaceMessage plain = "Mun Landing is yours now: day 42";
+            var message = new RaceMessage("Bogdan: Mun landing, day 31 (2nd)", 3);
+            Assert.Equal("<color=#3FA9F5>Bogdan: Mun landing, day 31 (2nd)</color>", message.ForScreen());
+            Assert.Equal("Bogdan: Mun landing, day 31 (2nd) color=#3FA9F5", message.ForLog());
+            RaceMessage plain = "Mun landing is yours now: day 42";
             Assert.Equal(plain.Text, plain.ForScreen());
             Assert.Equal(plain.Text, plain.ForLog());
         }
@@ -316,12 +316,12 @@ namespace Parsek.Tests.Race
         {
             RaceLadder ladder;
             Assert.True(RaceLadder.TryGet(RaceFormat.LadderStandard1, out ladder));
-            List<string> names = ladder.Rows.Select(r => RaceMessages.NameOf(r.Id)).ToList();
+            List<string> names = ladder.Rows.Select(r => MilestoneWords.WithWorld(r.Id)).ToList();
             Assert.Equal(names.Count, names.Distinct().Count());
             Assert.All(names, name => Assert.DoesNotContain("/", name));
-            Assert.Contains("First to Space", names);
-            Assert.Contains("Mun Orbit Return", names);
-            Assert.Contains("Mun Surface Walk", names);
+            Assert.Contains("Reach space", names);
+            Assert.Contains("Home from Mun orbit", names);
+            Assert.Contains("Mun surface walk", names);
         }
 
         [Fact]
@@ -349,7 +349,7 @@ namespace Parsek.Tests.Race
             world.Of(Bogdan).Look.DisplayName = "<b>Bogdan the Unstoppable";
             RaceTold told = Told(world.Board());
             world.Reached(Bogdan, Landing, Day(30));
-            Assert.Equal("bBogdan took Mun Landing: day 30 beats your day 42", Texts(Since(told, world.Board())).Single());
+            Assert.Equal("bBogdan took Mun landing: day 30 beats your day 42", Texts(Since(told, world.Board())).Single());
         }
 
         // ------------------------------------------------------------------ the end (R6-08)

@@ -281,12 +281,12 @@ namespace Parsek.Tests.Race
         [Fact]
         public void EveryRungOfEveryLadder_HasWords()
         {
-            string[] words = Ladder().Select(r => SpaceRaceText.Milestone(r.Id)).ToArray();
+            string[] words = Ladder().Select(r => MilestoneWords.WithWorld(r.Id)).ToArray();
             Assert.Equal(words.Distinct(), words);
             Assert.All(words, w => Assert.DoesNotContain("/", w));
-            Assert.Contains("Mun: Landing", words);
+            Assert.Contains("Mun landing", words);
             Assert.Contains("Reach space", words);
-            Assert.Contains("Kerbin: Docking", words);
+            Assert.Contains("Docking", words);
         }
 
         [Fact]

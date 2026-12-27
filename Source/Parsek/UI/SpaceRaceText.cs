@@ -41,43 +41,16 @@ namespace Parsek
 
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
-        /// <summary>A milestone under its world's heading, the same in every tab: <c>Home from orbit</c>.</summary>
-        internal static string Step(string milestoneId)
-        {
-            string step = StepOf(milestoneId);
-            switch (step)
-            {
-                case "ReachedSpace": return "Reach space";
-                case "Flyby": return "Fly-by";
-                case "SurfaceEVA": return "Surface walk";
-                case "ReturnFromOrbit": return "Home from orbit";
-                case "ReturnFromSurface": return "Home from surface";
-                default: return step;
-            }
-        }
-
         /// <summary>What else counts for it; null when its name says it all.</summary>
         internal static string StepHover(string milestoneId)
         {
-            switch (StepOf(milestoneId))
+            switch (MilestoneWords.StepOf(milestoneId))
             {
                 case "Landing": return "Land or splash down.";
                 case "SurfaceEVA": return "Step out or plant a flag.";
                 case "Docking": return "Dock in orbit.";
                 default: return null;
             }
-        }
-
-        private static string StepOf(string milestoneId)
-        {
-            return milestoneId.Substring(milestoneId.IndexOf('/') + 1);
-        }
-
-        /// <summary>With its body: <c>Mun: Orbit</c>.</summary>
-        internal static string Milestone(string milestoneId)
-        {
-            string body = RaceLadder.BodyOf(milestoneId);
-            return body == null ? Step(milestoneId) : body + ": " + Step(milestoneId);
         }
 
         /// <summary>As the player typed it: the window's look reads no rich text (<see cref="StockSkin"/>).</summary>
@@ -145,7 +118,7 @@ namespace Parsek
         /// <param name="canWarp">A click offers a warp to the day.</param>
         internal static string DateHover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, bool canWarp = false)
         {
-            return Hover(view, date, sight, ShortMilestone(date.Row.LadderRow.Id) + ", ", canWarp ? WarpHover : null);
+            return Hover(view, date, sight, MilestoneWords.WithWorld(date.Row.LadderRow.Id) + ", ", canWarp ? WarpHover : null);
         }
 
         /// <summary>

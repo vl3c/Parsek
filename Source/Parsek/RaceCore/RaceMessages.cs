@@ -28,7 +28,6 @@ namespace Parsek
     internal static class RaceMessages
     {
         internal const int MostAtOnce = 2;
-        private const string ReachedSpace = "ReachedSpace";
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
         /// <param name="told">Null: the player was never told anything here, so nothing counts as a change.</param>
@@ -118,11 +117,11 @@ namespace Parsek
             return item.Text != null ? item : null;
         }
 
-        /// <summary><c>Ana: Mun Landing, day 31 (2nd)</c>.</summary>
+        /// <summary><c>Ana: Mun landing, day 31 (2nd)</c>.</summary>
         private static string FirstDate(RaceBoard board, BoardRow row, int player, GameCalendar calendar)
         {
             string id = row.LadderRow.Id;
-            return Name(board, player) + ": " + (id == ReachedSpace ? "Reached Space" : NameOf(id)) + ", "
+            return Name(board, player) + ": " + MilestoneWords.WithWorld(id) + ", "
                 + RaceText.Day(RaceDate.Of(row.Cells[player].Counting.Reached.UT, calendar)) + " (" + RaceText.PlaceName(row.Cells[player].PlaceTaken) + ")";
         }
 
@@ -188,7 +187,7 @@ namespace Parsek
             List<int> has = row.Holders.FindAll(p => p != me);
             if ((!wasMine && !isMine) || (had.Count == 0 && has.Count == 0) || row.Holders.Count == 0)
                 return null;
-            string first = NameOf(row.LadderRow.Id);
+            string first = MilestoneWords.WithWorld(row.LadderRow.Id);
             RaceDate held = RaceDate.Of(row.HeldUT, calendar);
             if (!isMine)
             {
@@ -235,17 +234,6 @@ namespace Parsek
         private static string Of(RaceDate date, RaceDate other)
         {
             return date.Day == other.Day ? RaceText.DayAndTime(date) : RaceText.Day(date);
-        }
-
-        /// <summary>A first as a thing one holds: <c>Mun Landing</c>.</summary>
-        internal static string NameOf(string milestoneId)
-        {
-            string body = RaceLadder.BodyOf(milestoneId);
-            if (body == null)
-                return milestoneId == ReachedSpace ? "First to Space" : milestoneId;
-            string step = milestoneId.Substring(body.Length + 1);
-            return body + " " + (step == "SurfaceEVA" ? "Surface Walk" : step == "ReturnFromOrbit" ? "Orbit Return"
-                : step == "ReturnFromSurface" ? "Surface Return" : step);
         }
 
         private static bool IsSame(RaceToldRow before, RaceToldRow after)
