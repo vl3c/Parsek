@@ -60,6 +60,8 @@ Not released yet.
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
 - **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
+- **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
+  seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 
 ## 1.0.6
 

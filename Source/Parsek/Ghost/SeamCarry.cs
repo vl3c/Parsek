@@ -95,6 +95,24 @@ namespace Parsek
         /// </summary>
         internal static double NextStartUT(double endUT, double untilUT) => untilUT > endUT ? untilUT : double.NaN;
 
+        /// <summary>
+        /// Is the kerbal the ending ghost of <paramref name="row"/> still shows in his seat drawn by his own ghost now?
+        /// <paramref name="evaRecordingId"/> is his recording, null for a ghost that holds none. The other
+        /// successors may need more frames: his takes over the drawn kerbal alone, not the ship he left.
+        /// </summary>
+        internal static bool IsSeatedKerbalTakenOver(
+            TrajectoryPlaybackFlags[] flags, int row, string evaRecordingId, Func<int, bool> isDrawn)
+        {
+            if (string.IsNullOrEmpty(evaRecordingId) || flags == null || row < 0 || row >= flags.Length
+                || flags[row].seamSuccessors == null)
+                return false;
+            foreach (int successor in flags[row].seamSuccessors)
+                if (successor < flags.Length && !flags[successor].skipGhost
+                    && ShipRowId.Recorded(flags[successor].recordingId) == evaRecordingId)
+                    return isDrawn(successor);
+            return false;
+        }
+
         /// <summary>The way the ghost has gone <paramref name="carrySeconds"/> after <paramref name="atBase"/>, at the
         /// speed it had over the <paramref name="baselineSeconds"/> before.</summary>
         internal static Vector3d Offset(

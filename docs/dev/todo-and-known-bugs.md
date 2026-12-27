@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SEAT-DISMOUNT-KERBAL-TWICE~~: a replayed kerbal who leaves an outside seat is drawn in the seat and beside it for two frames [FOUND 2026-12-27 by lane SEAT-4, run `2026-12-27_0608`; since SHIPS-BLINK-AT-DOCK-SEAM (1.0.6); ghosts, low; FIXED 2026-12-27, not flown yet: SEAT-4]
+
+- Seen: his own ghost comes up at UT 44.95, the pod's recording ended at 44.935, and the kerbal in the pod's seat goes two frames later (`twice=2 longestTwice=2`, the lane allows 1). Green on 2026-12-08.
+- Cause: the pod's ghost let the seated kerbal go only in its end handling (`GhostPlaybackEngine.HandlePastEndGhost`). Since `SeamCarry` that waits until every recording that follows is drawn, and the pod's next ghost needs two more frames than the kerbal's, which skips the settle.
+- Fix: after every ghost had its turn in a frame, a carried ghost lets its seated kerbal go when his own EVA ghost is drawn (`SeamCarry.IsSeatedKerbalTakenOver`, asked in `HideCarriedGhostsTakenOver`), also when the pod is watched. The pod stays until its next ghost is drawn. A kerbal whose own ghost is not drawn stays in the seat until the pod's end handling, as before. Mission loops and their further ships run the same step. The Space Center holds the pod only until the first following recording starts, so it does not draw him twice (read from the code); the Tracking Station draws no meshes.
+- Tests: `SeatDismountHandoffTests`.
+
+---
+
 ## ~~REFLY-MERGE-LOSES-A-SHIP: after a Re-Fly another ship of the same mission is gone for good~~ [FOUND 2026-12-27 by lanes SWL-4 and RF-29, two causes; older than 1.0.7; Re-Fly merge, high; FIXED 2026-12-27]
 
 - First cause, seen: a rover (tender) separates from a crewed lab; the tender is flown on from the Tracking Station, the lab comes back as a real ship (spawned pid 2200110055), then the tender's separation is flown again and merged. The lab, with its kerbal, is in no later world. Evidence on the PC: `automation\results-archive\2026-12-27_0111_SWL-4-dropped-ship-flown-from-ts-then-refly`.
