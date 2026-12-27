@@ -30,6 +30,15 @@ id = "V28M-tylo-player-loop"
 #   seam bracket -180 / -60 / +140  -> 30278253 / 30278373 / 30278573
 #   park epoch   anchor + seam offset + (last segment end - seam) + 0.707 * tail
 #                -> 30289056  (99.7 s clear of the recording's end)
+# RE-TIMED 2026-12-27, NOT FLOWN: since that day a loop whose interval nobody set flies one
+#   ship at a time (todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), and this flight is turned to
+#   where Tylo is now instead of waiting whole laps of it. A headless build of this fixture at
+#   the arm UT writes the three planner lines required below and gives: first launch 29,017,670.714,
+#   next ones 30,248,020.968 and 31,478,371.223; seam crossed at 30,237,225.556, so the
+#   jumps are 30237045 / 30237165 / 30237365 and the park epoch 30247848.
+#   The map draws the recorded orbits, turned (`reaimed=False` as before).
+#   The anchor and the jumps in the table above and the numbers of the runs below are the
+#   timing before that.
 # THE RE-PIN RECIPE: read `phaseAnchorUt=` off `missionconfig applied:` and
 # `relaunchUt=` off `startloopplayback initiated:`; every jump is anchor-relative.
 # ARMED off reading run `2026-09-26_0007`: PASS attempt 1. The product
@@ -65,15 +74,15 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30278253" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30278373" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30237045" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30237165" }, expect = "OK", budget = 300 },
   # 6 s at 1x: the copy is drawn about ten frames after a jump, and the seam check needs it on its last leg.
-  { cmd = "WarpToUT", args = { ut = "30278379", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "30278573" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30289056" }, expect = "OK", budget = 300 },
-  # 1x FLIGHT time to UT 30289062: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
+  { cmd = "WarpToUT", args = { ut = "30237171", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "30237365" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30247848" }, expect = "OK", budget = 300 },
+  # 1x FLIGHT time to UT 30247854: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "30289062", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30247854", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -95,7 +104,9 @@ required  = [
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Tylo\\) same-parent",
   "support=Supported constraints=1",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "Launch plan: mission=[^\\r\\n]* method=turned-to-moon ",
+  "MissionLoopUnit: [^\\r\\n]*overlaps=no [^\\r\\n]*scheduled=yes",
+  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=yes",
   "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "Split summary: rec=[\\w-]+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Tylo",

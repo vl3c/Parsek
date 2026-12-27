@@ -29,7 +29,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A loop that ran before (`loopRules107FromUT`, design 7.5a "One ship at a time"): every ship under way flies to its end, no other leaves on the old clock, and the first launch of today's timing follows.
 - Tests: `OneShipAtATimeTests`, `TourReplayTests`, `ForgedMatrixTests`, `MoonTurnLoopTests.ALoopThatFliesSeveralAtOnce_KeepsDoingSo`.
 - Docked time on the ground is left out of such a loop too: `MissionLoopUnitBuilder.ApplyStayCuts` no longer refuses it with `overlapping-copies` (that refusal is for an interval the player set). Of the committed flights the two rover routes, the rover relays and the miner's launch leave sooner by it. Tests: `MissionStayCutsTests.TheInterval`, `CommittedFixtures_OnlyTheGroundDocksChange`, `OneShipAtATimeTests.DockedTimeOnTheGround_IsLeftOut_ButNotOfTheShipsUnderWay`.
-- OPEN: lanes that ask for the old launches and have to be changed before they fly again. GS-12 (lines 250 and 251, `overlapCadence=30 overlaps=yes` at Auto). V16M (1095), V16T (565), V28M, V29M and V30M (98 each): `method=single-orbital ... zeroDrift=no`, where the loops to Laythe, Tylo, Bop and Pol now fly one ship and are turned to their moon.
+- Lanes: GS-12, V16M, V16T, V28M, V29M and V30M asked for the old launches. Their patterns and jump times are changed and read against a headless build of each, NOT FLOWN YET (`autotest-status/2026-12-27-loops-one-ship-at-a-time.md`). LX-1, LX-2 and SWS-2 give the same clock as before.
 
 ---
 
