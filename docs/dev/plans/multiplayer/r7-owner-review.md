@@ -299,7 +299,7 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
   - A lock Parsek cannot open would lose the save, because the Space Center writes a new `persistent.sfs` when it cannot load one. So nothing is locked
     unless both patches that open a locked save applied.
   - The switch is `RaceSaveLockIo.Writes`. Off, no more locked files are written, and the ones there are still open.
-  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), not flown yet. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
+  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
     the DLL, and the harness drives KSP through it. A cell turns Parsek's readers off instead. One look by hand on such a copy would still be good.
 
 ### R7-12 Friends' loops and supply routes are drawn

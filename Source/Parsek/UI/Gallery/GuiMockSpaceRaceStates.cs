@@ -148,12 +148,12 @@ namespace Parsek.UI.Gallery
 
         private static RaceInputs Late()
         {
-            RaceInputs race = Season().At("p1", 548).At(Own, 412).At("p3", 506).At("p4", 811)
+            RaceInputs race = Season().At("p1", 548).At(Own, 412).At("p3", 506).At("p4", 1311)
                 .Launched("p1", "Red Dot", 231, 100, 296).On("p1", "Duna/Orbit", 293, 3000).On("p1", "Duna/Landing", 296, 3000)
                 .Launched(Own, "Crane", 150, 100, 248).On(Own, "Eve/Flyby", 245, 3000).On(Own, "Eve/Orbit", 245, 9000)
                 .Launched("p4", "Deep One", 330, 100, 450).On("p4", "Moho/Flyby", 450, 3000)
                 .Launched("p3", "Sage", 200, 100, 500).On("p3", "Dres/ReturnFromOrbit", 500, 3000).On("p3", "Dres/ReturnFromSurface", 500, 3000)
-                .Launched("p4", "Tall Tale", 420, 100, 756).On("p4", "Vall/Flyby", 750, 3000).On("p4", "Vall/Landing", 756, 3000);
+                .Launched("p4", "Tall Tale", 420, 100, 1296).On("p4", "Vall/Flyby", 1290, 3000).On("p4", "Vall/Landing", 1296, 3000);
             // Flights that brought nothing, enough of them to fold the days.
             for (int i = 0; i < 26; i++)
             {

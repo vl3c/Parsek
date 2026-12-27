@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A MULTIPLAYER SAVE OPENS ONLY WITH PARSEK (multiplayer R7-11, docs/dev/plans/multiplayer/r7-owner-review.md;
 # design docs/dev/design-competitive-multiplayer.md 8, case 22; the look at stock's code:
-# docs/dev/research/race-save-lock-2026-12-27.md). AUTHORED 2026-12-27, NEVER FLOWN.
+# docs/dev/research/race-save-lock-2026-12-27.md). AUTHORED 2026-12-27, LIVE-PROVEN 2026-12-27.
 #
 # WHAT IT PROVES, in stock's own code on saves stock writes:
 #   space center  a save of the game has the lock on the disk and Parsek opens it, from the Load window's list,
@@ -37,7 +37,7 @@ tier = "operator"
 # =====================================================================================
 description = "A multiplayer save opens only with Parsek (multiplayer R7-11): the lock is on the disk, stock without Parsek's readers refuses the save and leaves it alone, and with them it opens from the Load window, from LoadGame, with F9 and from the main menu."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-42", "ingame-batch", "career", "new-game", "editor", "main-menu", "load", "pending-flight"]
+tags = ["race", "RACE-42", "ingame-batch", "career", "new-game", "editor", "main-menu", "load"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"

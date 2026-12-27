@@ -14,10 +14,11 @@ namespace Parsek
         /// <summary>Of the most points anybody has, from 0 to 1.</summary>
         internal float Share;
 
-        /// <summary>The players by points, those level in the order of the board.</summary>
+        /// <summary>The players by points, those level by name; their ids are chance.</summary>
         internal static List<RaceColumn> Of(SpaceRaceView view)
         {
-            List<int> order = Enumerable.Range(0, view.Players.Count).OrderByDescending(p => view.Players[p].Points).ToList();
+            List<int> order = Enumerable.Range(0, view.Players.Count).OrderByDescending(p => view.Players[p].Points)
+                .ThenBy(p => view.Players[p].DisplayName, StringComparer.Ordinal).ToList();
             return order.ConvertAll(p => new RaceColumn
             {
                 Player = p,

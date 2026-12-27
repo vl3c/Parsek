@@ -54,6 +54,15 @@ namespace Parsek.Tests.Race
             Assert.Equal(new[] { 1f, 25f / 31, 25f / 31, 0f }, RaceColumn.Of(view).Select(c => c.Share));
         }
 
+        /// <summary>The board goes by the ids, which are chance.</summary>
+        [Fact]
+        public void PlayersLevelOnPoints_StandByName()
+        {
+            SpaceRaceView view = View(new BoardFixture().Reached(Ana, "Mun/Orbit", Day(5)).Reached(Bogdan, "Mun/ReturnFromOrbit", Day(9)));
+            view.Players.Reverse();
+            Assert.Equal("1. Ana; 1. Bogdan", Names(view));
+        }
+
         [Fact]
         public void WithNoPoints_NobodyHasARank_AndNoBarIsDrawn()
         {
@@ -104,8 +113,20 @@ namespace Parsek.Tests.Race
             Assert.Equal("1 +31", before.PlaceTaken + " " + SpaceRaceText.GainPoints(before));
             Assert.Equal("Mun landing. Be there before Bogdan's day 20, 1:00:00 and you are 1st: 31 points.", SpaceRaceText.GainHover(view, before, false));
             Assert.Equal("1 +12", free.PlaceTaken + " " + SpaceRaceText.GainPoints(free));
-            Assert.Equal("Mun surface walk. The first to do it gets 12 points.", SpaceRaceText.GainHover(view, free, false));
+            Assert.Equal("Mun surface walk. The first to score it gets 12 points.", SpaceRaceText.GainHover(view, free, false));
             Assert.Equal(ranking.FlyOn.OrderByDescending(g => g.Points).ToList(), ranking.FlyOn);
+        }
+
+        /// <summary>A rival's date that brings nothing stands in their column, so nobody is said to have reached it.</summary>
+        [Fact]
+        public void AMilestoneReachedWithoutPoints_IsSaidToBeUnscored()
+        {
+            SpaceRaceView view = View(new BoardFixture().Reached(Ana, "ReachedSpace", Day(1)).Reached(Bogdan, "Kerbin/Orbit", Day(1)).With(Bogdan, ToolKind.CheatTeleport, Day(1) - 60));
+            RaceGain orbit = Gain(RaceRanking.Build(view, Day(3), AllOpen).FlyOn, "Kerbin/Orbit");
+            string before, after;
+            SpaceRaceText.GainPlace(orbit, out before, out after);
+            Assert.Equal("nobody scored it yet", before + after);
+            Assert.Equal("Kerbin orbit. The first to score it gets 24 points.", SpaceRaceText.GainHover(view, orbit, false));
         }
 
         /// <summary>The window makes the list anew when a rival's date passes, not only with the next day.</summary>
