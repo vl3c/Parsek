@@ -72,7 +72,7 @@ tier = "operator"
 # THE UT MARGINS. Phase A: load settles about 357.4, first wait to 372 (the press there worked
 # in both flights), the transmission inside a wait to 384, the refused press inside a wait to
 # 392, the exit at about 392. Phase B: the reload lands about 1.5 s after the exit's save
-# (flights: exit at 409.8, reload at 411.5), so about 393.5; warp target 20400, then 20412.
+# (flights: exit at 409.8, reload at 411.5), so about 393.5; 1x wait to 404 (settle), warp target 20400, then 20412.
 # Phase C: warp target 40400, the exit at about 40400.2, the reload about 40402, the 1x wait to
 # 40420 (about 18 s; the 2210 payment came 3.5 s after its reload).
 #
@@ -139,6 +139,8 @@ steps = [
   { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
   { cmd = "MissionMark",       args = { label = "lab4-reloaded-2" },                    expect = "OK" },
   { cmd = "PartAction",        args = { button = "inspect", part = "Large.Crewed.Lab" }, expect = "OK" },
+  # The ship still settles after the load: a rails warp asked for now gets physics warp (4x) for good.
+  { cmd = "WarpToUT",          args = { ut = "404", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "PartAction",        args = { button = "startconverter", part = "Large.Crewed.Lab" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "20400", maxRate = "1000" },               expect = "OK", budget = 540 },
   { cmd = "PartAction",        args = { button = "stopconverter", part = "Large.Crewed.Lab" }, expect = "OK" },
