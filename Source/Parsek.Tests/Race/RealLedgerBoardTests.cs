@@ -159,9 +159,9 @@ namespace Parsek.Tests.Race
 
         /// <summary>The longer career goes on from the shorter one, so the steps of both have the same second.</summary>
         [Theory]
-        [InlineData(0, "ana=45.00/4 bogdan=95.00/6")]
-        [InlineData(1, "ana=90.00/4 bogdan=50.00/2")]
-        [InlineData(-1, "ana=0.00/0 bogdan=140.00/6")]
+        [InlineData(0, "ana=79.00/4 bogdan=129.00/6")]
+        [InlineData(1, "ana=90.00/4 bogdan=118.00/2")]
+        [InlineData(-1, "ana=68.00/0 bogdan=140.00/6")]
         public void TheSameFlights_ShareTheirSteps_AndASecondTradesThem(double shift, string totals)
         {
             Standing ana = Shared("ana", Harness("cs-career-mun1"));

@@ -92,8 +92,7 @@ namespace Parsek
             RaceToldEnd before = now.End;
             string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
             string[] winners = final.Winners.Select(p => players[p]).ToArray();
-            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.HoldersText()
-                + " " + string.Join(" ", final.Board.Scores.Select(s => s.ToDisplay()))));
+            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.StateText()));
             // A player whose counting standing cannot be read now has not lost what it held.
             if (before != null && (before.Held == held || before.Players.Except(players).Any()))
                 return null;
@@ -124,7 +123,7 @@ namespace Parsek
             RaceDate held = RaceDate.Of(row.HeldUT, calendar);
             if (!isMine)
             {
-                BoardEntry mine = row.Cells[me].Counting;
+                BoardEntry mine = Rivalling(row, me);
                 if (mine == null)
                     return Names(board, has) + (has.Count == 1 ? " now holds " : " now hold ") + first + ": " + RaceText.Day(held);
                 RaceDate late = RaceDate.Of(mine.Reached.UT, calendar);
@@ -144,12 +143,19 @@ namespace Parsek
             if (wasMine && row.HeldUT >= Math.Floor(before.UT))
                 return Names(board, gone) + (gone.Count == 1 ? " no longer shares " : " no longer share ") + first + " with you";
             // The earliest of those who held it is the one to beat.
-            int beaten = gone.OrderBy(p => row.Cells[p].Counting?.Reached.UT ?? double.PositiveInfinity).First();
-            BoardEntry theirs = row.Cells[beaten].Counting;
+            int beaten = gone.OrderBy(p => Rivalling(row, p)?.Reached.UT ?? double.PositiveInfinity).First();
+            BoardEntry theirs = Rivalling(row, beaten);
             if (theirs == null)
                 return first + " is yours now: " + RaceText.Day(held);
             RaceDate later = RaceDate.Of(theirs.Reached.UT, calendar);
             return first + " is yours: " + Of(held, later) + " beats " + Name(board, beaten) + "'s " + Of(later, held);
+        }
+
+        /// <summary>The date that competes for the first; null when "no retakes" keeps it out, since it can be the earlier one then.</summary>
+        private static BoardEntry Rivalling(BoardRow row, int player)
+        {
+            BoardEntry counting = row.Cells[player].Counting;
+            return counting != null && counting.CanBeFirst ? counting : null;
         }
 
         /// <summary>A date in a sentence with another one; both have the time of day when it takes that to tell them apart.</summary>
