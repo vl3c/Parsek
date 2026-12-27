@@ -10,6 +10,7 @@ ArcClipPlan                             core
 ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
 ArrivalTurnSource                       with ArrivalTurnSource
+AskedAside                              core
 AttemptDiscardSummary                   cut 4
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core

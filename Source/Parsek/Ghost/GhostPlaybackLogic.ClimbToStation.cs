@@ -42,7 +42,7 @@ namespace Parsek
 
             internal LaunchCutClock ForCycle(long cycle)
             {
-                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock) || Parsek.Reaim.ReaimPlaybackResolver.TryKeptAside(this, cycle, out clock))
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock) || Parsek.Reaim.ClockAnswersAside.TryGet(this, cycle, out clock))
                     return clock;
                 // With a moon nothing of it stands on a ground: it is all drawn at its recorded place in space, turned.
                 bool onTheGround = timing.Climb.WaitsOnTheGround, inSpace = timing.Climb.Moon != null;
@@ -65,7 +65,7 @@ namespace Parsek
                     // From the moon's ground its orbits are handed out turned as far as that ground has.
                     InertialConicBody = timing.Pad != null ? timing.LaunchMoon : null,
                 };
-                if (!Parsek.Reaim.ReaimPlaybackResolver.KeepsAside(this, cycle, clock))
+                if (!Parsek.Reaim.ClockAnswersAside.Keep(this, cycle, clock))
                     byCycle[cycle] = clock;
                 return clock;
             }

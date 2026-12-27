@@ -26,48 +26,32 @@ namespace Parsek.Reaim
         internal static ReaimPlaybackResolver Beside() => new ReaimPlaybackResolver(game);
 
         /// <summary>Until it is disposed of, <see cref="Shared"/> is <paramref name="store"/>. Never across a frame.</summary>
-        internal static Asking Ask(ReaimPlaybackResolver store)
+        internal static AskedAside Ask(ReaimPlaybackResolver store)
         {
-            var asking = new Asking(aside);
-            aside = store;
-            return asking;
+            var asked = new AskedAside(aside);
+            Set(store);
+            return asked;
         }
 
-        internal readonly struct Asking : IDisposable
+        private static void Set(ReaimPlaybackResolver store)
+        {
+            aside = store;
+            ClockAnswersAside.Use(store?.clockAnswers);
+        }
+
+        internal readonly struct AskedAside : IDisposable
         {
             private readonly ReaimPlaybackResolver before;
 
-            internal Asking(ReaimPlaybackResolver before)
+            internal AskedAside(ReaimPlaybackResolver before)
             {
                 this.before = before;
             }
 
-            public void Dispose() => aside = before;
+            public void Dispose() => Set(before);
         }
 
-        // What a clock of the game's units would have kept for itself, by the clock and its window.
-        private readonly Dictionary<(object Clock, long Window), object> keptForClocks = new Dictionary<(object Clock, long Window), object>();
-
-        /// <summary>What <see cref="KeepsAside"/> kept for a window; false whenever the game itself asks.</summary>
-        internal static bool TryKeptAside<T>(object clock, long window, out T kept)
-        {
-            object known = null;
-            bool has = aside != null && aside.keptForClocks.TryGetValue((clock, window), out known);
-            kept = has ? (T)known : default(T);
-            return has;
-        }
-
-        /// <summary>
-        /// The clocks of a unit keep what a window's own arc says of it, and that must go with the arc the game draws. So
-        /// what one worked out from the store beside the game's is kept there: true then, and the clock does not keep it.
-        /// </summary>
-        internal static bool KeepsAside(object clock, long window, object answer)
-        {
-            if (aside == null)
-                return false;
-            aside.keptForClocks[(clock, window)] = answer;
-            return true;
-        }
+        private readonly ClockAnswersAside clockAnswers = new ClockAnswersAside();
 
         private bool TryTakeFromTheGame((string memberId, ulong digest, long window) key, out CacheEntry entry)
         {

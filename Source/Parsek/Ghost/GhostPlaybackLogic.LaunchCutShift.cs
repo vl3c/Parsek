@@ -136,7 +136,7 @@ namespace Parsek
 
             internal LaunchCutClock ForCycle(long cycle)
             {
-                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock) || Parsek.Reaim.ReaimPlaybackResolver.TryKeptAside(this, cycle, out clock))
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock) || Parsek.Reaim.ClockAnswersAside.TryGet(this, cycle, out clock))
                     return clock;
                 Parsek.Reaim.MoonWindowTurn turn = timing.Turns.For(cycle);
                 clock = cut;
@@ -148,7 +148,7 @@ namespace Parsek
                     if (timing.Pad != null)
                         clock.InertialConicBody = timing.LaunchMoon;
                 }
-                if (!Parsek.Reaim.ReaimPlaybackResolver.KeepsAside(this, cycle, clock))
+                if (!Parsek.Reaim.ClockAnswersAside.Keep(this, cycle, clock))
                     byCycle[cycle] = clock;
                 return clock;
             }
@@ -175,7 +175,7 @@ namespace Parsek
 
             internal LaunchCutClock ForCycle(long cycle, LaunchCutClock launchSide)
             {
-                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock) || Parsek.Reaim.ReaimPlaybackResolver.TryKeptAside(this, cycle, out clock))
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock) || Parsek.Reaim.ClockAnswersAside.TryGet(this, cycle, out clock))
                     return clock;
                 LaunchSideTurn turn = cycle >= 0 ? turnOf?.Invoke(cycle) : null;
                 LaunchSideTurn launchTurn = cycle >= 0 ? launchTurnOf?.Invoke(cycle) : null;
@@ -184,7 +184,7 @@ namespace Parsek
                 clock = LaunchCutClock.WithArrivalTurn(launchSide, turn);
                 if (launchTurn != null)
                     clock.Turn = launchTurn;
-                if (!Parsek.Reaim.ReaimPlaybackResolver.KeepsAside(this, cycle, clock))
+                if (!Parsek.Reaim.ClockAnswersAside.Keep(this, cycle, clock))
                     byCycle[cycle] = clock;
                 return clock;
             }
