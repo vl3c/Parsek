@@ -257,7 +257,7 @@ namespace Parsek.Tests.Race
         [Fact]
         public void SpaceItself_HasNoWorldInItsName()
         {
-            Assert.Equal(new[] { "Bogdan: Reach space, day 31 (2nd)" },
+            Assert.Equal(new[] { "Bogdan: Space, day 31 (2nd)" },
                 Texts(Since(Told(World("ana 30", "ReachedSpace")), World("ana 30, bogdan 31", "ReachedSpace"))));
         }
 
@@ -379,11 +379,11 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData("bogdan 40, ana 42", "The race is over: Bogdan wins")]
-        [InlineData("ana 42", "The race is over: you win")]
-        [InlineData("bogdan 40, carol 40", "The race is over: Bogdan and Carol are joint winners")]
-        [InlineData("bogdan 40, ana 40", "The race is over: you and Bogdan are joint winners")]
-        [InlineData("", "The race is over: nobody has points")]
+        [InlineData("bogdan 40, ana 42", "The game has ended: Bogdan wins")]
+        [InlineData("ana 42", "The game has ended: you win")]
+        [InlineData("bogdan 40, carol 40", "The game has ended: Bogdan and Carol are joint winners")]
+        [InlineData("bogdan 40, ana 40", "The game has ended: you and Bogdan are joint winners")]
+        [InlineData("", "The game has ended: nobody has points")]
         public void TheEndIsSaidOnce_AlsoAWeekLate(string dates, string said)
         {
             RaceBoard board = World(dates);
@@ -434,7 +434,7 @@ namespace Parsek.Tests.Race
             RaceNews news = After(told, board, Final("ana 42", Bogdan));
             Assert.Empty(news.Messages);
             Assert.Same(told, news.Told);
-            Assert.Equal(new[] { "The race is over: Carol wins" }, Texts(After(null, board, Final("carol 9", Bogdan))));
+            Assert.Equal(new[] { "The game has ended: Carol wins" }, Texts(After(null, board, Final("carol 9", Bogdan))));
         }
     }
 }

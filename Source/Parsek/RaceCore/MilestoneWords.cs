@@ -33,6 +33,12 @@ namespace Parsek
                 : world + " " + char.ToLowerInvariant(step[0]) + step.Substring(1);
         }
 
+        /// <summary>Inside the sentence of a message, where <c>took Reach space</c> would not read.</summary>
+        internal static string InSentence(string milestoneId)
+        {
+            return StepOf(milestoneId) == "ReachedSpace" ? "Space" : WithWorld(milestoneId);
+        }
+
         /// <summary>The part behind the world, as stock spells it.</summary>
         internal static string StepOf(string milestoneId)
         {

@@ -160,7 +160,7 @@ These are binding. Quotes are the owner's words.
   twice, then stops putting them back and says so on screen (Q-12; 7.15).
 - A first is announced on screen only when a rival is involved (beaten, lost to, or tied with
   in the very same second); a first no rival had reached shows only on the board (Q-14; 7.8).
-- After the end date only final results are announced: one "the race is over" message, and a
+- After the end date only final results are announced: one "The game has ended" message, and a
   message when a late file changes the final board (Q-16; 7.8, 7.10).
 - If the stock plaque window cannot show a rival flag's text (spike S7), one small Parsek popup
   may show it: a fourth new-window exception, below (Q-21; 7.7).
@@ -2661,7 +2661,7 @@ load itself posts nothing, and neither does the very first sync of a newcomer. A
 local player takes is announced only when a rival is involved (beaten, lost to, or tied
 with in the very same second); one that no rival had reached posts nothing, and the window
 shows it (owner, 2026-11-15; KSP itself says what the player reached). After the end date only final results are posted: the one
-"the race is over" message, and a message when a late standing changes the final board.
+"The game has ended" message, and a message when a late standing changes the final board.
 Changes to the board of the present after the end show in the window and are not announced
 (owner, 2026-11-15).
 
@@ -2765,7 +2765,7 @@ the final board.
   before the end. A machine that joined later, or that lost its copy, says nothing about what it saw then.
   A late share still counts, so a final board can still change after the end date, when such a file arrives. Among friends a wrong clock is visible and talked about; a
   group that wants more gets it from the hardening steps of 7.15.
-- **Said once.** "The race is over" is posted once for the end date, not once per session: a
+- **Said once.** "The game has ended" is posted once for the end date, not once per session: a
   game started a week later says nothing again, because the local race file remembers the
   result that was told. Every player sees the end date in their own local
   time; the file holds UTC.
