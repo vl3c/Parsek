@@ -27,7 +27,7 @@ namespace Parsek
     {
         /// <summary>The most the aimed coasts may change the ship's speed by, all burns and the arrival
         /// together: the small rule for aiming at ground and directions (owner, 2026-12-24 11:15).</summary>
-        internal const double MaxCostMetersPerSecond = 100.0;
+        internal const double MaxCostMetersPerSecond = ShipCoast.MaxCostMetersPerSecond;
 
         /// <summary>A station this close to its recorded place needs no other coast: the hand-over beside it
         /// takes up less than a port's length of a second.</summary>
@@ -38,19 +38,8 @@ namespace Parsek
         private const int MostCoasts = 4;
         private const double ShortestCoastSeconds = 30.0;
         private const int StartsPerCoast = 4;
-        // Two recorded orbits that meet closer than this are one coast.
-        private const double SameCoastMeters = 500.0;
-        private const double SameCoastMetersPerSecond = 0.5;
-        private const int SolverSteps = 20;
-        private const double SolvedMeters = 0.01;
         private const int PathSamples = 48;
         private const int LaunchesKept = 16;
-
-        private struct ShipCoast
-        {
-            internal double StartUT, EndUT;
-            internal TwoBodyOrbit First, Last;
-        }
 
         private readonly LoopStationApproachPlan plan;
         private readonly BodyRotation body;
@@ -115,7 +104,7 @@ namespace Parsek
             }
 
             double from = Math.Max(fromUT, LastPartingUT(carrier, plan.MeetingUT, tree));
-            List<ShipCoast> coasts = ReadCoasts(carrier.OrbitSegments, meeting.BodyName, body.GravParameter, from, plan.MeetingUT);
+            List<ShipCoast> coasts = ShipCoast.ReadCoasts(carrier.OrbitSegments, meeting.BodyName, body.GravParameter, from, plan.MeetingUT);
             if (coasts.Count == 0)
                 return Refuse("no coast before the approach", out reason);
             return new StationApproachCoast(
@@ -147,40 +136,6 @@ namespace Parsek
                     last = Math.Max(last, b.UT);
             }
             return last;
-        }
-
-        private static List<ShipCoast> ReadCoasts(
-            IReadOnlyList<OrbitSegment> segments, string bodyName, double mu, double fromUT, double untilUT)
-        {
-            var sorted = new List<OrbitSegment>(segments);
-            sorted.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
-            var coasts = new List<ShipCoast>();
-            foreach (OrbitSegment s in sorted)
-            {
-                double start = Math.Max(s.startUT, fromUT), end = Math.Min(s.endUT, untilUT);
-                if (!(end > start) || !string.Equals(s.bodyName, bodyName, StringComparison.Ordinal)
-                    || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out TwoBodyOrbit orbit))
-                    continue;
-                if (coasts.Count > 0)
-                {
-                    ShipCoast last = coasts[coasts.Count - 1];
-                    if (start < last.EndUT)
-                        start = last.EndUT;
-                    if (!(end > start))
-                        continue;
-                    last.Last.GetStateAtUT(start, out Vector3d p, out Vector3d v);
-                    orbit.GetStateAtUT(start, out Vector3d q, out Vector3d w);
-                    if ((p - q).magnitude < SameCoastMeters && (v - w).magnitude < SameCoastMetersPerSecond)
-                    {
-                        last.EndUT = end;
-                        last.Last = orbit;
-                        coasts[coasts.Count - 1] = last;
-                        continue;
-                    }
-                }
-                coasts.Add(new ShipCoast { StartUT = start, EndUT = end, First = orbit, Last = orbit });
-            }
-            return coasts;
         }
 
         // ------------------------------------------------------------------ one launch
@@ -322,7 +277,7 @@ namespace Parsek
                     }
                     p1 += Shift(coast.EndUT);
                     v1 += ShiftRate(coast.EndUT);
-                    if (!TryAim(p0, v0, start, p1, coast.EndUT, owner.body.GravParameter, out TwoBodyOrbit orbit))
+                    if (!ShipCoast.TryAim(p0, v0, start, p1, coast.EndUT, owner.body.GravParameter, out TwoBodyOrbit orbit))
                         return false;
                     orbit.GetStateAtUT(start, out _, out Vector3d from);
                     orbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
@@ -451,6 +406,8 @@ namespace Parsek
                 return trajectory;
             }
 
+            public OrbitSegment? OrbitLeftOn(string recordingId, double waitUT) => null;
+
             public TrajectoryMath.AxisTurn? TiltAt(string bodyName)
                 => string.Equals(bodyName, owner.body.BodyName, StringComparison.Ordinal) ? tilt : null;
 
@@ -520,6 +477,8 @@ namespace Parsek
 
                 public TrajectoryMath.AxisTurn? TiltAt(string bodyName) => First.TiltAt(bodyName);
 
+                public OrbitSegment? OrbitLeftOn(string recordingId, double waitUT) => null;
+
                 public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
                     => then.AimedTrajectory(First.AimedTrajectory(recorded, offsetSeconds), offsetSeconds);
 
@@ -546,49 +505,6 @@ namespace Parsek
                             $"{cost.ToString("F1", ic)}m/s, " +
                             (OnTime ? "on time" : $"{Leftover.ToString("F1", ic)}s left to the approach")), 60.0);
             }
-        }
-
-        // Aims a coast that starts at p0 with about velocity v0 so that it is at p1 at the end: the change of
-        // the start velocity is searched from the recorded one, so a coast of several laps stays the same one.
-        private static bool TryAim(
-            Vector3d p0, Vector3d v0, double startUT, Vector3d p1, double endUT, double mu, out TwoBodyOrbit orbit)
-        {
-            orbit = default(TwoBodyOrbit);
-            const double h = 0.01;
-            Vector3d v = v0;
-            for (int step = 0; step < SolverSteps; step++)
-            {
-                if (!TryEnd(p0, v, startUT, endUT, mu, out orbit, out Vector3d end))
-                    return false;
-                Vector3d miss = p1 - end;
-                if (miss.magnitude <= SolvedMeters)
-                    return true;
-                if (!TryEnd(p0, v + new Vector3d(h, 0, 0), startUT, endUT, mu, out _, out Vector3d ex)
-                    || !TryEnd(p0, v + new Vector3d(0, h, 0), startUT, endUT, mu, out _, out Vector3d ey)
-                    || !TryEnd(p0, v + new Vector3d(0, 0, h), startUT, endUT, mu, out _, out Vector3d ez))
-                    return false;
-                Vector3d a = (ex - end) / h, b = (ey - end) / h, c = (ez - end) / h;
-                double det = Vector3d.Dot(a, Vector3d.Cross(b, c));
-                if (!(Math.Abs(det) > 0.0))
-                    return false;
-                v += new Vector3d(
-                    Vector3d.Dot(miss, Vector3d.Cross(b, c)) / det,
-                    Vector3d.Dot(a, Vector3d.Cross(miss, c)) / det,
-                    Vector3d.Dot(a, Vector3d.Cross(b, miss)) / det);
-                if (!((v - v0).magnitude <= 2.0 * MaxCostMetersPerSecond))
-                    return false;
-            }
-            return false;
-        }
-
-        private static bool TryEnd(
-            Vector3d p0, Vector3d v, double startUT, double endUT, double mu, out TwoBodyOrbit orbit, out Vector3d end)
-        {
-            end = default(Vector3d);
-            if (!TwoBodyOrbit.TryCreate(p0, v, mu, startUT, out orbit))
-                return false;
-            end = orbit.GetPositionAtUT(endUT);
-            return !double.IsNaN(end.x + end.y + end.z);
         }
     }
 }

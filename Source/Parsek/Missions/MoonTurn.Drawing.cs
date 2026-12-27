@@ -76,6 +76,8 @@ namespace Parsek
 
             private readonly UnrecordedCoastBridgeCache bridges = new UnrecordedCoastBridgeCache();
 
+            public OrbitSegment? OrbitLeftOn(string recordingId, double waitUT) => null;
+
             public TrajectoryMath.AxisTurn? TiltAt(string bodyName)
                 => bodyName != null && moon.TiltsOf(launch) is IReadOnlyDictionary<string, ITiltedTurn> tilts
                     && tilts.TryGetValue(bodyName, out ITiltedTurn tilt) ? tilt.Whole : (TrajectoryMath.AxisTurn?)null;

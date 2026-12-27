@@ -530,7 +530,6 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - A Station A that stands still over the ground, or nearly (within about 300 m of the synchronous orbit), keeps the timing it had: a loop jumps up to 6,900 km there and a route lands 340 km beside its place. Proposed: turn the whole flight with Station A and let it wait in its low orbit before the landing (`LandingAfterLaps`).
 - With another ship of the mission left in orbit during a wait on the ground the flight keeps the timing it had (`another-ship-in-orbit`; a made-up route jumps 369 km on one launch of four; it reaches Station B since 2026-12-27, before it docked 5.5 km beside it, LOOP-BACK-TO-THE-SAME-STATION). A flight that parted from a ship by an undock no dock was recorded for is not read at all (`undock-without-recorded-dock`).
 - A Station A on a slightly stretched or tilted orbit passes the recorded place up to 870 m off, and the ship steps by that at the undock when nothing was recorded beside the station.
-- A landing after B, in a loop, ends its wait up to 4 km beside its way down when the last orbit is stretched (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
 - Not timed when the flight meets a third station.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -590,17 +589,29 @@ Steps that are left:
 
 - Up to 3 km as the ship leaves a Mun station after a docked stay and a landing (`kerbin-ground-mun-station-base`: the stretch beside the station ends at a recording cut 10 s after the undock, so `StationLeaveBlend.TryFindHandOver` finds no place).
 - 50 to 78 km right after the undock on some launches from a station tilted by some 3 degrees with no level low orbit after it, or stretched by 0.3 to 0.4.
-- Up to 1.4 km where a wait in a tilted orbit ends (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP). Without a low orbit before the landing the path is bent by up to 44 degrees at the edge of Minmus' space.
+- Without a low orbit before the landing the path is bent by up to 44 degrees at the edge of Minmus' space.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins [FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; computed, not looked at in the game; loops and supply routes, low; OPEN]
+## ~~LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins~~ [FIXED 2026-12-27, not flown yet: FFL-67 and FFL-40 fly it; FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; loops and supply routes]
 
-- Cause: `LandingWait` turns the way down about the planet's axis. That does not turn the tilt of the last orbit, 0.1 degrees for one flown level from the space center, so at the end of the wait the ship is beside its path: up to 2.3 km for one flown level (700 km from the planet's center), up to 14 km after a station on a tilted orbit (measured). The limit in the code is 2% of the orbit's radius (14 km). The landing itself is exact.
-- Fix idea: take the step out over the first coast of the way down, as `StationApproachCoast` aims the last coast before a dock.
-- Rows: `LandingStep` in `ForgedMatrixTests` (`kerbin-ground-orbit-stretched-station-landing`, loop; since 2026-12-25 `kerbin-ground-minmus-station-base`, both, 606 m, and the flights from a Minmus station to its ground and on, up to 433 m; once that station was pushed, up to 1.8 km on some launches, `MovedStationsOfAMoonTests`).
+- Cause, confirmed: `LandingWait` lets the wait end when the place where the way down began is within 2% of the orbit's radius, and the way down is then turned about the planet's axis alone. That does not turn the tilt or the stretch of the last orbit, so the ship stood beside its way down. The same step was at the end of a wait in a stretched or tilted low orbit round a moon (`LowOrbitWait`), before a way down and before a way up to a station.
+- Fix (`WayDownCoast`): each launch flies the way down from where the ship is. The braking burn right after the wait keeps its shape and moves along with the ship; the first coast after it (30 s or more, above the air) is made anew, from there to its recorded end, or to where the station is now when it leads to one. From there on, the air, the last burns and the landing are the recorded ones. It costs at most 100 m/s (5 to 24 m/s measured), else the recorded path is flown. A coast recorded as samples and not as an orbit takes the step a bit at each sample, up to the air or the last approach to the ground. Launches, waits and times are not changed. Recordings are not changed.
+- Measured in the matrix: at most 0.5 m where it was 2,283 m, 606 m, 433 m (`LandingStep` rows, now met), 1.4 km (a steep station), 1.8 km (a pushed station).
+- The map: a burn right after such a wait was pinned to the orbit before the wait, 12 to 63 km beside the ship for the 20 s of the burn, and burns that leave a low orbit after any wait up to 1,400 km. It is laid on the orbit after it now (`LoopTurnBack.LeavesTheOrbitBefore`).
+- Tests: `WayDownCoastTests`, `StationAndMoonGroundTests`, `ForgedMatrixTests`.
+- OPEN: a ship that brakes from its wait right down to the ground, with less than 30 s before the last approach and no coast, still steps (up to 1.2 km from a stretched orbit at Minmus, `down-stretched`). The Space Center draws the recorded path, so its ghost still steps there.
+
+---
+
+## MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR: the map draws some burns of a looped flight between planets beside the ship [FILED 2026-12-27 from the flight matrix with LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP; computed, not looked at in the game; loops and supply routes, low; OPEN]
+
+- What: the map's line and marker of a burn between two orbits are laid on those two orbits (`TryAnchorLegToConicSeam`). On a flight to a planet the two can be turned by different angles, and the burn is then stretched between them, for the 20 s it lasts.
+- Computed over all forged flights (`ComputeLegHead` against the flight ghost): 200 to 1,650 km at the arrival or departure burn of a tour (`kerbin-duna-orbit-and-back`, `kerbin-eve-orbit-duna-orbit-and-back`, `kerbin-bop-tylo-landing`, `mun-station-kerbin-station-duna-station`), very far for a burn in an orbit round the Sun (`kerbin-sun-orbit`, `kerbin-ground-sun-station`, `kerbin-duna-burn-round-the-sun`), and 0.1 to 0.7 km at some departures.
+- First step: look at one in the game. The Sun numbers may come from the test's own world and not from the map.
+- Fix idea: as `LoopTurnBack.LeavesTheOrbitBefore` does after a wait, lay the burn on the one orbit that has its own turn.
 
 ---
 

@@ -557,6 +557,8 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   at the Mun is turned with it as one, so the station is there again without a timing of its own. At Minmus and Gilly the ground
   turns under the station: there the ship goes on round the moon beside its station until the ground is where it was recorded (up to some 10 hours at Minmus), flies down and back, and waits once more in its last level
   orbit there before it goes home. A flight from the station to the ground and straight home waits the same two times.
+- Where a wait in a tilted or stretched orbit ends, the ship is a little beside its recorded place (up to 2% of the orbit's radius). It starts down from where it is: its braking burn moves along and the first
+  coast after it is made anew (12-24 11:11), for less than 100 m/s (11:15), so it lands exactly (BUILT 2026-12-27, no lane flown yet). Without a coast before the ground it still steps.
 - The low orbit has to be flown, round and level: no launch gets an orbit that was not flown. The one use of a tilted one is between two grounds (above).
 - A dropped stage still in orbit goes round with the ship during the wait. One that comes down on the planet after the wait would miss its
   place, so it is not drawn on a launch that waits. A ship that was left in orbit goes on alone, without a wait.

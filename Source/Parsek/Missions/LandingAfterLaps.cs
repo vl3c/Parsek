@@ -25,7 +25,8 @@ namespace Parsek
         internal const int TurnsLookedThrough = 4;
 
         /// <summary>How far the ship may stand from the place its recorded way down begins, as a share of
-        /// that place's distance from the body's centre: a step on the map, 14 km over Kerbin at 100 km.
+        /// that place's distance from the body's centre: 14 km over Kerbin at 100 km, which its first coast takes up
+        /// (<see cref="WayDownCoast"/>) and a way down without one shows as a step.
         /// The landing itself is exact at any value.</summary>
         internal const double MaxGapShare = 0.02;
 
@@ -53,6 +54,7 @@ namespace Parsek
         private readonly double shipRate;
 
         internal readonly double HoldUT;
+        internal readonly string BodyName;
         internal readonly double LapSeconds;
         internal readonly double MaxGapMeters;
 
@@ -64,8 +66,9 @@ namespace Parsek
 
         private LandingWait(
             in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate,
-            double longestSeconds, double maxGapMeters)
+            double longestSeconds, double maxGapMeters, string bodyName)
         {
+            BodyName = bodyName;
             LongestSeconds = longestSeconds;
             this.orbit = orbit;
             this.place = place;
@@ -106,12 +109,12 @@ namespace Parsek
                 reason = "the last orbit keeps its place over the ground";
                 return null;
             }
-            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate, LongestFor(turnRate, turns), maxGapMeters);
+            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate, LongestFor(turnRate, turns), maxGapMeters, last.bodyName);
         }
 
         /// <summary>This wait, with passes later than <paramref name="seconds"/> not looked at. Pure.</summary>
         internal LandingWait NoLongerThan(double seconds)
-            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds), MaxGapMeters);
+            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds), MaxGapMeters, BodyName);
 
         /// <summary>How long a launch may have to wait: the longest first pass over changed laps that leave the ground
         /// anywhere round the body, and one pass more for those between the ones tried. Pure.</summary>
@@ -277,6 +280,9 @@ namespace Parsek
 
         /// <summary>Null when the flight does not land where its laps count.</summary>
         internal LandingWait Wait;
+
+        /// <summary>The ship that lands after it.</summary>
+        internal uint Lander;
 
         // The wait of a launch by its changed laps, from firstShift on; not a number = no such launch.
         private double[] waits;

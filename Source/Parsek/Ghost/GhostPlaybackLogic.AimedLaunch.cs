@@ -3,7 +3,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     // The launches of a loop or route whose ships are aimed again at a moon on the way
-    // (LaunchTimings.TryGetAimedLaunch) or at the place their station has now (StationApproachCoast):
+    // (LaunchTimings.TryGetAimedLaunch), at the place their station has now (StationApproachCoast) or, from beside it,
+    // at the ground they land on (WayDownCoast):
     // each has orbits of its own on the coasts there, as every window of a re-aimed transfer does. Flight and map ask here, so both draw the same ones.
     internal static partial class GhostPlaybackLogic
     {
@@ -18,7 +19,7 @@ namespace Parsek
             offsetSeconds = double.NaN;
             cycle = copyCycle;
             IStationCoast toStation = StationCoastOf(unit);
-            if (!unit.Launches.AimsItsCoasts && toStation == null)
+            if (!AimsEachLaunch(unit))
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
@@ -28,7 +29,7 @@ namespace Parsek
                 aim = moon.Of(launch);
                 offsetSeconds = launch.OffsetSeconds;
             }
-            aim = toDock?.After(aim) ?? aim;
+            aim = unit.Launches.WithWaysDown(cycle, toDock?.After(aim) ?? aim, ref offsetSeconds);
             return aim != null;
         }
 
@@ -99,7 +100,7 @@ namespace Parsek
 
         /// <summary>True when a launch of the unit may be aimed again (<see cref="TryGetAimedLaunch"/>).</summary>
         internal static bool AimsEachLaunch(in LoopUnit unit)
-            => unit.Launches.AimsItsCoasts || StationCoastOf(unit) != null;
+            => unit.Launches.AimsItsCoasts || unit.Launches.AimsItsWaysDown || StationCoastOf(unit) != null;
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && DrawsOwnOrbits(unit);

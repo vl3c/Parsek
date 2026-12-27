@@ -253,6 +253,15 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>True when a launch may begin the way down after a wait beside its recorded place, and so has a coast
+        /// of its own there (<see cref="WayDownCoast"/>).</summary>
+        internal virtual bool AimsItsWaysDown => false;
+
+        /// <summary>What launch <paramref name="launch"/>, aimed by <paramref name="onTheWay"/> before (null for
+        /// nothing), is aimed by with its ways down. <paramref name="offsetSeconds"/> is filled in where it is not a
+        /// number.</summary>
+        internal virtual IAimedLaunch WithWaysDown(long launch, IAimedLaunch onTheWay, ref double offsetSeconds) => onTheWay;
+
         /// <summary>The time from one launch to the next, on the average and at the longest. A list says it
         /// of the launches it resolved when it was made and resolves none for the question; steps name
         /// their step. False while a list knows fewer than two launches.</summary>
@@ -446,6 +455,9 @@ namespace Parsek
         internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
         internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out MoonLaunch aim)
             => schedule.TryGetAimedLaunch(launch, out moon, out aim);
+        internal override bool AimsItsWaysDown => schedule.WaysDown.Count > 0;
+        internal override IAimedLaunch WithWaysDown(long launch, IAimedLaunch onTheWay, ref double offsetSeconds)
+            => schedule.WithWaysDown(launch, spanStartUT, onTheWay, ref offsetSeconds);
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;
         internal override double MaxIntervalSeconds => schedule.MaxIntervalSeconds;
         internal override bool AllWithinTolerance => schedule.AllLaunchesWithinTolerance;
