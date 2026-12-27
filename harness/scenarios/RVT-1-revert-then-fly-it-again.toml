@@ -25,9 +25,10 @@ tier = "operator"
 # pad, set into a 150 km orbit before its recording starts (LBR-1's way, no ascent flown), then
 # its radial decoupler. Both halves have control and are named CS Flea Probe. The dropped half is
 # in slot 1, open by itself in orbit (RF-29 measured), so no StashSlot.
-# TIMES. The rollout is at 185800. First try: recorded 185817 to 185830. Second try: recorded from
-# 185830, so the rewind, 15 s before, lands at 185815, after the rollout; end 185845; Re-Fly to
-# 185850. Space Center leaves orbiting ends alone, so the ships come back in the Tracking Station.
+# TIMES. The rollout is at 185800. First try: recorded 185823 to 185830. Second try: recorded from
+# 185836, so the rewind, 15 s before, lands at 185821, after the rollout; end 185852; Re-Fly to
+# 185858. Each decouple waits 8 s at 1x after its teleport: the first flight (2026-12-27_0826,
+# INVALID) let go after 2.6 s, with the ship still on rails, and the dropped ship had no orbit. Space Center leaves orbiting ends alone, so the ships come back in the Tracking Station.
 # FAST-LANE CHECKLIST (harness/README.md): (1) above; (2) explicit-UT waits; (3) no other dwell;
 # (4)(5) no burn, no coast; (6) no retry; (7) derived; (8) operator until flown; (9) owed.
 # =====================================================================================
@@ -59,7 +60,8 @@ steps = [
   # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit.
   { cmd = "WarpToUT",       args = { ut = "185815", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "185817", maxRate = "1" },                       expect = "OK", budget = 120 },
+  # The teleport puts the ship on rails for about 3 s; a part let go before that gets no orbit.
+  { cmd = "WarpToUT",       args = { ut = "185823", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "ListHandles",    args = { kind = "active" }, label = "f",                       expect = "OK" },
   { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
@@ -84,11 +86,11 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "185815", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "WarpToUT",       args = { ut = "185828", maxRate = "10" },                      expect = "OK", budget = 120 },
   { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "185830", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185836", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                       expect = "OK" },
   { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "185845", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185852", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
@@ -102,7 +104,7 @@ steps = [
   { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
   { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
   { cmd = "ListHandles",    args = { kind = "active" }, label = "s",                       expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "185850", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185858", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "c4",                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rvt1-merged-${c4.count}-end" },              expect = "OK" },
@@ -159,14 +161,14 @@ required = [
   "(?s)MISSIONMARK label=rvt1-first-.*?MISSIONMARK label=rvt1-back-34-0 ut=1858(?:0[0-9]|1[0-4])\\..*?readvesselresources rejected reason=readvesselresources-unknown-recording ",
   "(?s)RewindPoint begin: rp=(rp_[0-9a-f]{32}) .*?MISSIONMARK label=rvt1-first-.*?Rewind point file deleted on revert: rp=\\1 .*?MISSIONMARK label=rvt1-back-",
   # --- the second try: its own two recordings and one point, which is the one the Re-Fly uses ---
-  "(?s)MISSIONMARK label=rvt1-back-.*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=18583[0-4]\\..*?committree committed=true.*?MISSIONMARK label=rvt1-saved-36-1-\\1-end .*?Invocation complete: sess=\\S+ rp=\\1 slot=1 activePid=[1-9][0-9]*",
+  "(?s)MISSIONMARK label=rvt1-back-.*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=1858(?:3[5-9]|4[0-2])\\..*?committree committed=true.*?MISSIONMARK label=rvt1-saved-36-1-\\1-end .*?Invocation complete: sess=\\S+ rp=\\1 slot=1 activePid=[1-9][0-9]*",
   "(?s)MISSIONMARK label=rvt1-saved-.*?Added 1 supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rvt1-merged-37-end ",
   # --- the launch is paid once: the same money after each try and after the rewind is crossed ---
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=153564\\.18 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-first-",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=153564\\.18 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-saved-",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-saved-[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-crossed ut=",
-  # --- the rewind goes to the second try's start (15 s before 185830); both ships wait, then stand ---
-  "(?s)MISSIONMARK label=rvt1-merged-.*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rvt1-rewound-37-end ut=1858(?:1[4-9]|2[0-9])\\..*?readvesselresources complete vessels=2 missing=2 .*?MISSIONMARK label=rvt1-gone ",
+  # --- the rewind goes to the second try's start (15 s before 185836); both ships wait, then stand ---
+  "(?s)MISSIONMARK label=rvt1-merged-.*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rvt1-rewound-37-end ut=1858(?:1[89]|2[0-9])\\..*?readvesselresources complete vessels=2 missing=2 .*?MISSIONMARK label=rvt1-gone ",
   "(?s)MISSIONMARK label=rvt1-gone (?:(?:(?!MISSIONMARK label=rvt1-put-back ).)*?Tracking-station handoff spawned #[0-9]+ \"CS Flea Probe\" pid=[1-9]){2}",
   "(?s)MISSIONMARK label=rvt1-put-back .*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 .*?MISSIONMARK label=rvt1-read ",
   # --- the career against KSP's own save ---
