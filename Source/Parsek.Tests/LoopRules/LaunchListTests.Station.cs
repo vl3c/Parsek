@@ -131,9 +131,11 @@ namespace Parsek.Tests.LoopRules
         }
 
         // A ship on the way beside the station it flies to has that place from the samples of the other, seconds apart: the own
-        // game draws the depot of this one up to 5 m beside its path, and a friend on it.
+        // game draws the depot of this one up to 5 m beside its path, and a friend on it. The two landers leave a station low
+        // over Duna with samples 2 s apart.
         // A ship that waits on a parking orbit goes round as far beside it as its last sample was, 7.8 m here; it is told on it.
-        private static double Within(string fixture) => fixture == "depot-route-recorded" ? 5.0 : fixture == "minmus-station-recorded" ? 8.0 : 1.0;
+        private static double Within(string fixture) => fixture == "depot-route-recorded" ? 5.0 : fixture == "minmus-station-recorded" ? 8.0
+            : fixture == "kerbin-ground-duna-station-base" || fixture == "kerbin-ground-station-duna-station-base" ? 2.0 : 1.0;
         private static double WithinOnMap(string fixture) => fixture == "minmus-station-recorded" ? 8.0 : 1.0;
 
         /// <summary>The station where the row has it, for a viewer whose game shows no such station.</summary>
@@ -201,6 +203,73 @@ namespace Parsek.Tests.LoopRules
             Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.True(drawn.Worst <= 1.0 && drawn.WorstOnMap <= 1.0, drawn.Worst + " m: " + drawn.Where);
         }
+
+        /// <summary>A ship leaves a base on its own path while the base stands where the recording left it. From one that was moved
+        /// its owner sees it leave elsewhere, and no launch is told. A ship that lands at a base lands where it was recorded.</summary>
+        [Theory]
+        [InlineData("mun-base-mun-station", 2.0, true)]
+        [InlineData("mun-base-mun-station", 20.0, false)]
+        [InlineData("mun-base-mun-station", 400.0, false)]
+        [InlineData("mun-station-mun-base", 20.0, true)]
+        public void AShipThatLeavesABaseThatWasMoved_IsNotTold(string route, double metersNorth, bool isTold)
+            => InASave(route, () =>
+            {
+                Action move = () => world.MoveBase(world.StationPids.Single(world.StationOnSurface), metersNorth);
+                if (isTold)
+                {
+                    Drawn drawn = FlyBeside(route, null, move);
+                    Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
+                    // The friend does not see how little the base has moved.
+                    Assert.True(drawn.Worst <= 1.0 + metersNorth, drawn.Worst + " m: " + drawn.Where);
+                    return;
+                }
+                Fly(route);
+                move();
+                At(Set(), flight.NowUT);
+                source = Source();
+                Share(flight.NowUT);
+                Assert.True(rows.All(r => r.Launches.Count == 0), "told");
+                Assert.Contains(log, l => l.Contains(LaunchStretchReader.Base));
+            });
+
+        /// <summary>The ship was recorded 100 m from the base, on the side of it that looks north while the base is not turned. It is on
+        /// its own path only while the base stands 100 m from it with that side towards it.</summary>
+        [Theory]
+        [InlineData(-100.0, 0.0, true)]
+        [InlineData(100.0, 0.0, false)]
+        [InlineData(-100.0, 180.0, false)]
+        [InlineData(100.0, 180.0, true)]
+        [InlineData(-100.0, 90.0, false)]
+        public void AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt(double metersNorth, double degreesTurned, bool isTold)
+            => InASave("mun-base-mun-station", () =>
+            {
+                uint itsBase = 0u;
+                FlyRoute("mun-base-mun-station", 0.0, () =>
+                {
+                    itsBase = world.StationPids.Single(world.StationOnSurface);
+                    Vector3d north = world.NorthOfBase(itsBase, 100.0);
+                    int moved = 0;
+                    foreach (TrackSection section in flight.Tree.Recordings.Values.SelectMany(r => r.TrackSections).Where(s => s.referenceFrame == ReferenceFrame.Relative
+                        && flight.Tree.Recordings.TryGetValue(s.anchorRecordingId ?? "", out Recording beside) && beside.VesselPersistentId == itsBase))
+                        for (int i = 0; i < section.frames.Count; i++, moved++)
+                        {
+                            // In such a section these are metres along the axes of what the ship is beside.
+                            TrajectoryPoint p = section.frames[i];
+                            p.latitude = north.x;
+                            p.longitude = north.y;
+                            p.altitude = north.z;
+                            section.frames[i] = p;
+                        }
+                    Assert.True(moved > 0, "not beside its base");
+                });
+                world.MoveBase(itsBase, metersNorth);
+                world.TurnBase(itsBase, degreesTurned);
+                At(Set(), flight.NowUT);
+                source = Source();
+                Share(flight.NowUT);
+                Assert.True(isTold == rows.Any(r => r.Launches.Count > 0), string.Join("\n", log.Where(l => l.Contains("reason="))));
+                Assert.Equal(!isTold, log.Any(l => l.Contains(LaunchStretchReader.Base)));
+            });
 
         /// <summary>A lap docked is told up to 1,300 km over Kerbin, and no launch that a friend's game would draw only in part.</summary>
         [Theory]

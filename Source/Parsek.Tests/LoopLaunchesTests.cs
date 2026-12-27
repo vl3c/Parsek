@@ -54,6 +54,28 @@ namespace Parsek.Tests
         private string Text(double now) => string.Join("; ", rows.Select(r => FormattableString.Invariant($"{r.TreeId} {r.FromUT}..{r.UntilUT} ")
             + (r.IsListed ? r.Launches.Count - LoopLaunches.Ahead(r, now) + "+" + LoopLaunches.Ahead(r, now) : "even")));
 
+        /// <summary>The hidden parts go on with the row, and a stop with another station is another loop.</summary>
+        [Fact]
+        public void HiddenParts_StayWithTheRow_AndOthersAreAnotherLoop()
+        {
+            Func<double, uint[], StandingLoop> plan = (now, parts) =>
+            {
+                StandingLoop loop = Plan(now);
+                LoopLaunches.AddHides(loop, new[] { "a" }, parts);
+                return loop;
+            };
+            Share(0, plan(0, new[] { 5u, 3u }));
+            double later = 50000 + 9 * Gap;
+            Share(later, plan(later, new[] { 3u, 5u }));
+            StandingLoop row = Assert.Single(rows);
+            Assert.Equal(12, LoopLaunches.Ahead(row, later));
+            Assert.Equal(new[] { 3u, 5u }, Assert.Single(row.Hides).Parts);
+            Share(later + 1, plan(later + 1, new[] { 3u }));
+            Assert.Equal(new[] { 2, 1 }, rows.Select(r => r.Hides.Single().Parts.Count));
+            Share(later + 2, Plan(later + 2));
+            Assert.Empty(rows.Last().Hides);
+        }
+
         /// <summary>The turn into a station's orbit is worked out from where that station is now, which shakes a little; by more it is
         /// another launch. Two small turns about far-apart axes are nearly the same one.</summary>
         [Theory]

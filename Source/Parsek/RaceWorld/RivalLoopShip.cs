@@ -157,7 +157,7 @@ namespace Parsek
                 Move = new RivalMove
                 {
                     ShownFromUT = from > start || first.RecordedUT > AsFlown.Header.StartUT + WholeSeconds ? from : double.NegativeInfinity,
-                    ShownUntilUT = until < end || !ends ? until : double.PositiveInfinity, Told = launch, Flies = ship,
+                    ShownUntilUT = until < end || !ends ? until : double.PositiveInfinity, Told = launch, Flies = ship, Hides = loop.HiddenPartsOf(ship.RecordingId),
                 },
             };
         }

@@ -19,6 +19,10 @@ namespace Parsek
         internal const string StaysLong = "stays-long-at-its-station";
         internal const string PlaceUnknown = "no-place-beside-the-station";
 
+        // A base may have settled a little since: further than this, or turned by more than this share of the ship's distance, it
+        // takes the ship along in its owner's game.
+        private const double BaseMovedMeters = 5.0, BaseTurnedShare = 0.01;
+
         private IStationGeometrySource Stations => bodies as IStationGeometrySource;
 
         private RecordingTree tree;
@@ -39,7 +43,7 @@ namespace Parsek
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (plan.FramesAlongOrbit)
                     return AlongItsOrbit;
-            return unit.LeavesOutBases ? Base : null;
+            return null;
         }
 
         // ------------------------------------------------------------------ on the way to the dock, and docked
@@ -218,9 +222,20 @@ namespace Parsek
                 sections = leave.Sections;
                 station = leave.Station;
             }
-            if (station.VesselPersistentId == 0u || Array.IndexOf(unit.StationsAsRecorded ?? new uint[0], station.VesselPersistentId) >= 0
-                || !Stations.ReadStationOrbit(station.VesselPersistentId, station.RecordedVesselGuid).Found)
+            if (station.VesselPersistentId == 0u || Array.IndexOf(unit.StationsAsRecorded ?? new uint[0], station.VesselPersistentId) >= 0)
                 return false;
+            StationLiveOrbit live = Stations.ReadStationOrbit(station.VesselPersistentId, station.RecordedVesselGuid);
+            if (!live.Found)
+                return false;
+            if (live.OnSurface)
+            {
+                // Beside a base that stands where the recording left it the ship is on its own path.
+                if (!LoopStationAnchor.TryInterpolateRelativeOffset(sections[s].frames, at, out Vector3d fromIt, out _)
+                    || !TryPlacesOverGround(sections, s, at, ut, look, live, out Vector3d ship, out Vector3d itsBase)
+                    || !((itsBase + ((Vector3d)TrajectoryMath.PureRotateVector(live.SurfaceAttitude, fromIt)).xzy - ship).magnitude <= BaseMovedMeters + BaseTurnedShare * fromIt.magnitude))
+                    Refuse(default(ShownAt), Base, rec, at);
+                return false;
+            }
             // One that cannot stand where the recording had it is read further along its orbit, where no friend sees it.
             StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
             if (phase.IsSet && phase.Pid == station.VesselPersistentId && Math.Abs(phase.LeadSeconds(at, ut)) >= LoopTurnBack.MinSeconds)
@@ -258,8 +273,8 @@ namespace Parsek
             side = read.AtStation;
             // A station that is elsewhere takes no part, unless the launch brings its ship there.
             PlaceBeside? place = read.At(at);
-            if (place.HasValue && TryMetersApart(rec, sections, s, at, ut, look, side.StationOrbit, out double meters)
-                && StationLeaveBlend.IsOutOfDockingRange(meters - place.Value.Offset.magnitude)
+            if (place.HasValue && TryPlacesOverGround(sections, s, at, ut, look, new StationLiveOrbit { Elements = side.StationOrbit }, out Vector3d own, out Vector3d there)
+                && StationLeaveBlend.IsOutOfDockingRange((own - there).magnitude - place.Value.Offset.magnitude)
                 && units.VisitsLiveStation(rec.RecordingId, station.VesselPersistentId, station.RecordedVesselGuid, since, ut, rows) != true)
             {
                 side = null;
@@ -278,13 +293,13 @@ namespace Parsek
             return turnedLeaves[key] = StationLeaveInversion.Derive(tree, rec.ShipRowOf ?? rec, out _);
         }
 
-        // From the ship on its own path to the station, both over the ground of the same date.
-        private bool TryMetersApart(Recording rec, List<TrackSection> sections, int s, double at, double ut, in ShownAt look, in OrbitSegment station, out double meters)
+        // The ship on its own path and the station, both over the ground of the same date.
+        private bool TryPlacesOverGround(List<TrackSection> sections, int s, double at, double ut, in ShownAt look, in StationLiveOrbit station, out Vector3d ship, out Vector3d itsStation)
         {
-            meters = double.NaN;
+            ship = itsStation = default(Vector3d);
             List<TrajectoryPoint> own = StationLeaveBlend.OwnSamplesAt(sections, s, at, new List<TrajectoryPoint>(2));
             BodyRotation? body = own == null ? null : Stations.BodyRotationOf(own[0].bodyName);
-            if (!body.HasValue || station.bodyName != own[0].bodyName)
+            if (!body.HasValue || station.Elements.bodyName != own[0].bodyName)
                 return false;
             int next = 1;
             while (next < own.Count - 1 && own[next].ut < at)
@@ -296,14 +311,15 @@ namespace Parsek
             List<TrajectoryPoint> frames = sections[s].bodyFixedFrames;
             if (look.Tilt.HasValue && ReferenceEquals(TiltedSamples.RecordedOf(frames), frames))
                 look.Tilt.Value.InFrameAt(TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body.Value, at)).TurnPlace(ref shipLatitude, ref shipLongitude);
-            Vector3d ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(shipLatitude, shipLongitude + look.GroundTurn, a.altitude + (b.altitude - a.altitude) * t, body.Value.Radius);
-            OrbitSegment there = station;
+            ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(shipLatitude, shipLongitude + look.GroundTurn, a.altitude + (b.altitude - a.altitude) * t, body.Value.Radius);
+            OrbitSegment there = station.Elements;
             there.startUT = ut - 1.0;
             there.endUT = ut + 1.0;
-            if (!TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(new List<OrbitSegment> { there }, ut, name => Stations.BodyRotationOf(name),
-                    out _, out double latitude, out double longitude, out double altitude))
+            double latitude = station.Latitude, longitude = station.Longitude, altitude = station.Altitude;
+            if (!station.OnSurface && !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(new List<OrbitSegment> { there }, ut, name => Stations.BodyRotationOf(name),
+                    out _, out latitude, out longitude, out altitude))
                 return false;
-            meters = (ship - TrajectoryMath.BoundaryFrame.BodyFixedCartesian(latitude, longitude, altitude, body.Value.Radius)).magnitude;
+            itsStation = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(latitude, longitude, altitude, body.Value.Radius);
             return true;
         }
 

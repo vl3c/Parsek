@@ -357,7 +357,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Two modules that may not name each other count alike.</summary>
         [Fact]
         public void TheListAndTheRow_CountAlike()
-            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast, StandingCodec.MaxLoopParts), (LaunchList.MostAhead, LaunchList.MostPast, LaunchStretchReader.MostStretches));
+            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast, StandingCodec.MaxLoopParts, StandingCodec.MaxLoopHiddenParts),
+                (LaunchList.MostAhead, LaunchList.MostPast, LaunchStretchReader.MostStretches, LaunchStretchReader.MostHiddenParts));
 
         /// <summary>A look is a frame of play: it reads for a few milliseconds and leaves the rest to the next.</summary>
         [Fact]

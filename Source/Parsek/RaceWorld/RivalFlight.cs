@@ -107,6 +107,8 @@ namespace Parsek
         /// <see cref="Seconds"/> and <see cref="DrawnUntilUT"/>. Null for the flight moved in time and nothing else.</summary>
         public StandingLoopLaunch Told;
         public StandingLoopWayShip Flies;
+        /// <summary>With <see cref="Told"/>: the parts that are not drawn; null for none.</summary>
+        public List<uint> Hides;
     }
 
     /// <summary>

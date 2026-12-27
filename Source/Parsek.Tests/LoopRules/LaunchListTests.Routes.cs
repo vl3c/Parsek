@@ -43,12 +43,27 @@ namespace Parsek.Tests.LoopRules
             "station-direct-recorded", "station-phasing-recorded", "kerbin-two-stations", "kerbin-two-stations-down", "kerbin-two-stations-tilted", "mun-two-stations", "mun-low-two-stations",
             "mun-two-stations-tug", "kerbin-station-mun-station", "kerbin-station-low-mun-station", "kerbin-station-mun-ground-mun-station", "kerbin-station-mun-ground-kerbin-station",
             "mun-station-mun-ground-kerbin-station", "mun-station-kerbin-station", "kerbin-station-minmus-station",
+            // To and from bases on the ground, and with more than one dock on the way.
+            "kerbin-three-stations", "kerbin-station-and-back", "kerbin-ground-two-stations", "kerbin-two-duna-stations", "kerbin-ground-station-duna-station",
+            "kerbin-ground-station-jool-station", "kerbin-station-long-stay", "kerbin-station-mun-base", "kerbin-station-minmus-base", "eve-station-gilly-base",
+            "eve-base-gilly-base", "gilly-base-eve-base", "kerbin-station-duna-base", "mun-base-mun-station", "mun-station-mun-base", "minmus-base-kerbin-station",
+            "laythe-base-vall-station", "moho-base-kerbin-station", "minmus-station-kerbin-base", "minmus-station-mun-base", "kerbin-ground-station-mun-station",
+            "kerbin-ground-mun-station-base", "kerbin-ground-minmus-station-base", "kerbin-ground-station-mun-station-base", "kerbin-ground-duna-station-base",
+            "kerbin-ground-station-duna-station-base", "kerbin-ground-station-duna-station-ike-base", "kerbin-ground-laythe-vall-tylo-stations",
+            "minmus-base-kerbin-station-and-back", "kerbin-station-mun-base-and-back", "kerbin-station-minmus-base-and-back", "mun-station-mun-base-and-back",
+            "kerbin-station-kerbin-base-and-back", "mun-station-base-station-home", "kerbin-ground-mun-station-base-station-home",
+            "kerbin-ground-station-mun-station-base-station", "kerbin-ground-minmus-station-base-station-home", "kerbin-ground-mun-station-base-station-kerbin-station",
+            "mun-station-kerbin-station-and-back", "minmus-station-kerbin-station-and-back", "kerbin-two-stations-mun-station", "kerbin-ground-two-stations-mun-station",
+            "mun-station-two-kerbin-stations", "kerbin-duna-station-ike-base-duna-station", "gilly-base-part-lap-duna-station", "gilly-base-one-lap-duna-station",
+            "gilly-base-three-laps-kerbin-station", "minmus-base-duna-station", "minmus-base-part-lap-eve-station", "minmus-base-one-lap-bop-station",
+            "minmus-base-three-laps-duna-station", "mun-base-duna-station", "duna-base-kerbin-station", "mun-base-station-duna-station", "rover-relay-c-recorded",
+            "rover-relay-recorded",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
 
         /// <summary>Makes the route the game offers of a flight and switches it on, in a scene that plays it.</summary>
-        private void FlyRoute(string name, double laterSeconds = 0.0)
+        private void FlyRoute(string name, double laterSeconds = 0.0, Action change = null)
         {
             asRoute = true;
             if (Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name)))
@@ -62,6 +77,7 @@ namespace Parsek.Tests.LoopRules
                     ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
                 flight = LoopFlight.FromStore(world, name);
             }
+            change?.Invoke();
             flight.NowUT += laterSeconds;
             flight.AsRoute();
             Assert.True(flight.Refusal == null, flight.Refusal);
@@ -154,8 +170,7 @@ namespace Parsek.Tests.LoopRules
 
         [Theory]
         [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
-        [InlineData("rover-relay-recorded", PlainLoops.HidesParts)]
-        [InlineData("mun-base-mun-station", "station-on-the-ground")]
+        [InlineData("kerbin-duna-station-ike-station", LaunchStretchReader.StaysLong)]
         [InlineData("kerbin-past-eve-duna-station", LaunchStretchReader.Tour)]
         public void ARouteThatCannotBeSaid_IsLeftOut_AndLogged(string name, string why)
         {
@@ -165,6 +180,38 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(log, l => l.Contains("[INFO][RaceExport] loop not shared: tree=" + flight.Tree.Id + " reason=" + why)
                 || l.Contains("launch left out") && l.Contains(why));
         }
+
+        /// <summary>While it is docked on its way the recording of the ship has the station too, which stands there by itself: a friend
+        /// sees the ship alone, as its owner does.</summary>
+        [Theory]
+        [InlineData("rover-relay-recorded")]
+        [InlineData("mun-station-mun-base-and-back")]
+        [InlineData("kerbin-ground-mun-station-base-station-home")]
+        public void WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation(string name)
+            => InASave(name, () =>
+            {
+                FlyRoute(name);
+                Share(flight.NowUT);
+                GhostPlaybackLogic.LoopUnit unit = UnitOf(0);
+                StandingLoop loop = ThroughAFile(out _).Single();
+                int docked = 0;
+                foreach (int index in unit.MemberIndices)
+                {
+                    string id = PlaybackRows.WithoutTails[index].RecordingId;
+                    if (!loop.RecordingIds().Contains(id))
+                        continue;
+                    HashSet<uint> own = unit.TryGetMemberHiddenPartPids(index, out HashSet<uint> pids) ? pids : new HashSet<uint>();
+                    docked += own.Count > 0 ? 1 : 0;
+                    var ship = new RivalLoopShip(FriendsOf(id));
+                    ship.AddListed(loop);
+                    RivalFlight copy = ship.AsFlown.MovedCopy(ship.At(loop.Launches[0].UT).Move, world.BridgeBodyOf);
+                    Assert.Equal(own.OrderBy(p => p), copy.PartEvents.TakeWhile(e => e.eventType == PartEventType.InventoryPartRemoved && own.Contains(e.partPersistentId)).Select(e => e.partPersistentId));
+                    // They are parts of the craft that is shared, and not all of it.
+                    HashSet<uint> shared = GhostVisualBuilder.BuildSnapshotPartIdSet(copy.GhostVisualSnapshot);
+                    Assert.True(own.IsProperSubsetOf(shared), id + ": " + own.Count + " hidden of " + shared.Count);
+                }
+                Assert.True(docked > 0, "docked nowhere on its way");
+            });
 
         /// <summary>From the route's own state through the exporter: full, sending again, paused, on again and deleted.</summary>
         [Fact]

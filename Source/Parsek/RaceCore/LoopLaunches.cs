@@ -45,7 +45,7 @@ namespace Parsek
         /// <param name="plan">The launches that are known now, one after the other with none left out between them.</param>
         internal static StandingLoop GoOn(StandingLoop row, StandingLoop plan, double nowUT)
         {
-            if (!row.IsListed || !plan.IsListed || !IsSameLoop(row, plan))
+            if (!row.IsListed || !plan.IsListed || !HidesTheSame(row, plan) || !IsSameLoop(row, plan))
                 return null;
             double first = row.Launches[0].UT, last = row.Launches[row.Launches.Count - 1].UT;
             bool runsLow = Ahead(row, nowUT) <= FewAhead;
@@ -61,6 +61,8 @@ namespace Parsek
             }
             if (next.Launches.Count == row.Launches.Count)
                 return row;
+            foreach (StandingLoopHides hides in plan.Hides)
+                AddHides(next, hides.RecordingIds.Where(id => next.HiddenPartsOf(id) == null), hides.Parts);
             next.Launches.Sort((a, b) => a.UT.CompareTo(b.UT));
             for (int i = 1; i < next.Launches.Count; i++)
             {
@@ -112,8 +114,32 @@ namespace Parsek
                 if (!leaveOut(launch))
                     Add(copy, row.LoopWays[launch.Way], launch);
             }
+            foreach (StandingLoopHides hides in row.Hides)
+                AddHides(copy, hides.RecordingIds, hides.Parts);
             return copy;
         }
+
+        /// <summary>Adds the hidden parts of those of the recordings that the row shows.</summary>
+        internal static void AddHides(StandingLoop row, IEnumerable<string> recordingIds, IEnumerable<uint> parts)
+        {
+            var hides = new StandingLoopHides();
+            hides.RecordingIds.AddRange(recordingIds.Where(id => row.RecordingIds().Contains(id)).OrderBy(id => id, StringComparer.Ordinal));
+            hides.Parts.AddRange(parts.OrderBy(pid => pid));
+            if (hides.RecordingIds.Count > 0 && hides.Parts.Count > 0)
+                row.Hides.Add(hides);
+        }
+
+        // Of a recording that both show: the row may have a way that is in the plan no more.
+        private static bool HidesTheSame(StandingLoop row, StandingLoop plan)
+        {
+            var planned = new HashSet<string>(plan.RecordingIds());
+            foreach (string id in row.RecordingIds())
+                if (planned.Contains(id) && !(row.HiddenPartsOf(id) ?? NoParts).SequenceEqual(plan.HiddenPartsOf(id) ?? NoParts))
+                    return false;
+            return true;
+        }
+
+        private static readonly List<uint> NoParts = new List<uint>();
 
         /// <summary>Adds a launch at the end, with its way when none of the row's is the same.</summary>
         internal static void Add(StandingLoop row, StandingLoopWay way, StandingLoopLaunch launch)

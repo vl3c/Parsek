@@ -224,6 +224,47 @@ namespace Parsek.Tests
             Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
         }
 
+        private static Action<ConfigNode> WithHidden(string parts, params string[] ids)
+            => Listed("2000", "3000", row =>
+            {
+                ConfigNode hides = row.AddNode("HIDES");
+                foreach (string id in ids)
+                    hides.AddValue("recordingId", id);
+                if (parts != null)
+                    hides.AddValue("parts", parts);
+            });
+
+        /// <summary>The parts of a station that a docked ship's recording has too.</summary>
+        [Fact]
+        public void HiddenParts_AreReadAndWritten()
+        {
+            Standing read = Read(With(WithHidden("7 100000 4294967295", RecId(1), RecId(2))));
+            Assert.Empty(read.LoopsPassedOver);
+            StandingLoop loop = Read(StandingCodec.Write(read, 1)).Loops.Single();
+            Assert.Equal(new[] { 7u, 100000u, 4294967295u }, loop.HiddenPartsOf(RecId(1)));
+            Assert.Same(loop.HiddenPartsOf(RecId(1)), loop.HiddenPartsOf(RecId(2)));
+            Assert.Null(loop.HiddenPartsOf(RecId(3)));
+            Assert.Equal(7, StandingCodec.LoopRows(loop)); // the LOOP, 1 WAY, 2 SHIPs, 1 HIDES, 2 LAUNCHes
+        }
+
+        [Theory]
+        [InlineData("7", null, "missing:recordingId")]
+        [InlineData("7", "3", "bad-value:recordingId")] // not a ship of the loop
+        [InlineData("7", "1 1", "bad-value:recordingId")]
+        [InlineData(null, "1", "bad-value:parts")]
+        [InlineData("", "1", "bad-value:parts")]
+        [InlineData("7  8", "1", "bad-value:parts")]
+        [InlineData("-7", "1", "bad-value:parts")]
+        [InlineData("4294967296", "1", "bad-value:parts")]
+        [InlineData("many", "1", "bad-value:parts")]
+        public void WrongHiddenParts_CostThatLoopAlone(string parts, string ids, string why)
+        {
+            string[] of = ids == null ? new string[0] : ids.Split(' ').Select(i => RecId(int.Parse(i))).ToArray();
+            Standing s = Read(With(WithHidden(parts == "many" ? string.Join(" ", Enumerable.Range(1, StandingCodec.MaxLoopHiddenParts + 1)) : parts, of), Listed("3000")));
+            Assert.Equal(new[] { why }, s.LoopsPassedOver);
+            Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
+        }
+
         private static Action<ConfigNode> WithAStation(string key = null, string value = null, string part = "0 10.25 100.5 0 - 1")
         {
             return Listed(change: row =>

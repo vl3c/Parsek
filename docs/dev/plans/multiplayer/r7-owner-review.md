@@ -600,6 +600,22 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *How exact:* three launches, 50 dates: 0.4 m at most, at the dock within 0.1 m of where the ship was beside its station; the same with the first station moved by 0.6 and 20 degrees, and by 60 for a loop.
 - *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`.
 
+**As built, bases on the ground and docks on the way** (2026-12-27; pull request 7; design 6.1, 7.7)
+
+- *A base* needs nothing in the file. While it stands where the recording left it, the ship that leaves it is on its own path in the own game too, and that path is told. A base that was moved
+  takes the ship along in its owner's game (`RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose`), so such a launch is left out (`station-on-the-ground`): when the ship is more than 5 m, and 1% of its distance,
+  from where the real base would have it. The place compared is the one the game draws by: the base's `vesselTransform` with its attitude over the ground. A ship that lands at a base is drawn
+  where it was recorded, wherever the base stands now, and is told so.
+- *A dock on the way:* while the ship is docked there its recording has the station too, and the own game hides the station's parts (the station stands there by itself). A row says which:
+  `HIDES { recordingId ...; parts = <the part numbers of the shared craft> }`, once for the loop, 2,000 parts at most. A launch of the friend's ship then begins with those parts taken away, as an event like any other
+  (`InventoryPartRemoved`), so the ghost code knows nothing of it. The recorded flight itself keeps them.
+- *Told now:* 146 of the 167 routes (56 new) and 51 of the 76 loops. Left out: `stays-long-at-its-station` 6, `led-along-the-station's-orbit` 6, `faster-or-slower-to-its-station` 4,
+  `beside-another-ship` 2, `tour` 2, and `gilly-base-pol-station`, whose made-up burn from Gilly has an orbit that no reader takes (`trajectory-bad-orbit`).
+- *How exact:* three launches, 50 dates: 0.9 m at most, but 1.9 m for two landers that leave a station low over Duna, where the samples are 2 s apart.
+- *Open:* a base that is driven away while its owner plays does not take back launches already told, before the loops are planned again.
+- *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
+  `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`.
+
 ## 5. Two copies in place of a second person
 
 The owner has nobody to play with yet (2026-12-26). Until he has, two copies of KSP on one PC play the second

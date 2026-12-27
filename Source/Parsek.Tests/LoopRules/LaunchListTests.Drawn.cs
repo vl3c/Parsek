@@ -23,6 +23,20 @@ namespace Parsek.Tests.LoopRules
             internal string Where = "";
         }
 
+        private RivalFlight FriendsOf(string recordingId)
+        {
+            string temp = Path.Combine(Path.GetTempPath(), "parsek-friends-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temp);
+            try
+            {
+                return Friends(flight.Tree.Recordings[recordingId], forgedSave ?? Path.Combine(FixtureCorpus.HarnessSavesRoot(), flight.Name), temp);
+            }
+            finally
+            {
+                Directory.Delete(temp, true);
+            }
+        }
+
         /// <summary>The flight as a friend's game holds it, its trajectory through the shared file.</summary>
         private RivalFlight Friends(Recording rec, string save, string temp, Func<RivalFlightHeader, RivalFlightHeader> left = null)
         {

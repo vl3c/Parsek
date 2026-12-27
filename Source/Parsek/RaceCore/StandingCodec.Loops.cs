@@ -36,7 +36,7 @@ namespace Parsek
         /// <summary>The nodes a loop takes in the file.</summary>
         internal static int LoopRows(StandingLoop loop)
         {
-            int rows = 1 + loop.Ships.Count + loop.LoopWays.Count + loop.Launches.Count;
+            int rows = 1 + loop.Ships.Count + loop.LoopWays.Count + loop.Launches.Count + loop.Hides.Count;
             foreach (StandingLoopWay way in loop.LoopWays)
             {
                 rows += way.Ships.Count;
