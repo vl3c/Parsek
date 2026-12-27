@@ -2,8 +2,9 @@ schema = 1
 id = "ASR-12-ship-left-falling-to-the-mun"
 tier = "operator"
 # =====================================================================================
-# ASR-12: A SHIP LEFT FALLING TO THE MUN ENDS AS A CRASH THERE. AUTHORED 2026-12-27, NOT FLOWN YET.
-# (Todo LEFT-SHIP-CRASH-PREDICTED-LATE, archived v13; fixed 2026-12-22, its flight still owed.)
+# ASR-12: A SHIP LEFT FALLING TO THE MUN ENDS AS A CRASH THERE. LIVE-PROVEN 2026-12-27
+# (`2026-12-27_0602`, 111 s).
+# (Todo LEFT-SHIP-CRASH-PREDICTED-LATE, archived v13; fixed 2026-12-22, this lane is the flight it owed.)
 #
 # WHAT THE PLAYER DOES. In one visit to the flight scene the crewed ship goes from a path that
 # leads out to Kerbin onto one that hits the Mun; he leaves for the Space Center a quarter of an
@@ -27,8 +28,8 @@ tier = "operator"
 # (lib/test_left_ship_stacks.py re-derives both and holds the last warp past them). The exit is at
 # about UT 445.
 #
-# READ ON THE FIRST FLIGHT: whether the thrown-away recording leaves `captured=` at 2 or above
-# (`captured=1` there means the premise of the stale link was not set up, not a pass of it).
+# THE PREMISE HOLDS: the thrown-away recording read `captured=3` on the first flight (`captured=1`
+# there would mean that the stale link was never set up, not a pass of it).
 #
 # FAST-LANE CHECKLIST: 1 reuse: the fixture is derived; no committed lane ends a ship on an airless
 # body from a stale chain. 2 explicit UTs. 3 dwells 5 s and 10 s. 4 no burn. 5 none. 6 every step
@@ -38,7 +39,7 @@ tier = "operator"
 description = "In one flight visit the crewed ship goes from a Mun escape onto a path that hits the Mun, and the player leaves for the Space Center a quarter of an hour before the impact. The recording ends Destroyed at the Mun at the first fall with both kerbals lost, not Orbiting Kerbin off the old path stock still links; after a Rewind to Launch no ship comes back, at the Space Center or in the Tracking Station. Host mun-fall-target-stack. Todo LEFT-SHIP-CRASH-PREDICTED-LATE."
 instanceProfile = "stock-minimal"
 tags = ["ASR-12", "predicted-tail", "scene-exit", "crash", "mun", "soi", "rewind-to-launch",
-        "tracking-station", "crewed", "sandbox", "pending-flight"]
+        "tracking-station", "crewed", "sandbox", "flown"]
 
 [fixture]
 # By construction from mun-escape-probe-stack. Nothing is launched, so no shared-ships row.

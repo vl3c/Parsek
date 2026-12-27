@@ -25,7 +25,10 @@ id = "MRW-29-whole-mun-mission-to-its-end"
 # visit's targets are taken from `rw.startUT` before the transfer and from the EVA (`ex.ut`,
 # about 45 s after touchdown) near the Mun, so a transfer planned a little later moves them too.
 # Recordings: B13's 15 to 16 plus the lander during the walk, Jeb, and the boarded lander.
-# READ ON THE FIRST FLIGHT: that count, and the end line's UT against `bd.ut+45`.
+# 18 on the first green flight.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0529`, second attempt, 2602 s for both: on the first
+# the kerbal stood too far from the hatch). The step closer before boarding came after it.
 #
 # NOT COVERED: the return to Kerbin (MRW-14), another ship at the end (MRW-8, MRW-9).
 #
@@ -64,6 +67,9 @@ steps = [
   { cmd = "WarpToUT",    args = { ut = "${ex.ut+10}", maxRate = "1" },                     expect = "OK", budget = 60 },
   { cmd = "PlantFlag",                                                    label = "fl",    expect = "OK", budget = 180 },
   { cmd = "WarpToUT",    args = { ut = "${fl.ut+20}", maxRate = "1" },                     expect = "OK", budget = 90 },
+  # The drop off the hatch ends about 10 to 14 m from the lander (13.78 and 9.86 m on the two attempts
+  # of `2026-12-27_0529`), and the seam boards within 10 m: a step closer first, as in EVA-10.
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "4.5" }, expect = "OK", budget = 120 },
   { cmd = "EvaBoard",                                                     label = "bd",    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",    args = { ut = "${bd.ut+25}", maxRate = "1" },                     expect = "OK", budget = 90 },
   # The whole flight is still one running recording: this exit's auto-commit commits it.
@@ -174,7 +180,7 @@ pairs = [ { reference = "mrw29-ref", candidate = "mrw29-after" } ]
 minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.recordings]
-# B13's 15 to 16 and the walk's three; exact after the first flight.
+# B13's 15 to 16 and the walk's three; 18 on `2026-12-27_0529`.
 count = { min = 18, max = 19 }
 
 [expectations.logContracts]
