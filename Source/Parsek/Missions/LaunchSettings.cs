@@ -24,6 +24,7 @@ namespace Parsek
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
             KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
+            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -82,6 +83,22 @@ namespace Parsek
         /// Off for the launches of 1.0.6, and for a supply route: its deliveries are counted by launches it has no
         /// date to change from.</summary>
         internal readonly bool KeepsFarBurns;
+
+        /// <summary>A loop whose interval nobody set sends its next ship when the last one has ended. Off, it sends one
+        /// every 10 s or up to 20 at once, as before 1.0.7. A route's owner always sets the interval.</summary>
+        internal readonly bool UntouchedFliesOneShip;
+
+        /// <summary>A ship or a kerbal that came with the flight is no station its launches wait for
+        /// (<see cref="OwnShips"/>). Off for a route, which names its stations by its stops, and before 1.0.7.</summary>
+        internal readonly bool LeavesOutOwnShips;
+
+        /// <summary>A flight home from a moon with a big burn soon after it left is aimed on the coast after that burn
+        /// (<see cref="MoonBend.Burn"/>). Off for a route and before 1.0.7: such a flight waits for the moon to come back.</summary>
+        internal readonly bool KeepsEarlyBurns;
+
+        /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off for a route and
+        /// before 1.0.7: it counts as one that flies on beside the ship.</summary>
+        internal readonly bool KnowsLoneStands;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

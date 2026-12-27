@@ -51,7 +51,7 @@ namespace Parsek.Tests.Logistics
             string expected = RouteCreationFormatters.FormatRejectMessage(status, null);
 
             Assert.Equal(expected, LogisticsRejectPresentation.DescribeNearMiss(
-                status, notSealed: false, reflyableCount: 0));
+                status, notFinished: false));
         }
 
         // catches (M1, D7): the new undocked-start workflow rejection not passing
@@ -62,7 +62,7 @@ namespace Parsek.Tests.Logistics
         public void DescribeNearMiss_UndockedStartOrigin_PassesThrough()
         {
             string text = LogisticsRejectPresentation.DescribeNearMiss(
-                RouteAnalysisStatus.UndockedStartOrigin, notSealed: false, reflyableCount: 0);
+                RouteAnalysisStatus.UndockedStartOrigin, notFinished: false);
 
             Assert.Equal(
                 RouteCreationFormatters.FormatRejectMessage(RouteAnalysisStatus.UndockedStartOrigin, null),
@@ -83,7 +83,7 @@ namespace Parsek.Tests.Logistics
         {
             string text = LogisticsRejectPresentation.DescribeNearMiss(
                 RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
-                notSealed: false, reflyableCount: 0);
+                notFinished: false);
 
             Assert.Equal(
                 RouteCreationFormatters.FormatRejectMessage(
@@ -105,7 +105,7 @@ namespace Parsek.Tests.Logistics
 
             string text = LogisticsRejectPresentation.DescribeNearMiss(
                 RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
-                notSealed: false, reflyableCount: 0, rejectDetail: detail);
+                notFinished: false, rejectDetail: detail);
 
             Assert.Equal(
                 RouteCreationFormatters.FormatRejectMessage(
@@ -126,7 +126,7 @@ namespace Parsek.Tests.Logistics
 
             string text = LogisticsRejectPresentation.DescribeNearMiss(
                 RouteAnalysisStatus.UntrackedCargoGain,
-                notSealed: false, reflyableCount: 0, rejectDetail: detail);
+                notFinished: false, rejectDetail: detail);
 
             Assert.Equal(
                 RouteCreationFormatters.FormatRejectMessage(
@@ -147,7 +147,7 @@ namespace Parsek.Tests.Logistics
 
             string text = LogisticsRejectPresentation.DescribeNearMiss(
                 RouteAnalysisStatus.FlowDoesNotClose,
-                notSealed: false, reflyableCount: 0, rejectDetail: detail);
+                notFinished: false, rejectDetail: detail);
 
             Assert.Equal(
                 RouteCreationFormatters.FormatRejectMessage(
@@ -163,86 +163,44 @@ namespace Parsek.Tests.Logistics
         {
             Assert.Equal(
                 LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.UntrackedCargoGain, notSealed: false, reflyableCount: 0),
+                    RouteAnalysisStatus.UntrackedCargoGain, notFinished: false),
                 LogisticsRejectPresentation.DescribeNearMiss(
                     RouteAnalysisStatus.UntrackedCargoGain,
-                    notSealed: false, reflyableCount: 0, rejectDetail: null));
+                    notFinished: false, rejectDetail: null));
         }
 
         // ---- DescribeNearMiss: not-fully-sealed (the one new string) ----
 
-        // catches: the singular noun for a single re-flyable recording.
+        // catches: the not-finished branch reading the status argument, or no longer telling
+        // the player what to do.
         [Fact]
-        public void DescribeNearMiss_NotSealed_Singular()
+        public void DescribeNearMiss_NotFinished_IgnoresStatus()
         {
-            Assert.Equal("not finished yet (1 flight can still be re-flown)",
-                LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, notSealed: true, reflyableCount: 1));
-        }
-
-        // catches: the plural noun for multiple re-flyable recordings.
-        [Fact]
-        public void DescribeNearMiss_NotSealed_Plural()
-        {
-            Assert.Equal("not finished yet (3 flights can still be re-flown)",
-                LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, notSealed: true, reflyableCount: 3));
-        }
-
-        // catches: the not-sealed branch reading the status argument. notSealed=true
-        // ignores the status entirely (the same string regardless of the status).
-        [Fact]
-        public void DescribeNearMiss_NotSealed_IgnoresStatus()
-        {
-            string viaEligible = LogisticsRejectPresentation.DescribeNearMiss(
-                RouteAnalysisStatus.Eligible, notSealed: true, reflyableCount: 2);
-            string viaReject = LogisticsRejectPresentation.DescribeNearMiss(
-                RouteAnalysisStatus.MixedPickupDelivery, notSealed: true, reflyableCount: 2);
-            Assert.Equal(viaEligible, viaReject);
-            Assert.Equal("not finished yet (2 flights can still be re-flown)", viaEligible);
+            const string text = "This flight is still being flown. Merge or discard it first.";
+            Assert.Equal(text, LogisticsRejectPresentation.DescribeNearMiss(
+                RouteAnalysisStatus.Eligible, notFinished: true));
+            Assert.Equal(text, LogisticsRejectPresentation.DescribeNearMiss(
+                RouteAnalysisStatus.MixedPickupDelivery, notFinished: true));
         }
 
         // ---- DeriveNearMisses ----
 
-        // catches: a not-fully-sealed tree not surfacing as a NotSealed near-miss
-        // with the right re-flyable count. Flipping one of three recordings to a
-        // re-flyable state yields one near-miss with ReflyableCount == 1.
+        // catches: a flight still being flown not surfacing as a NotFinished near-miss.
         [Fact]
-        public void DeriveNearMisses_UnsealedTree_NotSealedNearMiss()
+        public void DeriveNearMisses_TreeNotCommitted_NotFinishedNearMiss()
         {
-            RecordingTree tree = BuildEligibleTree("t-unsealed");
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            RecordingTree tree = BuildEligibleTree("t-unfinished");
+            tree.Recordings["mid"].MergeState = MergeState.NotCommitted;
 
-            var nearMisses = NearMissDerivation.Derive(
-                new List<RecordingTree> { tree });
-
-            Assert.Single(nearMisses);
-            Assert.True(nearMisses[0].NotSealed);
-            Assert.Equal(1, nearMisses[0].ReflyableCount);
-            Assert.Same(tree, nearMisses[0].Tree);
-        }
-
-        // catches: the re-flyable count missing an open flight. Two independent open
-        // recordings (one NotCommitted, one CommittedProvisional, different slots) ->
-        // ReflyableCount == 2.
-        [Fact]
-        public void DeriveNearMisses_TwoReflyable_CountsBoth()
-        {
-            RecordingTree tree = BuildEligibleTree("t-two");
-            tree.Recordings["root"].MergeState = MergeState.NotCommitted;
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
-
-            var nearMisses = NearMissDerivation.Derive(
-                new List<RecordingTree> { tree });
-
-            Assert.Single(nearMisses);
-            Assert.True(nearMisses[0].NotSealed);
-            Assert.Equal(2, nearMisses[0].ReflyableCount);
+            RouteNearMiss nm = Assert.Single(NearMissDerivation.Derive(
+                new List<RecordingTree> { tree }));
+            Assert.True(nm.NotFinished);
+            Assert.Same(tree, nm.Tree);
         }
 
         // catches: a sealed-but-ineligible tree not surfacing the analysis status. A
         // sealed tree with no route connection window is ineligible (MissingRouteProof)
-        // and must surface as a non-NotSealed near-miss carrying that status.
+        // and must surface as a non-NotFinished near-miss carrying that status.
         [Fact]
         public void DeriveNearMisses_SealedIneligible_CarriesStatus()
         {
@@ -253,7 +211,7 @@ namespace Parsek.Tests.Logistics
                 new List<RecordingTree> { tree });
 
             Assert.Single(nearMisses);
-            Assert.False(nearMisses[0].NotSealed);
+            Assert.False(nearMisses[0].NotFinished);
             Assert.Equal(RouteAnalysisStatus.MissingRouteProof, nearMisses[0].Status);
         }
 
@@ -278,8 +236,7 @@ namespace Parsek.Tests.Logistics
                 new List<RecordingTree>()));
         }
 
-        // catches: an empty committed tree (no recordings) being reported as a near-miss
-        // with the self-contradictory "not finished yet (0 flights can still be re-flown)".
+        // catches: an empty committed tree (no recordings) being reported as a near-miss.
         // An empty tree is not a meaningful near-miss and is skipped entirely.
         [Fact]
         public void DeriveNearMisses_EmptyTree_NotANearMiss()
@@ -290,23 +247,6 @@ namespace Parsek.Tests.Logistics
                 new List<RecordingTree> { emptyTree });
 
             Assert.Empty(nearMisses);
-        }
-
-        // catches: end-to-end consistency of the collector + the pure describe. The
-        // unsealed near-miss's count drives the rendered string.
-        [Fact]
-        public void DeriveNearMisses_ThenDescribe_RendersReflyableCount()
-        {
-            RecordingTree tree = BuildEligibleTree("t-render");
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
-
-            var nearMisses = NearMissDerivation.Derive(
-                new List<RecordingTree> { tree });
-
-            RouteNearMiss nm = Assert.Single(nearMisses);
-            string text = LogisticsRejectPresentation.DescribeNearMiss(
-                nm.Status, nm.NotSealed, nm.ReflyableCount);
-            Assert.Equal("not finished yet (1 flight can still be re-flown)", text);
         }
 
         // catches (M6 verify, design 19.4 M6 first bullet): any link in the
@@ -326,13 +266,13 @@ namespace Parsek.Tests.Logistics
                 new List<RecordingTree> { tree });
 
             RouteNearMiss nm = Assert.Single(nearMisses);
-            Assert.False(nm.NotSealed);
+            Assert.False(nm.NotFinished);
             Assert.Equal(RouteAnalysisStatus.FlowDoesNotClose, nm.Status);
             Assert.Equal("Ore: 30.0 over-delivered", nm.RejectDetail);
 
             // The exact call shape of LogisticsWindowUI.DrawNearMissSubsection.
             string text = LogisticsRejectPresentation.DescribeNearMiss(
-                nm.Status, nm.NotSealed, nm.ReflyableCount, nm.RejectDetail);
+                nm.Status, nm.NotFinished, nm.RejectDetail);
             Assert.Contains("does not add up", text);
             Assert.Contains("(Ore: 30.0 over-delivered)", text);
         }

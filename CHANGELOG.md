@@ -8,6 +8,20 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
+  after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
+- **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
+  ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
+  brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
+  (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
+- **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
+  (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
+- **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
+  (LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP)
+- **A ghost ship no longer vanishes for a few seconds** as it coasts away from a ship it left
+  behind. (GHOST-GONE-BEFORE-ITS-COAST)
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
@@ -94,6 +108,12 @@ Not released yet.
   its new orbit. (UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
+- **The Mission Profile no longer says a ship has no delta-v left** because its engine was switched
+  off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
+- **The Recordings tab no longer says "Destroyed" for a ship you later flew on,** and a watched loop
+  of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
+- **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
+  changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 
 ## 1.0.6
 

@@ -21,6 +21,9 @@ namespace Parsek.Tests.Generators
         public bool ComesBack;
         /// <summary>The way back ends on the planet's ground; else in low orbit.</summary>
         public bool LandsHome = true;
+        /// <summary>It leaves the moon into a high orbit round the planet, and burns home this long after the moon's edge; 0 for
+        /// a ship that leaves the moon straight for home.</summary>
+        public double BurnsAfterSeconds;
         /// <summary>A few samples of the coast there, as a recording holds after a time at normal speed.</summary>
         public bool SampledOnTheWay = true;
         public uint Pid = 4242u;
@@ -95,7 +98,7 @@ namespace Parsek.Tests.Generators
 
             // Down there, then up again to leave towards the planet.
             double stay = ComesBack ? 0.13 * bodies.OrbitPeriod(Moon) : 3000.0;
-            TwoBodyOrbit outbound = default, home = default;
+            TwoBodyOrbit outbound = default, before = default, home = default;
             double exit = 0.0, up = down + stay, end = 0.0;
             if (ComesBack)
             {
@@ -103,12 +106,23 @@ namespace Parsek.Tests.Generators
                 MoonAt(exit, out at, out moving);
                 double angle = Math.Atan2(at.y, at.x) + TransferAngle;
                 var landing = new Vector3d(low * Math.Cos(angle), low * Math.Sin(angle), 0.0);
-                if (!TryEdge(planet, moon, landing, at, moving, coast, false, out side, out leaving, out arriving))
+                Vector3d high = landing.normalized * (0.6 * moon.Sma);
+                bool burnsLater = BurnsAfterSeconds > 0.0;
+                if (!TryEdge(planet, moon, burnsLater ? high : landing, at, moving, burnsLater ? HalfLap(planet, high.magnitude, moon) : coast, false, out side, out leaving, out arriving))
                     throw new InvalidOperationException("no way back from " + Moon);
                 outbound = Orbit(side, leaving - moving, moon, exit);
                 home = Orbit(at + side, leaving, planet, exit);
                 up = Nearest(outbound, moon, exit, -1.0);
                 end = exit + coast;
+                if (burnsLater)
+                {
+                    before = home;
+                    Vector3d there = before.GetPositionAtUT(exit + BurnsAfterSeconds);
+                    if (!UvLambert.Solve(planet.GravParameter, there, landing, coast - BurnsAfterSeconds, true, new Vector3d(0.0, 0.0, 1.0),
+                            out Vector3d burned, out _))
+                        throw new InvalidOperationException("no way home from beside " + Moon);
+                    home = Orbit(there, burned, planet, exit + BurnsAfterSeconds);
+                }
             }
             if (Lands)
                 Ground(moon, -33.0, up - down);
@@ -117,7 +131,9 @@ namespace Parsek.Tests.Generators
             if (ComesBack)
             {
                 Coast(outbound, moon, up, exit, 0);
-                Coast(home, planet, exit, end, 0);
+                if (BurnsAfterSeconds > 0.0)
+                    Coast(before, planet, exit, exit + BurnsAfterSeconds, SampledOnTheWay ? 5 : 0);
+                Coast(home, planet, exit + BurnsAfterSeconds, end, 0);
                 if (LandsHome)
                     Ground(planet, 70.0, 300.0);
                 else
@@ -165,8 +181,11 @@ namespace Parsek.Tests.Generators
         }
 
         private static double CoastSeconds(MoonSystemBodies.Body planet, MoonSystemBodies.Body moon)
+            => HalfLap(planet, planet.Radius * 1.2, moon);
+
+        private static double HalfLap(MoonSystemBodies.Body planet, double lowRadius, MoonSystemBodies.Body moon)
         {
-            double a = (planet.Radius * 1.2 + moon.Sma) / 2.0;
+            double a = (lowRadius + moon.Sma) / 2.0;
             return Math.PI * Math.Sqrt(a * a * a / planet.GravParameter) * 0.92;
         }
 

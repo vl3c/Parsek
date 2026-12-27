@@ -8,8 +8,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Owner ruling Q17 ("Refuse Re-Fly"): a flight a supply route is built from is not
-    /// re-flyable. The refusal lives in <see cref="RewindInvoker.CanInvoke(RewindPoint, ChildSlot, out string)"/>,
+    /// Owner rulings Q17 ("Refuse Re-Fly") and 2026-12-27: the part of a flight a supply route
+    /// uses, launch to its last undock, is not re-flyable; the part after it is. The refusal lives in <see cref="RewindInvoker.CanInvoke(RewindPoint, ChildSlot, out string)"/>,
     /// the one gate the Unfinished Flights row and the timeline row grey the Fly button with
     /// (its reason is the button's tooltip) and that <see cref="RewindInvoker.StartInvoke"/>
     /// reads again on the confirm click, so the mark and the click-block share one predicate.
@@ -114,19 +114,34 @@ namespace Parsek.Tests
             RewindInvoker.NowUtProviderForTesting = () => 500.0;
         }
 
-        private static void AddRoute(string id, Recording source)
+        private static void AddRoute(string id, Recording source, double lastUndockUT = -1.0)
+            => RouteStore.AddRoute(RouteOf(id, source, lastUndockUT));
+
+        private static Route RouteOf(string id, Recording source, double lastUndockUT)
         {
-            RouteStore.AddRoute(new RouteFixtureBuilder()
+            Route route = new RouteFixtureBuilder()
                 .WithId(id)
                 .WithName(id)
                 .WithStatus(RouteStatus.Active)
                 .WithRecordingId(source.RecordingId)
                 .WithSourceRef(new RouteSourceRef { RecordingId = source.RecordingId, TreeId = source.TreeId })
-                .Build());
+                .Build();
+            route.LastUsedUndockUT = lastUndockUT;
+            return route;
         }
 
-        // catches: Re-Fly offered on a flight a supply route is built from; the merge's cut and
-        // supersede would leave the route without its source.
+        private static Recording Row(string id, double startUT, double endUT, uint pid)
+        {
+            Recording rec = Rec(id, "tree_a");
+            rec.ExplicitStartUT = startUT;
+            rec.ExplicitEndUT = endUT;
+            rec.VesselPersistentId = pid;
+            return rec;
+        }
+
+        // catches: Re-Fly offered inside the part a supply route uses; the merge's cut and
+        // supersede would leave the route without its source. This route's undock is not known,
+        // so its whole flight counts as used.
         [Fact]
         public void CanInvoke_RefusesASlotWhoseFlightIsARouteSource_WithTheTooltipReason()
         {
@@ -168,33 +183,86 @@ namespace Parsek.Tests
             Assert.True(RewindInvoker.CanInvoke(rp, slot, out string reason), reason);
         }
 
+        // The owner's flight (2026-12-27): launch, dock, undock at 100, then the transporter
+        // deorbits. catches: Fly refused on the part after the undock while the route exists.
         [Fact]
-        public void SlotFlightIsRouteSource_Table()
+        public void CanInvoke_ASlotFromTheLastUndockOn_StaysReFlyableWhileTheRouteExists()
         {
+            var launch = Row("launch", 10.0, 80.0, 7u);
+            var docked = Row("docked", 80.0, 100.0, 9u);
+            var tail = Row("tail", 100.0, 160.0, 7u);
+            tail.MergeState = MergeState.CommittedProvisional;
+            InstallTree("tree_a", launch, docked, tail);
+            var slot = Slot(0, "tail");
+            var rp = Rp("rp_undock", slot);
+            InstallInvokableRp(rp);
+
+            AddRoute("route_1", docked, lastUndockUT: 100.0);
+            Assert.True(RewindInvoker.CanInvoke(rp, slot, out string reason), reason);
+
+            AddRoute("route_2", docked, lastUndockUT: 130.0);
+            Assert.False(RewindInvoker.CanInvoke(rp, slot, out reason));
+            Assert.Equal(RewindInvoker.RouteSourceReFlyReason, reason);
+        }
+
+        [Theory]
+        [InlineData(99.0, 100.0, true)]
+        [InlineData(100.0, 100.0, false)]
+        [InlineData(99.9999, 100.0, false)]
+        [InlineData(140.0, 100.0, false)]
+        [InlineData(140.0, -1.0, true)]
+        public void SlotChangesRouteSource_ByTheLastUndock_CommittedAndDormant(
+            double rewindUT, double lastUndockUT, bool refused)
+        {
+            var source = Row("a_source", 10.0, 90.0, 7u);
             var treeA = new RecordingTree { Id = "tree_a" };
-            treeA.AddOrReplaceRecording(Rec("a1", "tree_a"));
-            treeA.AddOrReplaceRecording(Rec("a2", "tree_a"));
+            treeA.AddOrReplaceRecording(source);
+            treeA.AddOrReplaceRecording(Row("a_slot", 90.0, 200.0, 8u));
             var treeB = new RecordingTree { Id = "tree_b" };
             treeB.AddOrReplaceRecording(Rec("b1", "tree_b"));
             var trees = new List<RecordingTree> { treeA, treeB };
-            var rp = Rp("rp", Slot(0, "b1"), Slot(1, "a1"));
+            var rp = Rp("rp", Slot(0, "b1"), Slot(1, "a_slot"));
+            rp.UT = rewindUT;
+            var routes = new List<Route> { RouteOf("r", source, lastUndockUT) };
+            var none = new List<Route>();
 
-            Assert.True(RewindInvoker.SlotFlightIsRouteSource(rp, rp.ChildSlots[1], trees,
-                new HashSet<string> { "a2" }, out string tree, out string src));
-            Assert.Equal("tree_a", tree);
-            Assert.Equal("a2", src);
-            Assert.False(RewindInvoker.SlotFlightIsRouteSource(rp, rp.ChildSlots[0], trees,
-                new HashSet<string> { "a2" }, out _, out _));
-            // No slot: every slot of the rewind point.
-            Assert.True(RewindInvoker.SlotFlightIsRouteSource(rp, null, trees,
-                new HashSet<string> { "a2" }, out tree, out _));
-            Assert.Equal("tree_a", tree);
-            Assert.False(RewindInvoker.SlotFlightIsRouteSource(rp, null, trees,
-                new HashSet<string>(), out _, out _));
-            Assert.False(RewindInvoker.SlotFlightIsRouteSource(rp, Slot(2, "missing"), trees,
-                new HashSet<string> { "a2" }, out _, out _));
-            Assert.False(RewindInvoker.SlotFlightIsRouteSource(null, null, trees,
-                new HashSet<string> { "a2" }, out _, out _));
+            foreach (ChildSlot slot in new[] { rp.ChildSlots[1], null })
+            {
+                Assert.Equal(refused, RewindInvoker.SlotChangesRouteSource(
+                    rp, slot, trees, routes, none, out string tree, out string src));
+                Assert.Equal(refused ? "tree_a" : null, tree);
+                Assert.Equal(refused ? "a_source" : null, src);
+                Assert.Equal(refused, RewindInvoker.SlotChangesRouteSource(
+                    rp, slot, trees, none, routes, out _, out _));
+            }
+            Assert.False(RewindInvoker.SlotChangesRouteSource(
+                rp, rp.ChildSlots[0], trees, routes, none, out _, out _));
+            Assert.False(RewindInvoker.SlotChangesRouteSource(
+                rp, Slot(2, "missing"), trees, routes, none, out _, out _));
+            Assert.False(RewindInvoker.SlotChangesRouteSource(
+                null, null, trees, routes, none, out _, out _));
+        }
+
+        // A booster released before the dock is a source of the route and flies on past the
+        // undock. catches: a separation of the booster itself, after the undock, left open; its
+        // merge would cut the source row.
+        [Fact]
+        public void SlotChangesRouteSource_ASourceOfTheSlotsVesselFlyingOn_Refuses()
+        {
+            var booster = Row("booster", 50.0, 300.0, 5u);
+            var treeA = new RecordingTree { Id = "tree_a" };
+            treeA.AddOrReplaceRecording(booster);
+            treeA.AddOrReplaceRecording(Row("booster_probe", 200.0, 400.0, 6u));
+            var trees = new List<RecordingTree> { treeA };
+            var routes = new List<Route> { RouteOf("r", booster, 100.0) };
+            var rp = Rp("rp", Slot(0, "booster"), Slot(1, "booster_probe"));
+            rp.UT = 200.0;
+
+            Assert.True(RewindInvoker.SlotChangesRouteSource(
+                rp, rp.ChildSlots[0], trees, routes, null, out _, out string src));
+            Assert.Equal("booster", src);
+            Assert.False(RewindInvoker.SlotChangesRouteSource(
+                rp, rp.ChildSlots[1], trees, routes, null, out _, out _));
         }
     }
 }

@@ -21,6 +21,9 @@ tier = "operator"
 # logs every input on one line. So `sealed=True eligible=False ... refusal=CandidateIneligible`
 # proves the gate got past the sealed check it used to fail; before the fix the same line read
 # `sealed=False ... refusal=TreeNotSealed`. The host's own rover route is not touched.
+# Since the owner's ruling of 2026-12-27 an open Re-Fly no longer keeps a flight off the route
+# list (the gate asks only whether the flight is finished, `refusal=TreeNotFinished`), so the
+# `sealed=` token on that line is what this lane reads.
 #
 # THE FLIGHT (host `rover-route-recorded`, stock-minimal sandbox, clock 979.48; IR-3's recipe):
 #   * the kill triple; autoMerge on (the scene exit commits, SURV-2's shape); verbose on (the
@@ -57,7 +60,7 @@ tier = "operator"
 #   - no through-tip line but `sealed=True`: the head was not CommittedProvisional after the split
 #     (the shape was not reached; the lane proves nothing about the fix then, it is not a pass to
 #     keep; read the `Split: MergeState=` line).
-#   - `sealed=False ... refusal=TreeNotSealed`: the fix regressed, or a debris recording of the
+#   - `sealed=False`: the fix regressed, or a debris recording of the
 #     breakup is left CommittedProvisional outside any slot (read `sealslot complete`'s
 #     `remaining=` and each member's MergeState in the produced save).
 #   - `Single-controllable split: no RP`: the stand did not count as controllable (IR-3's reading).
@@ -177,7 +180,7 @@ forbidden = [
   "sealslot incomplete ",
   "sealslot rejected ",
   "routecommand create gate [^\\r\\n]*sealed=False",
-  "refusal=TreeNotSealed",
+  "refusal=TreeNotFinished",
   # The decouple only: the exploded pod's breakup logs it with controllable=0 by design.
   "MISSIONMARK label=ssc1-practice-done (?:(?!MISSIONMARK label=ssc1-before-explode )[\\s\\S])*Single-controllable split: no RP",
   "warptout refused",

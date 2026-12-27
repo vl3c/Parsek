@@ -407,8 +407,10 @@ namespace Parsek
         /// Past the last sample with no neighbour, or one without samples (an orbit-only one), the
         /// section carries on along its own last stretch to its end (<see cref="CarryOn"/>), within
         /// the same bound or, on a coast sampled further apart, one of its own sample intervals
-        /// (<see cref="CarryOnMaxSeconds"/> at most). One sample draws nothing by itself, except the
-        /// place kept from a split at the recording's own start (<see cref="IsLoneSplitSample"/>): it
+        /// (<see cref="CarryOnMaxSeconds"/> at most). A section with one sample and nothing
+        /// after it to draw towards goes on along the last stretch of the section before it, for that many
+        /// seconds at most: the recorder closes a section on the first sample of the next coast. One sample
+        /// draws nothing by itself otherwise, except the place kept from a split at the recording's own start (<see cref="IsLoneSplitSample"/>): it
         /// is drawn towards the next section's first sample, from its own instant on. Pure.
         /// </summary>
         internal static bool TryGetRelativeSectionEdgeSeam(
@@ -429,8 +431,10 @@ namespace Parsek
             TrackSection section = sections[sectionIndex];
             List<TrajectoryPoint> own = section.bodyFixedFrames;
             bool loneSplitSample = IsLoneSplitSample(section, sectionIndex);
+            List<TrajectoryPoint> ledBy = own != null && own.Count == 1 && playbackUT > own[0].ut
+                ? SamplesLeadingTo(sections, sectionIndex) : null;
             if (section.referenceFrame != ReferenceFrame.Relative
-                || own == null || (own.Count < 2 && !loneSplitSample)
+                || own == null || (own.Count < 2 && !loneSplitSample && ledBy == null)
                 || playbackUT < section.startUT - DebrisRelativeCoveragePrimitives.UtEpsilon
                 || playbackUT > section.endUT + DebrisRelativeCoveragePrimitives.UtEpsilon)
             {
@@ -444,6 +448,10 @@ namespace Parsek
                 before = own[own.Count - 1];
                 neighbourIndex = sectionIndex + 1;
                 List<TrajectoryPoint> next = SurfaceSamples(sections, neighbourIndex);
+                if (ledBy != null)
+                    return (next == null || next.Count == 0)
+                        && CarryOn(ledBy, ledBy.Count, before, Math.Max(section.endUT, playbackUT), out after, out _)
+                        && after.ut - before.ut <= CarryOnMaxSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon;
                 neighbourCovers = next != null && next.Count > 0 && next[0].ut <= playbackUT;
                 for (int i = 0; next != null && i < next.Count && !found; i++)
                 {
@@ -503,6 +511,16 @@ namespace Parsek
                 && Math.Abs(section.bodyFixedFrames[0].ut - section.startUT) <= DebrisRelativeCoveragePrimitives.UtEpsilon;
         }
 
+        // The samples of the section that ends where this one begins, or null: the last stretch of the way to its
+        // only sample.
+        private static List<TrajectoryPoint> SamplesLeadingTo(IList<TrackSection> sections, int sectionIndex)
+        {
+            List<TrajectoryPoint> samples = SurfaceSamples(sections, sectionIndex - 1);
+            return samples != null && samples.Count > 0
+                && sections[sectionIndex].startUT - sections[sectionIndex - 1].endUT <= SectionSeamMaxGapSeconds
+                ? samples : null;
+        }
+
         /// <summary>The longest stretch <see cref="CarryOn"/> draws: the recorder's sample interval on
         /// a coast (<c>ParsekSettings.maxSampleInterval</c> at medium density).</summary>
         internal const double CarryOnMaxSeconds = 3.0;
@@ -521,20 +539,25 @@ namespace Parsek
                 && CarryOn(samples, ut, out carried, out _);
         }
 
+        private static bool CarryOn(
+            List<TrajectoryPoint> samples, double ut, out TrajectoryPoint carried, out double maxSeconds)
+            => CarryOn(samples, samples.Count - 1, samples[samples.Count - 1], ut, out carried, out maxSeconds);
+
         /// <summary>
-        /// Where the last stretch of <paramref name="samples"/> leads at <paramref name="ut"/>: the
+        /// Where the last stretch of the first <paramref name="count"/> of <paramref name="samples"/> and
+        /// <paramref name="last"/> leads at <paramref name="ut"/>: the
         /// last sample moved on at the speed between it and the nearest one at least
         /// <see cref="CarryOnMinBaselineSeconds"/> before it (or the first), its attitude kept. False
         /// when those two are one instant or lie on two bodies. <paramref name="maxSeconds"/>: how far
         /// it may lead, the interval between those two within its bounds. Pure.
         /// </summary>
         private static bool CarryOn(
-            List<TrajectoryPoint> samples, double ut, out TrajectoryPoint carried, out double maxSeconds)
+            List<TrajectoryPoint> samples, int count, TrajectoryPoint last, double ut,
+            out TrajectoryPoint carried, out double maxSeconds)
         {
             maxSeconds = SectionSeamMaxGapSeconds;
-            TrajectoryPoint last = samples[samples.Count - 1];
             carried = last;
-            int i = samples.Count - 2;
+            int i = count - 1;
             while (i > 0 && last.ut - samples[i].ut < CarryOnMinBaselineSeconds) i--;
             TrajectoryPoint from = samples[i];
             if (!(last.ut > from.ut)

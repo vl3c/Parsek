@@ -717,20 +717,13 @@ namespace Parsek.Tests
             Assert.False(UnfinishedFlightSealHandler.TrySeal(tree.Recordings["child_a"], out sealReason));
             Assert.Equal("noMatchingRP", sealReason);
 
-            // Every slot is closed, so the tree must read as sealed for route candidacy,
+            // Every slot is closed, so the tree must read as sealed,
             // although the head itself stays CommittedProvisional.
             Assert.Equal(MergeState.CommittedProvisional, tree.Recordings["child_a"].MergeState);
             bool treeSealed = Parsek.Logistics.RouteCandidateFinder.IsTreeFullySealed(tree);
             Assert.True(treeSealed,
                 "slot closed but head child_a is " + tree.Recordings["child_a"].MergeState);
             Assert.Empty(Parsek.TestCommands.TestCommandSealSlot.RecordingIdsNeedingSeal(tree));
-
-            // The route create gate past TreeNotSealed (the next gate is the analysis,
-            // which this synthetic tree does not pass).
-            Assert.Equal(Parsek.TestCommands.RouteCreateRefusal.CandidateIneligible,
-                Parsek.TestCommands.TestCommandRouteCommand.ClassifyCreateRefusal(
-                    treeFound: true, dismissed: false, treeSealed: treeSealed,
-                    analysisEligible: false, alreadyPromoted: false));
         }
 
         private static void GiveAtmosphericToExoPayload(Recording rec)

@@ -51,7 +51,8 @@ namespace Parsek
         /// Whether the live copy's data up to the commit end is the committed row's (5.4: the
         /// clone's copy of the committed data, which the append drops). Compares the flown points
         /// at or before <paramref name="commitEnd"/> (UT, position, body) and the track sections
-        /// that start before it (bounds clipped at the commit end, environment, frame). Returns
+        /// that start before it (bounds clipped at the commit end, environment, frame). The
+        /// sample the resumed recorder takes at the commit end itself is no difference. Returns
         /// null when they are equal, else a short reason naming the first difference. Pure.
         /// </summary>
         internal static string LiveHeadMismatch(Recording committed, Recording live, double commitEnd)
@@ -59,6 +60,7 @@ namespace Parsek
             if (committed == null || live == null) return "missing";
             const double eps = 1e-6;
             List<TrajectoryPoint> a = FlownPointsUntil(committed, commitEnd), b = FlownPointsUntil(live, commitEnd);
+            if (b.Count == a.Count + 1 && b[a.Count].ut >= commitEnd - eps) b.RemoveAt(a.Count);
             if (a.Count != b.Count)
                 return "points " + a.Count.ToString(CultureInfo.InvariantCulture) + "!=" + b.Count.ToString(CultureInfo.InvariantCulture);
             for (int i = 0; i < a.Count; i++)

@@ -61,6 +61,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FormatRoutePartsDelta_NamesWhatEachSideGainedAndLost()
+        {
+            InventoryPayloadItem Item(string name, int quantity) =>
+                new InventoryPayloadItem { PartName = name, Quantity = quantity };
+            var dock = new List<InventoryPayloadItem> { Item("evaRepairKit", 3), Item("evaChute", 1), Item("solar", 1) };
+            var undock = new List<InventoryPayloadItem> { Item("evaRepairKit", 1), Item("evaChute", 1), Item("antenna", 2) };
+            Assert.Equal("antenna=+2 evaRepairKit=-2 solar=-1", RouteProofCapture.FormatRoutePartsDelta(dock, undock));
+            Assert.Equal("(none)", RouteProofCapture.FormatRoutePartsDelta(dock, dock));
+            Assert.Equal("(none)", RouteProofCapture.FormatRoutePartsDelta(null, null));
+        }
+
+        [Fact]
         public void FormatRouteResourceDelta_NullManifestsAreNone()
         {
             Assert.Equal("(none)", RouteProofCapture.FormatRouteResourceDelta(null, null));

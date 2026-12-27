@@ -77,13 +77,14 @@ namespace Parsek
 
         /// <summary>
         /// The hand-over of a loop whose flight lasts longer than the time between two launches, so that several of its ships
-        /// are under way at <paramref name="fromUT"/>: each of them flies on, and none launches on the old laps again.
+        /// are under way at <paramref name="fromUT"/> and at every time after it: each of them flies on, and none launches on
+        /// the old laps again. One that flies one ship at a time from then on: <see cref="TryFinishAllShips"/>.
         ///
         /// <para>Both clocks wait for the same turn of the ground, so a ship of <paramref name="earlier"/> that has the laps
         /// left out behind it IS a ship of today's clock, launched those laps after it. The earlier clock therefore runs until
         /// the last ship that launched on it has come that far, and today's takes all of them over by their numbers. Where the
         /// laps last longer than the time to the next launch, the earlier clock leaves out more and more of them on the way
-        /// (<see cref="GhostPlaybackLogic.LoopUnit.BeginningLater"/>), always behind its last ship.</para>
+        /// (<see cref="BehindTheLastShip"/>).</para>
         ///
         /// <para>Where the two clocks do not fit like that the loop keeps the earlier one until it is switched on again: a
         /// ship is never dropped.</para>
@@ -101,15 +102,7 @@ namespace Parsek
             double untilUT = Math.Max(fromUT, lastLaunchUT + laps + SameLaunchSeconds);
             if (fits)
             {
-                GhostPlaybackLogic.LoopUnit flying = earlier;
-                double begunSeconds = 0.0;
-                while (laps > begunSeconds + 0.95 * step)
-                {
-                    begunSeconds += 0.9 * step;
-                    double pastUT = lastLaunchUT + begunSeconds + 0.05 * step;
-                    flying = earlier.BeginningLater(
-                        begunSeconds, new GhostPlaybackLogic.EarlierLoopRun(flying, pastUT, pastUT, keepsItsShips: true));
-                }
+                GhostPlaybackLogic.LoopUnit flying = BehindTheLastShip(earlier, lastLaunchUT, laps, out _);
                 double firstUT = earlier.PhaseAnchorUT + laps;
                 fits = Build(
                         UnitTiming.From(firstUT - SameClockSeconds, new GhostPlaybackLogic.EarlierLoopRun(

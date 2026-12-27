@@ -459,6 +459,53 @@ namespace Parsek
 
         // ------------------------------------------------------------------ delta-v
 
+        // A stop and a vessel event at one instant are a frame or so apart: the End reading is the
+        // vessel before the event.
+        private const double EndReadingEventSlackSeconds = 0.1;
+
+        private static void CorrectEngineOffReadings(Ctx ctx)
+        {
+            if (ctx.Snapshots.Count == 0) return;
+            List<DeltaVSnapshot> read = DeltaVSnapshotList.WithoutEngineOffZeros(ctx.Snapshots,
+                (a, b) => VesselChangedBetween(ctx, a, b), (a, b) => EngineFiredBetween(ctx, a, b), out int corrected);
+            if (corrected == 0) return;
+            ctx.Plan.EngineOffReadings = corrected;
+            ctx.Snapshots.Clear();
+            ctx.Snapshots.AddRange(read);
+        }
+
+        private static bool EngineFiredBetween(Ctx ctx, DeltaVSnapshot a, DeltaVSnapshot b)
+        {
+            foreach (EngineFiring f in ctx.Firings)
+                if (f.Start < b.UT && f.End > a.UT) return true;
+            return false;
+        }
+
+        // A staging, separation, dock, undock, EVA, board or moved part between the two readings.
+        private static bool VesselChangedBetween(Ctx ctx, DeltaVSnapshot a, DeltaVSnapshot b)
+        {
+            double to = b.Trigger == DeltaVTrigger.End ? b.UT - EndReadingEventSlackSeconds : b.UT;
+            foreach (ProfileAnchorInput anchor in ctx.Line.Anchors)
+            {
+                switch (anchor.Kind)
+                {
+                    case ProfileEventKind.StageSeparation:
+                    case ProfileEventKind.Separation:
+                    case ProfileEventKind.Breakup:
+                    case ProfileEventKind.Docking:
+                    case ProfileEventKind.Undocking:
+                    case ProfileEventKind.Eva:
+                    case ProfileEventKind.Board:
+                    case ProfileEventKind.PartPlaced:
+                    case ProfileEventKind.InventoryTransfer:
+                        double end = double.IsNaN(anchor.EndUT) ? anchor.UT : Math.Max(anchor.UT, anchor.EndUT);
+                        if (anchor.UT <= to && end >= a.UT) return true;
+                        break;
+                }
+            }
+            return false;
+        }
+
         private static void ComputeDeltaV(Ctx ctx)
         {
             foreach (ProfilePhase p in ctx.Plan.Phases)
