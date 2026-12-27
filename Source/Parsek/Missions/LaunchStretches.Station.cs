@@ -40,12 +40,8 @@ namespace Parsek
 
         private static string WhyNoStationIsSaid(in GhostPlaybackLogic.LoopUnit unit)
         {
-            if (unit.Launches.TryGetStartStation(out _, out _, out _))
-                return StartStation;
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.IsStartDock && !plan.AsRecorded)
-                    return StartStation;
-                else if (plan.FramesAlongOrbit)
+                if (plan.FramesAlongOrbit)
                     return AlongItsOrbit;
             return unit.LeavesOutBases ? Base : null;
         }
@@ -93,7 +89,10 @@ namespace Parsek
             if (!frame.IsActive || (look.On.HasValue && at < plan.MeetingUT && plan.MeetingUT - at < SameSeconds))
                 return;
             if (Math.Abs(frame.PositionUT - loopUT) > MostHurrySeconds || Math.Abs(frame.AppliedLeftoverSeconds) > MostHurrySeconds)
+            {
+                ParsekLog.Info("TMPX", FormattableString.Invariant($"reason=hurry launch={launch} at={at} loop={loopUT} pos={frame.PositionUT} skew={frame.SkewSeconds} left={frame.LeftoverSeconds} appl={frame.AppliedLeftoverSeconds} stretch={frame.Stretch} ramp={plan.RampStartUT} meet={plan.MeetingUT} hand={plan.HandOverEndUT} dock={plan.DockUT} start={plan.IsStartDock}"));
                 look = Refuse(look, Hurries, rows[index], at);
+            }
             else if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
                 look.AtStation = SideOf(index, plan, at);
         }
@@ -194,7 +193,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(anchor))
                 return tree != null && tree.Recordings.ContainsKey(anchor);
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.CarrierIndex == index && plan.StationPid == section.anchorVesselId)
+                if (plan.StationPid == section.anchorVesselId)
                     return true;
             return false;
         }

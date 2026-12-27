@@ -516,6 +516,12 @@ namespace Parsek
             LookAtItsApproach(index, ut, at, ref look);
             // A place on the way to or from a station is known by samples.
             if (look.AtStation != null && (look.On.HasValue || (leaves != null && leaves != look.AtStation)))
+            {
+                var ph = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
+                LoopStationApproachPlan p = unit.StationApproachOf(index);
+                ParsekLog.Info("TMPX", FormattableString.Invariant($"reason=why on={look.On.HasValue} leaves={leaves?.StationPid} {leaves?.LeavesFromUT} {leaves?.LeavesUntilUT} app={look.AtStation.StationPid} phase={ph.Pid} bias={ph.BiasSeconds} lead={ph.LeadSeconds(at, ut)} at={at} ut={ut} meeting={p?.MeetingUT} handEnd={p?.HandOverEndUT} dock={p?.DockUT} start={p?.IsStartDock} asrec={p?.AsRecorded} mode={p?.Mode} later={p?.LaterDock} tree={rec.TreeId}"));
+            }
+            if (look.AtStation != null && (look.On.HasValue || (leaves != null && leaves != look.AtStation)))
                 return Refuse(look, BesideAnother, rec, at);
             if (turn.Circling == null)
                 LookWhereItIsAimed(index, ut, at, ref look);
@@ -644,7 +650,14 @@ namespace Parsek
                     if (drawn.ParentAnchorRecordingId != null)
                         return null;
                     if (!IsBesideAKnownShip(index, section))
+                    {
+                        string all = "";
+                        for (LoopStationApproachPlan p = unit.StationApproach; p != null; p = p.Next)
+                            all += FormattableString.Invariant($" [carrier={p.CarrierIndex} st={p.StationPid} meet={p.MeetingUT} hand={p.HandOverEndUT} dock={p.DockUT} start={p.IsStartDock} asrec={p.AsRecorded} mode={p.Mode} later={p.LaterDock} s={p.SectionIndex}..{p.RunLastSectionIndex}]");
+                        unit.Launches.TryGetStartStation(out uint sp, out double bi, out _);
+                        ParsekLog.Info("TMPX", FormattableString.Invariant($"reason=known index={index} at={at} anchorRec={section.anchorRecordingId} anchorPid={section.anchorVesselId} sect={section.startUT}..{section.endUT} startpid={sp} bias={bi} asRec={string.Join(",", unit.StationsAsRecorded ?? new uint[0])}{all}"));
                         return BesideAnother;
+                    }
                     anchoredShift = shift;
                     shift = turn.BodyFixedShiftFor(body);
                     isBeside = true;
