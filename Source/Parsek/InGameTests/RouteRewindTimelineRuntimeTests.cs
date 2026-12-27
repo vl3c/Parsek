@@ -257,7 +257,10 @@ namespace Parsek.InGameTests
                     "Route did not re-materialize on the first due Tick");
                 InGameAssert.IsFalse(DormantContains(routeId),
                     "Materialized route still present in the dormant list");
-                InGameAssert.AreEqual(RouteStatus.Active, materialized.Status,
+                // The same tick already runs it, and the synthetic depot does not exist: a switched-on
+                // route reads EndpointLost here, a paused one would stay Paused.
+                InGameAssert.IsTrue(
+                    materialized.Status == RouteStatus.Active || materialized.Status == RouteStatus.EndpointLost,
                     $"A route that was running before the Re-Fly must come back running, got {materialized.Status} " +
                     "(MissingSourceRecording here means the committed source tree was not visible to ERS)");
                 InGameAssert.AreEqual(0, materialized.CompletedCycles,
