@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.Serialization;
 using UnityEngine;
 using Xunit;
@@ -17,8 +18,8 @@ namespace Parsek.Tests.LoopRules
 
         private sealed class Drawn
         {
-            internal int Places, Unplaced, OnMap, Copies;
-            internal double Worst, WorstFading, WorstOnMap, LongestMs, AllMs;
+            internal int Places, Unplaced, OnMap, Copies, Hangs;
+            internal double Worst, WorstFading, WorstHanging, WorstOnMap, LongestMs, AllMs;
             internal string Where = "";
         }
 
@@ -49,8 +50,23 @@ namespace Parsek.Tests.LoopRules
         {
             Fly(fixture);
             Share(flight.NowUT);
-            StandingLoop loop = ThroughAFile(out _);
-            change?.Invoke(loop);
+            // One of the few launches there are between planets is under way when a third is wanted.
+            if (rows[0].IsListed && rows.Any(r => r.Launches.Count < DrawnLaunches))
+                Share(rows.Max(r => r.Launches[0].UT) + 5.0);
+            List<StandingLoop> loops = ThroughAFile(out _);
+            var drawn = new Drawn();
+            var flown = new Dictionary<string, RivalFlight>();
+            foreach (StandingLoop loop in loops)
+            {
+                change?.Invoke(loop);
+                FlyBeside(fixture, loop, flown, drawn);
+            }
+            output.WriteLine(FormattableString.Invariant($"{fixture} loops={loops.Count} ships={flown.Count} places={drawn.Places} unplaced={drawn.Unplaced} worst={drawn.Worst:F4} fading={drawn.WorstFading:F1} onMap={drawn.OnMap} worstOnMap={drawn.WorstOnMap:F4} hangs={drawn.Hangs} worstHanging={drawn.WorstHanging:F2} copies={drawn.Copies} meanMs={drawn.AllMs / Math.Max(1, drawn.Copies):F3} longestMs={drawn.LongestMs:F2} samples={flown.Values.Max(s => s.Points.Count)} {drawn.Where}"));
+            return drawn;
+        }
+
+        private void FlyBeside(string fixture, StandingLoop loop, Dictionary<string, RivalFlight> flown, Drawn drawn)
+        {
             string save = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture), temp = Path.Combine(Path.GetTempPath(), "parsek-drawn-" + Guid.NewGuid().ToString("N"));
             var ships = new Dictionary<string, RivalLoopShip>();
             Directory.CreateDirectory(temp);
@@ -58,7 +74,9 @@ namespace Parsek.Tests.LoopRules
             {
                 foreach (string id in loop.RecordingIds().Distinct())
                 {
-                    var ship = new RivalLoopShip(Friends(flight.Tree.Recordings[id], save, temp));
+                    if (!flown.ContainsKey(id))
+                        flown[id] = Friends(flight.Tree.Recordings[id], save, temp);
+                    var ship = new RivalLoopShip(flown[id], loop.Number);
                     if (loop.IsListed)
                         ship.AddListed(loop);
                     else
@@ -74,15 +92,16 @@ namespace Parsek.Tests.LoopRules
                 Directory.Delete(temp, true);
             }
 
-            var drawn = new Drawn();
-            var probe = new ReplayProbe(world, PlannedLoops.Units, flight.Committed);
-            GhostPlaybackLogic.LoopUnit unit = probe.Unit;
+            List<Recording> all = PlaybackRows.All.ToList();
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(loop.Number);
+            var probe = new ReplayProbe(world, PlannedLoops.Units, all, unit);
             var positioner = new ParsekFlightGhostPositioner(
                 StateVectorOrbitUpdateCharacterizationTests.Alive((ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight))),
                 new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.None));
             var copies = new Dictionary<string, (RivalLaunch Of, RivalFlight Flight)>();
             var own = new List<ProbeGhost>();
-            for (int n = 0; n < DrawnLaunches; n++)
+            int launches = loop.IsListed ? Math.Min(DrawnLaunches, loop.Launches.Count) : DrawnLaunches;
+            for (int n = 0; n < launches; n++)
             {
                 double from = loop.IsListed ? loop.Launches[n].UT : loop.FirstUT + n * loop.EverySeconds;
                 double until = from + (loop.IsListed ? loop.LoopWays[loop.Launches[n].Way].Seconds : loop.EverySeconds);
@@ -93,9 +112,10 @@ namespace Parsek.Tests.LoopRules
                     dates.AddRange(Enumerable.Range(0, 5).Select(k => launch.StartUT + (k + 0.37) * (launch.EndUT - launch.StartUT) / 5));
                 }
                 foreach (double ut in dates.OrderBy(d => d))
-                    for (int i = 0; i < flight.Committed.Count; i++)
+                    for (int i = 0; i < all.Count; i++)
                     {
-                        Recording rec = flight.Committed[i];
+                        Recording rec = all[i];
+                        string id = ShipRowId.Recorded(rec.RecordingId);
                         own.Clear();
                         if (unit.MemberIndices.Contains(i))
                         {
@@ -110,15 +130,16 @@ namespace Parsek.Tests.LoopRules
                         else if (unit.MemberIndices.Contains(rec.LoopSyncParentIdx))
                             probe.DroppedStage(i, ut, own);
                         RivalFlight copy = null;
-                        if (ships.TryGetValue(rec.RecordingId, out RivalLoopShip ship))
+                        if (own.Count + (unit.MemberIndices.Contains(i) || unit.MemberIndices.Contains(rec.LoopSyncParentIdx) ? 1 : 0) > 0
+                            && ships.TryGetValue(id, out RivalLoopShip ship))
                         {
                             RivalLaunch launch = ship.At(ut);
                             (RivalLaunch Of, RivalFlight Flight) had;
-                            bool has = copies.TryGetValue(rec.RecordingId, out had);
+                            bool has = copies.TryGetValue(id, out had);
                             if (!has || !had.Of.IsSame(launch))
                             {
                                 var watch = Stopwatch.StartNew();
-                                had = (launch, ship.AsFlown.MovedCopy(launch.Move, world.BridgeBodyOf, had.Flight));
+                                had = (launch, ship.AsFlown.MovedCopy(launch.Move, world.BridgeBodyOf, had.Flight, loop.Number));
                                 double ms = watch.Elapsed.TotalMilliseconds;
                                 if (has)
                                 {
@@ -126,7 +147,7 @@ namespace Parsek.Tests.LoopRules
                                     drawn.AllMs += ms;
                                     drawn.LongestMs = Math.Max(drawn.LongestMs, ms);
                                 }
-                                copies[rec.RecordingId] = had;
+                                copies[id] = had;
                                 positioner.ClearOrbitPlaybackCaches();
                             }
                             copy = had.Flight;
@@ -162,6 +183,12 @@ namespace Parsek.Tests.LoopRules
                             drawn.WorstFading = Math.Max(drawn.WorstFading, off);
                             continue;
                         }
+                        if (loop.IsListed && Hangs(ships[id], ut))
+                        {
+                            drawn.Hangs++;
+                            drawn.WorstHanging = Math.Max(drawn.WorstHanging, off);
+                            continue;
+                        }
                         if (!(off <= drawn.Worst))
                         {
                             drawn.Worst = off;
@@ -176,8 +203,12 @@ namespace Parsek.Tests.LoopRules
                             (world.BodyPos(place.BodyName, ut) + world.OrbitPos(place.Segment, ut) - own[0].Pos).magnitude);
                     }
             }
-            output.WriteLine(FormattableString.Invariant($"{fixture} ships={ships.Count} places={drawn.Places} unplaced={drawn.Unplaced} worst={drawn.Worst:F4} fading={drawn.WorstFading:F1} onMap={drawn.OnMap} worstOnMap={drawn.WorstOnMap:F4} copies={drawn.Copies} meanMs={drawn.AllMs / Math.Max(1, drawn.Copies):F3} longestMs={drawn.LongestMs:F2} samples={ships.Values.Max(s => s.AsFlown.Points.Count)} {drawn.Where}"));
-            return drawn;
+        }
+
+        private static bool Hangs(RivalLoopShip ship, double ut)
+        {
+            RivalMove move = ship.At(ut).Move;
+            return move.Flies.Parts.Exists(p => p.InSpace && ut >= move.Told.UT + p.AfterSeconds && ut <= move.Told.UT + p.UntilSeconds);
         }
 
         // As LaunchStretchesTests: 10 s after the last sample the own ghost is drawn beside its fall by an offset that fades out.
@@ -206,13 +237,22 @@ namespace Parsek.Tests.LoopRules
         [InlineData("tylo-bop-recorded")]
         [InlineData("vall-transfer-recorded")]
         [InlineData("vall-tylo-recorded")]
-        public void AFriendSeesEachShip_WhereItsOwnerDoes(string fixture)
+        public void AFriendSeesEachShip_WhereItsOwnerDoes(string fixture) => Seen(fixture, DrawnLaunches);
+
+        /// <summary>The same between planets, by the launches there are: the first is under way when a third is wanted.</summary>
+        [Theory]
+        [MemberData(nameof(EveryLoopBetweenPlanets))]
+        public void AFriendSeesEachShipBetweenPlanets_WhereItsOwnerDoes(string fixture) => Seen(fixture, DrawnLaunches);
+
+        private void Seen(string fixture, int launches)
         {
             Drawn drawn = FlyBeside(fixture);
-            Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
+            Assert.True(drawn.Places >= launches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
             Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
             Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map");
+            // On the chord between two samples, at the edge of a planet's space.
+            Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
         }
 
         /// <summary>The comparison sees a turn the wrong way round, and none.</summary>
@@ -225,5 +265,115 @@ namespace Parsek.Tests.LoopRules
             Assert.True(drawn.Worst > 100000.0, drawn.Worst + " m");
             Assert.True(drawn.WorstOnMap > 100000.0, drawn.WorstOnMap + " m on the map");
         }
+
+        /// <summary>It sees an arc of another launch, one that is a thousandth too wide, a turn that is a degree off, and a ship
+        /// that hangs a degree beside its place.</summary>
+        [Theory]
+        [InlineData("other-arcs")]
+        [InlineData("wider")]
+        [InlineData("turn")]
+        [InlineData("hangs")]
+        public void AWrongArcOrTurnBetweenPlanets_IsSeen(string wrong)
+        {
+            Drawn drawn = FlyBeside("duna-one-recorded", loop =>
+            {
+                StandingLoopLaunch first = loop.Launches[0];
+                if (wrong == "other-arcs")
+                {
+                    first.Orbits.Clear();
+                    first.Orbits.AddRange(loop.Launches[1].Orbits);
+                }
+                for (int i = 0; wrong == "wider" && i < first.Orbits.Count; i++)
+                {
+                    OrbitSegment orbit = first.Orbits[i];
+                    orbit.semiMajorAxis *= 1.001;
+                    first.Orbits[i] = orbit;
+                }
+                if (wrong == "turn")
+                    first.TurnDegrees += 1.0;
+                foreach (List<StandingLoopPart> parts in loop.LoopWays.SelectMany(w => w.Ships).Select(s => s.Parts))
+                    for (int i = 0; wrong == "hangs" && i < parts.Count; i++)
+                    {
+                        StandingLoopPart part = parts[i];
+                        part.TurnDegrees += part.InSpace ? 1.0 : 0.0;
+                        parts[i] = part;
+                    }
+            });
+            Assert.True((wrong == "hangs" ? drawn.WorstHanging : drawn.Worst) > 10000.0, drawn.Worst + " m, hanging " + drawn.WorstHanging);
+        }
+
+        /// <summary>
+        /// What is read ahead is worked out beside the game: its store holds no window more, its clocks none, it writes the same
+        /// lines when it comes to fly them, and it draws every ship at the same places to the last bit.
+        /// </summary>
+        [Theory]
+        [InlineData("duna-direct-recorded")]
+        [InlineData("duna-one-recorded")]
+        [InlineData("minmus-ground-duna-recorded")]
+        [InlineData("jool-bop-recorded")]
+        public void ReadingAhead_LeavesTheOwnGameAsItWas(string fixture)
+        {
+            List<string> alone = OwnGame(fixture, false, out string kept), read = OwnGame(fixture, true, out string keptToo);
+            Assert.Equal(kept, keptToo);
+            Assert.True(alone.Count > DrawnLaunches * DrawnDates, "only " + alone.Count + " lines");
+            Assert.Equal(alone, read);
+        }
+
+        // The places and the log lines of the own game over some launches of each ship, and what it kept before them.
+        private List<string> OwnGame(string fixture, bool reads, out string kept)
+        {
+            Reset();
+            rows.Clear();
+            log.Clear();
+            Fly(fixture);
+            // The store counts on from one flight to the next.
+            int solved = Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves;
+            if (reads)
+            {
+                Share(flight.NowUT);
+                Assert.NotEmpty(rows);
+            }
+            kept = Kept(solved);
+            var said = new List<string>();
+            List<Recording> all = PlaybackRows.All.ToList();
+            log.Clear();
+            GhostPlaybackLogic.FlightShips ships = null;
+            PlannedLoops.Units.Ships?.TryGet(UnitOf(0).OwnerIndex, out ships);
+            for (int s = 0; s < (ships?.Count ?? 1); s++)
+            {
+                GhostPlaybackLogic.LoopUnit unit = UnitOf(s);
+                var probe = new ReplayProbe(world, PlannedLoops.Units, all, unit);
+                var ghosts = new List<ProbeGhost>();
+                foreach (LaunchTable.Launch launch in LaunchTable.First(unit, DrawnLaunches))
+                    for (int k = 0; k < DrawnDates; k++)
+                    {
+                        double ut = unit.Launches.LaunchUT(launch.Cycle) + (k + 0.5) * (unit.Launches.EndUT(launch.Cycle) - unit.Launches.LaunchUT(launch.Cycle)) / DrawnDates;
+                        ghosts.Clear();
+                        foreach (int i in unit.MemberIndices)
+                            probe.Member(i, ut, ghosts);
+                        foreach (ProbeGhost ghost in ghosts)
+                            said.Add(FormattableString.Invariant($"{ghost.Member} {ut:R} {ghost.ReplayUT:R} {ghost.Pos.x:R} {ghost.Pos.y:R} {ghost.Pos.z:R}"));
+                    }
+            }
+            said.AddRange(log.Where(l => l.Contains("[Reaim")));
+            return said;
+        }
+
+        // How many windows the store of the game holds and has worked out, and the clocks of its units.
+        private static string Kept(int solvedBefore)
+        {
+            Parsek.Reaim.ReaimPlaybackResolver store = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            string kept = store.CachedWindowCount + " " + (store.MoonTurnSolves - solvedBefore);
+            foreach (GhostPlaybackLogic.LoopUnit unit in PlannedLoops.Units.UnitsByOwner.Values.OrderBy(u => u.OwnerIndex))
+            {
+                kept += " | " + CountIn(unit.MoonLaunch?.Turns, "byWindow");
+                foreach (string clocks in new[] { "moonTurnClocks", "climbClocks", "arrivalTurnClocks" })
+                    kept += " " + CountIn(typeof(GhostPlaybackLogic.LoopUnit).GetField(clocks, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(unit), "byCycle");
+            }
+            return kept;
+        }
+
+        private static int CountIn(object of, string field)
+            => of == null ? -1 : ((System.Collections.ICollection)of.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(of)).Count;
     }
 }

@@ -112,6 +112,27 @@ namespace Parsek.Tests
             Assert.Equal("t1 50000..60001 1+0; t1 60001..60002 1+0; t1 60002.. 1+12", Text(60002));
         }
 
+        /// <summary>Two ships of one mission under way at once: each has its row, and each goes on by itself.</summary>
+        [Fact]
+        public void EachShipOfAMission_HasItsOwnRow()
+        {
+            StandingLoop second(double now, double orbit = 0.0)
+            {
+                StandingLoop plan = Plan(now, first: 55000, orbit: orbit);
+                plan.Number = 1;
+                return plan;
+            }
+            Assert.Equal("t1 50000.. 0+12; t1 55000.. 0+12", Share(40000, Plan(40000), second(40000)));
+            Assert.Equal(new[] { 0, 1 }, rows.Select(r => r.Number));
+            Share(60000, Plan(60000), second(60000));
+            Assert.Equal(2, rows.Count);
+            Share(60001, Plan(60001), second(60001, 1000));
+            Assert.Equal("t1 50000.. 1+11; t1 55000..60001 1+0; t1 60001.. 1+12", Text(60001));
+            Assert.Equal(new[] { 0, 1, 1 }, rows.Select(r => r.Number));
+            Share(60002, Plan(60002));
+            Assert.Equal(new[] { 0 }, rows.Where(r => !r.UntilUT.HasValue).Select(r => r.Number));
+        }
+
         [Fact]
         public void TurnedOff_ItKeepsItsPastLaunches_AndNoneAfterTheDate()
         {

@@ -321,12 +321,16 @@ namespace Parsek.Tests
                 else if (call.IsMatch(text))
                 {
                     callers.Add(rel);
-                    Assert.Contains("ResolveReaimWindow(", text);
+                    // Asked for a launch by its number, it has no date to make a window of.
+                    if (rel == "Missions/LaunchStretches.cs")
+                        Assert.Equal(call.Matches(text).Count, Regex.Matches(text, @"ReaimSchedule\.Value, launch, out _\)").Count);
+                    else
+                        Assert.Contains("ResolveReaimWindow(", text);
                 }
             }
             callers.Sort(StringComparer.Ordinal);
             Assert.Equal(new[]
-                { "Controllers/ParsekFlightPlaybackHost.cs", "Ghost/GhostMapPresence.OrbitLines.cs" }, callers);
+                { "Controllers/ParsekFlightPlaybackHost.cs", "Ghost/GhostMapPresence.OrbitLines.cs", "Missions/LaunchStretches.cs" }, callers);
         }
 
         // The window pick before the fix: the plain cycle, with no launch hold.

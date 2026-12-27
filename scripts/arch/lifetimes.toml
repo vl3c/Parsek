@@ -1727,3 +1727,15 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.Reaim.ReaimPlaybackResolver"
+reason = "the arcs of a unit's windows; the store a caller asks for launches the game does not fly yet"
+[type.fields]
+aside = "scoped: set by Ask, put back by the Dispose of what it returns; null between calls"
+
+[[type]]
+name = "Parsek.Reaim.ClockAnswersAside"
+reason = "what the clocks of the units worked out from such a store"
+[type.fields]
+current = "scoped: set and put back together with ReaimPlaybackResolver::aside; null between calls"

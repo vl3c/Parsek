@@ -103,6 +103,31 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>A flight so long that several of its ships are under way has one place for each.</summary>
+        [Fact]
+        public void EachShipThatFliesALoopAtOnce_IsAShip()
+        {
+            ana.Says(s =>
+            {
+                for (int number = 0; number < 2; number++)
+                {
+                    var loop = new StandingLoop { TreeId = s.Recordings.Single(r => r.Id == "same").TreeId, FromUT = 1000, Number = number };
+                    var way = new StandingLoopWay();
+                    way.Ships.Add(new StandingLoopWayShip { RecordingId = "same" });
+                    way.Ships[0].Parts.Add(new StandingLoopPart { RecordedUT = 100, Seconds = 50, Orbit = -1 });
+                    loop.LoopWays.Add(way);
+                    loop.Launches.Add(new StandingLoopLaunch { UT = 1000 + 20 * number });
+                    s.Loops.Add(loop);
+                }
+            });
+            new RivalCacheBuilder(ana, bo).WriteTo(folder);
+
+            RivalStore store = Build();
+
+            Assert.Equal(new[] { (0, 1000.0), (1, 1020.0) }, store.LoopShips.Select(s => (s.Number, s.At(0).StartUT)));
+            Assert.Same(store.LoopShips[0].AsFlown, store.LoopShips[1].AsFlown);
+        }
+
         /// <summary>One ship for a recording however often its loop was changed; a flight that is not here yet has none.</summary>
         [Fact]
         public void TheLoopsOfAStanding_AreShipsOfItsFlights()

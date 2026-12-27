@@ -278,7 +278,7 @@ STANDING = _allowed(STANDING=_allowed(
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     # When and how often a looped mission leaves; never what it carries or why it waits.
-    LOOPS=_allowed(LOOP=_allowed("kind tree firstUT everyS startUT fromUT untilUT",
+    LOOPS=_allowed(LOOP=_allowed("kind tree firstUT everyS startUT fromUT untilUT number",
                                  SHIP=_allowed("recordingId startUT endUT drawnUntilUT"),
                                  # Told launch by launch: which part of a shared flight when, and its turn.
                                  WAY=_allowed("", SHIP=_allowed("recordingId part")),

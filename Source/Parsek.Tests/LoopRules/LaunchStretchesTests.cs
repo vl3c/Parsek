@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -37,7 +39,7 @@ namespace Parsek.Tests.LoopRules
         private sealed class Told
         {
             internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced;
-            internal double WorstMetres, WorstFadingMetres;
+            internal double LongestMs, WorstMetres, WorstFadingMetres;
             internal string Worst;
             internal readonly List<string> Refused = new List<string>();
         }
@@ -47,11 +49,18 @@ namespace Parsek.Tests.LoopRules
             var told = new Told();
             var probe = new ReplayProbe(f);
             var ghosts = new List<ProbeGhost>();
+            ReaimPlaybackResolver aside = ReaimPlaybackResolver.Beside();
             foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, Launches))
             {
                 DrawnLaunch drawn;
                 string why;
-                if (!LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why))
+                bool read;
+                var watch = Stopwatch.StartNew();
+                // As the exporter asks: beside the store the ghosts are drawn from.
+                using (ReaimPlaybackResolver.Ask(aside))
+                    read = LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why);
+                told.LongestMs = Math.Max(told.LongestMs, watch.Elapsed.TotalMilliseconds);
+                if (!read)
                 {
                     told.Refused.Add(why.Split(':')[0]);
                     output.WriteLine(f.Name + " launch " + launch.Cycle + " refused " + why);
@@ -105,13 +114,13 @@ namespace Parsek.Tests.LoopRules
                         {
                             told.WorstMetres = off;
                             told.Worst = what + " recorded " + ghosts[0].ReplayUT.ToString("R") + " said " + at.RecordedAt(ut).ToString("R")
-                                + " turn " + at.TurnDegrees.ToString("R") + " round " + ghosts[0].Body + (at.Orbit.HasValue ? " own orbit" : "") + (at.Stands ? " stands" : "");
+                                + " turn " + at.TurnDegrees.ToString("R") + " round " + ghosts[0].Body + (at.Orbit.HasValue ? " own orbit" : "") + (at.InSpace ? " hangs" : at.Stands ? " stands" : "");
                         }
                     }
             }
             output.WriteLine(f.Name + " " + LaunchTable.Kind(f.Unit) + " launches=" + told.Launches + " stretches=" + told.Stretches + " ownOrbits=" + told.OwnOrbits
                 + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " worst=" + told.WorstMetres.ToString("F3")
-                + " fading=" + told.WorstFadingMetres.ToString("F1") + " " + told.Worst);
+                + " fading=" + told.WorstFadingMetres.ToString("F1") + " ms=" + told.LongestMs.ToString("F1") + " " + told.Worst);
             return told;
         }
 
@@ -149,9 +158,8 @@ namespace Parsek.Tests.LoopRules
         // Every loop the reader does not say yet, by the reason it gives for each of the launches. The others are all said.
         private static readonly Dictionary<string, string> Refused = new[]
         {
-            (LaunchStretchReader.BetweenPlanets, "dres-orbit duna-aerocapture duna-direct duna-direct-landing duna-ike duna-long-park-landing duna-one "
-                + "duna-park duna-slow-trip eeloo-orbit eve-gilly interbody-route jool-bop jool-laythe jool-laythe-bop jool-orbit jool-pol jool-tour "
-                + "jool-tylo jool-vall kerbin-return minmus-duna minmus-ground-duna minmus-kpark-duna moho-orbit mun-duna"),
+            (LaunchStretchReader.Tilted, "minmus-duna minmus-kpark-duna"),
+            (LaunchStretchReader.BetweenBodies, "interbody-route"),
             (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
             (LaunchStretchReader.Station, "bdock bdock-origin-redock bdock-redock-transfer bdock-relative bdock-second-dock bdock-station-flown "
                 + "depot-route duna-station-ike duna-station-landing duna-two-stations ike-station minmus-station station-direct station-phasing "
@@ -173,7 +181,7 @@ namespace Parsek.Tests.LoopRules
         {
             var names = Every().Select(n => (string)n[0]).ToList();
             Assert.Empty(Refused.Keys.Except(names));
-            Assert.Equal("76 loops, 19 said; between-planets 26, shorter-than-the-flight 13, station 16, tour 2",
+            Assert.Equal("76 loops, 42 said; shorter-than-the-flight 13, station 16, tilted-turn 2, tour 2, waits-between-two-bodies 1",
                 names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
                 + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
         }

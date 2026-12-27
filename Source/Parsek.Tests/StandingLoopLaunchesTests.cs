@@ -65,9 +65,9 @@ namespace Parsek.Tests
 
         private static string Text(StandingLoop l)
         {
-            return FormattableString.Invariant($"{l.TreeId} {l.FromUT:R} {l.UntilUT:R}: ")
+            return FormattableString.Invariant($"{l.TreeId} {l.FromUT:R} {l.UntilUT:R}{(l.Number > 0 ? " number " + l.Number : "")}: ")
                 + string.Join("; ", l.LoopWays.Select(w => string.Join(", ", w.Ships.Select(s => s.RecordingId.Substring(30) + string.Concat(s.Parts.Select(p =>
-                    FormattableString.Invariant($" [{p.AfterSeconds:R} {p.RecordedUT:R} {p.Seconds:R} {p.TurnDegrees:R} {p.Stands} {p.Orbit}]")))))))
+                    FormattableString.Invariant($" [{p.AfterSeconds:R} {p.RecordedUT:R} {p.Seconds:R} {p.TurnDegrees:R} {p.Stands}{(p.InSpace ? " InSpace" : "")} {p.Orbit}]")))))))
                 + " | " + string.Join(", ", l.Launches.Select(n => FormattableString.Invariant($"{n.UT:R} {n.TurnDegrees:R} {n.Way}")
                     + string.Concat(n.Orbits.Select(o => FormattableString.Invariant(
                         $" {o.bodyName} {o.semiMajorAxis:R} {o.eccentricity:R} {o.inclination:R} {o.longitudeOfAscendingNode:R} {o.argumentOfPeriapsis:R} {o.meanAnomalyAtEpoch:R} {o.epoch:R}")))));
@@ -105,6 +105,35 @@ namespace Parsek.Tests
             });
         }
 
+        /// <summary>A ship that waits in space, where it is recorded or on an orbit of the launch's own, and a further ship that
+        /// flies the loop at the same time.</summary>
+        [Fact]
+        public void AShipThatHangsInSpace_AndAFurtherShip_AreReadAndWritten()
+        {
+            Standing s = Read(With(Listed(), Listed(change: r =>
+            {
+                r.SetValue("number", "2", true);
+                r.GetNode("WAY").GetNodes("SHIP")[0].AddValue("part", "1150.5 1110.75 20 3 hangs0");
+                r.GetNode("WAY").GetNodes("SHIP")[1].AddValue("part", "310 320 20 0 hangs");
+            })));
+            Assert.Empty(s.LoopsPassedOver);
+            Assert.Equal(new[] { 0, 2 }, s.Loops.Select(l => l.Number));
+            Assert.Contains("[1150.5 1110.75 20 3 True InSpace 0], 02 [290 300 20 0 False -1] [310 320 20 0 True InSpace -1]", Text(s.Loops[1]));
+            byte[] bytes = StandingCodec.Write(s, 1);
+            Assert.Equal(s.Loops.Select(Text), Read(bytes).Loops.Select(Text));
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+            Assert.DoesNotContain("number", StandingCodec.LoopsText(new List<StandingLoop> { s.Loops[0] }));
+        }
+
+        [Fact]
+        public void OneShip_HasOneRowAtADate()
+        {
+            Action<ConfigNode> second = Listed(change: r => r.SetValue("number", "1", true));
+            Standing s = Read(With(Listed(), second, second));
+            Assert.Equal(new[] { "loops-overlap" }, s.LoopsPassedOver);
+            Assert.Equal(new[] { 0, 1 }, s.Loops.Select(l => l.Number));
+        }
+
         /// <summary>
         /// The build before this one reads the kind first and passes over every kind but "even", whatever else the row holds.
         /// This one does the same with a kind it does not know, by the same line.
@@ -134,6 +163,13 @@ namespace Parsek.Tests
         [InlineData("WAY/SHIP", "part", "0 10.25 100.5 361 -", "bad-value:part")]
         [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0", "bad-value:part")]
         [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 -1", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 hangs-1", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 hangsup", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 hangs1", "bad-value:orbit")]
+        [InlineData("", "number", "0", "bad-value:number")]
+        [InlineData("", "number", "-1", "bad-value:number")]
+        [InlineData("", "number", "100", "bad-value:number")]
+        [InlineData("", "number", "two", "bad-value:number")]
         [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 1", "bad-value:orbit")] // an orbit the launches do not have
         [InlineData("LAUNCH", "ut", "", "missing:ut")]
         [InlineData("LAUNCH", "ut", "NaN", "bad-number:ut")]

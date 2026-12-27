@@ -312,7 +312,7 @@ namespace Parsek
         private GhostPlaybackLogic.LoopUnitSet of, listsOf;
         private int atVersion;
         private List<PlainLoop> loops;
-        // By mission, those of the plan before too until this one is read.
+        // By mission and ship, those of the plan before too until this one is read.
         private Dictionary<string, LaunchList> lists = new Dictionary<string, LaunchList>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> said = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -350,13 +350,18 @@ namespace Parsek
                     && units.UnitsByOwner.TryGetValue(owner, out GhostPlaybackLogic.LoopUnit unit))
                 {
                     LaunchList list;
+                    List<LaunchList> made;
                     if (PlainLoops.TryRead(mission, tree, unit, PlaybackRows.WithoutTails, PlannedLoops.Bodies, nowUT, DrawnOn, out loop, out why))
                         loops.Add(loop);
-                    else if (why != PlainLoops.Waits && (before.TryGetValue(mission.Id, out list)
-                        || LaunchList.TryMake(mission, tree, unit, units, PlannedLoops.Bodies, nowUT, DrawnOn, out list, out why)))
+                    else if (why != PlainLoops.Waits && before.TryGetValue(mission.Id, out list))
                     {
-                        lists[mission.Id] = list;
-                        there.Add(mission.Id);
+                        for (int s = 0; before.TryGetValue(ShipRowId.Of(mission.Id, s), out list); s++)
+                            Keep(list);
+                        continue;
+                    }
+                    else if (why != PlainLoops.Waits && LaunchList.TryMake(mission, tree, unit, units, PlannedLoops.Bodies, nowUT, DrawnOn, out made, out why))
+                    {
+                        made.ForEach(Keep);
                         continue;
                     }
                 }
@@ -373,12 +378,19 @@ namespace Parsek
                     said.Remove(gone);
             }
             return loops;
+
+            void Keep(LaunchList list)
+            {
+                lists[list.Key] = list;
+                there.Add(list.Key);
+            }
         }
 
         /// <summary>Notes what came of a list that has been read as far as it is wanted.</summary>
         internal void SayRead(LaunchList list)
         {
-            Say(list.MissionId, list.Launches.Count > 0 ? "loop shared: tree=" + list.TreeId + " by its launches ships=" + list.Launches[0].Ships.Count.ToString(CultureInfo.InvariantCulture)
+            Say(list.Key, list.Launches.Count > 0 ? "loop shared: tree=" + list.TreeId + " by its launches ships=" + list.Launches[0].Ships.Count.ToString(CultureInfo.InvariantCulture)
+                    + (list.Ship > 0 ? " number=" + list.Ship.ToString(CultureInfo.InvariantCulture) : "")
                 : "loop not shared: tree=" + list.TreeId + " reason=" + (list.Why ?? LaunchStretchReader.NoLaunch));
         }
 

@@ -194,7 +194,7 @@ namespace Parsek.Reaim
         {
             if (window < 0)
                 return default(MoonWindowTurn);
-            if (!byWindow.TryGetValue(window, out MoonWindowTurn turn))
+            if (!byWindow.TryGetValue(window, out MoonWindowTurn turn) && !ClockAnswersAside.TryGet(this, window, out turn))
             {
                 MoonTurnAnswer SolveAt(double departureUT) => solveAt(window, departureUT);
                 turn = lapsOnly ? default(MoonWindowTurn) : planetGround != null
@@ -223,7 +223,8 @@ namespace Parsek.Reaim
                         onLap.TurnDegrees = 0.0;
                     turn = onLap.ExitFixed || lapsOnly ? onLap : turn;
                 }
-                byWindow[window] = turn;
+                if (!ClockAnswersAside.Keep(this, window, turn))
+                    byWindow[window] = turn;
             }
             return turn;
         }

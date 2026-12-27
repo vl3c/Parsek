@@ -136,6 +136,8 @@ namespace Parsek.Reaim
                 cacheByKey[key] = entry;
                 return true;
             }
+            if (TryTakeFromTheGame(key, out entry))
+                return true;
             if (failedBuilds.Contains(key))
             {
                 entry = default(CacheEntry);

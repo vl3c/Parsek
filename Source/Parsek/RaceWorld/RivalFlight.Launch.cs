@@ -30,6 +30,10 @@ namespace Parsek
             private double groundTurn;
             private Quaternion attitude;
 
+            /// <summary>The same place shown at <paramref name="ut"/>, for a ship that stays at a recorded date.</summary>
+            internal Turned Until(double ut)
+                => new Turned { By = ut - RecordedFrom, Turn = Turn, FromUT = FromUT, UntilUT = UntilUT, RecordedFrom = RecordedFrom, RecordedUntil = RecordedUntil };
+
             internal double Longitude(double longitude, string bodyName, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
             {
                 Know(bodyName, bodies);
@@ -132,6 +136,7 @@ namespace Parsek
             trackSections = new List<TrackSection>(flown.trackSections.Count);
 
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
+            double hangStep = HangStep(flown, move, bodies);
             double drawnUntil = double.NaN;
             for (int i = 0; i < parts.Count; i++)
             {
@@ -147,7 +152,9 @@ namespace Parsek
                     notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
                     continue;
                 }
-                if (parts[i].Orbit >= 0)
+                if (parts[i].InSpace)
+                    AddHanging(flown, part, parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, bodies, hangStep);
+                else if (parts[i].Orbit >= 0)
                     AddOwnOrbit(flown, part, move.Told.Orbits[parts[i].Orbit]);
                 else if (parts[i].Stands)
                     AddStanding(flown, part, PoseAt(flown, part.RecordedFrom), bodies);
@@ -347,6 +354,71 @@ namespace Parsek
             {
                 environment = SegmentEnvironment.SurfaceStationary, referenceFrame = ReferenceFrame.Absolute, startUT = since, endUT = part.UntilUT,
                 frames = new List<TrajectoryPoint> { from, until }, checkpoints = new List<OrbitSegment>(),
+            });
+        }
+
+        // How far the ground turns between two samples of a ship that hangs in space, more where one launch would have more samples
+        // than the most: it is drawn on the chord between two, which is 10 m off for 0.1 degrees where Duna's pull begins.
+        private const double HangStepDegrees = 0.05;
+        private const int MostHangSamples = 7200;
+
+        private static double HangStep(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            double degrees = 0.0;
+            foreach (StandingLoopPart part in move.Flies.Parts)
+                if (part.InSpace)
+                    degrees += part.Seconds * DegreesPerSecond(part.Orbit >= 0 ? move.Told.Orbits[part.Orbit].bodyName : PoseAt(flown, part.RecordedUT)?.bodyName, bodies);
+            return Math.Max(HangStepDegrees, degrees / MostHangSamples);
+        }
+
+        private static double DegreesPerSecond(string body, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            double day = body == null ? 0.0 : Math.Abs(bodies(body)?.Rotation.RotationPeriod ?? 0.0);
+            return day > 0.0 ? 360.0 / day : 0.0;
+        }
+
+        // A place in space goes back over the ground as fast as that turns on.
+        private void AddHanging(RivalFlight flown, Turned part, OrbitSegment? orbit, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, double step)
+        {
+            TrajectoryPoint? pose = PoseAt(flown, part.RecordedFrom);
+            if (orbit.HasValue)
+            {
+                OrbitSegment there = orbit.Value;
+                there.startUT = part.RecordedFrom - 1.0;
+                there.endUT = part.RecordedFrom + 1.0;
+                string body;
+                double latitude, longitude, altitude;
+                if (TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(new List<OrbitSegment> { there }, part.RecordedFrom, name => bodies(name)?.Rotation,
+                        out body, out latitude, out longitude, out altitude))
+                    pose = new TrajectoryPoint
+                    {
+                        bodyName = body, latitude = latitude, longitude = longitude, altitude = altitude,
+                        rotation = pose?.rotation ?? Quaternion.identity, recordedGroundClearance = double.NaN,
+                    };
+                else
+                    pose = null;
+            }
+            if (!pose.HasValue)
+            {
+                notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
+                return;
+            }
+            TrajectoryPoint at = pose.Value;
+            at.ut = part.RecordedFrom;
+            at.velocity = Vector3.zero;
+            double lasts = part.UntilUT - part.FromUT;
+            int steps = (int)Math.Max(1.0, Math.Min(MostHangSamples, Math.Ceiling(lasts * DegreesPerSecond(at.bodyName, bodies) / step)));
+            var frames = new List<TrajectoryPoint>(steps + 1);
+            for (int i = 0; i <= steps; i++)
+            {
+                TrajectoryPoint sample = part.Until(part.FromUT + lasts * i / steps).Moved(at, bodies);
+                frames.Add(sample);
+                AddPoint(sample);
+            }
+            trackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = part.FromUT, endUT = part.UntilUT,
+                frames = frames, checkpoints = new List<OrbitSegment>(),
             });
         }
 

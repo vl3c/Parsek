@@ -27,7 +27,9 @@ namespace Parsek.Reaim
         // delivery clock) reads ONE entry per window. Member ids are globally unique, and the key
         // carries a digest of everything the build reads (ReaimWindowDigest), so one shared cache is
         // safe across scenes, units and edits.
-        internal static readonly ReaimPlaybackResolver Shared = new ReaimPlaybackResolver();
+        // While somebody asks for launches the game does not fly (ReaimPlaybackResolver.Aside.cs) it is another one.
+        internal static ReaimPlaybackResolver Shared => aside ?? game;
+        private static readonly ReaimPlaybackResolver game = new ReaimPlaybackResolver();
 
         private struct CacheEntry
         {
@@ -578,6 +580,8 @@ namespace Parsek.Reaim
                 cacheByKey[key] = entry;
                 return true;
             }
+            if (TryTakeFromTheGame(key, out entry))
+                return true;
             // A build that threw for these inputs answers "no answer" (faithful) for the session.
             if (failedBuilds.Contains(key))
             {
