@@ -16,6 +16,12 @@ Not released yet.
   tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
 - **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+- **The map shows a ship's burn right after it leaves a station,** also when the station's own
+  recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
+  planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
+- **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long
+  after the recording's end that is. (SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS)
 
 ---
 

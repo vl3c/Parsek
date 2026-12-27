@@ -109,19 +109,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TAIL-SEED-ZUP-TURN-ON-THE-MAP: a ghost's map orbit made from its last recorded frames may be turned by the world axes' own angle [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; map and Tracking Station, low; read from the code only, not seen]
+## ~~TAIL-SEED-ZUP-TURN-ON-THE-MAP~~: a ghost's map orbit made from its last recorded frames was turned by the world axes' own angle [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; map and Tracking Station, low; read from the code only, not seen] [FIXED 2026-12-27, not flown yet: LAB-7, V20M, V20T, and the in-game test `GhostMapGapGlideSeedsInertialPositionUnderLoopShift`]
 
-- `OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocity` lifts the last frames to the frame of their own moment (longitude plus the body's rotation angle), which is already the frame stored orbits use. It hands them to stock's `Orbit.UpdateFromStateVectors`, which takes positions in the world axes of now and turns them by `Planetarium.Zup` once more. The node is then off by `Planetarium.InverseRotAngle`, which is zero only until the first flight below a body's inverse-rotation altitude in a session.
-- Readers: the map-presence tail seed (`TailSeedUse.MapPresence`) and the orbit-raise gap glide. No real ship.
-- Fix idea: `BallisticExtrapolator.CreateSegmentStoredFrame` over the same lifted pair, as the spawn seed does now. First measure it: compare the drawn orbit with the frames in a session that has flown below 100 km over Kerbin.
+- The double turn was real, from decompiled stock (1.12.5): `Orbit.UpdateFromStateVectors` does `pos = Planetarium.Zup.LocalToWorld(pos)` and then reads the elements, so it wants a place in the world axes of now. A place over the ground is in those axes after a turn by `CelestialBody.directRotAngle` (`BodyFrame`), and `CBUpdate` keeps `directRotAngle = rotationAngle - Planetarium.InverseRotAngle`. `OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocityWithEpoch` turned the last frame by the whole `rotationAngle` of its own time, which is the frame the stored node is measured in, and `UpdateFromStateVectors` added `InverseRotAngle` once more. The node came out off by exactly that angle.
+- The angle is zero until a vessel first flies below a body's inverse-rotation altitude (100 km over Kerbin) in a session. It grows for as long as one does and stays afterwards.
+- Both readers had it: the map-presence tail seed (`TailSeedUse.MapPresence`) and the orbit-raise gap glide. No real ship.
+- The elements are now set in the stored frame (`OrbitReseed.TryBuildStoredFrameElements`, with `BallisticExtrapolator.CreateSegmentStoredFrame`), as the spawn seed does. Unit tests at Zup angles of 0, 73 and -140 degrees.
 
 ---
 
-## SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS: an Orbiting recording with no terminal orbit spawns where its last point is, whatever the time [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; spawn, low; read from the code only]
+## ~~SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS~~: an Orbiting recording with no terminal orbit spawned where its last point is, whatever the time [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; spawn, low; read from the code only] [FIXED 2026-12-27, not flown yet: unit tests only]
 
-- Such a recording does not take the orbit route (`ShouldUseRecordedTerminalOrbitSpawnState` needs a terminal orbit). It spawns at its last point's latitude and longitude at the moment of the spawn, so a wait puts it off by the whole way it would have flown.
-- Three of the committed fixtures' 262 Orbiting recordings are like that, all `b9-upper-b` copies in the refly-midsession-saved family.
-- Fix idea: let the last coast frames give the orbit there too.
+- Such a recording did not take the orbit route (`ShouldUseRecordedTerminalOrbitSpawnState` needed a terminal orbit). It spawned at its last point's latitude and longitude at the moment of the spawn, so a wait put it off by the whole way it would have flown.
+- It now takes that route when its last coast gives the orbit (`VesselSpawner.LastCoastGivesSpawnOrbit`): the spawn seed's own checks pass (`OrbitSeedResolver.TryDeriveTailOrbitSeed`), the orbit is closed, and nothing was flown after the coast (a section of another kind past it, or a point more than 1 s later). With a stored orbit a later burn shows in its epoch; here only the recording tells. Every spawn reads this one answer: end of recording, Space Center, chain tip, blocked tip, Ready row, the coast of a waiting ghost.
+- Otherwise it spawns at its last point as before, with one log line: `Orbiting recording without a terminal orbit spawns at its last point: ... reason=...`.
+- An orbit found this way goes through the same safety check as a stored one: a ship whose orbit dips into the air waits for a safe altitude or is not spawned.
+- No committed fixture reaches the new way: the three Orbiting recordings without a terminal orbit (`b9-upper-b` in the refly-midsession-saved family) are made up, with no velocities and no sections, and keep the old path. A lane would need a recording that ends in a coast with its terminal orbit keys taken out, and a spawn some minutes after its end.
 
 ---
 
@@ -131,12 +134,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## GHOST-MAP-SITUATION-FLIPS-WHILE-ITS-LINE-IS-FADED: a looped ghost on an open orbit whose map line is faded out changes its situation about ten times a second [FILED 2026-12-25 from FFL-97 `2026-12-25_1648`; map, low, nothing seen by the player]
+## ~~GHOST-MAP-SITUATION-FLIPS-WHILE-ITS-LINE-IS-FADED~~: a ghost on the map changes its situation many times a second, and its orbit is wrong on about every second frame [FILED 2026-12-25 from FFL-97 `2026-12-25_1648`; map, low, nothing seen by the player] [FIXED 2026-12-27, not flown yet: FFL-97]
 
-- The log shows 445 `Ghost map vessel situation owned` lines in 12 s for the Pol probe after its pass, SUB_ORBITAL and ESCAPING in turn. The situation is read from the orbit of the ghost, and that has two writers while the line is held faded out (`lineRule=held-faded-out`): the icon stands on a carrier orbit made for its place (`Placed reseed`, below the ground of Jool, so SUB_ORBITAL), and every tenth of a second the segment update puts the real, open orbit back (ESCAPING).
-- No event is fired (the policy writes both fields), the icon stays where it belongs. From the code it is not new with the probes: it needs only an open orbit and a faded line (not looked for in older logs). The real orbit is put aside and restored when the line shows again.
-- Seen again 2026-12-26, wider than the title: in the owner's Jool rewatch (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC) it made 35,965 log lines, on ghosts whose line was not faded too. A second cause: when the game draws more than one frame in a physics tick, the time step is zero, the velocity taken from two places comes out as zero (`GhostIconPlacedWriter.FiniteDifferenceVelocity`) and is replaced by 0.5 m/s eastward (`GhostIconPlacement`), so about every second frame the ghost has a wrong orbit. The icon stands right.
-- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside. For the second cause: keep the last velocity when the time did not move on.
+- Seen: 445 `Ghost map vessel situation owned` lines in 12 s for the Pol probe after its pass (SUB_ORBITAL and ESCAPING in turn), and 35,965 log lines in the owner's Jool rewatch (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC), there also on ghosts whose line was not faded.
+- Cause, for both: the game draws more frames than it makes physics ticks. On a frame with no tick the time step is zero, and `GhostIconPlacedWriter.FiniteDifferenceVelocity` gave a velocity of zero, replaced by 0.5 m/s eastward (`GhostIconPlacement.ComputeCarrierSeedVelocity`): an orbit that falls to the ground, on every such frame.
+- The writer now keeps the last velocity on such a frame. It drops it when the clock went back, the body or the recording changed, or the recorded clock jumped under the live one (a loop that starts again, a cut wait). Before, a loop's restart also gave one frame a velocity across the whole jump.
+- The second writer named here before (the segment update puts the real orbit back while the line is held faded out) is real, but it runs in `ParsekFlight.Update` and the placement pass writes the carrier again before stock reads the situation in `Vessel.LateUpdate`, so on its own it should not have shown. The situation no longer hangs on it: while the line is held off, it is read from the conic put aside.
 
 ---
 
@@ -201,12 +204,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## MAP-ICON-BESIDE-A-TRIMMED-RECORDING: a ship recorded beside a station or probe gets no map updates once the other one's recording has ended [FILED 2026-12-26 from lane FFL-123's first flight `2026-12-26_1254`; replays, loops and routes on the map, low; OPEN]
+## ~~MAP-ICON-BESIDE-A-TRIMMED-RECORDING~~: a ship recorded beside a station or probe got no map updates once the other one's recording had ended [FILED 2026-12-26 from lane FFL-123's first flight `2026-12-26_1254`; replays, loops and routes on the map, low] [FIXED 2026-12-27, not flown yet: FFL-123]
 
-- The recording of a ship that only coasts is cut to about its first 10 s (`RecordingOptimizer.TrimBoringTail`), also when another ship's recording is written relative to it for longer. The map pass then finds no place for the anchor (`relative-anchor-unresolved: reason=anchor-out-of-recorded-range`, `update-state-vector-skip ... reason=anchor-not-found`) and skips the update.
+- The recording of a ship that only coasts is cut to about its first 10 s (`RecordingOptimizer.TrimBoringTail`), also when another ship's recording is written relative to it for longer. The map pass then found no place for the anchor (`relative-anchor-unresolved: reason=anchor-out-of-recorded-range`, `update-state-vector-skip ... reason=anchor-not-found`) and skipped the update.
 - Real recordings have it: after the undock from a station in `station-direct-recorded` (98 s), `station-phasing-recorded` (100 s), `station-stay-recorded` (69 s), `station-trio-recorded` (165 s and 71 s), `interbody-route-recorded` (13 to 36 s). FFL-123: 48 s, on both launches.
-- What the player sees, read from the code and not looked at in the game: the icon should not stand still. A skipped update leaves the map ghost on the orbit it had (`UpdateGhostOrbitFromStateVectors`), and it coasts on along it. It can be wrong when the ship burns in those seconds (the icon stays on the old orbit until the section ends), and missing when the map ghost is first made in them (`CreateGhostVesselFromStateVectors` finds no place either). The ship in the flight view is drawn from its body-fixed samples and is not touched.
-- Fix: in `ResolveStateVectorWorldPosition`, when the anchor does not resolve, take the section's own `bodyFixedFrames`, as is done for parent-anchored debris and sections beside another tree's ship.
+- What it did, read from the code and not looked at in the game: the map ghost coasted on along the orbit it had, wrong as soon as the ship burned, and it was missing when it was first made in those seconds.
+- `ResolveStateVectorWorldPosition` now takes the section's own `bodyFixedFrames` when the anchor has no pose (`TryResolveFromBodyFixedSamples`): two samples at least, the time inside their range, never clamped, the place between the two around it. An anchor that resolves is used as before.
+- Two things the place alone did not give. The velocity comes from the same two samples (`ResolveBodyFixedSampleSeedVelocity`): the recorded vector is in the axes of the recording's own session, and in a loop it would have put a coasting ship on a wrong orbit where the skip had left it on the right one. And a burn between two orbits keeps the orbits' own frame there (`ShouldSeedGapGlideInertial`), as in an Absolute section.
+- Log: `State vector placed from the section's body-fixed samples: rec=...`, and `branch=BodyFixedPrimary` on the update line.
 
 ---
 

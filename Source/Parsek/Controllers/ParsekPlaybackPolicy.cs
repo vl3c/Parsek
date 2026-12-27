@@ -502,9 +502,7 @@ namespace Parsek
                 // A re-spawn can keep the pid (a chain tip): its window starts anew.
                 standingSpawns.Remove(rec.SpawnedVesselPersistentId);
 
-                if ((rec.TerminalStateValue == TerminalState.Orbiting
-                        && VesselSpawner.HasRecordedTerminalOrbit(rec))
-                    || Recording.IsEscapeTrajectoryTerminal(rec))
+                if (VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec))
                 {
                     uint terminalOldPid = rec.SpawnedVesselPersistentId;
                     rec.VesselSpawned = false;
