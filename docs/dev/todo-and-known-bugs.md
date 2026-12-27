@@ -21,13 +21,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## HARNESS-RESULTS-TRIM: busy flight days fill the disk with old test flights' saves and pictures [FILED 2026-12-27 from the owner's question what used 40 GB in two days; test tooling only, no player sees it; BUILT, off until the owner switches it on]
+## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
-Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight results in the `Parsek-req-*` worktrees and 17 GB of logs and saved results. The retention passes bound each worktree by count, not by age and not over all worktrees.
-
-**Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay. `run.py` calls it for its own worktree only while the owner's switch file is on.
-
-**Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
+- Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.
+- Cause: `SupersedeCommit.PickNamedSealingRow` passes over a milestone with no award, but the rows added later for a milestone's crew kind and for an unpaid record reach were not in that test. Which slots are refused did not change, and the player reads the same sentence either way.
+- Fix: `IsZeroAwardMilestone` covers both types (`ReFlyValueGateTests.PickNamedSealingRow_PassesOverProgressRowsThatPayNothing`). LAB-10 and RF-L1 accept only `ScienceLabEarning` now.
 
 ---
 
@@ -447,6 +445,16 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Known limits of the replayed parts are listed in the archived text and `docs/dev/mod-compatibility-notes.md`.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
+
+---
+
+## HARNESS-RESULTS-TRIM: busy flight days fill the disk with old test flights' saves and pictures [FILED 2026-12-27 from the owner's question what used 40 GB in two days; test tooling only, no player sees it; BUILT, off until the owner switches it on]
+
+Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight results in the `Parsek-req-*` worktrees and 17 GB of logs and saved results. The retention passes bound each worktree by count, not by age and not over all worktrees.
+
+**Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay. `run.py` calls it for its own worktree only while the owner's switch file is on.
+
+**Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
 
 ---
 

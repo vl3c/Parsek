@@ -527,6 +527,20 @@ namespace Parsek.Tests
             Assert.Same(bare, SupersedeCommit.PickNamedSealingRow(new List<GameAction> { bare }));
         }
 
+        [Theory]
+        [InlineData(GameActionType.MilestoneKindAchieved)]
+        [InlineData(GameActionType.MilestoneRecordReached)]
+        public void PickNamedSealingRow_PassesOverProgressRowsThatPayNothing(GameActionType type)
+        {
+            // LAB-10: one lab transmit files the crew kind and the bare milestone ahead of the
+            // lab earning at the same UT; the refusal names the lab earning.
+            var progress = new GameAction { ActionId = "act_progress", Type = type, RecordingId = "rec_a", UT = 1.0 };
+            var bare = Milestone("act_bare", "rec_a", 1.0, 0f);
+            var lab = new GameAction { ActionId = "act_lab", Type = GameActionType.ScienceLabEarning, RecordingId = "rec_a", UT = 1.0 };
+            Assert.Same(lab, SupersedeCommit.PickNamedSealingRow(new List<GameAction> { progress, bare, lab }));
+            Assert.Same(progress, SupersedeCommit.PickNamedSealingRow(new List<GameAction> { progress }));
+        }
+
         [Fact]
         public void Gate_RowOnAChainSiblingOfTheTip_Seals()
         {

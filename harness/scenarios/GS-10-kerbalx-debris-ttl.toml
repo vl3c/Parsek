@@ -157,12 +157,12 @@ D9 = ["rewind-to-launch"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# MEASURED 8 on both stability flights (parent + six boosters + the crash's one pruned
-# stub, whose sidecars stay on disk until the next cold load - GS-7's count note). A
-# floor, for GS-7's reason: the crash's stub count is its part count.
-# RE-PINNED 2026-12-22 (lane review) from {7, none}: the last archived PASS
-# `2026-11-24_0412` read 8; this window holds on its last 6 PASS runs.
-count = { min = 8 }
+# The parent and its six boosters are always there; what the crash leaves is not. A piece of the
+# wreck still alive when the breakup window closes gets a recording of its own (8 in
+# `2026-11-24_0412`), one that is gone by then leaves a single point, which
+# PruneSinglePointDebrisLeaves drops (7 in `2026-11-15_1428` and `2026-12-27_0815`). So the
+# floor is 7 and there is no ceiling: the crash decides it.
+count = { min = 7 }
 
 [expectations.logContracts]
 # Every literal below was checked against its C# producer and against the four

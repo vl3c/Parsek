@@ -135,8 +135,9 @@ required = [
   # (since the 2026-10-20 value gate, design section 2.12 Rule 1) a milestone the re-fly
   # earned: the classifier reads a sealing row ahead of stableTerminalFocusSlot
   # (UnfinishedFlightClassifier.TryRejectRecordingScopedWorldAction), so the reason is
-  # `recordingAction:MilestoneAchievement:<ActionId>`. Re-pinned off the 2026-11-01 lane run (`_2353`).
-  "Auto-sealed re-fly slot=0 rec=rec_[0-9a-f]{32} rp=\\S+ mergeState=Immutable terminal=Orbiting reason=(classifierClosed:stableTerminalFocusSlot|structuralMutation:|recordingAction:MilestoneAchievement:)",
+  # `recordingAction:MilestoneAchievement:<ActionId>`, or `MilestoneKindAchieved` when the crew kind of the
+  # milestone (REPLAY-MANNED-UPGRADE-LOST) is the first sealing row. Re-pinned off the 2026-11-01 lane run (`_2353`).
+  "Auto-sealed re-fly slot=0 rec=rec_[0-9a-f]{32} rp=\\S+ mergeState=Immutable terminal=Orbiting reason=(classifierClosed:stableTerminalFocusSlot|structuralMutation:|recordingAction:Milestone(?:Achievement|KindAchieved):)",
   "FlipMergeStateAndClearTransient: session vessel tip rec=\\S+ (already Immutable|mergeState CommittedProvisional->Immutable)",
   "End reason=merged sess=",
 ]
