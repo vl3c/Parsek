@@ -128,7 +128,8 @@ namespace Parsek
         /// <summary>
         /// Every recording that ends at a seam: its chain's next piece, or the recordings its ending branch point
         /// opens, start within <see cref="MaxGapSeconds"/> of its end. Debris is no successor (a stage is not the
-        /// ship going on), and a ship that was destroyed is not carried on.
+        /// ship going on), and a ship that was destroyed is not carried on
+        /// (one whose predicted crash a later flight flew past is, <see cref="LinkedOldTip"/>).
         /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
         /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
         /// </summary>
@@ -151,7 +152,8 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording rec = recordings[i];
-                if (rec == null || rec.TerminalStateValue == TerminalState.Destroyed)
+                if (rec == null
+                    || (rec.TerminalStateValue == TerminalState.Destroyed && !LinkedOldTip.Is(rec, recordings)))
                     continue;
                 int next = NextPiece(recordings, chains, rec);
                 if (next >= 0)

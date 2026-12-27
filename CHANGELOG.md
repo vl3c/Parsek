@@ -100,6 +100,12 @@ Not released yet.
   funds" message later. (LAUNCH-CLAMP-REFUND-UNLEDGERED)
 - **A milestone another ship reaches on its own no longer counts for the flight you are on,** so
   dropping that flight does not take it away. (OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT)
+- **The Mission Profile no longer says a ship has no delta-v left** because its engine was switched
+  off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
+- **The Recordings tab no longer says "Destroyed" for a ship you later flew on,** and a watched loop
+  of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
+- **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
+  changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 
 ## 1.0.6
 

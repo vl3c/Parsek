@@ -87,6 +87,26 @@ namespace Parsek.Tests
         // catches: the live copy replacing the organized old tip (the union or the replace path),
         // a fold of an organized piece, the session re-merge rewriting an organized row, the
         // later burn read as part of commit 1's maneuver, or the appended rows left pending.
+        // The resumed recorder samples the ship at the commit end once more. Any other difference
+        // in the committed part still counts.
+        [Fact]
+        public void LiveHeadMismatch_TheResumeSampleAtTheCommitEnd_IsNone()
+        {
+            Recording With(params double[] uts)
+            {
+                var rec = new Recording { RecordingId = "r" };
+                foreach (double ut in uts)
+                    rec.Points.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin" });
+                return rec;
+            }
+            Recording committed = With(0, 50, 100);
+            Assert.Null(SplitRuleV4.LiveHeadMismatch(committed, With(0, 50, 100, 101), 100));
+            Assert.Null(SplitRuleV4.LiveHeadMismatch(committed, With(0, 50, 100, 100, 101), 100));
+            Assert.Equal("points 3!=4", SplitRuleV4.LiveHeadMismatch(committed, With(0, 50, 60, 99, 101), 100));
+            Assert.Equal("points 3!=5", SplitRuleV4.LiveHeadMismatch(committed, With(0, 50, 100, 100, 100), 100));
+            Assert.Equal("points 3!=2", SplitRuleV4.LiveHeadMismatch(committed, With(0, 100), 100));
+        }
+
         [Fact]
         public void LaterFlight_ThroughTheRealCommitAndPass_CommitOnesRowsByteEqual_TheLaterFlightAppended()
         {

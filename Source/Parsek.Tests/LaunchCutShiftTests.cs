@@ -289,6 +289,21 @@ namespace Parsek.Tests
                     falls.ExplicitEndUT = until;
                     Assert.Equal(until > 790.0 ? null : "ground-before-cut rec=x env=Approach at=660", Why(falls, out _));
                 }
+            // A predicted crash that a later flight of the ship flew past did not come down.
+            foreach (int version in new[] { SplitRuleV4.Version, 3 })
+            {
+                Recording passed = With(On("Duna", SegmentEnvironment.Approach, 660, 680));
+                passed.TerminalStateValue = TerminalState.Destroyed;
+                passed.TerminalPredicted = true;
+                passed.ExplicitEndUT = 680.0;
+                passed.SplitRuleVersion = version;
+                passed.ChainId = "c";
+                passed.ChainIndex = 0;
+                var next = new Recording { RecordingId = "next", ChainId = "c", ChainIndex = 1 };
+                GhostPlaybackLogic.DecideArrivalCutShift(cuts, 650.0, "Duna", false, true,
+                    new[] { ship, passed, next }, new[] { 0, 1, 2 }, b => "Sun", out _, out string flownPast);
+                Assert.Equal(version == 3 ? "ground-before-cut rec=x env=Approach at=660" : null, flownPast);
+            }
             // The clock has to stand the planet right after the cut.
             Assert.Null(Why(null, out _, clockSetFor: 790.0));
             Assert.Equal("clock-set-before-cut at=670", Why(null, out _, clockSetFor: 670.0));
