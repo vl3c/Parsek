@@ -562,7 +562,7 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
         winners = final_winners(view)
         at_load.append("\\[RaceBoard\\] Final board: winners=%s cutoffs=" % ",".join(
             sorted((p.player_id for p in winners))) + ANY + synced)
-        at_load.append("\\[RaceSync\\] Message posted: The \\w+ is over: %s\\s"
+        at_load.append("\\[RaceSync\\] Message posted: The game has ended: %s\\s"
                        % end_text(winners, lane.player))
     after = [synced + ANY + shared_whole(shared)]
     after += board(view.shared, synced + ANY, shared)

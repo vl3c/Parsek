@@ -25,7 +25,7 @@ namespace Parsek
         /// </summary>
         internal string ForScreen() => Look < 0 ? Text : "<color=" + Color + ">" + Text + "</color>";
 
-        /// <summary><c>Ana: Mun Landing, day 31 (2nd) color=#E0B0FF</c>.</summary>
+        /// <summary><c>Ana: Mun landing, day 31 (2nd) color=#E0B0FF</c>.</summary>
         internal string ForLog() => Look < 0 ? Text : Text + " color=" + Color;
 
         public override string ToString() => Text;

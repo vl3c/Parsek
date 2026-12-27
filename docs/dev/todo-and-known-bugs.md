@@ -2198,7 +2198,7 @@ Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclos
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
 What: the window shows the real time left. After the end it opens on the final board, with the winner or the joint
-winners above it, and `Now` shows the present one. "The race is over: Ana wins" is said once per
+winners above it, and `Now` shows the present one. "The game has ended: Ana wins" is said once per
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
 what. A first that changes hands after the end sends no message.
 
