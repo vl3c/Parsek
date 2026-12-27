@@ -150,6 +150,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(Row(Landing, "Carol", 40, "31.00"), Holders(true));
             Assert.Equal(ClaimStatus.SeenFirst, Marks(Landing, Ana, 31));
             Assert.Equal(ClaimStatus.SeenFirst, Marks(Landing, Bogdan, 35));
+            Assert.Equal(new[] { 1, 2, 3 }, new[] { Carol, Bogdan, Ana }.Select(p => Cell(race.Board(), Landing, p).PlaceTaken));
         }
 
         /// <summary>Only forged files can say that each saw the other's first; then both are blocked and nobody holds it.</summary>
@@ -160,7 +161,7 @@ namespace Parsek.Tests.Race
                 .ReachedSince(Bogdan, Landing, Day(35), 2).Saw(Bogdan, 2, Ana, 2);
             Assert.Equal("", Holders(true));
             RaceBoard board = race.Board();
-            Assert.Equal(new[] { 2, 3 }, new[] { Bogdan, Ana }.Select(p => Cell(board, Landing, p).PlaceTaken));
+            Assert.Equal(new[] { 2, 3 }, new[] { Ana, Bogdan }.Select(p => Cell(board, Landing, p).PlaceTaken));
             Assert.All(board.HeldCounts, held => Assert.Equal(0, held));
         }
 

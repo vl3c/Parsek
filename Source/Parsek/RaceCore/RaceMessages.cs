@@ -9,22 +9,26 @@ namespace Parsek
     /// <summary>What is new on a board since the player last heard of it.</summary>
     internal sealed class RaceNews
     {
-        /// <summary>For the screen, in the board's order: at most <see cref="RaceMessages.MostAtOnce"/>, or one for them all.</summary>
-        internal readonly List<string> Messages = new List<string>();
+        /// <summary>For the screen: at most <see cref="RaceMessages.MostAtOnce"/> in the board's order, or one for each player.</summary>
+        internal readonly List<RaceMessage> Messages = new List<RaceMessage>();
         /// <summary>For the log: every first whose holders or date changed.</summary>
         internal readonly List<string> Changes = new List<string>();
+        /// <summary>For the log: every milestone that another player reached for the first time.</summary>
+        internal readonly List<string> Reached = new List<string>();
         /// <summary>What the player knows once this is said. The very same object when nothing changed.</summary>
         internal RaceTold Told;
     }
 
     /// <summary>
-    /// The messages when a first changes hands (design 7.13). Only a first that is or was this
-    /// player's, and is or was a rival's, is worth one; the board shows the rest. After the race's end
-    /// only the final board is.
+    /// The messages about what the others did (design 7.8): one when a player reaches a milestone for the first
+    /// time, whatever their place in it, and one when a first that is or was this player's goes to or comes from a
+    /// rival. A date that does both is told once, as the second. The board shows the rest. After the race's end only the
+    /// final board is worth a message.
     /// </summary>
     internal static class RaceMessages
     {
         internal const int MostAtOnce = 2;
+        private const string ReachedSpace = "ReachedSpace";
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
         /// <param name="told">Null: the player was never told anything here, so nothing counts as a change.</param>
@@ -34,53 +38,115 @@ namespace Parsek
             RaceFinal final = null)
         {
             var news = new RaceNews();
-            var now = new RaceTold { End = told?.End };
+            var said = new List<Item>();
+            var now = new RaceTold { End = told?.End, Reached = RaceTold.CopyOf(told?.Reached) };
+            // A note of an older build does not say what the others had reached, so what they have now is no news.
+            bool knowsReached = told?.Reached != null, isNoted = knowsReached;
             int me = PlaceOf(board, localPlayerId);
             foreach (BoardRow row in board.Rows)
             {
                 string id = row.LadderRow.Id;
                 RaceToldRow before = told?.Of(id);
                 // A player whose standing cannot be read now has not lost what they held.
-                if (before != null && Array.Exists(before.Holders, h => !HasStanding(board, h)))
+                bool waits = before != null && Array.Exists(before.Holders, h => !HasStanding(board, h));
+                // Without them nobody's place in the row is right either.
+                List<int> came = waits && knowsReached ? new List<int>() : Enumerable.Range(0, row.Cells.Length)
+                    .Where(p => p != me && row.Cells[p].Place > 0 && now.NoteReached(board.Players[p].PlayerId, id)).ToList();
+                isNoted &= came.Count == 0;
+                if (waits)
                 {
                     now.Rows[id] = before;
                     continue;
                 }
-                RaceToldRow after = row.Holders.Count == 0 ? null : new RaceToldRow
-                {
-                    UT = row.HeldUT, Holders = row.Holders.ConvertAll(p => board.Players[p].PlayerId).ToArray(),
-                };
-                if (IsSame(before, after))
-                {
-                    if (before != null)
-                        now.Rows[id] = before;
+                Item change = Change(news, told, now, board, row, me, calendar);
+                if (change != null)
+                    said.Add(change);
+                if (!knowsReached)
                     continue;
+                foreach (int player in came)
+                {
+                    BoardCell cell = row.Cells[player];
+                    news.Reached.Add(string.Format(Ic, "First reached: milestone={0} player={1} ut={2} place={3}", id,
+                        board.Players[player].PlayerId, cell.Counting.Reached.UT.ToString("R", Ic), cell.PlaceTaken));
+                    // Every text about a change names all of the row's holders who are new in it.
+                    if (change == null || !row.Holders.Contains(player))
+                        said.Add(new Item { By = player, Text = FirstDate(board, row, player, calendar) });
                 }
-                if (after != null)
-                    now.Rows[id] = after;
-                if (told == null)
-                    continue;
-                news.Changes.Add(string.Format(Ic, "Holder changed: milestone={0} from={1} to={2} ut={3}", id, Listed(before),
-                    Listed(after), after != null ? after.UT.ToString("R", Ic) : "none"));
-                string text = Text(board, row, before, me, calendar);
-                if (text != null)
-                    news.Messages.Add(text);
             }
-            if (final != null)
+            if (final == null)
+                Gather(news, said, board, away);
+            else
             {
-                news.Messages.Clear();
                 string end = AtTheEnd(now, final, localPlayerId);
                 if (end != null)
                     news.Messages.Add(end);
             }
-            news.Told = told != null && news.Changes.Count == 0 && now.End == told.End ? told : now;
-            if (news.Messages.Count > MostAtOnce)
-            {
-                string all = news.Messages.Count.ToString(Ic) + " firsts changed hands - see the Space Race window";
-                news.Messages.Clear();
-                news.Messages.Add((away ? "While you were away " : "Space Race: ") + all);
-            }
+            news.Told = isNoted && news.Changes.Count == 0 && now.End == told.End ? told : now;
             return news;
+        }
+
+        /// <summary>One thing to tell.</summary>
+        private sealed class Item
+        {
+            /// <summary>Who did it: a place in <see cref="RaceBoard.Players"/>; -1 for this player, or for several together.</summary>
+            internal int By = -1;
+            /// <summary>It was this player's before.</summary>
+            internal bool IsTaken;
+            internal string Text;
+        }
+
+        /// <summary>Notes who holds the row now, and returns what to say of it; null for nothing.</summary>
+        private static Item Change(RaceNews news, RaceTold told, RaceTold now, RaceBoard board, BoardRow row, int me, GameCalendar calendar)
+        {
+            string id = row.LadderRow.Id;
+            RaceToldRow before = told?.Of(id);
+            RaceToldRow after = row.Holders.Count == 0 ? null : new RaceToldRow
+            {
+                UT = row.HeldUT, Holders = row.Holders.ConvertAll(p => board.Players[p].PlayerId).ToArray(),
+            };
+            bool isSame = IsSame(before, after);
+            if (after != null)
+                now.Rows[id] = isSame ? before : after;
+            if (isSame || told == null)
+                return null;
+            news.Changes.Add(string.Format(Ic, "Holder changed: milestone={0} from={1} to={2} ut={3}", id, Listed(before),
+                Listed(after), after != null ? after.UT.ToString("R", Ic) : "none"));
+            var item = new Item();
+            item.Text = Text(board, row, before, me, calendar, item);
+            return item.Text != null ? item : null;
+        }
+
+        /// <summary><c>Ana: Mun Landing, day 31 (2nd)</c>.</summary>
+        private static string FirstDate(RaceBoard board, BoardRow row, int player, GameCalendar calendar)
+        {
+            string id = row.LadderRow.Id;
+            return Name(board, player) + ": " + (id == ReachedSpace ? "Reached Space" : NameOf(id)) + ", "
+                + RaceText.Day(RaceDate.Of(row.Cells[player].Counting.Reached.UT, calendar)) + " (" + RaceText.PlaceName(row.Cells[player].PlaceTaken) + ")";
+        }
+
+        /// <summary>A few are said as they are. Of more, each player's become one with their number.</summary>
+        private static void Gather(RaceNews news, List<Item> said, RaceBoard board, bool away)
+        {
+            if (said.Count <= MostAtOnce)
+            {
+                foreach (Item item in said)
+                    news.Messages.Add(InColor(board, item.By, item.Text));
+                return;
+            }
+            foreach (IGrouping<int, Item> of in said.GroupBy(i => i.By).OrderBy(g => g.Key < 0).ThenBy(g => g.Key))
+            {
+                int count = of.Count(), taken = of.Count(i => i.IsTaken);
+                string number = count.ToString(Ic);
+                news.Messages.Add(InColor(board, of.Key, count == 1 ? of.First().Text
+                    : of.Key < 0 ? (away ? "While you were away " : "Space Race: ") + number + " firsts changed hands - see the Space Race window"
+                    : Name(board, of.Key) + ": " + number + " milestones" + (away ? " while you were away" : "")
+                        + (taken == 0 ? "" : taken == count ? ", all taken from you" : ", " + taken.ToString(Ic) + " taken from you")));
+            }
+        }
+
+        private static RaceMessage InColor(RaceBoard board, int player, string text)
+        {
+            return new RaceMessage(text, player < 0 ? -1 : board.Players[player].Look);
         }
 
         /// <summary>
@@ -92,8 +158,7 @@ namespace Parsek
             RaceToldEnd before = now.End;
             string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
             string[] winners = final.Winners.Select(p => players[p]).ToArray();
-            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.HoldersText()
-                + " " + string.Join(" ", final.Board.Scores.Select(s => s.ToDisplay()))));
+            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.StateText()));
             // A player whose counting standing cannot be read now has not lost what it held.
             if (before != null && (before.Held == held || before.Players.Except(players).Any()))
                 return null;
@@ -110,8 +175,8 @@ namespace Parsek
                 : ": " + all + (names.Count == 0 ? "" : names.Count > 1 ? " are joint winners now" : mine ? " win now" : " wins now"));
         }
 
-        /// <summary>Null for a change that is not between this player and a rival.</summary>
-        private static string Text(RaceBoard board, BoardRow row, RaceToldRow before, int me, GameCalendar calendar)
+        /// <summary>Null for a change that is not between this player and a rival. Fills in who did it.</summary>
+        private static string Text(RaceBoard board, BoardRow row, RaceToldRow before, int me, GameCalendar calendar, Item item)
         {
             var had = new List<int>();
             if (before != null)
@@ -124,9 +189,11 @@ namespace Parsek
             RaceDate held = RaceDate.Of(row.HeldUT, calendar);
             if (!isMine)
             {
-                BoardEntry mine = row.Cells[me].Counting;
+                item.By = has.Count == 1 ? has[0] : -1;
+                BoardEntry mine = Rivalling(row, me);
                 if (mine == null)
                     return Names(board, has) + (has.Count == 1 ? " now holds " : " now hold ") + first + ": " + RaceText.Day(held);
+                item.IsTaken = true;
                 RaceDate late = RaceDate.Of(mine.Reached.UT, calendar);
                 return Names(board, has) + " took " + first + ": " + Of(held, late) + (has.Count == 1 ? " beats" : " beat")
                     + " your " + Of(late, held);
@@ -134,6 +201,7 @@ namespace Parsek
             List<int> came = has.FindAll(p => !had.Contains(p));
             if (has.Count > 0 && (came.Count > 0 || !wasMine))
             {
+                item.By = came.Count == 1 && has.Count == 1 ? came[0] : -1;
                 return wasMine && RaceCalendar.SameSecond(before.UT, row.HeldUT)
                     ? Names(board, came) + " matched your " + RaceText.Day(held) + " on " + first + ": you share its points"
                     : "You share " + first + " with " + Names(board, has) + ": " + RaceText.Day(held);
@@ -144,12 +212,19 @@ namespace Parsek
             if (wasMine && row.HeldUT >= Math.Floor(before.UT))
                 return Names(board, gone) + (gone.Count == 1 ? " no longer shares " : " no longer share ") + first + " with you";
             // The earliest of those who held it is the one to beat.
-            int beaten = gone.OrderBy(p => row.Cells[p].Counting?.Reached.UT ?? double.PositiveInfinity).First();
-            BoardEntry theirs = row.Cells[beaten].Counting;
+            int beaten = gone.OrderBy(p => Rivalling(row, p)?.Reached.UT ?? double.PositiveInfinity).First();
+            BoardEntry theirs = Rivalling(row, beaten);
             if (theirs == null)
                 return first + " is yours now: " + RaceText.Day(held);
             RaceDate later = RaceDate.Of(theirs.Reached.UT, calendar);
             return first + " is yours: " + Of(held, later) + " beats " + Name(board, beaten) + "'s " + Of(later, held);
+        }
+
+        /// <summary>The date that competes for the first; null when "no retakes" keeps it out, since it can be the earlier one then.</summary>
+        private static BoardEntry Rivalling(BoardRow row, int player)
+        {
+            BoardEntry counting = row.Cells[player].Counting;
+            return counting != null && counting.CanBeFirst ? counting : null;
         }
 
         /// <summary>A date in a sentence with another one; both have the time of day when it takes that to tell them apart.</summary>
@@ -163,7 +238,7 @@ namespace Parsek
         {
             string body = RaceLadder.BodyOf(milestoneId);
             if (body == null)
-                return milestoneId == "ReachedSpace" ? "First to Space" : milestoneId;
+                return milestoneId == ReachedSpace ? "First to Space" : milestoneId;
             string step = milestoneId.Substring(body.Length + 1);
             return body + " " + (step == "SurfaceEVA" ? "Surface Walk" : step == "ReturnFromOrbit" ? "Orbit Return"
                 : step == "ReturnFromSurface" ? "Surface Return" : step);

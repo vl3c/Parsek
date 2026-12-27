@@ -503,8 +503,11 @@ namespace Parsek
         /// </summary>
         internal void Post(SyncResult result)
         {
-            foreach (string message in result.Messages)
-                SettledSceneNotices.Post(message, MessageSeconds, scene => scene != GameScenes.MAINMENU, () => ParsekLog.Info(Tag, "Message posted: " + message));
+            foreach (RaceMessage message in result.Messages)
+            {
+                SettledSceneNotices.Post(message.ForScreen(), MessageSeconds, scene => scene != GameScenes.MAINMENU,
+                    () => ParsekLog.Info(Tag, "Message posted: " + message.ForLog()));
+            }
             result.Messages.Clear();
             if (result.Told == null)
                 return;
@@ -646,7 +649,7 @@ namespace Parsek
 
         private void LogBoard(RaceFinal final)
         {
-            bool isNew = IsNews("board", Board == null ? "" : "held " + Board.HoldersText());
+            bool isNew = IsNews("board", Board == null ? "" : "held " + Board.StateText());
             if (Board == null && isNew)
                 ParsekLog.Verbose(BoardTag, "No board: the race's file did not read or its ladder is not known");
             if (Board == null)

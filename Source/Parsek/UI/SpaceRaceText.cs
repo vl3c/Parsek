@@ -217,14 +217,9 @@ namespace Parsek
             BoardCell[] cells = date.Row.Cells;
             List<string> others = Enumerable.Range(0, cells.Length).Where(p => p != date.Player && cells[p].PlaceTaken == date.PlaceTaken)
                 .Select(p => Name(view.Players[p])).ToList();
-            string place = PlaceName(date.PlaceTaken), points = date.Points.ToShort();
+            string place = RaceText.PlaceName(date.PlaceTaken), points = date.Points.ToShort();
             return others.Count == 0 ? place + ": " + points + " points."
                 : place + " in the same second as " + RaceText.Listed(others) + ": " + points + " points each.";
-        }
-
-        internal static string PlaceName(int place)
-        {
-            return place == 1 ? "1st" : place == 2 ? "2nd" : place == 3 ? "3rd" : place.ToString(Ic) + "th";
         }
 
         /// <param name="why">One of <see cref="FlightCover"/>'s reasons.</param>

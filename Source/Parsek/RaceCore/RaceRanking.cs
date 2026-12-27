@@ -117,7 +117,7 @@ namespace Parsek
                 List<RaceDateView> rivals = row.Cells.Where((c, p) => p != own && c.Date != null && c.Date.PlaceTaken > 0)
                     .Select(c => c.Date).OrderBy(d => d.PlaceTaken).ToList();
                 // A date the player knows of cannot be beaten in such a game, wherever the own clock stands.
-                List<RaceDateView> ahead = rivals.FindAll(d => view.NoRetakes || d.Entry.PlaceUT <= nowUT);
+                List<RaceDateView> ahead = rivals.FindAll(d => view.NoRetakes || d.Entry.Reached.UT <= nowUT);
                 RaceDateView mine = row.Cells[own].Date;
                 // Stock gives a milestone once, so also one that does not score is not flown again.
                 if (mine == null)

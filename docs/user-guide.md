@@ -507,7 +507,7 @@ Up to four players fly in the same solar system, each in their own time and in t
 
 **Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.
 
-**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. A milestone gives the first player all its points, the 2nd 75%, the 3rd 50% and the 4th 25%; the earliest date in the game counts as first. A friend's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
+**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. A milestone gives the first player all its points, the 2nd 75%, the 3rd 50% and the 4th 25%; the earliest date in the game counts as first. When a friend reaches a milestone for the first time, a message in their color says so, with the day and the place, or that they took a first from you; what came while you were away or in a flight is told at the Space Center. A friend's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
 
 **The Space Race window** opens with the **Space Race** button in the Parsek window and has three tabs:
 

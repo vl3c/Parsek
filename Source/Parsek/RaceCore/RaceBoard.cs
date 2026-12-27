@@ -75,14 +75,8 @@ namespace Parsek
         /// <summary>It scores, and no house rule keeps it from being the first.</summary>
         internal bool CanBeFirst => Scores && (Marks & ClaimStatus.SeenFirst) == 0;
 
-        /// <summary>No retakes: the latest of the rivals' dates the player's game had seen; the entry's place is behind it.</summary>
-        internal double SeenUT = double.NegativeInfinity;
-
-        /// <summary>The game date its later place goes by.</summary>
-        internal double PlaceUT => Math.Max(Reached.UT, SeenUT);
-
-        /// <summary>It stands behind a date that is later than its own.</summary>
-        internal bool IsHeldBack => Math.Floor(SeenUT) > Math.Floor(Reached.UT);
+        /// <summary>No retakes: every rival with a scoring date the player's game had seen; its place is behind all of theirs.</summary>
+        internal readonly HashSet<int> Behind = new HashSet<int>();
     }
 
     /// <summary>What one player has in one row.</summary>
@@ -186,7 +180,13 @@ namespace Parsek
             return count;
         }
 
-        /// <summary>The held rows, each with its holders and its second. Two boards with one text have the same scores.</summary>
+        /// <summary>Everything that decides who is where: two boards with one text have the same firsts and the same scores.</summary>
+        internal string StateText()
+        {
+            return HoldersText() + " " + string.Join(" ", Scores.Select(s => s.ToDisplay()));
+        }
+
+        /// <summary>The held rows, each with its holders and its second.</summary>
         internal string HoldersText()
         {
             var text = new StringBuilder();
@@ -307,7 +307,7 @@ namespace Parsek
 
         /// <summary>
         /// The firsts go to the earliest date that may be the first. Everybody else follows by game date, and
-        /// under "no retakes" behind every date their game had seen. Players level in the very same second share the points of the
+        /// under "no retakes" behind every rival whose date their game had seen. Players level in the very same second share the points of the
         /// places they take up. When nobody may be the first, the first stays open and the places begin at the 2nd.
         /// </summary>
         private void Award(BoardRow row)
@@ -319,7 +319,7 @@ namespace Parsek
                 if (cell.Counting != null)
                     row.HeldUT = Math.Min(row.HeldUT, cell.Counting.Reached.UT);
             }
-            var later = new List<int>();
+            var later = new List<BoardEntry>[row.Cells.Length];
             for (int player = 0; player < row.Cells.Length; player++)
             {
                 BoardCell cell = row.Cells[player];
@@ -328,35 +328,43 @@ namespace Parsek
                     row.Holders.Add(player);
                     continue;
                 }
-                cell.Counting = InOrder(cell.Entries.Where(e => e.Scores), e => e).FirstOrDefault();
-                if (cell.Counting != null)
-                    later.Add(player);
+                cell.Counting = null;
+                List<BoardEntry> scoring = cell.Entries.FindAll(e => e.Scores);
+                if (scoring.Count > 0)
+                    later[player] = scoring;
             }
             if (row.Holders.Count > 0)
                 row.Share = Place(row, row.Holders, 1);
             foreach (int player in row.Holders)
                 HeldCounts[player]++;
-            later = InOrder(later, p => row.Cells[p].Counting).ToList();
-            int before = Math.Max(1, row.Holders.Count);
-            for (int next = 0; next < later.Count;)
+            for (int next = Math.Max(1, row.Holders.Count) + 1; later.Any(e => e != null);)
             {
-                BoardEntry entry = row.Cells[later[next]].Counting;
-                List<int> level = later.Skip(next).TakeWhile(p => IsLevel(row.Cells[p].Counting, entry)).ToList();
-                Place(row, level, before + next + 1);
+                List<int> level = NextOf(row, later);
+                Place(row, level, next);
                 next += level.Count;
+                foreach (int player in level)
+                    later[player] = null;
             }
         }
 
-        /// <summary>A stable order, so that every PC lists level players alike.</summary>
-        private static IEnumerable<T> InOrder<T>(IEnumerable<T> items, Func<T, BoardEntry> entryOf)
+        /// <summary>
+        /// The players who come next: the earliest date that is behind nobody still waiting. A date is behind only what was
+        /// shared before it, so there always is one; files that say otherwise were made by hand and go by game date alone.
+        /// </summary>
+        private static List<int> NextOf(BoardRow row, List<BoardEntry>[] waiting)
         {
-            return items.OrderBy(i => Math.Floor(entryOf(i).PlaceUT)).ThenBy(i => entryOf(i).IsHeldBack)
-                .ThenBy(i => Math.Floor(entryOf(i).Reached.UT));
-        }
-
-        private static bool IsLevel(BoardEntry a, BoardEntry b)
-        {
-            return RaceCalendar.SameSecond(a.PlaceUT, b.PlaceUT) && RaceCalendar.SameSecond(a.Reached.UT, b.Reached.UT);
+            List<int> players = Enumerable.Range(0, waiting.Length).Where(p => waiting[p] != null).ToList();
+            foreach (int player in players)
+                row.Cells[player].Counting = waiting[player].Find(e => !players.Exists(e.Behind.Contains));
+            List<int> free = players.FindAll(p => row.Cells[p].Counting != null);
+            if (free.Count == 0)
+            {
+                free = players;
+                foreach (int player in players)
+                    row.Cells[player].Counting = waiting[player][0];
+            }
+            double earliest = free.Min(p => row.Cells[p].Counting.Reached.UT);
+            return free.FindAll(p => RaceCalendar.SameSecond(row.Cells[p].Counting.Reached.UT, earliest));
         }
 
         /// <summary>Gives players who are level their place, and returns what each of them gets.</summary>
