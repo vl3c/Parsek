@@ -864,15 +864,15 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `load-rule` (multiplayer R1-29, claimed by RACE-28-older-saves-refused): F9 and the Load windows open only a
 # save made in a flight that still has every merged flight of the game.
 # What an evening of friends does beside that (docs/dev/plans/multiplayer/r7-owner-review.md section 6):
-# `beside-a-rival` (claimed by RACE-36, RACE-37 and RACE-39): a rival's ship near the player's own, in orbit, on
+# `beside-a-rival` (claimed by RACE-36, RACE-37, RACE-39 and RACE-46): a rival's ship near the player's own, in orbit, on
 # the Mun and on one launch pad. `long-absence` (RACE-38-back-after-weeks): thirty flights of three rivals taken in
 # at one look and played over 45 days. `look-change` (RACE-39-shared-pad-new-suit): a player's new name and suit
 # as the other player has them. `science-game` (RACE-40-science-game): a race in a science game. `end-in-flight`
 # (RACE-41-game-ends-in-flight): the end date passes while the player flies.
 # `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.
-# `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop and RACE-45-thirty-loops): the looped missions of another player fly again
-# and again in this player's game, until that player turned the loop off, and are right again after a fast warp.
+# `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop, RACE-45-thirty-loops and
+# RACE-46-friends-station-dock): the looped missions of another player fly again and again in this player's game, until that player turned the loop off, and are right again after a fast warp.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",

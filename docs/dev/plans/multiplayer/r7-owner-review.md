@@ -530,7 +530,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Proof:* `LaunchListTests` (partial `.Station`): the friend's ship from the written and read-back standing against the owner's, three launches, 50 dates and more: within 0.12 m.
   In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the friend has the depot's own.
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
-- *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's. Lane `RACE-46` is not written.
+- *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's.
+- *Lane:* `RACE-46-friends-station-dock`, authored 2026-12-27, not flown. No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
+  by the export itself (`FlownLoopFolders`). The in-game cell `RaceRivalDock` watches the last 100 m and the dock from the player's own ship, which has the station's
+  persistentId: the friend's station was given the one that stock's Jumping Flea is saved with.
 
 ## 5. Two copies in place of a second person
 
