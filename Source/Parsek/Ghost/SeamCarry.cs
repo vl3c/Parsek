@@ -90,12 +90,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// How long the ended ghost of a chain stands waiting for the next piece's: the pause itself when it is known
-        /// (<paramref name="untilUT"/>, 0 for none), and a moment more for the build.
+        /// When the next piece of the chain starts, until which the ended ghost stands (<paramref name="untilUT"/>,
+        /// 0 for none). NaN when no pause is known.
         /// </summary>
-        internal static double StandingSeconds(double endUT, double untilUT) =>
-            Math.Max(ChainHandoffLogic.DefaultBridgeMaxSeconds,
-                untilUT > endUT ? untilUT - endUT + ChainHandoffLogic.DefaultBridgeMaxSeconds : 0.0);
+        internal static double NextStartUT(double endUT, double untilUT) => untilUT > endUT ? untilUT : double.NaN;
 
         /// <summary>The way the ghost has gone <paramref name="carrySeconds"/> after <paramref name="atBase"/>, at the
         /// speed it had over the <paramref name="baselineSeconds"/> before.</summary>

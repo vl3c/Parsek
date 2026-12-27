@@ -42,8 +42,8 @@ Not released yet.
   ends. (LOOP-BACK-TO-THE-SAME-STATION)
 - **A ghost in orbit no longer stops for the last seconds of its recording** and falls behind.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
-- **A landed ghost stays on the ground until its flight goes on,** however long the pause between
-  two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
+- **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
+  between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.

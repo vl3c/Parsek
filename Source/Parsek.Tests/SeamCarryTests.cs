@@ -178,7 +178,7 @@ namespace Parsek.Tests
             SeamCarryLink standing = Assert.Single(links);
             Assert.Null(standing.Successors);
             Assert.Equal(5000, standing.UntilUT, 6);
-            Assert.True(SeamCarry.StandingSeconds(first.EndUT, standing.UntilUT) > 4800.0);
+            Assert.Equal(5000, SeamCarry.NextStartUT(first.EndUT, standing.UntilUT), 6);
         }
 
         [Fact]
@@ -215,13 +215,13 @@ namespace Parsek.Tests
         public void IsCarried_UnknownEnd_No() => Assert.False(SeamCarry.IsCarried(201, 200, double.NaN, true, false));
 
         [Theory]
-        [InlineData(200.0, 0.0, 1.0)]       // no known pause: the bridge as it was
-        [InlineData(200.0, 200.2, 1.2)]
-        [InlineData(200.0, 204.0, 5.0)]
-        [InlineData(200.0, 190.0, 1.0)]
-        public void StandingSeconds_IsThePauseAndAMomentForTheBuild(double endUT, double untilUT, double expected)
+        [InlineData(200.0, 0.0, double.NaN)]       // no known pause
+        [InlineData(200.0, 200.2, 200.2)]
+        [InlineData(200.0, 5000.0, 5000.0)]
+        [InlineData(200.0, 190.0, double.NaN)]
+        public void NextStartUT_IsTheEndOfAKnownPause(double endUT, double untilUT, double expected)
         {
-            Assert.Equal(expected, SeamCarry.StandingSeconds(endUT, untilUT), 6);
+            Assert.Equal(expected, SeamCarry.NextStartUT(endUT, untilUT));
         }
 
         // ---- from where ----

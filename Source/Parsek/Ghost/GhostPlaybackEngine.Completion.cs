@@ -411,10 +411,11 @@ namespace Parsek
             // section-gap case onto a single visible ghost by keeping
             // the head alive briefly while the continuation spawns.
             // Bounded by ChainHandoffLogic.DefaultBridgeMaxSeconds past
-            // the continuation's start (SeamCarry.StandingSeconds) so
-            // a continuation that genuinely never activates still
-            // tears down. ===
-            double bridgeMaxSeconds = SeamCarry.StandingSeconds(traj.EndUT, f.seamUntilUT);
+            // the continuation's start (SeamCarry.NextStartUT), or past the
+            // bridge's opening when that is not known, so a continuation
+            // that genuinely never activates still tears down. ===
+            const double bridgeMaxSeconds = ChainHandoffLogic.DefaultBridgeMaxSeconds;
+            double nextStartUT = SeamCarry.NextStartUT(traj.EndUT, f.seamUntilUT);
             double bridgeOpenedUT;
             if (!chainBridgeOpenedUT.TryGetValue(i, out bridgeOpenedUT))
                 bridgeOpenedUT = double.NaN;
@@ -423,14 +424,14 @@ namespace Parsek
                 continuationIsDrawn,
                 currentUT,
                 bridgeOpenedUT,
-                bridgeMaxSeconds);
+                bridgeMaxSeconds,
+                nextStartUT);
             if (bridge == ChainBridgeAction.Hold)
             {
                 if (double.IsNaN(bridgeOpenedUT))
                     chainBridgeOpenedUT[i] = currentUT;
-                // Placed again each frame: the world's origin moves with the player's ship.
                 if (ghostStates.TryGetValue(i, out GhostPlaybackState standing))
-                    PositionGhostAtRecordingEndpoint(i, traj, standing);
+                    DrawStandingGhost(i, traj, standing, currentUT);
                 CountFrameSkip(GhostPlaybackSkipReason.ChainBridgeHeld);
                 double openedUTForLog = double.IsNaN(bridgeOpenedUT)
                     ? currentUT : bridgeOpenedUT;
@@ -445,6 +446,8 @@ namespace Parsek
                         + currentUT.ToString("F2", CultureInfo.InvariantCulture)
                         + " openedUT="
                         + openedUTForLog.ToString("F2", CultureInfo.InvariantCulture)
+                        + " nextStartUT="
+                        + nextStartUT.ToString("F2", CultureInfo.InvariantCulture)
                         + " maxSeconds="
                         + bridgeMaxSeconds.ToString(
                             "F1", CultureInfo.InvariantCulture),
