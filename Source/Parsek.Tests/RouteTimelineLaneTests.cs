@@ -197,7 +197,8 @@ namespace Parsek.Tests
                 };
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
-                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit));
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit))
+                    .Concat(HoldEnds(drawn.Unit, seen, dry.Loaded, from, to));
                 GhostPlaybackLogic.LoopUnitSet live = null;
                 dry.Frame = ut =>
                 {
@@ -213,6 +214,16 @@ namespace Parsek.Tests
                 stops = dry.Drawn?.Where(RouteStore.CommittedRoutes[0], 4) ?? "";
                 return string.Join("\n", lines) + "\n";
             }
+        }
+
+        // The ends of the docked holds the player sees from the station they are at.
+        private static IEnumerable<string> HoldEnds(GhostPlaybackLogic.LoopUnit unit, AuditResult seen, uint station, double from, double to)
+        {
+            for (LoopStationApproachPlan p = unit.StationApproach; p != null; p = p.Next)
+                if (!p.IsStartDock && p.StationPid == station)
+                    foreach (AuditRow leave in seen.Of(LoopEventKind.Undock).Where(u => u.Event.StationPid == station
+                                 && Math.Abs(p.DockedHoldEndUT - u.Event.UT) < 0.5 && u.LiveUT > from && u.LiveUT <= to))
+                        yield return RouteLaneDryFlight.HoldEndLine(leave, p);
         }
 
         private static IEnumerable<string> ShipsNear(LoopWorld world, ReplayProbe probe, List<Recording> committed, uint vessel, double ut)
@@ -343,6 +354,8 @@ namespace Parsek.Tests
         [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", true)]
         [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", false)]
         [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", true)]
+        [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", false)]
+        [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", true)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
