@@ -80,6 +80,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void GoesOn_WhereTheOptimizerCutOneFlight_WithNothingToCarry()
+        {
+            foreach (Recording rec in new[] {
+                Piece("first", 100, 200, 0), Piece("second", 200, 300, 1), Piece("third", 300, 400, 2) })
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+            Assert.True(SeamCarryTable.GoesOn(0));
+            Assert.True(SeamCarryTable.GoesOn(1));
+            Assert.False(SeamCarryTable.GoesOn(2));
+            Assert.Empty(Links(Piece("a", 100, 200, 0), Piece("b", 200, 300, 1)));
+        }
+
+        [Fact]
         public void Undock_BothShipsAreSuccessors_UntilTheLastOneStarts()
         {
             SeamCarryLink link = Assert.Single(Links(
