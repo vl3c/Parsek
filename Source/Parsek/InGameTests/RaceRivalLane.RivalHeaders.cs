@@ -27,7 +27,7 @@ namespace Parsek.InGameTests
                 own[rec.RecordingId] = rec;
             int committed = RecordingStore.CommittedRecordings.Count;
 
-            int flights = 0, linkedOldTips = 0;
+            int flights = 0, linkedOldTips = 0, orbits = 0;
             foreach (PublicTree tree in shared.Trees)
             {
                 InGameAssert.IsTrue(RivalFlightLoader.TryReadHeaders(tree.Bytes, standing,
@@ -48,9 +48,19 @@ namespace Parsek.InGameTests
                     InGameAssert.AreEqual(LinkedOldTip.Is(rec, EffectiveState.ComputeERS()), header.EndIsLinkedOldTip,
                         "EndIsLinkedOldTip" + id);
                     InGameAssert.AreEqual(rec.EndpointBodyName ?? "", header.EndpointBodyName ?? "", "The end's body" + id);
-                    InGameAssert.AreEqual(rec.TerminalOrbitBody ?? "", header.TerminalOrbitBody ?? "", "The orbit's body" + id);
-                    if (!string.IsNullOrEmpty(rec.TerminalOrbitBody))
+                    // The file names an end orbit only for a flight that may leave a ship in space
+                    // (RaceExportSource.MayLeaveAShipInSpace), and none that cannot be solved.
+                    TerminalState? ending = rec.TerminalStateValue;
+                    bool inSpace = ending == TerminalState.Orbiting || ending == TerminalState.SubOrbital;
+                    if (ending.HasValue && !inSpace)
+                        InGameAssert.AreEqual("", header.TerminalOrbitBody ?? "", "No orbit after its ending" + id);
+                    else if (!string.IsNullOrEmpty(header.TerminalOrbitBody)
+                        || (inSpace && rec.TerminalOrbitSemiMajorAxis != 0.0))
+                    {
+                        InGameAssert.AreEqual(rec.TerminalOrbitBody ?? "", header.TerminalOrbitBody ?? "", "The orbit's body" + id);
                         InGameAssert.AreEqual(rec.TerminalOrbitSemiMajorAxis, header.TerminalOrbitSemiMajorAxis, "The orbit" + id);
+                        orbits++;
+                    }
                     flights++;
                     if (header.EndIsLinkedOldTip)
                         linkedOldTips++;
@@ -68,8 +78,8 @@ namespace Parsek.InGameTests
             InGameAssert.AreEqual(committed, RecordingStore.CommittedRecordings.Count, "Nothing joins the own recordings");
 
             ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
-                "RaceRivalLane rival headers OK: trees={0} flights={1} linkedOldTips={2}",
-                shared.Trees.Count, flights, linkedOldTips));
+                "RaceRivalLane rival headers OK: trees={0} flights={1} linkedOldTips={2} orbits={3}",
+                shared.Trees.Count, flights, linkedOldTips, orbits));
         }
     }
 }
