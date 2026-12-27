@@ -173,7 +173,7 @@ namespace Parsek.Tests.LoopRules
             (LaunchStretchReader.BetweenBodies, "interbody-route"),
             (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
             (LaunchStretchReader.AlongItsOrbit, "duna-station-ike duna-station-landing duna-two-stations ike-station"),
-            (LaunchStretchReader.StartStation, "bdock-origin-redock bdock-redock-transfer bdock-station-flown station-direct station-phasing station-stay station-trio"),
+            ("x", "bdock-origin-redock bdock-redock-transfer bdock-station-flown station-direct station-phasing station-stay station-trio"),
             (LaunchStretchReader.Overlaps, "air-circuit bop-orbit cs-career-mun4 cs-career-mun4-vessel-repair laythe-orbit miner-launch "
                 + "pol-orbit refly-autopilot refly-split-crewed rover-relay rover-relay-c rover-route tylo-orbit"),
         }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);

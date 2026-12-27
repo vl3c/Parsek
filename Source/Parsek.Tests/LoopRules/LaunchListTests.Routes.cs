@@ -146,7 +146,6 @@ namespace Parsek.Tests.LoopRules
             => InASave(name, () => TheShipDocks_WithTheStationTheViewerSees(name));
 
         [Theory]
-        [InlineData("station-direct-recorded", LaunchStretchReader.StartStation)]
         [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
         [InlineData("rover-relay-recorded", PlainLoops.HidesParts)]
         [InlineData("mun-base-mun-station", "station-on-the-ground")]

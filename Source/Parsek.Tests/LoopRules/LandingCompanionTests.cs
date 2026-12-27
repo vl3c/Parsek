@@ -150,6 +150,13 @@ namespace Parsek.Tests.LoopRules
             last.TerminalStateValue = TerminalState.Orbiting;
             last.TerminalPosition = null;
             last.EndpointBodyName = last.TerminalOrbitBody = on.bodyName;
+            last.TerminalOrbitInclination = on.inclination;
+            last.TerminalOrbitEccentricity = on.eccentricity;
+            last.TerminalOrbitSemiMajorAxis = on.semiMajorAxis;
+            last.TerminalOrbitLAN = on.longitudeOfAscendingNode;
+            last.TerminalOrbitArgumentOfPeriapsis = on.argumentOfPeriapsis;
+            last.TerminalOrbitMeanAnomalyAtEpoch = on.meanAnomalyAtEpoch;
+            last.TerminalOrbitEpoch = on.epoch;
         }
 
         private LoopFlight Looped(ForgedFlight f)

@@ -13,7 +13,6 @@ namespace Parsek
     // on the way, is told by the dates like any wait; a ship that flies its way faster or slower is not.
     internal sealed partial class LaunchStretchReader
     {
-        internal const string StartStation = "starts-at-a-station";
         internal const string Base = "station-on-the-ground";
         internal const string Hurries = "faster-or-slower-to-its-station";
         internal const string AlongItsOrbit = "led-along-the-station's-orbit";
@@ -89,10 +88,7 @@ namespace Parsek
             if (!frame.IsActive || (look.On.HasValue && at < plan.MeetingUT && plan.MeetingUT - at < SameSeconds))
                 return;
             if (Math.Abs(frame.PositionUT - loopUT) > MostHurrySeconds || Math.Abs(frame.AppliedLeftoverSeconds) > MostHurrySeconds)
-            {
-                ParsekLog.Info("TMPX", FormattableString.Invariant($"reason=hurry launch={launch} at={at} loop={loopUT} pos={frame.PositionUT} skew={frame.SkewSeconds} left={frame.LeftoverSeconds} appl={frame.AppliedLeftoverSeconds} stretch={frame.Stretch} ramp={plan.RampStartUT} meet={plan.MeetingUT} hand={plan.HandOverEndUT} dock={plan.DockUT} start={plan.IsStartDock}"));
                 look = Refuse(look, Hurries, rows[index], at);
-            }
             else if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
                 look.AtStation = SideOf(index, plan, at);
         }
@@ -183,9 +179,9 @@ namespace Parsek
 
         // ------------------------------------------------------------------ on the way out
 
-        // The flight's own ships are told by their recordings, and the station of an approach by its plan. Any other may be a
-        // vessel of the game that nobody asked about.
-        private bool IsBesideAKnownShip(int index, in TrackSection section)
+        // The flight's own ships are told by their recordings, and a station that one of them flies to by its plan. Any other may
+        // be a vessel of the game that nobody asked about.
+        private bool IsBesideAKnownShip(in TrackSection section)
         {
             if (Stations == null)
                 return false;
@@ -230,6 +226,13 @@ namespace Parsek
             if (station.VesselPersistentId == 0u || Array.IndexOf(unit.StationsAsRecorded ?? new uint[0], station.VesselPersistentId) >= 0
                 || !Stations.ReadStationOrbit(station.VesselPersistentId, station.RecordedVesselGuid).Found)
                 return false;
+            // One that cannot stand where the recording had it is read further along its orbit, where no friend sees it.
+            StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
+            if (phase.IsSet && phase.Pid == station.VesselPersistentId && Math.Abs(phase.LeadSeconds(at, ut)) >= LoopTurnBack.MinSeconds)
+            {
+                Refuse(default(ShownAt), AlongItsOrbit, rec, at);
+                return false;
+            }
             double since = StationLeaveBlend.StretchStartUT(sections, s, tree.Recordings);
             (int, string) key = (index, "leave " + since.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             if (!sides.TryGetValue(key, out ReadSide read))
