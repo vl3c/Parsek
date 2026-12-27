@@ -705,6 +705,8 @@ namespace Parsek
                     ChooseLaunches(ref request, mission, asRecorded, out launch);
                 }
                 HoldByMoonStations(request, launch);
+                if (launch.RelaunchSchedule != null)
+                    launch.RelaunchSchedule.StopUTs = StopUTsOf(trip ?? readTrip);
             }
 
             // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the

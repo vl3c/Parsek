@@ -806,8 +806,9 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   the clock it was started with (`MissionLoopUnitBuilder.FinishesItsRun`). What it flew is kept
   for the session alone: a load in the middle of exactly such a run forgets it and the ship
   moves to the new clock once.
-  A supply route between moons keeps its launches and its cursors and draws the ship under way on the path
-  it left on (`MissionLoopUnitBuilder.KeepsShipOnItsWay`), for the session alone as well.
+  A supply route between moons, or one that turns its path at each dock, keeps its launches and its cursors and
+  draws the ship under way on the path it left on, until its next dock (`MissionLoopUnitBuilder.KeepsShipOnItsWay`),
+  for the session alone as well. Docked, the ship is drawn by the stations as they are now.
 - **Ghosts recorded beside the station** are placed beside the recorded one while it is read as
   recorded (`LoopUnitSet.IsStationAsRecorded`, asked by
   `ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`), never beside the moved real

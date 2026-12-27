@@ -105,10 +105,25 @@ namespace Parsek
             return new LoopPathLaunch(leavesAfterSeconds, partUTs.ToArray(), changes, ut => bodyName);
         }
 
-        /// <summary>True when a path that left <paramref name="offsetSeconds"/> later than recorded is turned by both as far, within
-        /// <paramref name="radians"/>, with every station it leaves, and meets the one it ends at in the same place.</summary>
-        internal static bool TurnAlike(TurnedAfterDock a, TurnedAfterDock b, double offsetSeconds, double radians)
-            => TurnedStationsLaunch.TurnAlike(a.legs, b.legs, offsetSeconds, radians);
+        /// <summary>True when both turn the way of a ship that undocked at the recorded instant <paramref name="undockUT"/>, and on
+        /// this launch at <paramref name="leftUT"/>, as far, within <paramref name="radians"/>. The way to the first station is not
+        /// turned.</summary>
+        internal static bool LeavesAlike(TurnedAfterDock a, TurnedAfterDock b, double undockUT, double leftUT, double radians)
+        {
+            StationTurn one = a.LeftAt(undockUT), other = b.LeftAt(undockUT);
+            return one == null || other == null ? one == other
+                : Math.Abs(Math.IEEERemainder(one.Radians(leftUT - undockUT) - other.Radians(leftUT - undockUT), 2.0 * Math.PI)) <= radians;
+        }
+
+        // The station a way turns with. One the ship could not wait at has the path go on with the turn it had.
+        private StationTurn LeftAt(double undockUT)
+        {
+            StationTurn from = null;
+            foreach (TurnedStationsLaunch.Leg leg in legs)
+                if (leg.StayUntilUT <= undockUT && !double.IsNaN(leg.WaitUT))
+                    from = leg.From;
+            return from;
+        }
 
         public override string ToString()
             => TurnedStationsLaunch.Words(legs) + (Companions == LowOrbitCompanions.None ? "" : " beside=" + Companions);

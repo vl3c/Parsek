@@ -397,5 +397,211 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(all[i].LaunchUT - all[i - 1].LaunchUT >= f.Route.DispatchInterval - 1e-3);
             }
         }
+
+        // A few seconds of burn of the station: its orbit is as much wider from ut on, and it is where it was then.
+        private void PushStation(uint pid, double metres, double ut)
+        {
+            OrbitSegment orbit = world.StationOrbit(pid);
+            orbit.meanAnomalyAtEpoch = (orbit.meanAnomalyAtEpoch
+                + Math.Sqrt(world[orbit.bodyName].gravParameter / Math.Pow(orbit.semiMajorAxis, 3)) * (ut - orbit.epoch)) % (2.0 * Math.PI);
+            orbit.epoch = ut;
+            orbit.semiMajorAxis += metres;
+            world.RemoveStation(pid);
+            world.AddStation(pid, null, "pushed", orbit);
+        }
+
+        // A supply flight with its second launch or a later one, which waits for a good while at each of its docks.
+        private sealed class Tour
+        {
+            public LoopFlight Flight;
+            public double LaunchUT, EndUT;
+            // Of that launch. NaN: it ends there.
+            public double[] Docks, Undocks;
+            // The station the flight starts at, then those of its stops.
+            public uint[] Pids;
+
+            // "dock1": a third into its stay at the second stop; "way1": a third into the way there.
+            public double At(string place)
+            {
+                int stop = place[place.Length - 1] - '0';
+                double from = place.StartsWith("dock", StringComparison.Ordinal) ? Docks[stop] : stop == 0 ? LaunchUT + 30.0 : Undocks[stop - 1];
+                return from + 0.3 * ((place.StartsWith("dock", StringComparison.Ordinal) ? Undocks[stop] : Docks[stop]) - from);
+            }
+        }
+
+        private Tour Fly(string name)
+        {
+            Stop a = Stop.Station("A", "Kerbin", 150e3), b = Stop.Station("B", "Kerbin", 400e3), c = Stop.Station("C", "Kerbin", 900e3);
+            LoopFlight f = name == "abca" ? Play(a, b, c, Stop.Again("A")) : name == "abab" ? Play(a, b, Stop.Again("A"), Stop.Again("B")) : Play(name);
+            bool betweenMoons = !name.StartsWith("ab", StringComparison.Ordinal);
+            if (betweenMoons)
+                step = 997.0;
+            PayOut();
+            GhostPlaybackLogic.LoopUnit unit = f.Unit;
+            double Event(long cycle, double recordedUT)
+            {
+                Assert.True(unit.Launches.TryGetEventUT(cycle, recordedUT, out double ut));
+                return ut;
+            }
+            List<MissionTripStop> stops = f.Trip().Stops.ToList();
+            bool EndsAt(MissionTripStop s) => s.UndockUT > unit.SpanEndUT - 1.0;
+            LaunchTable.Launch launch = LaunchTable.First(unit, 40).Skip(1).First(l => stops.All(
+                s => betweenMoons || EndsAt(s) || Event(l.Cycle, s.UndockUT) - Event(l.Cycle, s.DockUT) > 300.0));
+            return new Tour
+            {
+                Flight = f, LaunchUT = launch.UT, EndUT = Event(launch.Cycle, unit.SpanEndUT),
+                Docks = stops.Select(s => Event(launch.Cycle, s.DockUT)).ToArray(),
+                Undocks = stops.Select(s => EndsAt(s) ? double.NaN : Event(launch.Cycle, s.UndockUT)).ToArray(),
+                Pids = new[] { world.StationPids.First() }.Concat(stops.Select(s => s.StationPid)).ToArray(),
+            };
+        }
+
+        // Where the one ship is drawn, about Kerbin.
+        private Vector3d ShipAt(LoopFlight f, double ut)
+        {
+            world.ClockUT = ut;
+            f.SetUnit(UnitNow(f, ut).At(ut));
+            List<ProbeGhost> drawn = new ReplayProbe(f).Flight(ut).Where(g => g.Placed && !g.NextCopy).ToList();
+            Assert.True(drawn.Count > 0, "no ship is drawn at " + F(ut));
+            return drawn[0].Pos - world.BodyPos("Kerbin", ut);
+        }
+
+        private double OffStation(Tour t, int stop, double ut)
+            => (ShipAt(t.Flight, ut) - (world.StationPos(t.Pids[stop + 1], ut) - world.BodyPos("Kerbin", ut))).magnitude;
+
+        // The rest of the run: at the real station at each dock, in the middle of each wait and at each undock.
+        private void IsAtItsStations(Tour t, double fromUT)
+        {
+            double now = fromUT;
+            var off = new List<(string, double)>();
+            for (int i = 0; i < t.Docks.Length; i++)
+            {
+                if (t.Docks[i] > now)
+                {
+                    Ticks(now, t.Docks[i] - 1.0);
+                    off.Add(("before dock " + i, OffStation(t, i, t.Docks[i] - 0.05)));
+                    now = t.Docks[i] + 1.0;
+                    if (!double.IsNaN(t.Undocks[i]))
+                        off.Add(("dock " + i, OffStation(t, i, now)));
+                }
+                if (!(t.Undocks[i] > now))
+                    continue;
+                foreach (double ut in new[] { 0.5 * (now + t.Undocks[i]), t.Undocks[i] - 1.0 })
+                {
+                    Ticks(now, ut);
+                    off.Add(("stay " + i, OffStation(t, i, ut)));
+                    now = ut;
+                }
+            }
+            Ticks(now, t.EndUT + 2.0 * step);
+            string all = string.Join(", ", off.Select(o => o.Item1 + " " + F(o.Item2)));
+            output.WriteLine(all);
+            Assert.True(off.Count > 0 && off.All(o => o.Item2 < 1.0), all);
+            Assert.Equal(t.Docks.Length, paid.Count(p => p.UT > t.LaunchUT && p.UT < t.EndUT + 3.0 * step));
+        }
+
+        // catches: a ship that leaves the station it is docked at when that one, or the next, is nudged by less than holds the
+        // route (it was drawn by the build it launched with, 900 km off for the rest of its wait), and one that misses a nudged
+        // station it is on its way to. Pushed: 0 the station the flight starts at, then its stops.
+        [Theory]
+        [InlineData("abca", "dock0", 1, 60.0, 61.0)]
+        [InlineData("abca", "dock0", 2, 300.0, 1.0)]
+        [InlineData("abca", "way1", 1, 60.0, 1.0)]
+        [InlineData("abca", "way1", 1, 300.0, 1.0)]
+        [InlineData("abca", "way1", 2, 300.0, 40.0)]
+        [InlineData("abca", "dock1", 2, 300.0, 301.0)]
+        [InlineData("abca", "way2", 2, 60.0, 1.0)]
+        [InlineData("abca", "way2", 0, 300.0, 1.0)]
+        [InlineData("abab", "dock1", 0, 300.0, 301.0)]
+        [InlineData("abab", "way2", 1, 300.0, 1.0)]
+        [InlineData("mun-minmus-stations-and-home", "way0", 1, 100.0, 1.0)]
+        [InlineData("mun-minmus-stations-and-home", "dock0", 1, 100.0, 101.0)]
+        [InlineData("mun-minmus-stations-and-home", "dock0", 2, 100.0, 1.0)]
+        [InlineData("mun-minmus-stations-and-home", "way1", 2, 100.0, 1.0)]
+        public void ANudgedStation_IsStillDockedWith(string name, string place, int pushed, double metres, double stepsBy)
+        {
+            Tour t = Fly(name);
+            double at = t.At(place);
+            Ticks(t.Flight.NowUT, at);
+            Vector3d before = ShipAt(t.Flight, at), then = ShipAt(t.Flight, at + 0.1);
+            PushStation(t.Pids[pushed], metres, at + 0.1);
+            double stepped = (ShipAt(t.Flight, at + 0.2) - then - (then - before)).magnitude;
+            Assert.True(stepped < stepsBy, "the ship steps by " + F(stepped));
+            Assert.False(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
+            IsAtItsStations(t, at + 1.0);
+        }
+
+        // catches: the way a ship left on kept past its next dock, or taken for the way after it: two nudges one after the other on
+        // one way, and one while docked with the next on the way after it.
+        [Theory]
+        [InlineData("way1", 1, "way1", 2)]
+        [InlineData("dock0", 1, "way1", 1)]
+        [InlineData("way1", 1, "dock1", 2)]
+        public void TwoNudges_OneAfterTheOther(string firstAt, int first, string secondAt, int second)
+        {
+            Tour t = Fly("abca");
+            double one = t.At(firstAt), other = t.At(secondAt) + 200.0;
+            Ticks(t.Flight.NowUT, one);
+            PushStation(t.Pids[first], 300.0, one);
+            Ticks(one, other);
+            Vector3d before = ShipAt(t.Flight, other), then = ShipAt(t.Flight, other + 0.1);
+            PushStation(t.Pids[second], 300.0, other + 0.1);
+            double stepped = (ShipAt(t.Flight, other + 0.2) - then - (then - before)).magnitude;
+            Assert.True(stepped < 301.0, "the ship steps by " + F(stepped));
+            IsAtItsStations(t, other + 1.0);
+        }
+
+        // catches: a run that a load, or a rewind to before the nudge, sends past its stations or pays for twice.
+        [Theory]
+        [InlineData("dock0", 1, false)]
+        [InlineData("way1", 1, false)]
+        [InlineData("dock1", 2, true)]
+        [InlineData("way1", 1, true)]
+        public void ANudge_ThenALoadOrARewind(string place, int pushed, bool rewinds)
+        {
+            Tour t = Fly("abca");
+            double at = t.At(place);
+            uint pid = t.Pids[pushed];
+            OrbitSegment there = world.StationOrbit(pid);
+            double back = 0.5 * (t.LaunchUT + t.Docks[0]);
+            Ticks(t.Flight.NowUT, rewinds ? back : at);
+            var saved = new ConfigNode("ROUTE");
+            RouteCodec.SerializeInto(t.Flight.Route, saved);
+            int paidThen = paid.Count;
+            if (rewinds)
+                Ticks(back, at);
+            PushStation(pid, 300.0, at);
+            Ticks(at, at + 100.0);
+            if (rewinds)
+            {
+                world.RemoveStation(pid);
+                world.AddStation(pid, null, "back", there);
+                paid.RemoveRange(paidThen, paid.Count - paidThen);
+                RouteEventLog.ResetForTesting();
+                SaveAndLoad(t.Flight, back, node => { node.ClearData(); saved.CopyTo(node); });
+            }
+            else
+                SaveAndLoad(t.Flight, at + 100.0);
+            IsAtItsStations(t, rewinds ? back : at + 101.0);
+        }
+
+        // catches: a push large enough to hold the route, or a station that is gone, that no longer does. The run under way still
+        // pays its stops, once.
+        [Theory]
+        [InlineData("dock0", 1, 5000.0)]
+        [InlineData("way1", 2, double.NaN)]
+        public void AStationMovedFarOrGone_HoldsTheRoute(string place, int pushed, double metres)
+        {
+            Tour t = Fly("abca");
+            double at = t.At(place);
+            Ticks(t.Flight.NowUT, at);
+            if (double.IsNaN(metres))
+                world.RemoveStation(t.Pids[pushed]);
+            else
+                PushStation(t.Pids[pushed], metres, at);
+            Ticks(at, t.EndUT + 3.0 * (t.EndUT - t.LaunchUT));
+            Assert.True(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
+            Assert.Equal(t.Docks.Length, paid.Count(p => p.UT > t.LaunchUT));
+        }
     }
 }

@@ -96,9 +96,10 @@ namespace Parsek
             /// finishes was timed by: one that has left its place since is no place for that run to dock at.</summary>
             public Dictionary<uint, StationLiveOrbit> Stations, FinishingStations;
 
-            /// <summary>Of a supply route: the build by which its ship under way left (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>).
-            /// Null on a loop.</summary>
+            /// <summary>Of a supply route: the build by which its ship under way left its last stop
+            /// (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>), and when it did. Null on a loop and while the ship is docked.</summary>
             public LoopRun LeftBy;
+            public double WayFromUT;
 
             /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
             /// ship of a flight stands once the committed list has grown.</summary>
