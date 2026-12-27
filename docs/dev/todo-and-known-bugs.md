@@ -103,11 +103,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; open]
+## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; the save files FIXED 2026-12-27, not flown yet: a lane that starts the game twice on one save; the recordings open]
 
 - `OnLoad` 12.3 s at the first load of a run, 13.0 and 6.3 s at two loads from disk later, 4.4 s entering the Tracking Station with a commit.
 - First load: 5.6 s read the 648 recordings (8.6 ms each), 6.1 s read all 92 save files of the career to see which kept file versions they still name (`ParsekFileCollector.ScanReferrers`). The second part is remembered while the game runs (1.4 s with 7 changed saves), not between runs.
-- Ideas, not decided: keep the list of names per save file on disk, next to its length and time; read the recordings of finished flights only when something needs their path.
+- **The save files, fixed:** what each save names is kept in `Parsek/save-references.cache` beside its length and write time, and the next run of the game reads only the saves that changed. No file is deleted on that list's word: before a deletion every save is read as before, so a first load that has a rewind point or rewind save to delete, or an expired quarantined file at most once a week, still pays for the reading. Rules: `design-load-restores-the-save.md` 4.5. Measured on a made-up folder of 92 saves with 648 recordings (mono): 3.1 s, then 0.05 s.
+- **The recordings, open.** About nine tenths of a recording's 8.6 ms is the text of its two ship snapshots, most of that in stock's `ConfigNode.Parse` (REWATCH-RETURN-READS-EVERY-RECORDING has the figures). The reader that fix added gives stock's own tree in a third of the time; opening it for every cold load is one line (`SnapshotQuickRead.BeginColdLoad`) once the rewatch return has shown it in the game.
+- Another idea, not decided: read the recordings of finished flights only when something needs their path.
 
 ---
 

@@ -323,6 +323,12 @@ default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the text of the points last written to each readable copy, compared by value"
 
 [[type]]
+name = "Parsek.ParsekFileCollector"
+reason = "what this run of the game knows of each save folder"
+[type.fields]
+listFileDiffers = "process: keyed by the save folder's absolute path; whether its list file was looked at in this run of the game, and whether it is behind what this run knows"
+
+[[type]]
 name = "Parsek.ReadableMirrorWriter"
 default = "process"
 reason = "one write buffer, cleared before every use"

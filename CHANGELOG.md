@@ -13,6 +13,11 @@ Not released yet.
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 
+### Saves and loading
+
+- **The first load after starting KSP is faster** in a career with many save files.
+  (LOAD-SLOW-MANY-SAVES)
+
 ---
 
 ## 1.0.6
