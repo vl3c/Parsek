@@ -128,17 +128,97 @@ namespace Parsek.Tests
             bool packed = true)
             => FarWatchHandbackGround.DecidePlacement(true, landed, splashed, packed, rest, now).Kind;
 
+        /// <summary>The height the controller reads: stock's ray from the root, then every other surface in its column.</summary>
+        private static double Read(double rest, double lowerRay, params double[] surfaces)
+        {
+            double best = lowerRay >= 0.0 ? lowerRay : double.NaN;
+            foreach (double s in surfaces)
+                best = FarWatchHandbackGround.CloserToRest(rest, best, s);
+            return best;
+        }
+
         // catches: the release that threw the ships (too low), its mirror (too high: it falls),
-        // and a ship wholly under the ground, below which stock's ray finds nothing.
+        // and a root column with no surface at all: none near the root and no terrain above it
+        // (NaN; a root just under its surface has a height under zero instead).
         [Theory]
         [InlineData(4.108, 2.415)]
         [InlineData(4.186, 2.463)]
         [InlineData(4.963, 4.420)]
         [InlineData(4.108, 5.801)]
+        [InlineData(4.108, -28.0)]
+        [InlineData(0.0995, -0.45)]
         [InlineData(4.108, double.NaN)]
         public void OffItsGround_IsNotReleased(double rest, double now)
         {
             Assert.True(FarWatchHandbackGround.IsOffItsGround(Kind(rest, now)));
+        }
+
+        // catches: a ship with a low root part (the owner's probe rests at 0.0995 m) held for good
+        // because the ordinary reload offset (-0.23 to +0.17 m) put the root under the surface,
+        // where stock's ray misses it, or reads what is 3.2 m below a runway.
+        [Theory]
+        [InlineData(0.10, -1.0, -0.02)]
+        [InlineData(0.10, 3.2, -0.02)]
+        [InlineData(0.0995, -1.0, -0.13)]
+        [InlineData(0.0995, 0.45, -0.02)]
+        [InlineData(-0.03, 3.2, -0.20)]
+        public void ALowRootUnderItsSurface_IsLiftedAndReleased(double rest, double lowerRay, double surface)
+        {
+            double now = Read(rest, lowerRay, surface);
+            Assert.Equal(surface, now, 9);
+            FarWatchGroundPlacementDecision d = FarWatchHandbackGround.DecidePlacement(true, true, false, true, rest, now);
+            Assert.Equal(FarWatchGroundPlacement.Placed, d.Kind);
+            Assert.Equal(rest - surface, d.DeltaMeters, 9);
+            Assert.True(d.DeltaMeters > 0.0);
+            Assert.False(FarWatchHandbackGround.IsOffItsGround(d.Kind));
+        }
+
+        // catches: something over a low root (a pipe, a ledge) taken for its ground, and a roof
+        // in reach of the search near the root.
+        [Fact]
+        public void WhatIsOverTheRoot_DoesNotReplaceItsGround()
+        {
+            Assert.Equal(0.12, Read(0.10, 0.12, 0.12, -0.30), 9);
+            Assert.Equal(-0.02, Read(0.10, 3.2, -0.30, -0.02, 3.2), 9);
+            Assert.Equal(0.12, Read(0.10, 0.12, double.NaN), 9);
+            Assert.True(double.IsNaN(Read(4.1, -1.0)));
+            // The search starts over any surface the placement could still answer, and under a roof.
+            Assert.Equal(FarWatchHandbackGround.RestBelowSurfaceMaxMeters + FarWatchHandbackGround.PlacementMaxMeters,
+                FarWatchHandbackGround.GroundNearAboveMeters, 9);
+            Assert.True(FarWatchHandbackGround.GroundNearAboveMeters < 2.0);
+        }
+
+        // catches: a ship locked for good on ground that is there and stays off, one released
+        // before everything was tried, and one released over no ground.
+        [Fact]
+        public void TheHold_EndsOnGroundThatStaysAsItIs_NeverWithoutGround()
+        {
+            const int hold = FarWatchHandbackGround.GroundHoldGiveUpTicks, steady = FarWatchHandbackGround.GroundSteadyTicks;
+            Assert.True(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold, steady, true));
+            Assert.False(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold - 1, steady, true));
+            Assert.False(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold, steady - 1, true));
+            Assert.False(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold, steady, false));
+            Assert.Equal(1.693, FarWatchHandbackGround.PlaceOnGroundAsItIs(4.108, 2.415).DeltaMeters, 9);
+            Assert.Equal(-3.1, FarWatchHandbackGround.PlaceOnGroundAsItIs(0.1, 3.2).DeltaMeters, 9);
+            Assert.Equal(32.108, FarWatchHandbackGround.PlaceOnGroundAsItIs(4.108, -28.0).DeltaMeters, 9);
+            Assert.Equal(FarWatchGroundPlacement.NoGroundHit, FarWatchHandbackGround.PlaceOnGroundAsItIs(4.108, double.NaN).Kind);
+        }
+
+        // catches: the height read under the center of mass (RaycastGroundUnder) instead of the
+        // root, a roof high over the ship taken for ground, and the rest height read differently.
+        [Fact]
+        public void TheHeightRead_IsTheRootsOwnColumn()
+        {
+            string ground = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.HandbackGround.cs"));
+            string read = FarWatchSource.Body(ground, "private static double ReadGroundHeight(");
+            Assert.Matches(@"GetHeightFromTerrain\(true\)[\s\S]*GroundNearAboveMeters, false\)[\s\S]*IsWithinPlacement\([\s\S]*GroundRayStartMeters, true\)", read);
+            string column = FarWatchSource.Body(ground, "private static double ClosestSurface(");
+            Assert.Contains("v.vesselTransform.position", column);
+            Assert.Matches(@"!terrainOnly \|\| hits\[i\]\.collider\.GetComponentInParent<PQ>\(\) != null", column);
+            Assert.Contains("ReadGroundHeight(v, restHeight)", FarWatchSource.Body(ground, "private bool StepGroundMismatch("));
+            Assert.Matches(@"if \(near < 0\.0\)\s*shipRestHeight = near;", FarWatchSource.Body(ground, "private void CaptureShipRestHeight()"));
+            string hold = FarWatchSource.Body(ground, "private void TickGroundHold()");
+            Assert.Matches(@"ShouldSettleOnGroundAsItIs\([\s\S]*EndGroundHold\(\);\s*PlaceShipForRelease\(v, restNow, true\);", hold);
         }
 
         // catches: a hold for a ship the placement handles, one afloat, flying or in physics, or
@@ -188,7 +268,7 @@ namespace Parsek.Tests
                 teardown);
             string ground = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.HandbackGround.cs"));
             string hold = FarWatchSource.Body(ground, "private void TickGroundHold()");
-            Assert.Matches(@"if \(ground && StepGroundMismatch\([^;]*\)\)\s*ground = false;\s*groundHoldReadyTicks = ground \?", hold);
+            Assert.Matches(@"if \(!ground\)\s*groundOffTicks = 0;\s*else if \(StepGroundMismatch\([^;]*\)\)\s*ground = false;\s*groundHoldReadyTicks = ground \?", hold);
             Assert.DoesNotContain(".altitude", FarWatchSource.Body(ground, "private bool StepGroundMismatch("));
         }
     }

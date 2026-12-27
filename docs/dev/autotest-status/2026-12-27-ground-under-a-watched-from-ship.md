@@ -13,7 +13,7 @@ before the placement, then Settled and LANDED with 0.16 m of drift. The line `gr
 it was` did not appear. FW-38 (clamped pad rocket, `2026-12-27_1949`) and FW-30 (`2026-12-27_1951`) passed on the
 same build: their hand-backs go through the new check too.
 
-Not covered: a ship on the runway, on a building or beside a base, the same watch on Duna or Kerbin, and the
+Not covered: a ship whose root part rests under 0.12 m (no committed fixture has one), a ship on the runway, on a building or beside a base, the same watch on Duna or Kerbin, and the
 wait at its limit (no flight makes the ground stay wrong; unit tests only).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

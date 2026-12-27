@@ -75,6 +75,9 @@ namespace Parsek.Tests
             Assert.Equal(FarWatchGroundPlacement.NoRestHeight,
                 FarWatchHandbackGround.DecidePlacement(true, true, false, true, -1.0, 2.2).Kind);
             Assert.Equal(FarWatchGroundPlacement.NoGroundHit,
+                FarWatchHandbackGround.DecidePlacement(true, true, false, true, 2.126, double.NaN).Kind);
+            // A height under zero is a root under the surface, not a miss.
+            Assert.Equal(FarWatchGroundPlacement.TooFar,
                 FarWatchHandbackGround.DecidePlacement(true, true, false, true, 2.126, -1.0).Kind);
             Assert.Equal(FarWatchGroundPlacement.NoGroundHit,
                 FarWatchHandbackGround.DecidePlacement(true, true, false, true, 2.126, double.PositiveInfinity).Kind);
@@ -281,7 +284,7 @@ namespace Parsek.Tests
             int decide = At(place, "FarWatchHandbackGround.DecidePlacement(");
             int write = At(place, "s.altitude += d.DeltaMeters;");
             Assert.True(decide < write, place);
-            Assert.Contains("s.GetHeightFromTerrain(true)", place);
+            Assert.Contains("before = ReadGroundHeight(s, restHeight);", place);
             Assert.Contains("ParsekLog.Info(Tag, FarWatchHandbackGround.FormatPlacementLine(", place);
             // The one situation write is the hand-back's backstop, behind its pure decision.
             Assert.Single(Regex.Matches(ground, @"\.situation\s*=(?!=)"));
