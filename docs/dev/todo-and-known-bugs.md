@@ -90,7 +90,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
 - Cause: `BackgroundRecorder` reads an on-rails ship's orbit when it opens a segment and again only at a warp change, a switch, an SOI change or a time jump. The commit read the right orbit and then healed it back to the last segment's (`ParsekFlight.PopulateTerminalOrbitFromLastSegment`), because an on-rails orbit keeps the epoch of its last change and so looks older than the segment's end.
 - Way out: compare the live orbit with the open segment's in `UpdateOnRails` at a low rate and re-capture on a real difference (`RecaptureOnRailsOrbit` exists for time jumps); a change of the guard alone would leave the drawn path wrong. Not built: ordinary flying, the stock cheat menu (active ship only) and warps do not reach it.
-- PRB-1 now goes on rails for a moment after the move, which re-reads the orbit.
+- A warp of a single step makes no checkpoint either (`2026-12-27_0439`): stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, on the way up and on the way down, and `ShouldSkipDuplicateWarpCheckpointEvent` takes both for repeats. It matters only for a ship that was moved.
+- PRB-1 warps to UT 700 after the move, over several rates, which re-reads the orbit.
 
 ---
 
