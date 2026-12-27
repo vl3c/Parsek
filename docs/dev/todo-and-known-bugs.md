@@ -200,12 +200,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## MAP-ICON-BESIDE-A-TRIMMED-RECORDING: a ship recorded beside a station or probe gets no map updates once the other one's recording has ended [FILED 2026-12-26 from lane FFL-123's first flight `2026-12-26_1254`; replays, loops and routes on the map, low; OPEN]
+## ~~MAP-ICON-BESIDE-A-TRIMMED-RECORDING~~: a ship recorded beside a station or probe got no map updates once the other one's recording had ended [FILED 2026-12-26 from lane FFL-123's first flight `2026-12-26_1254`; replays, loops and routes on the map, low] [FIXED 2026-12-27, not flown yet: FFL-123]
 
-- The recording of a ship that only coasts is cut to about its first 10 s (`RecordingOptimizer.TrimBoringTail`), also when another ship's recording is written relative to it for longer. The map pass then finds no place for the anchor (`relative-anchor-unresolved: reason=anchor-out-of-recorded-range`, `update-state-vector-skip ... reason=anchor-not-found`) and skips the update.
+- The recording of a ship that only coasts is cut to about its first 10 s (`RecordingOptimizer.TrimBoringTail`), also when another ship's recording is written relative to it for longer. The map pass then found no place for the anchor (`relative-anchor-unresolved: reason=anchor-out-of-recorded-range`, `update-state-vector-skip ... reason=anchor-not-found`) and skipped the update.
 - Real recordings have it: after the undock from a station in `station-direct-recorded` (98 s), `station-phasing-recorded` (100 s), `station-stay-recorded` (69 s), `station-trio-recorded` (165 s and 71 s), `interbody-route-recorded` (13 to 36 s). FFL-123: 48 s, on both launches.
-- What the player sees, read from the code and not looked at in the game: the icon should not stand still. A skipped update leaves the map ghost on the orbit it had (`UpdateGhostOrbitFromStateVectors`), and it coasts on along it. It can be wrong when the ship burns in those seconds (the icon stays on the old orbit until the section ends), and missing when the map ghost is first made in them (`CreateGhostVesselFromStateVectors` finds no place either). The ship in the flight view is drawn from its body-fixed samples and is not touched.
-- Fix: in `ResolveStateVectorWorldPosition`, when the anchor does not resolve, take the section's own `bodyFixedFrames`, as is done for parent-anchored debris and sections beside another tree's ship.
+- What it did, read from the code and not looked at in the game: the map ghost coasted on along the orbit it had, wrong as soon as the ship burned, and it was missing when it was first made in those seconds.
+- `ResolveStateVectorWorldPosition` now takes the section's own `bodyFixedFrames` when the anchor has no pose (`TryResolveFromBodyFixedSamples`): two samples at least, the time inside their range, never clamped, the place between the two around it. An anchor that resolves is used as before.
+- Two things the place alone did not give. The velocity comes from the same two samples (`ResolveBodyFixedSampleSeedVelocity`): the recorded vector is in the axes of the recording's own session, and in a loop it would have put a coasting ship on a wrong orbit where the skip had left it on the right one. And a burn between two orbits keeps the orbits' own frame there (`ShouldSeedGapGlideInertial`), as in an Absolute section.
+- Log: `State vector placed from the section's body-fixed samples: rec=...`, and `branch=BodyFixedPrimary` on the update line.
 
 ---
 

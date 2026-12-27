@@ -4,6 +4,15 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
+### Map view and Tracking Station
+
+- **The map shows a ship's burn right after it leaves a station,** also when the station's own
+  recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch
