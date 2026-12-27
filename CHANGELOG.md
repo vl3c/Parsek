@@ -10,6 +10,10 @@ Not released yet.
 
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
+- **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.
+  (REFLOWN-SHIP-LOST-AFTER-A-REWIND)
+- **Flying beside another ship of the same launch after a rewind no longer pays a Rendezvous
+  record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
   part of it. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
@@ -58,6 +62,8 @@ Not released yet.
   long career, and the Recordings window stops it less often. (LIST-WINDOW-HITCH-EVERY-5-S)
 - **The Timeline's first readable row always shows Funds and Science,** also when the row above it
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
+- **A supply route that makes its fuel on the way is no longer held** because the depot has none of
+  that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
 - **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the

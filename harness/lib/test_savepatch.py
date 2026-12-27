@@ -1493,6 +1493,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "minmus-station-recorded": (
             3421361342,   # `Minmus Station`, as the recorded undock cut it loose
         ),
+        # MINE-18 empties the miner's fuel tank for its own ISRU and fills its two
+        # monopropellant tanks as ballast.
+        "miner-rover-relay": (
+            110406740,    # `Mining Rover RC`, the active vessel
+        ),
         # LSD-19 empties the Depot far enough for the route's whole cargo.
         "depot-route-recorded": (
             3620499050,   # `Depot`, the station round Kerbin

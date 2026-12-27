@@ -1309,7 +1309,11 @@ class SpecValidationRejectTests(unittest.TestCase):
         # key, rebound and read (KEY-1 / KEY-2).
         # 76 / 4 after SetVesselOrbit, an ADDITION by one: a non-active orbiting vessel moved
         # off its orbit on rails and back (LSD-5, todo LSD5-SEPRATRON-NO-PUSH).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 76)
+        # 77 / 4 after TrackingStationTerminate, an ADDITION by one: a player's Delete in the
+        # Tracking Station (TSD-1 / TSD-2).
+        # 78 / 4 after DifficultySettings, an ADDITION by one: the career's difficulty sliders
+        # through stock's own dialog, or read (DIF-1 to DIF-3).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 78)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -15803,6 +15807,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "SWS-2-two-careers-in-one-session",
         # Five flights in one session: each rewind's replay and the visit give the save back.
         "SOAK-1-five-flights-in-one-session",
+        # An F9 to a quicksave made before a Rewind to Launch: the career is the quicksave again.
+        "LBR-1-f9-to-a-quicksave-from-before-the-rewind",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -20263,6 +20269,123 @@ class CleanVesselSourceSyncTests(unittest.TestCase):
         errs = v(0, {"pid": "1", "guid": g, "vessel": "x"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class TrackingStationTerminateSourceSyncTests(unittest.TestCase):
+    """`TrackingStationTerminate`. Reads OUTSIDE harness/: the verb, the arg key and the
+    refusal and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandTrackingStationTerminate.cs, and the applier's stock presses."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# TrackingStationTerminate tables moved; this mirror is vacuous: %s"
+                        % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_key_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandTrackingStationTerminate.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.TSTERMINATE_VERB, text)
+        self.assertIn('internal const string PidKey = "%s";' % hlib.TSTERMINATE_PID_KEY, text)
+        self.assertEqual(list(hlib.TSTERMINATE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.TSTERMINATE_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.TSTERMINATE_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_presses_stock_controls(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.TrackingStationTerminate.cs")
+        self.assertIn("ts.SetVessel(live, true);", applier)
+        self.assertIn("ts.DeleteButton.onClick.Invoke();", applier)
+        self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+        self.assertNotIn("onVesselTerminated.Fire", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.TSTERMINATE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator_runs_from_validate_spec(self):
+        v = hlib.validate_tracking_station_terminate_step
+        self.assertEqual([], v(0, {"pid": "4000000001"}))
+        self.assertEqual([], v(0, {"pid": "${ship.pid}"}))
+        self.assertIn("tsterminate-pid-arg-missing", v(0, {})[0])
+        for bad in ("0", "abc", "4294967296", "+5"):
+            self.assertIn("tsterminate-pid-arg-invalid", v(0, {"pid": bad})[0])
+        self.assertIn("silently ignored", v(0, {"pid": "1", "vessel": "x"})[0])
+        spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
+        steps = spec["driver"]["steps"]
+        steps.insert(len(steps) - 1, {"cmd": hlib.TSTERMINATE_VERB, "args": {}})
+        errors = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any("tsterminate-pid-arg-missing" in e for e in errors), errors)
+
+
+class DifficultySettingsSourceSyncTests(unittest.TestCase):
+    """`DifficultySettings`. Reads OUTSIDE harness/: the verb, the arg keys and the refusal
+    and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandDifficultySettings.cs, and the applier's use of stock's dialog."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# DifficultySettings tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandDifficultySettings.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.DIFFICULTYSETTINGS_VERB, text)
+        for key in (hlib.DIFFICULTYSETTINGS_MULTIPLIER_KEYS + hlib.DIFFICULTYSETTINGS_SWITCH_KEYS):
+            self.assertIn('internal const string %sKey = "%s";' % (key[0].upper() + key[1:], key), text)
+        self.assertEqual(list(hlib.DIFFICULTYSETTINGS_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.DIFFICULTYSETTINGS_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.DIFFICULTYSETTINGS_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_uses_stock_dialog_and_its_own_gate(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.DifficultySettings.cs")
+        self.assertIn("DifficultyOptionsMenu.Create(", applier)
+        self.assertIn("advanced.Interactible(member, pars)", applier)
+        self.assertIn("TestCommandDifficultySettings.AcceptLabelTag", applier)
+        self.assertNotIn("OnDifficultySettingsDismiss.Fire", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.DIFFICULTYSETTINGS_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator_runs_from_validate_spec(self):
+        v = hlib.validate_difficulty_settings_step
+        self.assertEqual([], v(0, {}))
+        self.assertEqual([], v(0, {"fundsGain": "0.5", "repLoss": "1.3", "crewRespawn": "false"}))
+        self.assertEqual([], v(0, {"scienceGain": "10", "allowNegative": "true"}))
+        for bad in ("0", "0.55", "10.1", "-1", "1e1", "x"):
+            with self.subTest(value=bad):
+                self.assertIn("difficultysettings-multiplier-arg-invalid", v(0, {"fundsGain": bad})[0])
+        for bad in (True, "True", "yes", ""):
+            self.assertIn("difficultysettings-switch-arg-invalid", v(0, {"crewRespawn": bad})[0])
+        self.assertIn("silently ignored", v(0, {"respawnTimer": "1"})[0])
+        spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
+        steps = spec["driver"]["steps"]
+        steps.insert(len(steps) - 1, {"cmd": hlib.DIFFICULTYSETTINGS_VERB, "args": {"repGain": "11"}})
+        errors = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any("difficultysettings-multiplier-arg-invalid" in e for e in errors), errors)
 
 
 class CheatTeleportSourceSyncTests(unittest.TestCase):
@@ -25680,13 +25803,13 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections", "goto", "watch"),
+             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):

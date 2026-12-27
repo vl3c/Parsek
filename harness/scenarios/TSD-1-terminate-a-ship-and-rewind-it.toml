@@ -1,0 +1,188 @@
+schema = 1
+id = "TSD-1-terminate-a-ship-and-rewind-it"
+# =============================================================================
+# TSD-1: A SHIP TERMINATED IN THE TRACKING STATION STAYS GONE, AND A REWIND DOES NOT BRING IT BACK.
+#
+# THE STORY. Jebediah's ship is in orbit, recorded and committed. The player terminates it in the
+# Tracking Station, saves, loads, and flies something else: the ship is gone each time. He then
+# rewinds to the ship's own launch and waits. The flight plays again as a ghost, the ghost stays
+# in its orbit after the recording ends, and it goes at the moment the ship was terminated.
+#
+# THE RULE, READ FROM THE CODE. A VesselTerminated row ends the ship for good: the end spawn is
+# refused at EVERY time, before the row's time too (EffectiveState.IsTerminatedByLedgerRowLive has
+# no UT filter), so after a rewind there is no real ship to fly or terminate a second time. What
+# the player sees until the terminate is the ghost: GhostMapPresence.TryDecideVesselRemovedPastEnd
+# keeps the map ghost past the recording's end and removes it at the row's UT (`vessel-removed`).
+# Stock charges nothing for it: SpaceTracking.OnVesselDeleteConfirm (decompiled) fires
+# onVesselTerminated, starts each kerbal's respawn timer (Missing, back after 7200 s) and deletes
+# the ship; it moves no funds and no reputation, and fires no onCrewKilled.
+#
+# WHAT COULD BREAK. The row is written inside onVesselTerminated (ParsekScenario.VesselLifecycle.cs,
+# LedgerOrchestrator.OnRealVesselTerminated). Without it ParsekPlaybackPolicy's death check puts the
+# ship back into its orbit a moment later, or the next load or rewind does. A row read as a
+# recovery would pay for the ship. CI-7 and RLH-2 recover a ship; no lane terminates one.
+#
+# HOST: `cs-career-mun4` (career, crew respawn on after 7200 s). The ship is a crewed Jumping Flea put
+# into a 150 km orbit by CheatTeleport after it settles on the runway (RF-28's shape).
+#
+# NUMBERS. The recording runs from about 185806 to 185880, the terminate is at about 185990; every
+# later wait counts from the terminate's own time. Read green on the first
+# flight: the ghost on the map between the two, and its removal reason.
+#
+# FAST-LANE CHECKLIST: (1) no committed lane terminates a ship. (2) explicit-UT waits. (3) 6 s to
+# settle and 28 s in the Tracking Station at 1x. (4)(5) no burn, no coast. (6) seam steps, each
+# budgeted, retry once. (7) 35 recordings: the host's 34 and the ship. (8) operator. (9) owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0803`, 239 s).
+# =============================================================================
+tier = "operator"
+description = "Terminate in the Tracking Station: on cs-career-mun4 a crewed recorded ship in orbit is terminated through stock's button; it costs nothing, its kerbal is Missing, it stays gone after a save and load and in the next flight, and after a Rewind to Launch of its own mission only its ghost is there, until the moment it was terminated; the pools end where they were and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["TSD-1", "career", "tracking-station", "terminate", "ledger", "rewind", "rewind-to-launch", "cold-load", "map-ghost", "ground-truth", "ingame-batch", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- the ship: a crewed Flea in orbit, recorded and committed ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185806", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "ar", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185880", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "185990", maxRate = "50" }, expect = "OK", budget = 120 },
+  # ---- stock's own Terminate ----
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsd1-before" }, expect = "OK" },
+  { cmd = "TrackingStationTerminate", args = { pid = "${a.pid}" }, label = "t", expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "tsd1-terminated" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  # ---- a save, a load, a flight: it stays gone ----
+  { cmd = "SaveGame", args = { name = "tsd1-01-terminated" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "tsd1-01-terminated", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "TrackingStationTerminate", args = { pid = "${a.pid}" }, expect = "REJECTED", budget = 60 },
+  { cmd = "ReadVesselResources", args = { rec = "${ar.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsd1-reloaded" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "c", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${t.ut+30}" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${ar.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsd1-in-flight" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "${c.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "tsd1-02-before-rewind" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsd1-before-rewind" }, expect = "OK" },
+  # ---- the rewind to its launch: its ghost until the moment it was terminated ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ar.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "tsd1-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  # 1x in the Tracking Station: stock's first-visit lock refuses more on this host.
+  { cmd = "WarpToUT", args = { ut = "${t.ut-20}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${t.ut-8}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${ar.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsd1-ghost" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${t.ut+8}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${ar.activeRec}" }, expect = "OK" },
+  { cmd = "TrackingStationTerminate", args = { pid = "${a.pid}" }, expect = "REJECTED", budget = 60 },
+  { cmd = "MissionMark", args = { label = "tsd1-past-terminate" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "186100", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsd1-crossed" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "gt", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186130" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["basic-playback"]
+D8  = ["funds", "reputation", "kerbals", "recalc-engine", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 35, max = 35 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  # ---- terminated through stock's button: the row, the kerbal, no money and no reputation ----
+  "MISSIONMARK label=tsd1-before ut=(?:(?!MISSIONMARK label=tsd1-terminated )[\\s\\S])*?tsterminate pressed pid=[0-9]+ vessel=Jumping Flea situation=ORBITING crew=1 ",
+  "MISSIONMARK label=tsd1-before ut=(?:(?!MISSIONMARK label=tsd1-terminated )[\\s\\S])*?Vessel terminated recorded: vessel='Jumping Flea' pid=[0-9]+ terminateUT=[0-9.]+ recordingId=[0-9a-f]{32} terminal=Orbiting ",
+  "MISSIONMARK label=tsd1-before ut=(?:(?!MISSIONMARK label=tsd1-terminated )[\\s\\S])*?tsterminate complete pid=[0-9]+ vessel=Jumping Flea ut=[0-9.]+ crew=\\[Jebediah Kerman:Missing@",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd1-before ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd1-terminated ut=",
+
+  # ---- gone after the load, and in the next flight ----
+  "MISSIONMARK label=tsd1-terminated ut=(?:(?!MISSIONMARK label=tsd1-reloaded )[\\s\\S])*?loadgame player-load: firing onGameStatePostLoad save=\\S+ name=tsd1-01-terminated ",
+  "MISSIONMARK label=tsd1-terminated ut=(?:(?!MISSIONMARK label=tsd1-reloaded )[\\s\\S])*?tsterminate rejected reason=tsterminate-vessel-not-found pid=",
+  "MISSIONMARK label=tsd1-terminated ut=(?:(?!MISSIONMARK label=tsd1-reloaded )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+  "MISSIONMARK label=tsd1-reloaded ut=(?:(?!MISSIONMARK label=tsd1-in-flight )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+
+  # ---- after the rewind: a ghost and never the ship, gone at the moment it was terminated ----
+  "MISSIONMARK label=tsd1-rewound ut=(?:(?!MISSIONMARK label=tsd1-ghost )[\\s\\S])*?Created ghost vessel '[^'\\r\\n]*Jumping Flea[^'\\r\\n]*' ",
+  "MISSIONMARK label=tsd1-rewound ut=(?:(?!MISSIONMARK label=tsd1-ghost )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+  "Vessel terminated recorded: vessel='Jumping Flea' [^\\r\\n]*recordingId=([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=tsd1-ghost ut=(?:(?!MISSIONMARK label=tsd1-past-terminate )[\\s\\S])*?destroy: rec=\\1 [^\\r\\n]*reason=vessel-removed",
+  "MISSIONMARK label=tsd1-ghost ut=(?:(?!MISSIONMARK label=tsd1-past-terminate )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+  "MISSIONMARK label=tsd1-ghost ut=(?:(?!MISSIONMARK label=tsd1-past-terminate )[\\s\\S])*?tsterminate rejected reason=tsterminate-vessel-not-found pid=",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd1-crossed ut=",
+
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "invokerewindtolaunch refused",
+  # ---- it never comes back, and its ghost does not leave early ----
+  "readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true ",
+  "Vessel spawned for #[0-9]+ \"Jumping Flea\"",
+  "MISSIONMARK label=tsd1-rewound ut=(?:(?!MISSIONMARK label=tsd1-ghost )[\\s\\S])*?reason=vessel-removed",
+  "tsterminate error ",
+  "Vessel recovered recorded: [^\\r\\n]*terminal=Orbiting",
+]
+
+[runtime]
+budgetSeconds = 5600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
