@@ -15,7 +15,8 @@ A run is touched only when EVERY one of these holds; anything unknown keeps it:
 
 Result files, logs, contact sheets and sidecars are never touched. Of the part comparison
 pictures only those of parts that passed go: every picture of a part that failed, warned or
-was flagged in ANY sweep still in the results dir stays.
+was flagged in ANY sweep still in the results dir stays, and while one of those sweeps has no
+readable verdicts no part picture goes at all.
 """
 
 from __future__ import annotations
@@ -38,13 +39,14 @@ SWITCH_ON = "on"
 KEEP_MARKER_SUFFIX = ".keep"
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
-_RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})(?:_\d+)?_[A-Za-z0-9.-]+(?:_a\d+)?$")
+# hlib.format_run_id: ``<stamp>_<scenario>[_run<N>][_a<N>]``.
+_RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})_[A-Za-z0-9.-]+(?:_run\d+)?(?:_a\d+)?$")
 _DIR_RE = re.compile(r"^(?P<run>.+?)_(?P<kind>save(?:-[a-z0-9]+)?|shots|partparity)$")
 _CITATION_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[_ T](\d{2}):?(\d{2})")
 # The same shape for ``git grep -E``.
 CITATION_GREP = "20[0-9]{2}-[0-9]{2}-[0-9]{2}[_ T][0-9]{2}:?[0-9]{2}"
 # Part comparison lanes: their loose pictures stay, no verdict says which part they show.
-_PART_LANE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(?:_\d+)?_PPS?-")
+_PART_LANE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}_PPS?-")
 
 REASON_RECENT = "recent"
 REASON_CITED = "cited"
@@ -132,13 +134,13 @@ class SweepVerdicts:
     """One ``partparity-verdicts.json``: every case's part, and the parts not to touch."""
     part_of: Dict[str, str]
     flagged_parts: FrozenSet[str]
+    # False for an invalid sweep: its flags count, its own pictures stay.
+    trusted: bool = True
 
 
 def read_sweep_verdicts(doc: Any) -> Optional[SweepVerdicts]:
-    """None when the document cannot be trusted to name every red and yellow part."""
+    """None when the document cannot name every red and yellow part of its sweep."""
     if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
-        return None
-    if doc.get("invalidSubkind") is not None:
         return None
     special = (_non_empty_keys(doc.get("pageStates")) | _non_empty_keys(doc.get("ownerFlagged"))
                | _non_empty_keys((doc.get("recompute") or {}).get("mismatches")))
@@ -151,13 +153,15 @@ def read_sweep_verdicts(doc: Any) -> Optional[SweepVerdicts]:
         part_of[cid] = part
         if case.get("verdict") != "pass" or case.get("reasons") or cid in special:
             flagged.add(part)
-    return SweepVerdicts(part_of, frozenset(flagged))
+    return SweepVerdicts(part_of, frozenset(flagged), doc.get("invalidSubkind") is None)
 
 
 def select_green_pictures(names: Sequence[str], verdicts: SweepVerdicts,
                           flagged_anywhere: Iterable[str]) -> List[str]:
     """The pictures of one sweep dir that go: ``<caseId>.<...>.png`` of a part flagged in no
     sweep. A picture of no known case stays."""
+    if not verdicts.trusted:
+        return []
     flagged = set(flagged_anywhere) | set(verdicts.flagged_parts)
     out = []
     for name in names:

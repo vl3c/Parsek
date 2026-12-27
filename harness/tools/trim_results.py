@@ -207,17 +207,19 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
 
     sweeps: Dict[str, Optional[rt.SweepVerdicts]] = {}
     flagged: Set[str] = set()
-    for dirs in runs.values():
-        for name, kind in dirs:
-            if kind != "partparity":
-                continue
-            for label in sorted(os.listdir(os.path.join(results_dir, name))):
-                label_dir = os.path.join(results_dir, name, label)
-                if os.path.isdir(label_dir) and not _is_link(label_dir):
-                    v = rt.read_sweep_verdicts(_read_json(os.path.join(label_dir, VERDICTS_FILE)))
-                    sweeps[label_dir] = v
-                    if v is not None:
-                        flagged |= v.flagged_parts
+    # Every sweep dir counts here, whatever its name: a flag nobody read is a red part lost.
+    for name in sorted(names):
+        sweep_dir = os.path.join(results_dir, name)
+        if not name.endswith(hlib.PARTPARITY_RESULTS_DIR_SUFFIX) or not os.path.isdir(sweep_dir):
+            continue
+        for label in sorted(os.listdir(sweep_dir)):
+            label_dir = os.path.join(sweep_dir, label)
+            if os.path.isdir(label_dir):
+                v = rt.read_sweep_verdicts(_read_json(os.path.join(label_dir, VERDICTS_FILE)))
+                sweeps[label_dir] = v
+                if v is not None:
+                    flagged |= v.flagged_parts
+    flags_known = all(v is not None for v in sweeps.values())
 
     for run_id, dirs in runs.items():
         total, newest = 0, 0.0
@@ -247,7 +249,7 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
                         run_id, os.listdir(path), _log_archived(results_dir, archive_root, run_id))]
                 else:
                     chosen = [(d, f) for d, v in sweeps.items()
-                              if v is not None and os.path.dirname(d) == path
+                              if flags_known and os.path.dirname(d) == path
                               for f in rt.select_green_pictures(os.listdir(d), v, flagged)]
                 for d, f in chosen:
                     p = os.path.join(d, f)
@@ -360,7 +362,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--verbose", action="store_true", help="print every item")
     ap.add_argument("--delete", action="store_true", help="delete after a typed yes")
     args = ap.parse_args(argv)
-    if args.days < rt.KEEP_DAYS:
+    if not args.days >= rt.KEEP_DAYS:   # also refuses nan
         ap.error("--days: at least %d" % rt.KEEP_DAYS)
     dirs = [os.path.abspath(d) for d in args.dirs]
     if args.salvage:

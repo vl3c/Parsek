@@ -73,6 +73,7 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(rt.split_bulky_dir(OLD + "_save"), (OLD, "save"))
         self.assertEqual(rt.split_bulky_dir(OLD + "_a2_save-b"), (OLD + "_a2", "save"))
         self.assertEqual(rt.split_bulky_dir(OLD + "_shots"), (OLD, "shots"))
+        self.assertEqual(rt.split_bulky_dir(OLD + "_run2_a2_save"), (OLD + "_run2_a2", "save"))
         self.assertEqual(rt.split_bulky_dir(OLD_PP + "_partparity"), (OLD_PP, "partparity"))
         for name in (OLD, OLD + ".json", OLD + "_race", OLD + "_save.harness-tmp", "parallel",
                      "tier-runs", "my_save"):
@@ -113,9 +114,14 @@ class PartPictureTests(unittest.TestCase):
                          ["green.0--a--1.png", "green.0--a--1.thumb.png"])
 
     def test_untrusted_verdicts_read_as_none(self):
-        for doc in (None, [], {}, {"cases": [{"caseId": "x"}]},
-                    {"cases": [], "invalidSubkind": "parity-incomplete"}):
+        for doc in (None, [], {}, {"cases": [{"caseId": "x"}]}):
             self.assertIsNone(rt.read_sweep_verdicts(doc), doc)
+
+    def test_an_invalid_sweep_keeps_its_pictures_and_its_flags(self):
+        v = rt.read_sweep_verdicts({"invalidSubkind": "parity-controls", "cases": [
+            _case("a--1", "A"), _case("b--1", "B", "fail")]})
+        self.assertEqual(v.flagged_parts, {"B"})
+        self.assertEqual(rt.select_green_pictures(["a--1.png"], v, ()), [])
 
 
 class _Box(unittest.TestCase):
@@ -223,19 +229,31 @@ class PlanAndDeleteTests(_Box):
             os.symlink(other, link)
         self.assertNotIn(link, [i.path for i in self._plan().items])
 
-    def test_red_part_in_another_sweep_keeps_the_pictures(self):
-        for rid, verdict in ((OLD_PP, "pass"), ("2026-12-26_1045_PP-1-part-parity-stock", "fail")):
+    def _part_pictures(self, other_run, other_doc):
+        """What goes of an old all-green sweep of parts A and B beside another sweep."""
+        green = {"cases": [_case("a--1", "A"), _case("b--1", "B")]}
+        for rid, doc in ((OLD_PP, green), (other_run, other_doc)):
             d = os.path.join(self.results, rid + "_partparity", "pp1")
-            self._write(os.path.join(d, tr.VERDICTS_FILE), json.dumps({"cases": [
-                _case("a--1", "A", verdict), _case("b--1", "B")]}).encode())
+            if doc is not None:
+                self._write(os.path.join(d, tr.VERDICTS_FILE), json.dumps(doc).encode())
             self._write(os.path.join(d, "a--1.png"))
             self._write(os.path.join(d, "b--1.png"))
-            self._write(os.path.join(self.archive, rid, rid + ".json"),
-                        json.dumps({"runId": rid, "verdict": "PASS"}).encode())
+        self._write(os.path.join(self.archive, OLD_PP, OLD_PP + ".json"),
+                    json.dumps({"runId": OLD_PP, "verdict": "PASS"}).encode())
         self._age_dirs()
-        got = [os.path.relpath(i.path, self.results) for i in self._plan().items
-               if "_partparity" in i.path]
-        self.assertEqual(got, [os.path.join(OLD_PP + "_partparity", "pp1", "b--1.png")])
+        return [os.path.basename(i.path) for i in self._plan().items if "_partparity" in i.path]
+
+    def test_red_part_in_another_sweep_keeps_the_pictures(self):
+        red = {"cases": [_case("a--1", "A", "fail"), _case("b--1", "B")]}
+        for rid, doc in (("2026-12-26_1045_PP-1-part-parity-stock", red),
+                         (OLD_PP + "_run2", red), ("odd name", red),
+                         (OLD_PP + "_a2", dict(red, invalidSubkind="parity-controls"))):
+            with self.subTest(rid=rid):
+                self.assertEqual(self._part_pictures(rid, doc), ["b--1.png"])
+                shutil.rmtree(os.path.join(self.results, rid + "_partparity"))
+
+    def test_a_sweep_without_readable_verdicts_keeps_every_part_picture(self):
+        self.assertEqual(self._part_pictures(OLD_PP + "_a2", None), [])
 
 
 class AutoTests(_Box):
@@ -304,6 +322,8 @@ class CommandLineTests(_Box):
     def test_the_window_cannot_be_shortened(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             self._main("--days", "1")
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self._main("--days", "nan")
 
 
 class CitationSourceTests(unittest.TestCase):

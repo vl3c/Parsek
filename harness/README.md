@@ -2594,7 +2594,8 @@ This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_res
   the run, and a document source that cannot be read stops the whole trim.
 - **What never goes:** result files, logs, contact sheets, sidecars, dumps, every picture of
   a part that failed, warned or was flagged in any sweep still in the results dir, and the
-  loose pictures of the part comparison lanes.
+  loose pictures of the part comparison lanes. While a sweep there has no readable
+  verdicts, no part picture goes at all.
 - **Documents read:** tracked text on `origin/main`, `origin/multiplayer` and the head of
   every worktree on the PC (not `harness/coverage`, whose run ids are timing data), this
   worktree's uncommitted files, and the umbrella's `docs`, `logs/flights` and
