@@ -54,7 +54,7 @@ SOLO_VERBS: Dict[str, str] = {
 # verb in neither table is not eligible, so a new verb is decided here before it can share.
 SHARED_VERBS = frozenset((
     "AlarmJump", "AnswerMergeDialog", "CaptureScreenshot", "CleanVessel", "CommitTree",
-    "CrewTransfer", "CycleVessel", "DiscardTree", "DriveVessel", "DumpGuiTree", "DumpMapGeometry",
+    "CrewTransfer", "CycleVessel", "DifficultySettings", "DiscardTree", "DriveVessel", "DumpGuiTree", "DumpMapGeometry",
     "EnterMapView", "EnterWatchMode", "EvaBoard", "EvaExit", "EvaGroundScience", "EvaMove",
     "EvaSeatBoard", "EvaSeatLeave", "ExitMapView", "ExitToSpaceCenter", "FarWatch",
     "FlushAndQuit", "GoToEditor", "GoToTrackingStation", "InvokeRewind",
@@ -65,7 +65,7 @@ SHARED_VERBS = frozenset((
     "RenameVessel", "RevertToLaunch", "RouteCommand", "SaveGame", "SealSlot", "SetSetting",
     "SetVesselOrbit", "SimulateStockSwitchClick", "SpinVessel", "StartLoopPlayback",
     "StartRecording", "StashSlot", "StockScreen", "StopRecording", "TimeJump",
-    "TrackingStationRecover", "UiAction", "WarpToUT",
+    "TrackingStationRecover", "TrackingStationTerminate", "UiAction", "WarpToUT",
 ))
 
 

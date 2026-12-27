@@ -1,0 +1,181 @@
+schema = 1
+id = "TSD-2-no-terminate-before-a-later-flight"
+# =============================================================================
+# TSD-2: A SHIP A LATER COMMITTED FLIGHT USES CANNOT BE TERMINATED BEFORE THAT FLIGHT IS OVER.
+#
+# THE STORY. The player puts a ship into orbit, flies another mission, then takes the ship from the
+# Tracking Station and flies it on. He rewinds to the mission in between. The ship's second flight
+# is now ahead, so he may not terminate it; once that flight has played out the ship is his again,
+# and he terminates it.
+#
+# THE RULE, READ FROM THE CODE. A plain rewind takes every ship a committed later flight uses out
+# of the world (ParsekScenario.ApplyRewindVesselHolds, `Rewind held vessel for its committed
+# future`), so the Tracking Station has no such ship to select: the terminate is refused with
+# `tsterminate-vessel-not-found`. A held ship that is still in the world has its Delete button
+# greyed (Patches/ClaimedVesselDisposalPatches.cs), which answers `tsterminate-button-locked`; LS-2
+# plays that hold on the Fly button. Both are the rule, so the lane takes either.
+#
+# WHAT COULD BREAK. The hold's `flies` arm reads a second flight of the SAME ship in the same tree.
+# A miss leaves the ship in the Tracking Station with a live Delete button: the terminated ship
+# then plays its second flight, and stands in orbit again at its end. RW-4 asks this of Recover for
+# a ship on the pad; no lane asks it of Terminate, or of a ship in orbit.
+#
+# HOST: `cs-career-mun4` (career, crew respawn on after 7200 s). The ship is a crewed Jumping Flea put
+# into a 150 km orbit by CheatTeleport after it settles on the runway (RF-28's shape).
+#
+# NUMBERS. First flight about 185806 to 185850, the pad mission 185900 to 185910, the second flight
+# about 185960 to 186010; the rewound clock is about 185885, between the two flights. 37
+# recordings: the host's 34, the ship's two flights (FW-24 measured one recording for a flight
+# taken over in the Tracking Station) and the pad mission. PREDICTED FROM THE CODE, read on the
+# first flight: that count, and that the second flight's end puts the ship back while the Space
+# Center or the Tracking Station is open.
+#
+# FAST-LANE CHECKLIST: (1) TSD-1's ship has no later flight. (2) explicit-UT waits. (3) about 40 s
+# of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once. (7) 36 to 38 until
+# read. (8) operator. (9) owed.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =============================================================================
+tier = "operator"
+description = "A ship with a committed later flight cannot be terminated: on cs-career-mun4 a ship flies to orbit, another mission is flown, the ship is flown on from the Tracking Station; after a Rewind to Launch of the mission in between the Tracking Station refuses to terminate the ship, past the end of its second flight it is there once and terminates as any ship, no pool moves, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["TSD-2", "career", "tracking-station", "terminate", "claimed-vessel", "rewind-hold", "ledger", "rewind", "rewind-to-launch", "switch-segment", "ground-truth", "ingame-batch", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- the ship's first flight: into orbit, committed ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185806", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185850", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- another mission between its two flights: a Flea recorded on the pad ----
+  { cmd = "WarpToUT", args = { ut = "185900", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "m", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "mr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185910", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "Recover", args = { pid = "${m.pid}" }, expect = "OK", budget = 120 },
+  # ---- the ship's second flight, flown on from the Tracking Station (FW-24) ----
+  { cmd = "WarpToUT", args = { ut = "185960", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${a.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a2", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185970", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "186010", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "tsd2-01-before-rewind" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsd2-before-rewind" }, expect = "OK" },
+  # ---- the rewind to the mission between them: the second flight is still ahead ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${mr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "tsd2-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "TrackingStationTerminate", args = { pid = "${a.pid}" }, expect = "REJECTED", budget = 60 },
+  { cmd = "ReadVesselResources", args = { rec = "${a2.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsd2-refused" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  # ---- past the end of the second flight the ship is the player's again ----
+  { cmd = "WarpToUT", args = { ut = "186060", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "186066", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsd2-crossed" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a2.activeRec}" }, label = "sp", expect = "OK" },
+  { cmd = "TrackingStationTerminate", args = { pid = "${sp.pids}" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "tsd2-terminated" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186072", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a2.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsd2-gone" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "gt", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186130" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D8  = ["funds", "reputation", "action-blocking", "recalc-engine", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 36, max = 38 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  # ---- the ship leaves the world at the rewind, for its second flight ----
+  "MISSIONMARK label=tsd2-before-rewind ut=(?:(?!MISSIONMARK label=tsd2-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='Jumping Flea' ",
+  # ---- so the Tracking Station has nothing to terminate (or a greyed button) ----
+  "Rewind held vessel for its committed future: pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?tsterminate rejected reason=tsterminate-(?:vessel-not-found|button-locked) pid=\\1 ",
+  "MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+
+  # ---- once, real, after its second flight; and then it may be terminated ----
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-crossed ut=",
+  "MISSIONMARK label=tsd2-crossed ut=(?:(?!MISSIONMARK label=tsd2-terminated )[\\s\\S])*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?tsterminate complete pid=\\1 vessel=Jumping Flea ",
+  "MISSIONMARK label=tsd2-crossed ut=(?:(?!MISSIONMARK label=tsd2-terminated )[\\s\\S])*?Vessel terminated recorded: vessel='Jumping Flea' pid=[0-9]+ ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-crossed ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-terminated ut=",
+  "MISSIONMARK label=tsd2-terminated ut=(?:(?!MISSIONMARK label=tsd2-gone )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "invokerewindtolaunch refused",
+  # ---- nothing is terminated while the second flight is ahead ----
+  "MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-crossed )[\\s\\S])*?(?:tsterminate (?:pressed|complete) |Vessel terminated recorded: )",
+  "switchclick (?:rejected|refused|failed)",
+]
+
+[runtime]
+budgetSeconds = 6200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,149 @@
+schema = 1
+id = "DIF-2-sliders-over-a-refly-and-its-discard"
+# =============================================================================
+# DIF-2: THE CAREER'S DIFFICULTY SLIDERS OVER A RE-FLY AND A DISCARD RE-FLY.
+#
+# THE STORY. A ship drops a probe stand on the pad and the flight is committed. The player then
+# changes the difficulty sliders in flight, re-flies the ship from the split, changes them again
+# inside the attempt, and discards it. Each load brings back a game saved at the split, with the
+# sliders the career started with; the player must keep the ones he set last.
+#
+# THE RULING (owner, 4 November): Parsek's own rewinds, a Re-Fly and a Discard keep the CURRENT
+# difficulty sliders; F9 and Load restore the save's; "allow negative funds / science" is locked at
+# career start; value already earned is never reduced.
+#
+# WHAT COULD BREAK. The two carries are separate calls: RewindInvoker captures "Re-Fly" before it
+# loads the point's game, RevertInterceptor.DiscardReFlyHandler captures "DiscardReFly" and writes
+# the point's game to persistent.sfs before the Space Center loads it (GameActions/
+# DifficultySettingsCarry.cs). A carry that ran after that write would read well now and lose the
+# sliders at the next scene change, so the values are read after the scene change. No pool may move
+# because a multiplier did. RW-5 plays this Re-Fly and Discard with untouched sliders.
+#
+# HOST: `cs-career-mun4` (career, preset Normal: every multiplier 1, crew respawn on after 7200 s,
+# allow negative funds / science off), the host of the RW lanes.
+#
+# NUMBERS. The craft, the split and the stash are RW-5's and RF-28's. 36 recordings: the host's 34,
+# the ship and the stand (RW-5 measured 37 with one more flight). PREDICTED FROM THE CODE: the two
+# carry lines and that the pools after the discard equal the ones before the Re-Fly.
+#
+# FAST-LANE CHECKLIST: (1) RW-5 is live-proven and long; adding the sliders would un-green it.
+# (2) explicit-UT waits. (3) 12 s of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted,
+# retry once. (7) 36 recordings. (8) operator. (9) owed.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =============================================================================
+tier = "operator"
+description = "The difficulty sliders over a Re-Fly and its Discard: on cs-career-mun4 a pad split is committed, the player halves the funds multiplier, doubles the reputation loss and turns crew respawn off, re-flies the ship, changes the sliders again and presses Discard Re-Fly; each time the values he set last stay, no pool moves, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["DIF-2", "career", "difficulty-settings", "ledger", "rewind-to-separation", "refly", "discard-refly", "ground-truth", "ingame-batch", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- the flight: a probe stand dropped on the pad (RW-5), committed, its slot kept open ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "g", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "decouple", part = "radialDecoupler" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185812", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "h", expect = "OK" },
+  { cmd = "StashSlot", args = { rp = "${h.rp0}", slot = "0" }, expect = "OK" },
+  { cmd = "DifficultySettings", args = { fundsGain = "0.5", repLoss = "2", crewRespawn = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif2-refly-armed" }, expect = "OK" },
+  # ---- the Re-Fly ----
+  { cmd = "InvokeRewind", args = { rp = "${h.rp0}", slot = "0" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "chains" }, expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" }, expect = "OK" },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif2-refly-started" }, expect = "OK" },
+  # ---- the sliders moved again inside the attempt, then Discard Re-Fly ----
+  { cmd = "DifficultySettings", args = { fundsGain = "1.5", repLoss = "0.7" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif2-discard" }, expect = "OK" },
+  { cmd = "ReFlyRevert", args = { choice = "discard", target = "launch" }, expect = "OK", budget = 300 },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif2-discarded" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "dif2-01-discarded" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "186000", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif2-forward" }, expect = "OK" },
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "gt", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186030" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D8  = ["funds", "reputation", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-separation", "revert-during-refly-dialog"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 36, max = 36 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=dif2-refly-armed ut=(?:(?!MISSIONMARK label=dif2-refly-started )[\\s\\S])*?Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT ",
+  "MISSIONMARK label=dif2-refly-armed ut=(?:(?!MISSIONMARK label=dif2-refly-started )[\\s\\S])*?\\[CareerSettings\\] Re-Fly: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*DIFFICULTY\\.MissingCrewsRespawn: True -> False",
+  "MISSIONMARK label=dif2-refly-armed ut=(?:(?!MISSIONMARK label=dif2-refly-started )[\\s\\S])*?\\[CareerSettings\\] Re-Fly: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*CAREER\\.FundsGainMultiplier: 1 -> 0\\.5",
+  "MISSIONMARK label=dif2-refly-armed ut=(?:(?!MISSIONMARK label=dif2-refly-started )[\\s\\S])*?difficultysettings op=read fundsGain=0\\.5 scienceGain=1\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=2\\.0 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+
+  "MISSIONMARK label=dif2-refly-started ut=(?:(?!MISSIONMARK label=dif2-discard )[\\s\\S])*?difficultysettings op=set fundsGain=1\\.5 scienceGain=1\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=0\\.7 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+  "MISSIONMARK label=dif2-discard ut=(?:(?!MISSIONMARK label=dif2-discarded )[\\s\\S])*?Load classified: early=DiscardReFly refined=DiscardReFly scene=SPACECENTER ",
+  "MISSIONMARK label=dif2-discard ut=(?:(?!MISSIONMARK label=dif2-discarded )[\\s\\S])*?\\[CareerSettings\\] DiscardReFly: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*CAREER\\.FundsGainMultiplier: 1 -> 1\\.5",
+  "MISSIONMARK label=dif2-discard ut=(?:(?!MISSIONMARK label=dif2-discarded )[\\s\\S])*?reflyrevert complete choice=discard target=launch scene=SPACECENTER ",
+  "MISSIONMARK label=dif2-discard ut=(?:(?!MISSIONMARK label=dif2-discarded )[\\s\\S])*?difficultysettings op=read fundsGain=1\\.5 scienceGain=1\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=0\\.7 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+
+  # ---- no pool moves for it: before the Re-Fly, after the discard, and later ----
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif2-refly-armed ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif2-discarded ut=",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif2-refly-armed ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif2-forward ut=",
+
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "invokerewindtolaunch refused",
+  "invokerewind refused",
+  "reflyrevert (?:rejected|error)",
+  "Allow negative currency is locked ",
+]
+
+[runtime]
+budgetSeconds = 4600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

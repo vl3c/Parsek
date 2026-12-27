@@ -817,6 +817,13 @@ the updates below record how each verb arrived.
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
 
+> Update (TrackingStationTerminate and DifficultySettings, 2026-12-27): two ADDITIVE verbs,
+> `TrackingStationTerminate pid=` and `DifficultySettings [fundsGain=] [scienceGain=] [repGain=]
+> [fundsLoss=] [repLoss=] [crewRespawn=] [allowNegative=]`, taking the table to **78 implemented / 4
+> reserved** (from 76). A player's Terminate in the Tracking Station, and
+> a player's change of the career sliders in stock's own difficulty dialog. Full contracts below
+> (`#### TrackingStationTerminate`, `#### DifficultySettings`); lanes `TSD-1` / `TSD-2` and `DIF-1` to `DIF-3`.
+
 > Update (SetVesselOrbit, 2026-12-19): one ADDITIVE verb, `SetVesselOrbit pid= op=shift|restore
 > [dSma=] [dInc=]`, taking the table to **76 implemented / 4 reserved** (MenusKey took it to 75).
 > A NON-active orbiting vessel's orbit set on rails by stated deltas, and put back (todo
@@ -6196,6 +6203,57 @@ failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKe
 **Unproven:** whether Unity's legacy input reads a posted (not sent) key message on every build
 the harness flies, focused or not; the first KEY-1 flight answers it.
 
+#### TrackingStationTerminate (additive; Terminate in the Tracking Station)
+
+`cmd=TrackingStationTerminate pid=<persistentId>`, issued IN the Tracking Station
+(`GoToTrackingStation` first, `LeaveTrackingStation` after), `RequiresGameLoaded`, world-mutating,
+never over a load in flight or a merge journal (lanes TSD-1 / TSD-2).
+
+**Production path** (decompiled, KSP 1.12.5): `SpaceTracking.SetVessel(v, true)` (what a list-row
+click reaches; retried when stock drops a second call in one frame), `DeleteButton.onClick`, which
+spawns `MultiOptionDialog("TerminateMission", ...)`, and the confirm button's own
+`DialogGUIButton.OptionSelected()`. The button is found by its callback, `OnVesselDeleteConfirm`,
+never by position or label (the finder is shared with `TrackingStationRecover`). Parsek's
+`GhostTrackingDeletePatch` prefix runs as for a click. Stock unlocks Delete only for an owned vessel it
+can NOT recover (`CanAbortVessel`), so a ship landed on Kerbin is refused here and belongs to
+`TrackingStationRecover`; a ship Parsek holds for a committed later flight has the button greyed.
+`OnVesselDeleteConfirm` fires `onVesselTerminated`, calls `StartRespawnPeriod()` for each kerbal
+aboard (Missing, not dead), deletes the ship and saves `persistent`. It moves no pool.
+
+**Answers.** TWO-PHASE. OK once `onVesselTerminated` was observed for the pid and the ship is gone
+for 5 frames: `pid vessel crew terminated=true ut` (`ut` round-trip, for `${t.ut+30}`). REJECTED
+before a press: `tsterminate-pid-arg-missing` / `-pid-arg-invalid` (deterministic), `-wrong-scene`,
+`-target-is-ghost`, `-vessel-not-found`, `-not-owned`, `-button-locked` (the line says
+`recoverable=` and `canAbort=`, which tell stock's reason from Parsek's hold). ERROR:
+`tsterminate-select-failed`, `-confirm-not-found`, `-not-terminated`, `-not-removed`,
+`-left-tracking-station`, `-timeout`. Lines `tsterminate pressed pid= vessel= situation= crew= ut=`,
+`tsterminate observed onVesselTerminated pid= vessel=`, `tsterminate complete pid= vessel= ut=
+crew=[<name>:<roster status>@<respawn UT>] elapsed=`, `tsterminate rejected|error reason= ...`.
+
+#### DifficultySettings (additive; the career's sliders in stock's difficulty dialog)
+
+`cmd=DifficultySettings [fundsGain=<m>] [scienceGain=<m>] [repGain=<m>] [fundsLoss=<m>] [repLoss=<m>]
+[crewRespawn=true|false] [allowNegative=true|false]`, `RequiresGameLoaded`, FLIGHT or the Space Center,
+career only (lanes DIF-1 to DIF-3). A multiplier is 0.1 to 10 in steps of 0.1, as stock's sliders are.
+It exists for the owner's ruling on these settings: Parsek's own rewinds, a Re-Fly and a Discard keep
+the current ones, F9 and Load restore the save's, "allow negative funds / science" is locked.
+
+**With no argument** it is SINGLE-PHASE and read-only: OK `op=read fundsGain scienceGain repGain
+fundsLoss repLoss crewRespawn allowNegative allowNegativeLock=<on|off|none> preset`, the live
+`HighLogic.CurrentGame.Parameters`; line `difficultysettings op=read ...` with the same pairs.
+
+**With a change** it is TWO-PHASE and goes the way of the pause menu's Difficulty Options button
+(decompiled `MiniSettings.OpenDifficultyOptions`): `DifficultyOptionsMenu.Create` on the live game
+parameters, the values written to the object that dialog edits, then its own Accept button. Accept
+runs `Dismiss(true)`, which fires `GameEvents.OnDifficultySettingsDismiss(menu, true)`; it does not
+fire `OnGameSettingsApplied`. Parsek's `AllowNegativeCurrencyLockPatch` works on the open dialog, so
+a changed `allowNegative` reads the dialog's own switch: when it is greyed the verb presses Cancel,
+nothing changes, and it answers REJECTED `difficultysettings-allow-negative-locked`. OK `op=set` with
+the values read back after the dialog closed. Other REJECTED: `-multiplier-arg-invalid` /
+`-switch-arg-invalid` (deterministic), `-wrong-scene`, `-not-career`, `-dialog-already-open`. ERROR:
+`difficultysettings-dialog-not-found`, `-button-not-found`, `-not-applied`, `-dialog-not-closed`,
+`-timeout`. A change also logs `difficultysettings open difficultysettings op=before ...`.
+
 #### SetVesselOrbit (additive; a non-active orbiting vessel moved off its orbit or along it on rails, and back)
 
 **Why.** A supply route or a looped mission that docks with a station outside it holds while that
@@ -7012,6 +7070,8 @@ wall-clock. Some verbs need a different bound and override the default:
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
 | `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
 | `MenusKey` | (default) 60 s | TWO-PHASE for `op=press` only: at most 120 polls for the key-down read and 120 for the release, a few frames when the post lands; the completion answers ERROR `menuskey-key-not-seen` / `-key-not-released` before the budget runs out; NOT a `DEFERRED_SEAM_VERB` |
+| `TrackingStationTerminate` | (default) 60 s | TWO-PHASE: already in the Tracking Station, so a few frames for the selection, the confirm popup and the removal; no scene change; NOT a `DEFERRED_SEAM_VERB` |
+| `DifficultySettings` | (default) 60 s | TWO-PHASE for a change only: a few frames for the dialog to open, Accept or Cancel, and close; a read answers at once; NOT a `DEFERRED_SEAM_VERB` |
 | `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |

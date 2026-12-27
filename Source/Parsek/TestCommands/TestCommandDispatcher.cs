@@ -362,6 +362,11 @@ namespace Parsek.TestCommands
         void MenusKey(ParsedCommand cmd);
         // ----- SetVesselOrbit (a non-active orbiting vessel moved off its orbit on rails, and back) -----
         void SetVesselOrbit(ParsedCommand cmd);
+        // ----- TrackingStationTerminate (a player's Delete in the Tracking Station: select,
+        // Delete, confirm) -----
+        void TrackingStationTerminate(ParsedCommand cmd);
+        // ----- DifficultySettings (the career's sliders through stock's own dialog, or read) -----
+        void DifficultySettings(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -858,6 +863,13 @@ namespace Parsek.TestCommands
                 // SetVesselOrbit: RequiresFlight, it reads FlightGlobals' vessels and sets a
                 // non-active vessel's orbit on rails. Default 60 s budget (single-phase).
                 ["SetVesselOrbit"] = VerbSceneRequirement.RequiresFlight,
+                // TrackingStationTerminate: valid in the Tracking Station only, which no kind
+                // names, so the wrong scene is its typed REJECTED (tsterminate-wrong-scene).
+                // Default 60 s budget: no scene change, at most about 120 polled frames.
+                ["TrackingStationTerminate"] = VerbSceneRequirement.RequiresGameLoaded,
+                // DifficultySettings: FLIGHT or the Space Center, refused typed elsewhere
+                // (difficultysettings-wrong-scene). Default 60 s budget (a few frames of dialog).
+                ["DifficultySettings"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1150,6 +1162,8 @@ namespace Parsek.TestCommands
                 case "Recover":
                 case "TrackingStationRecover":
                 case "KscMarkerRecover":
+                // TrackingStationTerminate removes a vessel and saves persistent: the same pair.
+                case "TrackingStationTerminate":
                 // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
                 // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
                 case "CleanVessel":
