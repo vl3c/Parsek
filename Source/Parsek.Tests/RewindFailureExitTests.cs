@@ -407,6 +407,21 @@ namespace Parsek.Tests
             Assert.False(RewindInvoker.TakeAutomationShipMissingFault());
         }
 
+        // catches: the fault taken while the ship is still found by its root part (lane RF-31, run 2026-12-27_2314: the Re-Fly went through).
+        [Fact]
+        public void TheShipMissingFault_FindsTheShipByNeitherId()
+        {
+            var slot = new RewindInvoker.ReFlySlotPidSets
+            {
+                SelectedVesselPids = new HashSet<uint> { 11u },
+                SelectedRootPartPids = new HashSet<uint> { 22u },
+            };
+            Assert.True(RewindInvoker.SelectedSlotVesselIsPresent(0u, 22u, slot));
+            RewindInvoker.ReFlySlotPidSets missing = RewindInvoker.OfAShipNoSaveHolds(slot);
+            Assert.False(RewindInvoker.SelectedSlotVesselIsPresent(11u, 22u, missing));
+            Assert.False(missing.SelectedSlotIsUnmapped);
+        }
+
         public static bool Throw() { throw new InvalidOperationException("injected"); }
 
         // The strip fails headless (no FlightGlobals), as it would on a load with a missing vessel;

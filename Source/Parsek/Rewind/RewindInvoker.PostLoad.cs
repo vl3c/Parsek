@@ -38,6 +38,14 @@ namespace Parsek
             return taken;
         }
 
+        // The slot's ship is known by its own id or by its root part's (SelectedSlotVesselIsPresent): neither may match.
+        internal static ReFlySlotPidSets OfAShipNoSaveHolds(ReFlySlotPidSets slot)
+        {
+            slot.SelectedVesselPids = new HashSet<uint> { MissingShipPid };
+            slot.SelectedRootPartPids = null;
+            return slot;
+        }
+
         internal static void ConsumePostLoad(ConfigNode loadedScenarioNode = null)
         {
             if (!RewindInvokeContext.Pending)
@@ -185,7 +193,7 @@ namespace Parsek
             // before the slot's own vessel exists (#16 item 6).
             ReFlySlotPidSets readinessPids = BuildSlotPidSets(rp, slotIdx);
             if (TakeAutomationShipMissingFault())
-                readinessPids.SelectedVesselPids = new HashSet<uint> { MissingShipPid };
+                readinessPids = OfAShipNoSaveHolds(readinessPids);
             if (IsFlightReady(readinessPids))
             {
                 RunStripActivateMarker(rp, selected, sessionId, slotIdx, tempPath, retireCutoffUT);
