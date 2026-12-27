@@ -69,7 +69,7 @@ id = "SRV-1-hinge-followers-ghost"
 #                                                    FlightRecorder.FormatRoboticTrackingLine
 #                                                    FlightRecorder.CheckRoboticState
 #   Part event: RoboticMotionStarted 'hinge.01' pid= midx=0 val=       FlightRecorder.CheckRoboticState
-#   Servo follower plan for '<vessel>': servos= followers= invertedServos=
+#   Servo follower plan for '<vessel>': servos= followers= carriedJoints= invertedServos=
 #                                                    GhostVisualBuilder.ResolveServoFollowerPlan
 #   Servo followers bound: followers= servos= carryingServos= nestedServos= geometryPosed=
 #     missingServo= missingPart= notUnderContainer= (vessel='<vessel>')
@@ -215,7 +215,7 @@ required = [
   "Rewind-to-Launch initiated to UT",
 
   # ---- the replay: plan, bind, the recorded events applied, the follower re-posed ----
-  "MISSIONMARK label=srv1-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo follower plan for 'SRV1 Hinge Rover': servos=1 followers=1 invertedServos=0[\\s\\S]*?MISSIONMARK label=srv1-replayed ut=",
+  "MISSIONMARK label=srv1-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo follower plan for 'SRV1 Hinge Rover': servos=1 followers=1 carriedJoints=0 invertedServos=0[\\s\\S]*?MISSIONMARK label=srv1-replayed ut=",
   "MISSIONMARK label=srv1-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo followers bound: followers=1 servos=1 carryingServos=1 nestedServos=0 geometryPosed=1 missingServo=0 missingPart=0 notUnderContainer=0 \\(vessel='SRV1 Hinge Rover'\\)[\\s\\S]*?MISSIONMARK label=srv1-replayed ut=",
   "MISSIONMARK label=srv1-reloaded ut=[\\s\\S]*?\\[GhostPartEvents\\] apply family=Robotic(?:MotionStarted|PositionSample|MotionStopped) surface=robotic rec=[0-9]+ pid=[0-9]+ applied=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=srv1-replayed ut=",
   "MISSIONMARK label=srv1-reloaded ut=[\\s\\S]*?\\[GhostVisual\\] Servo followers re-posed in playback: servoPid=[0-9]+ module=ModuleRoboticServoHinge followers=1 value=-?[0-9]+\\.[0-9]{2} \\(first since bind\\)[\\s\\S]*?MISSIONMARK label=srv1-replayed ut=",

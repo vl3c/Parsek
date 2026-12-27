@@ -100,7 +100,9 @@ required = [
   # the bg-member route onto the lander, so the lander is that member. CI-1 read 1 on its
   # first reading and reads 2 (lander plus parked EVA kerbal) since its start moved to an
   # unpacked ship; which start shape this Gilly boot gives is not separately measured.
-  "listhandles kind=active count=1 truncated=false",
+  # 2 since #3656 (run 2026-12-27_0043): a coasting vessel starts no recording by itself, so the drifting kerbal
+  # is a background member beside the lander until the switch; 1 before that.
+  "listhandles kind=active count=2 truncated=false",
   "switchclick gate targetPid=2708531065 targetName=[^\\r\\n]* scenarioReady=true canSwitchVesselsFar=true targetIsActiveVessel=false targetIsUnloaded=false hasActiveRecording=true hasActiveSession=false priorFocusedPid=0 anotherDialogOpen=false targetIsSeparateCommittedVessel=false dialogDecision=NoPriorSession",
   "switchclick armed intent: intentId=.* action=MapSwitchTo targetPid=2708531065 sourceScene=Flight .* ttl=2s route=plain-arm-and-switch",
   "unique-terminal-leaf treeId=\\S+ focusedPid=2708531065 leafRecId=[0-9a-f]{32}",
