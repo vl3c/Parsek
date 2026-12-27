@@ -225,6 +225,9 @@ namespace Parsek.Logistics
             if (!string.IsNullOrEmpty(route.DockMemberRecordingId))
                 node.AddValue("dockMemberRecordingId", route.DockMemberRecordingId);
             node.AddValue("recordedDockUT", route.RecordedDockUT.ToString("R", ic));
+            // Sparse: -1 = a route made before the value was stored.
+            if (route.LastUsedUndockUT != -1.0)
+                node.AddValue("lastUsedUndockUT", route.LastUsedUndockUT.ToString("R", ic));
             // Sparse (M-MIS-5 P2b): -1 = launch-rooted route (no start trim), omit.
             if (route.RecordedOriginUndockUT != -1.0)
                 node.AddValue("recordedOriginUndockUT",
@@ -540,6 +543,8 @@ namespace Parsek.Logistics
             route.DockMemberRecordingId = NullIfEmpty(node.GetValue("dockMemberRecordingId"));
             // Missing -> field default (-1), so seed the out-default to -1.
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
+            TryParseDoubleWithDefault(node.GetValue("lastUsedUndockUT"), inv, ic, -1.0,
+                out route.LastUsedUndockUT);
             TryParseDoubleWithDefault(node.GetValue("recordedOriginUndockUT"), inv, ic, -1.0,
                 out route.RecordedOriginUndockUT);
             TryParseDoubleWithDefault(node.GetValue("spanStartFloorUT"), inv, ic, -1.0,

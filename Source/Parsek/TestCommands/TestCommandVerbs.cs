@@ -128,12 +128,10 @@ namespace Parsek.TestCommands
             // driven run could create or operate a supply route, so every committed
             // route fixture in the suite is a HARVEST of a hand-flown session.
             // SealSlot is the Unfinished Flights per-row Seal button
-            // (UnfinishedFlightSealHandler.TrySeal), which is what closes the candidacy
-            // gate RouteCandidateFinder.IsTreeFullySealed reads; RouteCommand is the
+            // (UnfinishedFlightSealHandler.TrySeal); RouteCommand is the
             // Logistics window's Create Route button (through the shared
             // RouteCreationService funnel) plus the three row operations
             // (RouteOrchestrator.TrySendOneCycleNow / TryPause / TryActivate).
-            // Ordered so seal-then-create is the readable pair.
             "SealSlot",
             "RouteCommand",
             // (DeleteRecording, the Recordings-table per-row delete, was here from

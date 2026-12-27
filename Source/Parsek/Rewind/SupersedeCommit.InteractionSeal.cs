@@ -117,8 +117,9 @@ namespace Parsek
                         continue;
                     }
 
+                    // .sfs metadata only: not FilesDirty, which would advance the sidecar epoch a
+                    // supply route built from this recording compares (as TreeCommitService does).
                     tip.MergeState = MergeState.Immutable;
-                    tip.FilesDirty = true;
                     result.Sealed++;
                     ParsekLog.Info(Tag,
                         $"Interaction seal written: rp={rp.RewindPointId ?? "<no-id>"} " +

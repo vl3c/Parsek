@@ -135,10 +135,12 @@ namespace Parsek.TestCommands
             RecordingTree tree = FindCommittedTreeByIdForSeal(treeArg);
             bool treeFound = tree != null;
             bool dismissed = treeFound && RouteStore.IsCandidateDismissed(treeArg);
+            bool treeFinished = treeFound && RouteCandidateFinder.IsTreeFinished(tree);
+            // Logged only: whether this create closes a Re-Fly the flight still has.
             bool treeSealed = treeFound && RouteCandidateFinder.IsTreeFullySealed(tree);
 
             // Analyse only when the two cheap gates already passed - the analysis is the
-            // expensive one, and its status would be meaningless on an unsealed tree.
+            // expensive one, and its status would be meaningless on an unfinished tree.
             RouteAnalysisResult analysis = null;
             bool eligible = false;
             bool alreadyPromoted = false;
@@ -146,7 +148,7 @@ namespace Parsek.TestCommands
             List<string> cargoWindowIds = null;
             string trimEligible = "<not-asked>";
             string trimRefusal = null;
-            if (treeFound && !dismissed && treeSealed)
+            if (treeFound && !dismissed && treeFinished)
             {
                 analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
                 eligible = analysis != null && analysis.IsEligible;
@@ -179,14 +181,14 @@ namespace Parsek.TestCommands
             }
 
             RouteCreateRefusal refusal = TestCommandRouteCommand.ClassifyCreateRefusal(
-                treeFound, dismissed, treeSealed, eligible, alreadyPromoted);
+                treeFound, dismissed, treeFinished, eligible, alreadyPromoted);
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "routecommand create gate tree={0} treeFound={1} dismissed={2} sealed={3} " +
-                "eligible={4} status={5} alreadyPromoted={6} refusal={7} trimEligible={8}",
+                "eligible={4} status={5} alreadyPromoted={6} refusal={7} trimEligible={8} finished={9}",
                 treeArg, treeFound, dismissed, treeSealed, eligible,
                 analysis != null ? analysis.Status.ToString() : "<not-analysed>",
-                alreadyPromoted, refusal, trimEligible));
+                alreadyPromoted, refusal, trimEligible, treeFinished));
 
             if (refusal != RouteCreateRefusal.None)
             {

@@ -707,7 +707,7 @@ namespace Parsek.Tests
         {
             Assert.Equal(RouteCreateRefusal.None,
                 TestCommandRouteCommand.ClassifyCreateRefusal(
-                    treeFound: true, dismissed: false, treeSealed: true,
+                    treeFound: true, dismissed: false, treeFinished: true,
                     analysisEligible: true, alreadyPromoted: false));
         }
 
@@ -722,7 +722,7 @@ namespace Parsek.Tests
                 TestCommandRouteCommand.ClassifyCreateRefusal(false, true, false, false, true));
             Assert.Equal(RouteCreateRefusal.CandidateDismissed,
                 TestCommandRouteCommand.ClassifyCreateRefusal(true, true, false, false, true));
-            Assert.Equal(RouteCreateRefusal.TreeNotSealed,
+            Assert.Equal(RouteCreateRefusal.TreeNotFinished,
                 TestCommandRouteCommand.ClassifyCreateRefusal(true, false, false, false, true));
             Assert.Equal(RouteCreateRefusal.CandidateIneligible,
                 TestCommandRouteCommand.ClassifyCreateRefusal(true, false, true, false, true));
@@ -737,8 +737,8 @@ namespace Parsek.Tests
                 TestCommandRouteCommand.RefusalToken(RouteCreateRefusal.UnknownTree));
             Assert.Equal("candidate-dismissed",
                 TestCommandRouteCommand.RefusalToken(RouteCreateRefusal.CandidateDismissed));
-            Assert.Equal("tree-not-sealed",
-                TestCommandRouteCommand.RefusalToken(RouteCreateRefusal.TreeNotSealed));
+            Assert.Equal("tree-not-finished",
+                TestCommandRouteCommand.RefusalToken(RouteCreateRefusal.TreeNotFinished));
             Assert.Equal("candidate-ineligible",
                 TestCommandRouteCommand.RefusalToken(RouteCreateRefusal.CandidateIneligible));
             Assert.Equal("candidate-already-promoted",
@@ -761,9 +761,9 @@ namespace Parsek.Tests
                     RouteCreateRefusal.CandidateIneligible,
                     RouteAnalysisStatus.UndockedStartOrigin));
             // Every other refusal is a bare token - the status would be noise.
-            Assert.Equal("tree-not-sealed",
+            Assert.Equal("tree-not-finished",
                 TestCommandRouteCommand.RefusalMsg(
-                    RouteCreateRefusal.TreeNotSealed, RouteAnalysisStatus.Eligible));
+                    RouteCreateRefusal.TreeNotFinished, RouteAnalysisStatus.Eligible));
         }
 
         [Fact]
@@ -837,23 +837,18 @@ namespace Parsek.Tests
         // SealSlot: what the seal is FOR
         // ------------------------------------------------------------------
 
-        // catches: the candidacy gate the verb exists to open moving. H35's fixture is
-        // documented as deliberately NOT a candidate for exactly this reason - one
-        // CommittedProvisional member and the whole tree is invisible to the finder.
+        // What the seal does, stated as the decision core sees it: one member open, and after
+        // the production flip nothing is. The flight is a route candidate either way.
         [Fact]
-        public void UnsealedTree_IsNotACandidate_AndSealingMakesItOne()
+        public void UnsealedTree_IsACandidate_BeforeAndAfterTheSeal()
         {
             RecordingTree tree = BuildSupplyTree();
             tree.Recordings[DockChildRecordingId].MergeState = MergeState.CommittedProvisional;
 
             Assert.False(RouteCandidateFinder.IsTreeFullySealed(tree));
-            Assert.Empty(RouteCandidateFinder.DeriveCandidates(
+            Assert.Single(RouteCandidateFinder.DeriveCandidates(
                 new List<RecordingTree> { tree }, new List<Route>()));
-
-            // What the seal does, stated as the decision core sees it: one member open,
-            // and after the production flip nothing is.
-            List<string> pending = TestCommandSealSlot.RecordingIdsNeedingSeal(tree);
-            Assert.Equal(new[] { DockChildRecordingId }, pending);
+            Assert.Equal(new[] { DockChildRecordingId }, TestCommandSealSlot.RecordingIdsNeedingSeal(tree));
 
             tree.Recordings[DockChildRecordingId].MergeState = MergeState.Immutable;
 
@@ -865,32 +860,33 @@ namespace Parsek.Tests
                 new List<RecordingTree> { tree }, new List<Route>()));
         }
 
-        // The gate inputs the create executor feeds ClassifyCreateRefusal, read off the
-        // real finder rather than asserted by hand: an unsealed tree must produce the
-        // tree-not-sealed token that tells a lane to run SealSlot first.
+        // The gate input the create executor feeds ClassifyCreateRefusal, read off the real
+        // finder: an open Re-Fly slot passes, a recording not committed yet does not.
         [Fact]
-        public void CreateGate_UnsealedTree_ClassifiesTreeNotSealed()
+        public void CreateGate_OpenReFlySlotPasses_NotCommittedClassifiesTreeNotFinished()
         {
             RecordingTree tree = BuildSupplyTree();
             tree.Recordings[RootRecordingId].MergeState = MergeState.CommittedProvisional;
+            Assert.Equal(RouteCreateRefusal.None, TestCommandRouteCommand.ClassifyCreateRefusal(
+                true, false, RouteCandidateFinder.IsTreeFinished(tree), analysisEligible: true, alreadyPromoted: false));
 
+            tree.Recordings[RootRecordingId].MergeState = MergeState.NotCommitted;
             RouteCreateRefusal refusal = TestCommandRouteCommand.ClassifyCreateRefusal(
                 treeFound: true,
                 dismissed: RouteStore.IsCandidateDismissed(TreeId),
-                treeSealed: RouteCandidateFinder.IsTreeFullySealed(tree),
+                treeFinished: RouteCandidateFinder.IsTreeFinished(tree),
                 analysisEligible: false,
                 alreadyPromoted: false);
-
-            Assert.Equal(RouteCreateRefusal.TreeNotSealed, refusal);
-            Assert.Equal("tree-not-sealed",
+            Assert.Equal(RouteCreateRefusal.TreeNotFinished, refusal);
+            Assert.Equal("tree-not-finished",
                 TestCommandRouteCommand.RefusalMsg(refusal, RouteAnalysisStatus.Eligible));
         }
 
-        // SEAL-LEAVES-SPLIT-CHAIN-HEAD-PROVISIONAL at the create gate: the dock child
+        // SEAL-LEAVES-SPLIT-CHAIN-HEAD-PROVISIONAL: the dock child
         // split into a chain whose head kept CommittedProvisional while the seal closed
-        // the tip. The gate must read the tree sealed and walk on to the analysis.
+        // the tip. The read behind the Create Route window's Re-Fly line must say sealed.
         [Fact]
-        public void CreateGate_SealedSplitChain_ReadsSealed()
+        public void SealedSplitChain_ReadsSealed()
         {
             RecordingTree tree = BuildSupplyTree();
             Recording head = tree.Recordings[DockChildRecordingId];
@@ -906,18 +902,12 @@ namespace Parsek.Tests
                 MergeState = MergeState.Immutable,
             });
 
-            bool treeSealed = RouteCandidateFinder.IsTreeFullySealed(tree);
-            Assert.True(treeSealed);
+            Assert.True(RouteCandidateFinder.IsTreeFullySealed(tree));
             Assert.Empty(TestCommandSealSlot.RecordingIdsNeedingSeal(tree));
-            RouteCreateRefusal refusal = TestCommandRouteCommand.ClassifyCreateRefusal(
-                true, false, treeSealed, analysisEligible: true, alreadyPromoted: false);
-            Assert.Equal(RouteCreateRefusal.None, refusal);
 
-            // The mirror: the same chain with the tip still open stays TreeNotSealed.
+            // The mirror: the same chain with the tip still open.
             tree.Recordings["seam-dock-chain-tip"].MergeState = MergeState.CommittedProvisional;
-            Assert.Equal(RouteCreateRefusal.TreeNotSealed,
-                TestCommandRouteCommand.ClassifyCreateRefusal(
-                    true, false, RouteCandidateFinder.IsTreeFullySealed(tree), true, false));
+            Assert.False(RouteCandidateFinder.IsTreeFullySealed(tree));
         }
 
         // A sealed but analysis-rejected tree must carry the ANALYSIS token, not a

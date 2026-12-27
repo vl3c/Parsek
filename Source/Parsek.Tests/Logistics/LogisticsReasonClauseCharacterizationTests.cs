@@ -477,24 +477,20 @@ namespace Parsek.Tests.Logistics
         // ------------------------------------------------------------------
         // Near-miss / candidate REJECT clauses:
         // LogisticsRejectPresentation.DescribeNearMiss ->
-        // RouteCreationFormatters.FormatRejectMessage, plus the not-sealed gate.
+        // RouteCreationFormatters.FormatRejectMessage, plus the not-finished gate.
         // ------------------------------------------------------------------
 
         private static void AddRejectCases(List<Case> c)
         {
-            c.Add(C("RejectNotFullySealedSingular",
-                "not finished yet (1 flight can still be re-flown)",
+            c.Add(C("RejectNotFinished",
+                "This flight is still being flown. Merge or discard it first.",
                 LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, true, 1)));
-            c.Add(C("RejectNotFullySealedPlural",
-                "not finished yet (1234 flights can still be re-flown)",
-                LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, true, 1234)));
+                    RouteAnalysisStatus.Eligible, true)));
 
             c.Add(C("RejectEligibleIsBlank",
                 string.Empty,
                 LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, false, 0)));
+                    RouteAnalysisStatus.Eligible, false)));
 
             c.Add(C("RejectMissingRouteProof",
                 "The route is not valid because the flight did not end with an undocking.",
@@ -586,7 +582,7 @@ namespace Parsek.Tests.Logistics
 
         private static string Reject(RouteAnalysisStatus status, string detail = null)
         {
-            return LogisticsRejectPresentation.DescribeNearMiss(status, false, 0, detail);
+            return LogisticsRejectPresentation.DescribeNearMiss(status, false, detail);
         }
     }
 }

@@ -637,6 +637,7 @@ namespace Parsek.Logistics
             to.BackingMissionTreeId = from.BackingMissionTreeId;
             to.ExcludedIntervalKeys = from.ExcludedIntervalKeys;
             to.RecordedDockUT = from.RecordedDockUT;
+            to.LastUsedUndockUT = from.LastUsedUndockUT;
             to.RecordedOriginUndockUT = from.RecordedOriginUndockUT;
             to.SpanStartFloorUT = from.SpanStartFloorUT;
             to.StartKind = from.StartKind;

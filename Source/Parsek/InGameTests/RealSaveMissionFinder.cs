@@ -169,7 +169,7 @@ namespace Parsek.InGameTests
                     List<MissionCompositionNode> compRoots = MissionCompositionBuilder.Build(structure);
                     ConstraintExtraction extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty(), ownShips: MissionTripReader.ReadOwnShips(tree));
                     if (extraction.Constraints == null)
                         continue;
                     extracted++;
@@ -412,7 +412,7 @@ namespace Parsek.InGameTests
                     List<MissionCompositionNode> compRoots = MissionCompositionBuilder.Build(structure);
                     ConstraintExtraction extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty(), ownShips: MissionTripReader.ReadOwnShips(tree));
                     if (extraction.Constraints == null)
                         continue;
                     extracted++;

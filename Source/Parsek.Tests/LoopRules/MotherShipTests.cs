@@ -32,6 +32,7 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             ParsekFlight.LookRotationOverrideForTesting = null;
+            ParsekFlight.AngleAxisOverrideForTesting = null;
             LoopFlight.ResetProduct();
             ParsekLog.ResetTestOverrides();
         }
@@ -47,7 +48,7 @@ namespace Parsek.Tests.LoopRules
         private const double Hour = 3600.0, Weeks = 1.0e6;
 
         // What the ship flies, with the stay on the ground, and the stop the lander goes to.
-        private static readonly Dictionary<string, (Func<double, Stop[]> Stops, int Lander)> Trips = new Dictionary<string, (Func<double, Stop[]>, int)>
+        internal static readonly Dictionary<string, (Func<double, Stop[]> Stops, int Lander)> Trips = new Dictionary<string, (Func<double, Stop[]>, int)>
         {
             ["Mun"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 3),
             ["Mun, no orbit round Kerbin"] = (stay => S(Pad(), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 2),
@@ -132,22 +133,39 @@ namespace Parsek.Tests.LoopRules
         // The last minutes before the dock are recorded against the ship, which every launch flies on another orbit.
         // catches: the lander drawn beside the orbit the ship was recorded on, on a flight past other planets.
         [Theory]
-        [InlineData("Duna")]
-        [InlineData("Duna and home")]
-        [InlineData("Duna past Eve")]
-        public void ALanderRecordedAgainstItsShip_ClosesInOnIt(string trip)
+        [InlineData("Duna", false)]
+        [InlineData("Duna and home", false)]
+        [InlineData("Duna past Eve", false)]
+        [InlineData("Duna", true)]
+        // catches: the lander of a flight turned to its moon beside the orbit the mother ship was recorded on.
+        [InlineData("Mun", true)]
+        [InlineData("Mun", false)]
+        [InlineData("Minmus and home", true)]
+        public void ALanderRecordedAgainstItsShip_ClosesInOnIt(string trip, bool realOneStillUp)
         {
             ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
             var (stops, lander) = Trips[trip];
-            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(Hour));
+            // A flight to a moon is checked to meet its ship again, so it is one that did.
+            double stay = trip.StartsWith("Duna", System.StringComparison.Ordinal) ? Hour
+                : MotherShip.StayToMeet(stops, lander, Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(stay));
             f.Name = trip;
-            MotherShip.Meeting m = MotherShip.Part(f, stops(Hour), lander, 0.9);
+            MotherShip.Meeting m = MotherShip.Part(f, stops(stay), lander, 0.9);
+            Recording mother = f.Committed.Single(r => r.RecordingId == f.WaitingRowId);
             LandingCompanionTests.CloseIn(world, f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked),
-                f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
+                mother, m.DockUT - 300.0, m.DockUT);
             f.PutInStore();
+            if (realOneStillUp)
+            {
+                OrbitSegment now = mother.OrbitSegments.Last();
+                now.meanAnomalyAtEpoch += 2.0;
+                world.AddStation(mother.VesselPersistentId, mother.RecordedVesselGuid, mother.VesselName, now);
+            }
             LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
             Assert.True(l.Refusal == null, l.Refusal);
-            Assert.Equal(trip != "Duna", l.Unit.DrawsEachLaunch);
+            Assert.Equal(trip == "Duna and home" || trip == "Duna past Eve", l.Unit.DrawsEachLaunch);
+            Assert.Contains(mother.VesselPersistentId, l.Unit.StationsAsRecorded);
+            Assert.True(l.Unit.OwnShips.Has(mother.RecordingId, 0u, null));
             var probe = new ReplayProbe(l);
             foreach (LaunchTable.Launch la in LaunchTable.First(l.Unit, Launches))
                 foreach (double before in new[] { 299.0, 150.0, 1.0 })
@@ -158,6 +176,118 @@ namespace Parsek.Tests.LoopRules
                     output.WriteLine(where + ": " + apart.ToString("F1", IC) + " m");
                     Assert.InRange(apart, LandingCompanionTests.Ahead(m.DockUT - before, m.DockUT) - 1.0, LandingCompanionTests.Ahead(m.DockUT - before, m.DockUT) + 1.0);
                 }
+        }
+
+        // The section beside the ship ends a while after its last sample: up to 3 s on, the lander goes on along its own path, and
+        // after that its ship's orbit takes the turn of the launch.
+        // catches: the lander of a flight turned to its moon at the place its ship was recorded at, or turned too little.
+        [Theory]
+        [InlineData("Mun", 1.26)]
+        [InlineData("Mun", 8.0)]
+        [InlineData("Minmus and home", 1.26)]
+        [InlineData("Minmus and home", 8.0)]
+        public void ALanderOfAFlightTurnedToItsMoon_StaysWithItsShip_PastItsLastSample(string trip, double unsampled)
+        {
+            ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
+            ParsekFlight.AngleAxisOverrideForTesting = TrajectoryMath.PureAngleAxis;
+            var (stops, lander) = Trips[trip];
+            double stay = MotherShip.StayToMeet(stops, lander, Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(stay));
+            f.Name = trip;
+            MotherShip.Meeting m = MotherShip.Part(f, stops(stay), lander, 0.9);
+            Recording row = f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked);
+            LandingCompanionTests.CloseIn(world, row, f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
+            TrackSection beside = row.TrackSections.Last();
+            foreach (List<TrajectoryPoint> samples in new[] { beside.frames, beside.bodyFixedFrames, row.Points })
+                samples.RemoveAll(p => p.ut > m.DockUT - unsampled);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.False(l.Unit.DrawsEachLaunch);
+            double last = beside.frames.Last().ut, most = 0.0;
+            var probe = new ReplayProbe(l);
+            foreach (LaunchTable.Launch la in LaunchTable.First(l.Unit, 2))
+            {
+                double start = LiveAt(l, probe, la, last - 2.0);
+                for (double at = 0.0; at < 2.0 + m.DockUT - last - 0.05; at += 0.05)
+                {
+                    string where = string.Format(IC, "{0}, launch {1}, {2:F2} s after the last sample", trip, la.Cycle, at - 2.0);
+                    double apart = (Drawn(l, probe, start + at, la.Cycle, false, where).Pos - Drawn(l, probe, start + at, la.Cycle, true, where).Pos).magnitude;
+                    double off = Math.Abs(apart - LandingCompanionTests.Ahead(last - 2.0 + at, m.DockUT));
+                    most = Math.Max(most, off);
+                    Assert.True(off < 20.0, where + ": " + off.ToString("F0", IC) + " m off");
+                }
+            }
+            output.WriteLine(trip + ": at most " + most.ToString("F2", IC) + " m off");
+        }
+
+        // One left far away takes no part already (StationLeaveBlend.IsOutOfDockingRange), so this one is near the looped ship.
+        // catches: the lander drawn beside the real mother ship, which the player left in orbit after the flight.
+        [Fact]
+        public void ALanderWithTheRealMotherShipNearby_ClosesInOnTheDrawnOne()
+        {
+            ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
+            var (stops, lander) = Trips["Kerbin"];
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(Hour));
+            MotherShip.Meeting m = MotherShip.Part(f, stops(Hour), lander, 0.9);
+            Recording mother = f.Committed.Single(r => r.RecordingId == f.WaitingRowId);
+            LandingCompanionTests.CloseIn(world, f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked),
+                mother, m.DockUT - 300.0, m.DockUT);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, "Kerbin").Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            var probe = new ReplayProbe(l);
+            LaunchTable.Launch la = LaunchTable.First(l.Unit, 1).Single();
+            double ut = m.DockUT - 1.0, live = LiveAt(l, probe, la, ut);
+            Vector3d ship = Drawn(l, probe, live, la.Cycle, false, "mother ship").Pos;
+            // The recorded orbit at that launch, 80 m ahead of the looped ship.
+            OrbitSegment now = mother.OrbitSegments.Last();
+            now.epoch += live - ut;
+            now.longitudeOfAscendingNode += 360.0 * ((live - ut) / world.Row("Kerbin").RotationPeriod % 1.0);
+            now.meanAnomalyAtEpoch += 80.0 / now.semiMajorAxis;
+            world.AddStation(mother.VesselPersistentId, mother.RecordedVesselGuid, mother.VesselName, now);
+            Assert.InRange((world.StationPos(mother.VesselPersistentId, live) - ship).magnitude, 40.0, 120.0);
+            double apart = (Drawn(l, probe, live, la.Cycle, true, "lander").Pos - ship).magnitude;
+            Assert.InRange(apart, LandingCompanionTests.Ahead(ut, m.DockUT) - 1.0, LandingCompanionTests.Ahead(ut, m.DockUT) + 1.0);
+        }
+
+        // catches: the flight's own lander, recorded beside its ship, taken for a station that comes round again: the loop then
+        // had no launch rule and left with its moon somewhere else. One that ran so before the rules of 1.0.7 lands its
+        // ships first.
+        [Theory]
+        [InlineData("Mun", false)]
+        [InlineData("Mun", true)]
+        [InlineData("Minmus and home", false)]
+        public void ALanderRecordedAgainstItsShip_IsNoStationTheLoopWaitsFor(string trip, bool ranBefore)
+        {
+            ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
+            var (stops, lander) = Trips[trip];
+            double stay = MotherShip.StayToMeet(stops, lander, Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(stay));
+            f.Name = trip;
+            MotherShip.Meeting m = MotherShip.Part(f, stops(stay), lander, 0.9);
+            LandingCompanionTests.CloseIn(world, f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked),
+                f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
+            f.PutInStore();
+            var log = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.DoesNotContain(log, s => s.Contains("UnsupportedRendezvous"));
+            Assert.NotNull(l.Unit.RelaunchSchedule?.LadderGrid as MoonTurn);
+            if (ranBefore)
+            {
+                double loadUT = l.Mission.LoopAnchorUT + 3.4 * GhostPlaybackLogic.PlayedSpanSeconds(l.Unit);
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                Assert.Contains(log, s => s.Contains("one ship at a time hand-over") && s.Contains("finishes=ships-under-way"));
+                Assert.True(FirstPassLandingTests.ShipsAt(l, loadUT).Count > 1);
+                Assert.NotNull(l.Unit.RelaunchSchedule?.LadderGrid as MoonTurn);
+                Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, loadUT) >= l.Unit.EarlierRun.UntilUT - 1e-3);
+            }
+            Assert.False(GhostPlaybackLogic.OverlapsItself(l.Unit));
         }
 
         [Theory]

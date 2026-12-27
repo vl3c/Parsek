@@ -154,7 +154,7 @@ tier = "nightly"
 # STEP 6 - `SealSlot tree=<relay>`. NOT SETUP: it is what makes the create verdict
 #   ATTRIBUTABLE either way. `TestCommandRouteCommand.ClassifyCreateRefusal` walks
 #   found -> dismissed -> sealed -> eligible and returns the FIRST failure, so a create
-#   over an unsealed tree answers `tree-not-sealed` and says nothing about candidacy. The
+#   over an unsealed tree answers `tree-not-finished` and says nothing about candidacy. The
 #   fixture carries no `mergeState` key anywhere (pinned builder-side by
 #   `verify_seal_state`), so `RouteCandidateFinder.IsTreeFullySealed` is ALREADY true and
 #   the verb is expected to answer the idempotent no-op: `total=8 sealed=0 remaining=0

@@ -127,7 +127,7 @@ class RoverRelayCRecordedFixtureDriftTests(unittest.TestCase):
     def test_the_seal_state_pin_holds(self):
         """The seal absence, which any create verdict's ATTRIBUTION rests on:
         `ClassifyCreateRefusal` reports the first failing gate, so an unsealed tree
-        hides the analysis behind `tree-not-sealed`."""
+        hides the analysis behind `tree-not-finished`."""
         scn = self.builder.parsek_scenario(self.lines)
         self.assertIsNotNone(scn, "no ParsekScenario node")
         problems = self.builder.verify_seal_state(self.lines, scn)

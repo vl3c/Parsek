@@ -308,6 +308,48 @@ namespace Parsek.Tests
             AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.Limit.BurnMetersPerSecond ?? 0.0);
         }
 
+        // catches: a flight home with a big burn soon after the moon aimed on the few minutes before that burn alone, which cannot
+        // turn it, so that it waits years for the moon to come back; the burn left out, moved or made twice.
+        [Theory]
+        [InlineData("Minmus", 1200.0, true)]
+        [InlineData("Minmus", 1200.0, false)]
+        [InlineData("Minmus", 6000.0, true)]
+        [InlineData("Pol", 600.0, true)]
+        public void ABurnSoonAfterTheMoon_Stays_AndTheCoastAfterItIsAimed(string moon, double after, bool lands)
+        {
+            var flight = new MoonFlight(at, moon) { Lands = lands, ComesBack = true, BurnsAfterSeconds = after };
+            Loop loop = Fly(flight);
+            Assert.True(loop.Moon?.Bends != null, Why());
+            MoonBend home = Assert.Single(loop.Moon.Bends.All, b => !b.Arrives);
+            Assert.True(home.Burn != null, Why());
+            Assert.Equal(home.CrossingUT + after, home.Burn.UT, 6);
+            Assert.InRange(home.Burn.Recorded.magnitude, loop.Moon.Bends.Limit.BurnMetersPerSecond, 1000.0);
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon.Bends.Limit.BurnMetersPerSecond);
+
+            List<double> launches = Launches(loop, 8);
+            Assert.InRange((launches[7] - launches[0]) / 7.0, 0.0, 60 * 21600.0 + loop.Unit.SpanEndUT - loop.Unit.SpanStartUT);
+            Recording ship = loop.Committed[0];
+            foreach (double launchUT in launches)
+            {
+                Assert.True(loop.Moon.TryGetAimedSegments(
+                    ship.RecordingId, ship.OrbitSegments, new MoonLaunch(launchUT - loop.Unit.SpanStartUT), out List<OrbitSegment> drawn, out _));
+                int then = drawn.FindIndex(o => o.startUT == home.Burn.UT);
+                Assert.True(then > 0 && drawn[then - 1].startUT == home.CrossingUT && drawn[then - 1].endUT == home.Burn.UT);
+                State(drawn[then - 1], home.Burn.UT, out Vector3d a, out Vector3d before);
+                State(drawn[then], home.Burn.UT, out Vector3d b, out Vector3d burned);
+                Assert.InRange((a - b).magnitude, 0.0, 5.0);
+                Assert.InRange((burned - before - home.Burn.Recorded).magnitude, 0.0, MoonBend.MaxEdgeStep * home.EdgeSpeed);
+            }
+        }
+
+        // catches: a burn that needs no such care treated like one, which would change the launches of every flight home.
+        [Fact]
+        public void AFlightThatCanBeAimedFromTheEdge_KeepsNoBurnApart()
+        {
+            Loop loop = Fly(new MoonFlight(at, "Minmus") { Lands = false, ComesBack = true });
+            Assert.All(loop.Moon.Bends.All, b => Assert.Null(b.Burn));
+        }
+
         // A flight that begins at the moon, on its ground or in low orbit there.
         [Theory]
         [MemberData(nameof(RoundTrips))]

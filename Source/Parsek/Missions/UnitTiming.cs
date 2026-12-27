@@ -38,7 +38,9 @@ namespace Parsek
         /// <summary>The same timing as 1.0.6 had it, frozen: the one switch of every rule that came with 1.0.7
         /// (<see cref="Mission.LoopRules107FromUT"/>). A loop that begins in orbit flies every lap again before it lands
         /// (<see cref="FliesEveryLap"/>). In a loop from station to station no docked time in orbit is left out, nor
-        /// counted on where a turned path is weighed against waiting for the stations.</summary>
+        /// counted on where a turned path is weighed against waiting for the stations. An interval nobody set sends copies
+        /// (<see cref="LaunchSettings.UntouchedFliesOneShip"/>), and the flight's own ships are read as stations
+        /// (<see cref="LaunchSettings.LeavesOutOwnShips"/>).</summary>
         internal UnitTiming AsOf106()
             => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, true);
 

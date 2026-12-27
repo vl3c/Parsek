@@ -40,12 +40,9 @@ namespace Parsek.TestCommands
     /// <para><b>Two addressing spellings, one verb.</b> The reserved NAME is a slot verb
     /// (the D9 unfinished-flights lifecycle, beside <c>StashSlot</c> / <c>FlySlot</c>),
     /// so <c>rp=</c> + <c>slot=</c> is kept and reuses <c>InvokeRewind</c>'s
-    /// <c>unknown-rp</c> / <c>unknown-slot</c> vocabulary verbatim. The CONSUMER that
-    /// forced the promotion is tree-scoped, though: route candidacy requires EVERY
-    /// recording in a tree to read <c>MergeState.Immutable</c> through its effective tip
-    /// (<c>RouteCandidateFinder.IsTreeFullySealed</c>), and a fixture typically carries
-    /// more than one open provisional, so <c>tree=</c> seals the whole tree in one
-    /// command. Both spellings drive the SAME production per-recording call.</para>
+    /// <c>unknown-rp</c> / <c>unknown-slot</c> vocabulary verbatim. A fixture tree
+    /// typically carries more than one open provisional, so <c>tree=</c> seals the whole
+    /// tree (<c>RouteCandidateFinder.IsTreeFullySealed</c>) in one command. Both spellings drive the SAME production per-recording call.</para>
     ///
     /// <para><b>rp= wins when both are supplied</b>, mirroring
     /// <c>SimulateStockSwitchClick</c>'s <c>pid=</c>-beats-<c>vessel=</c> rule and for

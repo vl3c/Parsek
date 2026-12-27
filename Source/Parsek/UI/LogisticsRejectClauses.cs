@@ -27,9 +27,9 @@ namespace Parsek
     /// </summary>
     internal static class LogisticsRejectClauses
     {
-        /// <summary>The tree has at least one non-Immutable recording, so the route proof can still change.</summary>
-        internal const string NotFullySealed =
-            "not finished yet ({0} {1} can still be re-flown)";
+        /// <summary>The flight is not committed yet, or a Re-Fly of it is running.</summary>
+        internal const string NotFinished =
+            "This flight is still being flown. Merge or discard it first.";
 
         /// <summary>MissingRouteProof: no completed dock-then-undock was logged on the source
         /// recording (it never docked, or it was still docked when it ended).</summary>
@@ -110,7 +110,7 @@ namespace Parsek
         {
             var list = new List<LogisticsClause>
             {
-                Reject("NotFullySealed", NotFullySealed),
+                Reject("NotFinished", NotFinished),
                 Reject("MissingRouteProof", MissingRouteProof),
                 Reject("MultipleConnectionWindows", MultipleConnectionWindows),
                 Reject("NoDeliveryManifest", NoDeliveryManifest),

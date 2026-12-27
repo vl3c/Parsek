@@ -77,8 +77,7 @@ namespace Parsek
                     TreeId = nm.Tree?.Id,
                     Name = NearMissTreeLabel(nm.Tree),
                     Status = nm.Status,
-                    NotSealed = nm.NotSealed,
-                    ReflyableCount = nm.ReflyableCount,
+                    NotFinished = nm.NotFinished,
                     RejectDetail = nm.RejectDetail,
                 });
             }
