@@ -313,6 +313,7 @@ namespace Parsek.TestCommands
                     KscOrigin = route.IsKscOrigin,
                     StopPids = stopPids,
                     StopFiredCycleIndices = stopFired,
+                    CargoSettings = Logistics.RouteCargoConfig.Describe(route),
                 };
                 var sourceIds = new List<string>();
                 var sourceEpochs = new List<string>();

@@ -1795,6 +1795,108 @@ namespace Parsek.Tests
             Assert.Equal(650, plan.SpentRecorded, 3);
         }
 
+        private static ProfilePiece OneBurnThen(double endUT) => new ProfilePiece("idle")
+            .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+            .Dv(0, DeltaVTrigger.Start, 865.5)
+            .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1030).Engine(999, 1029)
+            .Dv(998.98, DeltaVTrigger.BurnStart, 865.5)
+            .Dv(1030.25, DeltaVTrigger.BurnEnd, 858.4)
+            .Cp(1030, endUT, "Kerbin", 700000, 0.02);
+
+        // catches: "Left" reading 0 for a ship with fuel whose engine is switched off at the
+        // recording's end (the stock calculation leaves an engine that is not ignited out).
+        [Fact]
+        public void EngineOffAtTheEnd_LeftIsTheLastReading()
+        {
+            PhasePlan plan = Analyze(OneBurnThen(3000).Dv(3000, DeltaVTrigger.End, 0).Build());
+
+            Assert.Equal(858.4, plan.LeftAtEnd, 3);
+            Assert.Equal(858.4, plan.Phases[plan.Phases.Count - 1].LeftAtEnd, 3);
+            Assert.Equal(7.1, plan.SpentRecorded, 3);
+            Assert.Equal(1, plan.EngineOffReadings);
+        }
+
+        // A dock at the very end follows the End reading, so it does not explain a zero there.
+        [Fact]
+        public void EngineOffAtADock_LeftIsTheLastReading()
+        {
+            var anchors = new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.Docking, UT = 2999.98 },
+            };
+            PhasePlan plan = Analyze(anchors, OneBurnThen(3000).Dv(3000, DeltaVTrigger.End, 0).Build());
+
+            Assert.Equal(858.4, plan.LeftAtEnd, 3);
+        }
+
+        // The mirror: a ship that burned or dropped its last fuel really has 0 left.
+        [Fact]
+        public void TanksBurnedEmpty_LeftStaysZero()
+        {
+            Recording r = new ProfilePiece("dry")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Dv(0, DeltaVTrigger.Start, 400)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1030).Engine(999, 1029)
+                .Dv(998.98, DeltaVTrigger.BurnStart, 400)
+                .Dv(1030.25, DeltaVTrigger.BurnEnd, 0)
+                .Cp(1030, 3000, "Kerbin", 700000, 0.02)
+                .Dv(3000, DeltaVTrigger.End, 0).Build();
+            PhasePlan plan = Analyze(r);
+
+            Assert.Equal(0, plan.LeftAtEnd, 3);
+            Assert.Equal(400, plan.SpentRecorded, 3);
+            Assert.Equal(0, plan.EngineOffReadings);
+        }
+
+        [Fact]
+        public void LastStageDropped_LeftStaysZero()
+        {
+            var anchors = new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.StageSeparation, UT = 2000, Count = 1 },
+            };
+            PhasePlan plan = Analyze(anchors, OneBurnThen(3000)
+                .Dv(1999.98, DeltaVTrigger.PreStaging, 858.4).Dv(2001.25, DeltaVTrigger.Staging, 0)
+                .Dv(3000, DeltaVTrigger.End, 0).Build());
+
+            Assert.Equal(0, plan.LeftAtEnd, 3);
+            Assert.Equal(7.1, plan.SpentRecorded, 3);
+        }
+
+        // Switched to with the engine off: the 0 is known wrong once a later reading is higher,
+        // and what the ship had is not known, so the start is unknown and not 0.
+        [Fact]
+        public void EngineOffAtTheStart_IsUnknown_AndTheBurnIsStillRead()
+        {
+            Recording r = new ProfilePiece("switched-in")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Dv(0, DeltaVTrigger.SwitchIn, 0)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1030).Engine(999, 1029)
+                .Dv(998.98, DeltaVTrigger.BurnStart, 862.6)
+                .Dv(1030.25, DeltaVTrigger.BurnEnd, 839.3)
+                .Cp(1030, 3000, "Kerbin", 700000, 0.02)
+                .Dv(3000, DeltaVTrigger.End, 0).Build();
+            PhasePlan plan = Analyze(r);
+
+            Assert.True(double.IsNaN(plan.LeftAtStart));
+            Assert.Equal(839.3, plan.LeftAtEnd, 3);
+            Assert.Equal(23.3, Burns(plan).Single().SpentRecorded, 3);
+            Assert.Equal(2, plan.EngineOffReadings);
+            Assert.Equal(0, r.DeltaVSnapshots[0].TotalVacuum);
+            Assert.Equal(0, r.DeltaVSnapshots[r.DeltaVSnapshots.Count - 1].TotalVacuum);
+        }
+
+        // Only zeros and nothing to hold them against: they stay as recorded.
+        [Fact]
+        public void OnlyZeroReadings_StayZero()
+        {
+            PhasePlan plan = Analyze(new ProfilePiece("satellite").Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Dv(0, DeltaVTrigger.SwitchIn, 0).Dv(1000, DeltaVTrigger.End, 0).Build());
+
+            Assert.Equal(0, plan.LeftAtEnd, 3);
+            Assert.Equal(0, plan.EngineOffReadings);
+        }
+
         // An ascent with two stagings, then a circularization: Left 4000 on the pad, the
         // stagings' settled reads 3000 and 1800, 1500 at the end of the climb. The ascent
         // really spent 1700 (600 to the first staging, 800 to the second, 300 after); the two

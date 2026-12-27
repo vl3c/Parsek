@@ -25896,13 +25896,13 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel", "Cargo"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel"),
+             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel", "cargo"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):
@@ -25911,9 +25911,11 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         better selector or an earlier step. The POST-ACT terminal stays unmapped on
         purpose."""
         arg_half = ("unknown-partner", "partner-ambiguous", "cadence-arg-missing",
-                    "cadence-arg-invalid", "trim-arg-invalid")
+                    "cadence-arg-invalid", "trim-arg-invalid", "cargo-arg-invalid",
+                    "cargo-item-unknown")
         gate_half = ("link-self", "link-already-linked", "link-no-candidate",
                      "route-not-linked", "cadence-unchanged", "rescan-not-offered",
+                     "cargo-unchanged",
                      "trim-not-eligible", "trim-not-eligible%20no-later-window",
                      "trim-route-missing", "trim-route-not-paused", "trim-run-in-flight",
                      "trim-route-dormant", "trim-source-missing", "trim-breaks-link")
@@ -33261,6 +33263,54 @@ class RecordingStateAwaitSourceSyncTests(unittest.TestCase):
         self.assertIn("TestCommandRecordingState.ShouldDeferForReFlyRecorder", body)
         self.assertIn("AwaitRecorderLiveArgInvalidReason", body)
         self.assertIn("ReFlyRecorderNotLiveDeferReason", body)
+
+
+class LedgerWalkRowReaderTests(unittest.TestCase):
+    """`[runtime] ledgerTracing`: a ledger walk prints its row lines only with ledger
+    tracing on, so a lane that reads one must turn it on."""
+
+    def test_the_key_stages_the_flag_on_and_absence_leaves_it_off(self):
+        spec = {"runtime": {"budgetSeconds": 60, "ledgerTracing": True}}
+        self.assertEqual([], hlib.validate_screen_resolution(spec["runtime"]))
+        self.assertEqual(("ledgerTracing",), hlib.spec_staged_tracers(spec))
+        body = hlib.render_settings_sidecar_baseline(hlib.spec_staged_tracers(spec))
+        self.assertEqual(["ledgerTracing"], hlib.settings_sidecar_tracers_on(body))
+        for off in ({}, {"runtime": {}}, {"runtime": {"ledgerTracing": False}}):
+            self.assertEqual((), hlib.spec_staged_tracers(off))
+
+    def test_a_non_bool_is_a_spec_error(self):
+        errors = hlib.validate_screen_resolution({"budgetSeconds": 60, "ledgerTracing": "true"})
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("runtime.ledgerTracing", errors[0])
+
+    def test_literals_are_found_behind_regex_escapes(self):
+        self.assertEqual(["LabEarning: "], hlib.ledger_walk_row_literals_in(
+            "(?s)x .*?LabEarning: credit=12\\.5"))
+        self.assertEqual(["FundsEarning: +"], hlib.ledger_walk_row_literals_in(
+            "\\[Funds\\] FundsEarning: \\+[^,]*, source=Recovery"))
+        self.assertEqual([], hlib.ledger_walk_row_literals_in(
+            "KSC spending recorded: type=ScienceLabEarning, UT=1"))
+
+    def test_every_lane_that_reads_a_walk_row_line_has_ledger_tracing_on(self):
+        scenarios = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                 "scenarios")
+        readers, bad = 0, []
+        for name in sorted(n for n in os.listdir(scenarios) if n.endswith(".toml")):
+            spec = load_toml(os.path.join(scenarios, name))
+            contracts = (spec.get("expectations") or {}).get("logContracts") or {}
+            patterns = list(contracts.get("required") or []) + list(contracts.get("forbidden") or [])
+            hits = sorted({lit for p in patterns for lit in hlib.ledger_walk_row_literals_in(p)})
+            if not hits:
+                continue
+            readers += 1
+            steps = (spec.get("driver") or {}).get("steps") or []
+            by_step = any(s.get("cmd") == "SetSetting"
+                          and (s.get("args") or {}).get("name") == "ledgerTracing"
+                          and (s.get("args") or {}).get("value") == "true" for s in steps)
+            if not by_step and not hlib.spec_staged_tracers(spec):
+                bad.append("%s: %s" % (name, hits))
+        self.assertGreater(readers, 40)
+        self.assertEqual([], bad)
 
 
 class ScreenResolutionSpecTests(unittest.TestCase):

@@ -1673,13 +1673,17 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` \| `cargo` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
 | `route` | route id, unique id PREFIX, or exact name | the three operations |
 | `start` | `default` \| `stop:<n>` \| `mining` | `trim` (required) and `create` (optional); where the trimmed run starts |
 | `end` | `<n>` | `trim` and `create`, optional; the stop the trimmed run ends at |
+| `item` | resource name or KSP part name | `cargo`, required; an item some stop recorded a delivery of |
+| `stop` | stop index from 0 | `cargo`, optional; absent = the first stop that recorded a delivery of the item |
+| `deliver` | `true` \| `false` | `cargo`; the item's tick |
+| `spaces` | whole number 1 to 99 | `cargo`, stored parts only; the inventory spaces the part type may fill |
 
 `interval=` absent resolves through `RouteCreationDialog.ComputeRootToUndockSpan`, the SAME
 helper both production create paths funnel their default through, so a driven create and a
@@ -1719,6 +1723,9 @@ picking.
 | REJECTED | `trim-arg-invalid` | `start=` / `end=` misspelled, numbered past the cargo windows, or `start=` absent on `trim` |
 | REJECTED | `trim-not-eligible <reason>` | the recorded flight cannot be repeated from that start or to that end; the tail is the analysis `TrimRefusal` token (e.g. `start-window-no-load`) or the builder reason |
 | REJECTED | `trim-route-not-paused` / `trim-run-in-flight` / `trim-route-dormant` / `trim-route-missing` / `trim-source-missing` / `trim-breaks-link` | `trim` only: the `RouteTrimService.Apply` gates, in that service's order (missing, not Paused, run in flight, dormant, source missing, then the analysis, then the link check) |
+| REJECTED | `cargo-arg-invalid` | `cargo` without `item=`, with neither `deliver=` nor `spaces=`, or with a value outside its range (`spaces=` on a resource included) |
+| REJECTED | `cargo-item-unknown` | no stop, or not the named one, recorded a delivery of the item |
+| REJECTED | `cargo-unchanged` | the settings already have those values; nothing was written |
 | ERROR | `route-action-refused <action>` | the orchestrator declined (wrong status for the action); for `delete`, `RouteStore.RemoveRoute` found no route between resolve and remove |
 
 **`cancel`** (added 2026-12-27) is the route row's Cancel button:
@@ -1731,6 +1738,12 @@ not there". It takes only `route=`, answers the status payload of `send-once` / 
 left. A run has left while some of its cargo is taken and still to be delivered, which only a
 route with two or more stops shows between ticks: a one-stop run is dispatched and delivered
 in one tick.
+
+**`cargo`** (added 2026-12-27) is a cargo row of the route's details: its tick (`deliver=`) and its
+`Spaces: - N +` stepper (`spaces=`), either or both, through the click body the window uses
+(`RouteCargoConfig`). It works in every route status, a ship under way included, and answers with
+`stop`, `item`, `isPart`, `deliver` and `spaces` as they are afterwards. The settings read back
+through `ListHandles kind=routes` (`route<i>cargo`).
 
 **`delete`** (added 2026-11-20) is the Logistics window's Delete button AFTER its confirm:
 `RouteStore.RemoveRoute`, the one call the "Confirm: Delete Route" Delete callback makes
@@ -2046,7 +2059,8 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   route<i>stopPids=<pid,...> route<i>stopFired=<LastFiredCycleIndex,...>
   route<i>dispatched= debited= pickedUp= delivered= paused= resumed= held=<n>
   route<i>sources=<m> route<i>sourceIds=<short id,...>
-  route<i>sourceEpochs=<captured/live,...> route<i>sourceDrift=<token>` from
+  route<i>sourceEpochs=<captured/live,...> route<i>sourceDrift=<token>
+  route<i>cargo=<stop:item=off|spaces,...>` from
   `RouteStore.CommittedRoutes` in store order, capped at 16 routes and 8 listed stops and 8
   listed sources per route (a stop or source cut raises `truncated`; `stops` and `sources`
   are the full counts); the seven event counts are the route event log rows carrying the
@@ -2058,7 +2072,8 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   next `RevalidateSources` would see: `none`, `missing:<id>`, `<field>:<id>` (the drift
   field, e.g. `sidecar-epoch`) or `no-sources`. RSF-1 reads them to show a reflight of
   the route's transport left the sources unchanged. Scene-agnostic:
-  the route store is a process static every scene ticks. This is the route read-back the
+  the route store is a process static every scene ticks. The `cargo` key (2026-12-27) lists the
+  cargo settings that are not at their default, e.g. `0:LiquidFuel=off,0:evaChute=2`, or `none`. This is the route read-back the
   reload lanes take right after a load and before the next tick (roadmap C2, IR-1 / IR-2):
   the cursor and the event counts separate "the load put the route back where the loaded
   save had it" from "the abandoned future's cursor swallowed the next crossing" and from

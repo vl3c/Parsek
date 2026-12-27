@@ -94,8 +94,26 @@ namespace Parsek.Logistics
         /// </summary>
         InventorySlotAddress ProbeFirstEmptyInventorySlot();
 
-        /// <summary>Notify the probe that the given slot has been assigned, so subsequent ProbeFirstEmptyInventorySlot calls skip it.</summary>
-        void ConsumeInventorySlot(InventorySlotAddress address);
+        /// <summary>
+        /// Notify the probe that the given empty slot has been assigned
+        /// <paramref name="units"/> of the item, in a stack of at most
+        /// <paramref name="stackCapacity"/>: subsequent ProbeFirstEmptyInventorySlot calls skip
+        /// it, and it counts as a slot and a stack of that part.
+        /// </summary>
+        void ConsumeInventorySlot(InventorySlotAddress address, InventoryPayloadItem item, int units, int stackCapacity);
+
+        /// <summary>How many inventory slots of the destination hold a part named
+        /// <paramref name="partName"/>, any variant: stored there now, whoever put it there, or
+        /// assigned in this pass.</summary>
+        int CountInventorySlotsHolding(string partName);
+
+        /// <summary>The first stack of the item's kind with room for more units, and how many
+        /// more it takes. False when there is none.</summary>
+        bool TryFindInventoryStack(InventoryPayloadItem item, out InventorySlotAddress address, out int space);
+
+        /// <summary>Notify the probe that <paramref name="units"/> more go on the stack
+        /// <see cref="TryFindInventoryStack"/> gave.</summary>
+        void ConsumeInventoryStackSpace(InventorySlotAddress address, int units);
 
         /// <summary>
         /// Fallback stack size for the item's part, read from the live
@@ -151,11 +169,39 @@ namespace Parsek.Logistics
         /// </summary>
         public readonly int Units;
 
-        public InventoryDeliveryLine(InventoryPayloadItem item, InventorySlotAddress assignedSlot, int units)
+        /// <summary>The units go on a stack already in the slot, which uses no new space.</summary>
+        public readonly bool TopUp;
+
+        public InventoryDeliveryLine(
+            InventoryPayloadItem item, InventorySlotAddress assignedSlot, int units, bool topUp = false)
         {
             Item = item;
             AssignedSlot = assignedSlot;
             Units = units;
+            TopUp = topUp;
+        }
+    }
+
+    /// <summary>
+    /// Recorded cargo a stop does not get because of the player's settings: left out, or a stored
+    /// part whose type already fills its number of inventory spaces. No shortfall: it is in no
+    /// partial-delivery report and no row.
+    /// </summary>
+    internal readonly struct HeldBackCargo
+    {
+        /// <summary>The stored part; null for a resource.</summary>
+        public readonly InventoryPayloadItem Part;
+        public readonly string Name;
+        public readonly double Amount;
+        /// <summary>True for an item left out, false for a part at its number of spaces.</summary>
+        public readonly bool LeftOut;
+
+        public HeldBackCargo(string name, InventoryPayloadItem part, double amount, bool leftOut)
+        {
+            Name = name;
+            Part = part;
+            Amount = amount;
+            LeftOut = leftOut;
         }
     }
 
@@ -165,13 +211,17 @@ namespace Parsek.Logistics
         public readonly IReadOnlyList<InventoryDeliveryLine> Inventory;
         public readonly bool IsPartial;
         public readonly bool IsZero;
+        /// <summary>What the cargo settings keep from this stop; empty when nothing.</summary>
+        public readonly IReadOnlyList<HeldBackCargo> HeldBack;
 
         public DeliveryPlan(
             IReadOnlyList<ResourceDeliveryLine> resources,
             IReadOnlyList<InventoryDeliveryLine> inventory,
             bool isPartial,
-            bool isZero)
+            bool isZero,
+            IReadOnlyList<HeldBackCargo> heldBack = null)
         {
+            HeldBack = heldBack ?? Array.Empty<HeldBackCargo>();
             Resources = resources;
             Inventory = inventory;
             IsPartial = isPartial;
@@ -188,6 +238,12 @@ namespace Parsek.Logistics
         }
     }
 
+    /// <summary>
+    /// The one place that decides what lands at a stop: the room there (tanks, slots, volume,
+    /// mass) and the player's cargo settings (<see cref="RouteCargoSettings"/>). The delivery, the
+    /// run forecast (<see cref="RouteRunRoom.Read"/>) with the launch check and the claims of ships
+    /// under way on it, and the Logistics window all plan through it.
+    /// </summary>
     internal static class RouteDeliveryPlanner
     {
         /// <summary>
@@ -207,13 +263,14 @@ namespace Parsek.Logistics
             if (route == null || probe == null) return DeliveryPlan.Empty();
             if (route.Stops == null || stopIndex < 0 || stopIndex >= route.Stops.Count)
                 return DeliveryPlan.Empty();
-            return PrepareDelivery(route.Stops[stopIndex], probe, aboard);
+            return PrepareDelivery(route.Stops[stopIndex], probe, aboard, numberLimits: true);
         }
 
         private static DeliveryPlan PrepareDelivery(
-            RouteStop stop, IDeliveryCapacityProbe probe, Func<string, bool, double> aboard)
+            RouteStop stop, IDeliveryCapacityProbe probe, Func<string, bool, double> aboard, bool numberLimits)
         {
             if (stop == null) return DeliveryPlan.Empty();
+            var heldBack = new List<HeldBackCargo>();
 
             // Build resource plan
             var resources = new List<ResourceDeliveryLine>();
@@ -230,6 +287,11 @@ namespace Parsek.Logistics
                     if (string.IsNullOrEmpty(name)) continue;
                     double requested = stop.DeliveryManifest[name];
                     if (requested <= 0.0) continue;
+                    if (!RouteCargoSettings.Delivers(stop, name, isPart: false))
+                    {
+                        heldBack.Add(new HeldBackCargo(name, null, requested, leftOut: true));
+                        continue;
+                    }
                     double available = RouteRunCargo.AmountThatFits(
                         requested, probe.ProbeResourceFreeCapacity(name), isPart: false);
                     // The amount aboard is a sum of what each tank gave, so a full load can read a
@@ -255,21 +317,37 @@ namespace Parsek.Logistics
                     InventoryPayloadItem item = stop.InventoryDeliveryManifest[i];
                     if (item == null) continue;
 
+                    int remaining = item.Quantity > 0 ? item.Quantity : 1;
+                    if (!RouteCargoSettings.Delivers(stop, item.PartName, isPart: true))
+                    {
+                        heldBack.Add(new HeldBackCargo(item.PartName, item, remaining, leftOut: true));
+                        continue;
+                    }
+                    int spaces = numberLimits
+                        ? RouteCargoSettings.SpacesFor(stop, item.PartName) : int.MaxValue;
+
                     // The manifest compresses identical stored parts per
                     // identity hash (Quantity is the delivered unit count),
-                    // but a slot holds at most stackCapacity units — split
-                    // into ceil(Quantity / stackCapacity) slot-sized stacks,
-                    // each placed into its own (part, module, slot) address
-                    // walked across ALL the destination's inventory modules.
+                    // but a slot holds at most stackCapacity units. The units
+                    // go on stacks of the same kind with room first, which
+                    // uses no new space, then into empty slots across ALL the
+                    // destination's inventory modules, each its own
+                    // (part, module, slot) address and its own stack, while
+                    // the part type fills fewer spaces than its number.
                     int stackCapacity = ResolveStackCapacity(item, probe);
-                    int remaining = item.Quantity > 0 ? item.Quantity : 1;
                     int notAboard = aboard == null
                         ? 0
                         : Math.Max(0, remaining - (int)Math.Round(aboard(item.IdentityHash, true)));
                     remaining -= notAboard;
+                    InventorySlotAddress stack = InventorySlotAddress.None;
+                    int stackSpace = 0;
                     while (remaining > 0)
                     {
-                        int want = remaining < stackCapacity ? remaining : stackCapacity;
+                        bool topUp = stackCapacity > 1
+                            && probe.TryFindInventoryStack(item, out stack, out stackSpace);
+                        if (!topUp && probe.CountInventorySlotsHolding(item.PartName) >= spaces)
+                            break;
+                        int want = Math.Min(remaining, topUp ? stackSpace : stackCapacity);
                         // Volume/mass admission BEFORE claiming a slot, so an
                         // oversized item is skipped identically on the loaded
                         // and unloaded branches (stock StoreCargoPartAtSlot
@@ -277,15 +355,29 @@ namespace Parsek.Logistics
                         // in the storage UI, which automated delivery bypasses).
                         int admitted = probe.ProbeInventoryUnitsThatFit(item, want);
                         if (admitted <= 0) break;
-                        InventorySlotAddress slot = probe.ProbeFirstEmptyInventorySlot();
+                        InventorySlotAddress slot = topUp ? stack : probe.ProbeFirstEmptyInventorySlot();
                         if (!slot.IsValid) break;
-                        probe.ConsumeInventorySlot(slot);
+                        if (topUp)
+                            probe.ConsumeInventoryStackSpace(slot, admitted);
+                        else
+                            probe.ConsumeInventorySlot(slot, item, admitted, stackCapacity);
                         probe.ConsumeInventoryCapacity(item, admitted);
-                        inventory.Add(new InventoryDeliveryLine(item, slot, admitted));
+                        inventory.Add(new InventoryDeliveryLine(item, slot, admitted, topUp));
                         anyInventoryDelivered = true;
                         remaining -= admitted;
                     }
                     remaining += notAboard;
+                    if (remaining > 0)
+                    {
+                        // What the number of spaces would keep out even with everything aboard
+                        // is no shortfall.
+                        int over = remaining - UnitsTheNumberLeaves(item, probe, spaces, stackCapacity);
+                        if (over > 0)
+                        {
+                            heldBack.Add(new HeldBackCargo(item.PartName, item, over, leftOut: false));
+                            remaining -= over;
+                        }
+                    }
                     if (remaining > 0)
                     {
                         // No empty slot on any container, no volume/mass
@@ -300,17 +392,43 @@ namespace Parsek.Logistics
 
             bool isPartial = anyResourcePartial || anyInventoryPartial;
             bool isZero = !anyResourceDelivered && !anyInventoryDelivered;
-            return new DeliveryPlan(resources, inventory, isPartial, isZero);
+            return new DeliveryPlan(resources, inventory, isPartial, isZero, heldBack);
+        }
+
+        // How many more units of the item its number of spaces leaves room for: on a stack that
+        // has room, and in the spaces its type does not fill yet.
+        private static int UnitsTheNumberLeaves(
+            InventoryPayloadItem item, IDeliveryCapacityProbe probe, int spaces, int stackCapacity)
+        {
+            long free = Math.Max(0, spaces - (long)probe.CountInventorySlotsHolding(item.PartName));
+            long units = free * stackCapacity;
+            if (stackCapacity > 1 && probe.TryFindInventoryStack(item, out _, out int stackSpace))
+                units += stackSpace;
+            return (int)Math.Min(int.MaxValue, units);
         }
 
         /// <summary>
         /// Takes the slots, volume and mass <paramref name="parts"/> will need off what
         /// <paramref name="probe"/> reports from now on: stored parts another ship brings there first.
+        /// They are what that ship's own settings let it store, so no number limits them here.
         /// </summary>
         internal static void ClaimRoomForParts(List<InventoryPayloadItem> parts, IDeliveryCapacityProbe probe)
         {
             if (parts != null && parts.Count > 0)
-                PrepareDelivery(new RouteStop { InventoryDeliveryManifest = parts }, probe, null);
+                PrepareDelivery(new RouteStop { InventoryDeliveryManifest = parts }, probe, null, numberLimits: false);
+        }
+
+        /// <summary>True when <paramref name="plan"/> stores none of the part kind
+        /// <paramref name="identityHash"/> and only its number of spaces is why.</summary>
+        internal static bool IsAtItsNumber(DeliveryPlan plan, string identityHash)
+        {
+            foreach (InventoryDeliveryLine line in plan.Inventory)
+                if (string.Equals(line.Item?.IdentityHash, identityHash, StringComparison.Ordinal))
+                    return false;
+            foreach (HeldBackCargo held in plan.HeldBack)
+                if (!held.LeftOut && string.Equals(held.Part?.IdentityHash, identityHash, StringComparison.Ordinal))
+                    return true;
+            return false;
         }
 
         /// <summary>The units <paramref name="plan"/> places, per stored-part identity hash.</summary>

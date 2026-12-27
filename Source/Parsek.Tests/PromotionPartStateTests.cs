@@ -725,12 +725,110 @@ namespace Parsek.Tests
                 Ev(100.0, PartEventType.ParachuteDeployed)));
         }
 
+        /// <summary>A segment from 100 to 200 on a vessel whose part of the converter events carries
+        /// <paramref name="converters"/> converters beside a module that is none.</summary>
+        private static Recording ConverterVisit(int converters, params PartEvent[] events)
+        {
+            var rec = new Recording { RecordingId = "seg", ExplicitStartUT = 100.0 };
+            rec.Points.Add(new TrajectoryPoint { ut = 100.08, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = 200.0, bodyName = "Kerbin" });
+            rec.PartEvents.AddRange(events);
+            PartEvent any = Ev(100.0, PartEventType.ConverterActivated);
+            var vessel = new ConfigNode("VESSEL");
+            ConfigNode part = vessel.AddNode("PART");
+            part.AddValue("name", any.partName);
+            part.AddValue("persistentId",
+                any.partPersistentId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            part.AddNode("MODULE").AddValue("name", "ModuleScienceLab");
+            for (int i = 0; i < converters; i++)
+            {
+                ConfigNode module = part.AddNode("MODULE");
+                module.AddValue("name", "ModuleResourceConverter");
+                module.AddValue("IsActivated", i == 0 ? "True" : "False");
+            }
+            rec.GhostVisualSnapshot = vessel;
+            return rec;
+        }
+
+        // A visit to a station whose lab was running all along changed nothing. A converter the
+        // player starts during the visit is a change, and a promotion state event it is not: the
+        // recorder's own seed writes it.
+        [Fact]
+        public void AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers()
+        {
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(
+                ConverterVisit(1, Ev(100.0, PartEventType.ConverterActivated)), false, out string reason));
+            Assert.Null(reason);
+            Assert.Contains(logLines, l => l.Contains("[SwitchSegment]") && l.Contains("stateSeeds=1"));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(
+                ConverterVisit(1, Ev(100.5, PartEventType.ConverterActivated)), false, out reason));
+            Assert.Equal("part-event:ConverterActivated", reason);
+            Assert.True(SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent(Ev(100.0, PartEventType.ConverterActivated)));
+            Assert.False(PartStateSeeder.IsPromotionStateEvent(PartEventType.ConverterActivated));
+        }
+
+        // The recording cannot say whether the player stopped it or a tank was full, so it is kept.
+        [Fact]
+        public void AVisitInWhichARunningConverterStops_IsKept()
+        {
+            Recording stopped = ConverterVisit(1,
+                Ev(100.0, PartEventType.ConverterActivated), Ev(150.0, PartEventType.ConverterDeactivated));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(stopped, false, out string reason));
+            Assert.Equal("part-event:ConverterDeactivated", reason);
+
+            Recording stoppedAndStarted = ConverterVisit(1,
+                Ev(100.0, PartEventType.ConverterActivated), Ev(150.0, PartEventType.ConverterDeactivated),
+                Ev(160.0, PartEventType.ConverterActivated));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(stoppedAndStarted, false, out _));
+
+            // The same stop after a resume in place; one before the resume is committed history.
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(stopped, 140.0, out reason));
+            Assert.Equal("part-event:ConverterDeactivated", reason);
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(stopped, 160.0, out _));
+        }
+
+        // The events are per part, so while one converter of an ISRU runs, starting or stopping
+        // another one leaves only the seed. Whether that happened cannot be read: the visit is kept.
+        [Fact]
+        public void AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept()
+        {
+            PartEvent seed = Ev(100.0, PartEventType.ConverterActivated);
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(
+                ConverterVisit(4, seed), false, out string reason));
+            Assert.Equal("part-event:ConverterActivated", reason);
+            Assert.Contains(logLines, l => l.Contains("[SwitchSegment]") && l.Contains("has 4 converters"));
+
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(ConverterVisit(0, seed), false, out _));
+            Assert.Contains(logLines, l => l.Contains("[SwitchSegment]")
+                && l.Contains("an unknown number of converters"));
+
+            Recording noSnapshot = ConverterVisit(1, seed);
+            noSnapshot.GhostVisualSnapshot = null;
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(noSnapshot, false, out _));
+
+            // With nothing running at the start nothing is hidden.
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(ConverterVisit(4), false, out _));
+        }
+
+        [Fact]
+        public void ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot()
+        {
+            PartEvent any = Ev(100.0, PartEventType.ConverterActivated);
+            Recording rec = ConverterVisit(3);
+            Assert.Equal(3, SwitchSegmentNoOpClassifier.CountConvertersOnPart(rec, any.partPersistentId, "other"));
+            Assert.Equal(3, SwitchSegmentNoOpClassifier.CountConvertersOnPart(rec, 987654u, any.partName));
+            Assert.Equal(0, SwitchSegmentNoOpClassifier.CountConvertersOnPart(rec, 987654u, "other"));
+            rec.VesselSnapshot = rec.GhostVisualSnapshot;
+            rec.GhostVisualSnapshot = null;
+            Assert.Equal(3, SwitchSegmentNoOpClassifier.CountConvertersOnPart(rec, any.partPersistentId, any.partName));
+            Assert.Equal(0, SwitchSegmentNoOpClassifier.CountConvertersOnPart(null, any.partPersistentId, any.partName));
+        }
+
         [Theory]
         [InlineData(PartEventType.Decoupled)]
         [InlineData(PartEventType.Destroyed)]
         [InlineData(PartEventType.Docked)]
         [InlineData(PartEventType.ParachuteDestroyed)]
-        [InlineData(PartEventType.ConverterActivated)]
         public void AStructuralEventAtTheSegmentStart_IsStillMeaningful(PartEventType type)
         {
             Assert.False(PartStateSeeder.IsPromotionStateEvent(type));

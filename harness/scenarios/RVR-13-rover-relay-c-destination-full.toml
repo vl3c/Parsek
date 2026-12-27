@@ -21,13 +21,13 @@ tier = "nightly"
 #     check answers `nothing asked of a pickup source`; the per-source lines of a run that
 #     flies are forbidden, and so is every writer. B is stocked, so an `OriginLacksCargo`
 #     hold would mean the wrong vessel was staged.
-#   * THE STAGING IS FALSIFIABLE. If the `fill` did nothing, the three free slots would take
+#   * THE STAGING IS FALSIFIABLE. If the `fill` did nothing, the free slots would take
 #     parts: the run would fly and `dispatch fired`, `Inventory remove` and
 #     `Inventory store:` would red. If the fuel staging did nothing, `Delivery write:` would.
 #
 # A run of this route is 116.02 s; the jumps send one run far past its end.
 # =====================================================================================
-description = "The destination is full and the source is not. Rover A is staged at 400/400 LiquidFuel with all six inventory slots taken, rover B keeps its cargo, and the sent run must be held DestinationFull naming LiquidFuel at three producers (the check, the stored hold, the BLOCKED line), with nothing asked of B and nothing debited, removed, written or stored. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a run flies when at least one stop has room for some of its cargo, and is held only when nothing fits at any stop): the lane now fills A's three free slots as well, because the parts alone would send the run. FLOWN GREEN `2026-12-23_1350`; live-proven under the old rule on 2026-09-03_1834."
+description = "The destination is full and the source is not. Rover A is staged at 400/400 LiquidFuel with all six inventory slots taken, rover B keeps its cargo, and the sent run must be held DestinationFull naming LiquidFuel at three producers (the check, the stored hold, the BLOCKED line), with nothing asked of B and nothing debited, removed, written or stored. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a run flies when at least one stop has room for some of its cargo, and is held only when nothing fits at any stop): the lane now fills A's three free slots as well, because the parts alone would send the run. FLOWN GREEN `2026-12-23_1350`; live-proven under the old rule on 2026-09-03_1834. RE-STAGED 2026-12-27 for stacks filled first: rover A's containers are cleared before the fill, so no half full stack is left; not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-hold", "destination-full",
         "live-state", "recorded-fixture", "RVR-13", "matrix"]
@@ -40,10 +40,14 @@ craft              = []
 [[fixture.liveState]]
 # Rover A, the DELIVERY DESTINATION, full on both axes. 400 is the tank's own `maxAmount`
 # (the applier refuses anything above it), and `fill` clones A's own recorded `evaChute`
-# into its three free slots (c0s1, c0s2, c1s2; RVR-20's declaration, pinned against the
-# committed bytes in `harness/lib`). Both are needed: a run is held only when NOTHING fits.
+# into every slot (RVR-20's declaration, pinned against the committed bytes in `harness/lib`).
+# Both are needed: a run is held only when NOTHING fits.
+# RE-STAGED 2026-12-27 for stacks filled first (owner rulings of that day): `clear` empties both
+# containers before the `fill`, so all six slots hold an evaChute. As committed A also holds a
+# half full stack of evaScienceKits, and the two recorded kits would land on it. NOT FLOWN SINCE.
 pid       = 4280917262
 resources = { LiquidFuel = 400 }
+inventory = "clear"
 fill      = { part = "evaChute", slots = 3 }
 
 [driver]

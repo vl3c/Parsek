@@ -252,6 +252,8 @@ forbidden = [
 # commit + 120 recover) + 300 rewind + 2 x (120 editor + 180 launch) + 120 warp + 540 RunTests
 # = 3900, plus margin.
 budgetSeconds = 4500
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "none"

@@ -2855,7 +2855,9 @@ namespace Parsek
                 $"Route window delta: window={window.WindowId ?? "<none>"} " +
                 $"targetPid={window.TransferTargetVesselPid} " +
                 $"transportDelta=[{FormatRouteResourceDelta(window.DockTransportResources, window.UndockTransportResources)}] " +
-                $"endpointDelta=[{FormatRouteResourceDelta(window.DockEndpointResources, window.UndockEndpointResources)}]");
+                $"endpointDelta=[{FormatRouteResourceDelta(window.DockEndpointResources, window.UndockEndpointResources)}] " +
+                $"transportParts=[{FormatRoutePartsDelta(window.DockTransportInventory, window.UndockTransportInventory)}] " +
+                $"endpointParts=[{FormatRoutePartsDelta(window.DockEndpointInventory, window.UndockEndpointInventory)}]");
 
             return true;
         }
@@ -2887,6 +2889,34 @@ namespace Parsek
                     key, d >= 0 ? "+" : string.Empty, d));
             }
             return string.Join(" ", parts.ToArray());
+        }
+
+        /// <summary>
+        /// The stored parts one route-window side gained (+) or lost (-) by part name, e.g.
+        /// "evaRepairKit=-1", in the format of <see cref="FormatRouteResourceDelta"/>. Parts with no
+        /// change are left out.
+        /// </summary>
+        internal static string FormatRoutePartsDelta(
+            List<InventoryPayloadItem> dock, List<InventoryPayloadItem> undock)
+        {
+            var delta = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            void Add(List<InventoryPayloadItem> items, int sign)
+            {
+                for (int i = 0; items != null && i < items.Count; i++)
+                {
+                    if (items[i] == null) continue;
+                    string name = items[i].PartName ?? "(unknown)";
+                    delta.TryGetValue(name, out int had);
+                    delta[name] = had + sign * Math.Max(1, items[i].Quantity);
+                }
+            }
+            Add(dock, -1);
+            Add(undock, 1);
+            var parts = new List<string>();
+            foreach (KeyValuePair<string, int> of in delta)
+                if (of.Value != 0)
+                    parts.Add(of.Key + "=" + of.Value.ToString("+0;-0", CultureInfo.InvariantCulture));
+            return parts.Count > 0 ? string.Join(" ", parts.ToArray()) : "(none)";
         }
 
         /// <summary>

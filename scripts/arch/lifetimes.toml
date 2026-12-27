@@ -1544,6 +1544,12 @@ reason = "the anchor resolver's per-frame diagnostics"
 liveBindLogKeys = "process: log keys cached by (focus id, anchor id); a key is the same text in every save"
 
 [[type]]
+name = "Parsek.AnchorOrbitJoins"
+reason = "how far each stored orbit lies from the points beside it, derived from the recording"
+[type.fields]
+entries = "process: weak table keyed by a recording's section list, checked against its length and end; a load builds new lists"
+
+[[type]]
 name = "Parsek.RelativeAnchorCoastArc"
 reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]

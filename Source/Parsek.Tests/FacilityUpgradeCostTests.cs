@@ -31,6 +31,8 @@ namespace Parsek.Tests
 
         public FacilityUpgradeCostTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             ParsekLog.ResetTestOverrides();
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -51,6 +53,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             FacilityUpgradeCapture.ResetForTesting();
             FacilityRepairCapture.ResetForTesting();
             GameStateRecorder.SuppressResourceEvents = false;

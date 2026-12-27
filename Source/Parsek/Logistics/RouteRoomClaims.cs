@@ -107,7 +107,15 @@ namespace Parsek.Logistics
             }
 
             public InventorySlotAddress ProbeFirstEmptyInventorySlot() => inner.ProbeFirstEmptyInventorySlot();
-            public void ConsumeInventorySlot(InventorySlotAddress address) => inner.ConsumeInventorySlot(address);
+            public void ConsumeInventorySlot(
+                InventorySlotAddress address, InventoryPayloadItem item, int units, int stackCapacity) =>
+                inner.ConsumeInventorySlot(address, item, units, stackCapacity);
+            public int CountInventorySlotsHolding(string partName) => inner.CountInventorySlotsHolding(partName);
+            public bool TryFindInventoryStack(
+                InventoryPayloadItem item, out InventorySlotAddress address, out int space) =>
+                inner.TryFindInventoryStack(item, out address, out space);
+            public void ConsumeInventoryStackSpace(InventorySlotAddress address, int units) =>
+                inner.ConsumeInventoryStackSpace(address, units);
             public int ProbeInventoryStackableQuantity(InventoryPayloadItem item) =>
                 inner.ProbeInventoryStackableQuantity(item);
             public int ProbeInventoryUnitsThatFit(InventoryPayloadItem item, int requestedUnits) =>

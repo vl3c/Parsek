@@ -47,7 +47,13 @@ namespace Parsek.Tests
             priorSuppressCrewEvents = GameStateRecorder.SuppressCrewEvents;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            // The golden describes the walk row lines, which print only with ledgerTracing on;
+            // the tracer's own lines are not part of it.
+            LedgerTrace.ForceEnabledForTesting = true;
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (!line.Contains("[LedgerTrace]")) logLines.Add(line);
+            };
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => 1000.0;
             ResetAll();
@@ -55,6 +61,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             ResetAll();
             GameStateRecorder.SuppressCrewEvents = priorSuppressCrewEvents;
             KspStatePatcher.ResetForTesting();

@@ -253,6 +253,8 @@ tombstones    = { max = 0 }
 # warps (about 1,200 s and 700 s of game time at the 50x cap, about 40 s), about 80 s of 1x game
 # time, the commit and a save.
 budgetSeconds = 3000
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

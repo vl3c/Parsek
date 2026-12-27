@@ -303,7 +303,7 @@ namespace Parsek
             // never sees it and the funds get silently dropped from the ledger. Route the
             // payout into the ledger as a real-time FundsEarning(Recovery) action tagged
             // with the matching committed recording (or null for non-Parsek vessels).
-            // In-flight recovery is already covered by the terminal-state path above:
+            // In-flight recovery of a vessel the flight records is covered by the terminal-state path above:
             // UpdateRecordingsForTerminalEvent flips the live recording to Recovered, and
             // the later commit now pairs the FundsChanged(VesselRecovery) event near the
             // recording end UT. Only patch immediately when no pending-tree recording
@@ -315,14 +315,20 @@ namespace Parsek
             uint dispatchPid = RecoveryDispatchScope.IsOpen
                 && RecoveryDispatchScope.CurrentPersistentId == pv.persistentId
                 ? pv.persistentId : 0u;
-            if (ShouldPatchRecoveryFundsOutsideFlight(HighLogic.LoadedScene, identity, pv.persistentId))
+            // A vessel no recording of this flight owns has no later commit, so its refund is
+            // booked at once in flight too (the launch clamps, todo LAUNCH-CLAMP-REFUND-UNLEDGERED).
+            bool bookInFlight = ShouldBookRecoveryFundsInFlight(
+                dispatchPid, RecoveryDispatchScope.CurrentIsOutsideTheFlight);
+            if (bookInFlight
+                || ShouldPatchRecoveryFundsOutsideFlight(HighLogic.LoadedScene, identity, pv.persistentId))
                 LedgerOrchestrator.OnVesselRecoveryFunds(
                     now,
                     identity,
                     quick,
                     pv.vesselType,
                     payoutContext,
-                    dispatchPid);
+                    dispatchPid,
+                    RecoveryDispatchScope.CurrentIsOutsideTheFlight);
 
             // KERBAL-ABOARD-RESERVATION-OUTLIVES-THE-REAL-VESSEL: the committed flight this
             // vessel continues may hold its crew open-ended (a Tracking Station recovery of an
@@ -904,6 +910,49 @@ namespace Parsek
                    !HasPendingLedgerRecordingForVessel(identity, vesselPid);
         }
 
+        /// <summary><see cref="RecoveryDispatchScope.DecideOutsideTheFlight"/> over the live scene,
+        /// trees and Re-Fly session.</summary>
+        internal static bool IsRecoveryOutsideTheFlight(RecoveredVesselIdentity identity, uint vesselPid)
+        {
+            bool inFlight = ReFlyAwardTagging.IsInFlight();
+            bool live = ParsekFlight.LiveTreeRecordsVessel(identity, vesselPid);
+            bool pending = HasPendingLedgerRecordingForVessel(identity, vesselPid);
+            bool reFly = ReFlyAwardTagging.IsSessionLive();
+            bool outside = RecoveryDispatchScope.DecideOutsideTheFlight(inFlight, live, pending, reFly);
+            if (!outside && reFly && RecoveryDispatchScope.DecideOutsideTheFlight(
+                    inFlight, live, pending, reFlySessionLive: false))
+                ParsekLog.Verbose("RecoveryScope", string.Format(CultureInfo.InvariantCulture,
+                    "Recovery of a vessel no recording owns stays with the Re-Fly attempt: {0} pid={1}",
+                    identity.FormatForLog(), vesselPid));
+            return outside;
+        }
+
+        /// <summary>
+        /// Pure: true when a recovery in the flight scene is booked at once: only inside stock's
+        /// own recovery dispatch for this vessel (<paramref name="dispatchPid"/> non-zero), where
+        /// the payout that follows is known to be this vessel's, and only when no recording of
+        /// the flight owns it (<see cref="RecoveryDispatchScope.DecideOutsideTheFlight"/>).
+        /// </summary>
+        internal static bool ShouldBookRecoveryFundsInFlight(uint dispatchPid, bool outsideTheFlight)
+        {
+            return dispatchPid != 0u && outsideTheFlight;
+        }
+
+        /// <summary>True when a recording of <paramref name="tree"/> is this vessel
+        /// (<see cref="MatchesVessel"/>).</summary>
+        internal static bool TreeRecordsVessel(
+            RecordingTree tree, RecoveredVesselIdentity identity, uint vesselPid)
+        {
+            if (tree?.Recordings == null || (!identity.HasName && !identity.HasLaunchGuid))
+                return false;
+            foreach (var rec in tree.Recordings.Values)
+            {
+                if (rec != null && MatchesVessel(rec, identity, vesselPid))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// Returns true when a pending-tree recording still owns the named vessel and
         /// will later contribute ledger actions on commit.
@@ -912,18 +961,8 @@ namespace Parsek
             RecoveredVesselIdentity identity,
             uint vesselPid = 0)
         {
-            if ((!identity.HasName && !identity.HasLaunchGuid) || !PendingTreeSlot.HasPendingTree)
-                return false;
-
-            foreach (var rec in PendingTreeSlot.PendingTree.Recordings.Values)
-            {
-                if (rec == null)
-                    continue;
-                if (MatchesVessel(rec, identity, vesselPid))
-                    return true;
-            }
-
-            return false;
+            return PendingTreeSlot.HasPendingTree
+                && TreeRecordsVessel(PendingTreeSlot.PendingTree, identity, vesselPid);
         }
 
         /// <summary>
