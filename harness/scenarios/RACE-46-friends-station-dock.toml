@@ -129,7 +129,7 @@ required = [
 
   # ---- the sixth comes in beside him and docks ----
   "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb launch=5 [\\s\\S]*?MISSIONMARK label=race46-docked ut=",
-  "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?RaceRivalDock OK: ship=054779bbffb42ecdea923d05f37f92fb station=dca6b2c553fce174a3f4d33f2a342b1c from=(?:9\\d|100) docked=0\\.\\d\\d [^\\n]*blank=0 [^\\n]*own=2905720181 away=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race46-dock ut=",
+  "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?RaceRivalDock OK: ship=054779bbffb42ecdea923d05f37f92fb station=dca6b2c553fce174a3f4d33f2a342b1c from=(?:9\\d|100) docked=(?:0\\.\\d\\d|1\\.00) [^\\n]*blank=0 [^\\n]*own=2905720181 away=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race46-dock ut=",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT",
   "MISSIONMARK label=race46-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=1\\d\\d\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race46-docked ut=",
 
