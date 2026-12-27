@@ -451,5 +451,27 @@ namespace Parsek.Tests
             var status = TestCommandParser.ParseLine("id=b cmd=FarWatch op=status", 2);
             Assert.NotEqual("far-watch-active", TestCommandDispatcher.DecideDispatch(status, state).Reason);
         }
+
+        [Theory]
+        [InlineData("RunTests category=MissionRewatch", false, "far-watch-active")]
+        [InlineData("RunTests category=MissionRewatch", true, null)]
+        [InlineData("TimeJump ut=100", true, "far-watch-active")]
+        [InlineData("LoadGame save=s name=persistent", true, "far-watch-active")]
+        [InlineData("EnterWatchMode index=0", true, "far-watch-active")]
+        public void Dispatcher_ARewatchLetsOnlyRunTestsThrough(string command, bool rewatchRunning, string reason)
+        {
+            var state = new DispatchState
+            {
+                Scene = TestCommandScene.Flight,
+                GameLoaded = true,
+                SettingsPresent = true,
+                FarWatchActive = true,
+                RewatchRunning = rewatchRunning,
+            };
+            var parsed = TestCommandParser.ParseLine("id=a cmd=" + command, 1);
+            DispatchResult r = TestCommandDispatcher.DecideDispatch(parsed, state);
+            Assert.Equal(reason, r.Reason);
+            Assert.Equal(reason == null ? DispatchDecision.Execute : DispatchDecision.Reject, r.Decision);
+        }
     }
 }

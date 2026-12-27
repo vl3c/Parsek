@@ -1082,6 +1082,12 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # so they carry gs2's inert node.
         "graze-high-probe-stack": True,
         "graze-low-probe-stack": True,
+        # minmus-crossing-stack / root-autostrut-stack are gs2-orbital-stack, and
+        # mun-fall-target-stack is mun-escape-probe-stack, with one vessel moved
+        # (harness/tools/build_left_ship_stacks.py), so they carry gs2's inert node.
+        "minmus-crossing-stack": True,
+        "mun-fall-target-stack": True,
+        "root-autostrut-stack": True,
         # satellite-carrier-lko is gs2-orbital-stack with four probes on radial decouplers
         # (harness/tools/build_satellite_carrier_lko.py), so it carries gs2's inert node.
         "satellite-carrier-lko": True,

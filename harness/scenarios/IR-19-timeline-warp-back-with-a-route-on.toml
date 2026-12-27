@@ -39,7 +39,7 @@ id = "IR-19-timeline-warp-back-with-a-route-on"
 tier = "operator"
 description = "The Timeline's Warp to with a supply route running: on rover-route-recorded the date goes forward across four docks, back to before them, across them again (one at 10x, three by the button), and back to just after the first. At each date the route's runs and the endpoint's tank are what that date should have, each run made once. The four GuiMock in-game cells ride at the end."
 instanceProfile = "stock-minimal"
-tags = ["IR-19", "logistics", "route", "timeline", "warp-to-time", "rewind-to-launch", "timeline-ops", "ui-action", "ingame-batch", "recorded-fixture", "pending-flight"]
+tags = ["IR-19", "logistics", "route", "timeline", "warp-to-time", "rewind-to-launch", "timeline-ops", "ui-action", "ingame-batch", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-route-recorded"
@@ -170,8 +170,8 @@ required = [
   "MISSIONMARK label=ir19-back1 ut=10[89][0-9]\\.",
   "(?s)MISSIONMARK label=ir19-back1 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR19 Rover Supply' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* stopPids=2123618197 [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir19-back1 (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.(?:19|20)[0-9]{2} [^\\r\\n]*match=true",
-  # GuiMock never flew: the split is read on the first flight.
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=0 category=GuiMock scene=SPACECENTER",
+  # All four cells pass on `2026-12-27_0432`.
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=GuiMock scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

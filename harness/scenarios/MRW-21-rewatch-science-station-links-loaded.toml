@@ -53,6 +53,14 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 #      for a `DeployedSciencePart`).
 #   3. The seismometer's pass finds the cluster whole (`parts=3 stored=3`, `unchanged=1`).
 #   4. The rewatch puts the save back (`verified=True`, careerCompare clean).
+#   5. Since 2026-12-27: the in-game category `MissionRewatch` runs
+#      INSIDE the visit, on real vessels loaded beside the camera. Its four cells hold the
+#      interaction lock: no part menu, no crew hatch dialog, no target, no highlight on a real
+#      vessel. A batch in FLIGHT used to end by loading its own baseline, which the visit's gate
+#      refuses and answers by leaving; while a rewatch runs the runner now takes no baseline and
+#      skips its between-run cleanup (it ends the watch and every ghost). `Leave reason=Seam`
+#      after the batch is the proof that the visit outlived it. The pin holds `total=4` and
+#      `skipped=0` (a cell with no real vessel to act on skips, which is a red) and all four passed.
 #
 # FIRST FLIGHT `2026-12-22_2306` PARSEK-FAIL, with the station placed FIRST: stock linked both
 # later parts itself, so the restore linked nothing after the station and the three pins on its
@@ -70,12 +78,13 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 # restore's or the rewatch's. (7) recordings 14 as RLH-3 measured for the same tree. (8) tier
 # operator until a p50 exists. (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: LIVE-PROVEN 2026-12-23, FOURTH FLIGHT `2026-12-23_0158` PASS attempt 1 (370 s).
+# STATUS: LIVE-PROVEN 2026-12-23, FOURTH FLIGHT `2026-12-23_0158` PASS attempt 1 (370 s);
+# with the batch of point 5 `2026-12-27_0555` PASS attempt 1 (370 s), `total=4 passed=4`.
 # =====================================================================================
 tier = "operator"
 description = "Placed science station in a Mission Rewatch (todo REWATCH-MARKER-OVER-KERBAL): on kerbin-splashdown-recorded Jeb places an RTG, a Central Station and a seismometer in a recorded EVA, the scene exit commits it; Rewatch plays the mission, the three parts spawn loaded beside the camera; the restore links the RTG, which spawned before the station, and types its vessel as a station part, as stock does, and finds the seismometer, which stock linked itself, already in the cluster; no map marker is left on screen; op=stop puts the save back, careerCompare clean."
 instanceProfile = "stock-minimal"
-tags = ["MRW-21", "rewatch", "far-watch", "watch-mode", "eva", "inventory", "ground-science", "breaking-ground", "cluster", "spawn", "kerbin", "save-compare", "flown"]
+tags = ["MRW-21", "rewatch", "far-watch", "watch-mode", "eva", "inventory", "ground-science", "breaking-ground", "cluster", "spawn", "kerbin", "save-compare", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
@@ -101,7 +110,8 @@ inventory = "DeployedCentralStation,DeployedSeismicSensor"
 kind = "seam"
 # Budget arithmetic: LoadGame 300 + EvaExit 120 + StartRecording 180 + 11 x 120
 # EvaGroundScience + four WarpToUT 540 + ExitToSpaceCenter 120 + two SaveGame 240 +
-# Rewatch start 300 + WarpToUT 300 + Rewatch stop 300 = 3720; runtime 4000 adds the inert steps.
+# Rewatch start 300 + WarpToUT 300 + RunTests 300 + Rewatch stop 300 = 4020; runtime 4300 adds
+# the inert steps.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                   expect = "OK" },
@@ -145,6 +155,9 @@ steps = [
   { cmd = "WarpToUT",    args = { ut = "${last.ut+50}", maxRate = "1" },     expect = "OK", budget = 300 },
   { cmd = "Rewatch",     args = { op = "status" }, label = "st",             expect = "OK" },
   { cmd = "MissionMark", args = { label = "mrw21-spawned" },                 expect = "OK" },
+  # The interaction lock's own cells, inside the visit. Jeb's end approach starts ~8 s before
+  # his end at last.ut+75, so the batch (four one-frame cells) has ~15 s.
+  { cmd = "RunTests",    args = { category = "MissionRewatch" },             expect = "OK", budget = 300 },
   { cmd = "Rewatch",     args = { op = "stop" }, label = "out",              expect = "OK", budget = 300 },
   { cmd = "SaveGame",    args = { name = "mrw21-after" },                    expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
@@ -180,7 +193,10 @@ required = [
   # The seismometer starts beside the running station: stock links it, the pass finds it whole.
   "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[GroundScience\\] DeployedScience cluster already up to date: controller=[1-9][0-9]* parts=3 stored=3 .*?\\[GroundScience\\] Ground-science cluster pass: controllers=1 [^\\n]*unchanged=1.*?MISSIONMARK label=mrw21-spawned ut=",
   "\\[TestCommands\\] rewatch status state=Watching [^\\n]*watching=true",
-  "\\[Rewatch\\] Leave reason=Seam",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=MissionRewatch scene=FLIGHT",
+  # The batch ran inside the visit, took no baseline, left the ghosts alone, and the visit went on.
+  "(?s)MISSIONMARK label=mrw21-spawned ut=.*?Batch isolation: none while a rewatch runs \\(sceneMode=InMemoryAndDisk\\).*?BATCH_COMPLETE v1 total=4 [^\\n]*category=MissionRewatch scene=FLIGHT.*?\\[Rewatch\\] Leave reason=Seam",
+  "PerformBetweenRunCleanup: skipped reason=[^\\n]*: a rewatch is running",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
 ]
@@ -211,11 +227,12 @@ forbidden = [
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",
   "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
   "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Scene load refused",
   "Screen marker probe: [^\\n]*owner=map-node:",
 ]
 
 [runtime]
-budgetSeconds = 4000
+budgetSeconds = 4300
 
 [retry]
 policy = "none"

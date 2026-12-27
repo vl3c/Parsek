@@ -101,6 +101,35 @@ namespace Parsek.Tests
             Assert.Equal(MemoryProbePollOutcome.TimedOut, TestCommandMemoryProbe.DecidePoll(true, 1, true));
         }
 
+        // ----- material names -----
+
+        [Fact]
+        public void MaterialGrowthLine_NamesWhatGrewLargestFirst()
+        {
+            var before = TestCommandMemoryProbe.CountByName(new[] { "A", "A", "B", "Gone" });
+            var now = TestCommandMemoryProbe.CountByName(new[] { "A", "A", "A", "C", "C", "C", "", null, " " });
+            Assert.Equal(3, now["(unnamed)"]);
+            string line = TestCommandMemoryProbe.FormatMaterialGrowthLine("r2", "r1", before, now);
+            Assert.Equal("memprobe-materials label=r2 since=r1 added=7 removed=2 names=3 grown: "
+                + "'(unnamed)'+3, 'C'+3, 'A'+1", line);
+            // The soak row reads "memprobe label=": this line must not look like a probe.
+            Assert.DoesNotContain(TestCommandMemoryProbe.LinePrefix + " label=", line);
+        }
+
+        [Fact]
+        public void MaterialGrowthLine_FirstProbeHasNone_AndTheListIsBounded()
+        {
+            var now = new System.Collections.Generic.Dictionary<string, int>();
+            for (int i = 0; i < TestCommandMemoryProbe.MaterialNamesListed + 5; i++)
+                now["m" + i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)] = 1;
+            Assert.Null(TestCommandMemoryProbe.FormatMaterialGrowthLine("r1", null, null, now));
+            string line = TestCommandMemoryProbe.FormatMaterialGrowthLine("r1", "r0",
+                new System.Collections.Generic.Dictionary<string, int>(), now);
+            Assert.Contains(" names=45 grown: 'm000'+1, ", line);
+            Assert.Contains("'m039'+1", line);
+            Assert.DoesNotContain("'m040'", line);
+        }
+
         // ----- footprint -----
 
         [Fact]

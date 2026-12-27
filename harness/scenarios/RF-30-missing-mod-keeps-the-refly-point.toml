@@ -1,0 +1,101 @@
+schema = 1
+id = "RF-30-missing-mod-keeps-the-refly-point"
+tier = "operator"
+# WHAT THE PLAYER DOES. He plays once with a part mod missing and opens the Recordings window.
+# Versions before 1.0.6 then marked every Re-Fly point with one of its parts as damaged, for
+# good. He updates, loads that save, and wants his points back. One of them still has a part
+# whose mod is gone; he tries that one too, then re-flies the other and merges it.
+#
+# WHAT COULD BREAK (todo MISSING-MOD-DISABLES-REWIND-POINT, fixed 2026-12-22, never flown):
+#   - the load must drop the old mark, `Corrupted mark dropped for a new check`
+#     (ParsekScenario.DropRecheckableCorruptedMarks), or both points stay refused;
+#   - the point with the missing part must be refused with the part's name and must NOT get
+#     the mark again (RewindInvoker.PartLoaderPrecondition.Check);
+#   - the healed point must re-fly and merge as if nothing had happened.
+#
+# HOST: bdock-recorded, RF-22's flight. Its three points are plain files. `rewindPointDamage`
+# writes the old mark on two of them and renames the docked ship's dish in the second one's
+# quicksave to a part no install has. rp0 slot 1 is RF-22's Re-Fly, rp1 slot 1 is CI-3's (green
+# there, so the missing part is the only thing in its way here).
+#
+# NUMBERS. count 23, read on the first flight (2026-12-27_0447) and by RF-22 the same night: the host's
+# ship was committed under split rules v1, so its Re-Fly goes on in a new segment. Nothing else is
+# asserted by number.
+# FAST LANE: no warp, no wait, one boot, one Re-Fly; RF-22 flies in about 90 s.
+description = "A save with the old lasting corrupted mark on two Re-Fly points loses the marks at load; the point with a part no install has is refused by name and stays unmarked, the other one re-flies and merges."
+instanceProfile = "stock-minimal"
+tags = ["RF-30", "refly", "refly-gate", "missing-mod", "rewind", "kerbin", "sandbox",
+        "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-recorded"
+injectedRecordings = "none"
+craft = []
+
+[[fixture.rewindPointDamage]]
+rp        = "rp_72ebafb509b943b6a353fa86eb3a4225"
+corrupted = true
+
+[[fixture.rewindPointDamage]]
+rp          = "rp_f4edbb9721bc43649a6c1727dca67b1e"
+corrupted   = true
+missingPart = "mediumDishAntenna"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  # The boot promotes the committed tip into a live recorder (RF-22).
+  { cmd = "StopRecording",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "before",   expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf30-loaded-${before.rp0corrupted}-${before.rp1corrupted}-end" }, expect = "OK" },
+  # The point whose mod is still missing.
+  { cmd = "InvokeRewind", args = { rp = "rp_f4edbb9721bc43649a6c1727dca67b1e", slot = "1" }, expect = "REJECTED", budget = 60 },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "after",    expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf30-refused-${after.rp1corrupted}-${after.rp1slot1open}-end" }, expect = "OK" },
+  # The healed point.
+  { cmd = "InvokeRewind", args = { rp = "rp_72ebafb509b943b6a353fa86eb3a4225", slot = "1" }, expect = "OK", budget = 300 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                    expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                      expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["refly-gate"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 23, max = 23 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewind\\] Corrupted mark dropped for a new check: rp=rp_72ebafb509b943b6a353fa86eb3a4225 file='Parsek/RewindPoints/rp_72ebafb509b943b6a353fa86eb3a4225\\.sfs'",
+  "\\[Rewind\\] Corrupted mark dropped for a new check: rp=rp_f4edbb9721bc43649a6c1727dca67b1e file='Parsek/RewindPoints/rp_f4edbb9721bc43649a6c1727dca67b1e\\.sfs'",
+  "MISSIONMARK label=rf30-loaded-false-false-end ",
+  "Precondition failed: rp=rp_f4edbb9721bc43649a6c1727dca67b1e reason='Missing parts: mediumDishAntenna\\.modgone' \\(not marked Corrupted\\)",
+  "(?s)invokerewind start rp=rp_f4edbb9721bc43649a6c1727dca67b1e slot=1.*?invokerewind refused: refly-gate Missing parts: mediumDishAntenna\\.modgone",
+  # Still unmarked and still listed open, so it works again once the mod is back.
+  "MISSIONMARK label=rf30-refused-false-true-end ",
+  "(?s)MISSIONMARK label=rf30-refused-.*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=1",
+  "Invocation complete",
+  "answermergedialog choice=merge result=committed",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\(marked Corrupted\\)",
+  "The save for this separation is damaged",
+  "invokerewind refused: (?:unknown-rp|unknown-slot)",
+  "StartInvoke: sess=\\S+ rp=rp_f4edbb9721bc43649a6c1727dca67b1e",
+]
+
+[runtime]
+# RF-22's 2220 plus two ListHandles and two MissionMark (120 each) = 2700.
+budgetSeconds = 2880
+
+[retry]
+policy = "none"

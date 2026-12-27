@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # RF-29: THE GAME IS QUIT AND STARTED AGAIN AFTER A RE-FLY WAS MERGED, AND THE OTHER SHIP OF THE
 # SAME SEPARATION IS THEN RE-FLOWN.
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0607`, 197 s).
 #
 # WHAT COULD BREAK. Inside one session the committed recordings, the ledger and the Re-Fly lists
 # (points, supersede rows, slot states) stay in memory over every load, so no lane that loads after a
@@ -30,10 +30,10 @@ tier = "operator"
 # 8 + 8 + 21 + 15 + 14 s at 1x, the last one over a 10 s census heartbeat. (6) seam steps, each budgeted;
 # retry none. (8) operator; two boots.
 # =====================================================================================
-description = "RF-29 (not flown yet): a tender dropped by the orbital lab is re-flown and merged, the game is quit and started again as a new process, and the cold load must give back the same rewind point, slot states and recordings: the lost attempt stays hidden, the lab and the tender are in the world once each on their recorded orbits, and the lab's own slot can still be re-flown and merged with the merged attempt's ghost beside it."
+description = "A tender dropped by the orbital lab is re-flown and merged, the game is quit and started again as a new process, and the cold load must give back the same rewind point, slot states and recordings: the lost attempt stays hidden, the lab and the tender are in the world once each on their recorded orbits, and the lab's own slot can still be re-flown and merged with the merged attempt's ghost beside it."
 instanceProfile = "stock-minimal"
 tags = ["RF-29", "refly", "rewind-to-separation", "refly-merge", "relaunch", "cold-load", "two-slots",
-        "stash", "separation", "docking-port", "supersede", "deferred-spawn", "leaf-placement"]
+        "stash", "separation", "docking-port", "supersede", "deferred-spawn", "leaf-placement", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/lab-lko-tender-rcs"
@@ -74,8 +74,7 @@ steps = [
   { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rf29-merged1-${r2.count}-${r2.rp0}-${r2.rp0slot0open}-${r2.rp0slot1open}-${c2.count}-end" }, expect = "OK" },
-  # A few seconds with the census on: the lab is drawn before the restart too.
-  { cmd = "SetSetting",     args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  # The merge ends at the Space Center: a few seconds pass there before the save.
   { cmd = "WarpToUT",       args = { ut = "390", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                            expect = "OK", relaunchAfter = "exit" },
@@ -120,7 +119,7 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "warp-1x"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# DERIVED (see NUMBERS); read on the first flight.
+# See NUMBERS.
 count = { min = 5, max = 5 }
 
 # Report-only until the first green flight: one row for each merge.
@@ -138,8 +137,8 @@ required = [
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?RecordingSupersedes loaded: 1(?![0-9]).*?MISSIONMARK label=rf29-cold-",
   "(?s)MISSIONMARK label=rf29-merged1-(1-rp_[0-9a-f]{32}-true-false-3-end) .*?\\[harness\\] ---- relaunch: boot 2 .*?MISSIONMARK label=rf29-cold-\\1 ",
   # --- the world after the restart: the lab comes back at the end of its recording ---
-  # The lab is still flying when the Re-Fly is merged: drawn before and after the restart.
-  "(?s)MISSIONMARK label=rf29-merged1-(?:(?!relaunch: boot 2 ).)*?\\[GhostCensus\\] name idx=[0-9]+ rec=([0-9a-f]{8}) recId=[0-9a-f]+ debris=F vessel=LABX Orbital Lab[\\r\\n](?:(?!relaunch: boot 2 ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
+  # The lab is still flying when the Re-Fly is merged. The merge ends at the Space Center, whose ghosts
+  # write no census, so the first proof that it is drawn comes after the restart.
   "(?s)relaunch: boot 2 (?:(?!MISSIONMARK label=rf29-before-end ).)*?\\[GhostCensus\\] name idx=[0-9]+ rec=([0-9a-f]{8}) recId=[0-9a-f]+ debris=F vessel=LABX Orbital Lab[\\r\\n](?:(?!MISSIONMARK label=rf29-before-end ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
   "(?s)MISSIONMARK label=rf29-before-end .*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9].*?MISSIONMARK label=rf29-place ",
   "LeafPlacement: rec=\\S+ vessel='LABX Orbital Lab' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",

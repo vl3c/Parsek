@@ -30,14 +30,14 @@ id = "RF-26-rewind-a-later-mission-after-a-merged-refly"
 # FAST-LANE CHECKLIST: 1 RW-25 rewinds A itself, so its flight cannot take this. 2 explicit-UT
 # WarpToUT only. 3 no dwell past the landing. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0431`, 322 s).
 # =====================================================================================
 tier = "operator"
 description = "A later mission rewound after a merged Re-Fly of an earlier one: on cs-career-mun4 a CS Flea Probe is split on the pad and committed, its ship slot is re-flown (hop and chute landing), merged and recovered; a second mission is recorded, committed and recovered, then rewound to its launch and played forward. The earlier mission's rewind point, its closed and open slots and its supersede rows are the same after the rewind and after the way forward, none of its ships comes back, the pools return and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["RF-26", "career", "ledger", "rewind", "rewind-to-launch", "refly", "refly-merge", "supersede",
         "stash", "unfinished-flights", "controlled-child", "editor", "tracking-station", "recover",
-        "ground-truth", "ingame-batch", "timeline-ops", "pending-flight"]
+        "ground-truth", "ingame-batch", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

@@ -1,0 +1,194 @@
+schema = 1
+id = "CS-8-science-after-the-landing-rest"
+# =====================================================================================
+# CS-8: SCIENCE SENT FROM A SHIP LONG AT REST, WHILE THE STAND IT DROPPED IS STILL RECORDED.
+#
+# In gameplay terms: the ship takes a crew report on the pad, leaves a probe stand there, hops,
+# lands and stands still for 45 s before the crew sends the report. The flight is committed,
+# rewound to its launch and played past. The report must be booked to that flight: a second ship
+# that brings home the same report afterwards must be paid nothing.
+#
+# WHAT COULD BREAK (todo SCIENCE-AFTER-TAIL-TRIM-LOST, fixed 2026-12-20, no flight until now). The
+# commit trims the landed wait off the ship's recording (TrimBoringTail), so the send falls after
+# the recording's end; the stand's recording still covers that moment. The router
+# (LedgerOrchestrator.ResolveTaggedScienceOwnerRecordingId) once gave the science to the stand and
+# the converter then dropped it: the pool kept the amount as a StockPoolAdjustment, the experiment
+# was not on record, and after a rewind it paid in full again.
+#
+# WHY THESE STEPS. Only a commit at the scene exit trims before it files the ledger rows
+# (MergeDialog.MergeCommit), so the lane leaves through the Space Center with autoMerge on. A
+# recovered ship is never trimmed, so it stays on the ground. The stand is blown up part by part
+# after the send: its recording runs past the send and is not trimmed itself, and the pad is free
+# for the later launches. No seam verb transmits: the mission `landed_transmit` only presses it.
+#
+# HOST cs-career-mun4 (RW-16's); it holds no pad crew report, worth 1.5 (CS-2, RW-16). CRAFT
+# `CS Flea Probe Antenna` (tools/build_cs_flea_stand_crafts.py). The hop is RF-26's / MRW-25's
+# measured one: the chute 50 s after the light, down by 155 s.
+#
+# NUMBERS READ ON THE FIRST FLIGHT: the recordings count, how far from the pad the ship lands (the
+# stand must be loaded, under 2.3 km, to be blown up).
+#
+# FAST-LANE CHECKLIST: 1 RW-16's flight recovers the ship within 5 s of the landing, so it cannot
+# take this. 2 explicit-UT WarpToUT only. 3 the 45 s rest is the case. 4-5 n/a. 6 `none`:
+# deterministic. 7 above. 8-9 owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0452`, 331 s).
+# =====================================================================================
+tier = "operator"
+description = "Science sent from a ship long at rest: on cs-career-mun4 a crewed Flea takes a crew report on the pad, leaves a probe stand there, hops, lands and stands still for 45 s before it transmits, while the stand is still being recorded. The scene-exit commit trims the landed wait, so the transmission lies after the recording's end and inside the stand's: it stays with the ship that made it. After a Rewind to Launch and past the transmission the science pool is back, and a second Flea that recovers the same report is paid nothing; LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["CS-8", "career", "ledger", "science", "transmit", "tail-trim", "controlled-child", "rewind",
+        "rewind-to-launch", "recovery", "editor", "ground-truth", "ingame-batch", "timeline-ops",
+        "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind    = "autopilot"
+mission = "landed_transmit"
+# Budget arithmetic: 300 LoadGame + 4 x 120 warps + 3 x 240 hop warps + 3 x (120 GoToEditor + 180
+# LaunchFromEditor) + 180 StartRecording + 240 mission + 2 x 120 exit + 300 rewind + 60 marker
+# recover + 4 x 120 SaveGame + 540 RunTests = 4440.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the flight: the crew report, the stand left on the pad, the hop ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe Antenna" },  expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "f",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "experiment", part = "mk1pod.v2" },          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "cs8-landed" },                               expect = "OK" },
+
+  # ---- the rest, then the crew sends the report ----
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+200}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" },             expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "cs8-sent" },                                 expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreSphere.v2", pid = "${dec.newPid}" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTankSmallFlat", pid = "${dec.newPid}" },  expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler", pid = "${dec.newPid}" },    expect = "OK" },
+
+  # ---- the scene-exit commit ----
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "cs08-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "cs8-before-rewind" },                        expect = "OK" },
+
+  # ---- the rewind, and forward again past the transmission ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "cs8-rewound" },                              expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "cs08-02-rewound" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+400}", maxRate = "100" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "cs8-crossed" },                              expect = "OK" },
+
+  # ---- a second ship brings home the same report: nothing left to pay ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "g",             expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "experiment", part = "mk1pod.v2" },          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" },             expect = "OK" },
+  # From the Space Center marker: stock's recovery summary after a flight Recover holds warp.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${g.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+600}", maxRate = "100" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "cs8-second-recovered" },                     expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "cs08-03-second-recovered" },                 expect = "OK", budget = 120 },
+
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+650}" },                                expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[driver.missionParams]
+# The report is worth 1.5; any rise above half of it is the credit.
+transmitMinScienceGain   = 0.75
+transmitMaxExperiments   = 1
+readyTimeoutSeconds      = 30
+transmitTimeoutSeconds   = 90
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D8  = ["funds", "science", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the ship (cut at its landing or not) and the stand. READ ON THE FIRST FLIGHT.
+count = { min = 36, max = 38 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the host's 5 trees plus this flight's.
+committedTrees = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
+
+  # ---- the ship holds the report after the rest, and the stand is another vessel ----
+  "partaction applied button=decouple pid=([0-9]+) part='radialDecoupler' partId=[0-9]+ event=Decouple newPid=([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=cs8-landed ut=(?:(?!MISSIONMARK label=cs8-sent )[\\s\\S])*?partaction applied button=inspect pid=\\1 part='mk1pod\\.v2' [^\\r\\n]*exp:data=1(?:(?!MISSIONMARK label=cs8-before-rewind )[\\s\\S])*?partaction applied button=explode pid=\\2 part='radialDecoupler' ",
+
+  # ---- THE CASE: the scene-exit commit trims the ship's landed wait, then files the science ----
+  "MISSIONMARK label=cs8-sent ut=(?:(?!MISSIONMARK label=cs8-before-rewind )[\\s\\S])*?Silent full-fidelity auto-commit \\(scene-exit\\): tree='[^'\\r\\n]*' recordings=[0-9]+ spawnable=[1-9]",
+  "MISSIONMARK label=cs8-sent ut=(?:(?!MISSIONMARK label=cs8-before-rewind )[\\s\\S])*?TrimBoringTail: trimmed 'CS Flea Probe Antenna' \\([0-9a-f]{32}\\) from endUT=(?:(?!MISSIONMARK label=cs8-before-rewind )[\\s\\S])*?Tree science routing: subject 'crewReport@KerbinSrfLandedLaunchPad' tagged '([0-9a-f]{32})' has captureUT=[0-9.]+ outside the tagged window \\[[0-9., ]+\\], but the covering window '(?!\\1)[0-9a-f]{32}' is another vessel's \\(taggedPid=[1-9][0-9]*, coveringPid=[1-9][0-9]*\\) - keeping tag attribution",
+
+  # ---- THE CLAIM, 1: the row belongs to the ship, dated at the transmission ----
+  "Tree science routing: subject 'crewReport@KerbinSrfLandedLaunchPad' tagged '([0-9a-f]{32})' [\\s\\S]*?ConvertScienceSubjects: subject 'crewReport@KerbinSrfLandedLaunchPad' captured after the recording window \\(captureUT=[0-9.]+ > endUT=[0-9.]+\\) - dated at its capture UT, owner by tag recordingId=\\1[\\s\\S]*?\\[ScienceModule\\] Earning: subject=crewReport@KerbinSrfLandedLaunchPad, awarded=1\\.5[0-9]*, effective=1\\.5[^\\r\\n]*recordingId=\\1[\\s\\S]*?MISSIONMARK label=cs8-before-rewind ut=",
+
+  # ---- the rewind takes the science away, the way forward gives it back to the same flight ----
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=cs8-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=(?!\\1 )\\S+ (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=cs8-rewound ut=1857[0-9]{2}\\.",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=cs8-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=cs8-crossed ut=",
+  "MISSIONMARK label=cs8-rewound ut=(?:(?!MISSIONMARK label=cs8-crossed )[\\s\\S])*?\\[ScienceModule\\] Earning: subject=crewReport@KerbinSrfLandedLaunchPad, awarded=1\\.5[0-9]*, effective=1\\.5[^\\r\\n]*recordingId=[0-9a-f]{32}",
+
+  # ---- THE CLAIM, 2: the second ship held the same report and its recovery moved no science ----
+  "MISSIONMARK label=cs8-crossed ut=(?:(?!MISSIONMARK label=cs8-second-recovered )[\\s\\S])*?partaction applied button=inspect pid=[0-9]+ part='mk1pod\\.v2' [^\\r\\n]*exp:data=1(?:(?!MISSIONMARK label=cs8-second-recovered )[\\s\\S])*?kscrecover complete pid=",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=cs8-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\1 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=cs8-second-recovered ut=",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # ---- the bug: the science handed to the stand, kept only as an amount, paid again ----
+  "re-routing by capture UT to '",
+  "filed StockPoolAdjustment amount=",
+  "MISSIONMARK label=cs8-crossed ut=[\\s\\S]*KSC science recorded: subject='crewReport@KerbinSrfLandedLaunchPad'",
+  "MISSIONMARK label=cs8-crossed ut=[\\s\\S]*\\[ScienceModule\\] Earning: subject=crewReport@KerbinSrfLandedLaunchPad, [^\\r\\n]*recordingId=\\(none\\)",
+  "\\[TakeBack\\] Took back ",
+  "result: hardFailures=[1-9]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "invokerewindtolaunch refused",
+  "partaction (?:rejected|error)",
+]
+
+[runtime]
+budgetSeconds = 5200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

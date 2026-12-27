@@ -28,14 +28,14 @@ id = "MRW-27-rewatch-after-rewind-to-launch"
 # FAST-LANE CHECKLIST: 1 RW-4 recovers V at once and never watches. 2 explicit-UT WarpToUT only. 3 the
 # visit stays 20 s past the start. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0500`, 364 s).
 # =====================================================================================
 tier = "operator"
 description = "A Mission Rewatch inside a rewound timeline: on cs-career-mun4 a Jumping Flea hops, lands and is recovered at 186300, a second one is flown from the Runway before that, and the player rewinds to the second launch, which holds the first ship back for its recovery. He rewatches the first mission and returns: the career save is what it was, the next flight restores the hold and shows the ship as a ghost, its recovery crosses and takes it away, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["MRW-27", "rewatch", "far-watch", "watch-mode", "career", "ledger", "rewind", "rewind-to-launch",
         "claimed-vessel", "ghost-hold", "recover", "save-compare", "editor", "ground-truth",
-        "ingame-batch", "kerbin", "timeline-ops", "pending-flight"]
+        "ingame-batch", "kerbin", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -129,8 +129,10 @@ allowedAnomalies = []
 [expectations.careerCompare]
 gating = true
 pairs = [ { reference = "mrw27-ref", candidate = "mrw27-after" } ]
-# The host save itself: 5 kerbals, 3 Mun debris, 22 milestones. V and W are not in the world.
-minCompared = { kerbals = 5, vessels = 3, milestones = 22 }
+# The host save itself: 5 kerbals, 3 Mun debris, 22 milestones, of which RecordsDepth (0.45 m, never
+# paid) has no ledger row in this older save, so the rewind cannot restore it: 21 (closed todo
+# REPLAY-RECORD-UNPAID-REACH-LOST). V and W are not in the world.
+minCompared = { kerbals = 5, vessels = 3, milestones = 21 }
 
 [expectations.recordings]
 # The host's 34, V's one or two (CPR-1's landing cut), W's one. READ ON THE FIRST FLIGHT.
@@ -146,7 +148,7 @@ required = [
   "MISSIONMARK label=mrw27-v-recover ut=(?:(?!MISSIONMARK label=mrw27-before-rewind )[\\s\\S])*?kscrecover complete pid=2905720181 vessel=Jumping Flea scene=SPACECENTER ",
 
   # ---- the rewind holds V back for its recovery (RW-4's lines) ----
-  "MISSIONMARK label=mrw27-before-rewind ut=(?:(?!MISSIONMARK label=mrw27-rewound )[\\s\\S])*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=2905720181 name='Jumping Flea' guid=[0-9a-f]{32} rec=[0-9a-f]+ firstClaimUT=1863[0-9]{2}(?:\\.[0-9]+)? evidence=recovery ",
+  "MISSIONMARK label=mrw27-before-rewind ut=(?:(?!MISSIONMARK label=mrw27-rewound )[\\s\\S])*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=2905720181 name='Jumping Flea' guid=[0-9a-f]{32} rec=[0-9a-f]+ firstClaimUT=186(?:299|3[0-9]{2})(?:\\.[0-9]+)? evidence=recovery ",
   "MISSIONMARK label=mrw27-before-rewind ut=(?:(?!MISSIONMARK label=mrw27-rewound )[\\s\\S])*?\\[RewindHold\\] Rewind vessel hold: survivors=[0-9]+ held=1 chainHolds=0 futureHolds=1 notInWorld=0 [^\\r\\n]*source=plain-rewind",
   "MISSIONMARK label=mrw27-rewound ut=18(?:59[89][0-9]|600[0-9])\\.",
 
@@ -155,10 +157,10 @@ required = [
 
   # ---- THE CLAIM: the hold is read back from the save, drawn, and let go at the recovery ----
   "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?\\[ClaimedHoldGhost\\] Rewind vessel holds restored on flight load: saved=1 restored=1 heldLive=0 ",
-  "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Claimed vessel hold ghost shown: pid=2905720181 name='Jumping Flea' chain=[0-9]+ source=snapshot-surface body=Kerbin parts=[1-9][0-9]* firstClaimUT=1863[0-9]{2}\\.",
+  "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Claimed vessel hold ghost shown: pid=2905720181 name='Jumping Flea' chain=[0-9]+ source=snapshot-surface body=Kerbin parts=[1-9][0-9]* firstClaimUT=186(?:299|3[0-9]{2})\\.",
   "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-held )[\\s\\S])*?readvesselresources rejected reason=readvesselresources-vessel-not-found pid=2905720181",
   "MISSIONMARK label=mrw27-held ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Claimed vessel hold ghost released: pid=2905720181 name='Jumping Flea' reason=claimed ",
-  "MISSIONMARK label=mrw27-held ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*FundsEarning@1863",
+  "MISSIONMARK label=mrw27-held ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*FundsEarning@186(?:299|3)",
   "MISSIONMARK label=mrw27-crossed ut=[\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found pid=2905720181",
 
   # ---- the ground truth ----

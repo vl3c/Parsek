@@ -176,6 +176,10 @@ namespace Parsek.TestCommands
         /// <summary>A far watch runs or a camera drone exists (design-far-watch.md H7): every
         /// verb that could change a vessel, the scene or a save but a residual one refuses.</summary>
         public bool FarWatchActive;
+
+        /// <summary>A Mission Rewatch runs, or a start or a return of one is under way
+        /// (<see cref="RewatchHooks.CallIsRunning"/>): its far watch lets RunTests through.</summary>
+        public bool RewatchRunning;
     }
 
     /// <summary>
@@ -901,9 +905,11 @@ namespace Parsek.TestCommands
             if (state.BatchRunning)
                 return DispatchResult.Defer(BatchRunningDeferReason);
             // While a far watch runs only FarWatch, the non-mutating verbs and a residual-name
-            // SaveGame pass (H7): a refusal, not a defer, so a wrong lane fails fast.
+            // SaveGame pass (H7): a refusal, not a defer, so a wrong lane fails fast. A Mission
+            // Rewatch's far watch also lets RunTests through.
             if (state.FarWatchActive
-                && !TestCommandFarWatch.IsAllowedDuringFarWatch(parsed.Verb, Arg(parsed, "name")))
+                && !TestCommandFarWatch.IsAllowedDuringFarWatch(parsed.Verb, Arg(parsed, "name"))
+                && !(state.RewatchRunning && TestCommandFarWatch.IsAllowedDuringRewatch(parsed.Verb)))
                 return DispatchResult.Reject(TestCommandFarWatch.FarWatchActiveReason);
 
             VerbSceneRequirement req = RequirementFor(parsed.Verb);

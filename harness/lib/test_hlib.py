@@ -8280,8 +8280,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
-    # PRB-1 ENTERED on 2026-12-27, authored and not flown yet.
-    INTERIM_PIN_IDS: set = {"PRB-1-probes-released-one-by-one"}
+    # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -15787,12 +15787,22 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         # A rewatch while a supply route runs: its deliveries of the visit leave with the visit.
         "MRW-28-rewatch-while-a-route-runs",
+        # A whole Mun mission watched to its own end: the save comes back as it was.
+        "MRW-29-whole-mun-mission-to-its-end",
+        # ] and [ over four released probes, one of them coasting: the save comes back as it was.
+        "MRW-30-probe-carrier-rewatched",
+        # A tug's mission through its dock with a station held back: the save comes back as it was.
+        "MRW-31-rewatch-a-mission-that-docks",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
         "RFF-6-c1-stock-warp-forward",
         "RFF-7-c1-save-load-mid-forward",
         "RFF-8-c1-soak-ten-cycles",
+        # Two played careers in one session: the first one's save is what it was left as.
+        "SWS-2-two-careers-in-one-session",
+        # Five flights in one session: each rewind's replay and the visit give the save back.
+        "SOAK-1-five-flights-in-one-session",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -21038,6 +21048,8 @@ class SoakVerifierWiringTests(unittest.TestCase):
 
     SOAK_ARMED_SPECS = {
         "RFF-8-c1-soak-ten-cycles",
+        # Five different flights in one session: rows and files grow by what a flight adds.
+        "SOAK-1-five-flights-in-one-session",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -26382,6 +26394,49 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                 self.assertEqual(observed, pinned,
                                  "%s: the pinned describe echoes and the states its own "
                                  "steps produce have drifted" % name)
+
+
+class SecondSaveTests(unittest.TestCase):
+    """``fixture.secondSaveTemplate``: the second career of a two-career lane (SWS-2)."""
+
+    OTHER = "fixtures/saves/career-earned-ksc-jeb-home"
+
+    @staticmethod
+    def _load(save):
+        return {"cmd": "LoadGame", "args": {"save": save, "name": "persistent"}}
+
+    def _errors(self, template, *saves):
+        return hlib.validate_second_save({hlib.SECOND_SAVE_KEY: template}, "career-a",
+                                         [self._load(s) for s in saves])
+
+    def test_absent_key_is_silent(self):
+        self.assertEqual([], hlib.validate_second_save({}, "career-a", [self._load("${runSave}")]))
+
+    def test_a_committed_save_that_a_step_loads_is_accepted(self):
+        self.assertEqual("career-a-b", hlib.second_save_name("career-a"))
+        self.assertEqual([], self._errors(self.OTHER, "${runSave}", "career-a-b"))
+
+    def test_a_template_outside_the_committed_saves_is_refused(self):
+        for bad in ("fixtures/local-saves/c1", "fixtures/saves/../x", "fixtures/saves/a/b", "", 3):
+            errs = self._errors(bad, "career-a-b")
+            self.assertEqual(1, len(errs), bad)
+            self.assertIn("must be a committed save", errs[0])
+
+    def test_the_run_saves_own_template_is_refused(self):
+        errs = self._errors("fixtures/saves/career-a", "career-a-b")
+        self.assertEqual(1, len(errs))
+        self.assertIn("run save's own template", errs[0])
+
+    def test_a_second_save_nothing_loads_is_refused(self):
+        errs = self._errors(self.OTHER, "${runSave}")
+        self.assertEqual(1, len(errs))
+        self.assertIn("no LoadGame step has save='career-a-b'", errs[0])
+
+    def test_validate_spec_runs_the_check(self):
+        spec = load_toml(os.path.join(SCENARIOS_DIR, "SWS-2-two-careers-in-one-session.toml"))
+        self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
+        spec["fixture"][hlib.SECOND_SAVE_KEY] = spec["fixture"]["saveTemplate"]
+        self.assertFalse(hlib.validate_spec(spec, load_registry()).ok)
 
 
 class LocalFixtureTemplateTests(unittest.TestCase):
