@@ -85,6 +85,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, no supported mod is known to; OPEN]
+
+- Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
+- Cause: `BackgroundRecorder` reads an on-rails ship's orbit when it opens a segment and again only at a warp change, a switch, an SOI change or a time jump. The commit read the right orbit and then healed it back to the last segment's (`ParsekFlight.PopulateTerminalOrbitFromLastSegment`), because an on-rails orbit keeps the epoch of its last change and so looks older than the segment's end.
+- Way out: compare the live orbit with the open segment's in `UpdateOnRails` at a low rate and re-capture on a real difference (`RecaptureOnRailsOrbit` exists for time jumps); a change of the guard alone would leave the drawn path wrong. Not built: ordinary flying, the stock cheat menu (active ship only) and warps do not reach it.
+- PRB-1 now goes on rails for a moment after the move, which re-reads the orbit.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.

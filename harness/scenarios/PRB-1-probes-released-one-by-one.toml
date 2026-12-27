@@ -83,10 +83,12 @@ steps = [
   { cmd = "WarpToUT",                 args = { ut = "481", maxRate = "1" },                    expect = "OK", budget = 60 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                           expect = "OK", budget = 60 },
   { cmd = "WarpToUT",                 args = { ut = "486", maxRate = "1" },                    expect = "OK", budget = 60 },
-  # 3: the second probe 20 km higher while the player is on the carrier.
+  # 3: the second probe 20 km higher while the player is on the carrier. The step on rails after it
+  # makes the background recorder read the new orbit; at 1x it keeps the old one (todo
+  # UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT).
   { cmd = "MissionMark",              args = { label = "prb1-shift" },                         expect = "OK" },
   { cmd = "SetVesselOrbit",           args = { pid = "${d2.newPid}", op = "shift", dSma = "20000" }, expect = "OK" },
-  { cmd = "WarpToUT",                 args = { ut = "494", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 60 },
   # 4: commit, save, load.
   { cmd = "MissionMark",              args = { label = "prb1-commit" },                        expect = "OK" },
   { cmd = "StopRecording",                                                                     expect = "OK" },
@@ -102,7 +104,7 @@ steps = [
   { cmd = "MissionMark",              args = { label = "prb1-chains-${ch1.count}-${ch1.evaluated}-end" }, expect = "OK" },
   # 5: to two probes of the committed flight and back. Stock refuses a click in the first
   # seconds after a load, so 1x until the ships have settled.
-  { cmd = "WarpToUT",                 args = { ut = "510", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "512", maxRate = "1" },                    expect = "OK", budget = 60 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "${d1.newPid}" },                         expect = "OK", budget = 60 },
   { cmd = "WarpToUT",                 args = { ut = "525", maxRate = "1" },                    expect = "OK", budget = 60 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "${d3.newPid}" },                         expect = "OK", budget = 60 },
