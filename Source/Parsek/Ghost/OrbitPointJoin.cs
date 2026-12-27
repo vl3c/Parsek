@@ -32,8 +32,10 @@ namespace Parsek
     /// <para>Near a planet the two lie a few metres apart for another reason (todo
     /// REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT): a point is the place of the ship's root part, a stored orbit the path of
     /// its centre of mass (stock <c>OrbitDriver</c> reads <c>Vessel.CoMD</c>, and puts a ship on rails with its root
-    /// <c>rotation * localCoM</c> away from the orbit). A coasting ship keeps its attitude to the orbit, so that
-    /// distance is one offset along the orbit's axes, and the same join takes it.</para>
+    /// <c>rotation * localCoM</c> away from the orbit). The same join takes that distance. It is right at both ends
+    /// of the coast. A drawn ghost holds its attitude to the orbit, so the offset turns with it. The real ship held
+    /// its attitude in space (stock never turns a ship on rails), so in the middle of a long coast the ghost can lie
+    /// up to twice the offset from where the ship was.</para>
     ///
     /// <para>The offsets are kept along the orbit's own axes (radial, forward, normal), so they turn with the
     /// ship and never add up to a drift, as a changed orbit would. A recorded orbit, a spawn and the map's orbit line
