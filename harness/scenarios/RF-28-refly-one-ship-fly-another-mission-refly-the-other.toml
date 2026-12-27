@@ -1,0 +1,196 @@
+schema = 1
+id = "RF-28-refly-one-ship-fly-another-mission-refly-the-other"
+tier = "operator"
+# =====================================================================================
+# RF-28: ONE SEPARATION RE-FLOWN TWICE WITH ANOTHER MISSION FLOWN IN BETWEEN. A flight splits
+# into two ships, both slots open. The player re-flies the first ship and merges, flies and
+# commits an unrelated mission B, then re-flies the second ship. The second Re-Fly goes back to
+# before B, so B is the future: its ship and its cost must come back when the clock gets there.
+# AUTHORED 2026-12-27, NOT FLOWN YET.
+#
+# WHAT COULD BREAK. The rewind point's save is older than B, so B exists only as a recording and
+# a ledger row while the second ship is re-flown (RewindInvoker.StripActivate leaves out every
+# ship the save does not own). B could be dropped or replaced by the merge, its rollout cost
+# could be handed back or paid twice, or its ship could be spawned twice or never. The first
+# Re-Fly's result, which that save does not hold either, must also survive.
+# RF-11 re-flies both halves of one split with nothing between them; RW-6 has a rewound future.
+#
+# HOST: `cs-career-mun4` (career, UT 185734, funds 157546.18), RFK-1's and RW-6's.
+#
+# THE FLIGHT: G = the CS Flea Probe decoupled on the pad (RFK-1's split). The pod's slot 0 is
+# stashed, the stand's slot 1 is open by itself (RW-5 measured). Re-Fly slot 0 to 185830, merge.
+# B = a Jumping Flea rolled out on the runway for 2932, set into a 150 km orbit before its
+# recording starts (CHEAT-3's direct teleport, so no ascent has to be flown), recorded to 185880,
+# committed. Re-Fly slot 1 to 185825 (B's launch is still ahead), merge. Then the Space Center
+# clock crosses B's launch and end, and an unrecorded Flea opens a flight in which B's ship must
+# be in its orbit once and LedgerGroundTruth must close the career.
+#
+# NUMBERS. Funds and the 38 recordings after the first merge are RFK-1's and RW-6's measured
+# values. B's rollout UT is not pinned (it is where the clock is after the merge).
+#
+# FAST-LANE CHECKLIST: (1) no committed lane flies a mission between two Re-Flies of one split.
+# (2) explicit-UT waits. (3) 12 + 20 + 20 s at 1x. (6) seam steps, each budgeted. (8) operator.
+# =====================================================================================
+description = "RF-28 (not flown yet): on cs-career-mun4 a pad split leaves two open slots; the first ship is re-flown and merged, an unrelated mission B is launched, put into orbit and committed, and the second ship is re-flown from before B and merged: B's recording is kept, its launch cost is crossed once with the pools where they were, and its ship comes back in its recorded orbit exactly once."
+instanceProfile = "stock-tree"
+tags = ["RF-28", "career", "ledger", "refly", "rewind-to-separation", "refly-merge", "two-slots",
+        "stash", "unfinished-flights", "committed-future", "deferred-spawn", "leaf-placement",
+        "ground-truth", "ingame-batch", "editor"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- G: RFK-1's pad split, both slots open ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "g",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185812", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "StashSlot",      args = { rp = "${h1.rp0}", slot = "0" },                       expect = "OK" },
+
+  # ---- the first Re-Fly: the pod ----
+  { cmd = "MissionMark",    args = { label = "rf28-refly1" },                              expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185830", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf28-merged1-${h2.count}-${h2.rp0}-${h2.rp0slot0open}-${h2.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+
+  # ---- mission B: its own launch, its own tree, ending in orbit ----
+  { cmd = "MissionMark",    args = { label = "rf28-b" },                                   expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185880", maxRate = "10" },                      expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf28-b-committed-${c1.count}-end" },         expect = "OK" },
+
+  # ---- THE SUBJECT: the second ship re-flown from before B ----
+  { cmd = "InvokeRewind",   args = { rp = "${h2.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185825", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf28-merge2" },                              expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c2",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf28-merged2-${c2.count}-end" },             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+
+  # ---- the clock crosses B's launch and its end ----
+  { cmd = "WarpToUT",       args = { ut = "185920", maxRate = "50" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf28-crossed" },                             expect = "OK" },
+
+  # ---- the check: an unrecorded launch, where B's ship is put back into its orbit ----
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185960" },                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf28-place" },                               expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement,LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED 40: the host's 34, G's two, the piece the first merge cuts from G and the first attempt
+# (38 measured by RFK-1), B, the second attempt. Up to 3 more if the re-flown stand breaks up;
+# read on the first flight.
+count = { min = 40, max = 43 }
+
+# Report-only until the first green flight. RW-6 measured one supersede row at least and one
+# tombstone (the pod crew's Aboard row) for the pod's merge; the stand adds its own row.
+[expectations.rewind]
+supersedeRows = { min = 2 }
+tombstones    = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  # --- the split, the first Re-Fly, and the second ship's slot still open after it ---
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=1858[0-9]{2}\\.[0-9]{2}",
+  "(?s)MISSIONMARK label=rf28-refly1 .*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[1-9][0-9]*.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rf28-merged1-1-rp_[0-9a-f]{32}-[a-z]+-true ",
+  # --- mission B: launched after that merge, paid for, in orbit, committed in its own tree ---
+  "(?s)MISSIONMARK label=rf28-b ut=.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=Runway .*?cheatteleport direct: [^\\r\\n]*vessel=Jumping Flea [^\\r\\n]*to=Kerbin .*?committree committed=true.*?MISSIONMARK label=rf28-b-committed-[0-9]+-end ",
+  "(?s)MISSIONMARK label=rf28-b ut=.*?Game state: FundsChanged -2932 \\(VesselRollout\\).*?MISSIONMARK label=rf28-b-committed-",
+  # --- THE SUBJECT: the second Re-Fly starts from before B and merges ---
+  "(?s)MISSIONMARK label=rf28-b-committed-.*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1\\..*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 activePid=[1-9][0-9]*.*?MISSIONMARK label=rf28-merge2 ut=18582[4-9]",
+  "(?s)MISSIONMARK label=rf28-merge2 .*?Added [1-9][0-9]* supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rf28-merged2-",
+  # --- B's cost is reached again, once, and the pools end where B's commit left them ---
+  "(?s)MISSIONMARK label=rf28-merged2-(?:(?!MISSIONMARK label=rf28-crossed ).)*?Clock-crossing reached committed-future rows: crossed=[0-9]+ \\[[^\\]\\r\\n]*FundsSpending@1858[3-9][0-9]",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rf28-b-committed-[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rf28-crossed ut=",
+  # --- B's ship is put back, after the crossing, in the orbit it recorded ---
+  "(?s)MISSIONMARK label=rf28-crossed .*?(?:[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9].*?MISSIONMARK label=rf28-place ",
+  "LeafPlacement: rec=\\S+ vessel='Jumping Flea' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
+  "LeafPlacement summary: scene=FLIGHT compared=[1-9][0-9]* ok=[1-9][0-9]* bad=0 absent=[0-9]+ duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "partaction rejected",
+  "stashslot (?:refused|rejected)",
+  "invokerewind refused",
+  "warptout refused",
+  "Single-controllable split: no RP",
+  "listhandles kind=chains .* evaluated=false",
+  # B's recording replaced by the second merge.
+  "(?s)MISSIONMARK label=rf28-b ut=.*?startrecording recordingId=([0-9a-f]{32}) .*?MISSIONMARK label=rf28-merge2 .*?rel=rsr_[0-9a-f]{32} old=\\1 ",
+  # The first Re-Fly's result replaced by the second merge.
+  "(?s)MISSIONMARK label=rf28-merge2 .*?rel=rsr_[0-9a-f]{32} old=rec_",
+  # B's ship put back twice, or before the clock reached it.
+  "(?s)MISSIONMARK label=rf28-merge2 (?:.*?(?:[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]){2}",
+  "(?s)MISSIONMARK label=rf28-merge2 (?:(?!MISSIONMARK label=rf28-crossed ).)*?(?:[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  # B's cost crossed twice, or the pools repaired behind the player's back.
+  "(?s)MISSIONMARK label=rf28-merged2-(?:.*?Clock-crossing reached committed-future rows: [^\\r\\n]*FundsSpending@1858[3-9][0-9]){2}",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "result: hardFailures=[1-9]",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+[runtime]
+# LoadGame 300 + 8 warps 1020 + 3 x (120 editor + 180 launch) + 2 x 180 StartRecording + 2 commits
+# + 2 x 300 InvokeRewind + 2 x 240 merges + SaveGame 120 + batches 540 = 4560.
+budgetSeconds = 6000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

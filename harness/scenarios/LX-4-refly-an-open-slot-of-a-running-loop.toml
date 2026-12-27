@@ -1,0 +1,153 @@
+schema = 1
+id = "LX-4-refly-an-open-slot-of-a-running-loop"
+tier = "operator"
+# =====================================================================================
+# LX-4: A MISSION THAT IS ALREADY LOOPING HAS ITS LOST SHIP RE-FLOWN, AND THE LOOP GOES ON WITH
+# THE NEW FLIGHT. The player ticks the loop on, re-flies the open slot of that same mission to
+# orbit, merges, and never touches the loop again.
+# AUTHORED 2026-12-27, NOT FLOWN YET.
+#
+# WHAT COULD BREAK. LX-3 switches the loop on after the merge and so builds its timing fresh. Here
+# the loop was timed by the lost attempt (todo LOOP-TIMED-FROM-REPLACED-ATTEMPT) and three things
+# must move with the Re-Fly: the switch-on date goes back with the clock
+# (MissionStore.RestampLoopsAheadOfClock, else the loop is silent until its old date), the loop unit
+# is built again when the merge changes the rows, without the lost attempt (MissionCountingFlight),
+# and no run leaves before the new flight has been flown once (the builder's first-play floor).
+# LX-1 re-flies a flight of ANOTHER tree under a loop, and its merge does not touch the loop's rows.
+#
+# HOST: `refly-split-crewed-recorded` (RF-13's, UT 139.58, sandbox): Kerbal X leaves the pad at 29.92,
+# splits at 118.48, and its first attempt after that is lost at 139.32. RF-13's mission flies slot 0
+# to orbit with the same numbers (kRPC, live-proven), ending about UT 313.
+#
+# THE LOOP, every 400 s so that no two runs overlap. The new flight ends at E, when the merge leaves
+# the flight; `${mg.ut}` is the clock right after, at most about 3 s later. Launch 0 may come every
+# 5 s from E on (LX-3), so it lies between mg - 3 and mg + 5. From it (LX-3's measured offsets):
+# +88.9 the new attempt starts, +109.4 the lost one would end, +113 the ghost leaves the range of the
+# pad. So mg + 95 to + 106 has the new attempt in the air, and mg + 116 to + 129 is past the loss. A
+# loop still timed by the lost attempt launches at about 140 and 540 and shows nothing in there.
+# The seam never sends MissionConfig a second time: it would switch the loop on afresh.
+#
+# FAST-LANE CHECKLIST: (1) FXR-1 and RF-13 re-fly this host without a loop, LX-3 loops it after the
+# merge. (2) the waits are explicit UTs from the merge. (3) 11 s and 13 s at 1x, each over one 10 s
+# census heartbeat. (4)(5) the burn is RF-13's. (6) retry none. (8) operator.
+# =====================================================================================
+description = "LX-4 (not flown yet): on refly-split-crewed-recorded the Kerbal X mission is looped, its lost ship is then re-flown to orbit and merged, and the loop goes on untouched: its start date goes back with the clock, it is timed by the flight that counts, waits for that flight's end, and draws the new attempt and never the lost one."
+instanceProfile = "stock-minimal"
+tags = ["LX-4", "player-loop", "loop-playback", "refly", "re-fly", "supersede", "rewind-to-separation",
+        "kerbin", "sandbox", "editor-route"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-split-crewed-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "rf12s_refly_orbit_insert"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },   expect = "OK" },
+  # LOAD-BEARING: the ghost census writes only while this is on.
+  { cmd = "SetSetting",        args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  # InvokeRewind REJECTs `recording-active`; RF-13's order.
+  { cmd = "StopRecording",                                                          expect = "OK" },
+  # ---- the loop, switched on once and never again ----
+  { cmd = "MissionConfig",     args = { tree = "d9f85dd590e848989344b68d473c5fa7", loop = "true", unit = "sec", intervalSeconds = "400" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "lx4-looping" },                    expect = "OK" },
+  # ---- RF-13's Re-Fly of slot 0, to orbit, merged ----
+  { cmd = "ListHandles",       args = { kind = "rewindpoints" }, label = "handles", expect = "OK" },
+  { cmd = "InvokeRewind",      args = { rp = "${handles.rp0}", slot = "0" },        expect = "OK", budget = 300 },
+  { phase = "mission",                                                              expect = "MISSION-OK", budget = 900 },
+  { cmd = "MissionMark",       args = { label = "lx4-merge" },                      expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                         expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "lx4-merged" }, label = "mg",       expect = "OK" },
+  # ---- watch the loop's next run from the pad ----
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                       expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "${mg.ut+90}", maxRate = "10" },       expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "${mg.ut+95}", maxRate = "1" },        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lx4-both" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${mg.ut+106}", maxRate = "1" },       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lx4-both-end" },                   expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${mg.ut+116}", maxRate = "1" },       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lx4-past-loss" },                  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${mg.ut+129}", maxRate = "1" },       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lx4-done" },                       expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "persistent" },                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                           expect = "OK" },
+]
+
+[driver.missionParams]
+# RF-13's pitch program, verbatim (its spec says why each number is what it is).
+headingDeg                = 90.0
+throttle                  = 1.0
+raiseApoapsisMeters       = 80000.0
+raisePitchDeg             = 45.0
+circStartVerticalSpeedMps = 30.0
+circPitchGainDegPerMps    = 0.5
+circPitchMinDeg           = -10.0
+circPitchMaxDeg           = 45.0
+coastFrames               = 600
+targetPeriapsisMeters     = 72000.0
+periapsisDebounceFrames   = 2
+minStartAltitudeMeters    = 10000.0
+minCrew                   = 1
+igniteFrames              = 20
+burnFrames                = 600
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RF-13 measured 10 to 11 on the same Re-Fly (the split and the cut of the new flight at the top of
+# the atmosphere); the watching Flea is not recorded. Read on the first flight.
+count = { min = 10, max = 12 }
+
+# Report-only until the first green flight: RF-13's measured pair.
+[expectations.rewind]
+supersedeRows = { min = 1, max = 1 }
+tombstones    = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # --- the loop runs on the lost attempt's mission, then the clock goes back before it ---
+  "missionconfig applied: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 loop=True intervalSeconds=400 [^\\r\\n]*unitBuilt=True phaseAnchorUt=1[34][0-9](?:\\.[0-9]+)? ",
+  "(?s)MISSIONMARK label=lx4-looping .*?loop start date moved back for 'Kerbal X' \\(tree=d9f85dd590e848989344b68d473c5fa7\\): 1[34][0-9](?:\\.[0-9]+)? -> 11[89](?:\\.[0-9]+)?, the clock went back before the loop was switched on .*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 .*?MISSIONMARK label=lx4-merge ",
+  "(?s)MISSIONMARK label=lx4-merge .*?Split origin 816a8822db4648e88b0c3d5b13c7e56d at UT=11[89]\\.[0-9]{2}: HEAD=\\[.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=lx4-merged ",
+  # --- THE SUBJECT: the same loop, built again without the lost attempt, waiting for the new end ---
+  "(?s)MISSIONMARK label=lx4-merge .*?MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 leaves out replaced=1 for reflights=1",
+  "(?s)MISSIONMARK label=lx4-merge .*?MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 members=4 foreignMembers=0 skipped=1 span=\\[29\\.9199[0-9]*,3[0-4][0-9](?:\\.[0-9]+)?\\] [^\\r\\n]*unit=Sec cadence=400 overlapCadence=400 overlaps=no [^\\r\\n]*phaseAnchor=3[0-4][0-9]",
+  # --- the new attempt's ghost, in the air and past the moment the first one was lost ---
+  "(?s)Started sess=\\S+ [^\\r\\n]*provisional=(rec_[0-9a-f]{4})[0-9a-f]{28} .*?MISSIONMARK label=lx4-both (?:(?!MISSIONMARK label=lx4-both-end ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:\\1:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
+  "(?s)Started sess=\\S+ [^\\r\\n]*provisional=(rec_[0-9a-f]{4})[0-9a-f]{28} .*?MISSIONMARK label=lx4-past-loss (?:(?!MISSIONMARK label=lx4-done ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:\\1:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "MISSIONMARK label=lx4-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warptout refused",
+  "invokerewind refused",
+  # The loop is switched on once: neither lost by the loads nor armed again.
+  "SetLoopEnabled: loop OFF for 'Kerbal X'",
+  "(?s)(?:SetLoopEnabled: loop ON for 'Kerbal X' .*?){2}",
+  # A loop still counted from the lost attempt, or with it as a member, once the merge is done.
+  "(?s)MISSIONMARK label=lx4-merged .*?MissionLoopUnit: mission='Kerbal X' tree=\\S+ members=[0-9]+ [^\\r\\n]*phaseAnchor=1[0-9]{2}(?:\\.|\\b)",
+  "(?s)MISSIONMARK label=lx4-merged .*?MissionLoopUnit: mission='Kerbal X' tree=\\S+ members=(?!4 )[0-9]+ ",
+  # The lost attempt's ghost.
+  "(?s)Split origin \\S+ at UT=[^\\r\\n]*TIP=([0-9a-f]{8})[0-9a-f]{24} .*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:(?:drawn|extra|pending|missing):",
+]
+
+[runtime]
+# RF-13's 3960 (one LoadGame less) + the editor launch 300 + five short waits 660 + the save.
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

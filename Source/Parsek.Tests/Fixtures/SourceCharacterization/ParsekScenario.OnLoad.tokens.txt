@@ -684,6 +684,8 @@ S:" rp="
 S:"<no-rp>"
 S:") for takeover "
 S:": the load-time sweep discards its attempt, no pool is written down"
+C:KeepSessionTreeReplaying
+S:"uninstall-gap"
 C:scenario.ClearActiveReFlySessionMarker
 S:"uninstall-gap"
 C:ParsekLog.Info

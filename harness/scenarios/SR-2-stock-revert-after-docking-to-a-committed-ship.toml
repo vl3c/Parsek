@@ -1,0 +1,159 @@
+# =============================================================================
+# SR-2: STOCK REVERT TO LAUNCH AFTER DOCKING WITH A SHIP WHOSE OWN MISSION IS COMMITTED.
+#
+# THE STORY. An ore depot stands near the pad, its own flight committed. The player drives a
+# mining rover into it, docks, and then picks stock's Revert to Launch. The rover is back on the
+# pad and the docking never happened, so the depot must stand there again at the end of its own
+# flight: once, by itself, with the parts it had.
+#
+# WHAT COULD BREAK. The dock marks the depot's end spawn as taken over by the joined ship's
+# recording at once, in memory (`CreateMergeBranch: terminal spawn ... superseded by dock-merge
+# continuation`). The revert keeps the committed rows from memory. If the mark outlives the
+# revert, the depot is held for a flight that is gone and never comes back. The rewind half is
+# DKN-8, live; the revert half (`ParsekScenario.ClearDockMarksUndoneByLoad`, `OnLoad
+# StockRevert:`) has only xUnit. SR-1 reverts over a committed ship nobody docked with.
+#
+# STOCK STILL OFFERS THE REVERT. `FlightDriver.CanRevertToPostInit` and the state it goes back to
+# are set once, when the scene starts on a PRELAUNCH ship (decompiled 1.12.5); neither a switch
+# inside the scene nor a dock changes them. So everything happens in one scene, as in SR-1.
+#
+# HOST: `miner-rover-pad` (UT 30): `Mining Rover RC` (110406740, 28 parts, PRELAUNCH, active) and
+# `Ore Depot` (3950359723, 24 parts, LANDED) 1.5 m ahead of it. Stock refuses the brakes until
+# about UT 48.2 in V's saves, so the drive waits for UT 59 (MINE-4, RS-2: past 51). The joined ship keeps
+# 110406740, 52 parts (MINE-17). The depot's flight ends at UT 54; the revert lands at UT 30 and
+# the lane goes to the Space Center at once, where a landed end is put back.
+#
+# READING A RED. `drivevessel-did-not-dock`: the drive, nothing about Parsek (RVR-23).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) SR-1's shape, another host: SR-1 has no docking;
+# (2) explicit-UT waits; (3) waits only for the brakes and the two ends; (4)(5) no burn, no
+# coast; (6) retry once, the drive is physics; (7) one committed recording, read on the first
+# flight; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-27, not flown yet.
+# =============================================================================
+schema = 1
+id = "SR-2-stock-revert-after-docking-to-a-committed-ship"
+tier = "operator"
+description = "SR-2: an ore depot's own flight is committed, a rover docks with it, and stock's Revert to Launch undoes the docking. The mark the dock put on the depot's recording must go with it, the depot is held for its committed flight, and at the Space Center it must stand there again exactly once with its 24 parts beside the rover's 28."
+instanceProfile = "stock-minimal"
+tags = ["SR-2", "stock-revert", "revert-to-launch", "dock", "end-spawn", "rewind-hold", "ksc",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # ---- 1: the depot's own flight, committed. It starts after the revert's clock (UT 30). ----
+  # Stock refuses the click while the rover still settles after the load.
+  { cmd = "WarpToUT",       args = { ut = "36", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3950359723" },                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "42", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "54", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sr2-depot-${c0.count}-${c0.rec0}" },         expect = "OK" },
+  # ---- 2: the rover, recorded, docks with it ----
+  { cmd = "SimulateStockSwitchClick", args = { pid = "110406740" },                        expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "59", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "sr2-drive" },                                expect = "OK" },
+  { cmd = "DriveVessel",    args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dkd", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "88", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore" },          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3950359723", resources = "Ore" },         expect = "REJECTED" },
+  { cmd = "MissionMark",    args = { label = "sr2-docked" },                               expect = "OK" },
+  # ---- 3: stock's Revert to Launch, the recorder running ----
+  { cmd = "RevertToLaunch",                                             label = "rv",      expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "sr2-reverted-active-${rv.activePid}" },      expect = "OK" },
+  # The revert loads the settings the scene started with, so they are set again.
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # ---- 4: the Space Center, past the end of the depot's flight ----
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "70", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sr2-ksc" },                                  expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore" },         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore" },          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sr2-read" },                                 expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The depot's flight. 2 if a recorder CommitTree re-takes got two frames in (ASR-9).
+count = { min = 1, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 0, max = 0 } }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "Ore Depot" = { min = 1, max = 1 }, "Mining Rover RC" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=sr2-depot-1-",
+  # 2: the dock marks the depot's recording ...
+  "MISSIONMARK label=sr2-drive [\\s\\S]*?drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=3950359723 partnerName='Ore Depot' ut=",
+  "MISSIONMARK label=sr2-drive [\\s\\S]*?CreateMergeBranch: terminal spawn for recording '[0-9a-f]+' vessel='Ore Depot' superseded by dock-merge continuation '[0-9a-f]+' absorbedPid=3950359723 mergedPid=110406740 [\\s\\S]*?MISSIONMARK label=sr2-docked ",
+  "MISSIONMARK label=sr2-drive [\\s\\S]*?found=true pid=110406740 name='Mining Rover RC' loaded=true parts=52[\\s\\S]*?MISSIONMARK label=sr2-docked ",
+  # 3: ... THE SUBJECT: and the revert takes that very mark off again.
+  "superseded by dock-merge continuation '([0-9a-f]+)' absorbedPid=3950359723 [\\s\\S]*?reverttolaunch start pid=110406740 name='Mining Rover RC' [\\s\\S]*?Load classified: early=\\w+ refined=StockRevert scene=FLIGHT[\\s\\S]*?OnLoad StockRevert: terminal spawn of recording '[0-9a-f]+' vessel='Ore Depot' is no longer superseded by '\\1': that recording is gone and the loaded world is older than the docking[\\s\\S]*?MISSIONMARK label=sr2-reverted-active-110406740 ",
+  # The live depot is held for its own committed flight, so that flight can end in it.
+  "reverttolaunch start (?:(?!MISSIONMARK label=sr2-reverted)[\\s\\S])*?Rewind held vessel for its committed future: pid=3950359723 name='Ore Depot' ",
+  "reverttolaunch complete pid=110406740 name='Mining Rover RC' situation=PRELAUNCH elapsed=",
+  # 4: THE DEPOT IS BACK, one real ship with its own parts, and the rover is the rover alone.
+  "MISSIONMARK label=sr2-reverted-active-110406740 [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Ore Depot\" pid=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=sr2-ksc ",
+  "MISSIONMARK label=sr2-ksc [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='Ore Depot' loaded=(?:true|false) parts=24[\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?found=true pid=110406740 name='Mining Rover RC' loaded=(?:true|false) parts=28[\\s\\S]*?MISSIONMARK label=sr2-read ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick rejected",
+  "reverttolaunch rejected",
+  "reverttolaunch error",
+  "is no longer superseded by [\\s\\S]*MISSIONMARK label=sr2-docked ",
+  # The depot twice.
+  "Vessel spawned for #[0-9]+ \"Ore Depot\"[\\s\\S]*Vessel spawned for #[0-9]+ \"Ore Depot\"",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# The load 300, the revert 180, two starts 180, two switches, the waits, the commit, the exit and
+# the save 120 each, the drive; about 90 s of 1x game time.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

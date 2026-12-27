@@ -8,6 +8,14 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
+  (REFLY-MERGE-LOSES-A-SHIP)
+- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
+  part of it. (REFLY-FIRST-PIECE-STAYS)
+- **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
+  flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
+- **A Re-Fly whose ship does not load takes you back to the Space Center** instead of leaving you in
+  an empty flight. (REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
@@ -40,8 +48,6 @@ Not released yet.
   long career, and the Recordings window stops it less often. (LIST-WINDOW-HITCH-EVERY-5-S)
 - **The Timeline's first readable row always shows Funds and Science,** also when the row above it
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
-
----
 
 ## 1.0.6
 

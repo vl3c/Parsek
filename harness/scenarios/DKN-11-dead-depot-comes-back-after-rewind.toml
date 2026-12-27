@@ -1,0 +1,160 @@
+# =============================================================================
+# DKN-11: A BASE WHOSE ONLY PROBE CORE UNDOCKED COMES BACK AFTER A REWIND.
+#
+# THE STORY. A lander is built as one ship on a docking port: a base (battery and port, no
+# command) and a cabin with the only probe core. The cabin undocks, the player goes on with it
+# and warps, commits, and later rewinds the mission. Past its end the base must be a real ship
+# again, once, beside the cabin.
+#
+# WHAT COULD BREAK (todo REMNANT-AFTER-UNDOCK-SEALED-DESTROYED, owner's "Mun 9", fixed
+# 2026-12-19, never flown). Stock leaves the base the old vessel id, so its recording lists the
+# controller that left. When the base went on rails the identity rule read "none of my
+# controllers is here" and sealed the recording Destroyed: the ghost blew up and the base never
+# came back. The fix asks whether the controllers left through a recorded separation
+# (`BackgroundRecorder.OnBackgroundVesselGoOnRails`,
+# `IdentityLossClassifier.ControllersHandedOffBySeparation`).
+#
+# WHY NOT DKN-5's FLIGHT. There the dock is flown, and its undock opens a new recording per half
+# with the controllers read from the half: the depot's lists none and the rule never asks. Only
+# a port joined in the editor keeps one recording going on the base, as in the play session.
+#
+# HOST: `dkn-dead-base-lko` (new, UT 355.83, build_dock_neighbours_fixtures.py): `DKN Lander`
+# (2710526000, 5 parts) on the DKN station's orbit, about 95 km. The undock leaves the focus on
+# the base (stock moves it only for a pair docked in flight), so the lane switches to the cabin
+# as a player does; that switch starts the cabin's next segment, so three recordings.
+#
+# THE SPAN. Undock at UT ~365; rails at up to 50x to UT 620, the base packing beside the cabin;
+# commit; rewind (lands about UT 343); Space Center to UT 640 (it leaves orbiting ends alone);
+# Tracking Station, which puts both halves back.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane's host has this split; (2) explicit-UT
+# waits; (3) minimal dwells; (4)(5) no burn, no coast; (6) no retry, no input to miss; (7) three
+# recordings, read on the first flight; (8) operator until flown; (9) owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0053`, 118 s).
+# =============================================================================
+schema = 1
+id = "DKN-11-dead-depot-comes-back-after-rewind"
+tier = "operator"
+description = "DKN-11 (todo REMNANT-AFTER-UNDOCK-SEALED-DESTROYED): a lander's cabin, its only probe core, undocks from a base with no command part and the base goes on rails beside it. The base's recording must end by its situation and not as a destroyed ship, and after a Rewind to Launch the Tracking Station must put the base and the cabin back, each exactly once."
+instanceProfile = "stock-minimal"
+tags = ["DKN-11", "undock", "remnant", "background", "on-rails", "rewind", "end-spawn",
+        "tracking-station", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-dead-base-lko"
+injectedRecordings = "none"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "365", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "b",                       expect = "OK" },
+  # ---- the cabin leaves; the base keeps the old id and the recording ----
+  { cmd = "MissionMark",    args = { label = "dkn11-undock" },                             expect = "OK" },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",                   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # ---- the player goes on with the cabin ----
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${und.newPid}" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "378", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "t",                       expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn11-rails-${t.activePid}" },               expect = "OK" },
+  # ---- rails: the base packs in the background ----
+  { cmd = "WarpToUT",       args = { ut = "620", maxRate = "50" },                         expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "dkn11-flown" },                              expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn11-committed" },                          expect = "OK" },
+  # ---- the rewind, and past the end of both halves ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn11-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "640", maxRate = "50" },                         expect = "OK", budget = 240 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "655", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "dkn11-ts" },                                 expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${b.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn11-base-read" },                          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${t.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn11-cabin-read" },                         expect = "OK" },
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },                   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# controlled-decoupled-child <- `SEPARATION emitted: ... controlledChildren=1`
+# bg-on-rails                <- `... on go-on-rails: pid=2710526000`
+D5  = ["controlled-decoupled-child", "bg-recording", "bg-on-rails"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The base, the cabin to the switch and the cabin's segment after it. 4 if a recorder CommitTree
+# re-takes got two frames in (ASR-9). Read on the first flight.
+count = { min = 3, max = 4 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+spawnedVessels = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # The split: the base keeps the old id, and the cabin is a controlled child.
+  "MISSIONMARK label=dkn11-undock [\\s\\S]*?partaction applied button=undock pid=2710526000 part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* [^\\r\\n]*activePid=2710526000 ",
+  "MISSIONMARK label=dkn11-undock [\\s\\S]*?SEPARATION emitted: ut=[0-9.]+ type=JointBreak splitCause=UNDOCK decouplerPartId=[0-9]+ controlledChildren=1 debris=0 ",
+  "switchclick complete site=map targetPid=[1-9][0-9]* targetName=[^\\r\\n]* switched=true",
+  # THE SUBJECT: the base packs with none of its recorded controllers aboard, and lives.
+  "MISSIONMARK label=dkn11-rails-[1-9][0-9]* [\\s\\S]*?Recorded controllers left through a separation on go-on-rails: pid=2710526000 rec=[0-9a-f]+ child=[0-9a-f-]+ bp=[0-9a-f-]+ sit=ORBITING survivingParts=2 - the remnant is a surviving piece, ending by its situation[\\s\\S]*?MISSIONMARK label=dkn11-flown ",
+  "MISSIONMARK label=dkn11-flown [\\s\\S]*?committree committed=true",
+  "MISSIONMARK label=dkn11-committed [\\s\\S]*?Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=dkn11-rewound ",
+  # BOTH HALVES ARE BACK, the base with its two parts and the cabin with its three.
+  "MISSIONMARK label=dkn11-rewound [\\s\\S]*?Tracking-station handoff spawned #[0-9]+ \"DKN Lander\" pid=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=dkn11-ts ",
+  "MISSIONMARK label=dkn11-ts [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Lander' loaded=(?:true|false) parts=2[\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?MISSIONMARK label=dkn11-base-read ",
+  "MISSIONMARK label=dkn11-base-read [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f-]+ found=true pid=[1-9][0-9]* name='DKN Lander[^'\\r\\n]*' loaded=(?:true|false) parts=3[\\s\\S]*?MISSIONMARK label=dkn11-cabin-read ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=TRACKSTATION",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error)",
+  "switchclick rejected",
+  # The defect, at both seams (background packing, finalization).
+  "Recorded controllable identity lost on go-on-rails",
+  "recorded controllable identity lost for",
+  # The base twice, or its spawn given up.
+  "Tracking-station handoff spawned #[0-9]+ \"DKN Lander\"[\\s\\S]*Tracking-station handoff spawned #[0-9]+ \"DKN Lander\"",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# The load and the rewind 300 each, the batch 300, the start 180, the two warps 240, the other
+# waits, the commit, the Tracking Station and the save 120 each.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

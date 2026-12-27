@@ -112,9 +112,18 @@ namespace Parsek
                 "Leaving FLIGHT for the Space Center: the player's vessel pid={0} name={1} is claimed by a committed flight, flyable at spawnUT={2}",
                 playerPid, name ?? "(unknown)", held ? spawnUT.ToString("F1", ic) : "(no holding chain)"));
             ClaimedPlayerVesselLeave.QueueNotice(message);
+            SaveAndLoadSpaceCenter(ClaimedPlayerVesselLeave.Tag, string.Format(ic, "pid={0}", playerPid));
+        }
+
+        /// <summary>
+        /// Saves the flight and loads the Space Center, for a flight Parsek closes because the
+        /// player has no ship in it. A save that fails is logged and does not keep them there.
+        /// </summary>
+        internal static void SaveAndLoadSpaceCenter(string tag, string context)
+        {
             if (!SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER))
-                ParsekLog.Warn(ClaimedPlayerVesselLeave.Tag, string.Format(ic,
-                    "persistent.sfs write failed before the leave pid={0}; loading the Space Center anyway", playerPid));
+                ParsekLog.Warn(tag,
+                    "persistent.sfs write failed before the leave " + context + "; loading the Space Center anyway");
             HighLogic.LoadScene(GameScenes.SPACECENTER);
         }
     }

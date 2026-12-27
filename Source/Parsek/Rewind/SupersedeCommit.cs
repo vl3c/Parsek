@@ -1027,6 +1027,7 @@ namespace Parsek
 
             string sessionId = marker.SessionId;
             CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:merged");
+            ParsekScenario.KeepSessionTreeReplaying(marker, provisional, duringLoad: false, sessionEnd: "merged");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             // The prune's hand-over slot is session-scoped state, so it dies with
             // the marker (dropped by ClearActiveReFlySessionMarker above - the
@@ -3350,6 +3351,7 @@ namespace Parsek
 
             ClearPreReFlyAnchorSnapshotsForSession(marker.SessionId);
             CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:concluded-no-supersede");
+            ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: "concluded-no-supersede");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.BumpSupersedeStateVersion();
             ReFlyRevertButtonGate.Apply("SupersedeCommit:concluded-no-supersede");

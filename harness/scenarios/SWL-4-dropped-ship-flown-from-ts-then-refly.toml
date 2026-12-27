@@ -1,0 +1,193 @@
+schema = 1
+id = "SWL-4-dropped-ship-flown-from-ts-then-refly"
+tier = "operator"
+# =====================================================================================
+# SWL-4: SWL-3 plus the Re-Fly that its open slot offers. A ship dropped in a committed
+# flight is flown on from the Tracking Station and committed again, and then the player
+# re-flies it from the separation and merges.
+# AUTHORED 2026-12-27, NOT FLOWN YET.
+#
+# WHAT COULD BREAK. The replaced history of the slot is now TWO recordings: the ship's own
+# one (from the split) and its continuation (from the Tracking Station Fly). The merge must
+# retire both. Read from the code: the marker's supersede target is the slot's latest tip
+# (RewindInvoker.MarkerWrite) and the closure walks back over the same ship's earlier
+# stretch (EffectiveState, SeedOwnVesselStretch). If only the tip went, the first stretch
+# would still replay beside the new flight; if only the origin went, the continuation would
+# put a second copy of the ship into orbit when the clock passes its end. The other risk:
+# the continuation counts as a later flight that used the ship and seals the slot
+# (SlotInteractionSeal), so the Re-Fly is refused.
+#
+# HOST: `lab-lko-tender-rcs` (SWL-1's and SWL-3's), UT 355.83, science mode.
+#
+# THE FLIGHT: A. undock the tender, commit at 372 (slot 1 = the tender, open). B. to 400 with
+# nothing recording, Fly the tender from the Tracking Station, 15 s of 1x and rails to 500,
+# commit: slot 1 still open (SWL-3's proof). C. Re-Fly slot 1, fly 27 s to 385, merge: the
+# tender is safe in orbit, so both slots are closed and the rewind point goes. D. fly the
+# re-flown tender past 500: the lab comes back once at the end of its recording, the tender's
+# continuation never does. 500 (not SWL-3's 415) so that the lab, which comes back beside the
+# tender, has drifted clear of it.
+#
+# NUMBERS. The UTs are SWL-3's (measured) or later than them. Count 5 = SWL-3's measured 4
+# (lab and tender, a second flight of each) plus the attempt.
+#
+# FAST-LANE CHECKLIST: (1) no committed lane re-flies a slot after its ship was flown on.
+# (2) explicit-UT waits only. (3) no other dwell. (6) seam steps, each budgeted. (8) operator.
+# =====================================================================================
+description = "SWL-4 (not flown yet): a tender dropped by the orbital lab is committed, flown on from the Tracking Station and committed again, then re-flown from the separation and merged: both recordings of its replaced history must be retired, the lab's must not, and past their end the world holds the lab and the tender once each, on their recorded orbits."
+instanceProfile = "stock-minimal"
+tags = ["SWL-4", "switch-segment", "tracking-station-fly", "stock-click", "refly",
+        "rewind-to-separation", "separation", "docking-port", "same-tree",
+        "scene-ts", "unfinished-flight", "deferred-spawn", "leaf-placement"]
+
+[fixture]
+saveTemplate = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  # A. SEPARATE the tender and commit: its slot is open (SWL-3's step A).
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl4-undock" },                        expect = "OK" },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl4-dropped-${r1.count}-${r1.rp0}-${r1.rp0slot1open}" }, expect = "OK" },
+  # B. The player's Fly on the tender from the Tracking Station, and its commit.
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "10" },                   expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "swl4-gap" },                            expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "swl4-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl4-fly" },                           expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "LABX Orbital Lab Probe" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl4-commit" },                        expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl4-flown-on-${r2.count}-${r2.rp0}-${r2.rp0slot1open}" }, expect = "OK" },
+  # C. THE SUBJECT: re-fly the tender from the separation, 27 s, and merge.
+  { cmd = "MissionMark",    args = { label = "swl4-refly" },                         expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${r2.rp0}", slot = "1" },                 expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                              expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                  expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "385", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "swl4-merge" },                         expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "swl4-merged" },                        expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "swl4-merged" },                         expect = "OK", budget = 120 },
+  # D. Fly the re-flown tender past the end of everything that was recorded.
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "swl4-merged", focusPid = "${und.newPid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r3",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl4-points-${r3.count}-end" },        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "405", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "swl4-before-end" },                    expect = "OK" },
+  # The lab comes back at ~411: its second recording is trimmed there, nothing happened after.
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "510", maxRate = "10" },                   expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "520", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "swl4-place" },                         expect = "OK" },
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ts", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED (see NUMBERS); read on the first flight.
+count = { min = 5, max = 5 }
+
+# Report-only until the first green flight: both slots are closed, so the point is gone; the
+# tender's two recordings are replaced; a science-mode tender has no action to tombstone.
+[expectations.rewind]
+rewindPoints  = { min = 0, max = 0 }
+supersedeRows = { min = 2, max = 2 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+vesselNames    = { "LABX Orbital Lab" = { min = 1, max = 1 }, "LABX Orbital Lab Probe" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # --- A and B: SWL-3's measured path, the slot open twice on one rewind point ---
+  "CommitTree promoted rec=[0-9a-f]{32} vessel='LABX Orbital Lab Probe' slot=1 rp=rp_[0-9a-f]{32} reason=stableLeafUnconcluded to CommittedProvisional",
+  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=swl4-fly .*?\\[SwitchSegment\\] created intentId=\\S+ [^\\r\\n]*parentRecId=\\1 segmentRecId=",
+  "(?s)MISSIONMARK label=swl4-dropped-1-(rp_[0-9a-f]{32})-true .*?MISSIONMARK label=swl4-flown-on-1-\\1-true ",
+  # --- C: the slot is not sealed by the ship's own later flight: the Re-Fly starts ---
+  "(?s)MISSIONMARK label=swl4-refly .*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1\\..*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 activePid=[1-9][0-9]*.*?recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly reFlyMarker=true.*?MISSIONMARK label=swl4-merge ",
+  # THE SUBJECT: the first stretch and the continuation are both replaced by the attempt.
+  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=swl4-merge (?:(?!MISSIONMARK label=swl4-merged ).)*?rel=rsr_[0-9a-f]{32} old=\\1 new=rec_[0-9a-f]{32}",
+  "(?s)MISSIONMARK label=swl4-fly .*?\\[SwitchSegment\\] created [^\\r\\n]*segmentRecId=([0-9a-f-]{32,36}) .*?MISSIONMARK label=swl4-merge (?:(?!MISSIONMARK label=swl4-merged ).)*?rel=rsr_[0-9a-f]{32} old=\\1 new=rec_[0-9a-f]{32}",
+  "(?s)MISSIONMARK label=swl4-merge .*?Added 2 supersede relations for subtree rooted at \\S+ .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=swl4-merged ",
+  "(?s)MISSIONMARK label=swl4-merge .*?provisional=rec_[0-9a-f]{32} mergeState=Immutable terminalKind=\\S+ [^\\r\\n]*slot=1 rp=rp_",
+  "MISSIONMARK label=swl4-points-0-end ",
+  # --- D: the lab comes back once, after its recording ended, on the right orbit. The cell only
+  # compares ships Parsek spawned, so the tender the player flew on is not in it. ---
+  "(?s)MISSIONMARK label=swl4-before-end .*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9].*?MISSIONMARK label=swl4-place ",
+  "LeafPlacement: rec=\\S+ vessel='LABX Orbital Lab' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
+  "LeafPlacement summary: scene=FLIGHT compared=1 ok=1 bad=0 absent=[0-9]+ duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+  "invokerewind refused",
+  "(?s)MISSIONMARK label=swl4-commit .*?continuation tip [^\\r\\n]*concludes the open slot",
+  "listhandles kind=chains .* evaluated=false",
+  # The lab was not re-flown: neither of its recordings may be replaced.
+  "(?s)vessel='LABX Orbital Lab' previousTip=([0-9a-f]{32}) .*?rel=rsr_[0-9a-f]{32} old=\\1 ",
+  # After the merge the tender is the re-flown ship: a spawn of it is a second copy.
+  "(?s)MISSIONMARK label=swl4-merged .*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab Probe\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab Probe\") pid=[1-9]",
+  # One lab, not two.
+  "(?s)MISSIONMARK label=swl4-merged (?:.*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9]){2}",
+  # The lab's first recording ends at 372 and its second starts at 400: no ship between them.
+  "(?s)MISSIONMARK label=swl4-merged (?:(?!MISSIONMARK label=swl4-before-end ).)*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9]",
+  # The replaced continuation still drawn as a ghost beside the new flight.
+  "(?s)MISSIONMARK label=swl4-fly .*?\\[SwitchSegment\\] created [^\\r\\n]*segmentRecId=([0-9a-f]{8})[0-9a-f-]+ .*?MISSIONMARK label=swl4-merged .*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+[runtime]
+# Four loads and a Fly (300 s each), two commits, a merge, four saves and about 6 minutes of waits.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

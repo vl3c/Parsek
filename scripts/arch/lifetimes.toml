@@ -227,6 +227,7 @@ SidecarGateRewrites = "process: monotonic count of recordings whose sidecars the
 prelaunchEntryLedgerActionIds = "process: Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9"
 lastWrittenSaveStamp = "process: the stamp the last OnSave of the process wrote"
 CurrentTimelineUTProviderForTesting = "test-hook"
+SessionEndWorldForTesting = "test-hook"
 initialLoadDone = "process: the cold-branch selector, false until the first cold branch"
 lastOnSaveScene = "process: scene of the last OnSave"
 lastSaveFolder = "process: folder-change detector owned by DetectSaveFolderChange"
