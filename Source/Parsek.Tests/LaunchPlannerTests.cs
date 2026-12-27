@@ -399,6 +399,11 @@ namespace Parsek.Tests
             Assert.True(routeBefore.TurnsGroundLaunch && routeBefore.UsesTripStations);
             Assert.True(route.Settings.MayCircle && route.Settings.OneShipAtATime && route.Settings.TurnsGroundLaunch);
             Assert.False(route.Settings.TimesLoneStation);
+            // What 1.0.7 changed for loops: not for a route, nor for a run that left on the clock of 1.0.6.
+            bool[] Of107(LaunchSettings s) => new[] { s.UntouchedFliesOneShip, s.LeavesOutOwnShips, s.KeepsEarlyBurns, s.KnowsLoneStands };
+            Assert.All(Of107(loop.Settings), Assert.True);
+            foreach (LaunchSettings s in new[] { route.Settings, before, LaunchSettings.For(loop.Mission, default(UnitTiming).AsOf106()) })
+                Assert.All(Of107(s), Assert.False);
             foreach (LaunchPlanRequest r in new[] { loop, route })
             {
                 Assert.True(r.Settings.UsesTripStations);

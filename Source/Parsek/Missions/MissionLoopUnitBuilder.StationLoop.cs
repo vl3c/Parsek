@@ -10,7 +10,7 @@ namespace Parsek
     {
         /// <summary>Whether an interval nobody set (10 s, or Auto's 30 s: shorter than any flight) asks for
         /// copies side by side like one the player set. It does not (the planner's choice, the owner may
-        /// change it): such a loop flies one ship after the other, timed by its stations.</summary>
+        /// change it): such a loop flies one ship after the other.</summary>
         internal static readonly bool UntouchedIntervalAsksForCopies = false;
 
         /// <summary>True when <paramref name="mission"/>, repeated every
@@ -18,11 +18,14 @@ namespace Parsek
         internal static bool CopiesOverlap(
             Mission mission, double overlapCadenceSeconds, double spanSeconds, bool untouchedAsks)
         {
-            bool untouched = mission.LoopTimeUnit == LoopTimeUnit.Auto
+            return overlapCadenceSeconds < spanSeconds && (untouchedAsks || !IsUntouchedInterval(mission));
+        }
+
+        /// <summary>True for an interval nobody set: the one a mission is made with, or Auto. Pure.</summary>
+        internal static bool IsUntouchedInterval(Mission mission)
+            => mission.LoopTimeUnit == LoopTimeUnit.Auto
                 || (mission.LoopTimeUnit == LoopTimeUnit.Sec
                     && mission.LoopIntervalSeconds == LoopTiming.UntouchedLoopIntervalSentinel);
-            return overlapCadenceSeconds < spanSeconds && (untouchedAsks || !untouched);
-        }
 
         /// <summary>
         /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a

@@ -174,10 +174,10 @@ namespace Parsek.Tests
             Assert.Equal(100.0, unit.SpanStartUT);               // min start
             Assert.Equal(410.0, unit.SpanEndUT);                 // max end
             Assert.Equal(310.0, unit.CadenceSeconds);            // span-clock cadence Auto: span (310 >= MinCycle)
-            // Auto overlap cadence = the GLOBAL auto-loop interval (NOT the span), like single
-            // recordings. 30 < 310 span -> the mission self-overlaps.
-            Assert.Equal(DefaultAutoInterval, unit.OverlapCadenceSeconds);
-            Assert.True(unit.OverlapCadenceSeconds < (unit.SpanEndUT - unit.SpanStartUT));
+            // An interval nobody set asks for no copies: one ship after the other, although the global
+            // auto-loop interval is shorter than the span (30 < 310).
+            Assert.Equal(310.0, unit.OverlapCadenceSeconds);
+            Assert.False(GhostPlaybackLogic.OverlapsItself(unit));
             // Every member resolves to the same owner.
             Assert.True(set.IsMember(1) && set.IsMember(2));
             Assert.Equal(0, set.OwnerByIndex[2]);
@@ -311,9 +311,8 @@ namespace Parsek.Tests
             var set = Build(missions, new[] { tree }, committed, autoInterval: 400.0);
 
             Assert.True(set.TryGetUnitForMember(0, out var unit));
-            Assert.Equal(400.0, unit.OverlapCadenceSeconds);  // Auto overlap cadence = global interval
-            double span = unit.SpanEndUT - unit.SpanStartUT;
-            Assert.False(unit.OverlapCadenceSeconds < span);  // >= span -> single span instance
+            Assert.Equal(310.0, unit.CadenceSeconds);         // the next ship leaves when the last has ended
+            Assert.False(GhostPlaybackLogic.OverlapsItself(unit));
         }
 
         [Fact]

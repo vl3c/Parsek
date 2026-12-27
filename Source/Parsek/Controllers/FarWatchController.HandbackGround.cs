@@ -14,8 +14,9 @@ namespace Parsek
     /// </summary>
     internal sealed partial class FarWatchController
     {
-        // The ship's height over the ground at the hand-over out (stock's ray from the vessel
-        // transform, layer 15), NaN when no ray hit or the ship has no settle check.
+        // The ship's height over the ground at the hand-over out (from the vessel transform, layer
+        // 15; a little under zero when the root part's origin is under the surface it stands on),
+        // NaN when no ray hit or the ship has no settle check.
         private double shipRestHeight = double.NaN;
 
         // The PRELAUNCH guard: the ship whose stock spawn flag the watch set, its value before,
@@ -35,6 +36,11 @@ namespace Parsek
         private double groundHoldRestHeight = double.NaN;
         private int groundHoldReadyTicks;
         private int groundHoldTicks;
+
+        // Ticks in a row the ground was not where the ship rests on it, and whether stock was
+        // asked to build it anew (once per watch).
+        private int groundOffTicks;
+        private bool groundRebuilt;
 
         // The controls stock itself locks while it waits for a vessel's ground (`physicsHold`,
         // Vessel.AddPhysicsHoldLock): everything but the interface, map, pause, camera and quickload.
@@ -130,7 +136,92 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The teardown found no ground under the vessel: the watch ends and the player has the
+        /// One tick with ground under the vessel: whether that ground is not where the ship rests
+        /// on it (<see cref="FarWatchHandbackGround.IsOffItsGround"/>), with what is done about it.
+        /// While true the ship is not released.
+        /// </summary>
+        private bool StepGroundMismatch(Vessel v, double restHeight)
+        {
+            double now = double.NaN;
+            bool packed = v.loaded && v.packed;
+            if (packed && v.Landed && !v.Splashed && FarWatchHandbackGround.IsRestHeight(restHeight))
+                now = ReadGroundHeight(v, restHeight);
+            FarWatchGroundPlacement kind = FarWatchHandbackGround.DecidePlacement(true, v.Landed, v.Splashed, packed,
+                restHeight, now).Kind;
+            bool off = FarWatchHandbackGround.IsOffItsGround(kind);
+            int before = groundOffTicks;
+            groundOffTicks = off ? groundOffTicks + 1 : 0;
+            FarWatchGroundFixStep step = FarWatchHandbackGround.DecideGroundFix(off, groundOffTicks, groundRebuilt);
+            if (step == FarWatchGroundFixStep.Realign)
+                terrainAlign.Clear();
+            else if (step == FarWatchGroundFixStep.Rebuild)
+            {
+                groundRebuilt = true;
+                RebuildGroundCore(v.mainBody);
+                terrainAlign.Clear();
+            }
+            if (step == FarWatchGroundFixStep.Realign || step == FarWatchGroundFixStep.Rebuild || (!off && before > 0))
+                ParsekLog.Info(Tag, FarWatchHandbackGround.FormatGroundMismatchLine(step, kind, v.persistentId,
+                    restHeight, now, off ? groundOffTicks : before));
+            return off;
+        }
+
+        /// <summary>
+        /// The signed height of the vessel transform (the root part) over the ground it stands on;
+        /// NaN with none. Stock's ray (<c>GetHeightFromTerrain</c>) starts at the root, so when
+        /// the reload sets a low root a few centimetres under the surface it misses that surface
+        /// and finds nothing, or what lies below a runway. So every surface from
+        /// <see cref="FarWatchHandbackGround.GroundNearAboveMeters"/> over the root down counts
+        /// too, and <see cref="FarWatchHandbackGround.PickSurface"/> takes one. Higher up only terrain counts: a
+        /// roof is no ground, and nobody stands under terrain. Not
+        /// <see cref="RaycastGroundUnder"/>'s hit, which is under the center of mass.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadGroundHeight(Vessel v, double restHeight)
+        {
+            float lower = v.GetHeightFromTerrain(true);
+            double best = lower >= 0f ? lower : double.NaN;
+            best = PickSurfaceUnder(v, restHeight, best, FarWatchHandbackGround.GroundNearAboveMeters, false);
+            if (!FarWatchHandbackGround.IsWithinPlacement(restHeight, best))
+                best = PickSurfaceUnder(v, restHeight, best, FarWatchHandbackGround.GroundRayStartMeters, true);
+            return best;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double PickSurfaceUnder(Vessel v, double restHeight, double best, double above, bool terrainOnly)
+        {
+            Vector3 root = v.vesselTransform.position;
+            Vector3 up = (Vector3)((Vector3d)root - v.mainBody.position).normalized;
+            RaycastHit[] hits = Physics.RaycastAll(root + up * (float)above, -up,
+                (float)(above + FarWatchHandbackGround.GroundRayLengthMeters(restHeight)), 1 << 15, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+                if (!terrainOnly || hits[i].collider.GetComponentInParent<PQ>() != null)
+                    best = FarWatchHandbackGround.PickSurface(restHeight, best, hits[i].distance - above);
+            return best;
+        }
+
+        /// <summary>
+        /// Stock's own full rebuild of the body's ground, the one it runs for a body the active
+        /// vessel left and came back to (<c>PQSMod_CelestialBodyTransform.OnPreUpdate</c>).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RebuildGroundCore(CelestialBody body)
+        {
+            try
+            {
+                PQS sphere = body != null ? body.pqsController : null;
+                if (sphere != null && sphere.isActiveAndEnabled)
+                    sphere.ResetAndWait();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "ground rebuild threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// The teardown found no ground under the vessel, or ground that is not where the ship
+        /// rests on it: the watch ends and the player has the
         /// camera back, but the vessel stays on rails (<see cref="TickGroundHold"/>) with its
         /// controls locked, because stock stages a packed vessel too.
         /// </summary>
@@ -143,9 +234,9 @@ namespace Parsek
             groundHoldTicks = 0;
             InputLockManager.SetControlLock(GroundHoldLockMask, GroundHoldLockId);
             ParsekLog.Warn(Tag, string.Format(ic,
-                "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3}",
+                "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3} offTicks={4}",
                 spawned ? "spawned vessel" : "ship", teardownTicks, v.persistentId,
-                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic)));
+                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic), groundOffTicks));
         }
 
         /// <summary>One physics tick while Idle: the vessel kept on rails for want of ground under it.</summary>
@@ -158,7 +249,27 @@ namespace Parsek
             bool alive = IsVesselAliveCore(v) && v.mainBody != null;
             bool active = alive && IsActiveVesselCore(v);
             RaycastHit hit;
-            groundHoldReadyTicks = active && RaycastGroundUnder(v, groundHoldRestHeight, out hit) ? groundHoldReadyTicks + 1 : 0;
+            if (active && terrainAlign.Tick())
+                groundHoldReadyTicks = 0;
+            bool ground = active && RaycastGroundUnder(v, groundHoldRestHeight, out hit);
+            if (!ground)
+                groundOffTicks = 0;
+            else if (StepGroundMismatch(v, groundHoldRestHeight))
+                ground = false;
+            groundHoldReadyTicks = ground ? groundHoldReadyTicks + 1 : 0;
+            if (active && v.loaded && v.packed
+                && FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(groundHoldTicks, groundOffTicks, groundRebuilt)
+                && FarWatchHandbackGround.IsSurface(ReadGroundHeight(v, groundHoldRestHeight)))
+            {
+                double restNow = groundHoldRestHeight;
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "ground under the ship stayed where it is after stock built it anew; the ship is put on it and released pid={0} ticks={1} offTicks={2}",
+                    v.persistentId, groundHoldTicks, groundOffTicks));
+                EndGroundHold();
+                PlaceShipForRelease(v, restNow, true);
+                ArmShipSettle(v);
+                return;
+            }
             switch (FarWatchHandbackGround.DecideGroundHold(alive, active, alive && v.loaded, alive && v.packed,
                 groundHoldReadyTicks, HoldTicksAfterTerrain))
             {
@@ -211,10 +322,28 @@ namespace Parsek
                 return;
             float h = ship.GetHeightFromTerrain(true);
             shipRestHeight = h >= 0f ? h : double.NaN;
+            // A root resting a little under the surface: stock's ray misses it or reads what is below.
+            double near = ReadSurfaceOverRootCore(ship);
+            if (near < 0.0)
+                shipRestHeight = near;
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "ship rest height captured shipPid={0} heightFromTerrainM={1} packed={2} sit={3}",
                 ship.persistentId, double.IsNaN(shipRestHeight) ? "nan" : shipRestHeight.ToString("F3", ic),
                 ship.packed, ship.situation));
+        }
+
+        /// <summary>The first surface from <see cref="FarWatchHandbackGround.RestBelowSurfaceMaxMeters"/> over the root down, as a signed height; NaN with none.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadSurfaceOverRootCore(Vessel v)
+        {
+            double above = FarWatchHandbackGround.RestBelowSurfaceMaxMeters;
+            Vector3 root = v.vesselTransform.position;
+            Vector3 up = (Vector3)((Vector3d)root - v.mainBody.position).normalized;
+            RaycastHit hit;
+            return Physics.Raycast(root + up * (float)above, -up, out hit,
+                (float)(above + FarWatchHandbackGround.GroundRayLengthMeters(double.NaN)), 1 << 15, QueryTriggerInteraction.Ignore)
+                ? hit.distance - above
+                : double.NaN;
         }
 
         /// <summary>
@@ -364,8 +493,10 @@ namespace Parsek
         /// At the hold release of the ship's hand-back, before stock unpacks it: put the packed
         /// ship back at its rest height over the ground (the altitude stock's rails placement
         /// reads), so it unpacks with no gap to fall. One decision line.
+        /// <paramref name="groundAsItIs"/>: the ground hold gave the ground up as it is, so the
+        /// placement has no upper bound.
         /// </summary>
-        private void PlaceShipForRelease(Vessel s, double restHeight)
+        private void PlaceShipForRelease(Vessel s, double restHeight, bool groundAsItIs = false)
         {
             bool alive = IsVesselAliveCore(s);
             bool landed = alive && s.Landed;
@@ -373,12 +504,11 @@ namespace Parsek
             bool packed = alive && s.loaded && s.packed;
             double before = double.NaN;
             if (packed && landed && !splashed)
-            {
-                float h = s.GetHeightFromTerrain(true);
-                before = h >= 0f ? h : double.NaN;
-            }
+                before = ReadGroundHeight(s, restHeight);
             FarWatchGroundPlacementDecision d = FarWatchHandbackGround.DecidePlacement(alive, landed, splashed, packed,
                 restHeight, before);
+            if (groundAsItIs && d.Kind == FarWatchGroundPlacement.TooFar)
+                d = FarWatchHandbackGround.PlaceOnGroundAsItIs(restHeight, before);
             double altBefore = alive ? s.altitude : double.NaN;
             double after = before;
             if (d.Kind == FarWatchGroundPlacement.Placed)
@@ -387,8 +517,7 @@ namespace Parsek
                 {
                     s.altitude += d.DeltaMeters;
                     s.SetPosition(s.mainBody.GetWorldSurfacePosition(s.latitude, s.longitude, s.altitude));
-                    float h = s.GetHeightFromTerrain(true);
-                    after = h >= 0f ? h : double.NaN;
+                    after = ReadGroundHeight(s, restHeight);
                 }
                 catch (Exception ex)
                 {

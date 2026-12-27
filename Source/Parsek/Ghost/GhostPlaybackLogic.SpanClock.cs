@@ -308,11 +308,12 @@ namespace Parsek
                 (Launches as SteppedLaunches)?.Bind(this);
             }
 
-            private LoopUnit(in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded)
+            private LoopUnit(in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded, OwnShips ownShips)
             {
                 this = from;
                 StationApproach = stationApproach;
                 StationsAsRecorded = stationsAsRecorded;
+                OwnShips = ownShips;
             }
 
             private LoopUnit(in LoopUnit from, int rowsMovedBy)
@@ -415,13 +416,18 @@ namespace Parsek
 
             /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
             internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
-                => new LoopUnit(this, stationApproach, StationsAsRecorded);
+                => new LoopUnit(this, stationApproach, StationsAsRecorded, OwnShips);
 
-            /// <summary>The stations this loop flies to as its recordings left them, the real ones being
-            /// elsewhere (<see cref="StationsAsFlown"/>); null for none and for a route. Runtime-only.</summary>
+            /// <summary>The vessels no ghost of this loop is drawn beside where the real one is: the stations it flies to as
+            /// its recordings left them, the real ones being elsewhere (<see cref="StationsAsFlown"/>), and the ships that came
+            /// with the flight (<see cref="OwnShips"/>). Null for none and for a route. Runtime-only.</summary>
             internal uint[] StationsAsRecorded { get; }
 
-            internal LoopUnit WithStationsAsRecorded(uint[] pids) => new LoopUnit(this, StationApproach, pids);
+            /// <summary>The ships that came with the flight of a loop; null for a route and for a run that ends as it left on
+            /// an earlier timing. Runtime-only.</summary>
+            internal OwnShips OwnShips { get; }
+
+            internal LoopUnit WithVesselsAsRecorded(uint[] pids, OwnShips ownShips) => new LoopUnit(this, StationApproach, pids, ownShips);
 
             /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
             /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
@@ -1324,8 +1330,8 @@ namespace Parsek
             /// <summary>Number of distinct units in this set.</summary>
             internal int Count => unitsByOwner.Count;
 
-            /// <summary>The stations the loop that draws recording <paramref name="recordingId"/> of
-            /// <paramref name="committed"/> flies to as its recordings left them, the real ones being elsewhere
+            /// <summary>The vessels the loop that draws recording <paramref name="recordingId"/> of
+            /// <paramref name="committed"/> has as recorded, wherever the real ones are
             /// (<see cref="LoopUnit.StationsAsRecorded"/>): none of ITS ghosts is placed beside a real one. Another
             /// flight to the same station has its own answer. Null for none.</summary>
             internal uint[] StationsAsRecordedFor(string recordingId, IReadOnlyList<IPlaybackTrajectory> committed)

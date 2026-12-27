@@ -188,7 +188,7 @@ namespace Parsek
                     }
                     if (refused == null)
                     {
-                        units.Add(unit.WithStationsAsRecorded(plan.Recorded.StationsAsRecorded));
+                        units.Add(unit.WithVesselsAsRecorded(plan.Recorded.StationsAsRecorded, plan.Recorded.OwnShips));
                         firstLaunch.Add(first);
                     }
                 }

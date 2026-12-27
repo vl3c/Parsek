@@ -238,13 +238,32 @@ def _fixture_bytes(fixture, moon):
     return tree, ut0, end, save_ut, segs
 
 
+# The flight begins and ends in orbit and touches no ground, so it is flown turned to where the
+# moon is (planner method `turned-to-moon`, MoonTurn.AnyTime) and may leave at any time: the
+# planner offers a launch every 1/360 of the moon's lap, counted from the recorded start, and one
+# ship flies at a time, so the next one leaves on the first of those after the flight.
+LAUNCHES_PER_LAP = 360
+# How many of them the first launch lets pass. Laythe and Tylo go round Jool's equator and are on
+# the turned path every time. Bop and Pol are tilted: each launch is aimed at the moon on its last
+# leg, and Pol can not be reached on these. Read off the planner, by JoolMoonLaneSpecTests (xUnit).
+OUT_OF_REACH = {"Laythe": 0, "Tylo": 0, "Bop": 0, "Pol": 79}
+
+
+def _launch_step(moon):
+    return 2 * math.pi * math.sqrt(SMA[moon] ** 3 / MU_JOOL) / LAUNCHES_PER_LAP
+
+
+def _first_launch(ut0, switched_on_ut, moon):
+    step = _launch_step(moon)
+    n = math.ceil((switched_on_ut - ut0) / step - 1e-9) + OUT_OF_REACH[moon]
+    return ut0 + n * step
+
+
 def _derived_jumps(fixture, moon):
     tree, ut0, end, save_ut, segs = _fixture_bytes(fixture, moon)
     moon_segs = [s for s in segs if s[2] == moon]
     seam, last_end = moon_segs[0][0], max(s[1] for s in moon_segs)
-    period = 2 * math.pi * math.sqrt(SMA[moon] ** 3 / MU_JOOL)
-    k = math.ceil((max(save_ut, end) - ut0) / period - 1e-9)
-    anchor = ut0 + k * period
+    anchor = _first_launch(ut0, max(save_ut, end), moon)
     seam_off = seam - ut0
     park_off = seam_off + (last_end - seam) + 0.707 * (end - last_end)
     jumps = [round(anchor + seam_off + o) for o in (-180, -60, 140)] + [round(anchor + park_off)]
@@ -261,6 +280,14 @@ class ReplayLaneTests(unittest.TestCase):
     def test_the_recipe_reproduces_v16ms_committed_cycle_one(self):
         _tree, jumps, _clear = _derived_jumps("laythe-orbit-recorded", "Laythe")
         self.assertEqual(jumps, _spec_jumps("V16M-laythe-player-loop.toml")[:4])
+
+    def test_the_first_launch_stands_however_long_the_lane_takes_to_switch_the_loop_on(self):
+        # The lanes switch it on 1.2 to 1.4 s after the save's clock (KSP.log of the flights of
+        # 2026-12-23 and 2026-12-26); 20 s later it is still the same launch.
+        for moon, (_name, fixture) in V_LANES.items():
+            _tree, ut0, end, save_ut, _segs = _fixture_bytes(fixture, moon)
+            first = _first_launch(ut0, max(save_ut, end), moon)
+            self.assertEqual(first, _first_launch(ut0, save_ut + 20.0, moon), moon)
 
     def test_each_v_lane_jump_table_is_derived_from_its_fixture(self):
         for moon in ("Tylo", "Bop", "Pol"):

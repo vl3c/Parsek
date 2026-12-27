@@ -48,13 +48,13 @@ if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
 import ledgeraudit  # noqa: E402
+import slimrun  # noqa: E402  (finds the KSP.log a slim run kept elsewhere)
 
 try:
     import tomllib  # Python 3.11+
 except ImportError:  # pragma: no cover - the harness itself requires 3.11
     tomllib = None
 
-LOG_NAMES = ("KSP.log", "KSP.log.gz")
 LEDGER_RELPATH = os.path.join("Parsek", "GameState", "ledger.pgld")
 # A run folder holds the log at its top or one level down (collect-logs output,
 # a `_shots` dir); deeper hits are someone else's snapshot.
@@ -77,25 +77,27 @@ def _depth(root: str, path: str) -> int:
 
 
 def find_log(target: str) -> str:
+    """The run's log: plain, gzipped, or where a KSP.log.where.txt points."""
     if os.path.isfile(target):
         return target
     if not os.path.isdir(target):
+        found = slimrun.resolve_log(target)
+        if found:
+            return found
         raise UsageError("no such run folder or log: %s" % target)
-    for name in LOG_NAMES:
-        p = os.path.join(target, name)
-        if os.path.isfile(p):
-            return p
     hits = []
-    for dirpath, dirnames, filenames in os.walk(target):
+    for dirpath, dirnames, _files in os.walk(target):
         if _depth(target, dirpath) >= LOG_SEARCH_DEPTH:
             dirnames[:] = []
-        for name in LOG_NAMES:
-            if name in filenames:
-                hits.append(os.path.join(dirpath, name))
+        found = slimrun.resolve_log(os.path.join(dirpath, "KSP.log"))
+        if found and dirpath == target:
+            return found
+        if found:
+            hits.append((os.path.join(dirpath, "KSP.log"), found))
         dirnames.sort()
     if not hits:
         raise UsageError("no KSP.log or KSP.log.gz in %s" % target)
-    return sorted(hits)[0]
+    return sorted(hits)[0][1]
 
 
 def find_ledgers(run_dir: Optional[str]) -> List[Tuple[str, str]]:
@@ -178,7 +180,7 @@ def run(argv: Optional[List[str]] = None) -> int:
     text = ledgeraudit.render(result)
     write_text_safely(text)
     if not args.no_write:
-        out = args.out or os.path.join(run_dir or os.path.dirname(os.path.abspath(log_path)),
+        out = args.out or os.path.join(run_dir or os.path.dirname(os.path.abspath(args.target)),
                                        "audit.txt")
         try:
             with open(out, "w", encoding="utf-8", newline="\n") as fh:
