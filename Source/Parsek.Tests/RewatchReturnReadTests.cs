@@ -104,10 +104,10 @@ namespace Parsek.Tests
             {
                 if (read >= 60 || !lengths.Add(new FileInfo(path).Length / 200))
                     continue;
-                SnapshotQuickRead.BeginColdLoad(rewatchReturn: false);
+                SnapshotQuickRead.ResetForTesting();
                 if (!SnapshotSidecarCodec.TryLoad(path, out ConfigNode stock, out _))
                     continue;
-                SnapshotQuickRead.BeginColdLoad(rewatchReturn: true);
+                SnapshotQuickRead.BeginColdLoad();
                 Assert.True(SnapshotSidecarCodec.TryLoad(path, out ConfigNode quick, out _));
                 string difference = FirstDifference(stock, quick, "");
                 Assert.True(difference == null, path + difference);
@@ -305,7 +305,7 @@ namespace Parsek.Tests
         {
             RecordingStore.ResetSaveScopedStateForLoad(out _);
             SidecarVersionResolution.BeginForTesting(new Dictionary<string, int> { [named.RecordingId] = 1 });
-            SnapshotQuickRead.BeginColdLoad(rewatchReturn: true);
+            SnapshotQuickRead.BeginColdLoad();
             try
             {
                 return RecordingSidecarStore.LoadRecordingFiles(named);
@@ -331,7 +331,7 @@ namespace Parsek.Tests
             Assert.Null(FirstDifference(written.GhostVisualSnapshot, loaded.GhostVisualSnapshot, ""));
             Assert.Equal(written.Points.Select(p => p.altitude), loaded.Points.Select(p => p.altitude));
             Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
-                && l.Contains("Snapshot texts read after the rewatch: quick=2 stock=0"));
+                && l.Contains("Snapshot texts read in a cold load: quick=2 stock=0"));
 
             long reads = SidecarVerifiedStamps.PayloadReads;
             Assert.True(RecordingSidecarStore.AreRecordingFilesCurrentForSave(loaded, out string reason), reason);
@@ -360,13 +360,14 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void DamagedSnapshot_FailsTheSame_InEveryColdLoad(bool afterRewatch)
+        public void DamagedSnapshot_FailsTheSame_WithEitherReader(bool coldLoad)
         {
             Recording written = Written("a", "Ship", 1000.0);
             byte[] bytes = File.ReadAllBytes(Vessel("a"));
             bytes[bytes.Length / 2] ^= 0xFF;
             File.WriteAllBytes(Vessel("a"), bytes);
-            SnapshotQuickRead.BeginColdLoad(afterRewatch);
+            if (coldLoad)
+                SnapshotQuickRead.BeginColdLoad();
             Assert.False(SnapshotSidecarCodec.TryLoad(Vessel("a"), out ConfigNode node, out _));
             Assert.Null(node);
             Assert.Equal(0, SnapshotQuickRead.QuickCount);
@@ -416,7 +417,7 @@ namespace Parsek.Tests
 
                 RecordingStore.ResetSaveScopedStateForLoad(out _);
                 Assert.Equal(0, SidecarVerifiedStamps.Count);
-                SnapshotQuickRead.BeginColdLoad(rewatchReturn: false);
+                SnapshotQuickRead.ResetForTesting();
                 Recording loaded = AsNamedByTheSave(theirs);
                 Assert.True(RecordingSidecarStore.LoadRecordingFiles(loaded), loaded.SidecarLoadFailureReason);
                 Assert.Equal(0, SnapshotQuickRead.QuickCount);
@@ -431,13 +432,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OnLoad_OpensTheQuickReadForTheRewatchReturnAlone_AndAlwaysEndsIt()
+        public void OnLoad_OpensTheQuickReadForEveryColdLoad_AndAlwaysEndsIt()
         {
             string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekScenario.cs");
             string code = SourceScanText.ReadCode(dir);
-            Assert.Contains(
-                "SnapshotQuickRead.BeginColdLoad(coldReason == LoadReconcilePolicy.ColdReasonRewatchReturn);", code);
+            Assert.Contains("SnapshotQuickRead.BeginColdLoad();", code);
             int final = code.IndexOf("SidecarVersionResolution.End(", StringComparison.Ordinal);
             int block = code.LastIndexOf("finally", final, StringComparison.Ordinal);
             int end = code.IndexOf("SnapshotQuickRead.End();", block, StringComparison.Ordinal);

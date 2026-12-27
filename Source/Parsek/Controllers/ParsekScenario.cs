@@ -2466,7 +2466,7 @@ namespace Parsek
             // Recording hydration from here to the end of this OnLoad reads the sidecar
             // versions the save names (design-load-restores-the-save.md 4.4).
             SidecarVersionResolution.BeginColdLoad(node);
-            SnapshotQuickRead.BeginColdLoad(coldReason == LoadReconcilePolicy.ColdReasonRewatchReturn);
+            SnapshotQuickRead.BeginColdLoad();
 
             // A recording file the collector quarantined goes back before hydration when
             // this save names it (design-load-restores-the-save.md 4.5).

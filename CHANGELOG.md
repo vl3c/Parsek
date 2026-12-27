@@ -26,6 +26,8 @@ Not released yet.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
+  after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
   planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
 - **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long
@@ -34,13 +36,21 @@ Not released yet.
   really lost explode. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **The far watch camera no longer stops for a moment while a fast ship flies on** where one of its
   recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
+- **Watching a loop that starts at an undock stays with the ship** when the next run begins, not the
+  station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
+- **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
+  in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
+- **A ghost in orbit no longer stands still for the last seconds of its recording.**
+  (GHOST-STANDS-STILL-AT-A-SECTION-END)
+- **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
+  between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
-- **The first load after starting KSP is faster** in a career with many save files.
+- **Loading a career with many recordings or save files is faster,** most of all the first time.
   (LOAD-SLOW-MANY-SAVES)
 - **The Recordings tab opens faster in a long career,** and opens all its folders without a long
   stop. (RECORDINGS-TAB-SLOW-FIRST-FRAME)
@@ -48,6 +58,10 @@ Not released yet.
   long career, and the Recordings window stops it less often. (LIST-WINDOW-HITCH-EVERY-5-S)
 - **The Timeline's first readable row always shows Funds and Science,** also when the row above it
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
+- **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
+  (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
+- **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
+  seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 
 ## 1.0.6
 

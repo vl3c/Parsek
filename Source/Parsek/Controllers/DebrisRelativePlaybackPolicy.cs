@@ -511,6 +511,16 @@ namespace Parsek
         /// one instant hold none.</summary>
         internal const double CarryOnMinBaselineSeconds = 0.1;
 
+        /// <summary><see cref="CarryOn"/> for at most <see cref="CarryOnMaxSeconds"/>, whatever the samples' own
+        /// interval: the end of a recording that is drawn to its end either way. Pure.</summary>
+        internal static bool TryCarryOn(List<TrajectoryPoint> samples, double ut, out TrajectoryPoint carried)
+        {
+            carried = default(TrajectoryPoint);
+            return samples != null && samples.Count > 1
+                && ut - samples[samples.Count - 1].ut <= CarryOnMaxSeconds
+                && CarryOn(samples, ut, out carried, out _);
+        }
+
         /// <summary>
         /// Where the last stretch of <paramref name="samples"/> leads at <paramref name="ut"/>: the
         /// last sample moved on at the speed between it and the nearest one at least
