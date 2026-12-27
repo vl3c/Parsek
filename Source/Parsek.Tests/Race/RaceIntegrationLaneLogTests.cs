@@ -107,10 +107,11 @@ namespace Parsek.Tests.Race
             return pattern.Contains("\\[Race") || pattern.Contains("label=rci") || pattern.Contains("rivalGhost") || pattern.Contains("kind=rivals");
         }
 
-        private List<string> RaceReds(string text)
+        // Asked one by one: a pattern that finds nothing can take seconds, and a broken lane is red at its first.
+        private IEnumerable<string> RaceReds(string text)
         {
             return Patterns("required").Where(IsOfTheRace).Where(p => !Regex.IsMatch(text, p))
-                .Concat(Patterns("forbidden").Where(IsOfTheRace).Where(p => Regex.IsMatch(text, p))).ToList();
+                .Concat(Patterns("forbidden").Where(IsOfTheRace).Where(p => Regex.IsMatch(text, p)));
         }
 
         [Theory]
@@ -118,7 +119,8 @@ namespace Parsek.Tests.Race
         public void EveryRacePattern_ReadsWhatTheGameWrites(string lane)
         {
             string text = Play(lane);
-            Assert.True(RaceReds(text).Count == 0, string.Join("\n", RaceReds(text)) + "\n----\n" + text);
+            List<string> reds = RaceReds(text).ToList();
+            Assert.True(reds.Count == 0, string.Join("\n", reds) + "\n----\n" + text);
         }
 
         [Theory]
@@ -139,7 +141,7 @@ namespace Parsek.Tests.Race
         {
             string text = Play(lane), broken = Regex.Replace(text, from, to);
             Assert.True(text != broken, defect + ": '" + from + "' is not in what the lane writes");
-            Assert.True(RaceReds(broken).Count > 0, defect + " would pass");
+            Assert.True(RaceReds(broken).Any(), defect + " would pass");
         }
     }
 }
