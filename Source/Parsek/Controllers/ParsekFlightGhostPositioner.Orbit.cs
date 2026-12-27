@@ -61,10 +61,8 @@ namespace Parsek
                 }
             }
 
-            // A moment the recording left out beside one of the window's own orbits.
-            if (!foundSegment && traj is Parsek.Reaim.ReaimedTrajectory window)
-                foundSegment = OrbitAcrossShortHole.TryFind(
-                    window.Inner?.TrackSections, traj.OrbitSegments, ut, out seg, out segmentIndex, out _);
+            if (!foundSegment)
+                foundSegment = GhostPlaybackEngine.TryFindOrbitAcrossShortHole(traj, ut, out seg, out segmentIndex);
 
             if (!foundSegment)
             {
@@ -143,7 +141,7 @@ namespace Parsek
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             try
             {
-                InterpolateAndPositionEntryCore(index, source, state, ut, ofAWindow: true);
+                InterpolateAndPositionEntryCore(index, source, state, ut);
             }
             finally
             {

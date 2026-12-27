@@ -81,7 +81,7 @@ namespace Parsek
             if (state == null && (state = GroundTurnedQueryState(index, playbackUT)) != null)
                 state.shadowSections = shadowSections;
             // A re-aim window's climb and launch burns are drawn from its recording.
-            var window = traj as Parsek.Reaim.ReaimedTrajectory;
+            IPlaybackTrajectory flown = traj;
             traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
 
@@ -285,10 +285,7 @@ namespace Parsek
                 return true;
             }
 
-            // A window's orbits are its own, as PositionFromOrbitCore reads them.
-            IPlaybackTrajectory flown = window ?? traj;
-            if (OrbitAcrossShortHole.TryFind(window != null ? window.Inner?.TrackSections : traj.TrackSections, flown.OrbitSegments,
-                    playbackUT, out OrbitSegment acrossHole, out int acrossHoleIdx, out _)
+            if (GhostPlaybackEngine.TryFindOrbitAcrossShortHole(flown, playbackUT, out OrbitSegment acrossHole, out int acrossHoleIdx)
                 && TryResolveOrbitWorldPosition(new List<OrbitSegment> { acrossHole }, playbackUT,
                     index * 10000 + acrossHoleIdx, out worldPos, state, coastLeadSeconds, flown))
             {

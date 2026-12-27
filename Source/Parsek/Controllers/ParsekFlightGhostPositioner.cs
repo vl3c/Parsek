@@ -298,9 +298,8 @@ namespace Parsek
                     shift.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
         }
 
-        // ofAWindow: the samples of a re-aim window, whose orbits are not the recorded ones.
         private void InterpolateAndPositionEntryCore(int index, IPlaybackTrajectory traj,
-            GhostPlaybackState state, double ut, bool ofAWindow = false)
+            GhostPlaybackState state, double ut)
         {
             int playbackIdx = state.playbackIndex;
             InterpolationResult interpResult;
@@ -379,23 +378,6 @@ namespace Parsek
                 CoastBridgePlayback.NoteFlightGhostOnBridge(traj.RecordingId, ut, interpResult.altitude);
                 state.SetInterpolated(interpResult);
                 state.playbackIndex = bridgePlaybackIdx;
-                return;
-            }
-
-            // A moment left out between samples and a recorded orbit: on that orbit, in its own cache slot.
-            if (splineSectionIdx < 0 && !ofAWindow
-                && OrbitAcrossShortHole.TryFind(traj, ut, out OrbitSegment acrossHole, out int acrossHoleIdx, out _))
-            {
-                int holePlaybackIdx = playbackIdx;
-                InterpolateAndPosition(state.ghost, traj.Points, new List<OrbitSegment> { acrossHole },
-                    ref holePlaybackIdx, ut, index * 10000 + acrossHoleIdx, out interpResult,
-                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state), skipOrbitSegments: false,
-                    recordingId: traj.RecordingId, sectionIndex: -1,
-                    pointFrameSource: "orbit-across-short-hole",
-                    flatPointSections: traj.TrackSections,
-                    coastTrajectory: traj);
-                state.SetInterpolated(interpResult);
-                state.playbackIndex = holePlaybackIdx;
                 return;
             }
 

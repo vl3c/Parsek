@@ -377,9 +377,8 @@ namespace Parsek.Tests
             Assert.False(EdgeSeam(alone, 0, 100.1));
         }
 
-        // A mother ship of the owner's career, UTs less 28019000: the lander it is recorded beside ended 90 s before, the
-        // section has the one sample it began with, and an orbit-only one follows. It goes on along the way it came.
-        // The same ship 100 km over Kerbin, its last sample read a physics tick early, 0.1 s after the one before.
+        // The mother ship of LoneSampleBeforeACoast below, 100 km over Kerbin, its last sample read a physics tick early,
+        // 0.1 s after the one before.
         // catches: 1.2 km too far or too short after 2.76 s at a speed read from those two, then a step onto the coast.
         [Theory]
         [InlineData(false, 0.0)]
@@ -427,6 +426,8 @@ namespace Parsek.Tests
             }
         }
 
+        // A mother ship of the owner's career, UTs less 28019000: the lander it is recorded beside ended 90 s before, the
+        // section has the one sample it began with, and an orbit-only one follows. It goes on along the way it came.
         private static List<TrackSection> LoneSampleBeforeACoast(double endUT, double previousEndUT = 265.163)
         {
             TrackSection before = Relative(233.683, previousEndUT, previousEndUT), lone = Relative(265.163, endUT, endUT);

@@ -608,7 +608,7 @@ namespace Parsek
             if (approachDraw)
             {
                 renderCtx.currentUT = approachFrame.PositionUT;
-                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), approachFrame);
+                BeginStationApproachDraw(i, traj, StationApproachKey(traj, unit.StationApproachOf(i)), approachFrame);
             }
             bool rendered;
             try

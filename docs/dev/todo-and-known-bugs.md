@@ -276,8 +276,17 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 - Career mission 47: rec d41239ef stops for 0.04 s over the Mun and jumps 24 m, rec 24216999 for 0.18 s at Kerbin and jumps 307 m. Of the 667 recordings of that career, 19 end their samples this way and 30 more places lie in the middle of a recording (up to 0.4 s); two go from the orbit back to samples.
 - Cause: the recorder closes the samples with the last physics frame and opens the stored orbit a few frames later. No section and no orbit holds the moment between. Such a hole counts as covered (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`), but the flat points drew it, held on the last one. Only a predicted orbit was flown back to the last point.
-- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. The drawn ghost, the place every distance reads, the map icon and, past the last sample, the Space Center ask it. A launch that is turned or aimed again asks with its own orbits: the recorded one was 1000 km from them (`eve3-landing-stock`). A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
-- Tests: `GhostJointStepTests`.
+- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. Every draw path of the engine asks it before the flat points (`GhostPlaybackEngine.TryPositionAcrossShortHole`: in range, a loop's ships and its early second one, a model just built, a station approach), and so do the place every distance reads, the map icon and, past the last sample, the Space Center. A launch that is turned or aimed again asks with its own orbits, before the engine swaps it for the recording it borrows its samples from: the recorded orbit was 1000 km from them (`eve3-landing-stock`). With none of its own beside the hole it stays on its samples, the icon too (`GhostMapPresence.NoOrbitOfItsOwn`). A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
+- Not covered: the preview of a recording in flight and the ghosts of a chain (`ParsekFlightPlaybackHost`) place their flat points themselves and still stop over such a hole.
+- Tests: `GhostJointStepTests` (the place read, every draw path of the engine against it, a turned launch with and without an orbit of its own there, a row of orbits without points, the icon, the Space Center; `EveryDrawPathAsksForTheOrbitOverAShortHole_BeforeItsFlatPoints` lists the draw paths, so a new one that does not ask fails).
+
+---
+
+## GHOST-CHILD-IN-ITS-ANCHORS-SHORT-HOLE: a ship recorded beside another one is not carried on over a moment the other's recording left out [FOUND 2026-12-28 by a review, read in the code, not measured; replays and loops, low]
+
+- `OrbitAcrossShortHole` carries a ship over the up to 0.5 s its own recording leaves out beside an orbit. A ship beside it asks `RelativeAnchorResolver` for its anchor's place, and that has a rule of its own: a hole of a few physics ticks is drawn from the anchor's flat points, a longer one has no place at all. `LoopTurnBackBodies.FindOrbitLeftInSpace` finds no section there either, so in a loop over its ground the child can stand for that moment where the ground is and not where its anchor is.
+- Not a small fix: the resolver also serves the recorders, and the orbit has to be the one the launch is drawn on.
+- A doubt from the same review, not checked: a ship recorded relative to a ghost beside an anchor of guessed attitude, before the fix below, holds offsets from where that ghost was drawn then, up to 3.4 km from where it is drawn now. Its own places over the ground are right.
 
 ---
 

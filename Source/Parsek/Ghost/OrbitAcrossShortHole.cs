@@ -26,7 +26,7 @@ namespace Parsek
         {
             orbit = default(OrbitSegment);
             orbitIndex = orbitSection = -1;
-            if (sections == null || orbits == null || orbits.Count == 0)
+            if (sections == null || orbits == null || orbits.Count == 0 || TrajectoryMath.FindTrackSectionForUT(sections, ut) >= 0)
                 return false;
             for (int i = 0; i + 1 < sections.Count; i++)
             {
@@ -36,8 +36,7 @@ namespace Parsek
                     continue;
                 bool leaves = sections[i].referenceFrame == ReferenceFrame.OrbitalCheckpoint;
                 if (!leaves && sections[i + 1].referenceFrame != ReferenceFrame.OrbitalCheckpoint
-                    || IsOnSurface(sections[i]) || IsOnSurface(sections[i + 1])
-                    || TrajectoryMath.FindTrackSectionForUT(sections, ut) >= 0)
+                    || IsOnSurface(sections[i]) || IsOnSurface(sections[i + 1]))
                     return false;
 
                 int beside = leaves ? LastEndingAt(orbits, from) : TrajectoryMath.FindOrbitSegmentIndex(orbits, to);

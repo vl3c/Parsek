@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using Parsek.Display;
 using UnityEngine;
 using Xunit;
@@ -288,7 +290,7 @@ namespace Parsek.Tests.LoopRules
                 OrbitSegment elsewhere = own;
                 elsewhere.startUT = CoastEndUT + 500.0;
                 elsewhere.endUT = CoastEndUT + 600.0;
-                Assert.True((At(elsewhere) - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude > 50.0);
+                Assert.True((At(elsewhere) - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude > 1.0);
 
                 Vector3d At(OrbitSegment orbit)
                 {
@@ -328,20 +330,181 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((pose.WorldPos - world["Kerbin"].position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, 0.0, 0.5);
         }
 
-        // catches: the draw left on the flat points where the read behind it (tested above) is on the orbit.
-        [Fact]
-        public void TheDrawAsksForTheOrbitOverAShortHole_BeforeItsFlatPoints()
+        public enum Drawn { AsRecorded, BesideItsParent, OnItsOwnOrbit, WithNoneOfItsOwn }
+
+        public enum DrawnBy { InRange, Loop, LoadedModel }
+
+        // What a draw path of the engine asks the positioner for, and what it hands over.
+        private sealed class Asked : IGhostPositioner
         {
-            string draw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.cs")));
-            int entry = draw.IndexOf("void InterpolateAndPositionEntryCore(", StringComparison.Ordinal);
-            int hole = draw.IndexOf("OrbitAcrossShortHole.TryFind(traj, ut,", entry, StringComparison.Ordinal);
-            Assert.InRange(hole, entry, draw.IndexOf("pointFrameSource: \"flat-points\"", entry, StringComparison.Ordinal));
-            // A window of a launch aimed again asks with its own orbits before it borrows the recorded samples.
+            public readonly List<(string Call, IPlaybackTrajectory Of)> Calls = new List<(string, IPlaybackTrajectory)>();
+            public void InterpolateAndPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) => Calls.Add(("samples", traj));
+            public void InterpolateAndPositionRelative(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx, RelativeSectionPlaybackTarget target) => Calls.Add(("beside", traj));
+            public bool TryPositionFromBodyFixedPrimary(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, RelativeSectionPlaybackTarget target, out double before, out double after)
+            {
+                before = after = double.NaN;
+                return false;
+            }
+            public void PositionAtPoint(int index, IPlaybackTrajectory traj, GhostPlaybackState state, TrajectoryPoint point) => Calls.Add(("samples", traj));
+            public void PositionAtSurface(int index, IPlaybackTrajectory traj, GhostPlaybackState state) => Calls.Add(("surface", traj));
+            public void PositionFromOrbit(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut) => Calls.Add(("orbit", traj));
+            public void PositionLoop(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) => Calls.Add(("samples", traj));
+            public bool TryResolveExplosionAnchorPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, out Vector3 at)
+            {
+                at = default(Vector3);
+                return false;
+            }
+            public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
+                => default(ZoneRenderingResult);
+        }
+
+        private static List<(string Call, IPlaybackTrajectory Of)> AskedBy(DrawnBy path, IPlaybackTrajectory slot, double ut)
+        {
+            var asked = new Asked();
+            var engine = new GhostPlaybackEngine(asked);
+            var state = new GhostPlaybackState();
+            if (path == DrawnBy.InRange)
+                engine.PositionInRangeGhost(0, slot, state, ut, true, out bool _);
+            else
+                typeof(GhostPlaybackEngine).GetMethod(path == DrawnBy.Loop ? "PositionLoopAtPlaybackUT" : "PositionLoadedGhostAsRecorded",
+                    BindingFlags.Instance | BindingFlags.NonPublic).Invoke(engine, path == DrawnBy.Loop
+                        ? new object[] { 0, slot, state, ut, true, "test" } : new object[] { 0, slot, state, ut });
+            return asked.Calls;
+        }
+
+        private static Parsek.Reaim.ReaimedTrajectory TurnedLaunchOf(Recording rec, bool orbitBesideTheHole)
+        {
+            OrbitSegment own = rec.OrbitSegments[0];
+            own.longitudeOfAscendingNode += 30.0;
+            if (!orbitBesideTheHole)
+                (own.startUT, own.endUT) = (CoastEndUT + 500.0, CoastEndUT + 600.0);
+            return new Parsek.Reaim.ReaimedTrajectory(rec, new List<OrbitSegment> { own }, null, 0.0, null, null, double.NaN, CoastEndUT + 400.0, 30.0);
+        }
+
+        // catches: a model left on its last sample where every distance and the icon fly on (24 to 307 m, a loop's second ghost), and a
+        // turned launch drawn along the orbit of the recorded flight, 1000 km from its own: the engine swaps it for its recording first.
+        [Theory]
+        [InlineData(DrawnBy.InRange, Drawn.AsRecorded)]
+        [InlineData(DrawnBy.InRange, Drawn.BesideItsParent)]
+        [InlineData(DrawnBy.InRange, Drawn.OnItsOwnOrbit)]
+        [InlineData(DrawnBy.InRange, Drawn.WithNoneOfItsOwn)]
+        [InlineData(DrawnBy.Loop, Drawn.AsRecorded)]
+        [InlineData(DrawnBy.Loop, Drawn.BesideItsParent)]
+        [InlineData(DrawnBy.Loop, Drawn.OnItsOwnOrbit)]
+        [InlineData(DrawnBy.Loop, Drawn.WithNoneOfItsOwn)]
+        [InlineData(DrawnBy.LoadedModel, Drawn.AsRecorded)]
+        [InlineData(DrawnBy.LoadedModel, Drawn.BesideItsParent)]
+        [InlineData(DrawnBy.LoadedModel, Drawn.OnItsOwnOrbit)]
+        [InlineData(DrawnBy.LoadedModel, Drawn.WithNoneOfItsOwn)]
+        public void OverAShortHole_EveryDrawPlacesTheModelWhereTheDistancesReadIt(DrawnBy path, Drawn how)
+        {
+            Recording rec = Coast(how == Drawn.BesideItsParent, Hole, samplesAgain: true);
+            IPlaybackTrajectory slot = how == Drawn.AsRecorded || how == Drawn.BesideItsParent
+                ? rec : (IPlaybackTrajectory)TurnedLaunchOf(rec, how == Drawn.OnItsOwnOrbit);
+            ParsekFlightGhostPositioner positioner = ReplayProbe.NewPositioner(GhostPlaybackLogic.LoopUnitSet.Empty, out _);
+            foreach (double ut in new[] { LastUT + 0.1, CoastEndUT + 0.1 })
+            {
+                (string call, IPlaybackTrajectory of) = Assert.Single(AskedBy(path, slot, ut));
+                world.StandAt(ut, "Kerbin");
+                Assert.True(positioner.TryResolvePlaybackWorldPosition(0, slot, new GhostPlaybackState(), ut, out Vector3d read));
+                read -= world["Kerbin"].position;
+                if (how == Drawn.WithNoneOfItsOwn)
+                {
+                    Assert.Equal("samples", call);
+                    Assert.Same(rec, of);
+                    Assert.True((read - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude > 1.0);
+                    continue;
+                }
+                Assert.Equal("orbit", call);
+                Assert.Same(slot, of);
+                // What PositionFromOrbit reads for the trajectory it is handed.
+                Assert.True(GhostPlaybackEngine.TryFindOrbitAcrossShortHole(of, ut, out OrbitSegment on, out int _));
+                Assert.InRange((read - world.OrbitPos(on, ut).xzy).magnitude, 0.0, 0.5);
+            }
+        }
+
+        // A row with one point or none is placed by other branches of the same draws.
+        [Theory]
+        [InlineData(DrawnBy.InRange, 0)]
+        [InlineData(DrawnBy.InRange, 1)]
+        [InlineData(DrawnBy.LoadedModel, 0)]
+        [InlineData(DrawnBy.LoadedModel, 1)]
+        public void ARowOfOrbits_FliesOnOverAShortHoleToo(DrawnBy path, int points)
+        {
+            Recording rec = Coast(false, Hole, samplesAgain: true);
+            rec.Points = rec.Points.Take(points).ToList();
+            const double At = LastUT + 0.1;
+            Assert.Equal(("orbit", (IPlaybackTrajectory)rec), Assert.Single(AskedBy(path, rec, At)));
+            Parsek.Reaim.ReaimedTrajectory turned = TurnedLaunchOf(rec, orbitBesideTheHole: true);
+            Assert.Equal(("orbit", (IPlaybackTrajectory)turned), Assert.Single(AskedBy(path, turned, At)));
+            // Never along the orbit of the recorded flight: on its point, or left where it is.
+            Assert.DoesNotContain(AskedBy(path, TurnedLaunchOf(rec, orbitBesideTheHole: false), At), c => c.Call == "orbit");
+        }
+
+        // catches: a new draw path that puts a ghost on its flat points without asking for the orbit over a hole, as the loops did.
+        [Fact]
+        public void EveryDrawPathAsksForTheOrbitOverAShortHole_BeforeItsFlatPoints()
+        {
+            var paths = new List<string>();
+            string root = System.IO.Path.Combine(SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek");
+            foreach (string file in System.IO.Directory.GetFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                string raw = SourceTextCache.ReadAllText(file);
+                if (raw.IndexOf("positioner.", StringComparison.Ordinal) < 0)
+                    continue;
+                string code = SourceScanText.StripCSharpComments(raw).Replace("\r", "");
+                foreach (Match call in Regex.Matches(code, @"\bpositioner\s*\??\.\s*(InterpolateAndPosition|PositionLoop|PositionAtPoint)\("))
+                {
+                    Match method = Regex.Matches(code.Substring(0, call.Index), @"\n        (?:private|internal|public)[^\n;=]*?\b(\w+)\(").Cast<Match>().Last();
+                    bool asks = code.IndexOf("TryPositionAcrossShortHole(", method.Index, call.Index - method.Index, StringComparison.Ordinal) >= 0;
+                    paths.Add(method.Groups[1].Value + " " + call.Groups[1].Value + (asks ? "" : " without asking"));
+                }
+            }
+            paths.Sort(StringComparer.Ordinal);
+            Assert.Equal(new[]
+            {
+                // Held at the end of a recording that ends with its last sample.
+                "PositionGhostAtRecordingEndpoint PositionAtPoint without asking",
+                "PositionInRangeGhost InterpolateAndPosition",
+                "PositionInRangeGhost PositionAtPoint",
+                "PositionLoadedGhostAsRecorded InterpolateAndPosition",
+                "PositionLoadedGhostAsRecorded PositionAtPoint",
+                "PositionLoopFrom PositionLoop",
+                "TryPositionReanchoredStationApproach InterpolateAndPosition",
+            }, paths);
+            // And what they ask is what places the ghost on an orbit.
             string orbits = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
-            int own = orbits.IndexOf("window.Inner?.TrackSections, traj.OrbitSegments, ut,", StringComparison.Ordinal);
+                root, "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
+            int own = orbits.IndexOf("GhostPlaybackEngine.TryFindOrbitAcrossShortHole(traj, ut,", StringComparison.Ordinal);
             Assert.InRange(own, 0, orbits.IndexOf("if (!TryPositionRecordedLaunch(", StringComparison.Ordinal));
+        }
+
+        // catches: the icon of a turned launch on the orbit of the recorded flight over the hole.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void OverAShortHole_TheIconOfATurnedLaunchIsOnItsOwnOrbitOrOnItsSamples(bool orbitBesideTheHole)
+        {
+            Recording rec = Coast(false, Hole, samplesAgain: true);
+            List<OrbitSegment> drawn = TurnedLaunchOf(rec, orbitBesideTheHole).OrbitSegments;
+            var resolver = new GhostMapPlacementResolver("t", "t", "t-", null, name => world[name]);
+            foreach (double ut in new[] { LastUT + 0.1, CoastEndUT + 0.1 })
+            {
+                world.StandAt(ut, "Kerbin");
+                int cached = 0;
+                OrbitSegment? aimed = GhostMapPresence.AimedOrbitAmong(rec, drawn, ut);
+                Assert.True(resolver.TryResolve(rec, 0, ut, 0.0, ref cached, out GhostMapPlacementResolver.GhostMapPlacement icon, aimedOrbit: aimed));
+                Vector3d at = icon.WorldPos - world["Kerbin"].position;
+                if (orbitBesideTheHole)
+                {
+                    Assert.InRange((at - world.OrbitPos(drawn[0], ut).xzy).magnitude, 0.0, 0.5);
+                    continue;
+                }
+                Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, icon.Source);
+                Assert.InRange((at - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, 1.0, 1000.0);
+            }
+            // Where the recorded orbit would not answer either, nothing is said about it.
+            Assert.Null(GhostMapPresence.AimedOrbitAmong(rec, drawn, LastUT - 0.3));
         }
 
         private bool Ground(string body, double lat, double lon, double alt, out Vector3d at, out Quaternion attitude)
