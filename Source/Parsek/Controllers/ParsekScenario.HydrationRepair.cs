@@ -784,9 +784,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a committed recording's files on disk are what memory holds: it was saved
-        /// (epoch above 0), nothing waits to be written and none of its files failed to load. A
-        /// copy of it, with its epoch and hashes, then needs no write. Writing it anyway moves its
+        /// True when a committed recording's files on disk (the head, or the kept version its hashes
+        /// name) are what memory holds: it was saved (epoch above 0), nothing waits to be written
+        /// and none of its files failed to load. A copy of it, with its epoch and hashes, then needs
+        /// no write; the save still checks the files and writes a copy whose head has another epoch. Writing it anyway moves its
         /// epoch, and a supply route made from it stops for good as SourceChanged although nothing
         /// changed: a Re-Fly from the route's last undock must leave the route as it is (owner
         /// ruling 2026-12-27). Pure.
