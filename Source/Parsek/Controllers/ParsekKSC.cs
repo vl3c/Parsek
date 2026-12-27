@@ -370,7 +370,7 @@ namespace Parsek
         // units here.
         private void DrawKscWindows()
         {
-            windowRect.height = 0f;
+            windowRect = ParsekUiScale.ContentSizedRequest(windowRect, Event.current.type);
             var mainWindowStyle = ui.GetMainWindowStyle();
             if (mainWindowStyle == null)
                 return;

@@ -94,7 +94,7 @@ namespace Parsek.Tests.LoopRules
 
         // The frame recorded between the orbit up to a sphere's edge and the one after it: the map still draws the first there,
         // so the step the path is allowed at the edge comes one frame later on it.
-        private static bool IsTheMomentAtAnEdge(Recording rec, double ut)
+        internal static bool IsTheMomentAtAnEdge(Recording rec, double ut)
             => rec.OrbitSegments.Any(from => ut >= from.endUT && ut - from.endUT <= ProximityRateSelector.MidInterval
                 && rec.OrbitSegments.Any(to => to.bodyName != from.bodyName && to.startUT >= ut
                     && to.startUT - from.endUT <= ProximityRateSelector.MidInterval));
