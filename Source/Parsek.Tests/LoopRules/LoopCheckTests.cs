@@ -185,10 +185,11 @@ namespace Parsek.Tests.LoopRules
         // Rover C docks with rover B of another mission and undocks. B is recorded for 17 s more, and the flight goes on for two
         // minutes. The undock gave B a new id; the save says it is the same vehicle, which this older one does not yet.
         [Theory]
-        [InlineData("there", true)]
-        [InlineData("gone", false)]
-        [InlineData("recorded again", false)]
-        public void AnotherMissionsRover_IsNotDrawnAfterItsUndock_WhileItStandsThere(string rover, bool accepted)
+        [InlineData(true, false, true)]
+        [InlineData(false, false, true)]
+        [InlineData(true, true, true)]
+        [InlineData(false, true, false)]
+        public void AnotherMissionsRover_IsMissedAfterItsUndock_OnlyBeforeALaterRecordingWhileTheRealOneIsGone(bool there, bool recordedAgain, bool accepted)
         {
             LoopFlight f = LoopFlight.Fixture(world, Rovers, RoverC);
             Recording b = f.Committed.Single(r => r.RecordingId.StartsWith("49eaec92", StringComparison.Ordinal));
@@ -197,9 +198,9 @@ namespace Parsek.Tests.LoopRules
             b.RecordedVesselGuid = "e5d9adf8032c420a94ebb18fc78574fa"; // of the rover B in the save
             Assert.True(VesselNameStore.AddLink(b.RecordedVesselGuid, dock.TargetVesselGuid, VesselIdentityLinkKind.UndockReturn, "test"));
             Assert.True(world.TryFindStation(b.VesselPersistentId, b.RecordedVesselGuid, out _));
-            if (rover == "gone")
+            if (!there)
                 world.RemoveStation(b.VesselPersistentId);
-            if (rover == "recorded again")
+            if (recordedAgain)
             {
                 double end = f.Tree.Recordings.Values.Max(r => r.EndUT);
                 RecordAgain(f.Tree, b, end - 20.0, end);
@@ -213,7 +214,7 @@ namespace Parsek.Tests.LoopRules
             List<CheckFinding> gaps = report.Of("A8").Where(x => x.Ship == b.RecordingId && x.What.StartsWith("not drawn", StringComparison.Ordinal) && x.Value > 10.0).ToList();
             Assert.True(gaps.Count == 1, report.Details());
             Assert.True(gaps[0].Verdict == (accepted ? CheckVerdict.Accepted : CheckVerdict.Fault), report.Details());
-            Assert.Equal(accepted ? LoopCheck.AfterTheUndock : "", gaps[0].Why);
+            Assert.Equal(accepted, gaps[0].Why.Contains("The ship is always drawn"));
         }
 
         // The player goes back to a vehicle that stands where the flight left it.

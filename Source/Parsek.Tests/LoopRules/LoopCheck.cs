@@ -549,8 +549,6 @@ namespace Parsek.Tests.LoopRules
             return drawnFirst ? hi : lo;
         }
 
-        internal const string AfterTheUndock = "another mission's station stands there itself: nothing of it is drawn after the seconds recorded at the undock (The ship is always drawn)";
-
         // Left out because the real vessel is there: docked with it, or a piece that is that vessel.
         private (bool, string) StandsThereItself(Ship ship, double launchMiddle, double ut)
         {
@@ -565,14 +563,19 @@ namespace Parsek.Tests.LoopRules
                 if (f.World.TryFindStation(rec.VesselPersistentId, rec.RecordedVesselGuid, out _) && IsAStop(rec))
                     return (true, "a station recorded in the flight is left out while the real one is there (The ship is always drawn)");
             }
-            // WithDrawnTails gives another mission's station no tail, because the real one stands there. It is not accepted before a
-            // later recording of it in this flight, nor when the real one is gone: then nothing of it is to be seen.
-            Recording end = f.Committed[ship.Own.OrderBy(f.EndOf).Last()];
-            bool IsThere(uint pid, string guid) => f.World.TryFindStation(pid, guid, out _);
-            if (ut > ship.Own.Max(f.EndOf) && MissionLoopUnitBuilder.StationsOfOtherMissions(f.Trip(), f.Tree, f.Windows(), f.Committed)
-                    .Exists(s => MissionPeriodicity.IsSameAnchorIdentity(s.Pid, s.Guid, end.VesselPersistentId, end.RecordedVesselGuid)
-                        && (IsThere(end.VesselPersistentId, end.RecordedVesselGuid) || IsThere(s.Pid, s.Guid))))
-                return (true, AfterTheUndock);
+            // Another mission's station past a recording of it: after the last one nothing is drawn of it, whether the real one is there
+            // or not. Up to a later one it is left out only while the real one is there.
+            List<int> before = ship.Own.Where(m => f.EndOf(m) < ut).OrderBy(f.EndOf).ToList();
+            if (before.Count == 0)
+                return (false, "");
+            Recording left = f.Committed[before.Last()];
+            if (!MissionLoopUnitBuilder.StationsOfOtherMissions(f.Trip(), f.Tree, f.Windows(), f.Committed).Exists(s =>
+                    MissionPeriodicity.IsSameAnchorIdentity(s.Pid, s.Guid, left.VesselPersistentId, left.RecordedVesselGuid)))
+                return (false, "");
+            if (before.Count == ship.Own.Count)
+                return (true, "another mission's station: nothing is drawn of it after its last recording (The ship is always drawn)");
+            if (f.World.TryFindStation(left.VesselPersistentId, left.RecordedVesselGuid, out _))
+                return (true, "another mission's station is left out between two recordings while the real one is there (The ship is always drawn)");
             return (false, "");
         }
 

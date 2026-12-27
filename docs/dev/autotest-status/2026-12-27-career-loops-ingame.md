@@ -21,8 +21,8 @@ only when the speeds recorded at its two points bear the bend out; the main ship
 are in the expectations since the second round.
 
 The calculated check was wrong in two places (corrected 2026-12-28, not built yet). In missions 38 and 40 it called a rover of
-another mission missing after the seconds recorded at its undock; the rules say that nothing of it is drawn then while the
-real one stands there. In mission 32 its map took the straight way over 55 minutes that nobody recorded; it takes the coast that
+another mission missing after the seconds recorded at its undock; the rules say that nothing is drawn of it after its last
+recording, and that it is left out between two recordings while the real one is there. In mission 32 its map took the straight way over 55 minutes that nobody recorded; it takes the coast that
 bridges them now, as the game's map does.
 
 All three were flown twice on 2026-12-27. The first time they stopped on a fault of the lane, not of the game. CLG-2 and CLG-3 asked for a
