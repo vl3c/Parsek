@@ -5,7 +5,7 @@ tier = "operator"
 # LX-4: A MISSION THAT IS ALREADY LOOPING HAS ITS LOST SHIP RE-FLOWN, AND THE LOOP GOES ON WITH
 # THE NEW FLIGHT. The player ticks the loop on, re-flies the open slot of that same mission to
 # orbit, merges, and never touches the loop again.
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0323`, 308 s).
 #
 # WHAT COULD BREAK. LX-3 switches the loop on after the merge and so builds its timing fresh. Here
 # the loop was timed by the lost attempt (todo LOOP-TIMED-FROM-REPLACED-ATTEMPT) and three things
@@ -34,7 +34,7 @@ tier = "operator"
 description = "LX-4 (not flown yet): on refly-split-crewed-recorded the Kerbal X mission is looped, its lost ship is then re-flown to orbit and merged, and the loop goes on untouched: its start date goes back with the clock, it is timed by the flight that counts, waits for that flight's end, and draws the new attempt and never the lost one."
 instanceProfile = "stock-minimal"
 tags = ["LX-4", "player-loop", "loop-playback", "refly", "re-fly", "supersede", "rewind-to-separation",
-        "kerbin", "sandbox", "editor-route"]
+        "kerbin", "sandbox", "editor-route", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-split-crewed-recorded"
