@@ -15758,6 +15758,12 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-23-rewatch-ghost-past-section-tail",
         # Kerbin's terrain on a return, in a rewatch on the modded copy: the save comes back as it was.
         "MRW-18-rewatch-return-terrain-steam-mods",
+        # Three visits with a flight committed between them: each return gives back the save it left.
+        "MRW-25-two-rewatches-with-a-flight-between",
+        # A visit while a separation slot is open: the save, its rewind point included, comes back.
+        "MRW-26-rewatch-with-an-open-slot-then-refly",
+        # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
+        "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
