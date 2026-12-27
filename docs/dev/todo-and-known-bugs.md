@@ -34,8 +34,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
 - Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
-- Fix: a `ConverterActivated` at the segment's own start does not count, like the seed of a jetpack that was already out. It holds for a drill or an ISRU too: only what the player does counts (owner ruling 2026-11-01). One the player starts later counts, and so does a lab payout. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
-- Tests: `PromotionPartStateTests.AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`. No lane visits a running lab and leaves; S0.12 is the same visit without one.
+- Fix: a `ConverterActivated` at the segment's own start does not count when its part has exactly one converter (a lab, a fuel cell), like the seed of a jetpack that was already out. A start or a stop after the segment's start counts, and so does a lab payout. A converter that stops by itself (full tank, no power) keeps the visit too: the event does not say who stopped it. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
+- Known limit: a visit to a running drill (three converters) or ISRU (four) is still kept. The recorder writes one event per part, so a change to another converter of a running part leaves nothing but the seed, and the segment has no end snapshot yet to compare with. `SwitchSegmentNoOpClassifier.CountConvertersOnPart` counts them in the segment's start snapshot; an unknown number keeps the visit.
+- Left, as before this fix: a resume in place (`IsNoOpResumeTail`) reads only what comes after the resume, so there a change to another converter of a running drill or ISRU goes unseen and the resume can be dropped.
+- Tests: `PromotionPartStateTests` (`AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`, `AVisitInWhichARunningConverterStops_IsKept`, `AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept`, `ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot`). No lane visits a running lab and leaves; S0.12 is the same visit without one.
 
 ---
 

@@ -65,7 +65,7 @@ namespace Parsek
     /// coasting are deliberately NOT meaningful. Neither is motion the physics
     /// makes on its own (owner ruling 2026-11-01: the player has to actually move
     /// the vehicle): wheel suspension / steering / motor robotic events, robotic
-    /// and converter "off" transitions, EVA ragdoll events, and a SurfaceMobile
+    /// "off" transitions, EVA ragdoll events, and a SurfaceMobile
     /// section in which the vessel never got
     /// <see cref="SurfaceMotionMinDisplacementMeters"/> from where it started.</para>
     /// </summary>
@@ -559,17 +559,21 @@ namespace Parsek
         /// (<see cref="IsBoringSection"/>). An event whose module cannot be
         /// resolved still counts (conservative).</item>
         /// <item>"Off" transitions never count on their own: RoboticMotionStopped
-        /// (the recorder also writes a synthetic one when it closes a recording),
-        /// ConverterDeactivated (a drill or ISRU stops by itself when a tank fills
-        /// or power runs out).</item>
+        /// (the recorder also writes a synthetic one when it closes a recording).</item>
         /// <item>An EVA ragdoll start / end is a physics outcome; a kerbal that
         /// actually moved is caught by the surface-motion or environment gates.</item>
         /// <item>An EvaJetpackDeployed at the owner's start UT is the promotion seed of a pack
         /// that was already out, so it does not count; a later one is the player's.</item>
-        /// <item>A ConverterActivated at the owner's start UT is the promotion seed of a lab, drill or
-        /// ISRU that was already running
-        /// (<see cref="FlightRecorder.EmitConverterSeedEventsForPromotion"/>), so it does not count;
-        /// a later one is the player's.</item>
+        /// <item>A converter (lab, fuel cell, drill, ISRU) that starts or stops after the owner's
+        /// start UT counts, as in <see cref="ParsekFlight.CountPlayerConverterToggles"/>. One can
+        /// also stop by itself (full tank, no power); the event does not say which, so it
+        /// counts.</item>
+        /// <item>A ConverterActivated at the owner's start UT is the promotion seed of a part that
+        /// was already running (<see cref="FlightRecorder.EmitConverterSeedEventsForPromotion"/>).
+        /// It does not count when the part has exactly one converter. The events are per PART, so on
+        /// a part with several (a stock drill has three, an ISRU four) the player can start or stop
+        /// another one and leave nothing but the seed: there, and when the number is unknown
+        /// (<see cref="CountConvertersOnPart"/>), it counts.</item>
         /// <item>A part state (parachute, deployable, gear, bay, wheel, shroud, fairing) at the
         /// owner's start UT is the promotion's account of how the vessel already stood
         /// (<see cref="PartStateSeeder.EmitPromotionStateEvents"/>), so it does not count either;
@@ -615,7 +619,6 @@ namespace Parsek
                 case PartEventType.RCSNozzles:
                     return false;
                 case PartEventType.RoboticMotionStopped:
-                case PartEventType.ConverterDeactivated:
                     passive.StopTransitions++;
                     return false;
 
@@ -636,8 +639,16 @@ namespace Parsek
                     return true;
 
                 // The promotion seed (FlightRecorder.EmitConverterSeedEventsForPromotion) of a
-                // converter that was already running when the segment began.
+                // part whose only converter was already running when the segment began.
                 case PartEventType.ConverterActivated:
+                    if (owner != null && evt.ut <= owner.StartUT
+                        && !RunningPartMayHideAToggle(evt, owner))
+                    {
+                        passive.StateSeeds++;
+                        return false;
+                    }
+                    return true;
+                case PartEventType.ConverterDeactivated:
                     if (owner != null && evt.ut <= owner.StartUT)
                     {
                         passive.StateSeeds++;
@@ -679,6 +690,76 @@ namespace Parsek
                     }
                     return true;
             }
+        }
+
+        /// <summary>
+        /// True unless the part of a converter start seed has exactly one converter. The recorder
+        /// writes one on / off pair per part (<see cref="FlightRecorder.IsAnyConverterActiveOnPart"/>),
+        /// so while one converter runs, starting or stopping another writes nothing. No end state
+        /// is at hand to compare with: the live flush copies events and trajectory, never the
+        /// vessel's end snapshot.
+        /// </summary>
+        private static bool RunningPartMayHideAToggle(PartEvent seed, Recording owner)
+        {
+            int converters = CountConvertersOnPart(owner, seed.partPersistentId, seed.partName);
+            if (converters == 1)
+                return false;
+            ParsekLog.Verbose("SwitchSegment",
+                $"No-op check: '{seed.partName}' pid={seed.partPersistentId} was running at the start " +
+                $"and has {(converters == 0 ? "an unknown number of" : converters.ToString(CultureInfo.InvariantCulture))} " +
+                "converters, so a change to another one would not show; kept");
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: how many converters the part carries in <paramref name="owner"/>'s snapshots (the
+        /// start snapshot first; by part pid, then by part name), 0 when no snapshot tells. A
+        /// converter is a MODULE that saved an <c>IsActivated</c> value: stock BaseConverter
+        /// declares it as a persistent field (decompiled, KSP 1.12.5), so every converter module
+        /// writes it, a mod's included. A module of another kind that saves the same key only
+        /// raises the count, which keeps the segment.
+        /// </summary>
+        internal static int CountConvertersOnPart(Recording owner, uint partPid, string partName)
+        {
+            if (owner == null)
+                return 0;
+            int count = CountConvertersInSnapshot(owner.GhostVisualSnapshot, partPid, partName);
+            return count > 0
+                ? count
+                : CountConvertersInSnapshot(owner.VesselSnapshot, partPid, partName);
+        }
+
+        private static int CountConvertersInSnapshot(
+            ConfigNode vesselSnapshot, uint partPid, string partName)
+        {
+            ConfigNode[] parts = vesselSnapshot?.GetNodes("PART");
+            if (parts == null)
+                return 0;
+            ConfigNode byName = null;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ConfigNode part = parts[i];
+                if (part == null) continue;
+                if (partPid != 0
+                    && uint.TryParse(part.GetValue("persistentId"), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out uint pid)
+                    && pid == partPid)
+                    return CountConverterModules(part);
+                if (byName == null && !string.IsNullOrEmpty(partName)
+                    && string.Equals(part.GetValue("name"), partName, StringComparison.Ordinal))
+                    byName = part;
+            }
+            return byName != null ? CountConverterModules(byName) : 0;
+        }
+
+        private static int CountConverterModules(ConfigNode part)
+        {
+            int count = 0;
+            ConfigNode[] modules = part.GetNodes("MODULE");
+            for (int i = 0; i < modules.Length; i++)
+                if (modules[i] != null && modules[i].HasValue("IsActivated"))
+                    count++;
+            return count;
         }
 
         /// <summary>

@@ -96,8 +96,8 @@ Not released yet.
   off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
 - **The Recordings tab no longer says "Destroyed" for a ship you later flew on,** and a watched loop
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
-- **A look at a station whose lab, drill or converter is running no longer counts as a flight** when
-  you changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
+  changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 
 ## 1.0.6
 
