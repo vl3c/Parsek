@@ -1,0 +1,218 @@
+schema = 1
+id = "RWL-3-put-back-ship-flown-on-then-rewound-again"
+tier = "operator"
+# =====================================================================================
+# RWL-3: A SHIP THAT PARSEK PUT BACK IS FLOWN ON, AND THE PLAYER REWINDS AGAIN. He flies mission A into
+# a 150 km orbit and rewinds to its launch. A plays again and its ship is put back. He takes that ship in
+# the Tracking Station, flies it on to 200 km and commits the flight. Then he rewinds to A's launch once
+# more: both flights play, and the ship must be in the world once, at the end of its last flight, with
+# each flight's cost and crew counted once.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1059`, 270 s).
+#
+# WHY. Read over every spec's steps: FW-24 and TSD-2 fly the ORIGINAL ship on and rewind; MINE-13 flies a
+# put-back rover on and stops before a second rewind; CI-13 flies a found rover. None rewinds a flight
+# of a ship that Parsek itself had put back.
+#
+# WHAT COULD BREAK. The put-back ship is a new vessel of KSP with a new persistent id and new part ids, so
+# the second flight does not have the id A was recorded with. Everything that says "the same ship flew on"
+# must get it from the tree: `ParsekFlight.TreeRestore` / `ParsekFlightSwitchContinuation` hang the
+# second flight under A's recording, the rewind's strip (`RewindSpawnScope`) takes the ship of 200 km
+# out of the world, and A's own end must put nothing back, for a later flight uses the ship. A miss
+# gives two ships, one at 150 km and one at 200 km, or the ship 76 s too early, or none.
+#
+# HOST: `cs-career-mun4` (career, UT 185734, 157546 funds), LBR-1's, and its mission: a stock Jumping Flea
+# from the pad (2932 funds) set into a circular orbit before its recording starts.
+# TIMES. A rolls out at 185800 and records 185900 to 185930. Each rewind lands 15 s before that start,
+# 185885. The put-back ship is taken over about 185981, 51 s after A's end, over the 10 s in which a
+# take-over goes on in the same recording: the second flight is a recording of its own. It ends about 186006,
+# under the 30 s below which a commit never cuts a quiet end. The Tracking Station is looked at about
+# 185966, between the two flights, and about 186040, after both.
+# HOW THE CAREER IS READ. `careerCompare` diffs the first flight's save against the one made when the ship
+# was put back, and the second flight's save against the one made after the second rewind: money, science,
+# buildings, contracts, milestones, kerbals with their flight logs, ships by name with orbit and crew. The
+# pools of the ledger must be the same after the first flight and at the very end: flying a put-back
+# ship costs nothing. RecordsDepth (0.45 m, never paid) is lost by a first rewind on this host (SOAK-1).
+# GUESSES until the flight: that the flight logs of a crew in orbit are equal across a rewind, and that the
+# second flight is one recording (TSD-2 allows for more).
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane rewinds after a put-back ship was flown;
+# (2) explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the recordings
+# are derived; (8) operator until flown; (9) owed.
+# =====================================================================================
+description = "Mission A is put into orbit, committed and rewound; its ship is put back, taken over in the Tracking Station, flown on to a higher orbit and committed; after a second Rewind to Launch both flights play, no real ship stands between them, and the ship is in the world once, at the end of its last flight, with money, crew and orbit as after that flight."
+instanceProfile = "stock-tree"
+tags = ["RWL-3", "career", "ledger", "rewind", "rewind-to-launch", "switch-segment", "put-back-ship", "end-spawn", "tracking-station", "ground-truth", "ingame-batch", "editor", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+# As LBR-1: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot, and stock's first applicants (they come when the Astronaut Complex opens, RW-12) ----
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "StockScreen",      args = { screen = "astronaut", act = "open" }, expect = "OK" },
+  { cmd = "StockScreen",      args = { screen = "astronaut", act = "close" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- mission A: launched, put into orbit, recorded, committed ----
+  { cmd = "MissionMark",      args = { label = "rwl3-a" }, expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "va", expect = "OK", budget = 180 },
+  # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit.
+  { cmd = "WarpToUT",         args = { ut = "185815", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",         args = { ut = "185898", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185900", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles",      args = { kind = "active" }, label = "a", expect = "OK" },
+  # At 1x: an orbit recorded on rails would be cut to its first ten seconds at the commit.
+  { cmd = "WarpToUT",         args = { ut = "185930", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "rwl3-first" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "rwl3-first" }, expect = "OK" },
+  # ---- the first rewind: A plays again and its ship is put back ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185960", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "185970", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl3-put-back" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, label = "sp", expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "rwl3-back" }, expect = "OK", budget = 120 },
+  # ---- the put-back ship flown on from the Tracking Station to a higher orbit, and committed ----
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  # Stock refuses a Fly click in the first seconds after a load.
+  { cmd = "WarpToUT",         args = { ut = "185980", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl3-fly" }, expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${sp.pids}" }, expect = "OK", budget = 300 },
+  # The physics hold of the load passes first. The whole flight stays under 30 s: no quiet end to cut.
+  { cmd = "WarpToUT",         args = { ut = "185993", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "ListHandles",      args = { kind = "active" }, label = "s", expect = "OK" },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "800000" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "186005", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "rwl3-flown" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "rwl3-flown-${c1.count}" }, expect = "OK" },
+  # ---- THE SUBJECT: the second rewind, to the same launch ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${a.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c2", expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "rwl3-rewound-${c2.count}" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${s.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  # Between A's end and the start of the second flight there is no real ship.
+  { cmd = "WarpToUT",         args = { ut = "185955", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "185965", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl3-between" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${s.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  # ---- past the end of the second flight ----
+  { cmd = "WarpToUT",         args = { ut = "186030", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "186040", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl3-end" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${s.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "rwl3-later" }, expect = "OK", budget = 120 },
+  # ---- the check: an unrecorded launch, and the ledger against KSP's own save ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "186070", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the host's 34 (RF-28), A's and the second flight's.
+count = { min = 36, max = 36 }
+
+[expectations.careerCompare]
+gating = true
+pairs = [
+  { reference = "rwl3-first", candidate = "rwl3-back" },
+  { reference = "rwl3-flown", candidate = "rwl3-later" },
+]
+known = [ { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" } ]
+# The host's 5 kerbals, 3 Mun debris and A's ship, 21 milestones less the known one (SOAK-1).
+minCompared = { kerbals = 5, vessels = 4, milestones = 20 }
+
+[expectations.logContracts]
+required = [
+  # --- A committed, rewound, and put back once in the Tracking Station ---
+  "(?s)MISSIONMARK label=rwl3-first ut=.*?Rewind-to-Launch initiated to UT .*?Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\" pid=[1-9].*?MISSIONMARK label=rwl3-put-back ut=1859[67][0-9]\\..*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 .*?MISSIONMARK label=rwl3-fly ",
+  # --- the ship put back is the ship flown on, and that flight is committed ---
+  "(?s)MISSIONMARK label=rwl3-put-back (?:(?!MISSIONMARK label=rwl3-fly ).)*?readvesselresources vessel index=0 rec=[0-9a-f-]{32,36} found=true pid=([0-9]+) name='Jumping Flea' .*?switchclick complete site=ts targetPid=\\1 .*?cheatteleport direct: [^\\r\\n]*vessel=Jumping Flea .*?committree committed=true.*?MISSIONMARK label=rwl3-flown-36 ut=1860[01][0-9]\\.",
+  # --- THE SUBJECT: the second rewind keeps both flights and takes the ship out of the world ---
+  "(?s)MISSIONMARK label=rwl3-flown-36 .*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rwl3-rewound-36 ut=1858[89][0-9]\\.(?:(?!MISSIONMARK label=rwl3-between ).)*?readvesselresources complete vessels=2 missing=2 ",
+  "(?s)MISSIONMARK label=rwl3-between ut=1859[67][0-9]\\.(?:(?!MISSIONMARK label=rwl3-end ).)*?readvesselresources complete vessels=2 missing=2 ",
+  # --- after its last flight the ship is there, from the second recording and not from A's ---
+  "(?s)MISSIONMARK label=rwl3-between (?:(?!MISSIONMARK label=rwl3-end ).)*?Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\" pid=[1-9]",
+  "(?s)MISSIONMARK label=rwl3-end .*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 .*?readvesselresources complete vessels=1 missing=1 ",
+  # --- the pools after the first flight and at the end ---
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rwl3-first ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rwl3-end ut=",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "warptout refused",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "result: hardFailures=[1-9]",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+  "switchclick (?:rejected|refused|failed)",
+  # A's own end put a ship back although a later flight uses it, or the last end put back two.
+  "(?s)MISSIONMARK label=rwl3-rewound-(?:(?!MISSIONMARK label=rwl3-between ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  # One return writes two of these lines, so this one asks for a second ship.
+  "(?s)MISSIONMARK label=rwl3-rewound-.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=([1-9][0-9]*)\\b.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=(?!\\1\\b)[1-9]",
+]
+
+[runtime]
+# One load, two rewinds and a take-over 300 each, two editor visits 120 and launches 180, a start 180,
+# two commits, the waits, the scene changes and the saves 120 each, the batch 540. About 8 minutes expected.
+budgetSeconds = 6600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

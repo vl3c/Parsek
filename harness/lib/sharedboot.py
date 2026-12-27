@@ -65,7 +65,8 @@ SHARED_VERBS = frozenset((
     "RenameVessel", "RevertToLaunch", "RouteCommand", "SaveGame", "SealSlot", "SetSetting",
     "SetVesselOrbit", "SimulateStockSwitchClick", "SpinVessel", "StartLoopPlayback",
     "StartRecording", "StashSlot", "StockScreen", "StopRecording", "TimeJump",
-    "TrackingStationRecover", "TrackingStationTerminate", "UiAction", "WarpToUT",
+    "TrackingStationRecover", "TrackingStationTerminate",
+    "TrackingStationWarpToSpawn", "UiAction", "WarpToUT",
 ))
 
 

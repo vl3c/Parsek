@@ -824,6 +824,12 @@ the updates below record how each verb arrived.
 > a player's change of the career sliders in stock's own difficulty dialog. Full contracts below
 > (`#### TrackingStationTerminate`, `#### DifficultySettings`); lanes `TSD-1` / `TSD-2` and `DIF-1` to `DIF-3`.
 
+> Update (TrackingStationWarpToSpawn and `CycleVessel key=`, 2026-12-27): one ADDITIVE verb,
+> `TrackingStationWarpToSpawn rec=`, taking the table to **79 implemented / 4 reserved**: a ghost's
+> popup in the Tracking Station and its `Warp to Spawn` button, lane `TSW-1`. `CycleVessel` gains
+> `key=true`, the press of `[` / `]` through stock's own `VesselSwitching.Update`, lane `SWK-1`. Full
+> contracts below (`#### TrackingStationWarpToSpawn`, `#### CycleVessel`).
+
 > Update (SetVesselOrbit, 2026-12-19): one ADDITIVE verb, `SetVesselOrbit pid= op=shift|restore
 > [dSma=] [dInc=]`, taking the table to **76 implemented / 4 reserved** (MenusKey took it to 75).
 > A NON-active orbiting vessel's orbit set on rails by stated deltas, and put back (todo
@@ -5532,7 +5538,7 @@ way a player clicks them, and read the part's module state back.
 
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
-transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall>
+transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall>
 [part=<part name>]
 [converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5630,6 +5636,17 @@ stock offers it on the active vessel only (`partaction-collect-not-active-vessel
 refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
 counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
 receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
+`button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
+container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
+as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
+decompiled, `TransferToContainer`: only a `CollectOnlyOwnData` container gives its own store alone), so a pod gives its
+crew report and its stored results together, where `takedata` takes one experiment's. Stock sets the button live in
+`updateModuleUI`, which it runs when the part menu opens and when the container's own store changes, not when an
+experiment beside it gains data, so the verb runs that private refresh first and then reads `active`. The gates and the
+tail are `takedata`'s (`partaction-takedata-not-eva`, `dataBefore= dataAfter=`, `partaction-science-not-moved`); a part
+without a container is `partaction-container-not-found`, one holding nothing `partaction-event-unavailable`. Stock asks
+no confirmation on this route, so `takedata-needs-confirm` never applies. No distance check, as on `takedata`: stock
+shows the button within the container's `storageRange` only, so a lane presses it from the ladder.
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
@@ -5979,10 +5996,25 @@ not a `DeployedSciencePart` and not `vesselType <= SpaceObject`, then switches w
 `ForceSetActiveVessel`. GC-4 (PR #2156) fronts it with `VesselCycleReFlySwitchPatch` and backs it
 with `GhostVesselForceSwitchPatch`; no seam can press a key, so neither was ever flown.
 
-**Grammar.** `cmd=CycleVessel direction=next|prev [forceGhost=true|false]`, issued in FLIGHT.
+**Grammar.** `cmd=CycleVessel direction=next|prev [forceGhost=true|false] [key=true|false]`, issued
+in FLIGHT.
 `direction=` is REQUIRED and exact (`next` is `]`, `prev` is `[`; `cyclevessel-direction-arg-missing`
 / `-direction-arg-invalid`, deterministic); `forceGhost=` is `true` / `false` (case-insensitive,
-`cyclevessel-forceghost-arg-invalid`, deterministic), absent means false.
+`cyclevessel-forceghost-arg-invalid`, deterministic), absent means false; `key=` the same (`cyclevessel-key-arg-invalid`, deterministic,
+also for `key=true` together with `forceGhost=true`).
+
+**The key itself (`key=true`, 2026-12-27).** A press the Prefix leaves to stock switches nothing
+under the plain verb, and that is the player's ordinary press: two ships in range and nothing to drop.
+`key=true` makes the press stock's own: `CycleKeyInputPatch` (automation only, `Prepare` gated on the
+seam env var like `EvaMoveInputPatch`), a Postfix on `KeyBinding.GetKeyDown(bool)`, answers true for
+the one armed binding (`GameSettings.FOCUS_NEXT_VESSEL` / `FOCUS_PREV_VESSEL`) unless that binding is
+input-locked, and the applier calls the live `VesselSwitching`'s `Update` by reflection. Parsek's
+Prefix reads the key, runs `RunCycle(prev, null)`, and stock's own Update then switches
+(`ForceSetActiveVessel` + `ResumeVesselCtrlState`), in the order of a real press. Lines `cyclevessel
+key press direction= active= vessel=` and the result line with `outcome=key-press detail=key-read`
+(`key-not-read` when nothing read the key as down) and `before= after= switched=`; the candidate
+fields are empty. No `VesselSwitching` in the scene is REJECTED `cyclevessel-no-stock-switcher`
+(gate-class).
 
 **Behavior.** Refuses with no active vessel (`cyclevessel-no-active-vessel`, gate-class). Otherwise
 logs `cyclevessel press direction= active= vessel= forceGhost=`, runs the game-mode gate and then
@@ -6018,7 +6050,7 @@ call for a loaded target), `RequiresFlight`, default 60 s budget, world-mutating
 switched candidates candidatePids ghostPids ghostsDropped refusedDropped leftToStock picked
 stockWouldPick stockWouldPickGhost forceGhost forceGhostPid`; `outcome` is one of `stock-early-return
 no-active-vessel no-candidates left-to-stock only-ghosts only-refused switched set-active-fallback
-pre-switch-handoff inert`, `forceGhost` one of `skipped no-ghost refused switched unexpected`, pid lists comma-joined
+pre-switch-handoff inert key-press`, `forceGhost` one of `skipped no-ghost refused switched unexpected`, pid lists comma-joined
 in stock's candidate order (`none` when empty). Line `cyclevessel result` plus the payload as
 `key=value`. Pure half `TestCommandCycleVessel`, applier `ParsekTestCommandAddon.CycleVessel.cs`,
 mirrored by `CycleVesselSourceSyncTests`.
@@ -6229,6 +6261,32 @@ before a press: `tsterminate-pid-arg-missing` / `-pid-arg-invalid` (deterministi
 `-left-tracking-station`, `-timeout`. Lines `tsterminate pressed pid= vessel= situation= crew= ut=`,
 `tsterminate observed onVesselTerminated pid= vessel=`, `tsterminate complete pid= vessel= ut=
 crew=[<name>:<roster status>@<respawn UT>] elapsed=`, `tsterminate rejected|error reason= ...`.
+
+#### TrackingStationWarpToSpawn (additive; a ghost's popup and its button)
+
+`cmd=TrackingStationWarpToSpawn rec=<recordingId>`, issued IN the Tracking Station
+(`GoToTrackingStation` first), `RequiresGameLoaded`, world-mutating, never over a load in flight or a
+merge journal (lane TSW-1).
+
+**Production path.** The ghost of `rec=` is clicked through stock's own icon click handler,
+`SpaceTracking.onVesselIconClick(Vessel)` (decompiled KSP 1.12.5: private, the icon's click callback),
+which `GhostTrackingStationPatch` turns into Parsek's popup. Once `ParsekTrackingStation` has that popup
+open for that ghost (at most 120 frames), the seam reads the one button's own
+`OptionInteractableCondition` and presses it with `DialogGUIButton.OptionSelected()`: the callback is
+`MaterializeSelectedGhost` (forward jump to the recording's end, the spawn, the selection). The seam
+calls none of those itself.
+
+**Answers.** TWO-PHASE, default 60 s. OK once the recording's ship is in the world and is
+`SpaceTracking.SelectedVessel`: `rec ghostPid promisedUT landedUT onTime pid vessel selected=true fly`.
+`promisedUT` is the recording's end (what the label counts down to), `landedUT` the clock right after
+the press, `onTime` whether they agree to 0.05 s, `fly` whether stock's Fly button is live. REJECTED:
+`tswarp-rec-arg-missing` (deterministic), `-wrong-scene`, `-recording-not-found`, `-no-ghost`,
+`-click-unavailable`, and `-button-greyed` (decided once the popup is open; nothing pressed, the
+selection cleared). ERROR: `tswarp-popup-not-opened`, `-not-spawned`, `-not-selected`,
+`-left-tracking-station`, `-timeout`. Lines `tswarp click icon rec= ghostPid= vessel=`, `tswarp pressed
+rec= ghostPid= label='..' ut= promisedUT=`, `tswarp complete` plus the payload, `tswarp rejected|error
+reason= ...`. Pure half `TestCommandTrackingStationWarpToSpawn`, mirrored by
+`TrackingStationWarpToSpawnSourceSyncTests`.
 
 #### DifficultySettings (additive; the career's sliders in stock's difficulty dialog)
 
@@ -7072,6 +7130,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `MenusKey` | (default) 60 s | TWO-PHASE for `op=press` only: at most 120 polls for the key-down read and 120 for the release, a few frames when the post lands; the completion answers ERROR `menuskey-key-not-seen` / `-key-not-released` before the budget runs out; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationTerminate` | (default) 60 s | TWO-PHASE: already in the Tracking Station, so a few frames for the selection, the confirm popup and the removal; no scene change; NOT a `DEFERRED_SEAM_VERB` |
 | `DifficultySettings` | (default) 60 s | TWO-PHASE for a change only: a few frames for the dialog to open, Accept or Cancel, and close; a read answers at once; NOT a `DEFERRED_SEAM_VERB` |
+| `TrackingStationWarpToSpawn` | (default) 60 s | TWO-PHASE: at most 120 frames for the popup and 1500 for the ship and its selection (Parsek retries the selection for 20 s); the jump is one step and changes no scene; NOT a `DEFERRED_SEAM_VERB` |
 | `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |

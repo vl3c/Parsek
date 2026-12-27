@@ -1120,10 +1120,12 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
-    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall (the EVA
+    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
-    #     ModuleScienceContainer.CollectAllAction on the active vessel; OK adds
+    #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
+    #     kerbal's "Take Data" on another vessel's pod or container, ModuleScienceContainer.
+    #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
     #     collect-not-active-vessel)
@@ -1196,12 +1198,14 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     crewFrom= crewTo=`.
     "CrewTransfer",
     # ADDITIVE (53 -> 54 implemented, reserved unchanged at 4), the GC-4 host.
-    #   CycleVessel direction=next|prev [forceGhost=true|false], FLIGHT, SINGLE-PHASE,
+    #   CycleVessel direction=next|prev [forceGhost=true|false] [key=true|false], FLIGHT, SINGLE-PHASE,
     #     default 60 s: one press of stock's ] / [ vessel cycle through the cycle Prefix's own
     #     body after its key read (VesselCycleReFlySwitchPatch.RunCycle). OK `direction=
     #     outcome= detail= before= after= switched= candidates= candidatePids= ghostPids=
     #     ghostsDropped= refusedDropped= leftToStock= picked= stockWouldPick=
-    #     stockWouldPickGhost= forceGhost= forceGhostPid=`.
+    #     stockWouldPickGhost= forceGhost= forceGhostPid=`. key=true runs stock's own
+    #     VesselSwitching.Update with the key down instead (outcome=key-press): the press the
+    #     Prefix leaves to stock, which switches nothing without it.
     "CycleVessel",
     # ADDITIVE (54 -> 56 implemented, reserved unchanged at 4), the SEAT-1 host (owner ruling
     # 2026-10-24: a kerbal leaving an external command seat is an EVA, never an Undock).
@@ -1404,6 +1408,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     seven values, `allowNegativeLock=on|off|none preset=`; a greyed allow-negative
     #     switch is the late REJECTED difficultysettings-allow-negative-locked.
     "DifficultySettings",
+    # ADDITIVE (78 -> 79 implemented, reserved unchanged at 4), lane TSW-1:
+    #   TrackingStationWarpToSpawn rec=<recordingId>, issued IN the Tracking Station,
+    #     TWO-PHASE, 60 s: the recording's ghost clicked (stock's onVesselIconClick) and the
+    #     popup's own Warp to Spawn button pressed. OK `rec= ghostPid= promisedUT= landedUT=
+    #     onTime= pid= vessel= selected=true fly=`; a greyed button is the late REJECTED
+    #     tswarp-button-greyed. World-mutating.
+    "TrackingStationWarpToSpawn",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -2110,6 +2121,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "TrackingStationTerminate": TAIL_ROLE_WORLD_MUTATING,
     # DifficultySettings changes the game's parameters (stock state a save captures).
     "DifficultySettings": TAIL_ROLE_WORLD_MUTATING,
+    # TrackingStationWarpToSpawn moves the clock and spawns a vessel.
+    "TrackingStationWarpToSpawn": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2389,6 +2402,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # DifficultySettings is `recording`: it sets up (or reads) the career settings a Parsek
     # claim is about, never a mission outcome.
     "DifficultySettings": POST_MISSION_ROLE_RECORDING,
+    # TrackingStationWarpToSpawn is `recording` for RealSpawn's reason: its OK is "Parsek
+    # spawned the recorded ship and selected it", a Parsek claim, never a mission outcome.
+    "TrackingStationWarpToSpawn": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -4918,7 +4934,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall",
+    "collectall", "takeall",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -4928,7 +4944,7 @@ PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES
     if b not in ("undock", "decouple", "controlfrom", "explode", "transfer", "takedata",
-                 "collectall"))
+                 "collectall", "takeall"))
 PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-button-arg-missing", "partaction-button-arg-invalid",
     "partaction-part-arg-missing", "partaction-converter-arg-unexpected",
@@ -5420,19 +5436,21 @@ CREWTRANSFER_ERROR_REASONS: Tuple[str, ...] = (
 
 # CycleVessel: mirrored from TestCommands/TestCommandCycleVessel.cs
 # (CycleVesselSourceSyncTests). `direction=` REQUIRED and exact (`next` | `prev`);
-# `forceGhost=` optional, `true` / `false` (case-insensitive).
+# `forceGhost=` and `key=` optional, `true` / `false` (case-insensitive), not both true.
 CYCLEVESSEL_VERB = "CycleVessel"
 CYCLEVESSEL_DIRECTION_KEY = "direction"
 CYCLEVESSEL_FORCE_GHOST_KEY = "forceGhost"
+CYCLEVESSEL_KEY_KEY = "key"
 CYCLEVESSEL_DIRECTIONS: Tuple[str, ...] = ("next", "prev")
 CYCLEVESSEL_REASONS: Tuple[str, ...] = (
     "cyclevessel-direction-arg-missing", "cyclevessel-direction-arg-invalid",
-    "cyclevessel-forceghost-arg-invalid", "cyclevessel-no-active-vessel",
+    "cyclevessel-forceghost-arg-invalid", "cyclevessel-key-arg-invalid",
+    "cyclevessel-no-active-vessel", "cyclevessel-no-stock-switcher",
 )
 CYCLEVESSEL_OUTCOMES: Tuple[str, ...] = (
     "stock-early-return", "no-active-vessel", "no-candidates", "left-to-stock",
     "only-ghosts", "only-refused", "switched", "set-active-fallback",
-    "pre-switch-handoff", "inert",
+    "pre-switch-handoff", "inert", "key-press",
 )
 
 
@@ -6543,8 +6561,9 @@ def validate_launch_site_probe_step(index: int, step_args: Dict) -> List[str]:
 
 def validate_cycle_vessel_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CycleVessel`` step: ``direction=`` REQUIRED and one
-    of ``next`` / ``prev`` exactly, ``forceGhost=`` (when present) ``true`` / ``false``, and
-    no other key (the verb reads none, so it would be sent and silently ignored)."""
+    of ``next`` / ``prev`` exactly, ``forceGhost=`` and ``key=`` (when present) ``true`` /
+    ``false`` and not both true, and no other key (the verb reads none, so it would be sent
+    and silently ignored)."""
     errors: List[str] = []
     raw = step_args.get(CYCLEVESSEL_DIRECTION_KEY)
     if raw is None or str(raw).strip() == "":
@@ -6566,13 +6585,21 @@ def validate_cycle_vessel_step(index: int, step_args: Dict) -> List[str]:
                 "driver.steps[%d].args.%s: %r is not true / false; the seam answers REJECTED "
                 "cyclevessel-forceghost-arg-invalid"
                 % (index, CYCLEVESSEL_FORCE_GHOST_KEY, force))
-    extra = sorted(str(k) for k in step_args
-                   if k not in (CYCLEVESSEL_DIRECTION_KEY, CYCLEVESSEL_FORCE_GHOST_KEY))
+    if CYCLEVESSEL_KEY_KEY in step_args:
+        key = str(step_args.get(CYCLEVESSEL_KEY_KEY)).lower()
+        force = str(step_args.get(CYCLEVESSEL_FORCE_GHOST_KEY)).lower()
+        if key not in ("true", "false") or (key == "true" and force == "true"):
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not true / false, or it is combined with "
+                "%s=true; the seam answers REJECTED cyclevessel-key-arg-invalid"
+                % (index, CYCLEVESSEL_KEY_KEY, step_args.get(CYCLEVESSEL_KEY_KEY),
+                   CYCLEVESSEL_FORCE_GHOST_KEY))
+    known = (CYCLEVESSEL_DIRECTION_KEY, CYCLEVESSEL_FORCE_GHOST_KEY, CYCLEVESSEL_KEY_KEY)
+    extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
-        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be "
                       "silently ignored"
-                      % (index, CYCLEVESSEL_VERB, CYCLEVESSEL_DIRECTION_KEY,
-                         CYCLEVESSEL_FORCE_GHOST_KEY, ", ".join(extra)))
+                      % (index, CYCLEVESSEL_VERB, ", ".join(known), ", ".join(extra)))
     return errors
 
 
@@ -6932,6 +6959,37 @@ def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
     if extra:
         errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
                       "ignored" % (index, SETVESSELORBIT_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
+# TrackingStationWarpToSpawn: mirrored from
+# TestCommands/TestCommandTrackingStationWarpToSpawn.cs
+# (TrackingStationWarpToSpawnSourceSyncTests). `rec=` REQUIRED; `tswarp-button-greyed` is
+# decided once the popup is open and arrives as a late REJECTED.
+TSWARP_VERB = "TrackingStationWarpToSpawn"
+TSWARP_REC_KEY = "rec"
+TSWARP_REASONS: Tuple[str, ...] = (
+    "tswarp-rec-arg-missing", "tswarp-wrong-scene", "tswarp-recording-not-found",
+    "tswarp-no-ghost", "tswarp-click-unavailable", "tswarp-button-greyed",
+)
+TSWARP_ERROR_REASONS: Tuple[str, ...] = (
+    "tswarp-popup-not-opened", "tswarp-not-spawned", "tswarp-not-selected",
+    "tswarp-left-tracking-station", "tswarp-timeout",
+)
+
+
+def validate_tracking_station_warp_to_spawn_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``TrackingStationWarpToSpawn`` step: ``rec=`` REQUIRED
+    (an id or a ``${label.key}`` handle), no other key."""
+    errors: List[str] = []
+    raw = step_args.get(TSWARP_REC_KEY)
+    if raw is None or str(raw).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "tswarp-rec-arg-missing" % (index, TSWARP_REC_KEY, TSWARP_VERB))
+    extra = sorted(str(k) for k in step_args if k != TSWARP_REC_KEY)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, TSWARP_VERB, TSWARP_REC_KEY, ", ".join(extra)))
     return errors
 
 
@@ -11167,6 +11225,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_set_vessel_orbit_step(i, step_args))
         elif cmd == TSTERMINATE_VERB:
             errors.extend(validate_tracking_station_terminate_step(i, step_args))
+        elif cmd == TSWARP_VERB:
+            errors.extend(validate_tracking_station_warp_to_spawn_step(i, step_args))
         elif cmd == DIFFICULTYSETTINGS_VERB:
             errors.extend(validate_difficulty_settings_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
@@ -16010,7 +16070,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # ModuleWheelDamage: a spec fault, like the other typed-module refusals.
     "partaction-deployable-not-found": "driver-arg",
     "partaction-wheel-not-found": "driver-arg",
-    # collectall on a part carrying no ModuleScienceContainer, or on a vessel that is not the
+    # collectall / takeall on a part carrying no ModuleScienceContainer, or on a vessel that is not the
     # active one, and takedata while no EVA kerbal is active: the spec's fault. A
     # non-rerunnable experiment while stock would ask the player to confirm is a live setting.
     "partaction-container-not-found": "driver-arg",
@@ -16079,7 +16139,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cyclevessel-direction-arg-missing": "driver-arg",
     "cyclevessel-direction-arg-invalid": "driver-arg",
     "cyclevessel-forceghost-arg-invalid": "driver-arg",
+    "cyclevessel-key-arg-invalid": "driver-arg",
     "cyclevessel-no-active-vessel": "driver-gate",
+    "cyclevessel-no-stock-switcher": "driver-gate",
     # PlaceBeside: an arg the verb parses before reading the world is the SPEC's fault; a
     # target the world does not hold (or holds twice, or holds landed) and no active vessel
     # are live states the placement would not act in (PlaceBesideSourceSyncTests).
@@ -16169,6 +16231,13 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "tsterminate-vessel-not-found": "driver-gate",
     "tsterminate-not-owned": "driver-gate",
     "tsterminate-button-locked": "driver-gate",
+    # TrackingStationWarpToSpawn: the same split (TrackingStationWarpToSpawnSourceSyncTests).
+    "tswarp-rec-arg-missing": "driver-arg",
+    "tswarp-wrong-scene": "driver-gate",
+    "tswarp-recording-not-found": "driver-gate",
+    "tswarp-no-ghost": "driver-gate",
+    "tswarp-click-unavailable": "driver-gate",
+    "tswarp-button-greyed": "driver-gate",
     # DifficultySettings: the same split (DifficultySettingsSourceSyncTests).
     "difficultysettings-multiplier-arg-invalid": "driver-arg",
     "difficultysettings-switch-arg-invalid": "driver-arg",
@@ -16511,7 +16580,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # NOT mapped, deliberately: PartAction's `partaction-lab-walk-stopped`, the ERROR of an
     # all=true labprocess walk that refused on a later candidate after earlier presses had
     # already sent data. A post-act terminal like the three above.
-    # `partaction-science-not-moved` (a takedata / collectall press that left its receiving
+    # `partaction-science-not-moved` (a takedata / collectall / takeall press that left its receiving
     # container no fuller) is the same kind of post-act terminal.
     #
     # NOT mapped, deliberately: StartLoopPlayback's `jump-timeout`. Like switch-threw /
@@ -17090,7 +17159,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "drivevessel-crash-arg-invalid", "drivevessel-crash-arg-conflict",
     "crewtransfer-kerbal-arg-missing", "crewtransfer-part-arg-missing",
     "cyclevessel-direction-arg-invalid", "cyclevessel-direction-arg-missing",
-    "cyclevessel-forceghost-arg-invalid",
+    "cyclevessel-forceghost-arg-invalid", "cyclevessel-key-arg-invalid",
     "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
     "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
     "placebeside-distance-arg-invalid",
@@ -17109,6 +17178,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "setvesselorbit-shift-arg-missing",
     "setvesselorbit-ddeg-arg-invalid", "setvesselorbit-phase-arg-missing",
     "tsterminate-pid-arg-missing", "tsterminate-pid-arg-invalid",
+    "tswarp-rec-arg-missing",
     "difficultysettings-multiplier-arg-invalid", "difficultysettings-switch-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",

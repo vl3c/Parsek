@@ -1,0 +1,211 @@
+schema = 1
+id = "RWL-1-rewind-then-main-menu-and-back"
+tier = "operator"
+# =====================================================================================
+# RWL-1: THE PLAYER REWINDS, DOES SOMETHING IN THE PAST, QUITS TO THE MAIN MENU AND COMES BACK. He
+# flies mission A into orbit, upgrades the Runway, and rewinds to A's launch. In the past he hires a
+# kerbal and flies a mission B. While A's replay is still under way he quits to the main menu and loads
+# the save again. The rewound timeline must go on as if he had never left.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1059`, 331 s).
+#
+# WHY. Read over every spec's steps: no lane has an `ExitToMainMenu` or a restart after an
+# `InvokeRewindToLaunch`. SWS-2 and QTM-1 leave for the menu with no rewind behind them, QL-23 restarts
+# before its rewind, CN-5 loads in one process a save that was made during a replay.
+#
+# WHAT COULD BREAK. A load from the main menu is Cold (`LoadReconcilePolicy`): everything Parsek keeps in
+# memory since the rewind is dropped and must come from the save (`ParsekScenario.ResetSaveScopedSessionState`,
+# OnSave). Lost pieces and what the player sees: the replay scope (`PlaybackScopeTracker.InstallFromSave`)
+# or the spawn marks on A's recording: A's ship never comes back; the split of the ledger at the clock
+# (`LedgerOrchestrator.OnKspLoad`): the upgrade is charged or built twice, or its button is free
+# again; the kerbal slots: A's pilot or the hire is wrong. A and B are one craft with one persistent
+# id, so only the launch guid keeps B's real ship from passing for A's.
+#
+# HOST: `cs-career-mun4` (career, UT 185734, 157546 funds, Runway level 0), LBR-1's, and its missions: a
+# stock Jumping Flea from the pad (2932 funds), set into a circular orbit before its recording starts. A at
+# 150 km, B at 200 km.
+# TIMES. A rolls out at 185800 and records 185900 to 185995 at 1x, so that no orbit is recorded on rails
+# and the commit cannot cut its quiet end. The upgrade is at 186005. The rewind lands 15 s before the
+# start, 185885, 85 s after A's rollout, outside the 60 s duplicate-rollout window (RW-4). B records
+# 185905 to 185925, and he leaves about 185926: A's end and the upgrade are both still ahead.
+# MONEY. A 2932, the Runway 75000 (RW-1), the hire about 71031 (RW-12), B 2932, the check launch 2932: about
+# 2700 funds are left at the end.
+# HOW THE CAREER IS READ. `careerCompare` diffs a save made in B's flight just before he leaves
+# against one made just after he is back: money, science, buildings, contracts, milestones, kerbals, ships.
+# GUESSES until the flight: that A's quiet orbit is not cut at the commit (if it is, A is back before he
+# leaves and the first `missing=1` fails), and that the Tracking Station makes A's ghost a map vessel.
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane leaves after a rewind; (2) explicit-UT waits;
+# (3) A's 95 s at 1x are the replay he leaves in; (4)(5) no burn, no coast; (6) no retry; (7) the
+# recordings are derived; (8) operator until flown; (9) owed.
+# =====================================================================================
+description = "Mission A is put into orbit and committed and the Runway is upgraded; after Rewind to Launch the player hires a kerbal and flies a mission B, quits to the main menu while A's replay is under way and loads the save again: money, kerbals and ships are as he left them, the upgrade is still ahead and refused, and at their times it is built once and A's ship is put back once beside B's."
+instanceProfile = "stock-tree"
+tags = ["RWL-1", "career", "ledger", "rewind", "rewind-to-launch", "main-menu", "cold-load", "same-craft-pid", "end-spawn", "tracking-station", "ground-truth", "ingame-batch", "editor", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+# As LBR-1: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot, and stock's first applicants (they come when the Astronaut Complex opens, RW-12) ----
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "StockScreen",      args = { screen = "astronaut", act = "open" }, expect = "OK" },
+  { cmd = "StockScreen",      args = { screen = "astronaut", act = "close" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- mission A: launched, put into orbit, recorded, committed ----
+  { cmd = "MissionMark",      args = { label = "rwl1-a" }, expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "va", expect = "OK", budget = 180 },
+  # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit.
+  { cmd = "WarpToUT",         args = { ut = "185815", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",         args = { ut = "185898", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185900", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles",      args = { kind = "active" }, label = "a", expect = "OK" },
+  # At 1x: an orbit recorded on rails would be cut to its first ten seconds at the commit.
+  { cmd = "WarpToUT",         args = { ut = "185995", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- the purchase that the rewind puts back into the future ----
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "186005", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "KscAction",        args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
+  # ---- the rewind, and what he does in the past: a hire and mission B ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",      args = { label = "rwl1-rewound" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "KscAction",        args = { action = "hire-kerbal", kerbal = "applicant-first" }, expect = "OK", budget = 60 },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "vb", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "185905", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "800000" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles",      args = { kind = "active" }, label = "b", expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185925", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "rwl1-before" }, expect = "OK", budget = 120 },
+  # ---- THE SUBJECT: out to the main menu and back in, A still flying its replay ----
+  { cmd = "MissionMark",      args = { label = "rwl1-left-${c1.count}" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c2", expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "rwl1-back-${c2.count}" }, expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "rwl1-after" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  # The Runway's later upgrade still holds its 75,000: the free funds do not pay for one now, so stock
+  # builds nothing. Parsek lets the click through (owner ruling 2026-12-06), so no dialog opens.
+  { cmd = "KscAction",        args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "REJECTED", budget = 60 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "185945", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl1-ghost" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  # ---- past the purchase at the Space Center, and past A's end in the Tracking Station ----
+  { cmd = "WarpToUT",         args = { ut = "186030", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "rwl1-crossed" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "186040", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl1-put-back" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${vb.pid}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  # ---- the check: an unrecorded launch, and the ledger against KSP's own save ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "186070", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the host's 34 (RF-28), A's and B's.
+count = { min = 36, max = 36 }
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rwl1-before", candidate = "rwl1-after" } ]
+# The host's 5 kerbals and the hire, 3 Mun debris and B's ship, the host's 21 milestones (SOAK-1).
+minCompared = { kerbals = 6, vessels = 4, milestones = 21 }
+
+[expectations.logContracts]
+required = [
+  # --- A committed, then the upgrade, then the rewind to before both ---
+  "(?s)MISSIONMARK label=rwl1-a ut=.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ .*?cheatteleport direct: [^\\r\\n]*vessel=Jumping Flea [^\\r\\n]*to=Kerbin .*?committree committed=true.*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true .*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rwl1-rewound ut=1858[89][0-9]\\.",
+  # --- in the past: a hire and mission B, the same craft with the same id ---
+  "(?s)MISSIONMARK label=rwl1-a ut=.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) .*?MISSIONMARK label=rwl1-rewound .*?kscaction action=hire-kerbal target=[^\\r\\n]+ applied=true.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=\\1 .*?committree committed=true.*?readvesselresources complete vessels=1 missing=1 .*?MISSIONMARK label=rwl1-left-",
+  # --- THE SUBJECT: through the main menu, a cold load, the recordings all there ---
+  "(?s)MISSIONMARK label=rwl1-left-([1-9][0-9]*) ut=1859[23][0-9]\\..*?exittomainmenu complete scene=MAINMENU .*?Load classified: early=Cold refined=Cold [^\\r\\n]*coldReason=main-menu .*?MISSIONMARK label=rwl1-back-\\1 ut=1859[23][0-9]\\.",
+  "(?s)MISSIONMARK label=rwl1-left-.*?Replay scope installed from the save \\(load Cold\\): inScope=[1-9][0-9]* [^\\r\\n]*node=present.*?MISSIONMARK label=rwl1-back-",
+  # --- A is not back yet, the Runway's price is still held for later, A's ghost is on the map ---
+  "(?s)MISSIONMARK label=rwl1-back-(?:(?!MISSIONMARK label=rwl1-ghost ).)*?readvesselresources complete vessels=1 missing=1 (?:(?!MISSIONMARK label=rwl1-ghost ).)*?Allowing facility upgrade: 'SpaceCenter/Runway' - 1 committed future upgrade row\\(s\\) left (?:(?!MISSIONMARK label=rwl1-ghost ).)*?kscaction refused action=upgrade-facility reason=upgrade-not-applied ",
+  "(?s)MISSIONMARK label=rwl1-back-(?:(?!MISSIONMARK label=rwl1-ghost ).)*?Created ghost vessel 'Ghost: Jumping Flea' ghostPid=[1-9]",
+  # --- the upgrade is built when its time comes, and A's ship is back beside B's ---
+  "(?s)MISSIONMARK label=rwl1-ghost (?:(?!MISSIONMARK label=rwl1-crossed ).)*?PatchFacilities: 'SpaceCenter/Runway' level 0 -> 1 ",
+  "(?s)MISSIONMARK label=rwl1-crossed (?:(?!MISSIONMARK label=rwl1-put-back ).)*?Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\" pid=[1-9]",
+  "(?s)MISSIONMARK label=rwl1-put-back (?:.*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 ){2}",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "warptout refused",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "result: hardFailures=[1-9]",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+  "exittomainmenu refused",
+  # A back before its time, back twice, or B put into the world beside its real ship.
+  "(?s)MISSIONMARK label=rwl1-rewound (?:(?!MISSIONMARK label=rwl1-crossed ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  # One return writes two of these lines, so this one asks for a second ship.
+  "(?s)MISSIONMARK label=rwl1-crossed .*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=([1-9][0-9]*)\\b.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=(?!\\1\\b)[1-9]",
+  # The upgrade before its time, taken back, or done a second time.
+  "(?s)MISSIONMARK label=rwl1-rewound (?:(?!MISSIONMARK label=rwl1-ghost ).)*?PatchFacilities: 'SpaceCenter/Runway' level 0 -> 1 ",
+  "(?s)MISSIONMARK label=rwl1-back-.*?(?:PatchFacilities: 'SpaceCenter/Runway' level 1 -> |kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true)",
+]
+
+[runtime]
+# Two loads and a rewind 300 each, three editor visits 120 and launches 180, two starts 180, two
+# commits, the waits, the scene changes and the saves 120 each, the batch 540. About 7 minutes expected.
+budgetSeconds = 6000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

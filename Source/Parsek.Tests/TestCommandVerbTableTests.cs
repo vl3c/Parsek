@@ -70,6 +70,7 @@ namespace Parsek.Tests
         [InlineData("SetVesselOrbit")]
         [InlineData("TrackingStationTerminate")]
         [InlineData("DifficultySettings")]
+        [InlineData("TrackingStationWarpToSpawn")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -271,7 +272,9 @@ namespace Parsek.Tests
             // player's Delete in the Tracking Station (lanes TSD-1 / TSD-2).
             // DifficultySettings is ADDITIVE (77 -> 78; reserved unchanged at 4): the career's
             // difficulty sliders through stock's own dialog (lanes DIF-1 to DIF-3).
-            Assert.Equal(78, TestCommandVerbs.ImplementedVerbNames.Count);
+            // TrackingStationWarpToSpawn is ADDITIVE (78 -> 79; reserved unchanged at 4): a
+            // ghost's popup in the Tracking Station and its Warp to Spawn button (lane TSW-1).
+            Assert.Equal(79, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

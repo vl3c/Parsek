@@ -117,7 +117,7 @@ namespace Parsek.Tests
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
                 "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
                 "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-                "collectall" },
+                "collectall", "takeall" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));
@@ -229,7 +229,7 @@ namespace Parsek.Tests
                 Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
                 Assert.Equal(token != "undock" && token != "decouple" && token != "controlfrom"
                     && token != "explode" && token != "transfer" && token != "takedata"
-                    && token != "collectall",
+                    && token != "collectall" && token != "takeall",
                     TestCommandPartAction.AcceptsAll(kind));
             }
             Assert.False(TestCommandPartAction.AcceptsAll(PartActionKind.Unknown));
@@ -330,7 +330,8 @@ namespace Parsek.Tests
                 Assert.Equal(token == "activate" || token == "radiatoron" || token == "radiatoroff"
                     || token == "chute" || token == "servomax" || token == "servomin"
                     || token == "rotoron" || token == "rotoroff" || token == "rotorbrake"
-                    || token == "breakpanel" || token == "breakwheel" || token == "collectall",
+                    || token == "breakpanel" || token == "breakwheel" || token == "collectall"
+                    || token == "takeall",
                     TestCommandPartAction.IsTypedModuleKind(kind));
             }
             Assert.False(TestCommandPartAction.IsEngineKind(PartActionKind.Unknown));
@@ -1378,6 +1379,30 @@ namespace Parsek.Tests
                 kind, "mk1pod.v2", 1, null, 0, 0, 1, 1, false));
             Assert.Null(TestCommandPartAction.DecideCollectTarget(true));
             Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.DecideCollectTarget(false));
+        }
+
+        [Fact]
+        public void TakeAll_IsTheContainersEvaTakeData_OnOnePart()
+        {
+            Assert.Null(TestCommandPartAction.ParseButton("takeall", out PartActionKind kind));
+            Assert.Equal(PartActionKind.TakeAll, kind);
+            Assert.Equal("takeall", TestCommandPartAction.Token(kind));
+            Assert.True(TestCommandPartAction.RequiresPart(kind));
+            Assert.False(TestCommandPartAction.AcceptsAll(kind));
+            Assert.True(TestCommandPartAction.IsTypedModuleKind(kind));
+            Assert.True(TestCommandPartAction.IsContainerKind(kind));
+            Assert.False(TestCommandPartAction.IsContainerKind(PartActionKind.TakeData));
+            Assert.Equal(new[] { "CollectDataExternalEvent" }, TestCommandPartAction.EventNamesFor(kind));
+            Assert.Equal("partaction-container-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "sensorThermometer", 1, null, 0, 0, 0, 0, false));
+            // A container on a part that holds nothing: stock shows no button.
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.DecideCandidates(
+                kind, "mk1pod.v2", 1, null, 0, 0, 1, 0, false));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "mk1pod.v2", 1, null, 0, 0, 1, 1, false));
+            ParsedCommand cmd = Cmd("button=takeall pid=2200110055 part=mk1pod.v2");
+            Assert.True(cmd.ParseOk);
+            Assert.Equal("takeall", cmd.Args["button"]);
         }
 
         [Theory]
