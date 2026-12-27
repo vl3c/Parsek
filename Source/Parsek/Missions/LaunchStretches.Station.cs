@@ -77,7 +77,7 @@ namespace Parsek
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
             if (plan == null || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out _))
                 return;
-            LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
+            LoopStationApproachFrame frame = ApproachAt(index, ut, loopUT);
             // The game rounds the date the way over begins at: on the last instant of its orbit the ship is still there.
             if (!frame.IsActive || (look.On.HasValue && at < plan.MeetingUT && plan.MeetingUT - at < SameSeconds))
                 return;

@@ -117,10 +117,10 @@ namespace Parsek
         }
 
         // The station a ship comes over from.
-        private sealed class From
+        private sealed class FromStation
         {
             internal StandingLoopBeside Beside;
-            internal BesideStation Station;
+            internal BesideStation Where;
         }
 
         private void AddBeside(RivalFlight flown, Turned part, StandingLoopWayShip ship, StandingLoopBeside beside, OrbitSegment? on, StandingLoopLaunch launch, bool isDocked,
@@ -134,11 +134,11 @@ namespace Parsek
                 isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit aimed) && on.Value.bodyName == station.BodyName;
                 station.Aimed = aimed;
             }
-            From from = null;
+            FromStation from = null;
             if (isKnown && beside.From > 0)
             {
-                from = new From { Beside = ship.Besides[beside.From - 1] };
-                isKnown = TryFindStation(from.Beside, launch.Orbits[from.Beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out from.Station) && from.Station.BodyName == station.BodyName;
+                from = new FromStation { Beside = ship.Besides[beside.From - 1] };
+                isKnown = TryFindStation(from.Beside, launch.Orbits[from.Beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out from.Where) && from.Where.BodyName == station.BodyName;
             }
             if (isKnown && isDocked && StaySamples(part, station) > staySamplesLeft - 3 && TryAddStay(part, beside, station))
                 return;
@@ -212,11 +212,11 @@ namespace Parsek
         }
 
         private static TrajectoryPoint? Beside(RivalFlight flown, ref Turned part, StandingLoopBeside beside, in BesideStation station, double recordedUT, double ut,
-            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, From comesFrom = null)
+            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FromStation comesFrom = null)
             => TryPlaceBeside(flown, ref part, beside, station, recordedUT, ut, isDocked, bodies, comesFrom, out Vector3d at, out Quaternion rotation) ? OverGround(station, ut, at, rotation) : null;
 
         private static bool TryPlaceBeside(RivalFlight flown, ref Turned part, StandingLoopBeside beside, in BesideStation station, double recordedUT, double ut,
-            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, From comesFrom, out Vector3d at, out Quaternion rotation)
+            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FromStation comesFrom, out Vector3d at, out Quaternion rotation)
         {
             double there = !beside.ComesFromUT.HasValue || isDocked ? 1.0
                 : LoopStationAnchor.Smoothstep((recordedUT - beside.ComesFromUT.Value) / (beside.ComesUntilUT.Value - beside.ComesFromUT.Value));
@@ -225,7 +225,7 @@ namespace Parsek
             at = Vector3d.zero;
             rotation = Quaternion.identity;
             bool isOwnKnown = (there < 1.0 || still < 1.0) && (comesFrom != null
-                ? TryPlaceBeside(flown, ref part, comesFrom.Beside, comesFrom.Station, recordedUT, ut, false, bodies, null, out at, out rotation)
+                ? TryPlaceBeside(flown, ref part, comesFrom.Beside, comesFrom.Where, recordedUT, ut, false, bodies, null, out at, out rotation)
                 : TryOwnPath(flown, ref part, station, recordedUT, ut, bodies, out at, out rotation));
             if (there > 0.0 || !isOwnKnown)
             {

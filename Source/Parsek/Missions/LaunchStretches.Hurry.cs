@@ -16,12 +16,18 @@ namespace Parsek
         private static bool IsHurried(in LoopStationApproachFrame frame)
             => frame.IsActive && Math.Abs(frame.AppliedLeftoverSeconds) > MostHurrySeconds;
 
+        private LoopStationApproachFrame ApproachAt(int index, double ut, double loopUT)
+            => GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
+
+        private GhostPlaybackLogic.UnitMemberRenderDecision Decide(Recording rec, double ut, out double at, out long cycle)
+            => GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, rec.StartUT, rec.EndUT, out at, out cycle, out _);
+
         private bool TryGetHurried(int index, double ut, double loopUT, out LoopStationApproachFrame frame)
         {
             frame = default(LoopStationApproachFrame);
             if (unit.StationApproachOf(index) == null)
                 return false;
-            frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
+            frame = ApproachAt(index, ut, loopUT);
             return IsHurried(frame);
         }
 
@@ -32,7 +38,7 @@ namespace Parsek
             isDrawn = false;
             if (unit.StationApproachOf(index) == null || !units.IsMember(index))
                 return false;
-            GhostPlaybackLogic.UnitMemberRenderDecision decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, rec.StartUT, rec.EndUT, out double loopUT, out long cycle, out _);
+            GhostPlaybackLogic.UnitMemberRenderDecision decision = Decide(rec, ut, out double loopUT, out long cycle);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || cycle != launch || !TryGetHurried(index, ut, loopUT, out LoopStationApproachFrame frame))
                 return false;
             at = frame.PositionUT;

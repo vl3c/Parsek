@@ -48,12 +48,10 @@ namespace Parsek
     {
         internal string RecordingId;
         internal readonly List<LaunchStretch> Stretches = new List<LaunchStretch>();
-        /// <summary>Where it flies faster or slower to meet a station.</summary>
+        /// <summary>Where it flies faster or slower to meet a station: its clock is the game's and <see cref="StationHurry.At"/>.</summary>
         internal readonly List<StationHurry> Hurries = new List<StationHurry>();
 
-        /// <summary>What its clock, which its stretches go by, says at a date of the game.</summary>
-        internal double ClockUT(double gameUT) => gameUT + StationHurry.At(Hurries, gameUT);
-
+        /// <param name="clockUT">What the clock of the ship says, which its stretches go by.</param>
         internal bool TryAt(double clockUT, out LaunchStretch stretch)
         {
             foreach (LaunchStretch s in Stretches)
@@ -628,7 +626,7 @@ namespace Parsek
                 at = GhostPlaybackLogic.ResolveTrackingStationSampleUT(index, rec.StartUT, rec.EndUT, ut, units, out bool hidden);
                 return !hidden;
             }
-            return GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, rec.StartUT, rec.EndUT, out at, out _, out _)
+            return Decide(rec, ut, out at, out _)
                 == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
         }
 

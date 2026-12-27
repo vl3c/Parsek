@@ -154,7 +154,8 @@ namespace Parsek.Tests
             // When a loop flies and what it shows: never what it carries, or the vessel it docks with (design 4.3).
             Assert.Equal("TreeId FirstUT EverySeconds StartUT FromUT UntilUT Number Ships LoopWays Launches Hides", fields(typeof(StandingLoop)));
             Assert.Equal("RecordingId StartUT EndUT DrawnUntilUT", fields(typeof(StandingLoopShip)));
-            Assert.Equal("UT TurnDegrees Way Orbits Tilts", fields(typeof(StandingLoopLaunch)));
+            Assert.Equal("UT TurnDegrees Way Orbits Tilts Hurries", fields(typeof(StandingLoopLaunch)));
+            Assert.Equal("Seconds FromUT UntilUT", fields(typeof(StationHurry)));
             // Parts of the shared craft, by number: never what a part is or holds.
             Assert.Equal("RecordingIds Parts", fields(typeof(StandingLoopHides)));
             Assert.Equal("BodyName AxisLatitude AxisLongitude Degrees", fields(typeof(StandingLoopTilt)));
@@ -162,7 +163,7 @@ namespace Parsek.Tests
             Assert.Equal("RecordingId Parts Besides", fields(typeof(StandingLoopWayShip)));
             Assert.Equal("AfterSeconds RecordedUT Seconds TurnDegrees Stands InSpace Orbit Beside", fields(typeof(StandingLoopPart)));
             // The flight that left the station there and where the ship is beside it: no name of a station.
-            Assert.Equal("RecordingId Orbit ComesFromUT ComesUntilUT LeavesFromUT LeavesUntilUT Then ThenX ThenY ThenZ Places", fields(typeof(StandingLoopBeside)));
+            Assert.Equal("RecordingId Orbit ByShipsClock From ComesFromUT ComesUntilUT LeavesFromUT LeavesUntilUT Then ThenX ThenY ThenZ Places", fields(typeof(StandingLoopBeside)));
             Assert.Equal("RecordedUT X Y Z RotationX RotationY RotationZ RotationW", fields(typeof(StandingLoopPlace)));
         }
     }

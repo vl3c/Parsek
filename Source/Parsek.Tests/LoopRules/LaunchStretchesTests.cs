@@ -93,7 +93,7 @@ namespace Parsek.Tests.LoopRules
                             probe.DroppedStage(i, ut, ghosts);
                         LaunchStretch at = default(LaunchStretch);
                         LaunchShip ship = drawn.Ships.Find(s => s.RecordingId == f.Committed[i].RecordingId);
-                        double clock = ship?.ClockUT(ut) ?? ut;
+                        double clock = ut + StationHurry.At(ship?.Hurries, ut);
                         bool said = ship != null && ship.TryAt(clock, out at);
                         string what = f.Name + " launch " + launch.Cycle + " " + f.Committed[i].RecordingId + " at " + ut.ToString("R");
                         if (said != ghosts.Count > 0)
