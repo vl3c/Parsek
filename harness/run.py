@@ -6942,7 +6942,7 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
         if not name.endswith(hlib.PARTPARITY_RESULTS_DIR_SUFFIX):
             continue
         path = os.path.join(RESULTS_DIR, name)
-        if not os.path.isdir(path):
+        if not os.path.isdir(path) or _is_link(path):
             continue
         try:
             mtime = os.path.getmtime(path)
@@ -6997,10 +6997,14 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
                        + (" ..." if len(whole + thinned) > 5 else "")))
 
 
+def _is_link(path: str) -> bool:
+    return os.path.islink(path) or getattr(os.path, "isjunction", lambda _p: False)(path)
+
+
 def _read_sweep_pictures(sweep_root: str
                          ) -> List[Tuple[str, "Optional[partparity.SweepPictures]"]]:
     """``(label dir, its verdicts)`` for each label of one ``*_partparity`` dir; None where
-    the verdicts file is missing or unreadable."""
+    the verdicts file is missing or unreadable, and for a link (nothing goes behind one)."""
     out = []
     for label in sorted(os.listdir(sweep_root)):
         label_dir = os.path.join(sweep_root, label)
@@ -7011,6 +7015,8 @@ def _read_sweep_pictures(sweep_root: str
                       encoding="utf-8") as fh:
                 doc = json.load(fh)
         except (OSError, ValueError):
+            doc = None
+        if _is_link(label_dir):
             doc = None
         out.append((label_dir, partparity.read_sweep_pictures(doc)))
     return out
@@ -7646,6 +7652,26 @@ def _load_run_index_module():
         raise
     _run_index_module = module
     return module
+
+
+def _trim_old_results(umbrella_root: str, logger) -> None:
+    """The age-based trim of this worktree's old saves and pictures
+    (tools/trim_results.py, rules in lib/resultstrim.py). Off unless the owner's switch
+    file is on; never in a slot child, whose siblings may be flying. Verdict-neutral."""
+    if _CTX.slot_mode:
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "trim_results", os.path.join(TOOLS_DIR, "trim_results.py"))
+        module = importlib.util.module_from_spec(spec)
+        # dataclasses resolves annotations through sys.modules.
+        sys.modules["trim_results"] = module
+        spec.loader.exec_module(module)
+    except Exception as exc:  # noqa: BLE001 - never let the trim touch a verdict
+        logger.warn("Trim", "old-result trim not loaded (%s: %s)" % (type(exc).__name__, exc))
+        return
+    module.auto_trim(RESULTS_DIR, umbrella_root, logger)
 
 
 RUN_INDEX_MUTEX_NAME = ".index-append.lock"
@@ -8854,6 +8880,8 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
                                                       lock_path, expr)
         if ran_any and refresh_coverage:
             refresh_coverage_and_flake(specs, registry, logger)
+        if ran_any:
+            _trim_old_results(umbrella_root, logger)
         return exit_code
     exit_code = 0
     ran_any = False
@@ -8935,6 +8963,8 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
 
     if ran_any and refresh_coverage:
         refresh_coverage_and_flake(specs, registry, logger)
+    if ran_any:
+        _trim_old_results(umbrella_root, logger)
 
     # The caller (run) owns logger.close() -- it must happen AFTER the lock is
     # released in its finally, so a release warning still reaches the log.

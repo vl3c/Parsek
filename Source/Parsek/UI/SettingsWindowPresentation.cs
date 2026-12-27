@@ -162,8 +162,8 @@ namespace Parsek
         ///
         /// <para>Releasing the height to zero collapses that to <c>contentMin</c> - the true
         /// fit - in both directions. It is the same trick the main Parsek window uses
-        /// (<c>ParsekFlight</c> / <c>ParsekKSC</c> zero their <c>windowRect.height</c> before
-        /// every draw); the difference is that this window is fixed-height the rest of the
+        /// (<see cref="ParsekUiScale.ContentSizedRequest"/> zeroes its height on every Layout
+        /// pass); the difference is that this window is fixed-height the rest of the
         /// time, so it releases the height for ONE Layout pass rather than always.</para>
         ///
         /// <para>The zero is not entirely invisible: <c>ClickThruBlocker</c> passes

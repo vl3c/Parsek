@@ -34,6 +34,9 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The first recording of the ship <see cref="RuleAudit"/> follows, by the start of its id: with several ships let
         /// go by one carrier each is held to the rules by itself. Null: the one that goes to the most bodies.</summary>
         internal string AuditedShip;
+        /// <summary>What a test does to a ghost before anyone sees it (null: it is not drawn), to plant a fault that a check has
+        /// to find. The map is asked separately and never planted.</summary>
+        internal Func<ProbeGhost, double, ProbeGhost?> Planted;
 
         internal static void ResetProduct()
         {
@@ -282,7 +285,7 @@ namespace Parsek.Tests.LoopRules
             var of = new LoopFlight
             {
                 World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
-                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, AuditedShip = AuditedShip,
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, AuditedShip = AuditedShip, Planted = Planted,
             };
             of.SetUnit(ships[ship]);
             return of;

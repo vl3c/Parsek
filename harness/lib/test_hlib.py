@@ -8270,6 +8270,13 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "LadderGhost": 1,
             "ForeignAnchor": 1,
         }),
+        # Single-category until 2026-12-27, when MainWindow (todo
+        # MAIN-WINDOW-BLINKS-WHILE-SCROLLING) joined; it needs only a drawn main window,
+        # which this host has. Both are pinned whole off flight 2026-12-27_1418.
+        "ESC-1-esc-closes-windows": ("FLIGHT", {
+            "MainWindow": 1,
+            "EscClose": 7,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8287,6 +8294,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
+    # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only

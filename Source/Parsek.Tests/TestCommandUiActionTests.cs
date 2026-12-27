@@ -568,8 +568,7 @@ namespace Parsek.Tests
         public void HostControlledSize_ChecksPositionOnly()
         {
             // BOTH of the main window's hosts pass a fixed GUILayout.Width(250) and BOTH
-            // zero its height every frame (ParsekFlight.OnGUI and ParsekKSC.OnGUI each open
-            // with `windowRect.height = 0f`), so only its POSITION can be commanded.
+            // zero its height on every Layout pass (ParsekUiScale.ContentSizedRequest), so only its POSITION can be commanded.
             // Checking its size would ERROR on every single rect op against it.
             Assert.True(TestCommandUiAction.SizeIsHostControlled("main"));
             foreach (UiWindowSpec spec in TestCommandUiAction.Windows.Skip(1))

@@ -630,9 +630,9 @@ namespace Parsek.TestCommands
         private static readonly UiWindowSpec[] WindowTable = new[]
         {
             // The host-owned toolbar window. No tabs; its own rect is content-sized
-            // (BOTH hosts pass GUILayout.Width(250) and BOTH zero the height every
-            // frame - ParsekFlight.cs's `windowRect.height = 0f` sits inside its showUI
-            // gate exactly as ParsekKSC.cs's does), so an `op=rect` on it moves it and
+            // (BOTH hosts pass GUILayout.Width(250) and BOTH zero the height on
+            // every Layout pass, ParsekUiScale.ContentSizedRequest, inside their showUI
+            // gate), so an `op=rect` on it moves it and
             // does not resize it.
             NewSpec(MainWindow, true, true),
 
@@ -1264,9 +1264,8 @@ namespace Parsek.TestCommands
         /// come back smaller than asked without saying so.</para>
         ///
         /// <para>The MAIN window is exempt from both size checks: BOTH hosts pass a fixed
-        /// <c>GUILayout.Width(250)</c> and BOTH zero its height every frame
-        /// (<c>ParsekFlight.OnGUI</c> and <c>ParsekKSC.OnGUI</c> each open with
-        /// <c>windowRect.height = 0f</c>), so only its POSITION is commandable. The applier
+        /// <c>GUILayout.Width(250)</c> and BOTH zero its height on every
+        /// Layout pass (<see cref="ParsekUiScale.ContentSizedRequest"/>), so only its POSITION is commandable. The applier
         /// expresses that by passing <paramref name="sizeIsHostControlled"/>.</para>
         /// </summary>
         internal static bool RectAppliedWithinTolerance(
