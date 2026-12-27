@@ -224,6 +224,8 @@ namespace Parsek
         // S9: true when this instance started in an inert game mode (ParsekGameModeGate).
         private bool inertForGameMode;
 
+        private readonly ScenarioAbsenceGate scenarioGate = new ScenarioAbsenceGate("KSC");
+
         void Start()
         {
             // S9 game-mode gate: no UI, toolbar button, KSC ghosts or store subscriptions
@@ -487,6 +489,10 @@ namespace Parsek
             // A claimed player vessel's leave from FLIGHT queued its one screen message for
             // this scene (stock drops messages on a scene load). Inert when none is queued.
             ClaimedPlayerVesselLeave.TickPendingNotice();
+
+            // The scene is being left and its scenario is gone: nothing below may read the
+            // timeline without the supersede rows.
+            if (scenarioGate.SkipFrame(!object.ReferenceEquals(null, ParsekScenario.Instance))) return;
 
             // During rewind, Planetarium UT is still the pre-rewind future value until
             // the deferred coroutine sets the correct UT. Skip all playback + spawn logic

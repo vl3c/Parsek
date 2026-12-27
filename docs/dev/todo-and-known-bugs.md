@@ -44,6 +44,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-BUILT-WHILE-LEAVING: the Space Center builds a mission's loop with the replaced flight in it while the scene is being left~~ [FOUND 2026-12-27 by lane LX-4; older than 1.0.7; loops and Re-Fly, low; FIXED 2026-12-27]
+
+- Seen: after a merged Re-Fly the loop has 4 members and leaves the old attempt out. The Space Center is left for the editor at 03:36:18.381; at 18.446 it ticks once more and builds the loop with 5 members, `skipped=0`. The next scene builds it right again. Evidence on the PC: the LX-4 run of 2026-12-27 in `automation\results-archive`.
+- Cause: stock destroys the scenario modules when a scene load is requested and then loads the next scene behind a buffer scene, so the old scene ticks on. The supersede rows live on `ParsekScenario` and read as empty in those frames. The end spawns and the ledger walk of that frame read the same empty lists; neither did anything in this run.
+- Fix: the Space Center and the Tracking Station run no playback pass while there is no `ParsekScenario` (`ScenarioAbsenceGate`); the flight scene already stood down on a scene change. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.16. Not in the changelog: no player saw anything of it.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.
