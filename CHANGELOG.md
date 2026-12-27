@@ -14,6 +14,8 @@ Not released yet.
   stop. (RECORDINGS-TAB-SLOW-FIRST-FRAME)
 - **Fewer short stops with the Recordings or Missions window open** in a long career.
   (LIST-WINDOW-HITCH-EVERY-5-S)
+- **The Timeline's first readable row always shows Funds and Science,** also when the row above it
+  is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
 
 ## 1.0.6
 

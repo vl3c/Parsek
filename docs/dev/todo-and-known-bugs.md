@@ -64,10 +64,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF: the Timeline's first readable row can lack Funds and Science [FOUND 2026-12-26 in the LLS-1 pictures; GUI, display only, low; older than 1.0.6; OPEN]
+## ~~TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF: the Timeline's first readable row can lack Funds and Science~~ [FOUND 2026-12-26 in the LLS-1 pictures; GUI, display only, low; older than 1.0.6; FIXED 2026-12-27, not flown yet: the Timeline pictures of LLS-1]
 
 - The first row in view prints both numbers also when they equal the row above. A row counts as in view from half a pixel on, so while only a few pixels of it show, the numbers stand where they cannot be read.
-- Fix: count a row as the first one only when its text can be read (`VisibleRowWindow.Row`, `AtFirstRowInView`).
+- Fixed: a row counts as the first one only when at most 4 pixels of its top are out of view (`VisibleRowWindow.ReadableCut`), since the numbers stand on a row's first line. A row cut deeper leaves them to the next one. At the very end of the list the view's own scroll position still decides, as before.
 
 ---
 
