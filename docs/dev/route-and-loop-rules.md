@@ -96,7 +96,7 @@ leave out of delivery", and for each stored part "a number of inventory spaces t
 4. When nothing on the list is needed, the ship stays home.
 5. With several stations, each has its own list.
 
-Built 12-27 (design 6.5, "the cargo settings"), not flown yet. The timing of the ships does not change.
+Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The timing of the ships does not change.
 
 **What a supply run is** (12-27 19:45; routes only): "there's the part from launch to undock which is the supply run which should be offered as a
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply

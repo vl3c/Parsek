@@ -41,12 +41,12 @@ tier = "operator"
 #     slots to fill up, these need room everywhere.
 #   2/3 no waits: four TimeJumps, one per run, RVR-2's 600 s apart. 4/5 not applicable.
 #   6 fail fast: no retry, the outcome is deterministic. 7 tight windows: all exact.
-#   8 tier operator until the first green flight. 9 flight_efficiency.py owed after it.
-# STATUS: NEVER FLOWN. Expected wall about 1 minute (RVR-2 flies three runs in 50 s).
-description = "The cargo settings of a supply route, set between runs. On an endpoint with empty containers run 1 stores one space of each of its three parts; with the fuel and the kit left out run 2 is held because the evaChute is at its one space; with the evaChute's number raised to 2 and the kit put back run 3 stores one more evaChute and puts the kit on its stack; with every part left out run 4 is held. NEVER FLOWN."
+#   8 tier operator; the promotion call is open. 9 flight_efficiency.py owed after it.
+# STATUS: LIVE-PROVEN 2026-12-27 on its first flight (`2026-12-27_2217`, PASS attempt 1, 78 s).
+description = "The cargo settings of a supply route, set between runs. On an endpoint with empty containers run 1 stores one space of each of its three parts; with the fuel and the kit left out run 2 is held because the evaChute is at its one space; with the evaChute's number raised to 2 and the kit put back run 3 stores one more evaChute and puts the kit on its stack; with every part left out run 4 is held. LIVE-PROVEN 2026-12-27 `2026-12-27_2217`."
 instanceProfile = "stock-minimal"
 tags = ["RVR-35", "seam-verbs", "logistics", "route-create", "route-cargo", "route-delivery",
-        "inventory-delivery", "route-hold", "live-state", "recorded-fixture", "sandbox"]
+        "inventory-delivery", "route-hold", "live-state", "recorded-fixture", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-route-recorded"

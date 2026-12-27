@@ -2,9 +2,8 @@
 
 Since 2026-12-27 a supply route fills one inventory space per stored-part type at its destination, tops
 stacks up first, and delivers only what the player ticks (todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION).
-RVR-35 plays the settings between four runs. Nothing here has flown yet: its log patterns were checked
-against lines built from the C# format strings, and `RouteCargoLaneFixtureTests` runs the planner over
-the lanes' own saves for the numbers below.
+RVR-35 plays the settings between four runs and flew green the same day. The lanes below have not flown
+since their change; `RouteCargoLaneFixtureTests` runs the planner over their own saves for the numbers.
 
 Lanes whose later runs stored the same parts again were pinned anew, and each row says so: RVR-2, RVR-16
 and RVR-33 raise the number of spaces through `RouteCommand action=cargo`; RVR-18, IR-1, IR-2, IR-3, IR-6
@@ -15,4 +14,4 @@ RVR-12 and GUI-21 pin the smaller ask. All owe one flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RVR-35-route-cargo-settings | operator by the calibration discipline (stock-minimal, `rover-route-recorded` with the endpoint's containers emptied) | **NEVER FLOWN.** Run 1 stores one space of each of three parts; with the fuel and the kit left out run 2 is held on `part-number:evaChute`; with 2 spaces for the evaChute and the kit back, run 3 stores one evaChute in a new slot and the kit on its stack; with every part left out run 4 is held on `cargo-left-out` | D14 sandbox, scene-flight |
+| RVR-35-route-cargo-settings | operator by the calibration discipline (stock-minimal, `rover-route-recorded` with the endpoint's containers emptied; tag `flown`) | **LIVE-PROVEN on its first flight: `2026-12-27_2217` PASS attempt 1** (78 s, 2bd966e362, automation DLL sha256 prefix 44537bc8fb02; the report-only routes block had 0 mismatches). Run 1 stores one space of each of three parts; with the fuel and the kit left out run 2 is held on `part-number:evaChute`; with 2 spaces for the evaChute and the kit back, run 3 stores one evaChute in a new slot and the kit on its stack; with every part left out run 4 is held on `cargo-left-out` | D14 sandbox, scene-flight |

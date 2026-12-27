@@ -327,7 +327,7 @@ Looped missions:
 - 2026-12-27 19:59Z: "yes" to five points: (1) the number counts every part of that type on the station, whoever brought it; when one is
   there the route brings no more, and when a kerbal uses it up the next run brings a new one; (2) stacks such as repair kits are topped up first, so
   one space stays full; (3) when nothing on the list is needed, the ship stays home; (4) with several stations, each has its own list; (5) routes that
-  exist already start at one space per part too, and what is on the station stays there. All built the same day, not flown yet (design 6.5, rules file
+  exist already start at one space per part too, and what is on the station stays there. All built the same day, lane RVR-35 green (design 6.5, rules file
   "What a run brings", todo `SUPPLY-ROUTE-PARTS-FILL-THE-STATION`).
 - Worked out from these, not the owner's words: the slots that ships under way will fill count too; a change counts from the next dock on; a part left out
   after the ship loaded it at a stop on the way stays aboard; the number goes up to 99.
