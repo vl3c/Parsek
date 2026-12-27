@@ -241,6 +241,8 @@ namespace Parsek.Logistics
             double launchUT = run.LaunchUT;
             route.LaunchesCheckedUT = launchUT;
             route.NextLaunchUT = double.NaN;
+            // Launches are checked in order: a later one that stayed home did so in a time that was rewound.
+            route.LaunchesAtHome?.RemoveAll(h => h.LaunchUT >= launchUT - h.WithinSeconds);
             bool lastWasHeld = route.HeldLaunches != null
                 && (run.Unit.Ships == null || !route.HeldLaunches[route.HeldLaunches.Count - 1].Passed);
             PassHeldLaunches(run, cycle);
@@ -251,7 +253,7 @@ namespace Parsek.Logistics
             ForgetHeldLaunch(run, cycle);
             if (missesAStation || KeepsForTheLastRun(run, cycle, launchUT))
             {
-                HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true });
+                HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true });
                 ParsekLog.Info(Tag, $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} not sent: " +
                     (missesAStation ? "it would miss a station round one of the moons" : "the route pauses after a run on its way") +
                     $" launchUT={launchUT.ToString("R", IC)} " +
@@ -298,7 +300,7 @@ namespace Parsek.Logistics
                 }
                 return;
             }
-            HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), Hold = hold });
+            HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), Hold = hold });
             route.RecordHold(told.Kind, told.Reason, told.Shortfall, currentUT);
         }
 
@@ -311,8 +313,15 @@ namespace Parsek.Logistics
                 run.Route.HeldLaunches = null;
         }
 
-        private static void HoldLaunch(Route route, HeldLaunch held) =>
+        private static void HoldLaunch(LoopRouteRun run, HeldLaunch held)
+        {
+            Route route = run.Route;
             (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(held);
+            List<LaunchAtHome> home = route.LaunchesAtHome = route.LaunchesAtHome ?? new List<LaunchAtHome>();
+            home.Add(new LaunchAtHome { LaunchUT = held.LaunchUT, WithinSeconds = HeldLaunchTolerance(run.Unit) });
+            if (home.Count > Route.MostLaunchesAtHome)
+                home.RemoveAt(0);
+        }
 
         // "Send once" and a pause after this run end with the first ship to dock, so with one on its way no
         // further one leaves.

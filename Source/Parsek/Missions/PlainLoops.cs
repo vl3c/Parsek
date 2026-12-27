@@ -275,9 +275,11 @@ namespace Parsek
         private static GhostPlaybackLogic.LoopUnitSet units;
         private static IBodyInfo bodies;
         private static double nowUT;
+        private static IReadOnlyList<Mission> missions;
 
-        internal static void Note(GhostPlaybackLogic.LoopUnitSet built, IBodyInfo bodyInfo, double currentUT)
+        internal static void Note(GhostPlaybackLogic.LoopUnitSet built, IBodyInfo bodyInfo, double currentUT, IReadOnlyList<Mission> madeOf = null)
         {
+            missions = madeOf;
             units = built;
             bodies = bodyInfo;
             nowUT = currentUT;
@@ -287,12 +289,15 @@ namespace Parsek
         {
             units = null;
             bodies = null;
+            missions = null;
         }
 
         /// <summary>The set the scene plays now, before its live view: a loop whose first launch is to come is in it. Null
         /// for none known.</summary>
         internal static GhostPlaybackLogic.LoopUnitSet Units => units;
         internal static IBodyInfo Bodies => bodies;
+        /// <summary>What <see cref="Units"/> was made of, the missions that the supply routes fly among them; null when nobody said.</summary>
+        internal static IReadOnlyList<Mission> Missions => missions;
         /// <summary>The date of the last <see cref="Note"/>.</summary>
         internal static double NowUT => nowUT;
     }
@@ -339,19 +344,21 @@ namespace Parsek
             loops = new List<PlainLoop>();
             lists = new Dictionary<string, LaunchList>(StringComparer.Ordinal);
             var there = new HashSet<string>(StringComparer.Ordinal);
-            foreach (Mission mission in MissionStore.Missions)
+            var flown = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Mission mission in Flown())
             {
-                if (mission == null || !mission.LoopPlayback || mission.IsRouteOwned)
-                    continue;
                 PlainLoop loop = null;
                 string why = PlainLoops.NoUnit;
-                RecordingTree tree = TreeOf(mission);
+                // The game lets a flight be a loop or a route and never both; should it be both, the loop has its ships.
+                RecordingTree tree = !mission.IsRouteOwned || !flown.Contains(mission.TreeId) ? TreeOf(mission) : null;
                 if (tree != null && units.TryGetOwnerOfMission(mission.Id, out int owner)
                     && units.UnitsByOwner.TryGetValue(owner, out GhostPlaybackLogic.LoopUnit unit))
                 {
                     LaunchList list;
                     List<LaunchList> made;
-                    if (PlainLoops.TryRead(mission, tree, unit, PlaybackRows.WithoutTails, PlannedLoops.Bodies, nowUT, DrawnOn, out loop, out why))
+                    flown.Add(mission.TreeId);
+                    // A launch of a route may stay home, so each is told by itself.
+                    if (!mission.IsRouteOwned && PlainLoops.TryRead(mission, tree, unit, PlaybackRows.WithoutTails, PlannedLoops.Bodies, nowUT, DrawnOn, out loop, out why))
                         loops.Add(loop);
                     else if (why != PlainLoops.Waits && before.TryGetValue(mission.Id, out list))
                     {
@@ -383,6 +390,20 @@ namespace Parsek
             {
                 lists[list.Key] = list;
                 there.Add(list.Key);
+            }
+        }
+
+        private static IEnumerable<Mission> Flown()
+        {
+            foreach (Mission mission in MissionStore.Missions)
+            {
+                if (mission != null && mission.LoopPlayback && !mission.IsRouteOwned)
+                    yield return mission;
+            }
+            foreach (Mission mission in PlannedLoops.Missions ?? new Mission[0])
+            {
+                if (mission != null && mission.LoopPlayback && mission.IsRouteOwned)
+                    yield return mission;
             }
         }
 

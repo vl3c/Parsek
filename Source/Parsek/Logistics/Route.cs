@@ -715,11 +715,17 @@ namespace Parsek.Logistics
         internal double NextLaunchWaitSeconds;
         internal bool NextLaunchHeld;
 
+        /// <summary>The newest launches that stayed home, also those that <see cref="HeldLaunches"/> has forgotten: in fast
+        /// warp several are checked between two looks of the exchange of a multiplayer game. Nothing else reads it. Never saved.</summary>
+        internal List<LaunchAtHome> LaunchesAtHome;
+        internal const int MostLaunchesAtHome = 100;
+
         /// <summary>Copies the launch check's state, which goes with the loop cursors.</summary>
         internal void CopyLaunchChecksFrom(Route other)
         {
             LaunchesCheckedUT = other.LaunchesCheckedUT;
             HeldLaunches = other.HeldLaunches == null ? null : new List<HeldLaunch>(other.HeldLaunches);
+            LaunchesAtHome = other.LaunchesAtHome == null ? null : new List<LaunchAtHome>(other.LaunchesAtHome);
             NextLaunchUT = double.NaN;
         }
 

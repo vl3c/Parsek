@@ -370,7 +370,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
 - A friend's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
   replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet, to its moons and
-  to planets are built 2026-12-27, and those that dock with a station round Kerbin; other stations and routes come later.
+  to planets are built 2026-12-27, and those that dock with a station round Kerbin; supply routes 2026-12-27 too; other stations come later.
 - Known limitations "for now": the Watch camera on a friend's ship, friends in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
@@ -2399,13 +2399,19 @@ Rival ghosts play at the game dates they were recorded, against the local player
     planet or with no orbit in it. Loops to moons and from an orbit round the Sun fly launch by launch, as many as the rival's game listed
     (up to 12 ahead); after the last one there is none until he plays on. Loops between planets do too, each launch on its own arc, the next two of
     each ship; of a trip that takes longer than the time to the next window all ships are seen that are under way. The rival's game works these arcs out
-    outside its flights only and beside its own, so nothing it draws changes. Loops that dock with a station in space, reached from the ground, do too (below). Every other loop, and every supply route, shows its flight once. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
+    outside its flights only and beside its own, so nothing it draws changes. Loops that dock with a station in space, reached from the ground, do too (below). Every other loop shows its flight once. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
     is longer than the flight; at the shortest interval the rival's own game flies several of it at once.
   - *At a station:* the ship docks with the rival's station as the viewer's own game draws it: the leftover of the flight that the row names. One
     that is not shown there, or stands over 50 km from where the row has it, is taken from the row, so the ship docks where its owner sees it. A
     vessel of the local game is never asked, whatever its id: the stretch is written out as samples over the ground when the copy is made
     (`RivalFlight.Beside.cs`), at most 2 cm off the station's orbit between two. A station that moved changes the plan of its owner's game, and the row at his next sync.
     Shown once: a loop that starts at a station, one led along the station's orbit (the stations of Duna and Ike), one whose moon part is tilted.
+  - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
+    the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
+    is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its
+    row at the date the rival's game noticed it, and a ship under way is gone then, as in that game. What it carries, what a station holds,
+    what it costs and why it waits are not in the file, nor that it is a route. A route that cannot be told, by the
+    same reasons as a loop (most of those start at a station or have one on the ground), shows its recorded flight once and nothing after it. A flight has a loop or a route, never both.
   - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own
     (`RivalPlaces`), so everything that draws a flight draws it. The files are opened once per scene. Near the
     player its ship takes the places left over after the flights that are under way (`RivalGhostRoom`), and in a fast warp one

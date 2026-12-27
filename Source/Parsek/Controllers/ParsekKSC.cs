@@ -1292,7 +1292,7 @@ namespace Parsek
             }
             // The further ships' rows go with the units that name them, before anything reads either.
             PlaybackRows.Publish(cachedLoopUnits.Ships?.Rows);
-            PlannedLoops.Note(cachedLoopUnits, bodyInfo, routeSelectUT);
+            PlannedLoops.Note(cachedLoopUnits, bodyInfo, routeSelectUT, unioned);
             PlaybackRows.Refresh();
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekTrackingStation).
             // Every frame so the recorder holds the live unit set; the plan RECORD is signature-deduped

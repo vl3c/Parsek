@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Parsek.Logistics;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    // A friend's supply routes (multiplayer R7-12, step 4): the same launches, told for as long as the route sends its ships.
+    public partial class LaunchListTests
+    {
+        // Fly makes a route of the flight in place of a loop.
+        private bool asRoute;
+        // The save folder of a forged flight, which has none of its own; null for a committed one.
+        private string forgedSave;
+
+        /// <summary>The routes that are told, of the 163 that the committed and the forged flights offer.</summary>
+        public static readonly string[] ToldRoutes =
+        {
+            "bdock-recorded", "bdock-relative-recorded", "miner-launch-recorded", "rover-route-recorded",
+            "kerbin-ground-station", "kerbin-ground-orbit-station", "kerbin-ground-station-tilted", "kerbin-ground-station-polar",
+            "kerbin-ground-station-stretched", "kerbin-ground-synchronous-station", "kerbin-ground-station-100-500", "kerbin-ground-orbit-station-landing",
+            "kerbin-station-ground-station", "kerbin-ground-mun-station", "kerbin-tilted-orbit-mun-station", "kerbin-mun-station-landing",
+            "kerbin-oval-orbit-mun-station", "kerbin-duna-station-ike-landing",
+            "kerbin-duna-airbrake-station-landing", "kerbin-ground-ike-station", "mun-station-ike-station", "kerbin-orbit-long-wait-station",
+            "kerbin-ground-base", "kerbin-ground-mun-base", "kerbin-ground-minmus-base", "kerbin-ground-duna-base", "kerbin-duna-direct-base",
+            "kerbin-ground-moho-base", "kerbin-moho-direct-base", "kerbin-ground-gilly-base", "kerbin-ground-orbit-synchronous-station",
+            "kerbin-ground-orbit-high-station", "kerbin-ground-orbit-stretched-station", "kerbin-ground-orbit-stretched-station-landing",
+            "kerbin-ground-orbit-mun-station", "kerbin-duna-orbit-ike-station", "minmus-station-bop-station", "kerbin-mun-base-and-back",
+            "kerbin-duna-base-and-back", "mun-station-ground-station", "mun-station-ground-station-one-lap", "mun-station-ground-station-straight-up",
+            "mun-high-station-ground-station", "duna-station-ground-station", "mun-station-ground-tilted-station", "kerbin-ike-tilted-station-and-back",
+            "kerbin-past-tylo-jool-station", "kerbin-ground-orbit-tilted-station", "minmus-station-ground-station",
+        };
+
+        public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
+
+        /// <summary>Makes the route the game offers of a flight and switches it on, in a scene that plays it.</summary>
+        private void FlyRoute(string name)
+        {
+            asRoute = true;
+            if (Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name)))
+                flight = LoopFlight.Fixture(world, name);
+            else
+            {
+                ForgedFlight forged = ForgedFlights.Make(world, name);
+                forged.AddStationsTo(world);
+                forged.PutInStore();
+                if (forgedSave != null)
+                    ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
+                flight = LoopFlight.FromStore(world, name);
+            }
+            flight.AsRoute();
+            Assert.True(flight.Refusal == null, flight.Refusal);
+            At(Set(), flight.NowUT);
+            source = Source();
+        }
+
+        // Neither what a route carries, what its stations hold, what it costs or why it waits, nor that it is one.
+        private void SaysNothingOfTheRoute(string text)
+        {
+            Assert.DoesNotMatch(new Regex("cargo|stock|stor(e|age)|fund|cost|money|price|full|empty|room|h[oe]ld|wait|reason|route|resource|amount|deliver|pick|dispatch|paus|send|home|supply",
+                RegexOptions.IgnoreCase), text);
+            Route route = flight.Route;
+            var carried = route.Stops.SelectMany(s => (s.DeliveryManifest ?? new Dictionary<string, double>()).Keys).Concat((route.CostManifest ?? new Dictionary<string, double>()).Keys);
+            foreach (string word in carried.Concat(new[] { "LiquidFuel", "Oxidizer", "Ore", "MonoPropellant", route.Id, route.Name }).Where(w => !string.IsNullOrEmpty(w)))
+                Assert.DoesNotContain(word, text, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The ship of every route that is told, from the written standing and the shared files, beside the one its
+        /// owner sees.</summary>
+        [Theory]
+        [MemberData(nameof(EveryToldRoute))]
+        public void AFriendSeesTheShipsOfEachRoute_WhereItsOwnerDoes(string name)
+        {
+            InASave(name, () =>
+            {
+                Drawn drawn = FlyBeside(name);
+                SaysNothingOfTheRoute(StandingCodec.LoopsText(rows));
+                Assert.All(rows, r => Assert.True(r.IsListed));
+                Assert.True(drawn.Places >= rows.Sum(r => Math.Min(DrawnLaunches, r.Launches.Count)) * DrawnDates / 2, "only " + drawn.Places + " places compared");
+                Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
+                Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map");
+                Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
+                Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
+                // Told once, it is no news: also where only some of the launches can be told.
+                string token = source.LoopsToken(rows);
+                log.Clear();
+                for (int looks = 0; looks < 5; looks++)
+                    Assert.Equal(token, source.LoopsToken(rows));
+                Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("launch worked out"));
+            });
+        }
+
+        // A route of a forged flight, with a folder for its files.
+        private void InASave(string name, Action test)
+        {
+            asRoute = true;
+            forgedSave = name.EndsWith("-recorded", StringComparison.Ordinal) ? null : Path.Combine(Path.GetTempPath(), "parsek-route-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                test();
+            }
+            finally
+            {
+                if (forgedSave != null && Directory.Exists(forgedSave))
+                    Directory.Delete(forgedSave, true);
+            }
+        }
+
+        /// <summary>At the dock, beside the friend's station as the viewer's game draws it.</summary>
+        [Theory]
+        [InlineData("bdock-relative-recorded")]
+        [InlineData("kerbin-ground-station")]
+        [InlineData("kerbin-ground-orbit-station")]
+        [InlineData("kerbin-ground-mun-station")]
+        public void TheShipOfARoute_DocksWithTheStationTheViewerSees(string name)
+            => InASave(name, () => TheShipDocks_WithTheStationTheViewerSees(name));
+
+        [Theory]
+        [InlineData("station-direct-recorded", LaunchStretchReader.StartStation)]
+        [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
+        [InlineData("rover-relay-recorded", PlainLoops.HidesParts)]
+        [InlineData("mun-base-mun-station", "station-on-the-ground")]
+        [InlineData("kerbin-ground-duna-station", "tilted-turn")]
+        [InlineData("kerbin-ground-minmus-station", "tilted-turn")]
+        [InlineData("kerbin-past-eve-duna-station", LaunchStretchReader.Tour)]
+        public void ARouteThatCannotBeSaid_IsLeftOut_AndLogged(string name, string why)
+        {
+            FlyRoute(name);
+            Share(flight.NowUT);
+            Assert.Empty(rows);
+            Assert.Contains(log, l => l.Contains("[INFO][RaceExport] loop not shared: tree=" + flight.Tree.Id + " reason=" + why)
+                || l.Contains("launch left out") && l.Contains(why));
+        }
+
+        /// <summary>From the route's own state through the exporter: full, sending again, paused, on again and deleted.</summary>
+        [Fact]
+        public void ARouteThatWaits_TellsNoShipToCome_AndAPausedOrDeletedOneNoneAtAll()
+        {
+            FlyRoute("bdock-recorded");
+            Route route = flight.Route;
+            Share(flight.NowUT);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).ToList();
+            Assert.Equal(LaunchList.MostAhead, at.Count);
+
+            route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = at[1] } };
+            string token = source.LoopsToken(rows);
+            Share(at[1] + 5.0);
+            Assert.NotEqual(token, source.LoopsToken(rows));
+            Assert.Equal(new[] { at[0] }, rows.Single().Launches.Select(l => l.UT));
+            Assert.Null(rows[0].UntilUT);
+            string text = StandingCodec.LoopsText(rows);
+            SaysNothingOfTheRoute(text);
+            token = source.LoopsToken(rows);
+            Share(at[1] + 500.0);
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            Assert.Equal(token, source.LoopsToken(rows));
+
+            // The next one leaves.
+            route.HeldLaunches[0] = new HeldLaunch { LaunchUT = at[1], Passed = true };
+            Share(at[2] + 5.0);
+            Assert.Equal(new[] { at[0], at[2], at[3] }, rows.Single().Launches.Take(3).Select(l => l.UT));
+            Assert.Equal(LaunchList.MostAhead, LoopLaunches.Ahead(rows[0], at[2] + 5.0));
+
+            // Paused: the scenes have no unit of it.
+            route.Status = RouteStatus.Paused;
+            PlannedLoops.Note(GhostPlaybackLogic.LoopUnitSet.Empty, world.Bodies, at[2] + 50.0, new Mission[0]);
+            source.LoopsToken(rows);
+            rows = Next();
+            Assert.Equal(at[2] + 50.0, rows.Single().UntilUT);
+            Assert.Equal(new[] { at[0], at[2] }, rows[0].Launches.Select(l => l.UT));
+            SaysNothingOfTheRoute(StandingCodec.LoopsText(rows));
+
+            route.Status = RouteStatus.Active;
+            At(Set(), at[2] + 60.0);
+            Share(at[2] + 60.0);
+            Assert.Equal(2, rows.Count);
+            Assert.Null(rows[1].UntilUT);
+
+            RouteStore.RemoveRoute(route.Id);
+            PlannedLoops.Note(GhostPlaybackLogic.LoopUnitSet.Empty, world.Bodies, at[3] + 5.0, new Mission[0]);
+            source.LoopsToken(rows);
+            rows = Next();
+            Assert.Equal(at[3] + 5.0, rows[1].UntilUT);
+            SaysNothingOfTheRoute(StandingCodec.LoopsText(rows));
+        }
+
+        private List<StandingLoop> Next()
+            => LoopRows.Next(rows, source.Loops(), flight.Tree.Recordings.Keys.ToDictionary(id => id, id => flight.Tree.Id), new string[0]);
+
+        /// <summary>The game binds a flight to its route and takes its loop off. Should one be both, the scenes give the loop
+        /// the ships, and it is told once, as that loop.</summary>
+        [Fact]
+        public void AFlightThatIsLoopedAndARoute_IsToldOnce()
+        {
+            FlyRoute("bdock-recorded");
+            MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
+            Mission loop = MissionStore.Missions.First(m => m.TreeId == flight.Tree.Id && !m.IsRouteOwned);
+            loop.LoopPlayback = true;
+            loop.LoopTimeUnit = LoopTimeUnit.Auto;
+            loop.LoopAnchorUT = loop.LoopTrueWindowsFromUT = flight.NowUT;
+            var both = new List<Mission> { loop, flight.Mission };
+            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(both, flight.Trees, flight.Committed, 30.0, world.Bodies, flight.Mode);
+            Assert.Single(units.UnitsByOwner);
+            PlannedLoops.Note(units, world.Bodies, flight.NowUT, both);
+            LoopTails.Show(units.LiveAt(flight.NowUT, new List<int>()));
+            // A route that sends nothing says nothing of a loop's launches.
+            flight.Route.PauseAfterCurrentCycle = true;
+            for (int looks = 0; looks == 0 || source.Loops().NotRead.Count > 0; looks++)
+            {
+                Assert.True(looks < 100, "it never ends");
+                source.LoopsToken(rows);
+            }
+            rows = Next();
+            Assert.Equal(LaunchList.MostAhead, rows.Single().Launches.Count);
+        }
+
+        /// <summary>The own game draws its routes' ships, and saves its routes, as if nobody asked.</summary>
+        [Theory]
+        [InlineData("bdock-recorded")]
+        [InlineData("kerbin-ground-duna-base")]
+        public void TellingARoute_LeavesTheOwnGameAsItWas(string name)
+        {
+            asRoute = true;
+            List<string> alone = OwnGame(name, false, out string kept);
+            List<string> read = OwnGame(name, true, out string keptToo);
+            Assert.Equal(kept, keptToo);
+            Assert.True(alone.Count > DrawnLaunches * DrawnDates, "only " + alone.Count + " lines");
+            Assert.Equal(alone, read);
+            string saved = Saved();
+            Share(flight.NowUT);
+            Share(rows[0].Launches[0].UT + 5.0);
+            Assert.Equal(saved, Saved());
+        }
+
+        private static string Saved()
+        {
+            var node = new ConfigNode("PARSEK");
+            RouteStore.SaveRoutesTo(node);
+            return node.ToString();
+        }
+    }
+}

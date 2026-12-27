@@ -532,6 +532,32 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
 - *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's. Lane `RACE-46` is not written.
 
+**As built, supply routes** (2026-12-27; pull request 4; design 4.3, 7.7)
+
+- *The same rows.* The scenes hand the missions they planned to the reader, those that the routes fly among them (`PlannedLoops.Missions`). A route is always told launch
+  by launch, also one whose loop would be "even", because each launch may stay home. Nothing in the file says that a row is a route.
+- *How it is known what stays home:* the route's own launch check. `RouteDepartures.StayedHome` gives the launches that did not leave: those held now, and the newest 100
+  in `Route.LaunchesAtHome`, not saved and read by nobody else, because in fast warp several are checked between two looks of the exchange. `RouteDepartures.SendsOn` says whether
+  more are to come: the route is switched on, its newest launch left, and no pause waits for a run to end. `RaceCore/LoopDepartures.cs` takes both out of
+  the plan and out of the row that is there. A route that waits keeps its row open with the launches that flew, so a launch that leaves again goes on in it.
+- *Pause, "Send once", delete:* a paused or deleted route has no unit in the scenes, so its row closes at the next look, a second later at most outside the editor; the ship under
+  way is gone then, as in the own game. A route whose pause waits for a run to end, and one that is sent once, tells only the ship under way.
+- *A station off its orbit* (`RouteStationOrbitGate`) takes the route's mission out of the scenes, so the row closes too, and a new one begins when it is back.
+- *Looped and a route:* the game never has both. `RouteTreeGuard` binds the flight to the route and takes the loop off. Should both ever be on, `MissionLoopUnitBuilder.Build` gives the
+  ships to the loop, and the reader tells the flight once, as that loop.
+- *Told now:* 49 of the 163 routes that the 76 committed flights (4 of 16) and the forged ones (45 of 147) offer. Left out, with the reason in the log: `starts-at-a-station` 41,
+  `station-on-the-ground` 30, `tilted-turn` 24, `hides-parts` 13, `led-along-the-station's-orbit` 4, `tour` 2. Eight of those that are told lack some launches (`launch left out`).
+  Stations of the Mun and Minmus are among the 49 where their launch needs no tilted turn; nothing was built for them.
+- *Two mistakes of the reader, found with the forged flights* and there for loops too: a ship that goes round an orbit while the clock stands was told as flying on in its recording
+  also past its end (up to 1,440 km off); and while a ship comes over to the station from its own path, that path was told as recorded and not as aimed (0.2 to 140 km off, for
+  up to two minutes before the dock). No committed loop had either.
+- *How exact:* every one of the 49, three launches, 50 dates each, through the written file and the loader, against the owner's own ghost: 0.52 m at most, 31 of
+  them within a centimetre; 19 m where a ship hangs in space (`kerbin-ground-gilly-base`), 168 m in the 10 s after a dropped stage's last sample. At the dock within 2.6 cm of where
+  the ship was beside its station, by the station the viewer sees.
+- *Proof:* `Logistics/RouteLaunchesToldTests` (three times 1,000 random days through the game's own route tick: full, sending again, paused, on again, deleted, warps over several launches),
+  `LoopRules/LaunchListTests` (partial `.Routes`: every route that is told, the words that never stand in the file, the own game and its saved routes unchanged).
+- *Not proven yet:* the game itself. Lane `RACE-47` is not written.
+
 ## 5. Two copies in place of a second person
 
 The owner has nobody to play with yet (2026-12-26). Until he has, two copies of KSP on one PC play the second

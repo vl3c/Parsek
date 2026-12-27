@@ -738,7 +738,7 @@ namespace Parsek
             }
             // The further ships' rows go with the units that name them, before anything reads either.
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
-            PlannedLoops.Note(builtLoopUnits, bodyInfo, routeSelectUT);
+            PlannedLoops.Note(builtLoopUnits, bodyInfo, routeSelectUT, unioned);
             PlaybackRows.Refresh();
             IReadOnlyList<Recording> rows = PlaybackRows.WithoutTails;
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekKSC). Every frame so
