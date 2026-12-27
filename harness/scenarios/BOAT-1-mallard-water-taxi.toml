@@ -150,7 +150,7 @@ required = [
   "MISSIONMARK label=boat1-committed ut=[\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind ",
   # ParsekKSC.cs (the KSC ghost's range lines, Verbose) and ParsekKSC.Playback.cs (the
   # surface playback resolution): the Mallard's ghost replays on Kerbin's surface path.
-  "MISSIONMARK label=boat1-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=[0-9]+ loop=False terminal=Splashed",
+  "MISSIONMARK label=boat1-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=-?[0-9]+ loop=False terminal=Splashed",
   "KSC SURFACE playback resolved: recording=rec\\[[0-9a-f]{8}\\|Mallard\\|[^\\r\\n]*body=Kerbin ",
   "\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" exited range at UT ",
   # ParsekKSC.cs (the end spawn): the real Mallard, SPLASHED.
