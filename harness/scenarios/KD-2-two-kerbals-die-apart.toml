@@ -50,8 +50,8 @@ craft = []
 
 [driver]
 kind = "seam"
-# Budget arithmetic: 300 LoadGame + 8 x 120 warps + 120 StockScreen + 60 KscAction + 2 x (120 GoToEditor + 180 LaunchFromEditor) + 180
-# StartRecording + 120 exit + 300 rewind + 4 x 120 SaveGame + 540 RunTests = 3660.
+# Budget arithmetic: 300 LoadGame + 8 x 120 warps + 2 x (120 StockScreen + 60 KscAction) + 2 x (120 GoToEditor + 180 LaunchFromEditor) + 180
+# StartRecording + 120 exit + 300 rewind + 4 x 120 SaveGame + 540 RunTests = 3840.
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
@@ -103,6 +103,9 @@ steps = [
 
   # ---- the check: an unrecorded launch, the save, the ground truth ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  # Stock seats Jebediah, who is dead: the seat is cleared, and stock then asks about a ship with no crew.
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Valentina Kerman" }, expect = "OK", budget = 60 },
   { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "${d2.ut+120}" },                                expect = "OK", budget = 120 },
   { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
