@@ -12,6 +12,8 @@ Not released yet.
 
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
+  planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
 
 ## 1.0.6
 

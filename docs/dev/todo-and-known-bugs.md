@@ -108,11 +108,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TAIL-SEED-ZUP-TURN-ON-THE-MAP: a ghost's map orbit made from its last recorded frames may be turned by the world axes' own angle [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; map and Tracking Station, low; read from the code only, not seen]
+## ~~TAIL-SEED-ZUP-TURN-ON-THE-MAP~~: a ghost's map orbit made from its last recorded frames was turned by the world axes' own angle [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; map and Tracking Station, low; read from the code only, not seen] [FIXED 2026-12-27, not flown yet: LAB-7, V20M, V20T, and the in-game test `GhostMapGapGlideSeedsInertialPositionUnderLoopShift`]
 
-- `OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocity` lifts the last frames to the frame of their own moment (longitude plus the body's rotation angle), which is already the frame stored orbits use. It hands them to stock's `Orbit.UpdateFromStateVectors`, which takes positions in the world axes of now and turns them by `Planetarium.Zup` once more. The node is then off by `Planetarium.InverseRotAngle`, which is zero only until the first flight below a body's inverse-rotation altitude in a session.
-- Readers: the map-presence tail seed (`TailSeedUse.MapPresence`) and the orbit-raise gap glide. No real ship.
-- Fix idea: `BallisticExtrapolator.CreateSegmentStoredFrame` over the same lifted pair, as the spawn seed does now. First measure it: compare the drawn orbit with the frames in a session that has flown below 100 km over Kerbin.
+- The double turn was real, from decompiled stock (1.12.5): `Orbit.UpdateFromStateVectors` does `pos = Planetarium.Zup.LocalToWorld(pos)` and then reads the elements, so it wants a place in the world axes of now. A place over the ground is in those axes after a turn by `CelestialBody.directRotAngle` (`BodyFrame`), and `CBUpdate` keeps `directRotAngle = rotationAngle - Planetarium.InverseRotAngle`. `OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocityWithEpoch` turned the last frame by the whole `rotationAngle` of its own time, which is the frame the stored node is measured in, and `UpdateFromStateVectors` added `InverseRotAngle` once more. The node came out off by exactly that angle.
+- The angle is zero until a vessel first flies below a body's inverse-rotation altitude (100 km over Kerbin) in a session. It grows for as long as one does and stays afterwards.
+- Both readers had it: the map-presence tail seed (`TailSeedUse.MapPresence`) and the orbit-raise gap glide. No real ship.
+- The elements are now set in the stored frame (`OrbitReseed.TryBuildStoredFrameElements`, with `BallisticExtrapolator.CreateSegmentStoredFrame`), as the spawn seed does. Unit tests at Zup angles of 0, 73 and -140 degrees.
 
 ---
 
