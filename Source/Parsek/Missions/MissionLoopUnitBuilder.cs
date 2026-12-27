@@ -422,8 +422,8 @@ namespace Parsek
             //
             //    (a) Span-clock cadence: never shorter than the span so a SINGLE span instance never
             //        truncates. Auto = span; an explicit period is raised to the span when shorter,
-            //        both floored at MinCycleDuration. Consumed by the single-instance scenes (KSC,
-            //        Tracking Station) and the flight engine's no-overlap branch.
+            //        both floored at MinCycleDuration. Consumed by the no-overlap branch of every scene;
+            //        a mission that overlaps itself launches on (b) everywhere, the Space Center too.
             //
             //    (b) Overlap cadence: the TRUE launch-to-launch period (Auto = the GLOBAL auto-loop
             //        interval, same as single recordings - NOT the span; an explicit period kept

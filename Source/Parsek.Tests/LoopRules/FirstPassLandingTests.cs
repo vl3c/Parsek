@@ -186,5 +186,148 @@ namespace Parsek.Tests.LoopRules
             l.Build();
             Assert.Null(l.Unit.EarlierRun);
         }
+
+        // Every ship of the unit the scenes draw at `ut`: its launch number and where in the recording it is, read as the
+        // engine and the Space Center read them (one copy for each launch where the flight overlaps itself, else one).
+        private static SortedDictionary<long, double> ShipsAt(LoopFlight l, double ut)
+        {
+            var ships = new SortedDictionary<long, double>();
+            GhostPlaybackLogic.LoopUnitSet live = l.Units.LiveAt(ut);
+            foreach (int i in l.Unit.MemberIndices)
+            {
+                if (!live.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit))
+                    continue;
+                double from = unit.MemberStartUT(i, l.Committed[i].StartUT), to = unit.MemberEndUT(i, l.Committed[i].EndUT);
+                if (!(to > from))
+                    continue;
+                if (!GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                {
+                    if (GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, from, to, out double at, out long cycle, out _)
+                        == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
+                        ships[cycle] = at;
+                    continue;
+                }
+                double schedule = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(unit.PhaseAnchorUT, unit.SpanStartUT, from);
+                double step = GhostPlaybackLogic.ResolveOverlapCadence(unit.OverlapCadenceSeconds, to - from, false);
+                if (ut < schedule)
+                    continue;
+                GhostPlaybackLogic.GetActiveCycles(ut, schedule, schedule + to - from, step, 20, out long first, out long last);
+                for (long c = first; c <= last; c++)
+                    if (ut - (schedule + c * step) <= to - from)
+                        ships[c] = from + ut - (schedule + c * step);
+            }
+            return ships;
+        }
+
+        // catches: a loop whose flight is longer than one turn of the ground, so that several of its ships are under way, losing
+        // them all at the load that brings the shorter run (1.0.6 flew every lap); one that sends another ship off on every lap
+        // after it; a ship that jumps or is counted anew; and a turn of the ground without a landing.
+        [Theory]
+        [InlineData("Kerbin", 100.0, 12.0, 0.3, true, false)]
+        [InlineData("Kerbin", 100.0, 12.0, 0.3, false, false)]
+        [InlineData("Kerbin", 100.0, 12.0, 0.98, true, false)]
+        [InlineData("Kerbin", 100.0, 14.0, 0.05, true, true)]
+        [InlineData("Kerbin", 100.0, 30.0, 0.5, true, false)]
+        [InlineData("Kerbin", 100.0, 30.0, 0.01, false, true)]
+        [InlineData("Mun", 30.0, 60.0, 0.1, true, false)]
+        [InlineData("Mun", 30.0, 60.0, 0.9, false, true)]
+        public void ALoopWithSeveralShipsUnderWay_LosesNone_AndTheNextLandsOnTheFirstPass(
+            string body, double km, double laps, double share, bool since106, bool rewound)
+        {
+            LoopFlight l = Loop(Forge(Stop.Orbit(body, km * 1e3, laps), Stop.Ground(body, 0.0, 40.0)));
+            GhostPlaybackLogic.LoopUnit today = l.Unit;
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(l.Mission, l.Trees, l.Committed, 30.0,
+                world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));
+            Assert.True(GhostPlaybackLogic.OverlapsItself(old));
+            double turn = old.OverlapCadenceSeconds, span = old.SpanEndUT - old.SpanStartUT;
+            double lastLaunchUT = old.PhaseAnchorUT + 5 * turn, loadUT = lastLaunchUT + share * turn;
+
+            l.Mission.LoopFirstPassFromUT = rewound ? loadUT + 9.5 * turn : loadUT;
+            l.Mission.LoopTrueWindowsFromUT = since106 ? l.Mission.LoopAnchorUT : l.Mission.LoopFirstPassFromUT;
+            if (rewound)
+            {
+                MissionStore.ResetForTesting();
+                MissionTrueWindowsTests.Store(l.Mission);
+                MissionStore.RestampLoopsAheadOfClock(loadUT, false, "test");
+                Assert.Equal(loadUT, l.Mission.LoopFirstPassFromUT);
+            }
+            l = l.Reload(loadUT);
+
+            int landed = 0;
+            for (double ut = loadUT; ut < loadUT + span + 3.0 * turn; ut += 97.0)
+            {
+                SortedDictionary<long, double> ships = ShipsAt(l, ut);
+                string at = "at load+" + (ut - loadUT) + ": " + string.Join(", ", ships.Select(s => s.Key + "@" + (s.Value - old.SpanStartUT)));
+                for (long launch = 0; launch < 20; launch++)
+                {
+                    double plays = old.SpanStartUT + ut - (old.PhaseAnchorUT + launch * turn);
+                    bool flies = plays <= old.SpanEndUT - 0.5 && plays >= (launch <= 5 ? old.SpanStartUT : today.SpanStartUT + 0.5);
+                    if (flies)
+                    {
+                        Assert.True(ships.TryGetValue(launch, out double shown), "no ship " + launch + " " + at);
+                        Assert.InRange(shown, plays - 0.01, plays + 0.01);
+                        landed += plays > old.SpanEndUT - 98.0 ? 1 : 0;
+                    }
+                    else if (plays < old.SpanStartUT || (launch > 5 && plays < today.SpanStartUT - 0.5))
+                        Assert.False(ships.ContainsKey(launch), "too early " + launch + " " + at);
+                }
+            }
+            Assert.True(landed >= 2);
+
+            Assert.Contains(log, x => x.Contains("timing hand-over") && x.Contains("finishes=runs-under-way"));
+            // The countdown never names a launch on the old laps, nor a ship that is on its way already.
+            double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, loadUT);
+            Assert.Equal(lastLaunchUT + today.LapsLeftOutSeconds + turn, nextUT, 1);
+            Assert.Equal(nextUT + turn, GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, nextUT + 1.0), 1);
+            // One launch for each turn of the ground, before and after.
+            Assert.Equal(turn, GhostPlaybackLogic.UnitLaunchCadenceSeconds(today), 1);
+        }
+
+        // catches: a ship lost where so many are under way that only every second or third turn of the ground has a launch, and
+        // the shorter run launches more often; where the two never meet on one launch the loop goes on as it was.
+        [Theory]
+        [InlineData(240.0, 0.0, true)]
+        [InlineData(500.0, 32000.0, false)]
+        public void ALoopWithMoreShipsThanAreDrawn_LosesNone(double laps, double everySeconds, bool handsOver)
+        {
+            LoopFlight l = Loop(Forge(Stop.Orbit("Kerbin", 100e3, laps), Stop.Ground("Kerbin", 0.0, 40.0)), m =>
+            {
+                m.LoopTimeUnit = everySeconds > 0.0 ? LoopTimeUnit.Sec : LoopTimeUnit.Auto;
+                m.LoopIntervalSeconds = everySeconds;
+            });
+            GhostPlaybackLogic.LoopUnit today = l.Unit;
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(l.Mission, l.Trees, l.Committed, 30.0,
+                world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));
+            double step = old.OverlapCadenceSeconds, span = old.SpanEndUT - old.SpanStartUT;
+            Assert.True(step > 1.4 * GhostPlaybackLogic.UnitLaunchCadenceSeconds(today));
+            double loadUT = old.PhaseAnchorUT + 25.3 * step;
+            l.Mission.LoopFirstPassFromUT = loadUT;
+            l = l.Reload(loadUT);
+            Assert.Equal(handsOver, l.Unit.LapsLeftOutSeconds > 0.0);
+            Assert.Contains(log, x => x.Contains("timing hand-over") && x.Contains(handsOver ? "finishes=runs-under-way" : "finishes=never"));
+            double[] atLoad = ShipsAt(l, loadUT).Values.ToArray();
+            Assert.Equal(Math.Ceiling(span / step - 0.3), atLoad.Length);
+            for (double ut = loadUT; ut < loadUT + span; ut += 1013.0)
+            {
+                double[] now = ShipsAt(l, ut).Values.ToArray();
+                foreach (double was in atLoad)
+                    if (was + ut - loadUT < old.SpanEndUT - 0.5)
+                        Assert.True(now.Any(at => Math.Abs(at - (was + ut - loadUT)) < 0.01), "ship lost at load+" + (ut - loadUT));
+            }
+        }
+
+        // catches: a ship that begins in the middle of its climb (an earlier part of the flight switched off) and starts later
+        // now, its climb left out with the laps: low over the Mun a climb is recorded as an approach.
+        [Fact]
+        public void AFlightThatBeginsInItsClimb_KeepsIt()
+        {
+            ForgedFlight f = Forge(Stop.Ground("Mun", 0.0, 0.0), Stop.Orbit("Mun", 12e3, 5), Stop.Ground("Mun", 0.0, 40.0));
+            FlightForge.Piece orbit = OrbitOf(f);
+            double from = orbit.StartUT - 30.0;
+            Assert.Contains(f.Committed, r => r.TrackSections.Exists(
+                s => s.environment == SegmentEnvironment.Approach && s.startUT <= from && s.endUT > from));
+            LoopFlight l = Loop(f, m => m.SpanStartFloorUT = from);
+            Assert.Equal(from, l.Unit.SpanStartUT, 1);
+        }
     }
 }

@@ -100,6 +100,9 @@ namespace Parsek
                 internal MemberWindow Held(double seamFromUT, double seamUntilUT)
                     => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT);
 
+                internal MemberWindow BeginningAt(double startUT)
+                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT);
+
                 internal double StartUT { get; }
                 internal double EndUT { get; }
 
@@ -328,6 +331,22 @@ namespace Parsek
                 EarlierRun = from.EarlierRun?.WithRowsMoved(rowsMovedBy);
             }
 
+            private LoopUnit(in LoopUnit from, double laterSeconds, EarlierLoopRun after)
+            {
+                this = from;
+                double startUT = from.SpanStartUT + laterSeconds, step = from.OverlapCadenceSeconds;
+                SpanStartUT = startUT;
+                PhaseAnchorUT = from.PhaseAnchorUT + laterSeconds;
+                CadenceSeconds = System.Math.Ceiling((from.SpanEndUT - startUT) / step) * step;
+                EarlierRun = after;
+                var windows = new Dictionary<int, MemberWindow>();
+                foreach (KeyValuePair<int, MemberWindow> of in from.memberWindows)
+                    windows[of.Key] = of.Value.BeginningAt(startUT);
+                memberWindows = windows;
+                Launches = new EvenLaunches();
+                ((EvenLaunches)Launches).Bind(this);
+            }
+
             private LoopUnit(in LoopUnit from, int ownerIndex, int[] memberIndices, int flightOwnerIndex)
             {
                 this = from;
@@ -341,6 +360,11 @@ namespace Parsek
             /// <param name="flightOwnerIndex"><see cref="FlightOwnerIndex"/></param>
             internal LoopUnit WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
                 => new LoopUnit(this, ownerIndex, memberIndices, flightOwnerIndex);
+
+            /// <summary>This unit, which launches on even steps faster than one flight lasts, without the first
+            /// <paramref name="laterSeconds"/> of its recording, after <paramref name="after"/>: every launch keeps its number
+            /// and the time it plays each moment at, so the ships past that beginning fly on and no other one is seen. Pure.</summary>
+            internal LoopUnit BeginningLater(double laterSeconds, EarlierLoopRun after) => new LoopUnit(this, laterSeconds, after);
 
             private readonly int? flightOwnerIndex;
 
@@ -460,8 +484,17 @@ namespace Parsek
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
-            internal LoopUnit At(double ut)
-                => EarlierRun != null && ut < EarlierRun.UntilUT ? EarlierRun.Unit : this;
+            internal LoopUnit At(double ut) => EarlierRunAt(ut)?.Unit ?? this;
+
+            /// <summary>The run that is still being finished at <paramref name="ut"/>, the first of a chain of them
+            /// (<see cref="BeginningLater"/>); null when this unit's own clock runs. Pure.</summary>
+            internal EarlierLoopRun EarlierRunAt(double ut)
+            {
+                EarlierLoopRun flying = null;
+                for (EarlierLoopRun run = EarlierRun; run != null && ut < run.UntilUT; run = run.Unit.EarlierRun)
+                    flying = run;
+                return flying;
+            }
 
             private readonly MoonWaitClocks moonWaitClocks;
             private readonly MoonTurnClocks moonTurnClocks;
@@ -1362,8 +1395,8 @@ namespace Parsek
                 return false;
             }
 
-            // TimedAt memo: the owners finishing an earlier run at the last call, and their view.
-            private List<int> timedViewOwners;
+            // TimedAt memo: the runs being finished at the last call, and their view.
+            private List<EarlierLoopRun> timedViewRuns;
             private LoopUnitSet timedView;
 
             /// <summary>
@@ -1375,29 +1408,31 @@ namespace Parsek
             internal LoopUnitSet TimedAt(double currentUT)
             {
                 int count = 0;
-                bool sameAsMemo = timedViewOwners != null;
+                bool sameAsMemo = timedViewRuns != null;
                 foreach (var kv in unitsByOwner)
                 {
-                    if (!FinishesEarlierRunAt(kv.Value, currentUT))
+                    EarlierLoopRun run = kv.Value.EarlierRunAt(currentUT);
+                    if (run == null)
                         continue;
-                    if (sameAsMemo && (count >= timedViewOwners.Count || timedViewOwners[count] != kv.Key))
+                    if (sameAsMemo && (count >= timedViewRuns.Count || !ReferenceEquals(timedViewRuns[count], run)))
                         sameAsMemo = false;
                     count++;
                 }
                 if (count == 0)
                     return this;
-                if (sameAsMemo && count == timedViewOwners.Count)
+                if (sameAsMemo && count == timedViewRuns.Count)
                     return timedView;
 
-                var owners = new List<int>(count);
+                var runs = new List<EarlierLoopRun>(count);
                 var timed = new Dictionary<int, LoopUnit>(unitsByOwner.Count);
                 foreach (var kv in unitsByOwner)
                 {
-                    if (FinishesEarlierRunAt(kv.Value, currentUT))
-                        owners.Add(kv.Key);
-                    timed.Add(kv.Key, kv.Value.At(currentUT));
+                    EarlierLoopRun run = kv.Value.EarlierRunAt(currentUT);
+                    if (run != null)
+                        runs.Add(run);
+                    timed.Add(kv.Key, run?.Unit ?? kv.Value);
                 }
-                timedViewOwners = owners;
+                timedViewRuns = runs;
                 timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
                 return timedView;
             }

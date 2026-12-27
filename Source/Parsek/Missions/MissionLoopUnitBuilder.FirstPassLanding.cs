@@ -46,7 +46,7 @@ namespace Parsek
             if (runs.Count == 0 || runs[0].BodyName != extraction.LaunchBodyName)
                 return double.NaN;
             ReaimLoiterCompressor.LoiterRun laps = runs[0];
-            double leaveUT = CoastsUntil(request, shipIds, startUT, laps.EndUT);
+            double leaveUT = CoastsUntil(request, shipIds, startUT, laps.StartUT, laps.EndUT);
             if (!(laps.StartUT - startUT < laps.PeriodSeconds) || !(leaveUT > laps.StartUT))
                 return double.NaN;
             if (!TryFindLanding(request, shipIds, laps.BodyName, leaveUT, out double landsUT))
@@ -72,9 +72,65 @@ namespace Parsek
             return double.NaN;
         }
 
-        // Until when the ship only coasts on the orbit of its laps, which are recorded until lapsEndUT. Low over an airless
-        // body a burn looks like a coast: there the end of the orbit is the end of the coast.
-        private static double CoastsUntil(in LaunchPlanRequest request, HashSet<string> shipIds, double startUT, double lapsEndUT)
+        /// <summary>
+        /// The hand-over of a loop whose flight lasts longer than the time between two launches, so that several of its ships
+        /// are under way at <paramref name="fromUT"/>: each of them flies on, and none launches on the old laps again.
+        ///
+        /// <para>Both clocks wait for the same turn of the ground, so a ship of <paramref name="earlier"/> that has the laps
+        /// left out behind it IS a ship of today's clock, launched those laps after it. The earlier clock therefore runs until
+        /// the last ship that launched on it has come that far, and today's takes all of them over by their numbers. Where the
+        /// laps last longer than the time to the next launch, the earlier clock leaves out more and more of them on the way
+        /// (<see cref="GhostPlaybackLogic.LoopUnit.BeginningLater"/>), always behind its last ship.</para>
+        ///
+        /// <para>Where the two clocks do not fit like that the loop keeps the earlier one until it is switched on again: a
+        /// ship is never dropped.</para>
+        /// </summary>
+        private static bool TryFinishSeveralRuns(
+            Mission mission, UnitBuild Build, in UnitTiming before, in GhostPlaybackLogic.LoopUnit earlier, double fromUT,
+            ref GhostPlaybackLogic.LoopUnit unit, ref int[] memberArray)
+        {
+            double step = earlier.OverlapCadenceSeconds, laps = unit.LapsLeftOutSeconds;
+            double lastLaunchUT = earlier.PhaseAnchorUT + Math.Floor((fromUT - earlier.PhaseAnchorUT) / step) * step;
+            double stepsPerStep = step / GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
+            bool fits = GhostPlaybackLogic.UnitHasUniformCycles(earlier) && GhostPlaybackLogic.UnitHasUniformCycles(unit)
+                && stepsPerStep > 0.5 && Math.Abs(stepsPerStep - Math.Round(stepsPerStep)) < 1e-6;
+            // Just past the pass itself, which is not one more launch.
+            double untilUT = Math.Max(fromUT, lastLaunchUT + laps + SameLaunchSeconds);
+            if (fits)
+            {
+                GhostPlaybackLogic.LoopUnit flying = earlier;
+                double begunSeconds = 0.0;
+                while (laps > begunSeconds + 0.95 * step)
+                {
+                    begunSeconds += 0.9 * step;
+                    double pastUT = lastLaunchUT + begunSeconds + 0.05 * step;
+                    flying = earlier.BeginningLater(
+                        begunSeconds, new GhostPlaybackLogic.EarlierLoopRun(flying, pastUT, pastUT, keepsItsShips: true));
+                }
+                double firstUT = earlier.PhaseAnchorUT + laps;
+                fits = Build(
+                        UnitTiming.From(firstUT - SameClockSeconds, new GhostPlaybackLogic.EarlierLoopRun(
+                            flying, untilUT, untilUT, keepsItsShips: Math.Round(stepsPerStep) == 1.0)),
+                        out unit, out memberArray)
+                    && Math.Abs(unit.PhaseAnchorUT - firstUT) <= SameLaunchSeconds;
+            }
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{mission.Name}' timing hand-over from={fromUT.ToString("F1", ic)} " +
+                    (fits ? "finishes=runs-under-way" : "finishes=never (the clocks do not fit, it keeps the earlier one)") +
+                    $" lastEarlierLaunch={lastLaunchUT.ToString("F1", ic)} until={untilUT.ToString("F1", ic)} " +
+                    $"laps={laps.ToString("F1", ic)}s earlierStep={step.ToString("F1", ic)}s " +
+                    $"earlierAnchor={earlier.PhaseAnchorUT.ToString("F1", ic)}");
+            }
+            return fits || Build(before, out unit, out memberArray);
+        }
+
+        // Until when the ship only coasts on the orbit of its laps, which are recorded from lapsStartUT until lapsEndUT. Low
+        // over an airless body a burn looks like a coast, and so does a climb to that orbit: there the orbit is all of the coast.
+        private static double CoastsUntil(
+            in LaunchPlanRequest request, HashSet<string> shipIds, double startUT, double lapsStartUT, double lapsEndUT)
         {
             double untilUT = double.PositiveInfinity, readUntilUT = double.NegativeInfinity;
             foreach (int m in request.MemberIndices)
@@ -89,10 +145,10 @@ namespace Parsek
                         continue;
                     double fromUT = Math.Max(part.startUT, startUT);
                     readUntilUT = Math.Max(readUntilUT, part.endUT);
-                    if (part.environment == SegmentEnvironment.ExoBallistic
-                        || (part.environment == SegmentEnvironment.Approach && part.endUT <= lapsEndUT + OrbitBeginsWithinSeconds))
+                    bool low = part.environment == SegmentEnvironment.Approach && fromUT >= lapsStartUT - OrbitBeginsWithinSeconds;
+                    if (part.environment == SegmentEnvironment.ExoBallistic || (low && part.endUT <= lapsEndUT + OrbitBeginsWithinSeconds))
                         continue;
-                    untilUT = Math.Min(untilUT, part.environment == SegmentEnvironment.Approach ? Math.Max(fromUT, lapsEndUT) : fromUT);
+                    untilUT = Math.Min(untilUT, low ? Math.Max(fromUT, lapsEndUT) : fromUT);
                 }
             }
             return Math.Min(untilUT, readUntilUT);

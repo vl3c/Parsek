@@ -135,6 +135,8 @@ namespace Parsek
                 return true;
             if (FliesAlike(unit, earlier))
                 return true;
+            if (unit.LapsLeftOutSeconds > 0.0 && GhostPlaybackLogic.OverlapsItself(earlier) && fromUT >= earlier.PhaseAnchorUT)
+                return TryFinishSeveralRuns(mission, Build, before, earlier, fromUT, ref unit, ref memberArray);
 
             bool underWay = TryGetRunUnderWay(earlier, fromUT, out double lastLaunchUT, out double untilUT);
             if (!underWay)
