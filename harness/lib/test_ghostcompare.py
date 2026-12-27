@@ -244,6 +244,14 @@ class GhostCompareTests(unittest.TestCase):
             self.run_ = Run()
             self.assertEqual(gc.FAULT, self.carried(**kw)["verdict"])
 
+    def test_a_carried_burn_is_measured_past_the_frames_one_tick_away(self):
+        # Where a ghost appears the run writes the frame before it too, so a sample can have both its neighbours within 0.2 s.
+        self.run_.e = [e for e in self.run_.e if e.get("event") not in ("Liftoff", "Landing")]
+        for t in (30.1, 30.2):
+            self.run_.frame(2, t, 0.02)
+        s = self.carried()
+        self.assertEqual(gc.PLANNED, s["verdict"], s["said"])
+
     def test_a_ship_drawn_when_it_must_not_be(self):
         late = [dict(g) for g in self.run_.ghosts(2, STAGE, 20, 25)]
         for g in late:

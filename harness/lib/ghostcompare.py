@@ -291,12 +291,16 @@ class _Comparison(object):
             at = self.bodies.place(x)
             if at is not None:
                 runs[(self.flight_of.get((n, ut)), rid, c)].append((ut, x["body"], at, x))
-        self.speed_at, self.beside, self.sides = {}, {}, {}
+        self.speed_at, self.beside, self.sides, self.apart = {}, {}, {}, {}
         for (fl, rid, c), run in runs.items():
             run.sort(key=lambda r: r[0])       # two frames can have one time
             for i, (ut, body, at, _) in enumerate(run):
                 self.beside[(fl, rid, c, ut)] = [r[3] for r in run[max(0, i - 1):i] + run[i + 1:i + 2]]
                 self.sides[(fl, rid, c, ut)] = [[r[3] for r in run[max(0, i - 2):i]][::-1], [r[3] for r in run[i + 1:i + 3]]]
+                # The nearest one on each side that is far enough in time to measure a way: where a ghost appears, the run writes two
+                # frames one tick apart.
+                far = (next((r[3] for r in side if abs(r[0] - ut) >= 0.2), None) for side in (reversed(run[max(0, i - 6):i]), run[i + 1:i + 7]))
+                self.apart[(fl, rid, c, ut)] = [r for r in far if r is not None]
                 sides = [_apart(at, run[j][2]) / abs(run[j][0] - ut) for j in (i - 1, i + 1) if 0 <= j < len(run) and run[j][1] == body and run[j][0] != ut]
                 self.speed_at[(fl, rid, c, ut)] = (min(sides), max(sides)) if sides else (0.0, 0.0)
 
@@ -508,8 +512,8 @@ class _Comparison(object):
         """A flown stretch out of the air that keeps its shape: as long a way, as far up or down, as in the recording."""
         if x["body"] != x["rbody"] or min(x["alt"], x["ralt"]) <= max(self.bodies.air.get(x["body"], 0.0), 10000.0):
             return False
-        for other in self.beside.get((fl, x["id"], self._cycle(x), x["ut"]), ()):
-            if other.get("rsrc") != "points" or other["body"] != x["body"] or other["rbody"] != x["rbody"] or not 0.2 <= abs(other["ut"] - x["ut"]) <= 120.0:
+        for other in self.apart.get((fl, x["id"], self._cycle(x), x["ut"]), ()):
+            if other.get("rsrc") != "points" or other["body"] != x["body"] or other["rbody"] != x["rbody"] or abs(other["ut"] - x["ut"]) > 120.0:
                 continue
             if abs(abs(other["ut"] - x["ut"]) - abs(other["rut"] - x["rut"])) > 0.05:
                 continue
