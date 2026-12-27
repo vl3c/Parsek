@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -152,8 +153,6 @@ namespace Parsek
                 return FinishesEarlier;
             if (unit.Ships != null || unit.Parted.Count > 0)
                 return SeveralShips;
-            if (unit.IsReaim)
-                return BetweenPlanets;
             if (unit.DrawsEachLaunch)
                 return Tour;
             if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
@@ -395,9 +394,9 @@ namespace Parsek
             LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
             if (turn.Circling != null)
                 return Refuse(look, Circles, rec, at);
-            IPlaybackTrajectory drawn = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(
-                GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle), at);
-            turn.TurnedConicBodies = Parsek.Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
+            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(unit.IsReaim
+                ? OfTheWindow(index, rec) : GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle), at);
+            turn.TurnedConicBodies = ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
             string body;
             BodyFixedTurn shift;
             string why = WhereItIsRead(drawn, at, turn, out look.On, out body, out shift);
@@ -410,6 +409,12 @@ namespace Parsek
             look.DegreesPerSecond = day > 0.0 ? 360.0 / day : 0.0;
             look.TurnDegrees = Math.IEEERemainder((ut - at - shift.Seconds) * look.DegreesPerSecond, 360.0);
             look.RecordedUT = look.On.HasValue ? turn.OrbitUT(at) : at;
+            double further;
+            if (look.On.HasValue && TryRecordedTurned(rec, look.On.Value, look.RecordedUT, out OrbitSegment recorded, out further))
+            {
+                look.On = recorded;
+                look.TurnDegrees = Math.IEEERemainder(look.TurnDegrees + further, 360.0);
+            }
             look.OnItsOwn = look.On.HasValue && !(ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
                 && !IsRecorded(rec, look.On.Value, look.RecordedUT);
             return look;
@@ -419,6 +424,60 @@ namespace Parsek
         {
             refusal = refusal ?? string.Format(CultureInfo.InvariantCulture, "{0}:{1}@{2:F1}", why, rec.RecordingId, at);
             return look;
+        }
+
+        // A window's own trajectory of a recording, which every scene draws it from.
+        private IPlaybackTrajectory OfTheWindow(int index, Recording rec)
+        {
+            if (ofTheWindow.TryGetValue(index, out IPlaybackTrajectory known))
+                return known;
+            ReaimMissionPlan plan = unit.ReaimPlan.Value;
+            IPlaybackTrajectory drawn = rec;
+            if (units.IsMember(index))
+                drawn = ReaimPlaybackResolver.Shared.ResolveForFrame(
+                    unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec, plan, unit.ReaimSchedule.Value, launch, out _);
+            if (ReferenceEquals(drawn, rec) && plan.SubstitutesPieces && unit.LaterPieceTransferSegments != null)
+                drawn = ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
+                    unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
+                    unit.LaterPieceTransferSegments, rec, plan, unit.ReaimSchedule.Value, launch, out _);
+            return ofTheWindow[index] = drawn;
+        }
+
+        private readonly Dictionary<int, IPlaybackTrajectory> ofTheWindow = new Dictionary<int, IPlaybackTrajectory>();
+
+        // An orbit that is the recorded one turned about the axis is that one with a turn.
+        private static bool TryRecordedTurned(Recording rec, in OrbitSegment on, double at, out OrbitSegment recorded, out double degrees)
+        {
+            Recording flown = rec.Flown;
+            recorded = default(OrbitSegment);
+            degrees = 0.0;
+            if (at > flown.EndUT + SameSeconds)
+                return false;
+            if (Among(flown.OrbitSegments, on, at, ref recorded, ref degrees))
+                return true;
+            foreach (TrackSection section in flown.TrackSections)
+                if (Among(section.checkpoints, on, at, ref recorded, ref degrees))
+                    return true;
+            return false;
+        }
+
+        private static bool Among(List<OrbitSegment> orbits, OrbitSegment on, double at, ref OrbitSegment recorded, ref double degrees)
+        {
+            for (int i = 0; orbits != null && i < orbits.Count; i++)
+            {
+                OrbitSegment o = orbits[i];
+                double lan = on.longitudeOfAscendingNode;
+                if (at < o.startUT - EdgeSeconds || at > o.endUT + EdgeSeconds)
+                    continue;
+                OrbitSegment turnedBack = on;
+                turnedBack.longitudeOfAscendingNode = o.longitudeOfAscendingNode;
+                if (!IsSameOrbit(o, turnedBack))
+                    continue;
+                recorded = o;
+                degrees = lan - o.longitudeOfAscendingNode;
+                return true;
+            }
+            return false;
         }
 
         private bool TrySampleUT(int index, Recording rec, double ut, out double at)
@@ -492,6 +551,11 @@ namespace Parsek
                     body = point.bodyName;
                 }
                 shift = turn.BodyFixedShiftFor(body);
+            }
+            else if (drawn is ReaimedTrajectory window && window.TryFindLandingTurnSection(at, out s))
+            {
+                body = window.Inner.TrackSections[s].frames[0].bodyName;
+                shift = turn.ShiftFor(body, turn.KnobShiftSeconds);
             }
             else if (drawn.SurfacePos.HasValue)
                 body = drawn.SurfacePos.Value.body;

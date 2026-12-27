@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -37,7 +39,7 @@ namespace Parsek.Tests.LoopRules
         private sealed class Told
         {
             internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced;
-            internal double WorstMetres, WorstFadingMetres;
+            internal double LongestMs, WorstMetres, WorstFadingMetres;
             internal string Worst;
             internal readonly List<string> Refused = new List<string>();
         }
@@ -47,11 +49,18 @@ namespace Parsek.Tests.LoopRules
             var told = new Told();
             var probe = new ReplayProbe(f);
             var ghosts = new List<ProbeGhost>();
+            ReaimPlaybackResolver aside = ReaimPlaybackResolver.Beside();
             foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, Launches))
             {
                 DrawnLaunch drawn;
                 string why;
-                if (!LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why))
+                bool read;
+                var watch = Stopwatch.StartNew();
+                // As the exporter asks: beside the store the ghosts are drawn from.
+                using (ReaimPlaybackResolver.Ask(aside))
+                    read = LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why);
+                told.LongestMs = Math.Max(told.LongestMs, watch.Elapsed.TotalMilliseconds);
+                if (!read)
                 {
                     told.Refused.Add(why.Split(':')[0]);
                     output.WriteLine(f.Name + " launch " + launch.Cycle + " refused " + why);
@@ -111,7 +120,7 @@ namespace Parsek.Tests.LoopRules
             }
             output.WriteLine(f.Name + " " + LaunchTable.Kind(f.Unit) + " launches=" + told.Launches + " stretches=" + told.Stretches + " ownOrbits=" + told.OwnOrbits
                 + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " worst=" + told.WorstMetres.ToString("F3")
-                + " fading=" + told.WorstFadingMetres.ToString("F1") + " " + told.Worst);
+                + " fading=" + told.WorstFadingMetres.ToString("F1") + " ms=" + told.LongestMs.ToString("F1") + " " + told.Worst);
             return told;
         }
 

@@ -43,7 +43,8 @@ namespace Parsek.Reaim
             bool exitFixed = false, long window = 0, bool quickly = false)
         {
             var key = (member.MemberId, member.Digest, departureUT, exitFixed, quickly);
-            if (moonTurnAnswers.TryGetValue(key, out MoonTurnAnswer known))
+            if (moonTurnAnswers.TryGetValue(key, out MoonTurnAnswer known)
+                || (under != null && under.moonTurnAnswers.TryGetValue(key, out known)))
                 return known;
             MoonTurnSolves++;
             if (quickly)
