@@ -48,6 +48,8 @@ Not released yet.
   long career, and the Recordings window stops it less often. (LIST-WINDOW-HITCH-EVERY-5-S)
 - **The Timeline's first readable row always shows Funds and Science,** also when the row above it
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
+- **A supply route that makes its fuel on the way is no longer held** because the depot has none of
+  that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
 
 ## 1.0.6
 

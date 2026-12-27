@@ -1,0 +1,173 @@
+schema = 1
+id = "MINE-18-refined-on-the-way-depot-route"
+tier = "operator"
+# WHAT THE PLAYER DOES. His rover loads ore at a depot, runs its ISRU on the way, and gives
+# the station the LiquidFuel it made. He makes a supply route of the flight and sends it.
+#
+# THE RULE (owner 2026-12-19, "Charge the converted input"): the fuel was made on the way, so
+# the depot does not pay it; the depot pays the ORE the ISRU used. Ore carried home is not
+# charged. The station gets the fuel and no ore.
+#
+# WHAT COULD BREAK (todo D12: no lane refines on the way to a depot stop; MINE-4 delivers the
+# ore itself, MINE-5b mines it, MINE-2 refines and delivers nothing):
+#   - the refined fuel is delivered for nothing, no ore charged
+#     (`RouteBuilder.ChargeConvertedInput`);
+#   - the depot is charged the whole 75 it loaded, or the fuel it never had;
+#   - the route is held for ever on a sliver of fuel: the harvest window's start is read after
+#     the ISRU's first frame, so about 0.001 LiquidFuel is delivered that no window saw, and
+#     the origin gate is all or nothing. This depot has no fuel at all, so a build without the
+#     fix ROUTE-REFINED-CARGO-FRAME-RESIDUE reads `BLOCKED kind=OriginLacksCargo` here.
+#
+# HOST: miner-rover-relay (MINE-4's header is the authority for the fixture, the drives and
+# every undock note). The steps up to the depot undock are MINE-4's. Two tanks are staged on
+# the miner: LiquidFuel 0 (a full tank would leave the ISRU no room and MINE-4's 90 would be
+# delivered as the rover's own) and MonoPropellant 40, ballast in the place of that fuel: at a
+# dock stock keeps the heavier ship (`Vessel.GetDominantVessel`), and the miner must stay it.
+# Part masses in the save: miner 3.645 + Oxidizer 0.55 + 0.16 = 4.355 t, depot 4.125 t, silo
+# 2.625 t.
+#
+# THE REFINING runs on rails: after the depot undock the miner creeps back down the slope and
+# docks the silo by itself in about 10 s (MINE-4 flight `_1003`); on rails it stands still.
+# 32 s at 30 ElectricCharge/s is about 960 of the 1800 aboard, the drive needs the rest.
+#
+# GUESSES UNTIL THE FLIGHT: how much ore the ISRU uses (stock's rate at this heat; about 8
+# ore for 1.6 fuel is expected), so every amount is checked against what the tanks read, never
+# against a number; and that stock lets the miner go on rails 0.7 s after the undock (it
+# refuses above 0.3 m/s: then the miner docks by itself and the lane is driver-INVALID at the
+# drive, not red).
+# FAST LANE: MINE-4 up to its create, one 32 s rails warp at 10x, one jump, no rewind.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+description = "A rover loads ore at a depot, refines some of it on the way and gives a station the fuel: the route charges the depot exactly the ore the ISRU used, no fuel, and delivers the fuel again. NOT FLOWN YET."
+instanceProfile = "stock-minimal"
+tags = ["MINE-18", "mining", "isru", "logistics", "route", "docked-origin", "converted-input",
+        "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-relay"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid       = 110406740
+# "full": the 40 sits in two 20-unit tanks.
+resources = { LiquidFuel = 0, MonoPropellant = "full" }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # No fuel anywhere; the depot's 150 is all the ore there is.
+  { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723,4030840545", resources = "Ore,LiquidFuel", expect = "Ore:150;LiquidFuel:0", tolerance = "0.001" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "50", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # 1. Into the depot, load 75, undock (MINE-4's steps and times).
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "85", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "3466353313", resource = "Ore" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und1",            expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "85.6", maxRate = "1" },                   expect = "OK", budget = 60 },
+  # 2. THE REFINING, on rails, and off again.
+  { cmd = "MissionMark",         args = { label = "mine18-refine" },                      expect = "OK" },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniISRU", converter = "LiquidFuel" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "118", maxRate = "10" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniISRU", converter = "LiquidFuel" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "119", maxRate = "1" },                  expect = "OK", budget = 60 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,LiquidFuel" }, label = "rm", expect = "OK" },
+  # 3. Back into the silo, the fuel into its tank, undock.
+  { cmd = "MissionMark",         args = { label = "mine18-dock-silo" },                   expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "-0.5", seconds = "30", untilDocked = "true", maxSpeed = "0.4" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "152", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "transfer", part = "fuelTankSmall", partPid = "1021257155", resource = "LiquidFuel" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und2",            expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "160", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # The miner kept the ore it did not refine; the silo has the fuel and no ore.
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,LiquidFuel", expect = "Ore:${rm.Ore};LiquidFuel:0", tolerance = "0.001" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und2.newPid}", resources = "Ore,LiquidFuel", expect = "Ore:0;LiquidFuel:${rm.LiquidFuel}", tolerance = "0.001" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und1.newPid}", resources = "Ore,LiquidFuel", expect = "Ore:75;LiquidFuel:0", tolerance = "0.01" }, expect = "OK" },
+  # 4. Commit (MINE-4's way out of the re-taken tree), seal, make the route, send it.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "mine18-create" },                      expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "MINE18 Refinery" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "MINE18 Refinery" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "mine18-sent" },                        expect = "OK" },
+  { cmd = "TimeJump",            args = { ut = "3000" },                                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "mine18-delivered" },                   expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  # THE BILL. The miner refined 75 - M; the depot had 75 and pays 75 - M, so it is left with
+  # M, what the miner had left. 0.02 is two missed frames of the ISRU's ore.
+  { cmd = "ReadVesselResources", args = { pid = "${und1.newPid}", resources = "Ore,LiquidFuel", expect = "Ore:${rm.Ore};LiquidFuel:0", tolerance = "0.02" }, expect = "OK" },
+  # The silo still has no ore. Its fuel is pinned by the delivery line.
+  { cmd = "ReadVesselResources", args = { pid = "${und2.newPid}", resources = "Ore,LiquidFuel", expect = "Ore:0", tolerance = "0.001" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D5 = ["cross-tree-foreign-dock", "undock-split"]
+D7 = ["dock-undock"]
+D10 = ["dock-producer", "delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings.structure]
+# Report-only (no `gating` key) until a reading run matches every window.
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
+
+[expectations.routes]
+count           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=3950359723 partnerName='Ore Depot' ut=",
+  # THE REFINING is recorded: one window from the ISRU's start to its stop, with Ore named as what it used up.
+  "(?s)MISSIONMARK label=mine18-refine (?:(?!MISSIONMARK label=mine18-dock-silo ).)*Harvest window opened: window=\\S+ ut=8[5-7]\\.[0-9]+ [^\\r\\n]*atStart=0 trigger=(?:toggle|rails-exit) plausibleRates=\\[[^\\]\\r\\n]*LiquidFuel:[0-9][^\\]\\r\\n]*\\] converterInputs=\\[[^\\]\\r\\n]*Ore\\]",
+  "(?s)MISSIONMARK label=mine18-refine (?:(?!MISSIONMARK label=mine18-dock-silo ).)*Harvest window closed: window=\\S+ ut=11[78]\\.[0-9]+ [^\\r\\n]*trigger=(?:toggle|rails-exit) ",
+  "(?s)MISSIONMARK label=mine18-dock-silo (?:(?!MISSIONMARK label=mine18-create ).)*drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=4030840545 partnerName='Ore Silo' ut=",
+  # THE ROUTE: from the depot, one stop, one resource, and not a mining route.
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=\\S+ stops=1 resources=1 [^\\r\\n]*harvestData=1 harvestOrigin=0 midTreeOrigin=1",
+  # THE BILL: ore in, fuel out.
+  "(?s)MISSIONMARK label=mine18-create (?:(?!MISSIONMARK label=mine18-sent ).)*BuildRoute: costManifestChargedConvertedInput=\\[Ore:[0-9.]+\\]",
+  "(?s)MISSIONMARK label=mine18-create (?:(?!MISSIONMARK label=mine18-sent ).)*BuildRoute: costManifestReducedByHarvest=\\[LiquidFuel:[0-9.]+->[^,\\]\\r\\n]+\\]",
+  # THE RUN: the depot pays ore, the silo gets as much fuel as the flight gave it.
+  "(?s)MISSIONMARK label=mine18-sent (?:(?!MISSIONMARK label=mine18-delivered ).)*Origin debit: route=\\S+ origin=Ore Depot pid=[1-9][0-9]* resource=Ore requested=([0-9]+\\.[0-9]{2})[0-9]* debited=\\1[0-9]* tankBefore=(?:75|74\\.99)",
+  "(?s)MISSIONMARK label=mine18-sent (?:(?!MISSIONMARK label=mine18-delivered ).)*Delivery write: route=\\S+ dest=Ore Silo pid=[1-9][0-9]* resource=LiquidFuel requested=([0-9]+\\.[0-9]{2})[0-9]* written=\\1[0-9]* tankBefore=\\1[0-9]* ",
+  "(?s)MISSIONMARK label=mine18-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='MINE18 Refinery' status=Paused completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=[1-9][0-9]* pickedUp=0 delivered=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand (?:rejected|refused)",
+  # The hold on the missed frame, or any other.
+  "BLOCKED kind=",
+  # The depot has no fuel to pay with, and the silo asked for no ore.
+  "Origin debit: route=[^\\r\\n]* resource=LiquidFuel ",
+  "Delivery write: route=[^\\r\\n]* resource=Ore ",
+  "(?s)Origin debit: route=.*Origin debit: route=",
+  "Vessel switch detected: 'Mining Rover RC'",
+]
+
+[runtime]
+# One LoadGame and one TimeJump (660 each), StartRecording, about 2 min of 1x, two drives, a
+# commit, a seal, a create. Expected wall about 4 min.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"

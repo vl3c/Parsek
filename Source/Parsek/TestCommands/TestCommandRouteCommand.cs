@@ -129,13 +129,18 @@ namespace Parsek.TestCommands
         /// <summary>The route row's Watch button (a second press stops the watch).</summary>
         internal const string ActionWatch = "watch";
 
+        /// <summary>The route row's Cancel button: takes back a Send whose run has not left
+        /// (<c>RouteOrchestrator.TryCancelSendOnce</c>). The window draws the button exactly
+        /// while that method accepts, so its refusal is the "not offered" answer.</summary>
+        internal const string ActionCancel = "cancel";
+
         /// <summary>The action vocabulary, in wire spelling. Case-sensitive and
         /// exact, like every other fail-closed arg parse on this seam.</summary>
         internal static readonly string[] KnownActions =
         {
             ActionCreate, ActionSendOnce, ActionPause, ActionActivate,
             ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete,
-            ActionTrim, ActionSections, ActionGoTo, ActionWatch
+            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel
         };
 
         // ---- arg keys ----
@@ -240,7 +245,7 @@ namespace Parsek.TestCommands
                 || string.Equals(action, ActionWatch, StringComparison.Ordinal);
         }
 
-        /// <summary>True for the three actions that hand the route to
+        /// <summary>True for the four actions that hand the route to
         /// <c>RouteOrchestrator</c> and report only its status. The rest of
         /// <see cref="IsRouteOperation"/> still addresses an existing route but calls a
         /// different production surface and reports different before/after fields. Pure.
@@ -249,7 +254,8 @@ namespace Parsek.TestCommands
         {
             return string.Equals(action, ActionSendOnce, StringComparison.Ordinal)
                 || string.Equals(action, ActionPause, StringComparison.Ordinal)
-                || string.Equals(action, ActionActivate, StringComparison.Ordinal);
+                || string.Equals(action, ActionActivate, StringComparison.Ordinal)
+                || string.Equals(action, ActionCancel, StringComparison.Ordinal);
         }
 
         /// <summary>

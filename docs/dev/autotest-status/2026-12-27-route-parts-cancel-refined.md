@@ -1,0 +1,17 @@
+# RVR-33, RVR-34 and MINE-18: a route of stored parts only, a Send taken back, and fuel made on the way
+
+Three supply route situations no lane played. None has flown yet; every number in them is read from the
+host save or from an earlier lane on the same flight.
+
+RVR-33 needs a flight that moves stored parts and no resource, and no recording is one, so its host
+`rover-relay-c-parts-only` is `rover-relay-c-recorded` with the two fuel transfers edited out. RVR-34
+presses Cancel through the new `RouteCommand action=cancel`, which goes through the button's own method.
+MINE-18 plays MINE-4's relay with the miner's ISRU running between the depot and the silo; writing it
+found ROUTE-REFINED-CARGO-FRAME-RESIDUE (fixed in the same branch), so on a build without that fix it
+reads `BLOCKED kind=OriginLacksCargo`.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| RVR-33-parts-only-route | operator by the calibration discipline (stock-minimal, derived host `rover-relay-c-parts-only`; tag `pending-flight`) | **AUTHORED 2026-12-27, NOT FLOWN YET.** A two-stop route with an empty resource list at both stops: run 1 takes three parts from B once each and stores four units in A, no tank moves; run 2 is held at its launch as DestinationFull naming `stored-part:evaChute` and asks B for nothing | D14 sandbox, scene-flight |
+| RVR-34-send-then-cancel | operator by the calibration discipline (stock-minimal, `rover-relay-c-recorded`; tag `pending-flight`) | **AUTHORED 2026-12-27, NOT FLOWN YET.** Send and Cancel 20 s later: nothing taken, route Paused, empty history, quiet for 280 s; Send again flies one run (B 200 to 45.6, A 200 to 400); Cancel is refused with nothing sent and again once the run has loaded | D14 sandbox, scene-flight |
+| MINE-18-refined-on-the-way-depot-route | operator by the calibration discipline (stock-minimal, `miner-rover-relay`; tag `pending-flight`) | **AUTHORED 2026-12-27, NOT FLOWN YET.** The delivered LiquidFuel was made by the transport's ISRU after the depot: the route charges the depot exactly the ore the ISRU used and no fuel, and one run delivers the fuel again | D5 cross-tree-foreign-dock, undock-split; D7 dock-undock; D10 dock-producer, delivery, resource-cargo; D14 kerbin, sandbox, scene-flight, warp-rails |

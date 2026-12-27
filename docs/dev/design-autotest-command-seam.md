@@ -1660,7 +1660,7 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
@@ -1707,6 +1707,17 @@ picking.
 | REJECTED | `trim-not-eligible <reason>` | the recorded flight cannot be repeated from that start or to that end; the tail is the analysis `TrimRefusal` token (e.g. `start-window-no-load`) or the builder reason |
 | REJECTED | `trim-route-not-paused` / `trim-run-in-flight` / `trim-route-dormant` / `trim-route-missing` / `trim-source-missing` / `trim-breaks-link` | `trim` only: the `RouteTrimService.Apply` gates, in that service's order (missing, not Paused, run in flight, dormant, source missing, then the analysis, then the link check) |
 | ERROR | `route-action-refused <action>` | the orchestrator declined (wrong status for the action); for `delete`, `RouteStore.RemoveRoute` found no route between resolve and remove |
+
+**`cancel`** (added 2026-12-27) is the route row's Cancel button:
+`RouteOrchestrator.TryCancelSendOnce`, the call the Logistics window's click makes. The
+window draws the button while a Send is armed and `RouteOrchestrator.IsSendRunLaunched` is
+false, and the method reads the same predicate, so a refusal is the answer "the button is
+not there". It takes only `route=`, answers the status payload of `send-once` / `pause` /
+`activate` (`status=Paused` on success, no route event written), and ERRORs
+`route-action-refused cancel` with no Send pending, on a Paused route, or once the run has
+left. A run has left while some of its cargo is taken and still to be delivered, which only a
+route with two or more stops shows between ticks: a one-stop run is dispatched and delivered
+in one tick.
 
 **`delete`** (added 2026-11-20) is the Logistics window's Delete button AFTER its confirm:
 `RouteStore.RemoveRoute`, the one call the "Confirm: Delete Route" Delete callback makes
