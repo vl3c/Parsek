@@ -776,7 +776,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Measured in the matrix: at most 0.5 m where it was 2,283 m, 606 m, 433 m (`LandingStep` rows, now met), 1.4 km (a steep station), 1.8 km (a pushed station).
 - The map: a burn right after such a wait was pinned to the orbit before the wait, 12 to 63 km beside the ship for the 20 s of the burn, and burns that leave a low orbit after any wait up to 1,400 km. It is laid on the orbit after it now (`LoopTurnBack.LeavesTheOrbitBefore`).
 - Tests: `WayDownCoastTests`, `StationAndMoonGroundTests`, `ForgedMatrixTests`.
-- OPEN: a ship that brakes from its wait right down to the ground, with less than 30 s before the last approach and no coast, still steps (up to 1.2 km from a stretched orbit at Minmus, `down-stretched`). The Space Center draws the recorded path, so its ghost still steps there.
+- OPEN: a ship that brakes from its wait right down to the ground, with less than 30 s before the last approach and no coast, still steps (up to 1.2 km from a stretched orbit at Minmus, `down-stretched`). The Space Center draws the recorded path, so its ghost still steps there. A way down with a coast of less than 30 s between two burns is flown as recorded too, with the one step at the wait's end as before; so is one whose first coast of 30 s or more is too short to take the step up for 100 m/s.
 
 ---
 

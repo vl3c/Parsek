@@ -272,6 +272,22 @@ namespace Parsek.Tests.LoopRules
             Assert.Null(WayDownCoast.TryBuild(Wait, 8, Kerbin, Air, new[] { Ship(coasts: true) }, null, null, out _));
         }
 
+        // catches: a short coast between two burns left at its recorded place while the ship around it is carried along, which
+        // makes two steps of the one at the wait's end.
+        [Fact]
+        public void AShortCoastBetweenTwoBurns_IsFlownAsRecorded()
+        {
+            Recording rec = Ship(coasts: true);
+            Assert.NotNull(Build(rec, out _));
+            OrbitSegment coast = rec.OrbitSegments[1], first = coast;
+            first.endUT = BurnEnd + 20.0;
+            coast.startUT = BurnEnd + 30.0;
+            rec.OrbitSegments[1] = first;
+            rec.OrbitSegments.Add(coast);
+            Assert.Null(Build(rec, out string reason));
+            Assert.Contains("two burns", reason);
+        }
+
         // catches: a dropped stage that waits with the ship carried from where the ship's way down begins, up to 14 km beside it,
         // and the Space Center, which draws the recorded path, doing the same.
         [Fact]

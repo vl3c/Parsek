@@ -129,6 +129,9 @@ namespace Parsek
                 found = above;
                 break;
             }
+            // An orbit before the coast is drawn where it was recorded, so the ship would step onto it and off it again.
+            if (found != null && segments.Exists(s => s.startUT < found.Value.StartUT - SameInstantSeconds))
+                return Refuse("a short coast between two burns comes before the one that is long enough", out reason);
             double end = found?.EndUT ?? Math.Min(alone, low);
             if (double.IsInfinity(end) || !(end - waitUT >= ShortestSeconds)
                 || (found == null && segments.Exists(s => s.startUT < end)))
