@@ -1,9 +1,19 @@
-# Loops near one planet fly one ship at a time: six lanes re-timed, one set by hand, not flown
+# Loops near one planet fly one ship at a time: six lanes re-timed, one set by hand, all flown green
 
 No new lane. Since 2026-12-27 a loop whose interval nobody set flies one ship at a time and a flight to a moon is
 turned to where the moon is now (todos LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES, LOOP-OWN-SHIPS-READ-AS-STATIONS). Six
 lanes asked for the old launches: their patterns and jump times are changed. A seventh, V8F, needs the copies and now
-sets its interval by hand. None has flown since, so each row in `../autotest-status.md` says so.
+sets its interval by hand. All seven, and four more as a check, flew green on 2026-12-27, each on its first attempt.
+
+- V28M: `2026-12-27_2303` PASS, 58 s. One ship, turned to Tylo; first launch 29017670.7, seam clean.
+- V16M: `2026-12-27_2304` PASS, 66 s. Both arrivals at Laythe clean; both `EnterWatchMode` steps refused as expected, `range=F`.
+- V16T: `2026-12-27_2305` PASS, 42 s. The same launches in the Tracking Station.
+- V29M: `2026-12-27_2306` PASS, 52 s. Aimed at Bop, seam clean.
+- V30M: `2026-12-27_2307` PASS, 52 s. Aimed at Pol, seam clean.
+- GS-12: `2026-12-27_2308` PASS, 421 s. Stage 2 `cadence=110 overlaps=no`, stage 3 `overlaps=yes`.
+- V8F: `2026-12-27_2316` PASS, 64 s. 30 s set by hand: `overlaps=yes`, every 788199.807250766 s.
+
+Build: `loop-one-ship-flown` 4c704e58bd (main 7cf2a79938 plus docs), DLL sha256 503dcc978dde359a, one leased copy.
 
 Every new planner pattern was read against the lines a headless build of the lane's own fixture writes at the lane's
 own arm time (GS-12: a flight of its shape, because it records its own). The seam times are where the drawn ship
@@ -30,8 +40,13 @@ launch and their cadence, at the arm and at every later load time of the lane. T
 is not the same: 45 s instead of a copy every 10 s, and 345 s instead of one every 20 s. No step or pattern of theirs
 asks for a copy: LX-2 watches from 1000 to 1004 the ship that flies until 1023.3.
 
-Only a flight can tell: the lines the map writes (`factory chain ... reaimed=`, the seam and parity summaries, the orbit
+What only a flight could tell, and did: the lines the map writes (`factory chain ... reaimed=`, the seam and parity summaries, the orbit
 line's body), and in V16M that both `EnterWatchMode` steps are still refused: the ghost is now at Laythe with the real
 ship, about 250 km off by reckoning where the limit is 200 km.
 
-To fly, in this order: V28M, V16M, V16T, V29M, V30M, GS-12, V8F, then LX-1, LX-2, SWS-2, FW-21 as a check.
+Flown as a check, green on the first attempt, nothing changed in them:
+
+- LX-1: `2026-12-27_2318` PASS, 153 s.
+- LX-2: `2026-12-27_2326` PASS, 82 s.
+- SWS-2: `2026-12-27_2328` PASS, 177 s.
+- FW-21: `2026-12-27_2336` PASS, 124 s.

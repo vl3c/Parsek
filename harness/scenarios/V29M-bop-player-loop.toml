@@ -30,7 +30,7 @@ id = "V29M-bop-player-loop"
 #   seam bracket -180 / -60 / +140  -> 31713078 / 31713198 / 31713398
 #   park epoch   anchor + seam offset + (last segment end - seam) + 0.707 * tail
 #                -> 31715368  (84.4 s clear of the recording's end)
-# RE-TIMED 2026-12-27, NOT FLOWN: since that day a loop whose interval nobody set flies one
+# RE-TIMED 2026-12-27, FLOWN GREEN 2026-12-27 (2026-12-27_2306): since that day a loop whose interval nobody set flies one
 #   ship at a time (todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), and this flight is turned to
 #   where Bop is now instead of waiting whole laps of it. A headless build of this fixture at
 #   the arm UT writes the three planner lines required below and gives: first launch 29,538,819.548,
