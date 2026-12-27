@@ -19,6 +19,14 @@ namespace Parsek
                 && (several ? Math.Abs(before.OverlapCadenceSeconds - unit.OverlapCadenceSeconds) <= SameLaunchSeconds : SameRunAt(before, unit, fromUT));
         }
 
+        // One ship at a time by both, or several that leave equally often.
+        private static bool AsManyAtOnce(in GhostPlaybackLogic.LoopUnit before, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            bool several = GhostPlaybackLogic.OverlapsItself(before);
+            return several == GhostPlaybackLogic.OverlapsItself(unit)
+                && (!several || Math.Abs(before.OverlapCadenceSeconds - unit.OverlapCadenceSeconds) <= SameLaunchSeconds);
+        }
+
         /// <summary>
         /// The hand-over of a loop that sent copies of its flight one after the other and now flies one ship at a time:
         /// every ship under way at <paramref name="fromUT"/> flies to its end, no other one leaves meanwhile, and the first

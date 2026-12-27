@@ -48,8 +48,8 @@ namespace Parsek.Tests.LoopRules
             Stop.Orbit("Kerbin", 100e3, 30),
         };
 
-        // The intervals: Auto, the one a mission is made with, and three set by hand, two of them as parts of the flight.
-        private static readonly double[] Intervals = { 0.0, 10.0, 9000.0, 0.6, 0.15 };
+        // The intervals: Auto, the one a mission is made with, and four set by hand, three of them as parts of the flight.
+        private static readonly double[] Intervals = { 0.0, 10.0, 9000.0, 0.6, 0.15, 1.7 };
 
         /// <summary>The flight, whose lander closes in on its own ship and docks.</summary>
         private double Fly(string trip)
@@ -64,8 +64,9 @@ namespace Parsek.Tests.LoopRules
             LandingCompanionTests.CloseIn(world,
                 f.Committed.Single(r => r.VesselPersistentId == MotherShip.LanderPid && r.TerminalStateValue == TerminalState.Docked),
                 f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
-            // A decoupler lets it go: an undock in a flight that begins in orbit may leave a station.
-            foreach (BranchPoint b in f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock))
+            // A decoupler lets it go: an undock in a flight that begins in orbit may leave a station, and here does so
+            // only where the flight goes from station to station.
+            foreach (BranchPoint b in f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock && !trip.StartsWith("A ", StringComparison.Ordinal)))
             {
                 b.Type = BranchPointType.JointBreak;
                 b.SplitCause = "DECOUPLE";
@@ -91,8 +92,23 @@ namespace Parsek.Tests.LoopRules
             return again;
         }
 
-        // catches: a loop with a hand-set interval shorter than its flight that lost every ship at the first load after the
-        // update: one whose new timing sends several at once too, and one that comes from 1.0.5.
+        /// <summary>The loop as the version before the update flew it. 1.0.5 is asked by its own rules, not through a
+        /// hand-over: one that is left out would be left out here as well, and the loop compared with itself.</summary>
+        private static LoopFlight AsItWas(LoopFlight l, bool from105, double onUT, double never)
+        {
+            LoopFlight old = At(l, onUT, never, onUT);
+            if (!from105)
+                return old;
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(old.Mission, old.Trees, old.Committed, 30.0,
+                old.World.Bodies, old.Mode, old.Faithful, out GhostPlaybackLogic.LoopUnit unit));
+            LoopFlight alone = LoopFlight.FromStore(l.World, l.Name).OnRecordedTiming(l.Faithful);
+            alone.SetUnit(unit);
+            return alone;
+        }
+
+        // catches: a loop with a hand-set interval that lost every ship at the first load after the update: one shorter than its
+        // flight whose new timing sends several at once too, and one of any length that comes from 1.0.5, where no rule of
+        // 1.0.6 times it.
         [Theory]
         [InlineData("long round the Mun", true, true)]
         [InlineData("long round the Mun", false, true)]
@@ -102,7 +118,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Mun and home", false, true)]
         [InlineData("Minmus", true, true)]
         [InlineData("Minmus", false, true)]
-        [InlineData("round Kerbin", true, true)]
+        [InlineData("round Kerbin", true, false)]
         [InlineData("round Kerbin", false, false)]
         [InlineData("Duna", true, false)]
         [InlineData("Duna", false, false)]
@@ -110,31 +126,35 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Duna, recorded timing", false, true)]
         [InlineData("Laythe", true, false)]
         [InlineData("Laythe", false, true)]
+        [InlineData("A Mun B", true, true)]
+        [InlineData("A Mun B", false, true)]
         public void EveryShipUnderWay_FliesToItsEnd(string trip, bool from105, bool severalAtOnce)
         {
             double lasts = Fly(trip);
             var wrong = new List<string>();
             bool several = false;
             foreach (double interval in Intervals)
-                foreach (double at in new[] { 2.7, 4.45 })
+                foreach (double share in trip == "Laythe" ? new[] { 0.4 } : new[] { 0.4, 0.85 }) // its launches take a search
                 {
-                    double every = interval > 0.0 && interval < 1.0 ? interval * lasts : interval;
+                    double every = interval > 0.0 && interval < 5.0 ? interval * lasts : interval;
                     LoopFlight l = LoopFlight.FromStore(world, trip).OnRecordedTiming(trip.EndsWith("recorded timing", StringComparison.Ordinal)).Loop(m =>
                     {
                         if (every > 0.0)
                             OneShipAtATimeTests.Every(m, every);
                     });
                     Assert.True(l.Refusal == null, l.Refusal);
-                    double onUT = l.Mission.LoopAnchorUT, loadUT = onUT + at * lasts, never = loadUT + 100.0 * lasts;
-                    LoopFlight old = At(l, from105 ? never : onUT, never, loadUT);
+                    double onUT = l.Mission.LoopAnchorUT;
+                    LoopFlight old = AsItWas(l, from105, onUT, 1e12);
+                    double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + share * lasts;
                     Func<double, List<double>> before = Ships(old);
                     LoopFlight now = At(l, from105 ? loadUT : onUT, loadUT, loadUT);
                     Func<double, List<double>> after = Ships(now);
                     List<double> under = before(loadUT - 1.0);
                     several |= under.Count > 1;
-                    string row = string.Format(IC, "every {0:F0} s, load after {1} flights: {2} ships, now {3}, together before {4}, now {5}",
-                        every, at, under.Count, after(loadUT + 1.0).Count, GhostPlaybackLogic.OverlapsItself(old.Unit.At(loadUT)), GhostPlaybackLogic.OverlapsItself(now.Unit));
+                    string row = string.Format(IC, "every {0:F0} s, load {1} of a flight after a launch: {2} ships, now {3}, together before {4}, now {5}",
+                        every, share, under.Count, after(loadUT + 1.0).Count, GhostPlaybackLogic.OverlapsItself(old.Unit.At(loadUT)), GhostPlaybackLogic.OverlapsItself(now.Unit));
                     output.WriteLine(row);
+                    Assert.True(under.Count > 0, row);
                     for (double dt = 1.0; dt < lasts; dt += lasts / 23.0)
                     {
                         List<double> was = before(loadUT + dt).Where(p => under.Exists(u => Math.Abs(u + 1.0 + dt - p) < 1.0)).ToList(), are = after(loadUT + dt);
@@ -148,6 +168,35 @@ namespace Parsek.Tests.LoopRules
                 }
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
             Assert.Equal(severalAtOnce, several);
+        }
+
+        // catches: a loop that launches as it always did and is handed over all the same: it would wait for a run to end, and
+        // skip the launch it has while that one flies.
+        [Theory]
+        [InlineData(0.15, true)]
+        [InlineData(0.15, false)]
+        [InlineData(0.6, true)]
+        [InlineData(0.6, false)]
+        [InlineData(1.7, true)]
+        [InlineData(1.7, false)]
+        public void AFlightWhoseLaunchesDoNotChange_IsNotHandedOver(double interval, bool from105)
+        {
+            FlightForge.Forge(world, ForgedFlights.FromUT, new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3, 20) }).PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, "round Kerbin alone");
+            double lasts = l.Tree.Recordings.Values.Max(r => r.EndUT) - l.Tree.Recordings.Values.Min(r => r.StartUT);
+            l.Loop(m => OneShipAtATimeTests.Every(m, interval * lasts));
+            double onUT = l.Mission.LoopAnchorUT;
+            LoopFlight old = AsItWas(l, from105, onUT, 1e12);
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + 0.4 * lasts;
+            LoopFlight now = At(l, from105 ? loadUT : onUT, loadUT, loadUT);
+            Assert.Equal(interval < 0.5, GhostPlaybackLogic.OverlapsItself(old.Unit));
+            Assert.Null(now.Unit.EarlierRun);
+            for (double dt = 0.0; dt < 3.0 * lasts; dt += lasts / 7.0)
+            {
+                SortedDictionary<long, double> were = FirstPassLandingTests.ShipsAt(old, loadUT + dt);
+                Assert.Equal(were, FirstPassLandingTests.ShipsAt(now, loadUT + dt));
+                Assert.True(dt > 0.0 || were.Count > 0);
+            }
         }
     }
 }
