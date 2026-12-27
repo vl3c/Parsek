@@ -72,29 +72,51 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT: the map shows the landed ships of a loop hundreds of km from where they stand [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, map, medium; OPEN]
+## ~~LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT: the map shows the landed ships of a loop hundreds of km from where they stand~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, map, medium; FIXED 2026-12-27, computed]
 
 - Mission 48, every ship and instrument on Duna from recorded 111950000 to the end: 561 km off on the first launch, 417 and 306 km on the next two. The flight view has them on the metre.
-- Likely (read, not proved): the map turns a ship on the ground by the planet's turn over the laps left out (`GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds`, through `ParsekFlightMapMarkers.TryResolvePrimaryHead` and `GhostMapPlacementResolver.ResolvePlacementShiftSeconds`), and the flight view's branch for the ground does not.
+- Cause: a launch past planets turns each part of the flight near a planet by its own turn. Between two parts there is none, and the map then turned the ground under a ship back by the whole time since it was recorded (`LoopTurnBack.WithLaunchSideTurn`). The flight view has no samples there and fell back on `Recording.SurfacePos`, which is not turned. The laps left out play no part.
+- Two more cases of the same, found with the fix: while the tour is at another planet, the flight view and the map both turned the ship with that planet's part (hundreds of km); and a ship without a `SurfacePos` was not drawn in flight between two parts.
+- Fix: near a planet that no part of the flight is at then, a sample over the ground takes no turn (`LaunchCutClock.IsLeftBehind`; it does not ask whether the ship stands there, one above the ground would stay over its spot too), and the launch's window hands out the recorded stand there (`ReaimedTrajectory.StandsOnTheGround`). Tests: `TourDrawingTests.AShipLeftOnTheGround_StandsThere_WhereverTheTourIs`.
 
 ---
 
-## LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE: a looped ship is drawn far away for up to a second between two sections [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, medium; OPEN]
+## ~~LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE: a looped ship is drawn far away for up to a second between two sections~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, medium; FIXED 2026-12-27, computed]
 
-- Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off. The edge branch in `ParsekFlightGhostPositioner.WorldPosition.cs` gets no turn there and the sections beside it do (read, not proved).
-- Mission 51, recorded 150423689.80 to .83: one or two frames far out of place round the Sun. A hole of 0.04 s between two aimed arcs stays open, because `TrajectoryMath.CloseEdgeHoles` closes only a hole where the body changes, and the recorded samples are drawn in it.
-
----
-
-## LOOP-PROBE-GONE-BESIDE-AN-EMPTY-PIECE: a looped probe is not drawn for most of a year [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low, rare; OPEN]
-
-- Mission 51, ship 8f75724c, from recorded 150422133 for 7.8 million seconds. Two pieces of the ship start at the same instant and one of them is empty. `MissionLoopUnitBuilder.WithDrawnTails` takes the empty one for the next piece, by the order in the list, so the piece before the gap gets no tail to the real next one.
+- Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off.
+- Cause: a stretch beside another ship of the flight is drawn from the ship's own samples, which take the launch's turn. A section ends up to a sample interval after its last one, and there the ship was put beside the other ship's recorded orbit, which nothing had turned (`ParsekFlightGhostPositioner.TryResolveRecordedRelativeAnchorPose`; the edge branch is never reached). The same in a piece of 0.04 s between two such stretches, which the second of them draws.
+- Fix: there the ship goes on along its own path, for at most 3 s, else the other ship's orbit takes the turn it is drawn with (`TurnOrbitAnchorWithTheShip`), and the short piece counts as beside that ship (`GhostPlaybackLogic.IsBesideAShipOfItsTour`). Tests: `TourDrawingTests.AShipBesideTheShipOfTheTour_StaysThere_PastItsLastSample`.
+- Mission 51, recorded 150423689.80 to .83, was an error of the check and not of the game: round the Sun a launch hands out orbits alone and the ship is on its arc all the time, but `ReplayProbe.BesideLiveStation` read the recorded sections there. There is no hole between two arcs. The probe asks what the launch hands out now.
+- Left: in mission 48 the map has no icon for the lander for those 1.3 s (`RelativeNotCovered`), as in a plain replay.
 
 ---
 
-## LOOP-STAGE-DROPPED-ROUND-THE-SUN-NOT-DRAWN: a stage dropped on the way between planets is never seen in a loop past planets [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+## ~~LOOP-PROBE-GONE-BESIDE-AN-EMPTY-PIECE: a looped probe is not drawn for most of a year~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low, rare; FIXED 2026-12-27, computed]
 
-- Missions 35, 44, 46 and 51: one stage each. Likely (read, not proved): `TourPath.Of` hands out the path of the launch without sections, and `DebrisRelativePlaybackPolicy` draws no dropped stage without them.
+- Mission 51, ship 8f75724c, from recorded 150423635.9 for 7.8 million seconds.
+- Cause: the ship's piece `dbf4fddb` has no length (one sample, start = end = 150422133.544) and starts with the next one, `c75c9af1`. `MissionLoopUnitBuilder.WithDrawnTails` sorts the pieces by start and then by their place in the list, and the empty one came after `c75c9af1`. It was taken for the next piece, which has nothing to draw past the end of `c75c9af1`, so there was no tail up to the real next one, `d3a6cef0`.
+- Fix: a piece of no length is not one of the ship's pieces there, unless it is the last one or says how the ship ended (docked, destroyed). Tests: `LoopTailsTests.APieceOfNoLength_TakesNothingOver`.
+
+---
+
+## ~~LOOP-STAGE-DROPPED-ROUND-THE-SUN-NOT-DRAWN: a stage dropped on the way between planets is never seen in a loop past planets~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; FIXED 2026-12-27, computed]
+
+- Missions 35, 44 and 46: one stage each, dropped round the Sun and recorded for 10 s beside the ship.
+- Cause: between two planets a launch draws only the aimed arcs, and only the ship's own recordings fly them. `TourPath.Of` gave the stage a path that was over before it began, or, before a burn long after the planet's edge (44), one with no orbit in it. The coverage rule for dropped stages then retires it, which is right: nothing said where it is.
+- Fix: such a stage gets an orbit of its own on the launch (`StageOnAnArc`): off the same side of the ship and as fast as recorded, from the ship's place on the arc. The arc is a coast, so where the ship burned away from the stage in the recording the two part more slowly in the loop. The coverage rule is not changed: the orbit holds only the stretches that were recorded or predicted, so a hole in the recording stays one, and a stage whose samples do not say how it came off stays away.
+- Where it goes on into the space of the next planet it is drawn there as every other stage, turned with that part of the flight.
+- It still ends where the ship's arc does: at the next planet's edge, unless something of it was recorded or predicted at that planet, and where the clock waits or jumps, because the ship is on another part of its arc then. A stage dropped in a pass that the launch leaves out (`TourPlan.WeakPassDeg`) is not drawn: its samples are over that planet's ground, and the launch does not go there.
+- The recorded offsets hold a jump of 147 to 318 m in the first second, about a physics frame at the ship's speed. The speed is the middle one of the steps of the first 3 s, which leaves it out.
+- Tests: `TourDrawingTests.AStageDroppedRoundTheSun_FallsFromTheShipOnItsArc`, `AStageDroppedBeforeAPlanet_FallsOnThere`, `AStageDroppedInAPassThatIsLeftOut_IsNotPutOnTheArc`, `AHoleInAStage_StaysAHoleOnAnArc`, `TheOrbitThroughAState_PassesThroughIt`.
+- Mission 51 was an error of the check: the ship that dropped the stage was destroyed with it, its flight is over then, and the game plays the predicted fall on in the wait for the next launch. `ReplayProbe.DroppedStage` takes that clock from the engine now (`GhostPlaybackEngine.TryComputeRiderSpanClock`).
+
+---
+
+## MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES: the map icon is up to half a km beside the ghost on a fast low pass [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; map, every replay, cosmetic; OPEN]
+
+- Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
+- Cause: between two samples the flight view draws a straight line and the map goes evenly in latitude, longitude and height (`GhostMapPlacementResolver.PlanFromSamples`). The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon. Recomputed from the samples: 208.07 and 475.21 m between the two readings, to the centimetre what the sweep says. The flight view is 0.4 and 2.0 m from a smooth curve through the samples, the map 208 and 475 m.
+- It has nothing to do with loops: a plain replay reads the same. A fix would place the icon on the line between the two samples, and moves every map icon by a little, so it is left for a change of its own. Not visible at the size of the map.
 
 ---
 

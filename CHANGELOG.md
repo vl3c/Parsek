@@ -74,6 +74,8 @@ Not released yet.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
+- **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
+  and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 
 ## 1.0.6
 

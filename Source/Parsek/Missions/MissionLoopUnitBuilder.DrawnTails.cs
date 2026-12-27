@@ -131,6 +131,14 @@ namespace Parsek
                 int byStart = committed[a].StartUT.CompareTo(committed[b].StartUT);
                 return byStart != 0 ? byStart : a.CompareTo(b);
             });
+            // A recording cut at a joint can leave a piece of no length that starts with the next one. Nothing of the ship is
+            // drawn in it, so it does not take over from the piece before. The last one says how the ship ended.
+            for (int p = pieces.Count - 2; p >= 0; p--)
+            {
+                Recording rec = committed[pieces[p]];
+                if (!(rec.EndUT > rec.StartUT) && (FliesOn(rec) || rec.TerminalStateValue == null))
+                    pieces.RemoveAt(p);
+            }
             return pieces;
         }
 
