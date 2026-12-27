@@ -1,0 +1,193 @@
+schema = 1
+id = "MRW-26-rewatch-with-an-open-slot-then-refly"
+# =====================================================================================
+# MRW-26: A MISSION WITH AN OPEN SLOT IS REWATCHED, THEN THE SLOT IS RE-FLOWN AND MERGED.
+#
+# In gameplay terms: a ship drops a probe stand on the pad, hops and lands. The stand's flight is
+# unfinished, so its slot is open. At the Space Center the player upgrades the Runway, rewatches
+# the mission, comes back, and only then re-flies the stand from the split and merges.
+#
+# WHAT COULD BREAK. The visit is a rewind inside a saved game: it installs the rewind points and
+# the ledger of the launch day, and the return must bring back the ones the player left with. A
+# lost point or point file refuses the Re-Fly; a slot that comes back closed takes the offer away; an
+# upgrade that is lost, or charged twice, moves the funds. No lane re-flies after a visit.
+#
+# WHAT PROVES IT: the slot reading (`<points>-<slot 0 open>-<slot 1 open>`) is the same before
+# the exit, before the visit and after it; the career save after the visit equals the one before
+# it (careerCompare: funds, facilities, vessels); InvokeRewind starts from the point's own file and the merge
+# commits; the upgrade, bought after the split, is then ahead of the clock and crosses once;
+# LedgerGroundTruth closes the career.
+#
+# HOST and FLIGHT: cs-career-mun4 and the CS Flea Probe split on the pad (RW-5), then RW-11's hop: the
+# ship must leave the pad, or the mission is refused `never-launched`. The Re-Fly takes slot 1, the
+# stand. It reads FLYING on the pad deck (RW-11) and ends SubOrbital (RW-6), so its slot is open
+# by itself; if it is destroyed when the ship flies off, the slot is open as `crashed`. The way back into
+# FLIGHT is RFK-1's: LoadGame focusPid on the landed ship, because InvokeRewind is FLIGHT-only.
+#
+# NUMBERS READ ON THE FIRST FLIGHT: the recordings count: the ship (one or two, CPR-1's landing
+# cut), the stand and the merged attempt. The check rolls out on the Runway: the re-flown stand
+# still stands on the pad.
+#
+# FAST-LANE CHECKLIST: 1 RFK-1 has no hop and no visit. 2 explicit-UT WarpToUT only. 3 the visit
+# stays 20 s past the start, the Re-Fly 25 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "A Mission Rewatch between a separation and its Re-Fly: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, hops and lands, the stand's slot stays open; the player upgrades the Runway, rewatches the mission and returns. The career save and both slots are what they were, the stand is then re-flown from the split and merged, the upgrade crosses once and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["MRW-26", "rewatch", "far-watch", "watch-mode", "career", "ledger", "refly", "refly-merge", "rewind",
+        "unfinished-flights", "controlled-child", "facilities", "save-compare", "editor",
+        "ground-truth", "ingame-batch", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 2 x 300 LoadGame + 5 x 120 warps + 2 x 240 hop warps + 2 x (120 GoToEditor + 180
+# LaunchFromEditor) + 180 StartRecording + 120 CommitTree + 120 exit + 60 KscAction + 2 x 300 Rewatch
+# + 300 InvokeRewind + 240 merge + 3 x 120 SaveGame + 540 RunTests = 4800.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the mission: the split on the pad, the hop, the landing, the commit ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw26-slots-commit-${h0.count}-${h0.rp0slot0open}-${h0.rp0slot1open}" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- the Space Center purchase, then the visit ----
+  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h1",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw26-slots-before-${h1.count}-${h1.rp0slot0open}-${h1.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw26-ref" },                                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw26-visit" },                              expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "latest" },   label = "w",       expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${w.startUT+20}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "mrw26-visit-out" },                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h2",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw26-slots-after-${h2.count}-${h2.rp0slot0open}-${h2.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw26-after" },                               expect = "OK", budget = 120 },
+
+  # ---- back to FLIGHT on the landed ship (RFK-1), then the Re-Fly of the stand ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "mrw26-after", focusPid = "${a.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw26-before-refly" },                       expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h2.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185830", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "mrw26-merged" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+
+  # ---- past the landing and the purchase ----
+  { cmd = "WarpToUT",       args = { ut = "186100", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw26-crossed" },                            expect = "OK" },
+
+  # ---- the check, from the Runway: the re-flown stand stands on the pad ----
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186130" },                                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw26-ref", candidate = "mrw26-after" } ]
+# The host save itself: 5 kerbals, 3 Mun debris, 22 milestones; the landed ship makes 4 vessels.
+minCompared = { kerbals = 5, vessels = 4, milestones = 22 }
+
+[expectations.recordings]
+# The host's 34, the ship's one or two, the stand's and the attempt's (header). READ ON THE FIRST
+# FLIGHT.
+count = { min = 37, max = 39 }
+
+[expectations.rewind]
+# Report-only until the first green flight: the merge writes the stand's row; the re-flown stand
+# ends as the first one did, so its slot and the point stay.
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=1858[0-9]{2}\\.[0-9]{2}[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
+
+  # ---- THE CLAIM, 1: one point, the ship's slot closed, the stand's open, at all three readings ----
+  "MISSIONMARK label=mrw26-slots-commit-1-false-true ut=[\\s\\S]*?MISSIONMARK label=mrw26-slots-before-1-false-true ut=[\\s\\S]*?MISSIONMARK label=mrw26-slots-after-1-false-true ut=",
+  "kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true",
+
+  # ---- the visit ----
+  "MISSIONMARK label=mrw26-visit ut=(?:(?!MISSIONMARK label=mrw26-visit-out )[\\s\\S])*?\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin (?:(?!MISSIONMARK label=mrw26-visit-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=mrw26-visit-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\r\\n]* verified=True (?:(?!MISSIONMARK label=mrw26-visit-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+
+  # ---- THE CLAIM, 2: the slot is flown after the visit, and the merge replaces the old stand ----
+  "MISSIONMARK label=mrw26-before-refly ut=(?:(?!MISSIONMARK label=mrw26-merged )[\\s\\S])*?Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT (?:(?!MISSIONMARK label=mrw26-merged )[\\s\\S])*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 (?:(?!MISSIONMARK label=mrw26-merged )[\\s\\S])*?Added [1-9][0-9]* supersede relations(?:(?!MISSIONMARK label=mrw26-merged )[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
+  "MISSIONMARK label=mrw26-merged ut=1858[0-9]{2}\\.",
+
+  # ---- THE CLAIM, 3: the purchase is ahead of the clock again and crosses ----
+  "MISSIONMARK label=mrw26-merged ut=(?:(?!MISSIONMARK label=mrw26-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[0-9]+ \\[[^\\]]*FacilityUpgrade@",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[Rewatch\\] Adopted drone=(?:(?!\\[Rewatch\\] Leave reason)[\\s\\S])*?Auto-record started",
+  "invokerewind refused",
+  # Bought once, crossed once.
+  "Clock-crossing reached committed-future rows: [^\\r\\n]*FacilityUpgrade@[\\s\\S]*Clock-crossing reached committed-future rows: [^\\r\\n]*FacilityUpgrade@",
+  "facet=Facility kind=PhantomInRecon",
+  "result: hardFailures=[1-9]",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 6000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,209 @@
+schema = 1
+id = "MRW-25-two-rewatches-with-a-flight-between"
+# =====================================================================================
+# MRW-25: TWO MISSION REWATCHES WITH A FLIGHT BETWEEN THEM, IN ONE GAME SESSION.
+#
+# In gameplay terms: the player flies a hop, watches it again, comes back and flies another
+# hop, which records by itself as always. He watches the second hop, then the first one once
+# more, saves, loads, and his career is what it was.
+#
+# WHAT COULD BREAK. The return resets the session's statics by a hand-written list
+# (ParsekScenario.ResetSessionForColdReturn, Controllers/ParsekScenario.SceneTransitions.cs):
+# one it misses shows only in what the player does NEXT. Three such places are gated here:
+#   - the visit turns auto-record off for its drone flight: B must still record by itself;
+#   - a leftover marker or session refuses the next entry (RewatchDecisions.EvaluateEntry,
+#     `previous-rewatch-pending`, `rewatch-active`): visits 2 and 3 must start;
+#   - a return that leaves something behind: the save after a visit equals the one before it
+#     (careerCompare, both pairs), and the committed list is the same before and after a load.
+# CAM-1, HUL-1, IVA-1 and TRJ-1 rewind or reload after a visit; none flies or commits after one.
+#
+# HOST: cs-career-mun4 (UT 185734.04, a career, 34 recordings in 5 trees, 3 Mun debris). The craft
+# is stock's Jumping Flea flown on RW-11's / CPR-1's measured hop: the chute 50 s after the light,
+# on the ground 143.5 s after it (CPR-1), so +155 is at rest. The hop is needed: a mission
+# that never left the pad cannot be rewatched (`never-launched`).
+#
+# NUMBERS READ ON THE FIRST FLIGHT: the recordings count. CPR-1 measured two per hop (the
+# commit cuts a hop at its landing) for a recording started on the pad; here the recorder starts
+# at the liftoff, so the window is 36 to 38.
+#
+# FAST-LANE CHECKLIST: 1 no host: MRW-1's sandbox flight ends at its first return. 2 all waits
+# are explicit-UT WarpToUT. 3 each visit stays 20 s past the liftoff. 4-5 n/a (no burn is warped, no
+# coast). 6 `none`: nothing here is random. 7 above. 8-9 owed on the first green flight.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "Two Mission Rewatches with a flight between them: on cs-career-mun4 a Jumping Flea hop is flown, committed, recovered and rewatched; back at the Space Center a second hop records by itself, is committed and recovered; then the second hop and the first one again are rewatched. Every visit starts, every return reads verified=True, the career save after a visit equals the one before it, the committed list survives a cold load and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["MRW-25", "rewatch", "far-watch", "watch-mode", "career", "ledger", "auto-record", "editor",
+        "save-compare", "reload", "ground-truth", "ingame-batch", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 2 x 300 LoadGame + 4 x 120 warps + 3 x (120 GoToEditor + 180
+# LaunchFromEditor) + 4 x 240 hop warps + 2 x 120 CommitTree + 2 x 120 exits + 2 x 60 recovers
+# + 3 x (300 start + 120 warp + 300 stop) + 6 x 120 SaveGame + 540 RunTests = 6960.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # LOAD-BEARING: B starts its own recording, so the visit's auto-record switch is under test.
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "true" },        expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- A: the first hop ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "mrw25-a-start" },                            expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "aig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${aig.ut+50}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${aig.ut+155}", maxRate = "1" },                expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active Flea; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw25-a-committed" },                        expect = "OK" },
+  # The marker recovery: stock's summary after a flight Recover would hold the next warp.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${a.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "SaveGame",       args = { name = "mrw25-ref1" },                                expect = "OK", budget = 120 },
+
+  # ---- visit 1: A ----
+  { cmd = "MissionMark",    args = { label = "mrw25-visit1" },                             expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "latest" },   label = "w1",      expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${w1.startUT+20}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "mrw25-visit1-out" },                         expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw25-after1" },                              expect = "OK", budget = 120 },
+
+  # ---- B: the second hop, 200 s of game time after the first ----
+  { cmd = "WarpToUT",       args = { ut = "186020", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "mrw25-b-start" },                            expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "big", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${big.ut+50}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${big.ut+155}", maxRate = "1" },                expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw25-b-committed" },                        expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${b.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "SaveGame",       args = { name = "mrw25-ref2" },                                expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" },        label = "c1",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw25-kept-ref-${c1.count}" },               expect = "OK" },
+
+  # ---- visit 2: B, then visit 3: A again ----
+  { cmd = "MissionMark",    args = { label = "mrw25-visit2" },                             expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "latest" },   label = "w2",      expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${w2.startUT+20}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "mrw25-visit2-out" },                         expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw25-visit3" },                             expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "${w1.mission}" }, label = "w3", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${w3.startUT+20}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "mrw25-visit3-out" },                         expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw25-after2" },                              expect = "OK", budget = 120 },
+
+  # ---- save and load, the player's cold load ----
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw25-before-reload" },                      expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "committed" },        label = "c2",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw25-kept-reload-${c2.count}" },            expect = "OK" },
+
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "186300", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186330" },                                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [
+  { reference = "mrw25-ref1", candidate = "mrw25-after1" },
+  { reference = "mrw25-ref2", candidate = "mrw25-after2" },
+]
+# The host save itself: 5 kerbals, 3 Mun debris, 22 milestones; the hops only add.
+minCompared = { kerbals = 5, vessels = 3, milestones = 22 }
+
+[expectations.recordings]
+# The host's 34 plus A and B, one or two each (header). READ ON THE FIRST FLIGHT.
+count = { min = 36, max = 38 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the host's 5 trees plus A and B.
+committedTrees = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  # ---- both hops record by themselves; B after a visit whose drone flight had it off ----
+  "MISSIONMARK label=mrw25-a-start ut=(?:(?!MISSIONMARK label=mrw25-a-committed )[\\s\\S])*?Auto-record started \\(PRELAUNCH (?:(?!MISSIONMARK label=mrw25-a-committed )[\\s\\S])*?committree committed=true",
+  "MISSIONMARK label=mrw25-b-start ut=(?:(?!MISSIONMARK label=mrw25-b-committed )[\\s\\S])*?Auto-record started \\(PRELAUNCH (?:(?!MISSIONMARK label=mrw25-b-committed )[\\s\\S])*?committree committed=true",
+
+  # ---- each visit enters, turns auto-record off, leaves by the seam and comes back whole ----
+  "MISSIONMARK label=mrw25-visit1 ut=(?:(?!MISSIONMARK label=mrw25-visit1-out )[\\s\\S])*?\\[Rewatch\\] Auto-record off in the rewatch flight(?:(?!MISSIONMARK label=mrw25-visit1-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=mrw25-visit1-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\r\\n]* verified=True (?:(?!MISSIONMARK label=mrw25-visit1-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  "MISSIONMARK label=mrw25-visit2 ut=(?:(?!MISSIONMARK label=mrw25-visit2-out )[\\s\\S])*?\\[Rewatch\\] Auto-record off in the rewatch flight(?:(?!MISSIONMARK label=mrw25-visit2-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=mrw25-visit2-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\r\\n]* verified=True (?:(?!MISSIONMARK label=mrw25-visit2-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  "MISSIONMARK label=mrw25-visit3 ut=(?:(?!MISSIONMARK label=mrw25-visit3-out )[\\s\\S])*?\\[Rewatch\\] Auto-record off in the rewatch flight(?:(?!MISSIONMARK label=mrw25-visit3-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=mrw25-visit3-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\r\\n]* verified=True (?:(?!MISSIONMARK label=mrw25-visit3-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # The drone is flown and watched in the later visits as in the first.
+  "MISSIONMARK label=mrw25-visit2 ut=(?:(?!MISSIONMARK label=mrw25-visit2-out )[\\s\\S])*?\\[Rewatch\\] Adopted drone=[0-9]+ member=(?:(?!MISSIONMARK label=mrw25-visit2-out )[\\s\\S])*?\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  "MISSIONMARK label=mrw25-visit3 ut=(?:(?!MISSIONMARK label=mrw25-visit3-out )[\\s\\S])*?\\[Rewatch\\] Adopted drone=[0-9]+ member=(?:(?!MISSIONMARK label=mrw25-visit3-out )[\\s\\S])*?\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # Visit 2 shows another mission than visit 1, visit 3 the first one again.
+  "MISSIONMARK label=mrw25-visit1 ut=[\\s\\S]*?\\[Rewatch\\] Rewinding mission=([0-9a-z_]+) root=[\\s\\S]*?MISSIONMARK label=mrw25-visit2 ut=[\\s\\S]*?\\[Rewatch\\] Rewinding mission=(?!\\1 )[0-9a-z_]+ root=[\\s\\S]*?MISSIONMARK label=mrw25-visit3 ut=[\\s\\S]*?\\[Rewatch\\] Rewinding mission=\\1 root=",
+
+  # ---- a cold load after the visits: the same committed list ----
+  "MISSIONMARK label=mrw25-before-reload ut=[\\s\\S]*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "MISSIONMARK label=mrw25-kept-ref-([1-9][0-9]*) ut=[\\s\\S]*?MISSIONMARK label=mrw25-kept-reload-\\1 ut=",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Scene load refused",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  # Nothing records the drone inside a visit, and nothing but the two hops is recorded.
+  "\\[Rewatch\\] Adopted drone=(?:(?!\\[Rewatch\\] Leave reason)[\\s\\S])*?Auto-record started",
+  "Auto-record started[\\s\\S]*Auto-record started[\\s\\S]*Auto-record started",
+  "result: hardFailures=[1-9]",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 7600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

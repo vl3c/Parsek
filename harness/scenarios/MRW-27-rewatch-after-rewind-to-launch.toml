@@ -1,0 +1,195 @@
+schema = 1
+id = "MRW-27-rewatch-after-rewind-to-launch"
+# =====================================================================================
+# MRW-27: A MISSION REWATCH INSIDE A REWOUND TIMELINE KEEPS THE SHIP THE REWIND HOLDS BACK.
+#
+# In gameplay terms: ship V hops, lands and is recovered later; a second flight W is flown before
+# that recovery. The player rewinds to W's launch. V now stands on the grass only as a ghost, held
+# back because the timeline recovers it later. He rewatches V's mission, comes back, launches another
+# ship and lets V's recovery pass. V must be held all the way and gone after its recovery.
+#
+# WHAT COULD BREAK. The rewind keeps the held ships twice: with the save (Rewind/RewindVesselHold.cs)
+# and as copies in a static (Controllers/ClaimedVesselHoldGhost.cs, RewindSaveVessels) that the
+# visit's own rewind replaces and the cold return drops. After the visit only the save's half is
+# left: the next flight must read it (`saved=1 restored=1`) and draw V from it. If it is lost, nothing
+# draws V, and its recovery pays for a ship the world never had.
+#
+# WHAT PROVES IT: the career save after the visit equals the one before it; the flight after it
+# restores the one hold, shows V's ghost on the surface and lets it go at V's recovery; V's two rows
+# cross; no copy of V turns real; LedgerGroundTruth closes the career.
+#
+# HOST and ORDER: RW-4's on cs-career-mun4 (V on the pad with the craft's own pid 2905720181, W from
+# the SPH), with two changes: V hops (RW-11's / CPR-1's measured hop), because a mission that never left the
+# pad cannot be rewatched, and V is recovered at 186300, so that its hold outlives the visit.
+# UTs: V 185800-185960, W 186000-186020, the rewind lands ~185986, the check flies at 186100.
+#
+# NUMBERS READ ON THE FIRST FLIGHT: the recordings count (V one or two, W one).
+#
+# FAST-LANE CHECKLIST: 1 RW-4 recovers V at once and never watches. 2 explicit-UT WarpToUT only. 3 the
+# visit stays 20 s past the start. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "A Mission Rewatch inside a rewound timeline: on cs-career-mun4 a Jumping Flea hops, lands and is recovered at 186300, a second one is flown from the Runway before that, and the player rewinds to the second launch, which holds the first ship back for its recovery. He rewatches the first mission and returns: the career save is what it was, the next flight restores the hold and shows the ship as a ghost, its recovery crosses and takes it away, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["MRW-27", "rewatch", "far-watch", "watch-mode", "career", "ledger", "rewind", "rewind-to-launch",
+        "claimed-vessel", "ghost-hold", "recover", "save-compare", "editor", "ground-truth",
+        "ingame-batch", "kerbin", "timeline-ops", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 6 x 120 warps + 2 x 240 hop warps + 3 x (120 GoToEditor + 180
+# LaunchFromEditor) + 2 x 180 StartRecording + 2 x 120 CommitTree + 2 x 120 exits + 2 x 60 recovers
+# + 300 rewind + 2 x 300 Rewatch + 3 x 120 SaveGame + 540 RunTests = 5160.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- V: the hop, left standing on the grass ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "v",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },           label = "va",            expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw27-v-committed" },                        expect = "OK" },
+
+  # ---- W: the same craft from the SPH onto the Runway, V still standing ----
+  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "w",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },           label = "wa",            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "186020", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${w.pid}" },                                 expect = "OK", budget = 60 },
+
+  # ---- V's recovery, at 186300 ----
+  { cmd = "WarpToUT",       args = { ut = "186300", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw27-v-recover" },                          expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "${v.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "mrw27-before-rewind" },                      expect = "OK" },
+
+  # ---- the rewind to W's launch: V is held back ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${wa.tree}" },                          expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "mrw27-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw27-ref" },                                 expect = "OK", budget = 120 },
+
+  # ---- the visit: V's mission, whose launch save has no V standing ----
+  { cmd = "MissionMark",    args = { label = "mrw27-visit" },                              expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "${va.tree}" }, label = "r",     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${r.startUT+20}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "mrw27-visit-out" },                          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw27-after" },                               expect = "OK", budget = 120 },
+
+  # ---- warp on past W, then a flight: the hold restored, V drawn, V recovered ----
+  # 100 s after W's rollout, outside the 60 s duplicate-rollout window (RW-4).
+  { cmd = "WarpToUT",       args = { ut = "186100", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw27-check" },                              expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  # V has no live vessel while it is held: missing=1.
+  { cmd = "ReadVesselResources", args = { pid = "${v.pid}" },                              expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw27-held" },                               expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "186330" },                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw27-crossed" },                            expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${v.pid}" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw27-ref", candidate = "mrw27-after" } ]
+# The host save itself: 5 kerbals, 3 Mun debris, 22 milestones. V and W are not in the world.
+minCompared = { kerbals = 5, vessels = 3, milestones = 22 }
+
+[expectations.recordings]
+# The host's 34, V's one or two (CPR-1's landing cut), W's one. READ ON THE FIRST FLIGHT.
+count = { min = 36, max = 37 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: no copy of V or W in the world.
+vesselNames = { "Jumping Flea" = { min = 0, max = 0 } }
+
+[expectations.logContracts]
+required = [
+  "\\A[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=2905720181 site=LaunchPad situation=PRELAUNCH ",
+  "MISSIONMARK label=mrw27-v-recover ut=(?:(?!MISSIONMARK label=mrw27-before-rewind )[\\s\\S])*?kscrecover complete pid=2905720181 vessel=Jumping Flea scene=SPACECENTER ",
+
+  # ---- the rewind holds V back for its recovery (RW-4's lines) ----
+  "MISSIONMARK label=mrw27-before-rewind ut=(?:(?!MISSIONMARK label=mrw27-rewound )[\\s\\S])*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=2905720181 name='Jumping Flea' guid=[0-9a-f]{32} rec=[0-9a-f]+ firstClaimUT=1863[0-9]{2}(?:\\.[0-9]+)? evidence=recovery ",
+  "MISSIONMARK label=mrw27-before-rewind ut=(?:(?!MISSIONMARK label=mrw27-rewound )[\\s\\S])*?\\[RewindHold\\] Rewind vessel hold: survivors=[0-9]+ held=1 chainHolds=0 futureHolds=1 notInWorld=0 [^\\r\\n]*source=plain-rewind",
+  "MISSIONMARK label=mrw27-rewound ut=18(?:59[89][0-9]|600[0-9])\\.",
+
+  # ---- the visit ----
+  "MISSIONMARK label=mrw27-visit ut=(?:(?!MISSIONMARK label=mrw27-visit-out )[\\s\\S])*?\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin (?:(?!MISSIONMARK label=mrw27-visit-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=mrw27-visit-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\r\\n]* verified=True (?:(?!MISSIONMARK label=mrw27-visit-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+
+  # ---- THE CLAIM: the hold is read back from the save, drawn, and let go at the recovery ----
+  "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?\\[ClaimedHoldGhost\\] Rewind vessel holds restored on flight load: saved=1 restored=1 heldLive=0 ",
+  "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Claimed vessel hold ghost shown: pid=2905720181 name='Jumping Flea' chain=[0-9]+ source=snapshot-surface body=Kerbin parts=[1-9][0-9]* firstClaimUT=1863[0-9]{2}\\.",
+  "MISSIONMARK label=mrw27-check ut=(?:(?!MISSIONMARK label=mrw27-held )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+  "MISSIONMARK label=mrw27-held ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Claimed vessel hold ghost released: pid=2905720181 name='Jumping Flea' reason=claimed ",
+  "MISSIONMARK label=mrw27-held ut=(?:(?!MISSIONMARK label=mrw27-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*FundsEarning@1863",
+  "MISSIONMARK label=mrw27-crossed ut=[\\s\\S]*?readvesselresources complete vessels=1 missing=1 ",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[Rewatch\\] Adopted drone=(?:(?!\\[Rewatch\\] Leave reason)[\\s\\S])*?Auto-record started",
+  "Claimed vessel hold ghost not drawn",
+  "invokerewindtolaunch refused",
+  "OnVesselRolloutSpending: skipping duplicate rollout",
+  # No copy of V or W turns real after the rewind.
+  "MISSIONMARK label=mrw27-visit-out ut=[\\s\\S]*Vessel spawned for #[0-9]+ \"Jumping Flea\"",
+  "result: hardFailures=[1-9]",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 6200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
