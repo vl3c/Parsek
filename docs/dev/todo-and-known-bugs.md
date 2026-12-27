@@ -385,13 +385,16 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; ~~OPEN~~ FIX WRITTEN 2026-12-28, not built or swept yet]
 
 - Mission 20, a flight past Eve that waited 75 days round Kerbin: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
 - Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
-- Direction (design only, no code yet): in `DetectRuns` the lap is L / (R - 1), where L is the time from the run's start in which the ship really flew R - 1 laps (the sum of time / lap over the run's segments, a gap counted with the segment before it), and R is the whole laps of that sum. With it the jump is 3 cm in mission 20.
-- Mirror: a mean over the whole run is wrong when the first orbit was kept and only the last lap differs (right today); the longest segment alone is wrong for a slow real change. The time of R - 1 laps is right for both. Lower R by one while R laps are longer than the run (`StationLadder` refuses such a run).
-- Keep today's lap, bit for bit, where the difference over the laps left out is at most 0.02 s (one physics tick), so that other missions' plans stay equal (prove with the sweep). Still to read: whether the old clock of a running loop (`MissionLoopUnitBuilder.HandOver.cs`, `Mission.LoopRules107FromUT`) needs the old lap to finish the ship under way.
+- Fix: a loop counts such laps on the orbits they were flown on (`CountAsFlown`, setting `LaunchSettings.CountsLapsAsFlown`): the lap is the time in which the ship really flew all of them but the last, divided by their number. A gap in the recording counts with the orbit before it. By the same sum in a script the jump in mission 20 is then under 1 m.
+- Mirror: right where the first orbit is the one kept and only the last lap differs (a mean over the whole wait is a twentieth of a lap off there), and where the orbit changes slowly (the longest orbit's lap is wrong there). A run never names more laps than fit in it.
+- The old lap stays, bit for bit, where it misses by at most 100 m, the sweep's own limit, so that no other mission's launches change. Computed over the 30 waits recorded in the career: only mission 20's is above it; the next ones are 92 m (59 laps round Minmus) and 23 m.
+- Running loops: a ship under way since 1.0.6 is finished with the old lap (`UnitTiming.AsOf106`) where the new one changes its launches, and the next launches use the new one. Where only the cut changes and no launch does, that ship goes on with the new lap: it is once a few hundred metres further on or back, and never dropped. Read from the code, not run.
+- Left with the lap of the first orbit: supply routes; the coast between stations whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`); tours past several planets (`TourPlan`: the memo of their launches does not know the laps, so its digest has to first).
+- Tests: `ReaimLoiterCompressorTests` (`DetectRuns_...`, six, and `ALoopCountsItsLapsAsFlown_...`), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`. To prove with the sweep: mission 20 without this fault, every other mission's launches and cuts equal.
 
 ---
 

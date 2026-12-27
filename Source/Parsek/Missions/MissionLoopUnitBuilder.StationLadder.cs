@@ -120,7 +120,7 @@ namespace Parsek
                             BuildPhasingKnobInput(
                                 committed, memberIndices, carrierIndex,
                                 extraction, spanStartUT, spanEndUT, bodyInfo, mission.Name,
-                                orbits => LapsEveryShipLetsChange(asked, carrierIndex, orbits, StationLadder.MaxExtraLaps)),
+                                orbits => LapsEveryShipLetsChange(asked, carrierIndex, orbits, StationLadder.MaxExtraLaps, lapsAreSaved: true)),
                             originLock.Candidate.UT),
                         committed, memberIndices, carrierIndex, tree, extraction,
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,

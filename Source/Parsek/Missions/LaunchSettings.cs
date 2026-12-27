@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
+            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -93,6 +93,11 @@ namespace Parsek
         /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off for a route and
         /// before 1.0.7: it counts as one that flies on beside the ship.</summary>
         internal readonly bool KnowsLoneStands;
+
+        /// <summary>The laps a launch may leave out are counted on the orbits they were flown on, not on the first one alone
+        /// (<see cref="Parsek.Reaim.ReaimLoiterCompressor.DetectRuns"/>). Off for a route and before 1.0.7: their launches and
+        /// the ship under way are worked out again from the laps they left with.</summary>
+        internal readonly bool CountsLapsAsFlown;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

@@ -191,6 +191,184 @@ namespace Parsek.Tests
             Assert.InRange(keptTail, LkoT, 2.0 * LkoT);
         }
 
+        // ---- laps counted on the orbits they were flown on (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT) ----
+
+        private static double PeriodOf(double a) => ReaimLoiterCompressor.OrbitalPeriod(a, MuKerbin);
+
+        private static ReaimLoiterCompressor.LoiterRun OneRun(List<OrbitSegment> segs, bool asFlown)
+            => Assert.Single(ReaimLoiterCompressor.DetectRuns(segs, Mu, lapsAsFlown: asFlown));
+
+        // How far along its orbit the ship jumps where all laps but one are left out: the part of a lap by which it is
+        // then further on than at the start of the run, each orbit counted with its own period.
+        private static double JumpMeters(List<OrbitSegment> segs, ReaimLoiterCompressor.LoiterRun run)
+        {
+            double at = run.StartUT + (run.WholeRevs - 1) * run.PeriodSeconds, laps = 0.0;
+            for (int k = 0; k < segs.Count; k++)
+            {
+                double until = Math.Min(at, k + 1 < segs.Count ? segs[k + 1].startUT : segs[k].endUT);
+                if (until > segs[k].startUT)
+                    laps += (until - segs[k].startUT) / PeriodOf(segs[k].semiMajorAxis);
+            }
+            return Math.Abs(laps - Math.Round(laps)) * 2.0 * Math.PI * segs[0].semiMajorAxis;
+        }
+
+        [Fact]
+        public void DetectRuns_FirstOrbitLeftAtOnce_CountsTheLapsOfTheOneTheShipStayedOn()
+        {
+            // The shape of a wait of 75 days: a first orbit recorded for 0.76 s, a centimetre larger than the next one.
+            double a = 687300.0, t = PeriodOf(a);
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 0.76, a + 0.0104),
+                Seg("Kerbin", 0.76, 3394.42 * t, a),
+            };
+
+            ReaimLoiterCompressor.LoiterRun before = OneRun(segs, asFlown: false), run = OneRun(segs, asFlown: true);
+
+            Assert.Equal(PeriodOf(a + 0.0104), before.PeriodSeconds);
+            Assert.True(JumpMeters(segs, before) > 300.0);
+            Assert.Equal(3394, run.WholeRevs);
+            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
+            Assert.InRange(Math.Abs(run.PeriodSeconds - t), 0.0, 1e-6);
+            Assert.Equal(before.StartUT, run.StartUT);
+            Assert.Equal(before.EndUT, run.EndUT);
+
+            GhostPlaybackLogic.LoopCut cut = Assert.Single(ReaimLoiterCompressor.ComputeCuts(segs, Mu, lapsAsFlown: true));
+            Assert.Equal(3393 * run.PeriodSeconds, cut.LengthSeconds);
+        }
+
+        [Fact]
+        public void DetectRuns_OnlyTheLastLapDiffers_KeepsTheLapOfTheOrbitTheShipStayedOn()
+        {
+            // The mirror: the first orbit is the one that was kept, and the one it ends on is 4% larger. A mean over
+            // the run would put the ship a twentieth of a lap off.
+            double t = PeriodOf(LkoA);
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 99.5 * t, LkoA),
+                Seg("Kerbin", 99.5 * t, 99.5 * t + 0.9 * PeriodOf(LkoA * 1.04), LkoA * 1.04),
+            };
+
+            ReaimLoiterCompressor.LoiterRun run = OneRun(segs, asFlown: true);
+
+            Assert.Equal(OneRun(segs, asFlown: false), run);
+            Assert.Equal(t, run.PeriodSeconds);
+            Assert.InRange(JumpMeters(segs, run), 0.0, 0.01);
+        }
+
+        [Theory]
+        [InlineData(1.0002)]
+        [InlineData(0.9998)]
+        public void DetectRuns_OrbitChangesSlowly_LandsWhereItWas(double step)
+        {
+            // Twenty orbits of ten laps, each a little larger (or smaller) than the one before. Neither the first nor
+            // the longest of them has the right lap.
+            var segs = new List<OrbitSegment>();
+            double ut = 1000.0, a = LkoA;
+            for (int k = 0; k < 20; k++, a *= step)
+            {
+                double until = ut + 10.02 * PeriodOf(a);
+                segs.Add(Seg("Kerbin", ut, until, a));
+                ut = until;
+            }
+
+            ReaimLoiterCompressor.LoiterRun before = OneRun(segs, asFlown: false), run = OneRun(segs, asFlown: true);
+
+            Assert.True(JumpMeters(segs, before) > 100000.0);
+            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
+            // What reads the run may ask for all of its laps: they fit in it.
+            Assert.True(run.WholeRevs * run.PeriodSeconds <= run.EndUT - run.StartUT + 1e-3);
+            Assert.InRange(run.WholeRevs, 199, 200);
+        }
+
+        [Fact]
+        public void DetectRuns_LastLapsAreTheShortOnes_NamesNoMoreLapsThanTheRunHolds()
+        {
+            // 40 laps, then 10.01 on an orbit 4% smaller: 50 laps as long as the first ones are more than was flown.
+            double t = PeriodOf(LkoA), low = PeriodOf(LkoA * 0.96);
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 40.0 * t, LkoA),
+                Seg("Kerbin", 40.0 * t, 40.0 * t + 10.01 * low, LkoA * 0.96),
+            };
+
+            ReaimLoiterCompressor.LoiterRun run = OneRun(segs, asFlown: true);
+
+            Assert.Equal(49, run.WholeRevs);
+            Assert.True(run.WholeRevs * run.PeriodSeconds <= run.EndUT - run.StartUT + 1e-3);
+            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
+        }
+
+        [Fact]
+        public void DetectRuns_MissUnderTheLimit_ChangesNoBit()
+        {
+            // The same first orbit before a wait of 500 laps: 50 m, and the launches of such a mission stay as they are.
+            double a = 687300.0, t = PeriodOf(a);
+            var shortWait = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 0.76, a + 0.0104),
+                Seg("Kerbin", 0.76, 500.42 * t, a),
+            };
+            Assert.InRange(JumpMeters(shortWait, OneRun(shortWait, asFlown: false)), 1.0, ReaimLoiterCompressor.KeptLapMissMeters);
+            Assert.Equal(OneRun(shortWait, asFlown: false), OneRun(shortWait, asFlown: true));
+
+            // With fewer than two laps none is left out, however different the orbits are.
+            var oneLap = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 10.0, LkoA),
+                Seg("Kerbin", 10.0, 1.9 * LkoT, LkoA * 0.96),
+            };
+            Assert.Equal(1, OneRun(oneLap, asFlown: false).WholeRevs);
+            Assert.Equal(OneRun(oneLap, asFlown: false), OneRun(oneLap, asFlown: true));
+        }
+
+        [Fact]
+        public void DetectRuns_GapInTheWait_CountsWithTheOrbitBeforeIt()
+        {
+            // The recorder leaves small holes at warp changes: the ship flew on there, so the hole is flown time.
+            double a = 687300.0, t = PeriodOf(a);
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 0.76, a + 0.0104),
+                Seg("Kerbin", 0.76, 1700.0 * t, a),
+                Seg("Kerbin", 1700.3 * t, 3394.42 * t, a),
+            };
+
+            ReaimLoiterCompressor.LoiterRun run = OneRun(segs, asFlown: true);
+
+            Assert.Equal(3394, run.WholeRevs);
+            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
+        }
+
+        [Fact]
+        public void ALoopCountsItsLapsAsFlown_ButNotOneThatLeftOnTheClockOf106_NorSavedLaps()
+        {
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            double a = 687300.0, t = ReaimLoiterCompressor.OrbitalPeriod(a, bodies.GravParameter("Kerbin"));
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 0.0, 0.76, a + 0.0104),
+                Seg("Kerbin", 0.76, 3394.42 * t, a),
+            };
+            var mission = new Mission("m", "t", "long wait");
+            double LapIn(UnitTiming timing, bool saved)
+            {
+                var request = new LaunchPlanRequest
+                {
+                    Mission = mission, Settings = LaunchSettings.For(mission, timing), Bodies = bodies,
+                };
+                return Assert.Single(MissionLoopUnitBuilder.LapsEveryShipLetsChange(
+                    request, 0, segs, lapsAreSaved: saved)).PeriodSeconds;
+            }
+
+            double first = ReaimLoiterCompressor.OrbitalPeriod(a + 0.0104, bodies.GravParameter("Kerbin"));
+            Assert.InRange(Math.Abs(LapIn(default(UnitTiming), false) - t), 0.0, 1e-6);
+            // The ship under way at the update flies on where it is: its laps are worked out as when it left.
+            Assert.Equal(first, LapIn(default(UnitTiming).AsOf106(), false));
+            Assert.Equal(first, LapIn(UnitTiming.Earlier(), false));
+            Assert.Equal(first, LapIn(default(UnitTiming), true));
+        }
+
         [Fact]
         public void CompressUT_EmptyCuts_IsIdentity()
         {
