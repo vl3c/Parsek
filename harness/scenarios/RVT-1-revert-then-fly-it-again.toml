@@ -6,7 +6,7 @@ tier = "operator"
 # first try the ship has already dropped a part with control (so there is a rewind point) when he
 # reverts. The second try does the same, is saved, one of its ships is re-flown, and later he
 # rewinds to the launch. Only the second try may exist: nothing of the first may come back.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0955`, 233 s).
 #
 # WHY. This is the most common thing a player does after a bad launch. Read over every spec's
 # steps: 11 lanes press Revert to Launch, and none records and saves that same ship afterwards.
@@ -36,7 +36,7 @@ description = "On cs-career-mun4 a ship drops a second one with control in orbit
 instanceProfile = "stock-tree"
 tags = ["RVT-1", "career", "ledger", "revert", "revert-to-launch", "refly", "rewind-to-separation",
         "refly-merge", "rewind", "rewind-to-launch", "end-spawn", "tracking-station",
-        "ground-truth", "ingame-batch", "editor", "pending-flight"]
+        "ground-truth", "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

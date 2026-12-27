@@ -38,14 +38,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH: a ship Parsek puts back pays a Rendezvous record beside the other half of its own launch~~ [FOUND 2026-12-27 by lane RVT-1's first full flight; older than 1.0.7; career, high; FIXED 2026-12-27, seen working in RVT-1, run `2026-12-27_0940`]
+## ~~PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH: a ship Parsek puts back pays a Rendezvous record beside the other half of its own launch~~ [FOUND 2026-12-27 by lane RVT-1's first full flight; older than 1.0.7; career, high; FIXED 2026-12-27, flown green in RVT-1, run `2026-12-27_0955`]
 
 - Seen: one launch drops a second ship with control, the second ship is re-flown, and the first one's recording ends beside it. Parsek puts that ship back, and stock pays the first Rendezvous at Kerbin: 24,000 funds, 2 science and 5 reputation for two halves of one launch. Evidence on the PC: `automation\results-archive\2026-12-27_0845_RVT-1-revert-then-fly-it-again`.
 - Cause: stock gives every part of one launch the same number (`Part.missionID`, `mid` in a save; `ShipConstruction.AssembleForLaunch`) and pays nothing between two ships that share it. Parsek gave each ship it put back a new one, one for all its parts. The same test guards Docking, StationConstruction, BaseConstruction and the crew transfer record (`KSPAchievements.Rendezvous`, `Docking`, `StationConstruction`, `BaseConstruction`, `CelestialBodyTransfer`).
 - Fix: a put-back part keeps its mission number, as it already kept its launch number (`VesselSnapshotOps.RegeneratePartIdentities`); only a part with no usable number gets a fresh one. Every launch still gets its own number from stock, also the same craft launched again after a rewind, so two launches still pay. A station keeps the number of each module. The spawn line logs `missionNumbersKept=`.
 - With it: stock finds the far end of a strut or fuel line by that number too, and by the part's persistent id when the two ends are of different launches (`CompoundPart.onStartComplete`). A put-back part has a new persistent id, so the link follows it now (`RemapCompoundPartTargets`, log `linkTargetsRemapped=`), and a strut between two docked modules holds.
 - Left as it is: a ship an older version put back keeps the number it got, and a record already paid stays paid.
-- Tests: `SpawnIdentityRegenerationTests`. Lane RVT-1 plays it (no Rendezvous paid in `2026-12-27_0940`). No lane puts back a station with a strut across two launches yet.
+- Tests: `SpawnIdentityRegenerationTests`. Lane RVT-1 plays it (no Rendezvous paid, run `2026-12-27_0955`). No lane puts back a station with a strut across two launches yet.
 
 ---
 
