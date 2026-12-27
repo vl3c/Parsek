@@ -207,7 +207,8 @@ allowedAnomalies = []
 [expectations.recordings]
 # IR-3's measured chain on the same host (host 5, G's two legs, the merged attempt): the
 # loop records nothing. IR-3 MEASURED 9 on `2026-10-31_2346`.
-# Files: the 9 recordings and the one of the segment the discard dropped, which goes at the next cold load.
+# Files: the 9 recordings, and the one of the segment ship B went on in at the first re-entry load
+# (`Resumed spawn continues in a new segment`), left behind when the second Re-Fly started.
 count = { min = 10, max = 10 }
 
 [expectations.logContracts]
