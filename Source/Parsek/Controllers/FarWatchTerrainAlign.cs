@@ -43,6 +43,11 @@ namespace Parsek
         private PQS alignedSphere;
         private Quaternion alignedRotation;
 
+        /// <summary>The last pass read every kept quad and left none tilted. False before the first one.</summary>
+        internal bool Checked { get; private set; }
+        /// <summary>The last pass could not do that (a stock member missing, or it threw).</summary>
+        internal bool Failed { get; private set; }
+
         /// <summary>
         /// Pure: the angle between two unit rotations. From the chord, not the dot product, which
         /// in single precision cannot tell angles under about 0.03 deg from zero.
@@ -83,6 +88,7 @@ namespace Parsek
         internal void Clear()
         {
             alignedSphere = null;
+            Checked = Failed = false;
         }
 
         /// <summary>Once per physics tick; true when quads were turned (their colliders need a physics step to follow).</summary>
@@ -95,7 +101,7 @@ namespace Parsek
                 return false;
             if (!body.inverseRotation)
             {
-                alignedSphere = null;
+                Clear();
                 return false;
             }
             Quaternion now = sphere.transform.rotation;
@@ -104,16 +110,18 @@ namespace Parsek
                 return false;
             alignedSphere = sphere;
             alignedRotation = now;
+            Failed = false;
             bool turned = PassGuarded(sphere, now);
             // The ocean is a sphere of its own under the body's, with the same kept quads.
             PQS[] children = sphere.ChildSpheres;
             for (int i = 0; children != null && i < children.Length; i++)
                 if (children[i] != null && children[i].isAlive)
                     turned |= PassGuarded(children[i], children[i].transform.rotation);
+            Checked = !Failed;
             return turned;
         }
 
-        private static bool PassGuarded(PQS sphere, Quaternion rotation)
+        private bool PassGuarded(PQS sphere, Quaternion rotation)
         {
             try
             {
@@ -122,18 +130,20 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Warn(Tag, "kept ground pass threw sphere=" + sphere.name + " " + ex.GetType().Name + ": " + ex.Message);
+                Failed = true;
                 // Some quads may have been turned already.
                 return true;
             }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool Pass(PQS sphere, Quaternion rotation)
+        private bool Pass(PQS sphere, Quaternion rotation)
         {
             var quads = quadListField != null ? quadListField.GetValue(sphere) as List<PQ> : null;
             if (quads == null)
             {
                 ParsekLog.Warn(Tag, "kept ground not checked: stock's quad list was not found sphere=" + sphere.name);
+                Failed = true;
                 return false;
             }
             int seen = 0, turned = 0;
@@ -159,6 +169,8 @@ namespace Parsek
             // Stock's own position correction, which also refreshes the quads' private precise position.
             if (preciseUpdate != null)
                 preciseUpdate.Invoke(sphere, null);
+            else
+                Failed = true;
             ParsekLog.Info(Tag, FormatPass(sphere.name, seen, turned, maxTilt, preciseUpdate != null));
             return true;
         }

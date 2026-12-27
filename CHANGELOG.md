@@ -32,6 +32,8 @@ Not released yet.
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
+- **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
+  It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.

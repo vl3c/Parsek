@@ -13,9 +13,21 @@ before the placement, then Settled and LANDED with 0.16 m of drift. The line `gr
 it was` did not appear. FW-38 (clamped pad rocket, `2026-12-27_1949`) and FW-30 (`2026-12-27_1951`) passed on the
 same build: their hand-backs go through the new check too.
 
-Not covered: a ship whose root part rests under 0.12 m (no committed fixture has one), a ship on the runway, on a building or beside a base, the same watch on Duna or Kerbin, and the
-wait at its limit (no flight makes the ground stay wrong; unit tests only).
+The second round (`2026-12-27_2048`, PASS): 224 of 224 tiles, `maxTiltDeg=0.5691`, 0.03 m off, 0.15 m of drift.
+
+Low root parts (todos FAR-WATCH-HANDBACK-LOW-SHIP-LOCKED and FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT) are flown by
+two local lanes on a private save, on a copy of the owner's install; no committed fixture has such a ship:
+
+- `2026-12-27_2201`, a one-part ship on Kerbin whose root rests at 0.013 m, PASS: six hand-backs, 0.70 to 0.79 m too
+  high, each put down and Settled with at most 0.08 m of drift. Kept tiles turned back by up to 10.7 degrees.
+- `2026-12-27_2212`, a probe on the Mun whose root rests at 0.100 m, PASS: the watch is accepted beside a rover with
+  a built-on port; three hand-backs, 0.18 m too high, put down with 0.00 m of drift.
+
+Both flew before the last change to how the wait counts; that change is flown separately.
+
+Not covered: a ship on the runway, on a building or beside a base, the same watch on Duna, and the wait at its limit
+(no flight makes the ground stay wrong; unit tests only).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FW-42-far-watch-ground-kept-on-the-same-body | operator by the calibration discipline (stock-minimal) | **PASS** (`2026-12-27_1948`). After 220 s of a far watch in orbit of the ship's own body the kept ground is turned back, the ship is released at its rest height, stays LANDED and moves under 0.3 m. | D14 mun, scene-flight, sandbox |
+| FW-42-far-watch-ground-kept-on-the-same-body | operator by the calibration discipline (stock-minimal) | **PASS** (`2026-12-27_1948`, `2026-12-27_2048`). After 220 s of a far watch in orbit of the ship's own body the kept ground is turned back, the ship is released at its rest height, stays LANDED and moves under 0.3 m. | D14 mun, scene-flight, sandbox |
