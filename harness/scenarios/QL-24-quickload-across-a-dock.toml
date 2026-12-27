@@ -1,0 +1,153 @@
+# =============================================================================
+# QL-24: F5 JUST BEFORE A DOCKING, DOCK, F9, DOCK AGAIN.
+#
+# THE STORY. A tug under recording drifts onto a station. The player saves with F5 fifteen
+# seconds before contact, docks, dislikes something, presses F9 and docks once more. The two
+# ships must be one station, and the committed flight must hold one docking.
+#
+# WHAT COULD BREAK. The dock closes the tug's recording and opens the joined ship's under a new
+# branch, with a deferred merge between the two (`Tree merge created: type=Dock`,
+# ParsekFlightSplitBrancher). A branch, a pending dock or a joined recording that outlives the
+# F9 gives two Dock branches, a second station, or a tug cut at the abandoned docking.
+# QL-17 / QL-18 / QL-19 / QL-22 press F9 over a burst, a warp and a split, never over a dock.
+#
+# HOST: `dkn-drift-dock-lko` (DKN-2 / DKN-7 / DKN-8, UT 355.83). `DKN Tug` (2710524000, 3 parts)
+# comes down at 0.15 m/s on the port of `DKN Station` (2710523000, 3 parts); contact at about UT
+# 405 with no input. Stock keeps the higher type, so the joined ship is 2710523000 with 6 parts.
+# A persistent save is made while docked, as an autosave would, so the abandoned joined
+# recording is on disk when the F9 comes.
+#
+# THE GATES. One dock on each side of the F9; the ships apart again after it; a committed list of
+# the tug and the joined ship only; and, after a cold load and a visit to the Tracking Station
+# past the end, one 6-part station, no tug and nothing spawned. `uidCollisions=0` says no part is
+# in the world twice.
+#
+# READING A RED. No first `Tree merge created` before `ql24-f9`: the drift took longer than on
+# DKN-3 / DKN-5; move UT 420, nothing about Parsek.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) DKN's host; no flight of it can be shared, an F9
+# would undo what it proves; (2) explicit-UT waits; (3) no dwell but the drift, twice; (4)(5) no
+# burn, no coast; (6) no retry, the drift is deterministic; (7) two recordings, read on the first
+# flight; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-27, not flown yet.
+# =============================================================================
+schema = 1
+id = "QL-24-quickload-across-a-dock"
+tier = "operator"
+description = "QL-24: a recorded tug drifts onto a station with a quicksave made 15 s before contact; the player presses F9 with the recorder running and docks again. The committed flight must hold one docking (the tug and the joined ship), and after a cold load and the Tracking Station there must be one joined station, no tug and no spawned copy."
+instanceProfile = "stock-minimal"
+tags = ["QL-24", "quickload", "live-recorder", "dock", "tracking-station", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  # ---- the F5, 15 s before contact, the recorder running ----
+  { cmd = "WarpToUT",       args = { ut = "390", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "quicksave" },                                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql24-f5" },                                  expect = "OK" },
+  # ---- the first docking, the one that is abandoned ----
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "2710523000", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql24-f9" },                                  expect = "OK" },
+  # ---- the F9 ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710523000,2710524000", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql24-apart" },                               expect = "OK" },
+  # ---- the second docking, the one that counts ----
+  { cmd = "WarpToUT",       args = { ut = "428", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c",                    expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql24-committed-${c.count}-${c.rec0pid}-${c.rec1pid}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  # ---- a cold load, then the scene that puts orbiting ends back ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql24-ts" },                                  expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710523000", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710524000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# cross-tree-foreign-dock <- `Tree merge created: type=Dock, ...` after the F9
+D5  = ["cross-tree-foreign-dock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug to the second contact and the joined ship after it (DKN-5's first two rows).
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 1, max = 1 } }
+vesselNames    = { "DKN Station" = { min = 1, max = 1 }, "DKN Tug" = { min = 0, max = 0 }, "DKN Watcher" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # The F5 holds two ships and the recorder; the first docking comes after it.
+  "savegame name=quicksave folder=[^\\r\\n]* saved=true[\\s\\S]*?MISSIONMARK label=ql24-f5 [\\s\\S]*?OnPartCouple producer classified: kind=[A-Za-z]+ fromPart=dockingPort3 toPart=dockingPort3 involvesEva=False[\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?MISSIONMARK label=ql24-f9 ",
+  "readvesselresources vessel index=0 rec=- found=true pid=2710523000 name='DKN Station' loaded=true parts=6[\\s\\S]*?MISSIONMARK label=ql24-f9 ",
+  # THE F9: a player load with the recorder running, resumed on the tug's own recording.
+  "MISSIONMARK label=ql24-f9 [\\s\\S]*?loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=quickload recorderLive=true playerLoad=true",
+  "MISSIONMARK label=ql24-f9 [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b[\\s\\S]*?RestoreActiveTreeFromPending: resumed recording tree '[^'\\r\\n]*' activeRec='[0-9a-f]+' vessel='DKN Tug' pid=2710524000 [\\s\\S]*?MISSIONMARK label=ql24-apart ",
+  # Two ships again, and no part in the world twice.
+  "MISSIONMARK label=ql24-f9 [\\s\\S]*?found=true pid=2710523000 name='DKN Station' loaded=true parts=3[\\s\\S]*?found=true pid=2710524000 name='DKN Tug' loaded=true parts=3[\\s\\S]*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 [\\s\\S]*?MISSIONMARK label=ql24-apart ",
+  # The second docking, committed: the tug and the joined ship, nothing else.
+  "MISSIONMARK label=ql24-apart [\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?committree committed=true[\\s\\S]*?MISSIONMARK label=ql24-committed-2-(?:2710524000-2710523000|2710523000-2710524000) ",
+  # After a cold load and the Tracking Station: one joined station, the tug nowhere.
+  "MISSIONMARK label=ql24-ts [\\s\\S]*?found=true pid=2710523000 name='DKN Station' loaded=(?:true|false) parts=6[\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Quickload resume prep skipped",
+  "OnPartCouple: skipped",
+  # Two dockings in one timeline.
+  "Tree merge created: type=Dock, [\\s\\S]*Tree merge created: type=Dock, [\\s\\S]*MISSIONMARK label=ql24-f9 ",
+  "MISSIONMARK label=ql24-f9 [\\s\\S]*Tree merge created: type=Dock, [\\s\\S]*Tree merge created: type=Dock, ",
+  # Both ships are real all along: nothing is ever spawned.
+  "Tracking-station handoff spawned #",
+  "Chain tip spawn complete: ",
+  "\\[KSCSpawn\\] Vessel spawned for #",
+]
+
+[runtime]
+# Three loads 300 each, the start 180, the waits, the commit, four saves and the Tracking
+# Station 120 each; about 90 s of 1x game time.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

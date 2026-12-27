@@ -1135,13 +1135,14 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "station-pair-rcs-lko": True,
         # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
         "station-trio-rcs-lko": True,
-        # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-7 hosts), so they
+        # The five dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN lanes' hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
         "dkn-drift-dock-depot": True,
+        "dkn-dead-base-lko": True,
         # collision-pair-lko is the same base with one ship that splits into two
         # (harness/tools/build_collision_pair_lko.py, the COL-1 host); it carries the node.
         "collision-pair-lko": True,
