@@ -4,6 +4,10 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch
