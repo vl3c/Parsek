@@ -24,8 +24,8 @@ Not released yet.
   you create, join or load it. (MP-RACE-CONTENT-CHECK)
 - **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
-- **In a multiplayer game, the new Space Race window shows who got where first,** and the points:
-  one per 1,000 funds stock pays, 75, 50 and 25% for 2nd to 4th place. (MP-SPACE-RACE-WINDOW)
+- **In a multiplayer game the new Space Race window ranks the players,** and shows every launch and
+  milestone by day. 1st place gets all points, 2nd 75%, 3rd 50%, 4th 25%. (MP-SPACE-RACE-WINDOW)
 - **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message says when a friend reaches a milestone for the first time,**
@@ -40,6 +40,8 @@ Not released yet.
   a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 - **In a multiplayer game F9 and Load open only a save of a flight that is not merged yet,** so
   nobody loses what they have already seen of you. Rewind works as always. (MP-LOAD-RULE)
+- **A multiplayer save opens only with Parsek installed;** KSP without it lists the save as
+  incompatible. The user guide says how to open one anyway. (R7-11)
 
 ## 1.0.6
 

@@ -49,6 +49,38 @@ namespace Parsek.Tests
             Assert.Equal(3600.0, WarpToTimeMath.ComputeTargetUT(1, 1, 0, 60), 3);
         }
 
+        [Theory]
+        [InlineData(0.0, 1, 0, 0)]
+        [InlineData(-5.0, 1, 0, 0)]
+        [InlineData(21600.0 * 63, 64, 0, 0)]
+        [InlineData(21600.0 * 547, 548, 0, 0)]        // past the first year
+        [InlineData(21600.5, 2, 0, 1)]                // never early
+        [InlineData(7199.0, 1, 1, 60)]                // the next hour's first minute
+        public void SplitFromFirstYear_Kerbin(double ut, int d, int h, int m)
+        {
+            int day, hour, minute;
+            WarpToTimeMath.SplitFromFirstYear(GameCalendar.StockKerbin, ut, out day, out hour, out minute);
+            Assert.Equal(new[] { d, h, m }, new[] { day, hour, minute });
+        }
+
+        /// <summary>A multiplayer game counts Kerbin days while this KSP shows Earth's: the warp still goes to the same second.</summary>
+        [Fact]
+        public void SplitFromFirstYear_ComesBack_InAnyCalendar()
+        {
+            GameCalendar mod, odd = default(GameCalendar);
+            Assert.True(GameCalendar.TryFromMod(60, 3600, 38052, 16153900, out mod) && GameCalendar.TryFromMod(7, 60, 1000, 90000, out odd));
+            foreach (GameCalendar cal in new[] { GameCalendar.StockKerbin, GameCalendar.StockEarth, mod, odd })
+            {
+                for (int raceDay = 1; raceDay < 900; raceDay += 7)
+                {
+                    double ut = (raceDay - 1) * 21600.0;
+                    int day, hour, minute;
+                    WarpToTimeMath.SplitFromFirstYear(cal, ut, out day, out hour, out minute);
+                    Assert.InRange(WarpToTimeMath.ComputeCalendarUT(cal, 1, day, hour, minute), ut, ut + cal.Minute);
+                }
+            }
+        }
+
         // ── TryParseField ──
 
         // Field kind passed as a string (the enum is internal, so it cannot be a public

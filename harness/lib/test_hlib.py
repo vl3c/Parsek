@@ -11527,6 +11527,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-25-retake-by-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RCB-1's mission from `cs-career-mc1` (stock-tree) with the committed folder `flown-orbit` RCA-1 left: Bob goes back from day 3 to his launch of day 2 and takes both of Ana's firsts, and a debug-menu gain of day 3 marks his save from then on (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0417",
         "RACE-26-no-retakes-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RACE-25's flight in the race folder `campaign-noretakes`, whose house rule is No retakes: Bob's earlier dates are marked seen first and Ana keeps both rows (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0434",
         "RACE-27-refly-seen-by-rival.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `cs-career-mun4` (stock-tree) with the committed folder `campaign-rival`: Ana shares a flight, flies it again in a Re-Fly, during which nothing is shared, and Cora's game has the replacement after the merge (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0415",
+        "RACE-42-saves-need-parsek.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a save of the game has the lock on the disk, stock refuses it with Parsek's readers off, and with them it opens from the Load window, with F9 and from the main menu (multiplayer R7-11). AUTHORED 2026-12-27, NEVER FLOWN; owed: its first flight",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
         "RACE-36-beside-a-friends-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the committed race folder `friend-nearby`: a teleport puts the player 300 m behind a rival's station and the in-game cell RaceRivalBeside watches it, before and over the end of its flight. AUTHORED 2026-12-27; owed: the first flight",
@@ -33563,6 +33564,29 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
             self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
         self.assertEqual("board", self.consts["BoardKindToken"])
 
+    def test_the_race_timeline_log_line_prefix_facts_and_keys_are_byte_equal(self):
+        """kind=racetimeline's lines are written by `TestCommandRaceTimelineReadback`, a sibling
+        file (multiplayer R7-06); read it as code the same way."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesRaceTimeline.cs")
+        self.assertTrue(os.path.isfile(path), "the race timeline read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_LOG_PREFIX, consts["LogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_FACTS,
+                         (consts["PlayerFact"], consts["EventFact"]))
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_WHAT,
+                         (consts["LaunchWhat"], consts["MilestoneWhat"]))
+        for name, want in (("PlayerLogLineKeys", hlib.LISTHANDLES_RACETIMELINE_PLAYER_LOG_KEYS),
+                           ("EventLogLineKeys", hlib.LISTHANDLES_RACETIMELINE_EVENT_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("racetimeline", self.consts["RaceTimelineKindToken"])
+
     def test_the_route_log_line_prefix_and_keys_are_byte_equal(self):
         self.assertEqual(hlib.LISTHANDLES_ROUTE_LOG_PREFIX,
                          self.consts["RouteLogLinePrefix"])
@@ -34485,7 +34509,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-26-no-retakes-rewind.toml",
                          "RACE-27-refly-seen-by-rival.toml",
                          "RACE-14-scoring-marks.toml",
-                         "RACE-28-older-saves-refused.toml",
+                         "RACE-28-older-saves-refused.toml", "RACE-42-saves-need-parsek.toml",
                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
                          "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
                          "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
@@ -34772,7 +34796,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
-                            "RACE-28-older-saves-refused.toml": 1,
+                            "RACE-28-older-saves-refused.toml": 1, "RACE-42-saves-need-parsek.toml": 1,
                             "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
                             "RACE-30a-first-evening.toml": 1, "RACE-30b-first-evening.toml": 1,
                             "RACE-32a-two-synced-folders.toml": 1, "RACE-32b-two-synced-folders.toml": 1,
@@ -35129,7 +35153,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # flight: two players' saves, one race. SITES-3 cannot: it removes the first race's folder,
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
-    # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder. RACE-29 (R1-28) takes
+    # 2026-12-24_0207), RACE-28 (R1-29) and RACE-42 (R7-11): one player each, in an empty folder. RACE-29 (R1-28) takes
     # the race out of its run save, so the produced save has no player of its own. RACE-33 (R7-05) arms with
     # its first green flight.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
@@ -35139,7 +35163,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
                                    "RACE-29-gameplay-mods.toml",
-                                   "RACE-28-older-saves-refused.toml",
+                                   "RACE-28-older-saves-refused.toml", "RACE-42-saves-need-parsek.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 
     # The committed specs that arm the structure facets (`[expectations.race.structure]

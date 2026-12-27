@@ -317,7 +317,7 @@ namespace Parsek.Tests
                                  "contracts", "strategies", "facilities", "milestones", "tech" },
                 TabsOf("timeline"));
             Assert.Equal(new[] { "roster", "outcomes" }, TabsOf("kerbals"));
-            Assert.Equal(new[] { "milestones", "dates" }, TabsOf("spacerace"));
+            Assert.Equal(new[] { "ranking", "timeline", "milestones" }, TabsOf("spacerace"));
         }
 
         [Fact]

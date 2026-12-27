@@ -59,7 +59,7 @@ namespace Parsek.Tests.Race
         [Fact]
         public void TheSameGame_AndOneThatSaysNothing_HaveNoMark()
         {
-            Assert.Equal("You. Shared just now.", Hover(Of(Mods("FAR 0.16", "Parsek 1.1.0"), Difficulty())));
+            Assert.Equal("You. Put in your folder just now.", Hover(Of(Mods("FAR 0.16", "Parsek 1.1.0"), Difficulty())));
             Assert.False(Of(null, null).IsAny);
             Assert.False(RaceDisclosure.Of(null, Race()).IsAny);
             Assert.False(RaceDisclosure.Of(new Standing { Game = new StandingGame { Mods = Mods("X 1"), Difficulty = Difficulty() } },
@@ -71,20 +71,20 @@ namespace Parsek.Tests.Race
         {
             RaceDisclosure tools = RaceDisclosure.Of(
                 new Standing { Game = new StandingGame { TestTooling = true, Mods = Mods("Parsek 1.1.0") } }, Race());
-            Assert.Equal("You. Shared just now. Parsek's test tools ran in this game. Other mods: FAR missing.", Hover(tools));
+            Assert.Equal("You. Put in your folder just now. Parsek's test tools ran in this game. Other mods: FAR missing.", Hover(tools));
         }
 
         [Fact]
         public void OtherModsAreNamed()
         {
-            Assert.Equal("You. Shared just now. Other mods: MechJeb2 added, FAR missing, Parsek other version.",
+            Assert.Equal("You. Put in your folder just now. Other mods: MechJeb2 added, FAR missing, Parsek other version.",
                 Hover(Of(Mods("Parsek 1.1.1", "MechJeb2 2.14"), Difficulty())));
         }
 
         [Fact]
         public void ChangedSettingsAreNamed_ThoseThePanelChangesTogetherOnce()
         {
-            Assert.Equal("You. Shared just now. Other settings: reverting flights, kerbal G limits, plasma blackout.",
+            Assert.Equal("You. Put in your folder just now. Other settings: reverting flights, kerbal G limits, plasma blackout.",
                 Hover(Of(null, Difficulty((flight, advanced, commNet) =>
                 {
                     flight.CanRestart = flight.CanLeaveToEditor = !flight.CanRestart;
@@ -114,12 +114,12 @@ namespace Parsek.Tests.Race
         public void ManyDifferences_AreCounted()
         {
             RaceDisclosure many = Of(Mods(Enumerable.Range(1000, 9000).Select(i => new string('m', 50) + i + " 1").ToArray()), null);
-            string start = "Shared just now. Tick to see WWWWWWWW's flights, from the next scene on.";
-            Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added +9000.",
+            string start = "Synced just now. Tick to see WWWWWWWW's flights, from the next scene on.";
+            Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added, " + new string('m', 50) + "1002 added +8999.",
                 Hover(many, false, new string('W', 8)));
             // The mods are always said, by their number when the settings leave no room for a name.
             many.Settings.AddRange(RaceDifficulty.Keys);
-            Assert.Equal(start + " Other settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities +33. Other mods: 9002.", Hover(many, false, new string('W', 8)));
+            Assert.Equal(start + " Other settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities, resource abundance +32. Other mods: 9002.", Hover(many, false, new string('W', 8)));
         }
 
         [Fact]

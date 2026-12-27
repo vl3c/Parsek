@@ -869,10 +869,13 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # at one look and played over 45 days. `look-change` (RACE-39-shared-pad-new-suit): a player's new name and suit
 # as the other player has them. `science-game` (RACE-40-science-game): a race in a science game. `end-in-flight`
 # (RACE-41-game-ends-in-flight): the end date passes while the player flies.
+# `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
+# with Parsek, from the Load windows, with F9 and from the main menu.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export",
           "scoring-marks", "retake", "no-retakes", "refly", "paired-copies",
           "gameplay-mods", "load-rule", "synced-folders", "ship-left-alone",
-          "beside-a-rival", "long-absence", "look-change", "science-game", "end-in-flight"]
+          "beside-a-rival", "long-absence", "look-change", "science-game", "end-in-flight",
+          "save-lock"]

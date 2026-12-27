@@ -1511,7 +1511,7 @@ so it is flown last, and only in such a window (2026-12-22).
     Changed 2026-12-24 (R1-28): the reason names this install's two gameplay mods (`mods-not-allowed`).
   - Optional cell `RACE-18-older-build-keeps-mark`: after `provision.py --parsek-dll` with
     an older build, the race save loads inert and keeps its mark (edge 22). It is flown only
-    by hand, because a lane cannot provision.
+    by hand, because a lane cannot provision. Since R7-11 only for a save without the lock.
 - **As built (2026-12-23), what changed from the plan:** the plan harvested two saves of RACE-1.
   They would not serve RACE-17 (RACE-1's race allows play without scoring), and one flown before
   the first content table names none. Neither race can be made on the lane's own install, which
@@ -2422,6 +2422,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-39-shared-pad-new-suit | r7 section 6 | operator | no (launch) | 330 s, not flown | Two players on the desert pad, a kerbal outside, a new name and suit |
 | RACE-40-science-game | r7 section 6 | operator | no (launch) | 200 s, not flown | A science game: the friend's flights and board, none of her science or tech |
 | RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 420 s, not flown | The end date passes in a flight: the later orbit does not count, and is told once |
+| RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | unmeasured, about 2 min | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

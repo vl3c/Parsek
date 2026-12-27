@@ -190,6 +190,19 @@ a common timeline tab at least". How to win has to be clear from the window itse
   RACE-10's `SpaceRace` cells; the harness's `kind=board` reading stays as it is.
 - **Registers:** `docs/dev/design-gui-inventory.md`, `TooltipEchoBudgetTests`.
 - **Size:** L. **Depends on:** R7-04 (the points). **PC:** in-game, pictures for the owner.
+- **As built** (2026-12-27, branch `mp/r7-06-ranking-timeline`): the rules are `RaceCore/RaceRanking.cs` and `RaceCore/RaceTimeline.cs`, without
+  Unity; the drawing is `UI/SpaceRaceWindowUI.Tabs.cs`, the words `UI/SpaceRaceText.Tabs.cs`. The window opens on Ranking, 1000 x 640,
+  at least 640 x 300. Both are worked out again only when the board or the own day changes.
+  - Decided here, easy to change: every world of the Ranking is open at first; the strip "what next" goes in a window lower than about
+    330 px of list; points are whole numbers in the whole window, with decimals only where a place is shared; a player who
+    has shared but not flown reads "nothing flown yet".
+  - The strip offers the worlds the player has reached, and the next one only when those are done. A milestone flown without points is
+    not offered: stock gives it once. In a game with "No retakes" nothing is offered by going back.
+  - A click on a date ahead opens Parsek's Warp to Time; stock's warp is not offered beside it.
+  - Seam: `op=tab tab=ranking|timeline|milestones` and the reading `ListHandles kind=racetimeline`; `kind=board` is as it was.
+  - Proof: `RaceRankingTests`, `RaceTimelineTests`, ten new gallery states, the cells of RACE-9 and RACE-10 over all three tabs of the
+    running game, GUI-4's pictures. Not flown yet. "UI Scale 2" is the smallest width in the gallery; the scale itself is
+    `ParsekUiScaleTests`'.
 
 ### R7-07 Launches in the timeline
 
@@ -200,6 +213,11 @@ Owner: "we should list launches in the Space Race window like we do milestones".
   no new format number). A Re-Fly or a flight continued from the Tracking Station is no launch.
 - **Proof:** unit tests over built race folders; the exported key in `RaceExportSourceTests`; RACE-6 counts the rows.
 - **Size:** M. **Depends on:** R7-06. **PC:** lanes.
+- **As built** (2026-12-27): it cannot be told from the standing, so a `REC` row has the optional key `launchSite` (`RaceExport/RaceExportSource.Launches.cs`):
+  a recording with a launch site or a start in Prelaunch, no debris, kerbal or part that came off, first of its mission, and first of its
+  launch by the vessel's guid. That a Re-Fly copies its origin's site is why the last two are asked. A site without a name is "a launch
+  site". The key is part of the public state, so a game that is under way shares its flights' list once anew. Launches that brought nothing
+  are gathered into one line, as in the sketch. RACE-6 reads the launch of a rival's flight and that it goes with the flight.
 
 ### R7-08 "Synced 9 days ago" by the name
 
@@ -211,6 +229,8 @@ Owner: "Show 'shared 9 days ago'" on the card.
 - **Why not a count of flights held back:** sharing is automatic, so who holds back pauses the sync program, and the count would be
   held back with it.
 - **Size:** S. **Depends on:** R7-06. **PC:** no.
+- **As built** (2026-12-27): `SpaceRaceText.Synced`, in days on this PC's wall clock ("today", "yesterday", "9 days ago"), from the time in the player's
+  last share. The hovers say "Synced" too; the own one "Put in your folder". Settings keeps its own words.
 
 ### R7-09 Words in place of the one-letter marks
 
@@ -259,6 +279,17 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
 - **Proof:** a spike of one evening on a copy first; then unit tests over the node, and two lanes: the save is refused by a KSP without Parsek, and opens with it with every byte but the
   version as before.
 - **Size:** M, spike included. **Depends on:** nothing open. **PC:** a copy without Parsek; lanes.
+- **As built** (2026-12-27, branch `mp/r7-11-save-lock`): how it works is in the design, section 8, case 22; the look at every write and read is
+  `docs/dev/research/race-save-lock-2026-12-27.md`. What the look changed in the text above:
+  - The version is `0.0.0.Parsek`, not a plain old one. Below 0.21.0 all of stock's upgrade steps refuse, but one passing step of a mod is enough for stock to
+    run all of them over the save and write it back.
+  - The Load button of an incompatible save is not grey in 1.12.5: a click asks once more, and then stock says that the load failed.
+  - The real version stands beside the locked one and not in the race mark, which is written back as it was read and could be older than the save.
+  - A lock Parsek cannot open would lose the save, because the Space Center writes a new `persistent.sfs` when it cannot load one. So nothing is locked
+    unless both patches that open a locked save applied.
+  - The switch is `RaceSaveLockIo.Writes`. Off, no more locked files are written, and the ones there are still open.
+  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), not flown yet. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
+    the DLL, and the harness drives KSP through it. A cell turns Parsek's readers off instead. One look by hand on such a copy would still be good.
 
 ### R7-12 Friends' loops and supply routes are drawn
 

@@ -112,7 +112,7 @@ namespace Parsek.Tests.Race
         {
             StandingMark[] many = Enumerable.Range(1000, 5000).Select(i => Mark(i % 2 == 0 ? "outside" : "changed", "some.long.part.name." + i, 1)).ToArray();
             string says = Says(View(Race(many)), Bogdan);
-            Assert.Contains("list: some.long.part.name.1000, some.long.part.name.1002, some.long.part.name.1004, some.long.part.name.1006 +2496 or more.", says);
+            Assert.Contains("list: some.long.part.name.1000, some.long.part.name.1002, some.long.part.name.1004, some.long.part.name.1006, some.long.part.name.1008 +2495 or more.", says);
             Assert.Contains("values: 2500 or more.", says);
         }
 
@@ -130,7 +130,7 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
                 Says(view, Bogdan));
             Assert.Equal("! Bogdan", SpaceRaceText.HeaderName(view.Players[1]));
-            Assert.Equal("Nothing shared yet. Tick to see Bogdan's flights, from the next scene on. "
+            Assert.Equal("Nothing synced yet. Tick to see Bogdan's flights, from the next scene on. "
                 + "Nothing scores from day 15 on: research under another tech tree.", NameHoverUnshared(view.Players[1]));
             race.Of(Bogdan).SaveMarks.RemoveAt(1);
             race.Reached(Bogdan, "Mun/ReturnFromSurface", Day(31));

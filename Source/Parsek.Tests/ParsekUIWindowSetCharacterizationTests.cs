@@ -525,7 +525,7 @@ namespace Parsek.Tests
                 "routeHistoryUI = new StructureListWindowUI(ui, routeHistory: true);",
                 "missionProfileUI = new MissionProfileWindowUI(ui, StructureListWindowUI.BuildProfileRequest);",
                 "routeTrimUI = new RouteTrimWindowUI(ui, logisticsUI.CreateRouteFromTrimWindow, logisticsUI.OnRouteTrimmed);",
-                "spaceRaceUI = new SpaceRaceWindowUI(ui);",
+                "spaceRaceUI = new SpaceRaceWindowUI(ui, timelineUI);",
             });
             int news = 0, at = 0;
             while ((at = body.IndexOf("new ", at, StringComparison.Ordinal)) >= 0) { news++; at++; }

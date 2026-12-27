@@ -6,14 +6,15 @@ namespace Parsek
 {
     internal enum SpaceRaceTab
     {
-        Milestones = 0,
-        Dates = 1,
+        Ranking = 0,
+        Timeline = 1,
+        Milestones = 2,
     }
 
     /// <summary>Where the columns of the Space Race window stand, for one width. Pure.</summary>
     internal struct SpaceRaceColumns
     {
-        internal const float MilestoneWidth = 190f, PointsWidth = 60f, DateWidth = 150f, NameWidth = 170f;
+        internal const float MilestoneWidth = 190f, PointsWidth = 60f;
 
         internal float Width;
         /// <summary>Each player's.</summary>
@@ -58,27 +59,28 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The Space Race window (design 7.13): who holds each first of the running race, when every player
-    /// reached what, and the points. It wears the look of stock's dialogs (<see cref="StockSkin"/>) and
+    /// The Space Race window (design 7.13): the players by points with what each reached, what happened on
+    /// every game day, and the table of every milestone. It wears the look of stock's dialogs (<see cref="StockSkin"/>) and
     /// reads the race only through <see cref="RaceRuntime"/>.
     ///
     /// <para>A rival's file can hold thousands of dates, so only the rows in view are drawn.</para>
     /// </summary>
-    internal sealed class SpaceRaceWindowUI : ISpaceRaceWindow
+    internal sealed partial class SpaceRaceWindowUI : ISpaceRaceWindow
     {
         internal const string WindowTitle = "Parsek - Space Race";
         internal const string WindowIdKey = "ParsekSpaceRace";
         private const string InputLockId = "Parsek_SpaceRaceWindow";
 
-        internal const float DefaultWindowWidth = 900f;
-        private const float DefaultWindowHeight = 420f;
-        internal const float MinWindowWidth = 480f;
-        internal const float MinWindowHeight = 200f;
+        internal const float DefaultWindowWidth = 1000f;
+        private const float DefaultWindowHeight = 640f;
+        /// <summary>What a screen 1280 wide has at a UI Scale of 2.</summary>
+        internal const float MinWindowWidth = 640f;
+        internal const float MinWindowHeight = 300f;
         private const float CascadeOffset = 40f;
 
         private const float RowHeight = 20f;
         private const int HeaderLines = 4;
-        private const float ViewButtonWidth = 130f, BoardButtonWidth = 100f;
+        private const float TabButtonWidth = 110f, BoardButtonWidth = 100f;
         private const float CellInset = 4f, StepIndent = 12f;
         private const float HeldAlpha = 0.9f, SharedAlpha = 0.22f;
         /// <summary>Of black over the window's grey, on which half of the players' colors cannot be read.</summary>
@@ -96,6 +98,7 @@ namespace Parsek
 
         private StockSkin skin;
         private GUIStyle title, cell, muted, onHeld, bold, right, nameLine, nameSwitch, panel;
+        private GUIStyle center, big, bigRight, mutedRight, boldRight, dayLine;
 
         private SpaceRaceView view;
         /// <summary>The text and hover of each player and date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
@@ -111,8 +114,12 @@ namespace Parsek
         /// <summary>A synthetic board (<c>UiAction op=mock</c>); null in every player's game.</summary>
         private SpaceRaceView galleryView;
 
-        internal SpaceRaceWindowUI(ParsekUI parentUI)
+        private readonly ITimelineWindow warps;
+
+        /// <param name="warps">Has the warp to a date.</param>
+        internal SpaceRaceWindowUI(ParsekUI parentUI, ITimelineWindow warps)
         {
+            this.warps = warps;
             drawBody = DrawBody;
             chrome = new TableWindowChrome(parentUI, WindowIdKey, InputLockId, "SpaceRace", "Space Race window",
                 MinWindowWidth, MinWindowHeight,
@@ -191,10 +198,11 @@ namespace Parsek
             galleryView = view = mocked;
             viewOf = null;
             gameName = name;
-            texts.Clear();
+            ForgetTexts();
             timeLeft = null;
             DatesDrawnForTesting = -1;
             scroll = Vector2.zero;
+            ForgetTabs();
             isOpen = isOpen || mocked != null;
         }
 
@@ -237,13 +245,21 @@ namespace Parsek
             ParsekLog.Verbose("UI", "Space Race window closed via button");
         }
 
+        private void ForgetTexts()
+        {
+            texts.Clear();
+            lineTexts.Clear();
+        }
+
         private void SelectTab(SpaceRaceTab to)
         {
             if (tab == to)
                 return;
             tab = to;
             scroll = Vector2.zero;
-            ParsekLog.Verbose("UI", "Space Race view: " + (to == SpaceRaceTab.Dates ? "dates" : "milestones"));
+            showYourDay = true;
+            ForgetTexts();
+            ParsekLog.Verbose("UI", "Space Race tab: " + to);
         }
 
         // ------------------------------------------------------------------ the body
@@ -255,6 +271,7 @@ namespace Parsek
             {
                 DatesDrawnForTesting = -1;
                 CutForTesting.Clear();
+                TakeLitRow();
             }
             datesDrawn = 0;
             DrawBoard();
@@ -275,7 +292,7 @@ namespace Parsek
                 if (view != before || Time.realtimeSinceStartup - textsSince > TextsLast)
                 {
                     textsSince = Time.realtimeSinceStartup;
-                    texts.Clear();
+                    ForgetTexts();
                     timeLeft = null;
                     if (race != null && view != null)
                         foreach (RacePlayerBlock player in view.Players)
@@ -286,11 +303,7 @@ namespace Parsek
                         : new GUIContent(SpaceRaceText.TimeLeft(view, DateTime.UtcNow), RaceSetupText.Ends(view.End));
             }
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(gameName ?? "", title);
-            GUILayout.FlexibleSpace();
-            GUILayout.Label(timeLeft ?? GUIContent.none, cell);
-            GUILayout.EndHorizontal();
+            DrawTopLine();
             if (view == null)
             {
                 GUILayout.Label(SpaceRaceText.WhyNoBoard(race?.Session.Manifest), cell);
@@ -299,6 +312,14 @@ namespace Parsek
             }
             if (view.Winners != null)
                 DrawEnd();
+            if (tab == SpaceRaceTab.Milestones)
+                DrawMilestones(race);
+            else
+                DrawColumns();
+        }
+
+        private void DrawMilestones(RaceRuntime race)
+        {
             Color background = GUI.backgroundColor;
             GUI.backgroundColor = new Color(0f, 0f, 0f, PanelAlpha);
             GUILayout.BeginVertical(panel, GUILayout.ExpandHeight(true));
@@ -334,6 +355,7 @@ namespace Parsek
             showNow = !final;
             viewOf = null;
             scroll = Vector2.zero;
+            showYourDay = true;
             ParsekLog.Verbose("UI", "Space Race board: " + (final ? "final" : "now"));
         }
 
@@ -345,7 +367,8 @@ namespace Parsek
                 gameName = GameName(rules);
             if (rules == null || board == viewOf)
                 return;
-            texts.Clear();
+            ForgetTabs();
+            ForgetTexts();
             timeLeft = null;
             view = board == null ? null
                 : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown, race.Final, !showNow);
@@ -369,10 +392,6 @@ namespace Parsek
 
         private void DrawHeader(SpaceRaceColumns columns, RaceRuntime race)
         {
-            DrawTabButton(new Rect(0f, 0f, ViewButtonWidth, RowHeight), SpaceRaceTab.Milestones,
-                SpaceRaceText.ByMilestone, SpaceRaceText.ByMilestoneHover);
-            DrawTabButton(new Rect(0f, RowHeight, ViewButtonWidth, RowHeight), SpaceRaceTab.Dates,
-                SpaceRaceText.ByDate, SpaceRaceText.ByDateHover);
             Text(new Rect(0f, (HeaderLines - 2) * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
                 new GUIContent(SpaceRaceText.UncountedInstalled(view.UncountedInstalled),
                     SpaceRaceText.UncountedInstalledHover(view.UncountedInstalled)), cell);
@@ -404,13 +423,6 @@ namespace Parsek
         private static string Shortened(string text, float width, GUIStyle style)
         {
             return SpaceRaceColumns.Shortened(text, width, t => style.CalcSize(new GUIContent(t)).x);
-        }
-
-        private void DrawTabButton(Rect at, SpaceRaceTab which, string text, string hover)
-        {
-            NoteIfCut(at, new GUIContent(text), GUI.skin.button);
-            if (GUI.Toggle(at, tab == which, new GUIContent(text, hover), GUI.skin.button) && tab != which)
-                SelectTab(which);
         }
 
         private void DrawPlayer(Rect line, RacePlayerBlock player, RaceRuntime race)
@@ -449,12 +461,11 @@ namespace Parsek
             player.FlightsShown = race.IsRivalShown(player.PlayerId);
         }
 
-        // ------------------------------------------------------------------ the two tables
+        // ------------------------------------------------------------------ the table
 
         private void DrawTable(SpaceRaceColumns columns)
         {
-            bool dates = tab == SpaceRaceTab.Dates;
-            int lines = dates ? view.Dates.Count : view.Lines.Count;
+            int lines = view.Lines.Count;
             // No frame of the skin's own: its padding would move the columns off their headers.
             scroll = GUILayout.BeginScrollView(scroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none,
                 GUILayout.ExpandHeight(true));
@@ -471,11 +482,7 @@ namespace Parsek
             SpaceRaceColumns.VisibleRows(scroll.y, scrollViewHeight, RowHeight, lines, out first, out last);
             for (int i = first; i <= last; i++)
             {
-                var line = new Rect(all.x, all.y + i * RowHeight, columns.Width, RowHeight);
-                if (dates)
-                    DrawDate(line, columns, view.Dates[i]);
-                else
-                    DrawLine(line, columns, view.Lines[i]);
+                DrawLine(new Rect(all.x, all.y + i * RowHeight, columns.Width, RowHeight), columns, view.Lines[i]);
             }
             GUILayout.EndScrollView();
             if (Event.current.type == EventType.Repaint)
@@ -499,25 +506,7 @@ namespace Parsek
                         row.Cells[i].Date, TextOf(row.Cells[i]));
             }
             Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
-                RacePoints.FromWhole(row.Row.LadderRow.Points).ToDisplay(), right);
-        }
-
-        private void DrawDate(Rect line, SpaceRaceColumns columns, RaceDateView date)
-        {
-            RacePlayerBlock player = view.Players[date.Player];
-            GUIContent text = TextOf(date);
-            DrawCell(new Rect(line.x, line.y, SpaceRaceColumns.DateWidth, line.height), date, text);
-            Color before = GUI.contentColor;
-            GUI.contentColor = ColorOf(player.Look, 1f);
-            Text(new Rect(line.x + SpaceRaceColumns.DateWidth, line.y, SpaceRaceColumns.NameWidth, line.height),
-                Shortened(SpaceRaceText.Name(player), SpaceRaceColumns.NameWidth, cell), cell);
-            GUI.contentColor = before;
-            float at = SpaceRaceColumns.DateWidth + SpaceRaceColumns.NameWidth;
-            Text(new Rect(line.x + at, line.y, Mathf.Max(0f, columns.PointsX - at), line.height),
-                SpaceRaceText.Milestone(date.Row.LadderRow.Id), cell);
-            if (date.PlaceTaken > 0)
-                Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
-                    date.Points.ToDisplay(), right);
+                RacePoints.FromWhole(row.Row.LadderRow.Points).ToShort(), right);
         }
 
         /// <summary>A date, on its player's color when it holds the first (every one of them is light enough for black), dimmed when the first is shared.</summary>
@@ -567,19 +556,11 @@ namespace Parsek
             return text;
         }
 
-        private GUIContent TextOf(RaceDateView date)
-        {
-            GUIContent text;
-            if (!texts.TryGetValue(date, out text))
-                texts[date] = text = new GUIContent(SpaceRaceText.DateLine(date), SpaceRaceText.DateHover(view, date, SightOf(date)));
-            return text;
-        }
-
         /// <param name="date">Null for a player without one.</param>
         private RivalFlightSight SightOf(RaceDateView date)
         {
             return date == null ? RivalFlightSight.None
-                : WatchCellDecision.Decide(date, view.Players[date.Player], HighLogic.LoadedSceneIsFlight, Planetarium.GetUniversalTime());
+                : WatchCellDecision.Decide(date, view.Players[date.Player], HighLogic.LoadedSceneIsFlight, NowUT());
         }
 
         // ------------------------------------------------------------------ styles and colors
@@ -606,6 +587,13 @@ namespace Parsek
             onHeld = new GUIStyle(cell);
             onHeld.normal.textColor = Color.black;
             right = new GUIStyle(cell) { alignment = TextAnchor.MiddleRight };
+            center = new GUIStyle(bold) { alignment = TextAnchor.MiddleCenter, padding = new RectOffset(0, 0, 0, 0) };
+            big = new GUIStyle(bold) { fontSize = cell.fontSize > 0 ? cell.fontSize + 4 : 0 };
+            bigRight = new GUIStyle(big) { alignment = TextAnchor.MiddleRight };
+            mutedRight = new GUIStyle(muted) { alignment = TextAnchor.MiddleRight };
+            boldRight = new GUIStyle(bold) { alignment = TextAnchor.MiddleRight };
+            dayLine = new GUIStyle(bold);
+            dayLine.normal.textColor = Color.black;
             // White, so that the player's color comes out whole: the skin's own is a grey.
             nameSwitch = new GUIStyle(GUI.skin.toggle);
             foreach (GUIStyleState state in new[] { nameSwitch.normal, nameSwitch.hover, nameSwitch.active, nameSwitch.focused,

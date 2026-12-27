@@ -1120,7 +1120,8 @@ from the Join button.
   R3E-17's driver file (A1). As the last task of the plan, it also writes the warning of
   design 8, case 22 into the branch's `1.1.0` CHANGELOG section: "Do not open a race save
   with an older Parsek: it does not set up the race's space centers, and vessels at a moved
-  site may be destroyed" (README rule 10).
+  site may be destroyed" (README rule 10). Not needed since R7-11: an older Parsek cannot open the save, and the
+  CHANGELOG line of R7-11 says so.
 - **Size:** S. **Depends on:** R3E-17, S8a, S8b. **PC:** yes, for the numbers.
   **Risk:** low.
 - **When:** last, after S8a and S8b (wave 11), which run after the end-to-end race (T-28).

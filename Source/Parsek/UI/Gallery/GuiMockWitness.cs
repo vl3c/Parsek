@@ -51,6 +51,7 @@ namespace Parsek.UI.Gallery
 
         // The window tab tokens this deriver switches on, named once.
         private const string FlightsTab = "outcomes";
+        private const string RankingTab = "ranking", TimelineTab = "timeline";
 
         /// <summary>
         /// The derived witness set for a built payload: the covered-row derivations first,
@@ -420,8 +421,8 @@ namespace Parsek.UI.Gallery
                                                    string member, List<string> into)
         {
             ClaimStatus want;
-            if (enumName != "ClaimStatus" || !TryParseEnum(out want, member)) return;
-            foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock, tab))
+            if (enumName != "ClaimStatus" || tab == RankingTab || tab == TimelineTab || !TryParseEnum(out want, member)) return;
+            foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock))
             {
                 if ((date.Key.Entry.Marks & want) == 0) continue;
                 Add(into, date.Value);
@@ -435,18 +436,36 @@ namespace Parsek.UI.Gallery
             // The winner line itself can be drawn shortened.
             if (mock.View.Winners != null)
                 Add(into, SpaceRaceText.FinalBoard);
-            foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock, tab))
-                Add(into, date.Value);
+            if (tab == RankingTab)
+                AppendRanking(mock.View, into);
+            else if (tab == TimelineTab)
+                AppendTimeline(mock.View, into);
+            else
+                foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock))
+                    Add(into, date.Value);
         }
 
-        private static IEnumerable<KeyValuePair<RaceDateView, string>> SpaceRaceTexts(GuiMockSpaceRace mock, string tab)
+        // The names over the columns: they are drawn whole at every width, the rest can be cut. The last first,
+        // which tells the races apart.
+        private static void AppendRanking(SpaceRaceView view, List<string> into)
         {
-            if (tab == "dates")
-            {
-                foreach (RaceDateView date in mock.View.Dates)
-                    yield return new KeyValuePair<RaceDateView, string>(date, SpaceRaceText.DateLine(date));
-                yield break;
-            }
+            List<RaceColumn> columns = RaceColumn.Of(view);
+            for (int i = columns.Count - 1; i >= 0; i--)
+                Add(into, SpaceRaceText.ColumnName(view.Players[columns[i].Player], columns[i].Rank));
+        }
+
+        // The line of the own day, which the tab opens on, and the row above it.
+        private static void AppendTimeline(SpaceRaceView view, List<string> into)
+        {
+            RaceTimeline timeline = RaceTimeline.Build(view, view.Players.Find(p => p.IsLocal).FrontierUT, true, new long[0]);
+            int own = timeline.Rows.FindIndex(r => r.RowKind == TimelineRowKind.You);
+            Add(into, SpaceRaceText.YourDay(timeline));
+            if (own > 0 && timeline.Rows[own - 1].RowKind == TimelineRowKind.Day)
+                Add(into, SpaceRaceText.DayName(timeline.Rows[own - 1].Day));
+        }
+
+        private static IEnumerable<KeyValuePair<RaceDateView, string>> SpaceRaceTexts(GuiMockSpaceRace mock)
+        {
             foreach (RaceLineView line in mock.View.Lines)
             {
                 if (line.Cells == null) continue;

@@ -2199,10 +2199,27 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   ut=.. points=.. marks='..'`, read out of the built payload and mirrored in
   `hlib.LISTHANDLES_BOARD_*` (`ListHandlesSourceSyncTests`).
 
+- `kind=racetimeline count=<events> truncated=false today=<own game day> players=<p> launches=<l>
+  milestones=<m> player<i>id=<player id> player<i>name=<display name> player<i>rank=<place, 0 without
+  a point> player<i>points=<total, two decimals> player<i>day=<last day flown, 0 for none>
+  player<i>synced=<the share's UTC time, or none> event<j>day=<game day> event<j>player=<player id>
+  event<j>what=launch|milestone event<j>id=<recording id, or milestone id> event<j>place=<1 to 4, 0
+  for none> event<j>points=<..> event<j>ship=<name, or none> event<j>site=<launch site, or none>`
+  (`TestCommandListHandlesRaceTimeline.cs`, pure `TestCommandRaceTimelineReadback`; multiplayer
+  R7-06). What the Ranking and Timeline tabs of the Space Race window are drawn from
+  (`RaceTimeline.Build` over the view the window builds, the final board after the end), with no day
+  folded and no launch gathered, whether the window is open or not. Players from the left column on, events by day
+  and column. Not `kind=timeline`, which is the single-player Timeline window. Outside a race and before
+  the first run: `today=0`, no players, no events. Any scene, no defer. The summary line gains ` today=..
+  players=.. launches=.. milestones=..`; one Info line per player, `listhandles racetimeline player
+  index=<i> id=.. name='..' rank=.. points=.. day=.. synced=..`, and one per event, `listhandles racetimeline
+  event index=<j> day=.. player=.. what=.. id=.. place=.. points=.. ship='..' site='..'`, mirrored in
+  `hlib.LISTHANDLES_RACETIMELINE_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-6.
+
 **Observability.** One Info line per call, `listhandles kind=<k> count=<n>
 truncated=<b>`, with the chains family appending ` evaluated=<b> digest=<hex8>` and, when
 compared, ` expected=<hex8> match=<b>`, the routes family ` dormant=<n>` and the sites
-family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
+family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>`, the race timeline ` today=<d> players=<p> launches=<l> milestones=<m>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
 with ` expectDigest=<raw>` appended when the refusal is of that arg, the
 way every other verb's refusal does). The enumerated ids themselves are NOT in
 KSP.log (the pump's `exec id=<id> verdict=OK` line carries no payload): they live in
@@ -3839,6 +3856,7 @@ sections scroll only while the window is taller than the screen, and elsewhere i
 `window=spacerace` HAS ONE READ-ONLY KEY (2026-12-24, multiplayer T-40): `racePlayers`, the players
 of the window's header as it drew them last, joined with `; `: `! ` before a name with a disclosure
 mark, the name, then the header's own words, as in `! Ada, day 4, not scoring; Bela, at day 1`.
+It is the header of the Milestones tab; the window opens on Ranking, so a spec sends `op=tab tab=milestones` first.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the

@@ -898,7 +898,8 @@ by GUI-4 (never flown).
 ### 18.11 The Space Race window joins (2026-12-23)
 
 The fourth mockable window (`spacerace`, multiplayer R4-12): `UI/Gallery/GuiMockSpaceRaceStates.cs`,
-five states. A state is a list of players' standings; the holders, points, marks and texts come from the
+sixteen states since 2026-12-27: six of the Milestones tab, six of the Ranking and four of the Timeline (R7-06; two of them in the
+narrowest window). Witnesses of the Ranking are the names over its columns, of the Timeline the line of the own day and the row above it. A state is a list of players' standings; the holders, points, marks and texts come from the
 real `RaceBoard.Compute` and `RaceBoardPresentation.Build`. The window's content is the running race, so
 clearing the mock restores it (`SpaceRaceWindowUI.ShowGalleryView(null, null)`), and a mock is the one
 way to open it in a single-player save. Covers: the values of `ClaimStatus` that have a mark

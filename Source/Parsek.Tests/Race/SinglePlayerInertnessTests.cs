@@ -112,6 +112,9 @@ namespace Parsek.Tests.Race
 
         private const string Subscribes = "adds or removes the gate's own handlers at the game's start and end; ";
 
+        private const string GoesByTheFile = "goes by the mark in the save file it is handed: the main menu writes and reads one before "
+            + "the gate has looked at it, and a save whose mark does not read must open too";
+
         private const string OnlyInASession = "heard only between RaceSession's Attach and Detach, which an active race alone gets";
         private const string LooksOnlyInASession = OnlyInASession + "; the category RaceLooks drives a dresser of its own in any save";
 
@@ -175,6 +178,16 @@ namespace Parsek.Tests.Race
             { "RaceCheatGravityPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatGravityPatch.Prefix(null, true))) } },
             { "RaceQuickloadGuardPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.Equal(true, RunPatch(typeof(RaceQuickloadGuardPatch), "Prefix", new ConfigNode()))) } },
             { "RaceSpaceCenterLoadGuardPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.Equal(true, RunPatch(typeof(RaceSpaceCenterLoadGuardPatch), "Prefix", new ConfigNode()))) } },
+            { "RaceSaveLockScopePatch.Prefix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveLockScopePatch.Finalizer", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveLockGamePatch.Postfix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveLockBackupPatch.Prefix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveLockBackupPatch.Finalizer", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveUnlockFilePatch.Postfix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveUnlockGamePatch.Prefix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveListWritePatch.Prefix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveListWritePatch.Finalizer", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
+            { "RaceSaveListReadPatch.Postfix", new Entry { Ungated = GoesByTheFile, Invoke = LocksNoSaveWithoutAMark } },
             {
                 "ParsekRaceMenu.Start", new Entry
                 {
@@ -344,6 +357,39 @@ namespace Parsek.Tests.Race
             var folder = new InMemoryRaceFolder();
             Assert.Null(ParsekRaceDifficultyHold.ReadRace(folder, "test"));
             Assert.Equal(RaceGate.HasRaceMark ? 1 : 0, folder.Reads.Count);
+        }
+
+        // The save lock in stock's order, one write and one read: a file without a mark, and its list file, stay as they are.
+        private static void LocksNoSaveWithoutAMark(Visit visit)
+        {
+            ConfigNode root = new ConfigNode(), game = root.AddNode("GAME");
+            game.AddValue("version", "1.12.5");
+            if (visit.Mark != null)
+                game.AddNode(visit.Mark);
+            string before = root.ToString(), listed = "1.12.5";
+            var running = (Game)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Game));
+            RaceSaveLockScopePatch.Prefix(running, "persistent", Folder, out RaceSaveLockIo.Outer outer);
+            RaceSaveLockGamePatch.Postfix(running, root);
+            Assert.Equal(visit.Mark == null, before == root.ToString());
+            RaceSaveListWritePatch.Prefix("persistent", Folder, ref listed, out string kept);
+            Assert.Equal(visit.Mark == null, listed == "1.12.5");
+            RaceSaveListWritePatch.Finalizer(ref listed, kept);
+            RaceSaveLockScopePatch.Finalizer(outer);
+            RaceSaveUnlockFilePatch.Postfix("persistent", Folder, root);
+            RaceSaveUnlockGamePatch.Prefix(root, "persistent");
+            Assert.Equal(before, root.ToString());
+
+            var revert = (GameBackup)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(GameBackup));
+            typeof(GameBackup).GetProperty("Config").GetSetMethod(true).Invoke(revert, new object[] { root });
+            RaceSaveLockBackupPatch.Prefix(revert, "persistent", Folder, out ConfigNode locked);
+            Assert.Equal(visit.Mark == null, locked == null);
+            RaceSaveLockBackupPatch.Finalizer(locked);
+            Assert.Equal(before, root.ToString());
+
+            bool compatible = true;
+            long time = 5;
+            RaceSaveListReadPatch.Postfix(ref listed, ref compatible, ref time);
+            Assert.Equal("1.12.5 True 5", listed + " " + compatible + " " + time);
         }
 
         private static object RunPatch(Type patch, string method, params object[] arguments)
