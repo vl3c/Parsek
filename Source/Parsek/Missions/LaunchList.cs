@@ -80,7 +80,9 @@ namespace Parsek
             return why == null;
         }
 
-        private int Wanted => unit.IsReaim ? MostAheadBetweenPlanets : MostAhead;
+        internal bool IsBetweenPlanets => unit.IsReaim;
+
+        private int Wanted => IsBetweenPlanets ? MostAheadBetweenPlanets : MostAhead;
 
         internal int Ahead(double nowUT) => looked.FindAll(ut => ut > nowUT).Count;
 
@@ -122,7 +124,7 @@ namespace Parsek
             DrawnLaunch drawn = null;
             string why = null;
             // The game writes a line for each window it works out, when it does.
-            using (unit.IsReaim ? ParsekLog.SuppressScope() : null)
+            using (IsBetweenPlanets ? ParsekLog.SuppressScope() : null)
             using (ReaimPlaybackResolver.Ask(beside))
             {
                 any = TryNext(nowUT, out long launch, out launchUT);

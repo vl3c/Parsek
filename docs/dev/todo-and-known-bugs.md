@@ -974,7 +974,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 2, 2026-12-27): loops to moons and from an orbit round the Sun, launch by launch (`Missions/LaunchList.cs`,
   `RaceCore/LoopLaunches.cs`, drawn by `RaceWorld/RivalFlight.Launch.cs`). A loop with an orbit round a body this install has not is counted as
   `notLooped[orbit]` and shows its flight once.
-- Open: planets and several ships at once (part 2), loops with stations (part 3), supply routes (part 4). Until then each shows its
+- Built too (part 2, 2026-12-27): loops from one planet to another, each of the ships that are under way at once with its own row.
+- Found in the own game: in `interbody-route-recorded`, looped, nothing was recorded from the edge of one body to the next, and where the clock
+  waits there (125,000 s in one launch) the ship is drawn on the line between two samples over two bodies, 8.7 million km from Duna. Not changed; a friend is not told such a launch.
+- Open: loops launched again before they are over round one planet, and tours (part 2), loops with stations (part 3), supply routes (part 4). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
 - Open: the first flights of RACE-44 (a loop to the Mun) and RACE-45 (the cost of thirty loops).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.

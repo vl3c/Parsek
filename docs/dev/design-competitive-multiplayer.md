@@ -948,7 +948,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               four hex digits
   LOOPS { LOOP kind=even tree firstUT everyS startUT fromUT untilUT
           { SHIP recordingId startUT endUT drawnUntilUT ... }
-          LOOP kind=listed tree fromUT untilUT
+          LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ... } ...
             LAUNCH ut turn way orbit orbit ... } ... }
                             - the missions the player flies again and again (7.7,
@@ -962,15 +962,21 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               where the recording left it. Nothing in it moves with
                               the clock, so an open loop never makes a new standing.
                               A "listed" one tells each launch (to moons, round the
-                              Sun): its date, how far the whole flight is turned
+                              Sun, to planets): its date, how far the whole flight is turned
                               about the axis of its body (degrees), the WAY it flies
                               (from 0), and its own orbits (body sma ecc inc lan
                               argPe mna epoch). A WAY is written once for all
                               launches that fly alike; a part is seconds after the
                               launch, the recorded date, its length, degrees beside
                               the launch's turn, and "-" for the recording, "stands"
-                              for a ship that waits on the ground, or which orbit of
-                              the launch. 12 launches ahead, filled up when 4 are
+                              for a ship that waits on the ground, which orbit of
+                              the launch, or "hangs" and that orbit for a ship that
+                              waits there at one place in space. Where several ships
+                              fly the loop at once each has a row, the further ones
+                              with their number, from 1. A build that knows neither
+                              reads the first of these rows, and shows the flight
+                              once for a row with "hangs". Between planets 2
+                              launches ahead, else 12 launches ahead, filled up when 4 are
                               left, and the newest 40 past ones: a new standing for
                               every eighth launch, and a launch once written stays
                               Optional: a build without it shows the flight once. At
@@ -2371,16 +2377,18 @@ Rival ghosts play at the game dates they were recorded, against the local player
   player's game (owner, 2026-11-15; 6.4). A rival's flight plays at its date; a loop of his plays again, below.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
-- **A rival's loops** (owner, 2026-12-26; R7-12, the plain ones and the ones to moons built 2026-12-27). A mission the rival loops flies again in the
+- **A rival's loops** (owner, 2026-12-26; R7-12, the plain ones and the ones to moons and planets built 2026-12-27). A mission the rival loops flies again in the
   player's game, as ship, map icon and orbit line and in the Tracking Station. The date is always the player's own: a rival who is
   behind, ahead or has stopped playing has the launches of that date, because a loop round one planet flies on and on.
   Before the first launch the flight is there once, at its date. A loop that was turned off, changed or deleted has its old
   launches up to the date the rival's game noticed it, then the new ones or none; a ship under way is gone at that date without an
   explosion. A ship that ends in orbit or on the ground stays there until its loop takes it away, as in the rival's
   own game. A change shows at the next scene. When the rival's clock goes back, his loops are cut at that date.
-  - *Which ones:* round one planet, no dock, one ship at a time (a launch leaves after the one before is over), on whole turns of the
+  - *Which ones:* no dock; round one planet one ship at a time (a launch leaves after the one before is over), on whole turns of the
     planet or with no orbit in it. Loops to moons and from an orbit round the Sun fly launch by launch, as many as the rival's game listed
-    (up to 12 ahead); after the last one there is none until he plays on. Every other loop, and every supply route, shows its flight once, as before, until the next
+    (up to 12 ahead); after the last one there is none until he plays on. Loops between planets do too, each launch on its own arc, the next two of
+    each ship; of a trip that takes longer than the time to the next window all ships are seen that are under way. The rival's game works these arcs out
+    outside its flights only and beside its own, so nothing it draws changes. Every other loop, and every supply route, shows its flight once, as before, until the next
     pull requests of R7-12. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
     is longer than the flight; at the shortest interval the rival's own game flies several of it at once.
   - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own
@@ -2388,7 +2396,7 @@ Rival ghosts play at the game dates they were recorded, against the local player
     player its ship takes the places left over after the flights that are under way (`RivalGhostRoom`), and in a fast warp one
     copy a frame is moved on. The copy of a launch that is told by itself is put together from its parts (`RivalFlight.Launch.cs`): each part of the
     recording with later dates and turned in space about its body's axis, an orbit of the launch's own where it has one, a ship that waits on the
-    ground where it stands, and nothing in a gap. All of it, samples, orbits, events and the map, goes through one turn. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
+    ground where it stands, one that waits in space at that place, and nothing in a gap. All of it, samples, orbits, events and the map, goes through one turn. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
 - **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
   when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
   only then. The player's own ghosts are handed over there without a gap.

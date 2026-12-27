@@ -423,11 +423,11 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *A stretch:* game date, recorded date, length, and a turn about the body's axis of the place the recording had in space (not over the ground). Every moon launch has one.
 - *How:* it knows no rule. It asks the clock and the turn at every date where something may change and halves the time between two that differ.
 - *Said:* 19 of the 76 committed flights when looped, three launches each: 2 round one planet, 16 with moons, 1 from an orbit round the Sun. 3 mm off at most.
-- *Refused, with the reason:* 26 between planets, 16 with a station, 13 launched again before they are over, 2 past or to several planets (`tour`). Also a second ship, hidden
+- *Refused, with the reason* (as it was then; for planets see "As built, between planets"): 26 between planets, 16 with a station, 13 launched again before they are over, 2 past or to several planets (`tour`). Also a second ship, hidden
   parts, a ship that circles while it waits, a turn about a tilted axis. A loop with a station needs live vessels: pull request 3.
 - *No launch it says changes a wait today.* Laps added and cut are proven on a made-up Mun flight with the waits changed by hand; a wait on the ground is written, not proven.
 - *Found:* up to 10 s after its last sample a dropped stage is drawn up to 130 m aside, because the fading offset (`OrbitTailContinuity`) is read over ground that has turned on. Not changed.
-- *Hardest left:* between planets the arc comes from a shared store a scene fills for the running launch (`ReaimPlaybackResolver`), with its own landing and arrival turns; the reader
+- *Hardest left, built since:* between planets the arc comes from a shared store a scene fills for the running launch (`ReaimPlaybackResolver`), with its own landing and arrival turns; the reader
   has to ask for later launches, each searched for up to seconds. *Proof:* `LoopRules/LaunchStretchesTests`.
 
 **As built, launches in the standing** (2026-12-27; pull request 2, part A: shared, not drawn; design 4.3, 6.1 `LOOPS`, 7.7)
@@ -468,6 +468,27 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Cost of a copy* (mono, in the tests): 0.03 to 0.5 ms, 0.57 ms the longest, for 1,442 samples; one a frame at most.
 - *Lanes:* `RACE-44-friends-mun-loop`, `RACE-45-thirty-loops`, neither flown. *Not proven yet:* how it looks, and what thirty loops cost in the game.
 - *Proof:* `LoopRules/LaunchListTests.Drawn`, `RivalListedLaunchTests`, `RivalStoreBuildTests`, `Race44LaneLogTests`, `Race45LaneLogTests`.
+
+**As built, between planets** (2026-12-27; pull request 2, part C; design 6.1 `LOOPS`, 7.7)
+
+- *Said now:* 42 of the 76 committed flights when looped, 23 of them new, all between planets: 11 with one ship under way, 12 with several (up to 5, `eeloo-orbit`).
+- *Asked beside the game:* the arc of a launch and its turns are worked out by a store of their own (`ReaimPlaybackResolver.Beside`, `Ask`; `ReaimPlaybackResolver.Aside.cs`). It takes
+  over what the game's store knows and never writes there; the clocks of the loop unit keep nothing they are told meanwhile, and no log line is written.
+- *The own game is unchanged:* without an `Ask` every call goes to the game's store as before. `ReadingAhead_LeavesTheOwnGameAsItWas` flies four loops with and without reading
+  ahead: the same windows and clocks kept, the same `[Reaim` lines, every ship at the same places to the last bit.
+- *Several ships at once:* each launches by itself, so each has a list and a row, told apart by `number` (absent for the first). The viewer has a place for each.
+- *Waiting in space:* where a clock waits while the ship hangs at one place, the part says `hangs` and the orbit it hangs on. The viewer writes it as samples that go back over the ground, one
+  for each 0.05 degrees, at most 7,200 a launch: 111 m off at most, at the edge of the pull of Duna.
+- *An older build* (pull request 2, parts A and B) reads the first ship's row and passes over the others (`loops-overlap`); a row with `hangs` it passes over and shows the flight once.
+- *How many ahead:* two of each ship, one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once (mono, in the tests; Jool with its moons the longest). One that
+  took over 100 ms is the last until the next has left. 1.2 to 7.2 KB a launch.
+- *How exact:* 3 launches, 50 dates each and 5 of each stage, through the written file and the loader, against the owner's own ghost: 6 mm at most, half way too, and 0.11 m on one
+  (`eve-gilly`, on its way round the Sun). The arcs of another launch, an orbit a thousandth too wide, a turn or a hanging place one degree off are 800 km to 15 million km off.
+- *Refused, with the reason:* 16 `station` (pull request 3); 13 `shorter-than-the-flight`: round one planet, launched again before it is over, so one recording is drawn several times in one ship's row; it takes a
+  row for each ship under way, as here; 2 `tour` (each launch is searched for); 2 `tilted-turn` (`minmus-duna`, `minmus-kpark-duna`: a turn about another axis than the body's, which a
+  stretch cannot say); 1 `waits-between-two-bodies` (`interbody-route`: the own game draws the ship on a line between two samples over two bodies, 8.7 million km from Duna, so there is no place to tell).
+- *Not proven yet:* how it looks in the game. No lane: RACE-44 flies the same code to the Mun.
+- *Proof:* `LoopRules/LaunchStretchesTests`, `LoopRules/LaunchListTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `RivalStoreBuildTests`.
 
 ## 5. Two copies in place of a second person
 

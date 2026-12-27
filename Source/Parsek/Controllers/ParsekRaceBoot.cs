@@ -267,6 +267,7 @@ namespace Parsek
                 payloadNodes = content != null ? new PayloadPathNodes(content, session.Link.PartSets) : null;
                 syncKey = key;
             }
+            exportSource.InFlight = inFlight;
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
             key += "|" + session.Local?.SharedFolderPath;
             if (key != transportKey)

@@ -31,6 +31,10 @@ namespace Parsek
         /// <summary>How the game draws a looped ship on past its recording, given by the entry layer: this module may not name it.</summary>
         internal Func<Recording, double, Recording, Recording> DrawnOn { set => loopReader.DrawnOn = value; }
 
+        /// <summary>The player is in a flight. An arc between planets takes up to a tenth of a second to work out, so nobody waits
+        /// for one there: it is read in the next scene without a flight, and until then the loop's row stays.</summary>
+        internal bool InFlight { private get; set; }
+
         /// <param name="shared">The loops of the newest standing: they say when more launches are wanted.</param>
         public string LoopsToken(IReadOnlyList<StandingLoop> shared)
         {
@@ -80,6 +84,8 @@ namespace Parsek
             foreach (LaunchList list in loopReader.Lists)
             {
                 StandingLoop row;
+                if (InFlight && list.IsBetweenPlanets)
+                    continue;
                 if ((open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT)) <= LoopLaunches.FewAhead)
                     list.FillUp(nowUT);
                 while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook)

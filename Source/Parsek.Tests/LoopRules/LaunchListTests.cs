@@ -297,6 +297,32 @@ namespace Parsek.Tests.LoopRules
             Assert.Single(source.Loops().Planned);
         }
 
+        /// <summary>An arc takes long to work out for a frame of a flight.</summary>
+        [Theory]
+        [InlineData("duna-direct-recorded", 0)]
+        [InlineData("cs-career-mun1", 1)]
+        public void InAFlight_NoArcBetweenPlanetsIsWorkedOut(string fixture, int read)
+        {
+            Fly(fixture);
+            source.InFlight = true;
+            for (int looks = 0; looks < 20; looks++)
+                source.LoopsToken(rows);
+            Assert.Equal(read, source.Loops().Planned.Count);
+            Assert.Equal(1 - read, source.Loops().NotRead.Count);
+            source.InFlight = false;
+            Share(flight.NowUT);
+            string token = source.LoopsToken(rows);
+            Assert.Single(rows);
+            // A row that is there stays while the next launches wait for the end of the flight.
+            source = Source();
+            source.InFlight = true;
+            PlannedLoops.Note(Set(), world.Bodies, flight.NowUT);
+            for (int looks = 0; looks < 20; looks++)
+                Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Equal(StandingCodec.LoopsText(rows), StandingCodec.LoopsText(LoopRows.Next(rows, source.Loops(),
+                flight.Tree.Recordings.Keys.ToDictionary(id => id, id => flight.Tree.Id), new string[0])));
+        }
+
         [Theory]
         [InlineData("jool-fast-trip-recorded", LaunchStretchReader.Tour)] // each launch is searched for
         [InlineData("minmus-station-recorded", LaunchStretchReader.Station)]
