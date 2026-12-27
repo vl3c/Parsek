@@ -580,24 +580,24 @@ namespace Parsek.Tests.Logistics
         // ------------------------------------------------------------------
 
         [Theory]
-        [InlineData(RouteStatus.Active, RouteStatus.Active, false, false, true)]
-        [InlineData(RouteStatus.InTransit, RouteStatus.Active, false, false, true)]
-        [InlineData(RouteStatus.WaitingForResources, RouteStatus.Active, false, false, true)]
-        [InlineData(RouteStatus.DestinationFull, RouteStatus.Active, false, false, true)]
-        [InlineData(RouteStatus.EndpointLost, RouteStatus.Active, false, false, true)]
-        [InlineData(RouteStatus.MissingSourceRecording, RouteStatus.InTransit, false, false, true)]
-        [InlineData(RouteStatus.Paused, RouteStatus.Active, false, false, false)]
-        [InlineData(RouteStatus.MissingSourceRecording, RouteStatus.Paused, false, false, false)]
-        [InlineData(RouteStatus.SourceChanged, RouteStatus.Paused, false, false, false)]
-        [InlineData(RouteStatus.EndpointLost, RouteStatus.Paused, false, false, false)]
-        [InlineData(RouteStatus.InTransit, RouteStatus.Active, true, false, false)]
-        [InlineData(RouteStatus.InTransit, RouteStatus.Active, false, true, false)]
+        [InlineData(nameof(RouteStatus.Active), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.WaitingForResources), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.DestinationFull), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.EndpointLost), nameof(RouteStatus.Active), false, false, true)]
+        [InlineData(nameof(RouteStatus.MissingSourceRecording), nameof(RouteStatus.InTransit), false, false, true)]
+        [InlineData(nameof(RouteStatus.Paused), nameof(RouteStatus.Active), false, false, false)]
+        [InlineData(nameof(RouteStatus.MissingSourceRecording), nameof(RouteStatus.Paused), false, false, false)]
+        [InlineData(nameof(RouteStatus.SourceChanged), nameof(RouteStatus.Paused), false, false, false)]
+        [InlineData(nameof(RouteStatus.EndpointLost), nameof(RouteStatus.Paused), false, false, false)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), true, false, false)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), false, true, false)]
         public void ReFly_RouteComesBackAsThePlayerLeftIt(
-            RouteStatus status, RouteStatus preMissing, bool sendOnce, bool pauseAfterRun, bool runsAgain)
+            string status, string preMissing, bool sendOnce, bool pauseAfterRun, bool runsAgain)
         {
             var route = MakeRoute("mine", 900.0);
-            route.Status = status;
-            route.PreMissingStatus = preMissing;
+            route.Status = (RouteStatus)Enum.Parse(typeof(RouteStatus), status);
+            route.PreMissingStatus = (RouteStatus)Enum.Parse(typeof(RouteStatus), preMissing);
             route.SendOnceArmed = sendOnce;
             route.PauseAfterCurrentCycle = pauseAfterRun;
             RouteStore.InstallRoutesAtRewind(new List<Route> { route }, new List<Route>());

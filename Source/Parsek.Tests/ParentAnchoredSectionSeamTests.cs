@@ -377,6 +377,43 @@ namespace Parsek.Tests
             Assert.False(EdgeSeam(alone, 0, 100.1));
         }
 
+        // A mother ship of the owner's career, UTs less 28019000: the lander it is recorded beside ended 90 s before, the
+        // section has the one sample it began with, and an orbit-only one follows. It goes on along the way it came.
+        private static List<TrackSection> LoneSampleBeforeACoast(double endUT, double previousEndUT = 265.163)
+        {
+            TrackSection before = Relative(233.683, previousEndUT, previousEndUT), lone = Relative(265.163, endUT, endUT);
+            before.bodyFixedFrames = new List<TrajectoryPoint> { Pt(261.66, lon: 1.0), Pt(264.683, lon: 1.9), Pt(265.163, lon: 2.0) };
+            lone.bodyFixedFrames = new List<TrajectoryPoint> { Pt(265.163, lon: 2.0) };
+            return new List<TrackSection>
+            {
+                before, lone,
+                new TrackSection { referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = endUT, endUT = 24000.0 },
+            };
+        }
+
+        // catches: the ghost of a ship gone for the 2.76 s between its last sample beside a lander left behind and its coast
+        // (career mission 34), in flight, on the map and at the Space Center: all of them ask here.
+        [Theory]
+        [InlineData(267.923, 265.2, true)]
+        [InlineData(267.923, 267.9, true)]
+        [InlineData(268.17, 266.0, false)]
+        public void LoneSampleBeforeACoast_GoesOnAlongTheWayItCame(double endUT, double ut, bool seam)
+        {
+            List<TrackSection> sections = LoneSampleBeforeACoast(endUT);
+            Assert.Equal(seam, DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                sections, 1, ut, out _, out bool covers, out TrajectoryPoint before, out TrajectoryPoint after));
+            Assert.False(covers);
+            if (!seam)
+                return;
+            Assert.Equal(265.163, before.ut);
+            Assert.Equal(endUT, after.ut);
+            // The speed of the last stretch: 0.1 degree in 0.48 s.
+            Assert.Equal(2.0 + (endUT - 265.163) * 0.1 / 0.48, after.longitude, 9);
+            // Not across a hole before it, nor before its own sample.
+            Assert.False(EdgeSeam(LoneSampleBeforeACoast(endUT, previousEndUT: 264.6), 1, ut));
+            Assert.False(EdgeSeam(sections, 1, 265.163));
+        }
+
         // The next section repeats this one's last sample, so the far sample is its second one, and
         // both come back body-fixed (never the anchor-local metre offsets of the same instants).
         [Fact]
