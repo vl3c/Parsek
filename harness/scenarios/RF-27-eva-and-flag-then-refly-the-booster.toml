@@ -30,13 +30,13 @@ id = "RF-27-eva-and-flag-then-refly-the-booster"
 # only. 3 EvaExit's 10 s settle and ~20 s for the ragdoll. 4-5 n/a. 6 once: the EVA verbs have a
 # ragdoll flake history. 7 above. 8-9 owed on the first green flight.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0439`, 378 s).
 # =====================================================================================
 tier = "operator"
 description = "An EVA and a flag before the other part's Re-Fly: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, the pilot steps out, plants a flag and boards again, the ship hops, lands and is committed; the stand is re-flown from the split and merged before the walk's date. As the clock passes it at the Space Center the flag is planted once, the ship's end is settled once, no second pilot appears and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["RF-27", "career", "refly", "refly-merge", "rewind", "eva", "flag", "board", "unfinished-flights",
-        "controlled-child", "supersede", "editor", "ground-truth", "ingame-batch", "kerbin", "pending-flight"]
+        "controlled-child", "supersede", "editor", "ground-truth", "ingame-batch", "kerbin", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
