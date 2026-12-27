@@ -102,7 +102,9 @@ namespace Parsek
         private void LookWhereItIsAimed(int index, double ut, double at, ref ShownAt look)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
-            if (plan?.Coast == null || look.On.HasValue || look.AtStation != null || refusal != null
+            // While it comes over to the station from its own path, that path is the aimed one too.
+            bool comes = look.AtStation != null;
+            if (plan?.Coast == null || look.On.HasValue || refusal != null || (comes && !(at < plan.HandOverEndUT && look.AtStation == SideOf(index, plan, at)))
                 || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
                 return;
             StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim);

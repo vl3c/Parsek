@@ -474,7 +474,8 @@ namespace Parsek
                 return Refuse(look, BesideAnother, rec, at);
             if (turn.Circling == null)
                 LookWhereItIsAimed(index, ut, at, ref look);
-            look.OnItsOwn = look.On.HasValue && !(ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
+            // Round an orbit while the clock stands, the ship comes past the end of it or of the recording.
+            look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
                 && !IsRecorded(rec, look.On.Value, look.RecordedUT);
             return look;
         }
