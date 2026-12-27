@@ -6,14 +6,15 @@ namespace Parsek.Tests.Race
 {
     /// <summary>
     /// The lane RACE-7-holder-change-folder-update (multiplayer T-32) before it flies: its steps over the
-    /// committed folders <c>holder-gen1</c> and <c>holder-gen2</c>, and every pattern of it against what
+    /// committed folders <c>holder-gen1</c> to <c>holder-gen3</c>, and every pattern of it against what
     /// they wrote.
     /// </summary>
     [Collection("Sequential")]
     public class Race7LaneLogTests : RaceLaneStage
     {
         private const string Ada = "p_11111111111111111111111111111111", Bela = "p_22222222222222222222222222222222";
-        private const string Posted = "Message posted: ", Taken = Posted + "Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20";
+        private const string Posted = "Message posted: ", Taken = Posted + "Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20 color=#4FA83A";
+        private const string First = Posted + "Bela: Mun Landing, day 4 (1st) color=#4FA83A";
         private const string Exported = "exported seq={0} flights=";
         private const string Mirror = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
         private const string Outcome = "rival: player={0} outcome={1} seq={2} flights={3}";
@@ -40,6 +41,11 @@ namespace Parsek.Tests.Race
             PressSyncNow();
             Sync();
             Mark("race7-again");
+            LayFolder("holder-gen3");
+            PressSyncNow();
+            Sync();
+            ListBoard();
+            Mark("race7-first");
             return Written;
         }
 
@@ -47,7 +53,7 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheGameWrites()
         {
             Assert.Empty(Reds(Played));
-            Assert.Equal(7, Patterns("required").Length);
+            Assert.Equal(8, Patterns("required").Length);
         }
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
@@ -64,8 +70,15 @@ namespace Parsek.Tests.Race
         [InlineData("nobody is told", ".*Message posted: .*\n", "")]
         [InlineData("told twice", "(.*Message posted: .*\n)", "$1$1")]
         [InlineData("another date in the message", "0:20:00 beats", "0:20:01 beats")]
+        [InlineData("the takeover without a color", "(0:53:20) color=#4FA83A", "$1")]
+        [InlineData("the takeover also as a first time", "(.*Message posted: Bela took .*\n)", "$1[Parsek][INFO][RaceSync] Message posted: Bela: Kerbin Orbit, day 1 (1st) color=#4FA83A\n")]
+        [InlineData("nobody is told of the landing", ".*Message posted: Bela: Mun.*\n", "")]
+        [InlineData("told of the landing twice", "(.*Message posted: Bela: Mun.*\n)", "$1$1")]
+        [InlineData("the landing without a color", "(day 4 \\(1st\\)) color=#4FA83A", "$1")]
+        [InlineData("the landing in another place", "place=1", "place=2")]
+        [InlineData("the landing is on no board", "Mun/Landing holders=" + Bela, "Mun/Landing holders=none")]
         [InlineData("the later date wins", "names='Bela' ut=1200", "names='Bela' ut=3200")]
-        [InlineData("Ada keeps the point", "name='Ada' seq=1 points=0.00 held=0", "name='Ada' seq=1 points=24.00 held=1")]
+        [InlineData("Ada keeps the point", "name='Ada' seq=1 points=18.00 held=0", "name='Ada' seq=1 points=24.00 held=1")]
         [InlineData("a mark on the row", "(ut=1200 points=24.00 marks=')'", "$1" + Bela + "@1200:unverified:not-covered'")]
         [InlineData("the button does nothing", ".*Sync now requested.*\n", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
@@ -79,7 +92,9 @@ namespace Parsek.Tests.Race
             AssertEveryForbiddenReads(Played,
                 new[] { "RaceSync", "x", "race7-before", "ERROR" },
                 new[] { "RaceBoard", "Holder changed: milestone=ReachedSpace from=" + Bela + " to=none ut=none", "race7-again" },
+                new[] { "RaceBoard", "Holder changed: milestone=ReachedSpace from=" + Bela + " to=none ut=none", "race7-first" },
                 new[] { "RaceSync", Taken, "race7-again" },
+                new[] { "RaceSync", First, "race7-first" },
                 new[] { "RaceSync", Taken, "race7-before" },
                 new[] { "RaceSync", string.Format(Exported, 2), "race7-before" },
                 new[] { "RaceSync", string.Format(Mirror, 2, 2, "ok", 1, 0, 0), "race7-before" },

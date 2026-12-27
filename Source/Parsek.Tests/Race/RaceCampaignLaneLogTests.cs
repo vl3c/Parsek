@@ -211,7 +211,7 @@ namespace Parsek.Tests.Race
         [InlineData("RaceSync.CopyOut.cs", CopyLine)]
         [InlineData("RaceSyncDriver.cs", MirrorLine)]
         [InlineData("RaceSyncDriver.cs", StateLine)]
-        [InlineData("RaceSync.cs", "RaceBoard\", \"")]
+        [InlineData("RaceSync.cs", "RaceBoard\", lines[i]);")]
         [InlineData("ParsekTestCommandAddon.ListHandles.cs", "listhandles kind={0} count={1} truncated={2}{3}")]
         public void TheTypedLines_AreInTheSource(string file, string line)
         {

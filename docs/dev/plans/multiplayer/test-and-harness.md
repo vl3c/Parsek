@@ -723,8 +723,8 @@ Dropped: replaced by R1-06 (OV-11).
   (`PARSEK_WRITE_RACE_FIXTURES=1`) from T-16: `three-rivals` (complete), `three-rivals-faults`
   (incomplete newest, conflict copy, tampered standing, newer format), `rival-station`
   (an orbiting station, a lander with a leftover, a planted flag, an SOI crossing), and
-  `holder-gen1` / `holder-gen2` (one race at two moments at `Kerbin/Orbit`; gen2 adds an
-  earlier date by a second rival). This writer also writes the folders R6-11's headless
+  `holder-gen1` / `holder-gen2` / `holder-gen3` (one race at three moments; gen2 adds an
+  earlier date at `Kerbin/Orbit` by a second rival, gen3 that rival's landing on the Mun, R7-10). This writer also writes the folders R6-11's headless
   tests read (OV-08): `noretakes-seen-first` (`noRetakes = true`, A's `Kerbin/Orbit` in A3,
   B4 listing `Seen` A3 and an earlier date) and `enddate-between` (an end date between two
   of B's standings), so they are committed and kept current like the others. A
