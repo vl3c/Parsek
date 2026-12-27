@@ -16,6 +16,8 @@ booster's (todo MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY).
 Changed 2026-12-27, not flown since: an attempt that recorded nothing leaves no recording any more, so the lane expects four and
 reads the button again after act 3. The same merge ends S4.1, RFQ-1, RFQ-2, RF-16, MC-7 and S4.4, whose recording counts went from
 4 to 3; the first five no longer claim D9 `merge-journal`, because that merge opens no journal.
+The same day the upper stage's own row in the Missions tab, `B9 Stack`, got its `Fly` and `Seal` too: look at the lane's
+`rf25-before-missions` picture. The log line names each button once for both tabs, so no log contract can tell them apart.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

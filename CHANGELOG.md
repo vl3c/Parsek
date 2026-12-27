@@ -12,6 +12,8 @@ Not released yet.
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
   stays. (EMPTY-REFLY-LEAVES-A-ROW)
+- **The Missions tab offers Fly and Seal on a ship that let another one undock,** as the Recordings
+  tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
 
 ---
 

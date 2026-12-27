@@ -33,10 +33,11 @@ namespace Parsek
     {
         public string OwnerHeadId;        // the through-line head recording id (row identity)
 
-        // The run head whose recording carries the row's Interact cell (Fly + Seal):
-        // the run the row ENDS on. The row's own head, except on a row that continues through
-        // an own-side undock, where it is the ship's own post-undock run (an Undock is a Re-Fly
-        // split, so that run is a real slot - e.g. a lander that undocked and then crashed).
+        // The run head whose recording carries the row's Interact cell (Fly + Seal): the
+        // recording the ship was in when it came out of its LAST separation
+        // (MissionVesselRowBuilder.ResolveInteractHeadId), which is the one a rewind point
+        // names as the ship's slot. The row's own head on a ship that let nothing go, or whose
+        // launch recording ran on through its separations.
         public string InteractHeadId;
         public string VesselName;         // vessel name, or the kerbal's name for an EVA row
         public bool IsPerson;             // an EVA kerbal (a person, not a vessel)
@@ -123,6 +124,7 @@ namespace Parsek
             public IReadOnlyDictionary<string, string> VesselNames;
             public ICollection<string> PartnerLegIds;
             public MissionUndockSides UndockSides;
+            public MissionStructure Structure;
             public int PartnerRows;
             public int OwnSideUndocks;
             public int SkippedOwnSideUndocks;
@@ -241,6 +243,9 @@ namespace Parsek
         /// partner's half heading its own run is a partner row too. The resolvers are asked
         /// with the composition owner of the interval they name, which is the row's own head
         /// on every row that crosses no own-side undock.</para>
+        /// <para><paramref name="structure"/> (optional, the one <paramref name="roots"/> came
+        /// from) resolves each row's <see cref="MissionVesselRow.InteractHeadId"/>; without it
+        /// that is the head of the run the row ends on.</para>
         /// </summary>
         internal static List<MissionVesselRow> Build(
             List<MissionCompositionNode> roots,
@@ -248,7 +253,8 @@ namespace Parsek
             IReadOnlyDictionary<string, string> vesselNames = null,
             ICollection<string> partnerLegIds = null,
             System.Func<string, double, string> terminalDockPartnerResolver = null,
-            MissionUndockSides undockSides = null)
+            MissionUndockSides undockSides = null,
+            MissionStructure structure = null)
         {
             var rows = new List<MissionVesselRow>();
             if (roots == null)
@@ -260,6 +266,7 @@ namespace Parsek
                 VesselNames = vesselNames,
                 PartnerLegIds = partnerLegIds,
                 UndockSides = undockSides != null && !undockSides.IsEmpty ? undockSides : null,
+                Structure = structure,
             };
             for (int i = 0; i < roots.Count; i++)
             {
@@ -319,8 +326,66 @@ namespace Parsek
                 (ownerHeadId, endUT) =>
                     MissionPresentation.ResolveTerminalDockPartnerVesselName(
                         structure, ownerHeadId, endUT, vesselNames),
-                ResolveUndockSides(structure, partnerLegIds));
+                ResolveUndockSides(structure, partnerLegIds),
+                structure);
         }
+
+        /// <summary>
+        /// The recording whose Fly / Seal the ship of the run starting at
+        /// <paramref name="runHeadId"/> has: the one it was in as it came out of its last
+        /// separation, because that is the recording the separation's rewind point lists as the
+        /// ship's slot. An undock ends the recording and starts one for each half, so it is the
+        /// half's own; a decouple or a break-up keeps the recording, so it is that recording's
+        /// first piece (a later cut keeps the first piece's id), which an EVA, a boarding or a
+        /// dock may have started after the launch. What the ship does after its last separation
+        /// does not move it: the slot follows the ship itself. A leg that starts at or after
+        /// <paramref name="rowEndUT"/> is another row's (two ships of one mission docked, and
+        /// the pair goes on under one of them). Returns <paramref name="runHeadId"/> when
+        /// nothing separated. Pure.
+        /// </summary>
+        internal static string ResolveInteractHeadId(
+            MissionStructure structure, string runHeadId, double rowEndUT)
+        {
+            if (structure == null || string.IsNullOrEmpty(runHeadId))
+                return runHeadId;
+            string target = runHeadId;
+            string recordingHead = runHeadId;
+            string previous = null;
+            string cur = runHeadId;
+            var visited = new HashSet<string>(System.StringComparer.Ordinal);
+            while (cur != null && visited.Add(cur)
+                && structure.LegsById.TryGetValue(cur, out MissionLeg leg))
+            {
+                if (previous != null && leg.StartUT >= rowEndUT - MissionPresentation.PeelUtEpsilon)
+                    break;
+                if (previous != null
+                    && !string.Equals(leg.SequencePrevId, previous, System.StringComparison.Ordinal))
+                {
+                    recordingHead = cur;
+                    if (IsSeparation(leg.OriginBranchPointType))
+                        target = cur;
+                }
+                string next = MissionThroughLineBuilder.ContinuationSuccessor(structure, leg);
+                for (int i = 0; i < leg.BranchChildIds.Count; i++)
+                {
+                    string childId = leg.BranchChildIds[i];
+                    if (!string.Equals(childId, next, System.StringComparison.Ordinal)
+                        && structure.LegsById.TryGetValue(childId, out MissionLeg child)
+                        && IsSeparation(child.OriginBranchPointType))
+                        target = recordingHead;
+                }
+                previous = cur;
+                cur = next;
+            }
+            return target;
+        }
+
+        // The splits a rewind point is made for (RewindPointAuthor.IsReFlySplitType, less the EVA
+        // it refuses).
+        private static bool IsSeparation(BranchPointType? type)
+            => type == BranchPointType.Undock
+               || type == BranchPointType.JointBreak
+               || type == BranchPointType.Breakup;
 
         /// <summary>
         /// The start event of the first row <see cref="Build"/> would produce, without building
@@ -461,15 +526,15 @@ namespace Parsek
                 cur = next;
             }
 
-            // A split half's chain is the ship's run, but its slot is its own leg.
-            row.InteractHeadId = split != null ? rowId : chainOwner;
-
             MissionCompositionNode first = row.Intervals[0];
             MissionCompositionNode last = row.Intervals[row.Intervals.Count - 1];
             row.StartUT = first.StartUT;
             row.EndUT = last.EndUT;
             row.StartEvent = first.StartEvent ?? "";
             row.EndEvent = last.EndEvent ?? "";
+            // A split half's chain is the ship's run, but its slot is its own leg.
+            row.InteractHeadId = ResolveInteractHeadId(
+                ctx.Structure, split != null ? rowId : chainOwner, row.EndUT);
 
             // Lineage order = separation time (deterministic tiebreak on the head id).
             SortByStart(row.Children);

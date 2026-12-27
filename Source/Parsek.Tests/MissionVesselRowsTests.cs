@@ -75,7 +75,8 @@ namespace Parsek.Tests
             if (bps != null) tree.BranchPoints.AddRange(bps);
             MissionStructure structure = MissionStructureBuilder.Build(tree);
             return MissionVesselRowBuilder.Build(MissionCompositionBuilder.Build(structure), null, null,
-                partners != null && partners.Length > 0 ? new HashSet<string>(partners) : null);
+                partners != null && partners.Length > 0 ? new HashSet<string>(partners) : null,
+                structure: structure);
         }
 
         private static string Arrow => MissionPresentation.SummarySpanArrow;

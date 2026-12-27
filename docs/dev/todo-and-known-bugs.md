@@ -78,11 +78,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
+## ~~MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY~~: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FIXED 2026-12-27, not flown yet: RF-25, whose pictures of the Missions tab show it; FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
 
-- Seen on the injected B9 split: the upper stage is drawn on the launch's row, `B9 Stack`, and that row asks for the buttons of the launch's first recording (`MissionVesselRow.InteractHeadId`), which is no slot of the Rewind Point. The Recordings tab has the ship's own row and shows both buttons.
-- Not affected: a launch that keeps its recording through the separation, also when it was cut in pieces. An undock at another mission's station already hands the row to the ship's own run. By the code a crashed main ship of this shape has the same gap.
-- To decide: point the row at the run it ends on, and check first which real separations record this way.
+- Which separations record this way (`ParsekFlightSplitBrancher`, `BackgroundRecorder.SplitDetection.cs`): every UNDOCK. It ends the recording and gives each half a new one, and the Rewind Point lists those two, so a mother ship that let its lander go had no `Fly` on its Missions row. That is common, not the rare shape this entry took it for. A decouple or a break-up keeps the recording, so an ordinary staging was right, except when an EVA, a boarding or a dock had already moved the ship to a new recording before it. The injected B9 split has the undock's shape.
+- Fix: the row asks for the recording the ship was in as it came out of its last separation (`MissionVesselRowBuilder.ResolveInteractHeadId`), which is the one the Rewind Point lists and the one whose row in the Recordings tab has the buttons. Both tabs ask the same function what to draw, so a safely ended ship shows `Fly` and `Seal`, a crashed one its `Fly` and `Seal`. When two ships of one mission dock, the row that ends there does not take the buttons of the ship that goes on.
 
 ---
 

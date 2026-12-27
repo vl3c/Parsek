@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (todo
+MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY). No new control: the Missions row of such a ship shows the
+two buttons its own row in the Recordings tab already had.
+
 SURFACE CHANGE 2026-12-26, Fly instead of Stash (owner ruling, todo STASH-BUTTON-BECOMES-FLY,
 `docs/parsek-rewind-to-separation-design.md` 6.25.3). The `Stash` button, its hover and its refusal
 message (3.14, **107** producers) are gone. The row of a ship that ended safely shows `Fly` + `Seal`, in both tabs, on one row
@@ -1129,10 +1133,10 @@ expanded `after undock: Depot Station Duna I (mission 'Kerbal X #5') left - (pod
 and the partner's half is a partner row beside it
 (`Depot Station Duna I (mission 'Kerbal X #5')   Undocked (Duna Supply 1) -> Orbiting`); when
 the ship kept the identity, the partner's half is likewise a partner row beside it. A vessel
-row's Interact `Fly` + `Seal` resolves off the run the row ENDS on
-(`MissionVesselRow.InteractHeadId`): across an own-side undock that is the ship's own
-post-undock recording (an Undock is a Re-Fly split, so it is a real slot), and a split partner
-half carries its own leg's. A double-click on one of the mission's own ship rows (both
+row's Interact `Fly` + `Seal` resolves off the recording the ship was in as it came out of its
+last separation (`MissionVesselRow.InteractHeadId`), the one the rewind point lists as its slot:
+after an undock the half's own new recording, on either side of it; after a decouple or a
+break-up the recording that ran through it. A split partner half carries its own leg's. A double-click on one of the mission's own ship rows (both
 modes; owner ruling 2026-12-04) turns its name cell into a text field that renames that SHIP:
 Enter or a click elsewhere commits through the Recordings tab's own vessel name decision
 (`MissionVesselNaming.ApplyRecordingRename` on the row's head recording), Escape cancels, the
