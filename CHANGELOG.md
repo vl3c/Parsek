@@ -30,6 +30,10 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **Coming back from a rewatch takes much less time** in a career with many recordings.
+  (REWATCH-RETURN-READS-EVERY-RECORDING)
+- **The first load after starting KSP is faster** in a career with many save files.
+  (LOAD-SLOW-MANY-SAVES)
 
 ---
 

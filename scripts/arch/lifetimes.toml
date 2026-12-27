@@ -313,9 +313,20 @@ default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); what this process last wrote to each snapshot file and to its readable copy"
 
 [[type]]
+name = "Parsek.SnapshotQuickRead"
+default = "scoped"
+reason = "set by BeginColdLoad at every Cold load's start and ended in OnLoad's finally; whether this load is a Mission Rewatch's return, and how many snapshot texts it read which way"
+
+[[type]]
 name = "Parsek.TrajectoryPointTextCache"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the text of the points last written to each readable copy, compared by value"
+
+[[type]]
+name = "Parsek.ParsekFileCollector"
+reason = "what this run of the game knows of each save folder"
+[type.fields]
+listFileDiffers = "process: keyed by the save folder's absolute path; whether its list file was looked at in this run of the game, and whether it is behind what this run knows"
 
 [[type]]
 name = "Parsek.ReadableMirrorWriter"

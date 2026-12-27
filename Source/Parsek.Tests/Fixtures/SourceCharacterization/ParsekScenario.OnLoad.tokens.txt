@@ -612,6 +612,7 @@ A:ctx.Phase
 S:"cold-start"
 A:initialLoadDone
 C:SidecarVersionResolution.BeginColdLoad
+C:SnapshotQuickRead.BeginColdLoad
 A:ctx.Phase
 S:"quarantine-restore"
 C:ParsekFileCollector.RestoreQuarantinedNamedBy
@@ -936,6 +937,7 @@ C:LogSidecarLockSummary
 C:SidecarLockRetry.EndScope
 C:SidecarVersionResolution.End
 S:"cold-onload"
+C:SnapshotQuickRead.End
 C:KerbalLoadRepairDiagnostics.Reset
 A:ctx.LoadedRecordingCount
 C:SafeCommittedRecordingCount
