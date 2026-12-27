@@ -530,6 +530,8 @@ forbidden = [
 # ListHandles / FlushAndQuit 240; the inert settle steps answer in about a frame each.
 # Expected wall about 10 minutes (boot, a ~300 s hop, a recovery, one reload, one exit).
 budgetSeconds = 3600
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

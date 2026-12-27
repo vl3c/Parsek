@@ -57,7 +57,7 @@ tier = "nightly"
 #   8 tier: nightly with RVR-24 (same cost, about 1 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RVR-26 (todo ROUTES-FINISH-1-0-6 C5): on rover-relay-c-trimmed-only (the rover C relay with one unfinished dock edited into its drive to B, not flown) the whole flight is refused as a supply route, the Logistics window still offers it, its Create Route window opens with only the leg from B ticked, Create Paused is pressed, and one cycle debits B 154.4 LiquidFuel and three stored parts and credits A the same."
+description = "RVR-26 (todo ROUTES-FINISH-1-0-6 C5): on rover-relay-c-trimmed-only (the rover C relay with one unfinished dock edited into its drive to B, not flown) the whole flight is refused as a supply route, the Logistics window still offers it, its Create Route window opens with only the leg from B ticked, Create Paused is pressed, and one cycle debits B 154.4 LiquidFuel and three stored parts and credits A the same. RE-STAGED 2026-12-27 for the cargo settings (one space per part type): rover A's containers start empty; not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
         "gui", "RVR-26"]
@@ -66,6 +66,15 @@ tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery
 saveTemplate       = "fixtures/saves/rover-relay-c-trimmed-only"
 injectedRecordings = "none"
 craft              = []
+
+[[fixture.liveState]]
+# RE-STAGED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more): rover A as committed already holds one
+# space of every part this route brings, so only the kits would land. Its containers start empty
+# here, every part finds room, and the lane's subject and tokens stay what they were. NOT FLOWN
+# SINCE. RVR-10 / RVR-11 and RVR-35 read the default over stations that hold the parts.
+pid       = 4280917262
+inventory = "clear"
 
 [driver]
 kind = "seam"

@@ -366,6 +366,24 @@ namespace Parsek
             int sectionIndex,
             double ut,
             out AnchorPose pose)
+            => TryResolveCheckpointAnchorPose(recording, section, sectionIndex, ut, null, out pose);
+
+        /// <summary>The same pose at the anchor's root part, where an offset from the live ship is measured from: the
+        /// stored orbit is its centre of mass's (<see cref="OrbitPointJoin"/>). For the recorders.</summary>
+        internal static bool TryResolveRootCheckpointAnchorPose(
+            Recording recording, TrackSection section, int sectionIndex, double ut, out AnchorPose pose)
+            => TryResolveCheckpointAnchorPose(recording, section, sectionIndex, ut, false, out pose);
+
+        /// <summary>The same pose where the anchor's own ghost is drawn in flight, so a ship recorded beside it keeps
+        /// its distance: at the root part, except near a planet in a Re-Fly that moves its points.</summary>
+        internal static bool TryResolveDrawnCheckpointAnchorPose(
+            Recording recording, TrackSection section, int sectionIndex, double ut, out AnchorPose pose)
+            => TryResolveCheckpointAnchorPose(recording, section, sectionIndex, ut,
+                Rendering.RenderSessionState.Count > 0 && Rendering.RenderSessionState.HasAnchors(recording?.RecordingId), out pose);
+
+        // joinedPointsMoved: null for the stored orbit itself, else OrbitJoinRequest.PointsMoved of its join.
+        private static bool TryResolveCheckpointAnchorPose(
+            Recording recording, TrackSection section, int sectionIndex, double ut, bool? joinedPointsMoved, out AnchorPose pose)
         {
             pose = default;
             int index = TrajectoryMath.FindFirstOrbitSegmentIndexClosed(section.checkpoints, ut);
@@ -379,7 +397,10 @@ namespace Parsek
                 FindBodyForAnchorResolver(segment.bodyName),
                 sectionIndex,
                 ut,
-                out pose);
+                out pose,
+                joinedPointsMoved.HasValue
+                    ? AnchorOrbitJoins.Of(recording, segment, joinedPointsMoved.Value, CoastBridgePlayback.LiveBodies)
+                    : default(OrbitPointJoin));
         }
 
         /// <summary>
@@ -393,7 +414,8 @@ namespace Parsek
             CelestialBody body,
             int sectionIndex,
             double ut,
-            out AnchorPose pose)
+            out AnchorPose pose,
+            OrbitPointJoin join = default(OrbitPointJoin))
         {
             pose = default;
             if (body == null)
@@ -422,6 +444,8 @@ namespace Parsek
                 TrajectoryMath.HasOrbitalFrameRotation(segment),
                 TrajectoryMath.IsSpinning(segment));
 
+            if (join.Active)
+                worldPos += OrbitPointJoin.ToFrame(join.OffsetAt(ut), (worldPos - body.position).xzy, velocity).xzy;
             pose = new AnchorPose(
                 worldPos,
                 rotation.ghostRot,
