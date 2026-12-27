@@ -29,11 +29,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## REWATCH-RETURN-READS-EVERY-RECORDING: coming back from a rewatch reads all recordings again, and so does the save after it [FILED 2026-12-26 from the same log; rewatch, performance, medium; OPEN, not part of SAVE-FREEZE-MANY-RECORDINGS]
+## ~~REWATCH-RETURN-READS-EVERY-RECORDING~~: coming back from a rewatch reads all recordings again, and so does the save after it [FILED 2026-12-26 from the same log; rewatch, performance, medium; FIXED 2026-12-27, not flown yet: any MRW lane's return, or the owner's next rewatch in his career; the time in the game is not measured]
 
 - Seen with 667 recordings: 24 s to come back, of which 13.6 s is the load and 11.7 s of that reads recordings that the restore had just reported as unchanged. The next save took 6.7 s because it checked every file again.
-- Cause: the return counts as a cold load (`coldReason=rewatch-return`), and the change of save folder there and back clears the stamps of files already checked (`DetectSaveFolderChange`, `SidecarVerifiedStamps`).
-- Way out: keep the recordings in memory, or at least the stamps, for the files that the restore left alone.
+- **The save after it was fixed already** by SAVE-FREEZE-MANY-RECORDINGS (PR 3833, 1.0.6; the owner's game was an older build): the stamps are still cleared, but a load stamps the files it reads itself (`StampFilesReadByLoad`), so the next save opens none of them. `RewatchReturnReadTests` pins it for the return.
+- **The load: nothing is kept across the visit.** Keeping the recordings in memory is not provably safe: a visit outside the Space Center drops the ship snapshots of past flights, a snapshot is a tree anyone may change without a trace, and the snapshots are nearly all of the cost. Skipping only the hash of a file whose length and time did not change would save about 2% (0.35 of 15 ms a recording).
+- What it costs, measured over the 1038 recordings of the committed saves (mono on a busy Linux box, 15 ms a recording): snapshots 13.9, trajectory 0.5, hashes 0.35, smoothing cache 0.2, header 0.07. In a snapshot stock's `ConfigNode.Parse` is three quarters: `PreFormatConfig` searches each line three times by the culture's rules.
+- **Fix:** the return reads every file as before, with every check, and takes the snapshot's text apart with `ConfigNodeTextReader` (`SnapshotQuickRead`, open only for a load of cold reason `rewatch-return`). It reads only plain text whose meaning leaves no choice and gives stock's own tree; anything else (3% of the committed snapshots, a trade mark sign in an experiment's title) goes to stock. Snapshots 13.9 s before, 4.2 s after for the 1038 recordings, a third of the garbage collections. The log says `Snapshot texts read after the rewatch: quick=<n> stock=<m>`.
+- Every other load still reads with stock's parser; opening it for them is one line and a decision of its own (LOAD-SLOW-MANY-SAVES).
 
 ---
 

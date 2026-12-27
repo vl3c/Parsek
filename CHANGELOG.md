@@ -4,6 +4,17 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
+### Watching and Mission Rewatch
+
+- **Coming back from a rewatch takes much less time** in a career with many recordings.
+  (REWATCH-RETURN-READS-EVERY-RECORDING)
+
+---
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch
