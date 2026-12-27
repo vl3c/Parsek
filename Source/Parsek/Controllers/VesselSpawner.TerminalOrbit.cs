@@ -118,7 +118,7 @@ namespace Parsek
             if (rec == null
                 || defaultBody == null
                 || rec.TerminalStateValue != TerminalState.Orbiting
-                || !HasRecordedTerminalOrbit(rec))
+                || !ShouldUseRecordedTerminalOrbitSpawnState(rec))
             {
                 return defaultBody;
             }
@@ -772,14 +772,91 @@ namespace Parsek
         /// spawn UT rather than from the last trajectory point. Applies to an EVA kerbal like
         /// any vessel: the last point is body-fixed lat/lon/alt, so re-seeding an orbit from it
         /// at a later UT rotates the orbit with the planet and leaves the kerbal's phase where
-        /// it was at the end UT. Without orbit data the caller keeps the endpoint path.
+        /// it was at the end UT. A recording that ended Orbiting with no terminal orbit takes the
+        /// orbit its last coast frames give (<see cref="LastCoastGivesSpawnOrbit"/>). Without
+        /// either the caller keeps the endpoint path.
         /// </summary>
         internal static bool ShouldUseRecordedTerminalOrbitSpawnState(Recording rec)
         {
             return rec != null
                 && ((rec.TerminalStateValue == TerminalState.Orbiting
-                        && HasRecordedTerminalOrbit(rec))
+                        && (HasRecordedTerminalOrbit(rec) || LastCoastGivesSpawnOrbit(rec)))
                     || Recording.IsEscapeTrajectoryTerminal(rec));
+        }
+
+        private const double LastCoastSpawnLogIntervalSeconds = 30.0;
+
+        /// <summary>
+        /// Does the last coast of an Orbiting recording with no terminal orbit give the orbit its
+        /// vessel is on (todo SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS)? The seed passes every check
+        /// of <see cref="OrbitSeedResolver.TryDeriveTailOrbitSeed"/>, describes a closed orbit, and
+        /// nothing was flown after it (<see cref="ResolveFlownAfterCoast"/>): with a terminal orbit
+        /// a later burn shows in its epoch, here only the recording itself tells. True only when
+        /// the orbit builds, so a caller that then resolves it is not refused for want of a seed.
+        /// </summary>
+        internal static bool LastCoastGivesSpawnOrbit(Recording rec)
+        {
+            if (rec == null || rec.TrackSections == null || rec.TrackSections.Count == 0
+                || !RecordingEndpointResolver.TryGetPreferredEndpointBodyName(rec, out string bodyName)
+                || string.IsNullOrEmpty(bodyName))
+            {
+                return RefuseLastCoast(rec, "no-coast-recorded", double.NaN);
+            }
+            if (!OrbitSeedResolver.TryFindLatestCoastTrajectoryFrame(rec, bodyName, out TrajectoryPoint tail, out _))
+                return RefuseLastCoast(rec, "no-absolute-coast-tail", double.NaN);
+
+            string flownAfter = ResolveFlownAfterCoast(rec, tail.ut);
+            if (flownAfter != null)
+                return RefuseLastCoast(rec, flownAfter, tail.ut);
+            if (!LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body))
+                return RefuseLastCoast(rec, "body-unavailable", tail.ut);
+            if (!OrbitSeedResolver.TryDeriveTailOrbitSeed(
+                    rec, body, tail.ut, TailSeedUse.Spawn, out TailDerivedOrbitSeed seed))
+                return RefuseLastCoast(rec, seed.DeclineReason ?? "(unknown)", tail.ut);
+            if (!(seed.Segment.semiMajorAxis > 0.0) || !(seed.Segment.eccentricity < 1.0))
+                return RefuseLastCoast(rec, "open-orbit", tail.ut);
+
+            ParsekLog.InfoRateLimited("Spawner", "last-coast-spawn-" + (rec.RecordingId ?? "(null)"),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Orbiting recording without a terminal orbit spawns on its last coast's orbit: rec={0} " +
+                    "vessel=\"{1}\" body={2} tailUT={3:F2} sma={4:F1} ecc={5:F5}",
+                    rec.RecordingId ?? "(null)", rec.VesselName ?? "(null)", bodyName, tail.ut,
+                    seed.Segment.semiMajorAxis, seed.Segment.eccentricity),
+                LastCoastSpawnLogIntervalSeconds);
+            return true;
+        }
+
+        private static bool RefuseLastCoast(Recording rec, string reason, double tailUT)
+        {
+            string id = rec?.RecordingId ?? "(null)";
+            ParsekLog.InfoRateLimited("Spawner", "last-coast-spawn-refused-" + id + "-" + reason,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Orbiting recording without a terminal orbit spawns at its last point: rec={0} " +
+                    "vessel=\"{1}\" reason={2} tailUT={3:F2}",
+                    id, rec?.VesselName ?? "(null)", reason, tailUT),
+                LastCoastSpawnLogIntervalSeconds);
+            return false;
+        }
+
+        /// <summary>
+        /// Why the coast that ends at <paramref name="tailUT"/> is not the end of what was flown:
+        /// a section of any other kind reaches past it (a burn, the air, the ground), or a point
+        /// was recorded more than <see cref="SpawnInsideRecordingToleranceSeconds"/> after it. Null
+        /// when it is the end. Pure.
+        /// </summary>
+        internal static string ResolveFlownAfterCoast(Recording rec, double tailUT)
+        {
+            for (int i = 0; rec?.TrackSections != null && i < rec.TrackSections.Count; i++)
+            {
+                TrackSection section = rec.TrackSections[i];
+                if (section.environment != SegmentEnvironment.ExoBallistic
+                    && section.endUT > tailUT + OrbitSeedResolver.TailDerivedOrbitFreshnessEpsilon)
+                    return "flown-after-the-coast";
+            }
+            if (rec?.Points != null && rec.Points.Count > 0
+                && !(rec.Points[rec.Points.Count - 1].ut <= tailUT + SpawnInsideRecordingToleranceSeconds))
+                return "points-after-the-coast";
+            return null;
         }
 
         internal static bool ShouldRouteThroughSpawnAtPosition(Recording rec)

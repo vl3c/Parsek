@@ -15,6 +15,11 @@ Not released yet.
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
   planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
 
+### Ghosts and ships that appear
+
+- **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long
+  after the recording's end that is. (SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS)
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch

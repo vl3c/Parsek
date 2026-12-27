@@ -117,11 +117,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS: an Orbiting recording with no terminal orbit spawns where its last point is, whatever the time [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; spawn, low; read from the code only]
+## ~~SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS~~: an Orbiting recording with no terminal orbit spawned where its last point is, whatever the time [FILED 2026-12-26, found with TAIL-SEED-ROTATION-DRIFT-AT-SPAWN; spawn, low; read from the code only] [FIXED 2026-12-27, not flown yet: unit tests only]
 
-- Such a recording does not take the orbit route (`ShouldUseRecordedTerminalOrbitSpawnState` needs a terminal orbit). It spawns at its last point's latitude and longitude at the moment of the spawn, so a wait puts it off by the whole way it would have flown.
-- Three of the committed fixtures' 262 Orbiting recordings are like that, all `b9-upper-b` copies in the refly-midsession-saved family.
-- Fix idea: let the last coast frames give the orbit there too.
+- Such a recording did not take the orbit route (`ShouldUseRecordedTerminalOrbitSpawnState` needed a terminal orbit). It spawned at its last point's latitude and longitude at the moment of the spawn, so a wait put it off by the whole way it would have flown.
+- It now takes that route when its last coast gives the orbit (`VesselSpawner.LastCoastGivesSpawnOrbit`): the spawn seed's own checks pass (`OrbitSeedResolver.TryDeriveTailOrbitSeed`), the orbit is closed, and nothing was flown after the coast (a section of another kind past it, or a point more than 1 s later). With a stored orbit a later burn shows in its epoch; here only the recording tells. Every spawn reads this one answer: end of recording, Space Center, chain tip, blocked tip, Ready row, the coast of a waiting ghost.
+- Otherwise it spawns at its last point as before, with one log line: `Orbiting recording without a terminal orbit spawns at its last point: ... reason=...`.
+- An orbit found this way goes through the same safety check as a stored one: a ship whose orbit dips into the air waits for a safe altitude or is not spawned.
+- No committed fixture reaches the new way: the three Orbiting recordings without a terminal orbit (`b9-upper-b` in the refly-midsession-saved family) are made up, with no velocities and no sections, and keep the old path. A lane would need a recording that ends in a coast with its terminal orbit keys taken out, and a spawn some minutes after its end.
 
 ---
 
