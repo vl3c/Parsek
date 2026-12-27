@@ -1,0 +1,147 @@
+schema = 1
+id = "ASR-12-ship-left-falling-to-the-mun"
+tier = "operator"
+# =====================================================================================
+# ASR-12: A SHIP LEFT FALLING TO THE MUN ENDS AS A CRASH THERE. LIVE-PROVEN 2026-12-27
+# (`2026-12-27_0602`, 111 s).
+# (Todo LEFT-SHIP-CRASH-PREDICTED-LATE, archived v13; fixed 2026-12-22, this lane is the flight it owed.)
+#
+# WHAT THE PLAYER DOES. In one visit to the flight scene the crewed ship goes from a path that
+# leads out to Kerbin onto one that hits the Mun; he leaves for the Space Center a quarter of an
+# hour before the impact. The recording must end Destroyed at the Mun, at the first fall, with
+# both kerbals lost. After a Rewind to Launch, past the date of the impact, no ship may come back.
+#
+# WHAT COULD BREAK. Stock re-uses its patch objects and never unlinks an old one, so in such a
+# visit the Mun orbit still links to the Kerbin patch of the path before. The snapshot walked past
+# the final patch into it and the ending read Orbiting Kerbin, a real crewed ship after a rewind
+# (`PatchedConicSnapshot`). The second half: the end of the patch was taken for the crash, a whole
+# orbit late (`IncompleteBallisticSceneExitFinalizer`).
+#
+# HOW, WITHOUT A BURN. The host is `mun-fall-target-stack` (harness/tools/build_left_ship_stacks.py):
+# SOI-3's Kerbal X on its Mun escape hyperbola, and the save's asteroid on a closed Mun orbit with
+# its low point 150 km under the surface. A short recording on the hyperbola, thrown away, shows
+# stock's chain really went on to Kerbin (`captured=` 2 or more); PlaceBeside then puts the ship
+# 200 m ahead of the rock, with the rock's velocity, in the same visit.
+#
+# WHERE THE NUMBERS COME FROM. The orbit's elements: 200 km up at UT 416.91, through the height of
+# the Mun's highest ground at UT 1434 and sea level at UT 1456
+# (lib/test_left_ship_stacks.py re-derives both and holds the last warp past them). The exit is at
+# about UT 445.
+#
+# THE PREMISE HOLDS: the thrown-away recording read `captured=3` on the first flight (`captured=1`
+# there would mean that the stale link was never set up, not a pass of it).
+#
+# FAST-LANE CHECKLIST: 1 reuse: the fixture is derived; no committed lane ends a ship on an airless
+# body from a stale chain. 2 explicit UTs. 3 dwells 5 s and 10 s. 4 no burn. 5 none. 6 every step
+# answers. 7 count exact 1. 8 operator until measured. 9 flight_efficiency.py after the first green
+# flight. Wall time estimate: 2.5 minutes.
+# =====================================================================================
+description = "In one flight visit the crewed ship goes from a Mun escape onto a path that hits the Mun, and the player leaves for the Space Center a quarter of an hour before the impact. The recording ends Destroyed at the Mun at the first fall with both kerbals lost, not Orbiting Kerbin off the old path stock still links; after a Rewind to Launch no ship comes back, at the Space Center or in the Tracking Station. Host mun-fall-target-stack. Todo LEFT-SHIP-CRASH-PREDICTED-LATE."
+instanceProfile = "stock-minimal"
+tags = ["ASR-12", "predicted-tail", "scene-exit", "crash", "mun", "soi", "rewind-to-launch",
+        "tracking-station", "crewed", "sandbox", "flown"]
+
+[fixture]
+# By construction from mun-escape-probe-stack. Nothing is launched, so no shared-ships row.
+saveTemplate       = "fixtures/saves/mun-fall-target-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The exit commits by itself.
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # ---- the path before: out of the Mun's sphere to Kerbin ----
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  # ---- onto the impact path, in the same visit ----
+  { cmd = "PlaceBeside",    args = { targetPid = "1490391000", distance = "200" }, label = "pb", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "${pb.settleUT}", maxRate = "1" },         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "asr12-falling" },                      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${pb.settleUT+10}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "asr12-left" },                         expect = "OK" },
+  # ---- no ship comes back ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr12-rewound" },                      expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "1600", maxRate = "50" },                  expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "asr12-past-impact" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                     expect = "OK", budget = 120 },
+  # A few seconds of 0.25 s handoff ticks (1x: stock's first-visit intro lock refuses more).
+  { cmd = "WarpToUT",       args = { ut = "1612", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}" }, label = "gone",  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr12-done" },                         expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["sandbox", "scene-flight", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The premise: on the hyperbola stock's chain has a Kerbin patch after the Mun one.
+  "(?s)SnapshotPatchedConicChain: vessel=Kerbal X captured=(?:[2-9]|[1-9][0-9]) [^\\r\\n]*endedAtFinalPatch=(?:True|False).*?placebeside applied: vessel=Kerbal X pid=3620499050 target=Ast\\. VPA-167 targetPid=1490391000 ",
+  # THE FIRST HALF: the walk stops at the Mun patch, whatever it still links to.
+  "(?s)MISSIONMARK label=asr12-falling .*?SnapshotPatchedConicChain: vessel=Kerbal X captured=1 hasTruncatedTail=False encounteredManeuverNode=False lastBody=Mun endedAtFinalPatch=True",
+  # THE SECOND HALF: the crash is at the first fall, about UT 1450, not one orbit later.
+  "(?s)MISSIONMARK label=asr12-falling .*?clipped re-entering predicted orbit for '[\\w-]+' at highest-terrain UT=14[2-5][0-9]\\.[0-9] body=Mun .*?Terminal reason=surface-impact: body=Mun ut=14[3-6][0-9]\\.[0-9]+ .*?MISSIONMARK label=asr12-left ",
+  "PopulateCrewEndStates: recording='Kerbal X' \\(id=[\\w-]+\\) crew=2 [^\\r\\n]*dead=2 ",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='[^'\\r\\n]*' recordings=1",
+  # After the rewind the Space Center and the Tracking Station pass the date without a ship.
+  "(?s)MISSIONMARK label=asr12-rewound ut=4[0-9]{2}\\b.*?Spawn not needed for #[0-9]+ \"Kerbal X\": (?:terminal state Destroyed|vessel destroyed|no vessel snapshot).*?MISSIONMARK label=asr12-past-impact ut=1[56][0-9]{2}\\b.*?readvesselresources complete vessels=1 missing=1 .*?MISSIONMARK label=asr12-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "placebeside rejected",
+  # The defect's two readings.
+  "(?s)MISSIONMARK label=asr12-falling .*?SnapshotPatchedConicChain: vessel=Kerbal X captured=[0-9]+ [^\\r\\n]*lastBody=Kerbin",
+  "orbital vessel deferred to flight scene",
+  # A ship back.
+  "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
+  "Vessel spawned for #[0-9]+ \"Kerbal X\"",
+  "Tracking-station handoff spawned #[0-9]+ \"Kerbal X\"",
+  "readvesselresources complete vessels=1 missing=0",
+  "invokerewindtolaunch (?:refused|failed)",
+  "warptout refused",
+]
+
+# REPORT-ONLY until the first flight.
+[expectations.recordings.endings.vessels."Kerbal X"]
+ended             = { min = 1, max = 1 }
+terminalStates    = ["Destroyed"]
+terminalPredicted = true
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 1, max = 1 }, Orbiting = { max = 0 } }
+spawnedVessels = { max = 0 }
+
+[runtime]
+# LoadGame and the rewind 1320; ExitToSpaceCenter 240; the KSC warp 300; the other 23 steps 120
+# to 180 each.
+budgetSeconds = 5000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

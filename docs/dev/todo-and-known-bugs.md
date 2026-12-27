@@ -85,6 +85,33 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, no supported mod is known to; OPEN]
+
+- Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
+- Cause: `BackgroundRecorder` reads an on-rails ship's orbit when it opens a segment and again only at a warp change, a switch, an SOI change or a time jump. The commit read the right orbit and then healed it back to the last segment's (`ParsekFlight.PopulateTerminalOrbitFromLastSegment`), because an on-rails orbit keeps the epoch of its last change and so looks older than the segment's end.
+- Way out: compare the live orbit with the open segment's in `UpdateOnRails` at a low rate and re-capture on a real difference (`RecaptureOnRailsOrbit` exists for time jumps); a change of the guard alone would leave the drawn path wrong. Not built: ordinary flying, the stock cheat menu (active ship only) and warps do not reach it.
+- A warp of a single step makes no checkpoint either (`2026-12-27_0439`): stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, on the way up and on the way down, and `ShouldSkipDuplicateWarpCheckpointEvent` takes both for repeats. It matters only for a ship that was moved.
+- PRB-1 warps up to 10x after the move, over two rates on the way down, which re-reads the orbit.
+
+---
+
+## LONG-SESSION-FLIGHTS-LEAVE-MATERIALS: every launch from the editor leaves about 27 materials and 12 MB of managed memory behind until the game is closed [FOUND 2026-12-27 by lanes SOAK-1 and SOAK-2; memory, low; not caused by recording, holder not named; OPEN]
+
+- Measured: SOAK-1 (`2026-12-27_0506`, five recorded flights in one session, two rewinds, an F9, a rewatch) keeps 28.9 materials and 12.4 MB more after every round; SOAK-2 (`2026-12-27_0524`, the same flights with nothing recorded) keeps 26.8 and 11.6 MB. Textures, meshes, game objects and ghosts stay level in both. A hundred launches in one session would be about 1.2 GB.
+- What stays (`memprobe-materials`): `Mk1_Dark`, `kerbin`, `SRB_O` and `SRB_W`, each "(Instance) (Instance)", 6 or 7 a round, and one or two `OrbitLineMaterial`. The first four belong to the only two parts of the Jumping Flea with variants. Decompiled: `ModulePartVariants.OnAwake` reads `Renderer.material` on every renderer of each new part, which makes a copy, `PartVariant.TryCopyMaterial` makes another, and neither class destroys one.
+- Whose: the copies are stock's. Parsek reads or sets `.material` only on ghosts and its own objects, and its lasting tables hold no part. But the probe unloads unused assets first, so something still refers to these copies, and Parsek is installed in both lanes: a reference walk from the static fields to a destroyed part would name the holder. Not worth a build before a player reports it.
+- Until then SOAK-1's limits (34 materials, 15 MB a round) sit above both measurements, so growth added by Parsek still reds it.
+
+---
+
+## PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss is charged a second time [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; OPEN]
+
+- Seen (`2026-12-27_0450`): a pod blown up on the pad with Jebediah aboard. The recording is thrown away (`tree idle on pad`, nothing moved 30 m), the kerbal stays dead and the 10 reputation stay lost, as stock left them. That part is right: a thrown-away flight leaves the world as it is.
+- The loss is kept as an untagged `StockPoolAdjustment` row at the time of the discard (the rule for money the ledger does not know, game actions design 3.13). A later rewind to before the crash brings the kerbal back alive, since no recording holds his death, while the row stays ahead of the clock and takes the 10 reputation again when the clock reaches it (`committed-value-rule-implementation.md` 2.4, known limits).
+- Ways out: do not throw away a flight in which a kerbal died (a veto beside `TreeMovesHeldKerbalForIdle` in `ParsekFlight.PadEvidence.cs`, and in the pad-failure rule), so that the death and its loss both belong to the flight; or drop such a row together with the death on a rewind. The first changes what a failed launch on the pad leaves in the Missions list, so it is the owner's choice.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.
@@ -598,7 +625,7 @@ Left by bugs that are fixed and archived (small)
 - S12-G5: "Recording discarded - idle on pad" can still be lost.
 - S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.
 - S8-G2, second half, needs the owner's decision (plan row 32): a linked route still waits for a partner that is held by a full or empty station.
-- S7-G1: no committed fixture has a stop that receives stored parts only; no lane pauses a route between two stops.
+- S7-G1: no committed fixture has a stop that receives stored parts only. The pause between two stops has a lane since 2026-12-27, RVR-32-pause-between-two-stops, first flight owed.
 - No lane finds the lost ship of S2-G1 in a save that holds an older copy of it, nor a base that loses its last piece; X1-G1 has no lane in orbit; S4-G4 and S4-G5 have unit tests only.
 
 Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included); write his answers there and here.

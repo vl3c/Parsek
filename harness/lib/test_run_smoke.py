@@ -5626,6 +5626,32 @@ class SharedShipOverlayStagingTests(unittest.TestCase):
             self.assertEqual([], os.listdir(os.path.join(ships, sub)),
                              "an unlisted save must receive no overlaid craft")
 
+    def test_a_second_save_is_staged_beside_the_run_save(self):
+        # A two-career lane (SWS-2). A previous run's copy is replaced, not merged into.
+        second = os.path.join(self.tmp, "other-career")
+        os.makedirs(second)
+        with open(os.path.join(second, "persistent.sfs"), "w") as fh:
+            fh.write("GAME { B }\n")
+        stale = os.path.join(self.instance, "saves", "ships-fixture-b")
+        os.makedirs(stale)
+        with open(os.path.join(stale, "stale.sfs"), "w") as fh:
+            fh.write("x")
+        spec = _make_spec(self.template, 30, 600)
+        spec["fixture"][run.hlib.SECOND_SAVE_KEY] = second
+        ok, name, subkind = run.stage_fixture(spec, self.instance, FakeRuntime("pass"), self.logger)
+        self.assertEqual((True, "ships-fixture", ""), (ok, name, subkind))
+        self.assertEqual(["Ships", "persistent.sfs"], sorted(os.listdir(stale)))
+        with open(os.path.join(stale, "persistent.sfs")) as fh:
+            self.assertEqual("GAME { B }\n", fh.read())
+        with open(os.path.join(self.instance, "saves", name, "persistent.sfs")) as fh:
+            self.assertEqual("GAME { }\n", fh.read())
+
+    def test_a_missing_second_save_fails_closed_before_boot(self):
+        spec = _make_spec(self.template, 30, 600)
+        spec["fixture"][run.hlib.SECOND_SAVE_KEY] = os.path.join(self.tmp, "no-such-career")
+        ok, _name, subkind = run.stage_fixture(spec, self.instance, FakeRuntime("pass"), self.logger)
+        self.assertEqual((False, "staging"), (ok, subkind))
+
     def test_a_missing_manifest_fails_closed(self):
         # This used to assert the opposite - that a missing manifest "degrades to
         # the pre-library behavior". That reasoning died with the dedup: before it,

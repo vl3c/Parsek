@@ -3662,6 +3662,18 @@ FLIGHTSTATE `UT`, aborts pre-boot `INVALID(staging)`. Log line: `rewindPointCloc
 UT <old>-><new>`. Contract: `savepatch.apply_rewind_point_clock`; cells
 `test_savepatch_rp_clock.py`; lane RF-23.
 
+### An old damaged rewind point (`[[fixture.rewindPointDamage]]`)
+
+`{ rp = "rp_...", corrupted = true, missingPart = "<part>" }`, one table per point, either key or
+both. `corrupted` adds `corrupted = True` to the point's `POINT` node in the staged
+`persistent.sfs`, the lasting mark versions before 1.0.6 saved and this build never writes for a
+missing mod. `missingPart` renames every ship part of that name in the staged
+`Parsek/RewindPoints/<rp>.sfs` to `<part>.modgone`, as if the mod that brings it were gone. A
+point or part that is not there, a compressed point, or a point already marked aborts pre-boot
+`INVALID(staging)`. Log line: `rewindPointDamage patched rp=<id> <what>`. Contract:
+`savepatch.apply_rewind_point_corrupted` / `apply_rewind_point_missing_part`; cells
+`test_savepatch_rp_damage.py`; lane RF-30.
+
 ### Recording sidecars: what is committed and what is derived
 
 A fixture's `Parsek/Recordings/` carries the AUTHORITATIVE sidecars - `<id>.prec`

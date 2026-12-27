@@ -5,7 +5,7 @@ tier = "operator"
 # SWL-4: SWL-3 plus the Re-Fly that its open slot offers. A ship dropped in a committed
 # flight is flown on from the Tracking Station and committed again, and then the player
 # re-flies it from the separation and merges.
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0435`, 194 s).
 #
 # WHAT COULD BREAK. The replaced history of the slot is now TWO recordings: the ship's own
 # one (from the split) and its continuation (from the Tracking Station Fly). The merge must
@@ -33,7 +33,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST: (1) no committed lane re-flies a slot after its ship was flown on.
 # (2) explicit-UT waits only. (3) no other dwell. (6) seam steps, each budgeted. (8) operator.
 # =====================================================================================
-description = "SWL-4 (not flown yet): a tender dropped by the orbital lab is committed, flown on from the Tracking Station and committed again, then re-flown from the separation and merged: both recordings of its replaced history must be retired, the lab's must not, and past their end the world holds the lab and the tender once each, on their recorded orbits."
+description = "A tender dropped by the orbital lab is committed, flown on from the Tracking Station and committed again, then re-flown from the separation and merged: both recordings of its replaced history must be retired, the lab's must not, and past their end the world holds the lab and the tender once each, on their recorded orbits."
 instanceProfile = "stock-minimal"
 tags = ["SWL-4", "switch-segment", "tracking-station-fly", "stock-click", "refly",
         "rewind-to-separation", "separation", "docking-port", "same-tree",

@@ -1537,6 +1537,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "laythe-park-nerv": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
         ),
+        # SPW-13 removes the same asteroid (build_left_ship_stacks.ROCK), as SAT-1 does.
+        "minmus-crossing-stack": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
         "tylo-park-nerv": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
         ),

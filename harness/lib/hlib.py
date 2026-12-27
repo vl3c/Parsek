@@ -1293,7 +1293,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     when the watch ended first. `op=stop` answers OK once it is back to Idle,
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
-    #     MapCamera is REJECTED `far-watch-active`.
+    #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests through).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
@@ -5519,6 +5519,45 @@ def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
         return True
     prefix = run_save_name + "-"
     return owner.startswith(prefix) and bool(NEWGAME_AS_SUFFIX_RE.match(owner[len(prefix):]))
+
+
+# `fixture.secondSaveTemplate` (lane SWS-2): a second committed save staged beside the run save,
+# so a lane can leave one played career for another in one session. It is staged under the run
+# save's own name plus this suffix, NewGame's `as=` naming, so it can never replace a folder
+# another lane or the player owns, and the backups Parsek writes beside it are reaped by
+# is_run_save_backup_entry. The verifiers read the RUN save only: end the lane in it.
+SECOND_SAVE_KEY = "secondSaveTemplate"
+SECOND_SAVE_SUFFIX = "-b"
+
+
+def second_save_name(run_save_name: str) -> str:
+    """The saves/ folder ``fixture.secondSaveTemplate`` is staged into."""
+    return run_save_name + SECOND_SAVE_SUFFIX
+
+
+def validate_second_save(fixture: Dict, run_save_name: str, steps: Sequence[Dict]) -> List[str]:
+    """Pre-launch check of ``fixture.secondSaveTemplate``: a committed save other than the run
+    save's (``fixtures/saves/<leaf>``), and some LoadGame step loads the folder it is staged
+    into, or the staged copy would be dead weight behind a lane that claims two saves."""
+    if SECOND_SAVE_KEY not in fixture:
+        return []
+    template = fixture.get(SECOND_SAVE_KEY)
+    parts = str(template).replace("\\", "/").split("/")
+    if (not isinstance(template, str) or len(parts) != 3 or parts[:2] != ["fixtures", "saves"]
+            or not _SAVE_NAME_RE.match(parts[2])):
+        return ["fixture.%s: %r must be a committed save, fixtures/saves/<leaf>"
+                % (SECOND_SAVE_KEY, template)]
+    errors: List[str] = []
+    if parts[2] == run_save_name:
+        errors.append("fixture.%s: %r is the run save's own template; two copies of one career "
+                      "share every id, so nothing could tell a leak apart"
+                      % (SECOND_SAVE_KEY, template))
+    want = second_save_name(run_save_name)
+    if not any(isinstance(s, dict) and s.get("cmd") == "LoadGame"
+               and (s.get("args", {}) or {}).get("save") == want for s in steps):
+        errors.append("fixture.%s: no LoadGame step has save=%r, the folder it is staged into"
+                      % (SECOND_SAVE_KEY, want))
+    return errors
 
 
 def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[str]) -> List[str]:
@@ -10666,6 +10705,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `[fixture.rewindPointClock]` - moves a rewind point quicksave's clock later, so a
     # Re-Fly of it starts as after a slower load.
     errors.extend(savepatch.validate_rewind_point_clock(fixture))
+    # `[[fixture.rewindPointDamage]]` - an old corrupted mark on a rewind point, and a part
+    # in its quicksave that no installed mod has.
+    errors.extend(savepatch.validate_rewind_point_damage(fixture))
 
     driver = spec.get("driver", {}) or {}
     kind = driver.get("kind")
@@ -10710,6 +10752,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                 "[driver.missionParams] header is TOML-scoped to that sub-table, so it "
                 "would be silently ignored and the default would apply)"
                 % (scope_name, SKIP_TAIL_ON_UNMET_MISSION_KEY))
+
+    errors.extend(validate_second_save(fixture, run_save_name, steps))
 
     # First step must be a LoadGame boot handshake whose save arg is ${runSave}
     # or a literal equal to runSaveName (S3), so the loaded save cannot drift

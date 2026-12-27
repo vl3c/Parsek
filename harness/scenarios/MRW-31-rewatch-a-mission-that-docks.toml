@@ -1,0 +1,167 @@
+schema = 1
+id = "MRW-31-rewatch-a-mission-that-docks"
+# =====================================================================================
+# MRW-31: THE REWATCH OF A MISSION THAT DOCKS WITH ANOTHER MISSION'S STATION.
+#
+# WHAT THE PLAYER DOES: flies a station and commits it; later flies a tug to it, docks,
+# undocks and goes to the Space Center. Then he rewatches the TUG's mission from its start,
+# through the docking and the undocking, steps once to the station's half and leaves.
+#
+# WHAT COULD BREAK, AND WHERE. The rewind lands in a world where the station is a real ship
+# the tug's flight will use, so it must be held back and played by ghosts
+# (`RewindVesselHold`), or it stands there twice. The camera goes from the tug's recording to
+# the joined ship's at the dock and must come back to the TUG at the undock, not stay on the
+# station whose id the joined ship kept (`GhostPlaybackLogic.FindWatchedIdentityChild`, through
+# the undock link a fresh commit just wrote; `FarWatchController` re-keys the follow). The
+# return must put the station back once, with its three parts. No lane rewatches a docking on
+# a committed save: WDK-1 watches one from a flight, MRW-16 / MRW-17 are the owner's saves.
+#
+# HOST: `dkn-drift-dock-lko` (UT 355.83, LKO): `DKN Tug` (2710524000, 3 parts) drifts onto
+# `DKN Station` (2710523000, 3 parts), contact at about UT 405 (QL-24, RLH-10); `DKN Watcher`
+# 100 m off. A rewatch needs a launch save, and any StartRecording writes one (DKN-10).
+#
+# THE SPAN: the station recorded to UT 366; the tug from UT 384 (the rewind lands about 10 s
+# before it, past the station's own end), docked at ~405, undocked at 430, the exit at 454. Each
+# half stays under the 30 s below which a commit trims no quiet tail, so both fly to the exit;
+# the visit stops at the undock + 9, before the end approach (8 s before that end).
+#
+# READING A RED: no dock before `mrw31-docked` means the setup outran the drift, not Parsek.
+# READ ON THE FIRST FLIGHT: the recording count (DKN-5 reads 4 for a dock and an undock, plus
+# the station's one).
+#
+# FAST-LANE CHECKLIST: DKN's host, no launch and no mission; explicit-UT waits; about 100 s of
+# 1x flown and 70 s of 1x watched, which are the subject; retry `none`, the drift is
+# deterministic; operator until flown. Expected wall: about 6 min.
+# =====================================================================================
+# Budget: two loads 600 + two starts 360 + commit and saves 480 + waits 600 + exit 120 + the
+# visit's start and stop 840 + its waits 480 + small steps; runtime 3900.
+tier = "operator"
+description = "Rewatch of a mission that docks: a station is flown and committed, a tug's own mission docks with it, undocks and is committed by the Space Center exit; the Mission Rewatch of the tug's mission holds the real station back, follows the tug into the joined ship and out of it again, steps to the station's half, and its return leaves the station once with its three parts, careerCompare clean."
+instanceProfile = "stock-minimal"
+tags = ["MRW-31", "rewatch", "far-watch", "watch-mode", "dock", "undock", "station", "cross-tree",
+        "rewind-hold", "kerbin", "sandbox", "save-compare", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: the station's own mission ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "366", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+
+  # ---- 2: the tug's mission: the dock, the undock, the exit that commits it ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "384", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "mrw31-tug" },                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "418", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "mrw31-docked" },                             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",                   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "454", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw31-rows-before-${c0.count}" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw31-ref" },                                 expect = "OK", budget = 120 },
+
+  # ---- 3: the visit ----
+  { cmd = "MissionMark",    args = { label = "mrw31-visit" },                              expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "latest" }, label = "rw",        expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",       args = { ut = "418", maxRate = "1" },                          expect = "OK", budget = 180 },
+  # Past the docking: the joined ship is a ghost, and no real station stands inside it.
+  { cmd = "Rewatch",        args = { op = "status" },                                      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710523000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "CaptureScreenshot", args = { label = "mrw31-joined" },                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw31-visit-docked" },                       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${und.ut+4}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "status" },                                      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw31-visit-apart" },                        expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "nextkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "${und.ut+9}", maxRate = "1" },                  expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 420 },
+
+  # ---- 4: back: the station once, the tug once, three parts each ----
+  { cmd = "MissionMark",    args = { label = "mrw31-back" },                               expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710523000,${und.newPid}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw31-rows-after-${c1.count}" },             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw31-after" },                               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw31-ref", candidate = "mrw31-after" } ]
+minCompared = { vessels = 3 }
+
+[expectations.recordings]
+# The station, the tug, the joined ship and the two halves. 6 if the recorder CommitTree
+# re-takes got two frames in before the stop (ASR-9).
+count = { min = 5, max = 6 }
+
+[expectations.logContracts]
+required = [
+  # The two missions: the tug docks with the committed station and lets it go.
+  "MISSIONMARK label=mrw31-tug [\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?MISSIONMARK label=mrw31-docked [\\s\\S]*?Tree branch created: type=Undock, bp=[^\\r\\n]*\\(pid=2710523000\\)[\\s\\S]*?full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='[^']*' recordings=4 ",
+  # The rewind holds the real station back for the flight that docks with it.
+  "MISSIONMARK label=mrw31-visit [\\s\\S]*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=2710523000 name='DKN Station' [\\s\\S]*?\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # Through the dock: the camera goes from the tug's recording to the joined ship's.
+  "Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[([0-9a-f]+)\\], child=([0-9a-f]+) \\(pid=2710523000\\)[\\s\\S]*MISSIONMARK label=mrw31-visit [\\s\\S]*?follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2[\\s\\S]*?rewatch status state=Watching [^\\n]*following=\\2 [^\\n]*watching=true[\\s\\S]*?MISSIONMARK label=mrw31-visit-docked ",
+  "MISSIONMARK label=mrw31-visit [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found [\\s\\S]*?MISSIONMARK label=mrw31-visit-docked ",
+  # Through the undock: back to the tug, by the identity the visit started on.
+  "MISSIONMARK label=mrw31-visit-docked [\\s\\S]*?: undock [0-9a-f]+ for rec '[^'\\r\\n]*': following the watched vessel identity=[0-9a-f]+ -> child 'DKN Tug' \\(#[0-9]+, id=([0-9a-f]+)\\) over the same-PID rule[\\s\\S]*?rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true[\\s\\S]*?MISSIONMARK label=mrw31-visit-apart ",
+  # ] then goes to the station's half.
+  "(?s)MISSIONMARK label=mrw31-visit-apart .*?\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\] .*?rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=(?!\\1\\b)[0-9]+ dialog=closed state=Watching",
+  "\\[Rewatch\\] Leave reason=Seam[\\s\\S]*?\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True [\\s\\S]*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # The return: two ships of three parts, and no part in the world twice.
+  "MISSIONMARK label=mrw31-back [\\s\\S]*?found=true pid=2710523000 name='DKN Station' loaded=(?:true|false) parts=3[\\s\\S]*?found=true pid=[1-9][0-9]* name='DKN Tug' loaded=(?:true|false) parts=3[\\s\\S]*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 ",
+  "MISSIONMARK label=mrw31-rows-before-([0-9]+) [\\s\\S]*MISSIONMARK label=mrw31-rows-after-\\1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "OnPartCouple: skipped",
+  # The camera on the station's half after the undock.
+  "no child continues the watched vessel identity",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  # The visit never thinks the mission is over, and never counts down to another ship.
+  "\\[Rewatch\\] Ending reason=",
+  "\\[Rewatch\\] NextShip countdown",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "Lost watch not found again",
+  "end-hold-expired",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

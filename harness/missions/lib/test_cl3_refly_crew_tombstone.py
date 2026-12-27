@@ -2352,9 +2352,15 @@ class ManeuverNodeReadGuardTests(unittest.TestCase):
         # the machine moves on), and the phases between the hops gate on seam
         # verdicts and the space_center clock, whose pad guards can only END the
         # run; written out in its make_control.
+        #
+        # `landed_transmit.py` joined on 2026-12-27 for `CS-8-science-after-the-landing-rest`
+        # (career host `cs-career-mun4`). It flies nothing: it presses Transmit on a landed ship
+        # and succeeds only when the data count falls and the career science rises, so an empty
+        # node list can end the run but never pass it.
         self.assertEqual(["b1_pad_hop_career.py", "b4_reentry_career.py",
                           "cl3_refly_crew_tombstone.py",
                           "gs1_auto_chute_booster_career.py",
+                          "landed_transmit.py",
                           "record_climb_rewind.py",
                           "science_bench_recover.py"],
                          sorted(opters))

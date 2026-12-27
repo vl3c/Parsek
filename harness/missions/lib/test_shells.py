@@ -2397,6 +2397,36 @@ class B13LandingShellTests(B11OrbitShellTests):
         self.assertEqual(control.reads, len(frames))
         self.assertTrue(control.closed)
 
+    def test_b13_hands_the_settled_lander_over_with_the_recording_running(self):
+        """surfaceCommitEnabled = false: the settled dwell ends the mission, nothing is
+        committed and the commit row is gone (MRW-29 walks an astronaut out and commits
+        the whole mission itself)."""
+        frames = (self._transfer_frames() + self._capture_frames_to_park()
+                  + self._landing_frames())
+        control = FakeMissionControl(frames)
+        params = dict(B13_PARAMS, surfaceCommitEnabled=False,
+                      landedSurfaceClassMark=False)
+        code, result = run(b13_mun_landing.SPEC, params, control)
+        self.assertEqual(result["verdict"], mlib.MISSION_OK, result)
+        self.assertEqual(code, 0)
+        self.assertEqual(result["phasesReached"][-1], mlib.B5_SURFACE_COMMIT)
+        self.assertNotIn(mlib.ACTION_PARSEK_COMMIT_TREE,
+                         [a.kind for a in control.actions])
+        self.assertEqual([a["name"] for a in result["assertions"]],
+                         ["reachedOrbit", "reachedTargetSoi", "flybyPeriapsisFloor",
+                          "capturedInTargetOrbit", "parkedStable",
+                          "landedOnTargetBody", "landedStable"])
+        self.assertTrue(all(a["met"] for a in result["assertions"]), result)
+        # The seam's OK frame after the dwell is never read.
+        self.assertEqual(control.reads, len(frames) - 1)
+
+    def test_the_handover_is_refused_where_it_could_not_be_true(self):
+        for over in (dict(landedSurfaceClassMark=True), dict(landingEnabled=False)):
+            with self.assertRaises(ValueError):
+                mlib.b5_params_from_dict(dict(B13_PARAMS, **dict(
+                    dict(landedSurfaceClassMark=False, surfaceCommitEnabled=False),
+                    **over)))
+
     def test_b14_minmus_alias_flies_the_same_machine(self):
         """b14_minmus_landing is a thin alias over the same capture+landing
         machine: the same frame script with body=Minmus and Minmus-sized params
