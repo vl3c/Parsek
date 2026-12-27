@@ -22,11 +22,11 @@ tier = "operator"
 # PRE-REGISTERED READINGS:
 #   - `Final board` before `race41-flying`: the boot took longer than the 300 s. A harness matter: give `endDate` more
 #     and the wait on the pad as much more.
-#   - no `after-the-end` mark, and her launch less than 60 s after the staging: the 240 s on the pad ended before the
+#   - no `after-the-end` mark, and her launch less than 60 s after the staging: the 270 s on the pad ended before the
 #     end. The same.
 #   - the message twice: the end is told at every visit of the Space Center. A product defect.
 #
-# TIME. One boot, one launch, 240 s at normal speed on the pad: about 420 s expected. The wait is the lane's subject:
+# TIME. One boot, one launch, 270 s at normal speed on the pad: about 450 s expected. The wait is the lane's subject:
 # the end is a date of the real clock.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - a teleport stands in for the ascent; (2) UTs from the lane's
@@ -67,7 +67,7 @@ steps = [
   { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
   { cmd = "MissionMark",      args = { label = "race41-flying" },     label = "pad",         expect = "OK" },
-  { cmd = "WarpToUT",         args = { ut = "${pad.ut+240}", maxRate = "1" },                expect = "OK", budget = 360 },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+270}", maxRate = "1" },                expect = "OK", budget = 360 },
   { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race41-in-orbit" },   label = "orbit",       expect = "OK" },
   { cmd = "WarpToUT",         args = { ut = "${orbit.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
