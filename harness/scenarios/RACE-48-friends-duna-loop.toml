@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND'S LOOP TO DUNA FLIES IN THIS PLAYER'S GAME, TWO SHIPS UNDER WAY AT ONCE
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-27.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-duna-loop`). Her flight round the Sun to Duna (22617913 s) is
 # looped, a launch at each window, and as a window comes before the ship of the last one is there, two ships fly in turn. Her

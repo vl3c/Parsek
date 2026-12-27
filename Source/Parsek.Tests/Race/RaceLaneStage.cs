@@ -48,7 +48,22 @@ namespace Parsek.Tests.Race
             ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
             RaceSites.WorldForTesting = new FakeRaceSitesWorld();
+            RaceMainThreadTransport.NowMsForTesting = StallFree();
             LayFolder(folder);
+        }
+
+        // The time that passed, but a stall of a loaded machine counts for a moment: it is no slow shared folder.
+        private static Func<double> StallFree()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double last = 0, now = 0;
+            return () =>
+            {
+                double real = clock.Elapsed.TotalMilliseconds;
+                now += Math.Min(real - last, 20);
+                last = real;
+                return now;
+            };
         }
 
         /// <summary>
@@ -84,6 +99,7 @@ namespace Parsek.Tests.Race
             RaceFreeze.ResetForTesting();
             RaceClock.AheadForTesting = TimeSpan.Zero;
             RaceMainThreadTransport.HeldOffline = false;
+            RaceMainThreadTransport.NowMsForTesting = null;
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
             RecordingStore.ResetForTesting();

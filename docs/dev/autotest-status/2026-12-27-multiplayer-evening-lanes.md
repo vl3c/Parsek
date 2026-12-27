@@ -21,7 +21,7 @@ To fly: `cd harness && python run.py --lease --id <lane>`, on a leased stock-tre
 after the first flights: `flight_efficiency.py`, and the recordings windows of RACE-37, RACE-40 and RACE-41 as read.
 
 `RACE-41` was red once on d9c884bf6d (run 2026-12-27_1159): it looked at the board 4 s before the game had ended, as that boot was
-slower. It waits 270 s on the pad now, not 240; to fly again.
+slower. It waits 270 s on the pad now, not 240, and is green on b5849aa7f6 (run 2026-12-27_1316).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

@@ -1708,6 +1708,7 @@ name = "Parsek.RaceMainThreadTransport"
 reason = "the race exchange's file work on the main thread"
 [type.fields]
 HeldOffline = "process: set only by the automation verb RaceCommand action=offline / online; false in every game a player starts"
+NowMsForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.Patches.FlightStateGhostBudgetPatch"
