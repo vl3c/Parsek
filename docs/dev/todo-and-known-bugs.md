@@ -243,6 +243,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 ## LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR: a loop to a base on another planet and back that lets a probe go is not timed as a flight there and back [FILED 2026-12-26, computed; mission loops, low; OPEN]
 
 - KSC to a Duna base and back flies one ship at every window. When it lets a probe go on the way, `MissionTour.Place` takes the line of the ship that does not come back as the flight, so the way home is not read. The loop then launches as before that fix.
+- The base is that ship: it goes round the Sun only aboard the ship that docked with it, but counts as one that came to the planet, and it is the last to leave. A fix is written and tested, not built in: a ship that goes round the Sun only together with another one that then comes home is not the one the launches are timed for. The computed flight then flies one ship at a time, each launch on its own path, the way home included.
+- **Open question for the owner:** what a loop of this shape does that is running when the player updates. A run under way is finished on its old times (owner, 2026-12-23), but the hand-over that does this is for the timing change of 1.0.5 and for a station that moved, not for a later change of the rules. (A) take the new times at once: its dates shift once and the ship in flight jumps once (recommended, the case is rare); (B) build a hand-over for it; (C) such a loop keeps its old timing until it is switched off and on (one new optional save key).
 
 ---
 
