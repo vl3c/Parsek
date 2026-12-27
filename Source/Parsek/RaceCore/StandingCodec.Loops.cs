@@ -38,7 +38,11 @@ namespace Parsek
         {
             int rows = 1 + loop.Ships.Count + loop.LoopWays.Count + loop.Launches.Count;
             foreach (StandingLoopWay way in loop.LoopWays)
+            {
                 rows += way.Ships.Count;
+                foreach (StandingLoopWayShip ship in way.Ships)
+                    rows += ship.Besides.Count;
+            }
             return rows;
         }
 

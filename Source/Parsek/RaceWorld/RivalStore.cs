@@ -275,6 +275,8 @@ namespace Parsek
                     if (workLeft < 0)
                         return NotLeftTooMany;
                     asked[launch.Way] = dates = DatesOfOrbits(loop.LoopWays[launch.Way]);
+                    if (!loop.LoopWays[launch.Way].Ships.All(s => CanSolveThen(s, bodies)))
+                        return NotLoopedOrbit;
                 }
                 workLeft -= dates.Count;
                 if (workLeft < 0)
@@ -303,12 +305,30 @@ namespace Parsek
                         station.startUT = launch.UT;
                         station.endUT = launch.UT + ship.Parts[ship.Parts.Count - 1].UntilSeconds;
                         UnrecordedCoastBridge.BridgeBody? round = bodies(station.bodyName);
-                        if (!round.HasValue || !StockOrbitLimits.CanSolve(station, round.Value.Rotation.GravParameter))
+                        if (!round.HasValue || !StockOrbitLimits.CanSolve(station, round.Value.Rotation.GravParameter)
+                            || (beside.Then.HasValue && beside.Then.Value.bodyName != station.bodyName))
                             return NotLoopedOrbit;
                     }
                 }
             }
             return null;
+        }
+
+        // Where the station was as the ship was recorded, which is asked at the recorded dates.
+        private static bool CanSolveThen(StandingLoopWayShip ship, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            foreach (StandingLoopBeside beside in ship.Besides)
+            {
+                if (!beside.Then.HasValue)
+                    continue;
+                OrbitSegment then = beside.Then.Value;
+                then.startUT = ship.Parts.Min(p => p.RecordedUT);
+                then.endUT = ship.Parts.Max(p => p.RecordedUT + p.Seconds);
+                UnrecordedCoastBridge.BridgeBody? body = bodies(then.bodyName);
+                if (!body.HasValue || !StockOrbitLimits.CanSolve(then, body.Value.Rotation.GravParameter))
+                    return false;
+            }
+            return true;
         }
 
         private static List<RivalUtWindow> DatesOfOrbits(StandingLoopWay way)
