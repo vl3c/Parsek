@@ -285,6 +285,9 @@ Owner: "we need notification messages in the color of the player when they do so
   - *A docking found to have been in orbit* is a change of its own. The date alone was compared, so such a share could be
     dated by an older change that went out with it (`StandingCodec.MilestoneText`, for the proof of a fly-by too). It was shared before as well,
     and it keeps the number it was first shared under.
+  - *Two ships that dock while a third is flown* scored nothing in orbit: stock gives the milestone, but the recording of the docked
+    ship has no start situation. The exporter reads the snapshot that recording begins with. No save gets anything new, and dockings
+    flown before this build count at the next sync.
 
 ### R7-11 A multiplayer save opens only with Parsek
 

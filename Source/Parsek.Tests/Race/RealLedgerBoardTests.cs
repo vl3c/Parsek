@@ -42,7 +42,8 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>What the player of that save shares first, with every date <paramref name="shift"/> later.</summary>
-        private static Standing Shared(string player, string save, double shift = 0)
+        /// <param name="change">What is different in the save's recordings.</param>
+        private static Standing Shared(string player, string save, double shift = 0, Action<Recording> change = null)
         {
             Reset();
             ParsekLog.SuppressLogging = true;
@@ -56,6 +57,7 @@ namespace Parsek.Tests.Race
                     rec.PrecHash = rec.PrecHash ?? Hash;
                     if (rec.VesselSnapshotHash == null)
                         rec.GhostSnapshotHash = rec.GhostSnapshotHash ?? Hash;
+                    change?.Invoke(rec);
                     RecordingStore.AddCommittedInternal(rec);
                 }
             }
@@ -146,6 +148,50 @@ namespace Parsek.Tests.Race
             Assert.All(own.Milestones.Where(m => m.MilestoneId != id), m => Assert.False(m.InOrbit, m.MilestoneId));
             if (id == "Kerbin/Docking")
                 Assert.Equal(inOrbit, BoardFixture.Held(Board(own)).Contains(id));
+        }
+
+        /// <summary>
+        /// Two ships that dock while a third one is flown: stock gives the milestone, and the recording of the docked ship has no
+        /// start situation (<c>BackgroundRecorder.CaptureChildStartState</c>). The snapshots are the ones the game wrote.
+        /// </summary>
+        [Theory]
+        [InlineData("bdock-recorded", true)]
+        [InlineData("station-stay-recorded", true)]
+        [InlineData("rover-relay-recorded", false)]
+        [InlineData("rover-route-recorded", false)]
+        public void ADockingOfTwoShipsNobodyFlew_IsSharedAsWhereItWas(string save, bool inOrbit)
+        {
+            Standing own = Shared("ana", Harness(save), 0, rec =>
+            {
+                rec.StartSituation = null;
+                rec.GhostVisualSnapshot = Stored(Harness(save), rec.RecordingId);
+            });
+            Assert.Equal(inOrbit, own.Milestones.Single(m => m.MilestoneId == "Kerbin/Docking").InOrbit);
+            Assert.Equal(inOrbit, BoardFixture.Held(Board(own)).Contains("Kerbin/Docking"));
+        }
+
+        private static ConfigNode Stored(string save, string id)
+        {
+            string path = Path.Combine(save, "Parsek", "Recordings", id);
+            ConfigNode ship;
+            return SnapshotSidecarCodec.TryLoad(path + "_ghost.craft", out ship, out _) || SnapshotSidecarCodec.TryLoad(path + "_vessel.craft", out ship, out _)
+                ? ship : null;
+        }
+
+        [Theory]
+        [InlineData("ESCAPING")]
+        [InlineData(null)]
+        public void ADockingWithoutTheProofOfAnOrbit_ScoresNothing(string situation)
+        {
+            Standing own = Shared("ana", Harness("bdock-recorded"), 0, rec =>
+            {
+                rec.StartSituation = null;
+                if (situation == null)
+                    return;
+                rec.GhostVisualSnapshot = new ConfigNode("VESSEL");
+                rec.GhostVisualSnapshot.AddValue("sit", situation);
+            });
+            Assert.False(own.Milestones.Single(m => m.MilestoneId == "Kerbin/Docking").InOrbit);
         }
 
         [Fact]

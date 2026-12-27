@@ -2705,7 +2705,8 @@ It keeps the id `standard-1`: no player has a game with the points of before. Fr
 new id beside the old table.
 
 A docking's proof is a key of its own in the standing, `inOrbit` on its milestone (6.1): the docked ship starts a new
-piece of the recording at that second, and the exporter writes the key when that piece began in orbit. A date without it, on
+piece of the recording at that second, and the exporter writes the key when that piece began in orbit. The piece of two ships that docked while the player flew a third one has no start
+situation of its own; there the snapshot it begins with says it (R7-14). A date without it, on
 the ground or on a path that ends in the air, is on the board at 0 points and the hover says why. Stock completes the
 node once in a career, so a player whose first docking was on the ground gets the row only by going back to before it.
 
