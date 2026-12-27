@@ -228,12 +228,17 @@ namespace Parsek
                 else
                     foreach (Turned each in Pieces(part))
                     {
+                        if (left < 0 || each.Hurries != null && hurriedLeft <= 0)
+                        {
+                            notDrawnWindows.Add(new RivalUtWindow { StartUT = each.FromUT, EndUT = part.UntilUT });
+                            break;
+                        }
                         Turned piece = each;
                         AddRecorded(flown, ref piece, bodies, old, ref left);
                     }
             }
             AddEvents(flown, move);
-            if (left < 0 || hurriedLeft < 0)
+            if (left < 0 || hurriedLeft <= 0)
                 ParsekLog.WarnRateLimited(RivalFlight.LogTag, "launch-too-long-" + playbackId, "launch is shown in part only: player=" + header.PlayerId
                     + " rec=" + header.RecordingId + " parts=" + parts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), 60.0);
         }

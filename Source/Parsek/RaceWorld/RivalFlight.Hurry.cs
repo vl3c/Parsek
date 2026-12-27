@@ -45,6 +45,9 @@ namespace Parsek
             {
                 Turned piece = part;
                 double from = cuts[i - 1], until = cuts[i], middle = 0.5 * (from + until);
+                // One ends where the next begins.
+                if (!(until > from))
+                    continue;
                 piece.FromUT = from;
                 piece.UntilUT = until;
                 piece.RecordedFrom = i == 1 ? part.RecordedFrom : part.RecordedAt(from);
