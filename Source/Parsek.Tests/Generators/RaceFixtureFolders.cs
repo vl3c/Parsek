@@ -20,6 +20,7 @@ namespace Parsek.Tests.Generators
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "friend-loops", FriendLoops },
+            { "friend-mun-loop", FriendMunLoop },
             { "friend-nearby", FriendNearby },
             { "holder-gen1", () => Holder(1) },
             { "holder-gen2", () => Holder(2) },
@@ -28,6 +29,7 @@ namespace Parsek.Tests.Generators
             { "rival-station", RivalStation },
             { "science-start", ScienceStart },
             { "scoring-marks", ScoringMarks },
+            { "thirty-loops", ThirtyLoops },
             { "three-rivals", ThreeRivals },
             { "three-rivals-faults", ThreeRivalsWithFaults },
             { "weeks-away", WeeksAway },
@@ -393,6 +395,97 @@ namespace Parsek.Tests.Generators
                 .Fly(ToOrbit(0, "ada-ferry", 1000, 5000, "Ada Ferry")).Reaches("Kerbin/Orbit", 1200, "ada-ferry").Share("2026-12-22T19:00:00Z")
                 .Says(Loops("ada-hop", 2000, 600, 300, 700, false, 3500))
                 .Says(Loops("ada-ferry", 1000 + 2 * KerbinTurn, KerbinTurn, 1000, 5000, true));
+            return race;
+        }
+
+        // Kerbin's turns and the Mun's way round it come out even about every 25503.6 s, so after this the pad is under the Mun
+        // again. A launch each time would leave before the one before it is over.
+        private const double MunLoopEvery = 51007.2;
+
+        /// <summary>
+        /// The mission of a flight past the Mun looped, told launch by launch as the export does: that many, each the flight turned in
+        /// space by as much as the pad has turned since, in three parts, of which the coast is an orbit of the launch's own.
+        /// </summary>
+        private static Action<Standing> LoopsToTheMun(string recordingId, int launches)
+        {
+            return s =>
+            {
+                const double inOrbit = MunFlightStartUT + 200;
+                var ship = new StandingLoopWayShip { RecordingId = recordingId };
+                ship.Parts.Add(new StandingLoopPart { RecordedUT = MunFlightStartUT, Seconds = 200, Orbit = -1 });
+                ship.Parts.Add(new StandingLoopPart { AfterSeconds = 200, RecordedUT = inOrbit, Seconds = MunArrivalUT - inOrbit, Orbit = 0 });
+                ship.Parts.Add(new StandingLoopPart
+                {
+                    AfterSeconds = MunArrivalUT - MunFlightStartUT, RecordedUT = MunArrivalUT, Seconds = 50000 - MunArrivalUT, Orbit = -1,
+                });
+                var way = new StandingLoopWay();
+                way.Ships.Add(ship);
+                var loop = new StandingLoop { TreeId = s.Recordings.Single(r => r.Id == recordingId).TreeId, FromUT = MunFlightStartUT + MunLoopEvery };
+                loop.LoopWays.Add(way);
+                for (int i = 1; i <= launches; i++)
+                {
+                    var launch = new StandingLoopLaunch
+                    {
+                        UT = Math.Round(MunFlightStartUT + i * MunLoopEvery, 3), TurnDegrees = Math.Round(360 * i * MunLoopEvery / KerbinTurn % 360, 4),
+                    };
+                    launch.Orbits.Add(new OrbitSegment
+                    {
+                        bodyName = "Kerbin", semiMajorAxis = 5600000, eccentricity = 0.875, epoch = inOrbit,
+                        argumentOfPeriapsis = PeriapsisOver(AscentEnd(0), inOrbit),
+                    });
+                    loop.Launches.Add(launch);
+                }
+                s.Loops.Add(loop);
+                s.Loops.Sort(StandingLoop.Compare);
+            };
+        }
+
+        /// <summary>A loop of Ada's to the Mun (RACE-44): fifteen launches, the first at 73007.2 s, the last at 787108.</summary>
+        private static RaceFolderBuilder FriendMunLoop()
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ada")
+                .Fly(PastTheMun("ada-mun", "Ada Scout")).Reaches("Mun/Flyby", MunArrivalUT, "ada-mun").Share("2026-12-22T18:30:00Z")
+                .Says(LoopsToTheMun("ada-mun", 15));
+            return race;
+        }
+
+        /// <summary>
+        /// Three friends with ten loops each (RACE-45): Ada six past the Mun, two hops and two ships to an orbit, Bela and Cora five hops and
+        /// five to an orbit. At 99900 and at 999900 s a ship of each is under way.
+        /// </summary>
+        private static RaceFolderBuilder ThirtyLoops()
+        {
+            RaceFolderBuilder race = Race();
+            int hops = 0;
+            foreach (string who in new[] { "Ada", "Bela", "Cora" })
+            {
+                RacePlayerBuilder player = race.Player(who);
+                int site = player.Look.SiteSlot;
+                var loops = new List<Action<Standing>>();
+                for (int k = 0; k < 10; k++)
+                {
+                    string id = who.ToLowerInvariant() + "-" + k;
+                    double start = 300 + 700 * k;
+                    if (who == "Ada" && k >= 4)
+                    {
+                        player.Fly(PastTheMun(id, who + " Scout " + k));
+                        loops.Add(LoopsToTheMun(id, 20));
+                    }
+                    else if (k % 2 == 0)
+                    {
+                        player.Fly(Hop(site, id, start, who + " Hopper " + k));
+                        loops.Add(Loops(id, 60000 + 20 * hops++, 600, start, start + 400, false));
+                    }
+                    else
+                    {
+                        player.Fly(ToOrbit(site, id, start, start + 6000, who + " Orbiter " + k));
+                        loops.Add(Loops(id, start + 2 * KerbinTurn, KerbinTurn, start, start + 6000, true));
+                    }
+                }
+                player.Reaches("ReachedSpace", 460, who.ToLowerInvariant() + "-0").Share("2026-12-22T18:3" + race.Players.Count + ":00Z");
+                loops.ForEach(loop => player.Says(loop));
+            }
             return race;
         }
 

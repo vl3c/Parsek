@@ -54,7 +54,8 @@ namespace Parsek
         /// plans no loops. Apart from <see cref="ChangeToken"/>, because a scene that has just made its plan is no
         /// doing of the player's.
         /// </summary>
-        string LoopsToken();
+        /// <param name="shared">The loops of the newest standing; null for none. One that lists its launches says by them when it wants more.</param>
+        string LoopsToken(IReadOnlyList<StandingLoop> shared);
 
         /// <summary>
         /// The work of deriving every file <paramref name="state"/> has no name for, one small step a

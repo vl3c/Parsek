@@ -242,7 +242,7 @@ namespace Parsek
             return turn > 0.0 && Math.Abs(seconds - Math.Round(seconds / turn) * turn) <= TurnToleranceSeconds;
         }
 
-        private static Recording RowOf(IReadOnlyList<Recording> rows, string id)
+        internal static Recording RowOf(IReadOnlyList<Recording> rows, string id)
         {
             for (int i = 0; id != null && i < rows.Count; i++)
             {
@@ -298,8 +298,9 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The <see cref="PlainLoop"/>s of the running scene, read once for each plan it makes, with one line for each
-    /// loop when what is told of it changes: that it is shared, or why it is not.
+    /// The loops of the running scene that another game can draw, read once for each plan it makes: the
+    /// <see cref="PlainLoop"/>s, and the <see cref="LaunchList"/>s of those that are not plain and whose launches can be
+    /// said. With one line for each loop when what is told of it changes: that it is shared, or why it is not.
     /// </summary>
     internal sealed class PlainLoopReader
     {
@@ -308,10 +309,15 @@ namespace Parsek
         /// <summary>As <see cref="PlainLoops.TryRead"/> takes it.</summary>
         internal Func<Recording, double, Recording, Recording> DrawnOn;
 
-        private GhostPlaybackLogic.LoopUnitSet of;
+        private GhostPlaybackLogic.LoopUnitSet of, listsOf;
         private int atVersion;
         private List<PlainLoop> loops;
+        // By mission, those of the plan before too until this one is read.
+        private Dictionary<string, LaunchList> lists = new Dictionary<string, LaunchList>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> said = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The loops told launch by launch, as of the last <see cref="Read"/>. Whoever asks has them read on.</summary>
+        internal IEnumerable<LaunchList> Lists => lists.Values;
 
         /// <summary>
         /// Null while nothing is known: in a scene that plans no loops, and while a rewind has not set the clock back
@@ -325,9 +331,13 @@ namespace Parsek
                 return null;
             if (loops != null && ReferenceEquals(units, of) && atVersion == RecordingStore.StateVersion)
                 return loops;
-            of = units;
+            // A list that is half read goes on being read while only an earlier run of some loop ends.
+            Dictionary<string, LaunchList> before = ReferenceEquals(units, listsOf) && atVersion == RecordingStore.StateVersion
+                ? lists : new Dictionary<string, LaunchList>();
+            of = listsOf = units;
             atVersion = RecordingStore.StateVersion;
             loops = new List<PlainLoop>();
+            lists = new Dictionary<string, LaunchList>(StringComparer.Ordinal);
             var there = new HashSet<string>(StringComparer.Ordinal);
             foreach (Mission mission in MissionStore.Missions)
             {
@@ -337,9 +347,19 @@ namespace Parsek
                 string why = PlainLoops.NoUnit;
                 RecordingTree tree = TreeOf(mission);
                 if (tree != null && units.TryGetOwnerOfMission(mission.Id, out int owner)
-                    && units.UnitsByOwner.TryGetValue(owner, out GhostPlaybackLogic.LoopUnit unit)
-                    && PlainLoops.TryRead(mission, tree, unit, PlaybackRows.WithoutTails, PlannedLoops.Bodies, nowUT, DrawnOn, out loop, out why))
-                    loops.Add(loop);
+                    && units.UnitsByOwner.TryGetValue(owner, out GhostPlaybackLogic.LoopUnit unit))
+                {
+                    LaunchList list;
+                    if (PlainLoops.TryRead(mission, tree, unit, PlaybackRows.WithoutTails, PlannedLoops.Bodies, nowUT, DrawnOn, out loop, out why))
+                        loops.Add(loop);
+                    else if (why != PlainLoops.Waits && (before.TryGetValue(mission.Id, out list)
+                        || LaunchList.TryMake(mission, tree, unit, units, PlannedLoops.Bodies, nowUT, DrawnOn, out list, out why)))
+                    {
+                        lists[mission.Id] = list;
+                        there.Add(mission.Id);
+                        continue;
+                    }
+                }
                 // That run ends by itself, with no new plan.
                 if (why == PlainLoops.FinishesEarlier)
                     of = null;
@@ -353,6 +373,13 @@ namespace Parsek
                     said.Remove(gone);
             }
             return loops;
+        }
+
+        /// <summary>Notes what came of a list that has been read as far as it is wanted.</summary>
+        internal void SayRead(LaunchList list)
+        {
+            Say(list.MissionId, list.Launches.Count > 0 ? "loop shared: tree=" + list.TreeId + " by its launches ships=" + list.Launches[0].Ships.Count.ToString(CultureInfo.InvariantCulture)
+                : "loop not shared: tree=" + list.TreeId + " reason=" + (list.Why ?? LaunchStretchReader.NoLaunch));
         }
 
         private static RecordingTree TreeOf(Mission mission)

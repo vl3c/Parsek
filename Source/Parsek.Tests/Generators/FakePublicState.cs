@@ -97,7 +97,7 @@ namespace Parsek.Tests.Generators
             return token;
         }
 
-        public string LoopsToken()
+        public string LoopsToken(IReadOnlyList<StandingLoop> shared)
         {
             return NowUT.HasValue && Loops != null ? StandingCodec.LoopsText(Loops) : null;
         }

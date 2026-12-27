@@ -103,6 +103,10 @@ namespace Parsek
         public double ShownUntilUT;
         /// <summary>Up to when it stays where the flight left it, which needs no file; null for not at all.</summary>
         public double? DrawnUntilUT;
+        /// <summary>For a launch told by itself: how it flies, and this ship's part of it, in place of
+        /// <see cref="Seconds"/> and <see cref="DrawnUntilUT"/>. Null for the flight moved in time and nothing else.</summary>
+        public StandingLoopLaunch Told;
+        public StandingLoopWayShip Flies;
     }
 
     /// <summary>
@@ -119,7 +123,7 @@ namespace Parsek
     /// because <see cref="CoastBridgePlayback"/> bridges a <c>Recording</c> only.
     /// </para>
     /// </summary>
-    internal sealed class RivalFlight : IPlaybackTrajectory
+    internal sealed partial class RivalFlight : IPlaybackTrajectory
     {
         internal const string LogTag = "RivalLane";
 
@@ -169,7 +173,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The flight once more at another date: the same places over the ground and the same orbits, later. Which
+        /// The flight once more at another date: the same places over the ground and the same orbits, later, or a launch
+        /// that is told by itself (<see cref="RivalMove.Told"/>, RivalFlight.Launch.cs). Which
         /// date is asked for is <see cref="RivalLoopShip"/>'s to say; to the engine it is a flight like any other,
         /// that is flown once. Before the flight has its payload the copy has none either, and never gets one: a
         /// new copy is made then.
@@ -186,17 +191,30 @@ namespace Parsek
         private RivalFlight(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over)
         {
             double by = move.Seconds;
+            bool isTold = move.Flies != null;
             copyOf = flown;
-            header = flown.header;
-            header.StartUT += by;
-            header.EndUT += by;
-            header.TerminalOrbitEpoch += by;
+            header = isTold ? LaunchHeader(flown.header, move, bodies) : flown.header;
             header.LeftoverUntilUT = move.DrawnUntilUT;
             // The same for every date: the map keeps one vessel for it, and nothing that is kept by this id
             // outlives the ghost, which goes with each copy.
             playbackId = flown.playbackId + CopySuffix;
             shownFromUT = move.ShownFromUT;
             shownUntilUT = move.ShownUntilUT;
+            if (isTold)
+            {
+                startUT = header.StartUT;
+                endUT = flightEndUT = header.EndUT;
+                if (!flown.attached)
+                    return;
+                WriteLaunch(flown, move, bodies, over);
+                ghostVisualSnapshot = flown.ghostVisualSnapshot;
+                missingParts = flown.missingParts;
+                attached = true;
+                return;
+            }
+            header.StartUT += by;
+            header.EndUT += by;
+            header.TerminalOrbitEpoch += by;
             startUT = flown.startUT + by;
             flightEndUT = flown.flightEndUT + by;
             endUT = Math.Max(flightEndUT, move.DrawnUntilUT ?? flightEndUT);

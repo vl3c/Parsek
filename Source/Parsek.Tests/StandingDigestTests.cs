@@ -152,8 +152,12 @@ namespace Parsek.Tests
             // The one place where a kerbal's name is shared (design 4.3): the player put it on the flag.
             Assert.Equal("RecordingId SiteName PlacedBy Plaque FlagUrl BodyName Latitude Longitude Altitude Rotation UT PickupUT", fields(typeof(StandingFlag)));
             // When a loop flies and what it shows: never what it carries, or the vessel it docks with (design 4.3).
-            Assert.Equal("TreeId FirstUT EverySeconds StartUT FromUT UntilUT Ships", fields(typeof(StandingLoop)));
+            Assert.Equal("TreeId FirstUT EverySeconds StartUT FromUT UntilUT Ships LoopWays Launches", fields(typeof(StandingLoop)));
             Assert.Equal("RecordingId StartUT EndUT DrawnUntilUT", fields(typeof(StandingLoopShip)));
+            Assert.Equal("UT TurnDegrees Way Orbits", fields(typeof(StandingLoopLaunch)));
+            Assert.Equal("Ships", fields(typeof(StandingLoopWay)));
+            Assert.Equal("RecordingId Parts", fields(typeof(StandingLoopWayShip)));
+            Assert.Equal("AfterSeconds RecordedUT Seconds TurnDegrees Stands Orbit", fields(typeof(StandingLoopPart)));
         }
     }
 }

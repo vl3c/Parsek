@@ -342,8 +342,8 @@ namespace Parsek
             entry.OrbitStartUT = place.PlaceKind == RivalMapKind.Orbit ? place.Segment.startUT : double.NaN;
             Count++;
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
-                "map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}", entry.Flight.Header.PlayerId,
-                entry.Flight.Header.RecordingId, entry.Pid, place.PlaceKind, place.BodyName, ut));
+                "map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}{6}", entry.Flight.Header.PlayerId,
+                entry.Flight.Header.RecordingId, entry.Pid, place.PlaceKind, place.BodyName, ut, LoopNote(entry.Flight)));
         }
 
         private void Remove(Entry entry, string reason, bool sceneEnds = false)
@@ -355,9 +355,13 @@ namespace Parsek
             Count--;
             vessels.Remove(pid, reason, sceneEnds);
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
-                "map vessel removed player={0} rec={1} pid={2} reason={3}", entry.Flight.Header.PlayerId,
-                entry.Flight.Header.RecordingId, pid, reason));
+                "map vessel removed player={0} rec={1} pid={2} reason={3}{4}", entry.Flight.Header.PlayerId,
+                entry.Flight.Header.RecordingId, pid, reason, LoopNote(entry.Flight)));
         }
+
+        /// <summary>Behind a line that names a flight by its bare id: a looped flight has two vessels, one for what it left and
+        /// one for its loop.</summary>
+        internal static string LoopNote(RivalFlight flight) => flight.CopyOf != null ? " loop=true" : "";
 
         /// <summary>Takes every rival off the map; the next tick puts back the ones that are somewhere.</summary>
         internal void RemoveAll(string reason, bool sceneEnds = false)
@@ -532,8 +536,8 @@ namespace Parsek
                 }
                 ghost.BodyName = s.bodyName;
                 ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
-                    "map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1}", pid, s.bodyName, s.semiMajorAxis,
-                    s.eccentricity, s.startUT));
+                    "map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1} lan={5:F2}", pid, s.bodyName, s.semiMajorAxis,
+                    s.eccentricity, s.startUT, s.longitudeOfAscendingNode));
             }
 
             public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style)

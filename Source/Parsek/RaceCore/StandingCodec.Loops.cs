@@ -13,8 +13,10 @@ namespace Parsek
         internal const string KeyFirstUT = "firstUT";
         internal const string KeyEverySeconds = "everyS";
         internal const string KeyDrawnUntilUT = "drawnUntilUT";
-        /// <summary>The launches are one step apart. A loop with a list of dates is a kind of its own.</summary>
+        /// <summary>The launches are one step apart.</summary>
         internal const string LoopKindEven = "even";
+        /// <summary>Each launch is told by itself (StandingCodec.LoopLaunches.cs).</summary>
+        internal const string LoopKindListed = "listed";
 
         /// <summary>The most nodes of the block, so that loops cannot take the room of the flights (<see cref="MaxRows"/>).</summary>
         internal const int MaxLoopRows = 2000;
@@ -34,7 +36,10 @@ namespace Parsek
         /// <summary>The nodes a loop takes in the file.</summary>
         internal static int LoopRows(StandingLoop loop)
         {
-            return 1 + loop.Ships.Count;
+            int rows = 1 + loop.Ships.Count + loop.LoopWays.Count + loop.Launches.Count;
+            foreach (StandingLoopWay way in loop.LoopWays)
+                rows += way.Ships.Count;
+            return rows;
         }
 
         private static void AddLoops(ConfigNode node, List<StandingLoop> loops)
@@ -45,8 +50,15 @@ namespace Parsek
             foreach (StandingLoop loop in loops)
             {
                 ConfigNode row = block.AddNode(NodeLoop);
-                row.AddValue(KeyKind, LoopKindEven);
+                row.AddValue(KeyKind, loop.IsListed ? LoopKindListed : LoopKindEven);
                 row.AddValue(KeyTree, loop.TreeId);
+                if (loop.IsListed)
+                {
+                    row.AddValue(KeyFromUT, Number(loop.FromUT));
+                    row.AddValue(KeyUntilUT, NumberOrEmpty(loop.UntilUT));
+                    AddLaunches(row, loop);
+                    continue;
+                }
                 row.AddValue(KeyFirstUT, Number(loop.FirstUT));
                 row.AddValue(KeyEverySeconds, Number(loop.EverySeconds));
                 row.AddValue(KeyStartUT, Number(loop.StartUT));
@@ -119,6 +131,11 @@ namespace Parsek
             // First, as another kind may have none of the keys below.
             if (!RaceLinkCodec.TryReadString(row, KeyKind, out kind, out reason))
                 return false;
+            if (kind == LoopKindListed)
+                return TryReadId(row, KeyTree, out loop.TreeId, out reason)
+                    && TryReadNumber(row, KeyFromUT, out loop.FromUT, out reason)
+                    && TryReadEnd(row, KeyUntilUT, loop.FromUT, out loop.UntilUT, out reason)
+                    && TryReadLaunches(row, loop, shared, out reason);
             if (kind != LoopKindEven)
                 return Refuse(UnknownLoopKindPrefix + (kind.Length > 40 ? kind.Substring(0, 40) : kind), out reason);
             if (!TryReadId(row, KeyTree, out loop.TreeId, out reason)

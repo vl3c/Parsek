@@ -128,6 +128,75 @@ namespace Parsek.Tests
             Assert.EndsWith(" loopShips=1 notLooped[no-flight]=2 notLooped[not-shared:same]=1 keptOut[files-on-their-way]=1", BuiltLine());
         }
 
+        /// <summary>A loop that tells its launches is drawn too, unless a launch flies an orbit this install cannot.</summary>
+        [Theory]
+        [InlineData("Kerbin", 700000, true)]
+        [InlineData("Gael", 700000, false)]
+        [InlineData("Kerbin", 0.001, false)]
+        public void ALoopThatListsItsLaunches_HasShipsToo(string body, double sma, bool drawn)
+        {
+            ana.Says(s =>
+            {
+                var loop = new StandingLoop { TreeId = s.Recordings.Single(r => r.Id == "same").TreeId, FromUT = 1000 };
+                var way = new StandingLoopWay();
+                foreach (string id in new[] { "a3", "same" })
+                {
+                    var ship = new StandingLoopWayShip { RecordingId = id };
+                    ship.Parts.Add(new StandingLoopPart { RecordedUT = 110, Seconds = 30, Orbit = id == "same" ? 0 : -1 });
+                    way.Ships.Add(ship);
+                }
+                loop.LoopWays.Add(way);
+                var launch = new StandingLoopLaunch { UT = 1000, TurnDegrees = 30 };
+                launch.Orbits.Add(new OrbitSegment { bodyName = body, semiMajorAxis = sma, eccentricity = 0.1 });
+                loop.Launches.Add(launch);
+                s.Loops.Add(loop);
+            });
+            new RivalCacheBuilder(ana, bo).WriteTo(folder);
+            RivalStore store = Build();
+            Assert.Equal(drawn ? new[] { "a3", "same" } : new string[0], store.LoopShips.Select(s => s.AsFlown.Header.RecordingId).OrderBy(id => id));
+            Assert.EndsWith(drawn ? " loopShips=2" : " notLooped[orbit]=1", BuiltLine());
+            Assert.All(store.LoopShips, s => Assert.Equal((1000.0, 1030.0), (s.At(0).StartUT, s.At(0).EndUT)));
+        }
+
+        /// <summary>A standing may be 5 MB, room for a made-up loop whose parts and launches would hold up every scene load.</summary>
+        [Fact]
+        public void ALoopWithTooMuchToLookAt_IsLeftOutByName_AndCostsNoTime()
+        {
+            ana.Says(s =>
+            {
+                s.Loops.Add(Made(s, "late", 20000, null, 1, 1));
+                foreach (double from in new[] { 20000.0, 40000.0, 60000.0 })
+                    s.Loops.Add(Made(s, "a3", from, from + 20000, 200, 100));
+            });
+            new RivalCacheBuilder(ana, bo).WriteTo(folder);
+            Assert.Equal(4, Verdicts().Single(v => v.PlayerId == ana.Id).Shared.Loops.Count);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            RivalStore store = Build();
+            Assert.True(watch.Elapsed.TotalSeconds < 2.0, watch.Elapsed.ToString());
+            Assert.Equal(new[] { "a3", "late" }, store.LoopShips.Select(s => s.AsFlown.Header.RecordingId).OrderBy(id => id));
+            Assert.EndsWith(" loopShips=2 notLooped[too-many]=1", BuiltLine());
+        }
+
+        /// <summary>Each part flies an orbit of its own.</summary>
+        private static StandingLoop Made(Standing s, string rec, double fromUT, double? untilUT, int parts, int launches)
+        {
+            var loop = new StandingLoop { TreeId = s.Recordings.Single(r => r.Id == rec).TreeId, FromUT = fromUT, UntilUT = untilUT };
+            var ship = new StandingLoopWayShip { RecordingId = rec };
+            for (int p = 0; p < parts; p++)
+                ship.Parts.Add(new StandingLoopPart { AfterSeconds = p * 0.1, RecordedUT = 110 + p * 0.1, Seconds = 0.1, Orbit = p });
+            var way = new StandingLoopWay();
+            way.Ships.Add(ship);
+            loop.LoopWays.Add(way);
+            for (int n = 0; n < launches; n++)
+            {
+                var launch = new StandingLoopLaunch { UT = fromUT + 100 * n };
+                for (int p = 0; p < parts; p++)
+                    launch.Orbits.Add(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.1 });
+                loop.Launches.Add(launch);
+            }
+            return loop;
+        }
+
         private static StandingLoop Loop(Standing s, string missionOf, double fromUT, double? untilUT, params string[] ships)
         {
             var loop = new StandingLoop

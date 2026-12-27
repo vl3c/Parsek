@@ -1,11 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
+using System.Text;
 
 namespace Parsek
 {
     internal sealed partial class RaceExportSource
     {
+        /// <summary>So long the launches of loops are read at one look, which comes once a second. One launch at least.</summary>
+        internal const double LaunchesMsPerLook = 5.0;
+
         private readonly PlainLoopReader loopReader = new PlainLoopReader();
         // What the rows were made of, the rows and their text.
         private IReadOnlyList<PlainLoop> loopsOf;
@@ -13,23 +19,99 @@ namespace Parsek
         private string loopsText;
         private double loopsUT = double.NegativeInfinity;
         private int timesWentBack;
+        // The rows of the loops told launch by launch, by their list.
+        private readonly Dictionary<LaunchList, ListedRow> listedRows = new Dictionary<LaunchList, ListedRow>();
+
+        private struct ListedRow
+        {
+            internal int Version;
+            internal StandingLoop Row;
+        }
 
         /// <summary>How the game draws a looped ship on past its recording, given by the entry layer: this module may not name it.</summary>
         internal Func<Recording, double, Recording, Recording> DrawnOn { set => loopReader.DrawnOn = value; }
 
-        public string LoopsToken()
+        /// <param name="shared">The loops of the newest standing: they say when more launches are wanted.</param>
+        public string LoopsToken(IReadOnlyList<StandingLoop> shared)
         {
+            double nowUT;
+            if (Plain(out nowUT) == null)
+                return null;
+            Dictionary<LaunchList, StandingLoop> open = OpenRows(shared);
+            ReadLaunches(nowUT, open);
             // With the clock's steps back: they end rows, and the plan can be the same after one.
-            return Loops() == null ? null : timesWentBack.ToString(CultureInfo.InvariantCulture) + " " + loopsText;
+            var token = new StringBuilder(timesWentBack.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(loopsText);
+            foreach (LaunchList list in loopReader.Lists.OrderBy(l => l.TreeId, StringComparer.Ordinal))
+            {
+                StandingLoop row, plan = list.IsRead ? RowOf(list) : null;
+                open.TryGetValue(list, out row);
+                // As the next standing will have it, so a share that has just said it is no news.
+                StandingLoop next = row != null && plan != null ? LoopRows.GoOn(row, plan, nowUT) ?? plan : plan ?? row;
+                if (next != null)
+                    token.Append(TextOf(next));
+            }
+            return token.ToString();
+        }
+
+        // By its last launch, which is another one whenever there are more, and by what it shows.
+        private static string TextOf(StandingLoop row)
+        {
+            StandingLoop last = LoopLaunches.CopyWithout(row, l => l != row.Launches[row.Launches.Count - 1]);
+            last.FromUT = 0.0;
+            last.UntilUT = null;
+            return StandingCodec.LoopsText(new List<StandingLoop> { last }) + row.Launches.Count.ToString(CultureInfo.InvariantCulture) + "\n";
+        }
+
+        private Dictionary<LaunchList, StandingLoop> OpenRows(IReadOnlyList<StandingLoop> shared)
+        {
+            var open = new Dictionary<LaunchList, StandingLoop>();
+            foreach (LaunchList list in loopReader.Lists)
+            {
+                StandingLoop row = shared?.FirstOrDefault(r => r.IsListed && r.TreeId == list.TreeId && !r.UntilUT.HasValue);
+                if (row != null)
+                    open[list] = row;
+            }
+            return open;
+        }
+
+        private void ReadLaunches(double nowUT, Dictionary<LaunchList, StandingLoop> open)
+        {
+            var watch = Stopwatch.StartNew();
+            foreach (LaunchList list in loopReader.Lists)
+            {
+                StandingLoop row;
+                if ((open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT)) <= LoopLaunches.FewAhead)
+                    list.FillUp(nowUT);
+                while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook)
+                    list.ReadOne(nowUT);
+                if (list.IsRead)
+                    loopReader.SayRead(list);
+            }
         }
 
         /// <summary>
         /// The loops of the scene that runs that another game can draw, as rows with no dates of their beginning and
         /// end: <see cref="LoopRows"/> gives them those. Null in a scene that plans none.
         /// </summary>
-        private PublicLoops Loops()
+        internal PublicLoops Loops()
         {
             double nowUT;
+            if (Plain(out nowUT) == null)
+                return null;
+            var planned = new List<StandingLoop>(loops);
+            var notRead = new List<string>();
+            foreach (LaunchList list in loopReader.Lists)
+            {
+                if (!list.IsRead)
+                    notRead.Add(list.TreeId);
+                else if (RowOf(list) != null)
+                    planned.Add(RowOf(list));
+            }
+            return new PublicLoops(nowUT, planned, notRead);
+        }
+
+        private IReadOnlyList<PlainLoop> Plain(out double nowUT)
+        {
             IReadOnlyList<PlainLoop> plain = loopReader.Read(out nowUT);
             if (plain == null)
                 return null;
@@ -48,8 +130,63 @@ namespace Parsek
                 }
                 loopsText = StandingCodec.LoopsText(loops);
                 loopsOf = plain;
+                listedRows.Clear();
             }
-            return new PublicLoops(nowUT, loops);
+            return plain;
+        }
+
+        /// <summary>The launches read so far as a row; null for none.</summary>
+        private StandingLoop RowOf(LaunchList list)
+        {
+            if (list.Launches.Count == 0)
+                return null;
+            ListedRow made;
+            if (!listedRows.TryGetValue(list, out made) || made.Version != list.Version)
+                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches) };
+            return made.Row;
+        }
+
+        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches)
+        {
+            var row = new StandingLoop { TreeId = treeId };
+            foreach (DrawnLaunch drawn in launches)
+            {
+                // All ships of a launch are turned alike, in every loop there is so far: what is beside it is written with the part.
+                var launch = new StandingLoopLaunch { UT = drawn.LaunchUT, TurnDegrees = drawn.Ships[0].Stretches[0].TurnDegrees };
+                var way = new StandingLoopWay();
+                foreach (LaunchShip ship in drawn.Ships)
+                {
+                    var of = new StandingLoopWayShip { RecordingId = ship.RecordingId };
+                    foreach (LaunchStretch stretch in ship.Stretches)
+                    {
+                        double turn = Math.IEEERemainder(stretch.TurnDegrees - launch.TurnDegrees, 360.0);
+                        of.Parts.Add(new StandingLoopPart
+                        {
+                            AfterSeconds = Math.Max(0.0, stretch.GameUT - drawn.LaunchUT), RecordedUT = stretch.RecordedUT, Seconds = stretch.Seconds,
+                            // A rounding of the turn is none.
+                            TurnDegrees = Math.Abs(turn) < 1e-9 ? 0.0 : turn,
+                            Stands = stretch.Stands, Orbit = stretch.Orbit.HasValue && !stretch.Stands ? OrbitOf(launch, stretch.Orbit.Value) : -1,
+                        });
+                    }
+                    way.Ships.Add(of);
+                }
+                way.Ships.Sort((a, b) => string.CompareOrdinal(a.RecordingId, b.RecordingId));
+                LoopLaunches.Add(row, way, launch);
+            }
+            return row;
+        }
+
+        private static int OrbitOf(StandingLoopLaunch launch, OrbitSegment orbit)
+        {
+            int at = launch.Orbits.FindIndex(o => o.bodyName == orbit.bodyName && o.semiMajorAxis == orbit.semiMajorAxis && o.eccentricity == orbit.eccentricity
+                && o.inclination == orbit.inclination && o.longitudeOfAscendingNode == orbit.longitudeOfAscendingNode
+                && o.argumentOfPeriapsis == orbit.argumentOfPeriapsis && o.meanAnomalyAtEpoch == orbit.meanAnomalyAtEpoch && o.epoch == orbit.epoch);
+            if (at < 0)
+            {
+                at = launch.Orbits.Count;
+                launch.Orbits.Add(orbit);
+            }
+            return at;
         }
     }
 }

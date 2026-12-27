@@ -369,8 +369,8 @@ section below still describes today's build, it names the ruling. The tasks are 
   when a rival is involved (Q-14; 7.8, R7-10; built 2026-12-26).
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
 - A friend's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
-  replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet with no dock are built 2026-12-27;
-  moons, planets, stations and routes come in three more pull requests.
+  replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet and to its moons, with no dock, are built
+  2026-12-27; planets, stations and routes come in later pull requests.
 - Known limitations "for now": the Watch camera on a friend's ship, friends in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
@@ -668,7 +668,7 @@ saves/<save>/Parsek/Race/
 | Milestone table: ladder milestone id, game date reached, the recording that reached it | Vessel snapshots used for spawning (rivals never spawn) |
 | Leftovers: which flights left a vessel in the world, from when until when | Rewind points, quicksaves, unmerged flights, an open Re-Fly session |
 | Look, display name, site slot | A route's cargo, its stock and money, and why it waits |
-| The plain loops the player flies: which recordings, the first launch, the time between launches, from when until when (7.7) | Every other loop, which shows its flight once; the exporter logs why |
+| The loops the player flies (7.7): which recordings, and from when until when. Of a plain one the first launch and the time between launches; of one to a moon or round the Sun its next 12 launches and its newest 40 past ones, each with its date, its turn and the orbits it is aimed on | Every other loop, which shows its flight once; the exporter logs why |
 | Disclosure facts: mod list, difficulty settings and their digest, cheat and debug tool use per flight, whether test tooling ran in the save | Facility levels, tech, anything else of the career |
 | Frontier (latest committed game date) | Anything from a save that is not a race save |
 
@@ -946,8 +946,11 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               while it stands; 7.7). The typed texts keep their line
                               ends: what a cfg value cannot hold is written as % and
                               four hex digits
-  LOOPS { LOOP kind tree firstUT everyS startUT fromUT untilUT
-          { SHIP recordingId startUT endUT drawnUntilUT ... } ... }
+  LOOPS { LOOP kind=even tree firstUT everyS startUT fromUT untilUT
+          { SHIP recordingId startUT endUT drawnUntilUT ... }
+          LOOP kind=listed tree fromUT untilUT
+          { WAY { SHIP recordingId part part ... } ...
+            LAUNCH ut turn way orbit orbit ... } ... }
                             - the missions the player flies again and again (7.7,
                               R7-12): launch n leaves at firstUT + n x everyS and is
                               the flight from startUT on, moved in time and nothing
@@ -958,11 +961,24 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               drawnUntilUT, when it is there, is how long it stays
                               where the recording left it. Nothing in it moves with
                               the clock, so an open loop never makes a new standing.
+                              A "listed" one tells each launch (to moons, round the
+                              Sun): its date, how far the whole flight is turned
+                              about the axis of its body (degrees), the WAY it flies
+                              (from 0), and its own orbits (body sma ecc inc lan
+                              argPe mna epoch). A WAY is written once for all
+                              launches that fly alike; a part is seconds after the
+                              launch, the recorded date, its length, degrees beside
+                              the launch's turn, and "-" for the recording, "stands"
+                              for a ship that waits on the ground, or which orbit of
+                              the launch. 12 launches ahead, filled up when 4 are
+                              left, and the newest 40 past ones, 52 at most: a new
+                              standing for
+                              every eighth launch, and a launch once written stays
                               Optional: a build without it shows the flight once. At
                               most 2,000 nodes. A row that does not read, names a
                               recording that is not shared, overlaps one before it or
-                              has a kind this build does not know (the one kind is
-                              "even") is left out alone and counted, never the file
+                              has a kind this build does not know is left out alone
+                              and counted, never the file
   NAMES { }                                  - mission and vessel names
   DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
@@ -2356,7 +2372,7 @@ Rival ghosts play at the game dates they were recorded, against the local player
   player's game (owner, 2026-11-15; 6.4). A rival's flight plays at its date; a loop of his plays again, below.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
-- **A rival's loops** (owner, 2026-12-26; R7-12, the plain ones built 2026-12-27). A mission the rival loops flies again in the
+- **A rival's loops** (owner, 2026-12-26; R7-12, the plain ones and the ones to moons built 2026-12-27). A mission the rival loops flies again in the
   player's game, as ship, map icon and orbit line and in the Tracking Station. The date is always the player's own: a rival who is
   behind, ahead or has stopped playing has the launches of that date, because a loop round one planet flies on and on.
   Before the first launch the flight is there once, at its date. A loop that was turned off, changed or deleted has its old
@@ -2364,13 +2380,16 @@ Rival ghosts play at the game dates they were recorded, against the local player
   explosion. A ship that ends in orbit or on the ground stays there until its loop takes it away, as in the rival's
   own game. A change shows at the next scene. When the rival's clock goes back, his loops are cut at that date.
   - *Which ones:* round one planet, no dock, one ship at a time (a launch leaves after the one before is over), on whole turns of the
-    planet or with no orbit in it. Every other loop, and every supply route, shows its flight once, as before, until the next
+    planet or with no orbit in it. Loops to moons and from an orbit round the Sun fly launch by launch, as many as the rival's game listed
+    (up to 12 ahead); after the last one there is none until he plays on. Every other loop, and every supply route, shows its flight once, as before, until the next
     pull requests of R7-12. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
     is longer than the flight; at the shortest interval the rival's own game flies several of it at once.
   - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own
     (`RivalPlaces`), so everything that draws a flight draws it. The files are opened once per scene. Near the
     player its ship takes the places left over after the flights that are under way (`RivalGhostRoom`), and in a fast warp one
-    copy a frame is moved on. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
+    copy a frame is moved on. The copy of a launch that is told by itself is put together from its parts (`RivalFlight.Launch.cs`): each part of the
+    recording with later dates and turned in space about its body's axis, an orbit of the launch's own where it has one, a ship that waits on the
+    ground where it stands, and nothing in a gap. All of it, samples, orbits, events and the map, goes through one turn. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
 - **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
   when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
   only then. The player's own ghosts are handed over there without a gap.

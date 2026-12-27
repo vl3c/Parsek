@@ -207,25 +207,31 @@ namespace Parsek
                     if (i < 0 || i >= rows.Count || rows[i] == null
                         || !unit.TryGetDrawnTail(i, out double untilUT, out string nextId))
                         continue;
-                    Recording rec = rows[i], next = Find(rows, unit.MemberIndices, nextId);
-                    if (!made.TryGetValue(rec.RecordingId, out Made was) || !was.Holds(rec, untilUT, next))
-                    {
-                        made[rec.RecordingId] = was = new Made
-                        {
-                            Of = rec, Next = next, UntilUT = untilUT, Points = rec.Points, Orbits = rec.OrbitSegments,
-                            Sections = rec.TrackSections, View = Of(rec, untilUT, next, out string how),
-                        };
-                        ParsekLog.Info("LoopTail", string.Format(CultureInfo.InvariantCulture,
-                            "drawn past its end: recording={0} vessel={1} from={2:F1} to={3:F1} orbits={4} next={5} how={6}",
-                            rec.RecordingId, rec.VesselName, rec.EndUT, untilUT,
-                            was.View == null ? 0 : was.View.OrbitSegments.Count - rec.OrbitSegments.Count, nextId ?? "none", how));
-                    }
-                    if (was.View == null)
+                    Recording view = Kept(rows[i], untilUT, Find(rows, unit.MemberIndices, nextId));
+                    if (view == null)
                         continue;
                     tails = tails ?? new Dictionary<int, Recording>();
-                    tails[i] = was.View;
+                    tails[i] = view;
                 }
             return tails;
+        }
+
+        /// <summary><see cref="Of"/>, made once and handed out again as the same object while the recording and its tail are the
+        /// same.</summary>
+        internal static Recording Kept(Recording rec, double untilUT, Recording next)
+        {
+            if (made.TryGetValue(rec.RecordingId, out Made was) && was.Holds(rec, untilUT, next))
+                return was.View;
+            Recording view = Of(rec, untilUT, next, out string how);
+            made[rec.RecordingId] = new Made
+            {
+                Of = rec, Next = next, UntilUT = untilUT, Points = rec.Points, Orbits = rec.OrbitSegments, Sections = rec.TrackSections, View = view,
+            };
+            ParsekLog.Info("LoopTail", string.Format(CultureInfo.InvariantCulture,
+                "drawn past its end: recording={0} vessel={1} from={2:F1} to={3:F1} orbits={4} next={5} how={6}",
+                rec.RecordingId, rec.VesselName, rec.EndUT, untilUT,
+                view == null ? 0 : view.OrbitSegments.Count - rec.OrbitSegments.Count, next?.RecordingId ?? "none", how));
+            return view;
         }
 
         private static Recording Find(IReadOnlyList<Recording> rows, int[] members, string id)

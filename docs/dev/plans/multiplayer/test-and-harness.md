@@ -2398,7 +2398,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
 | RACE-13a-paired-copies, RACE-13b-paired-copies | T-34 | operator (two slots) | no (launch) | 104 s | Two live writers on one folder |
 | RACE-30a/b-first-evening | r7 section 5 | operator (two slots) | no (launch) | 5.5 min, green 2026-12-27 | Create and Join on the pages in two games at once; each sees the other's flight climb at its date |
-| RACE-31a/b-same-first-retaken | r7 section 5 | operator (two slots) | no (kRPC) | 30 min, flown 2026-12-27, owes a green one | Both take the same firsts, one rewinds and retakes them, the other is told; a synced folder each |
+| RACE-31a/b-same-first-retaken | r7 section 5 | operator (two slots) | no (kRPC) | 30 min, green 2026-12-27 | Both take the same firsts, one rewinds and retakes them, the other is told; a synced folder each |
 | RACE-32a/b-two-synced-folders | r7 section 5 | operator (two slots) | no (launch) | 3.6 min, green 2026-12-27 | A flight that arrives without files, half written and whole; four turns over two synced folders |
 | RACE-34a1 to c2 (`game-three`, 6 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to three) | no (kRPC) | 6 stages green 2026-12-27 | Three players fly the first orbit without each other's files, one joins; then the folders are put together |
 | RACE-35a1 to d2 (`game-four`, 9 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to two) | no (kRPC) | 9 stages green 2026-12-27 | Four players, four sites and colours, an end date; every save finds one final board |
@@ -2424,6 +2424,8 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 318 s, green 2026-12-27 | The end date passes in a flight: the later orbit does not count, and is told once |
 | RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | 98 s, green 2026-12-27 | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
 | RACE-43-friends-loop | R7-12 | operator | no (launch) | 229 s, green 2026-12-27 | A friend's looped hop leaves three times and is gone when the loop was turned off; a looped ship to an orbit is right after a warp over ten launches |
+| RACE-44-friends-mun-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to the Mun, told launch by launch: climb, coast and Mun over three launches, after a warp over ten, and in the Tracking Station until the last is over |
+| RACE-45-thirty-loops | R7-12 | operator | no (launch) | 200 s expected, red on its first flight 2026-12-27 by counts of the lane, put right | Three friends with ten loops each: all on the map for under 5 ms of a frame, before and after a warp over thousands of launches |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

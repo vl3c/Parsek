@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // A loop whose launches differ from the flown flight by more than their date (design 6.1, 7.7). The launches of one
+    // loop fly alike but for the orbits they are aimed on, so what they share is written once, as a WAY:
+    //   part = <seconds after the launch> <recorded date> <seconds> <degrees beside the launch's turn> <orbit>
+    // with the orbit "-" for the recording itself, "stands" for a ship that waits on the ground, else the place of one of
+    // the launch's own orbits, from 0:
+    //   orbit = <body> <sma> <ecc> <inc> <lan> <argPe> <mna> <epoch>
+    internal static partial class StandingCodec
+    {
+        internal const string NodeLoopWay = "WAY";
+        internal const string NodeLoopLaunch = "LAUNCH";
+        internal const string KeyWay = "way";
+        internal const string KeyTurn = "turn";
+        internal const string KeyPart = "part";
+        internal const string KeyOrbit = "orbit";
+        private const string PartAsRecorded = "-", PartStands = "stands";
+
+        /// <summary>The most launches of one loop: more than a writer keeps (<see cref="LoopLaunches"/>).</summary>
+        internal const int MaxLoopLaunches = 100;
+        /// <summary>The most parts of one ship, and the most orbits of one launch.</summary>
+        internal const int MaxLoopParts = 200;
+        internal const double LoopPartSlack = LoopLaunches.PartSlack;
+
+        private static void AddLaunches(ConfigNode row, StandingLoop loop)
+        {
+            foreach (StandingLoopWay way in loop.LoopWays)
+            {
+                ConfigNode node = row.AddNode(NodeLoopWay);
+                foreach (StandingLoopWayShip ship in way.Ships)
+                {
+                    ConfigNode of = node.AddNode(NodeLoopShip);
+                    of.AddValue(KeyRecordingId, ship.RecordingId);
+                    foreach (StandingLoopPart part in ship.Parts)
+                        of.AddValue(KeyPart, string.Join(" ", Number(part.AfterSeconds), Number(part.RecordedUT), Number(part.Seconds), Number(part.TurnDegrees),
+                            part.Stands ? PartStands : part.Orbit < 0 ? PartAsRecorded : Number(part.Orbit)));
+                }
+            }
+            foreach (StandingLoopLaunch launch in loop.Launches)
+            {
+                ConfigNode node = row.AddNode(NodeLoopLaunch);
+                node.AddValue(KeyUT, Number(launch.UT));
+                node.AddValue(KeyTurn, Number(launch.TurnDegrees));
+                node.AddValue(KeyWay, Number(launch.Way));
+                foreach (OrbitSegment o in launch.Orbits)
+                    node.AddValue(KeyOrbit, string.Join(" ", o.bodyName, Number(o.semiMajorAxis), Number(o.eccentricity), Number(o.inclination),
+                        Number(o.longitudeOfAscendingNode), Number(o.argumentOfPeriapsis), Number(o.meanAnomalyAtEpoch), Number(o.epoch)));
+            }
+        }
+
+        private static bool TryReadLaunches(ConfigNode row, StandingLoop loop, Dictionary<string, StandingRecording> shared, out string reason)
+        {
+            reason = null;
+            var orbits = new List<int>();
+            foreach (ConfigNode node in Rows(row, NodeLoopWay))
+            {
+                var way = new StandingLoopWay();
+                int needs = 0;
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (ConfigNode of in Rows(node, NodeLoopShip))
+                {
+                    StandingLoopWayShip ship;
+                    if (!TryReadWayShip(of, loop.TreeId, shared, out ship, ref needs, out reason))
+                        return false;
+                    if (!ids.Add(ship.RecordingId))
+                        return Refuse(DuplicatePrefix + NodeLoopShip, out reason);
+                    way.Ships.Add(ship);
+                }
+                if (way.Ships.Count == 0)
+                    return Refuse(RaceLinkCodec.MissingPrefix + NodeLoopShip, out reason);
+                loop.LoopWays.Add(way);
+                orbits.Add(needs);
+            }
+            StandingLoopLaunch before = null;
+            foreach (ConfigNode node in Rows(row, NodeLoopLaunch))
+            {
+                var launch = new StandingLoopLaunch();
+                if (!TryReadNumber(node, KeyUT, out launch.UT, out reason) || !TryReadNumber(node, KeyTurn, out launch.TurnDegrees, out reason)
+                    || !RaceLinkCodec.TryReadInt(node, KeyWay, out launch.Way, out reason))
+                    return false;
+                if (before != null && LoopLaunches.LeavesTooSoon(loop, before, launch.UT) || loop.Launches.Count == MaxLoopLaunches)
+                    return Bad(KeyUT, out reason);
+                if (Math.Abs(launch.TurnDegrees) > 360.0)
+                    return Bad(KeyTurn, out reason);
+                if (launch.Way < 0 || launch.Way >= loop.LoopWays.Count)
+                    return Bad(KeyWay, out reason);
+                foreach (string text in node.GetValues(KeyOrbit))
+                {
+                    OrbitSegment orbit;
+                    if (!TryReadLaunchOrbit(text, out orbit, out reason))
+                        return false;
+                    launch.Orbits.Add(orbit);
+                }
+                if (launch.Orbits.Count != orbits[launch.Way])
+                    return Bad(KeyOrbit, out reason);
+                before = launch;
+                loop.Launches.Add(launch);
+            }
+            return loop.Launches.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + NodeLoopLaunch, out reason);
+        }
+
+        /// <param name="orbits">How many orbits of its launch the way has named so far.</param>
+        private static bool TryReadWayShip(ConfigNode node, string treeId, Dictionary<string, StandingRecording> shared,
+            out StandingLoopWayShip ship, ref int orbits, out string reason)
+        {
+            ship = new StandingLoopWayShip();
+            if (!TryReadId(node, KeyRecordingId, out ship.RecordingId, out reason))
+                return false;
+            StandingRecording rec;
+            if (!shared.TryGetValue(ship.RecordingId, out rec) || rec.TreeId != treeId)
+                return Refuse(NotSharedPrefix + ship.RecordingId, out reason);
+            double free = 0.0;
+            foreach (string text in node.GetValues(KeyPart))
+            {
+                string[] words = text.Split(' ');
+                var part = new StandingLoopPart { Orbit = -1 };
+                if (words.Length != 5 || ship.Parts.Count == MaxLoopParts)
+                    return Bad(KeyPart, out reason);
+                if (!TryReadNumbers(KeyPart, words, 0, 4, out double[] n, out reason))
+                    return false;
+                part.AfterSeconds = n[0];
+                part.RecordedUT = n[1];
+                part.Seconds = n[2];
+                part.TurnDegrees = n[3];
+                part.Stands = words[4] == PartStands;
+                if (!part.Stands && words[4] != PartAsRecorded
+                    && !(int.TryParse(words[4], NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopParts))
+                    return Bad(KeyPart, out reason);
+                if (part.AfterSeconds < 0.0 || part.AfterSeconds < free - LoopPartSlack || !(part.Seconds > 0.0) || Math.Abs(part.TurnDegrees) > 360.0)
+                    return Bad(KeyPart, out reason);
+                free = part.UntilSeconds;
+                orbits = Math.Max(orbits, part.Orbit + 1);
+                ship.Parts.Add(part);
+            }
+            return ship.Parts.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + KeyPart, out reason);
+        }
+
+        private static bool TryReadLaunchOrbit(string text, out OrbitSegment orbit, out string reason)
+        {
+            orbit = new OrbitSegment();
+            // A body of a planet pack may have a blank in its name.
+            string[] words = text.Split(' ');
+            int first = words.Length - 7;
+            if (first < 1)
+                return Bad(KeyOrbit, out reason);
+            if (!TryReadNumbers(KeyOrbit, words, first, 7, out double[] n, out reason))
+                return false;
+            orbit.bodyName = string.Join(" ", words, 0, first);
+            orbit.semiMajorAxis = n[0];
+            orbit.eccentricity = n[1];
+            orbit.inclination = n[2];
+            orbit.longitudeOfAscendingNode = n[3];
+            orbit.argumentOfPeriapsis = n[4];
+            orbit.meanAnomalyAtEpoch = n[5];
+            orbit.epoch = n[6];
+            // A closed orbit is wide, an open one is less than nothing wide: no other can be flown.
+            return orbit.bodyName.Length > 0 && orbit.eccentricity >= 0.0 && (orbit.eccentricity < 1.0 ? orbit.semiMajorAxis > 0.0 : orbit.semiMajorAxis < 0.0)
+                || Bad(KeyOrbit, out reason);
+        }
+
+        private static bool TryReadNumbers(string key, string[] words, int from, int count, out double[] values, out string reason)
+        {
+            values = new double[count];
+            reason = null;
+            for (int i = 0; i < count; i++)
+            {
+                if (!double.TryParse(words[from + i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+                    return Bad(key, out reason);
+                if (double.IsNaN(values[i]) || double.IsInfinity(values[i]))
+                    return Refuse(BadNumberPrefix + key, out reason);
+            }
+            return true;
+        }
+    }
+}

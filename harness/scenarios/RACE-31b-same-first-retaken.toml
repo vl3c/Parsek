@@ -2,7 +2,7 @@ schema = 1
 id = "RACE-31b-same-first-retaken"
 tier = "operator"
 # =====================================================================================
-# THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: BOB'S HALF. FLOWN ONCE, 2026-12-27; owes a green one.
+# THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: BOB'S HALF. LIVE-PROVEN 2026-12-27 on 2de90d1a7a, both halves at the first attempt.
 # RACE-31a's header says what the pair proves, how it is started and how to read a red one. Bob's part is
 # RACE-25's without the money: a hop on day 2, past Ana's orbit of day 3, the rewind, and an orbit on day 2.
 # =====================================================================================

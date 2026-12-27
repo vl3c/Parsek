@@ -87,6 +87,7 @@ class CleanFolderTests(_Base):
             # Flown in a game (RCA-1): Ana shared three times, Bob has joined.
             "flown-orbit": [(0, 3, 3, 3, 2, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             "friend-loops": [(0, 2, 2, 2, 1, 0, 0, 0)],
+            "friend-mun-loop": [(0, 1, 1, 1, 0, 0, 0, 0)],
             "friend-nearby": [(0, 0, 0, 0, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "holder-gen1": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen2": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
@@ -98,6 +99,7 @@ class CleanFolderTests(_Base):
             # Cora's first share is gone: her one gap.
             "scoring-marks": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 3, 3, 3, 2, 0, 0, 0),
                               (2, 1, 2, 2, 0, 0, 0, 0)],
+            "thirty-loops": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0), (2, 1, 1, 1, 0, 0, 0, 0)],
             "three-rivals": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0),
                              (2, 3, 3, 3, 2, 0, 0, 0)],
             # Ada's conflict copies are no part of the exchange. Bela's newest is half there.

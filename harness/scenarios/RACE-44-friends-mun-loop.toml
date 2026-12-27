@@ -1,0 +1,177 @@
+schema = 1
+id = "RACE-44-friends-mun-loop"
+tier = "operator"
+# =====================================================================================
+# A FRIEND'S LOOP TO THE MUN FLIES IN THIS PLAYER'S GAME, LAUNCH BY LAUNCH
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run
+# 2026-12-27_0850). Its picture was too close to Kerbin to show the Mun; the two pictures of the map are new since and not flown.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-mun-loop`) and is in a flight of his own. Her flight past
+# the Mun (28000 s) is looped, and her standing tells fifteen launches, one each 51007.2 s from 73007.2 s on, each turned
+# in space by as much as the pad has turned since her own flight, with the coast as an orbit of the launch's own:
+#   73110 s   launch 0 (the lane's log counts from 0) climbs from her pad
+#   81000 s   it coasts; the orbit on the map is turned by 132.12 degrees
+#   96000 s   it is at the Mun, on an orbit turned by as much (two pictures of the map: Kerbin with the way out to the Mun, and the
+#             Mun with the ship passing it)
+#   124115 s  launch 1 climbs
+#   198000 s  launch 2 is at the Mun
+#   759000 s  a warp over ten launches later, launch 13 is
+# and in the Tracking Station launch 14, the last: it climbs, coasts, is at the Mun, and is gone when it is over. In
+# every reading none is a vessel, has a collider or relays.
+#
+# WHAT IT DOES NOT PROVE. That the launches are the ones Ada's own game flies: the folder is written by a builder
+# (LaunchListTests.Drawn has the committed flights, and compares where each ship is drawn to a metre). How the climb
+# looks from her pad: Dan is on another one.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race44LaneLogTests (xUnit), as RACE-43 has it: the game's own join,
+# exchange, import and places over a copy of the folder; every kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `loopShips` missing in the `[RivalStore] built` line: read its `notLooped[reason]`.
+#   - `lan=0.00` in a `map orbit` line: the launch is drawn where her own flight was, not turned.
+#   - `launch is shown in part only`: the budget for one launch is too small, a product defect.
+#   - no `map orbit` line for the coast: the icon was not on the map yet at 73110 s; read `map vessel built`.
+#   - `[RivalLane] stopped for this scene`: the lane threw, a product defect.
+#
+# TIME. One boot, one new game, one launch, warps of 750000 s at the fastest rate the ground allows, one visit of the
+# Tracking Station: about 240 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-43 plays loops that are not told launch by launch, and would
+# get as long again; (2) explicit UTs, each at least 60 s from a launch, a change of orbit and an end; (3)-(5) no burns, 5 s at normal
+# speed after each warp in flight so that a ghost is placed, and twice in the Tracking Station so that an icon has gone; (6) retry none, nothing in it is random; (7) recordings {0,0}:
+# nothing is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first green flight.
+# =====================================================================================
+description = "A friend's loop to the Mun in this player's game (multiplayer R7-12): Dan joins Ada's race, and in a flight of his own her looped flight climbs from her pad, coasts and passes the Mun at each launch her game listed, turned with the pad, also after a warp over ten of them and in the Tracking Station, where it is gone after the last."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-44", "career", "new-game", "editor", "tracking-station", "rivals", "loop"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-mun-loop"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" },expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" },expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race44-joined" },                           expect = "OK" },
+
+  # ---- his ship on the runway, and her first launch on its way ----
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "73105" },                                      expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "73110", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race44-climb" },                            expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "80995" },                                      expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "81000", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race44-coast" },                            expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "95995" },                                      expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "96000", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "EnterMapView",                                                                   expect = "OK", budget = 60 },
+  # From above. The Mun goes round 12000 km from Kerbin; the ship passes 1100 km from the middle of the Mun.
+  { cmd = "MapCamera",        args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot",args = { label = "race44-mun-on-map" },                       expect = "OK" },
+  { cmd = "MapCamera",        args = { focus = "Mun", pitch = "90", heading = "0", distance = "5000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot",args = { label = "race44-pass-of-the-mun" },                  expect = "OK" },
+  { cmd = "ExitMapView",                                                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race44-mun" },                              expect = "OK" },
+  # ---- the second, the third, and the fourteenth after a warp over ten ----
+  { cmd = "WarpToUT",         args = { ut = "124110" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "124115", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race44-second-climb" },                     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "197995" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "198000", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race44-third-mun" },                        expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "758995" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "759000", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race44-warped" },                           expect = "OK" },
+
+  # ---- the last one in the Tracking Station ----
+  { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
+  # Between two launches at normal speed, so the icon of the one before is gone and the last one gets its own.
+  { cmd = "WarpToUT",         args = { ut = "770000" },                                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "770005", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "787210" },                                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race44-station-climb" },                    expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "795000" },                                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race44-station-coast" },                    expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "810000" },                                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race44-station-mun" },                      expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "819995" },                                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "820000", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race44-station-over" },                     expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "race44-with-loop" },                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["join", "rival-loops"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- her flight and its loop are there ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,1,3/3\\s[\\s\\S]*?MISSIONMARK label=race44-joined ut=",
+  "MISSIONMARK label=race44-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=1 unplayable=0 [^\\n]* loopShips=1\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=1 [^\\n]*loopShips=1\\s[\\s\\S]*?MISSIONMARK label=race44-climb ut=",
+
+  # ---- the first launch: the climb, the coast on an orbit of its own, the Mun, turned by 132.12 degrees ----
+  "MISSIONMARK label=race44-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=5\\d{4} [\\s\\S]*?MISSIONMARK label=race44-climb ut=",
+  "MISSIONMARK label=race44-climb ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Kerbin sma=5600000 ecc=\\d\\.\\d+ startUT=73207\\.2 lan=132\\.1\\d\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=6\\d{6} [\\s\\S]*?MISSIONMARK label=race44-coast ut=",
+  "MISSIONMARK label=race44-coast ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Mun sma=-1074180 ecc=\\d\\.\\d+ startUT=89520\\.2 lan=132\\.1\\d\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Mun iconAlt=87\\d{4} [\\s\\S]*?MISSIONMARK label=race44-mun ut=",
+
+  # ---- the second, the third, and the fourteenth after a warp ----
+  "MISSIONMARK label=race44-mun ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=ada-mun launch=1 [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=5\\d{4} [\\s\\S]*?MISSIONMARK label=race44-second-climb ut=",
+  "MISSIONMARK label=race44-second-climb ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=ada-mun launch=2 [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Mun iconAlt=87\\d{4} [\\s\\S]*?MISSIONMARK label=race44-third-mun ut=",
+  "MISSIONMARK label=race44-third-mun ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=ada-mun launch=13 [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Mun iconAlt=87\\d{4} [\\s\\S]*?MISSIONMARK label=race44-warped ut=",
+
+  # ---- the last one in the Tracking Station, turned by 181.73 degrees, until it is over ----
+  "MISSIONMARK label=race44-warped ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=1 loopShips=1\\s[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-mun pid=\\d+ place=Sample body=Kerbin [\\s\\S]*?MISSIONMARK label=race44-station-climb ut=",
+  "MISSIONMARK label=race44-station-climb ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Kerbin sma=5600000 ecc=\\d\\.\\d+ startUT=787308\\.0 lan=181\\.7\\d\\s[\\s\\S]*?MISSIONMARK label=race44-station-coast ut=",
+  "MISSIONMARK label=race44-station-coast ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Mun sma=-1074180 ecc=\\d\\.\\d+ startUT=803621\\.0 lan=181\\.7\\d\\s[\\s\\S]*?MISSIONMARK label=race44-station-mun ut=",
+  "MISSIONMARK label=race44-station-mun ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=ada-mun pid=\\d+ [\\s\\S]*?MISSIONMARK label=race44-station-over ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

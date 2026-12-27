@@ -2054,14 +2054,15 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The rival world's own share of the loader rule (RaceLoaderFilesTests in
-        /// <c>scripts/arch/test_archview.py</c>): these three files name recording types, and a fourth
+        /// <c>scripts/arch/test_archview.py</c>): these four files name recording types, and a fifth
         /// is a decision, not a side effect.
         /// </summary>
         [Fact]
-        public void RivalLoaderFiles_AreTheseThree()
+        public void RivalLoaderFiles_AreTheseFour()
         {
             Assert.Equal(new[]
             {
+                "Source/Parsek/RaceWorld/RivalFlight.Launch.cs",
                 "Source/Parsek/RaceWorld/RivalFlight.cs",
                 "Source/Parsek/RaceWorld/RivalFlightLoader.Payload.cs",
                 "Source/Parsek/RaceWorld/RivalFlightLoader.cs",

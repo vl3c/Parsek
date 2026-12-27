@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The launches of a listed loop (<see cref="StandingLoop.IsListed"/>) from share to share. A row lists
+    /// <see cref="MostAhead"/> launches ahead of the clock and is left alone until <see cref="FewAhead"/> are left; then it
+    /// gets as many again and loses its oldest. A launch that was written stays as it was written for as long as the loop is
+    /// the same one. Pure.
+    /// </summary>
+    internal static class LoopLaunches
+    {
+        internal const int MostAhead = 12;
+        internal const int FewAhead = 4;
+        internal const int MostPast = 40;
+        /// <summary>In all: after some rewinds nearly every launch lies ahead of the clock.</summary>
+        internal const int Most = MostPast + MostAhead;
+
+        /// <summary>
+        /// A launch planned again is the one that was written when no date of it moved by more than this, in seconds, and no
+        /// angle by more than <see cref="NoiseDegrees"/>. A plan made twice comes out the same to the last digit (all committed
+        /// loops), so this is only for a build or a planet pack that counts a little differently: nobody can see it from
+        /// another game, and a changed loop moves its launches by far more.
+        /// </summary>
+        internal const double NoiseSeconds = 0.1;
+        internal const double NoiseDegrees = 0.01;
+        /// <summary>Of the size of an orbit, and its eccentricity.</summary>
+        internal const double NoiseOfOrbit = 1e-6;
+
+        /// <summary>Two launches fly the same way when each part is the same to this: the error of finding its date, and none of
+        /// the place, which is the date less the recorded one.</summary>
+        private const double SameEdgeSeconds = 5e-4;
+        private const double SamePlaceSeconds = 1e-4;
+        private const double SameTurnDegrees = 1e-9;
+
+        internal static int Ahead(StandingLoop loop, double nowUT) => loop.Launches.Count(l => l.UT > nowUT);
+
+        /// <summary>
+        /// The row as the next standing has it when the player still flies the same loop: <paramref name="row"/> itself while
+        /// enough launches are ahead. Null when the plan is another loop, also when its next launch leaves before the row's last
+        /// one is over, which is only so when that one is no longer in the plan.
+        /// </summary>
+        /// <param name="plan">The launches that are known now, one after the other with none left out between them.</param>
+        internal static StandingLoop GoOn(StandingLoop row, StandingLoop plan, double nowUT)
+        {
+            if (!row.IsListed || !plan.IsListed || !IsSameLoop(row, plan))
+                return null;
+            double first = row.Launches[0].UT, last = row.Launches[row.Launches.Count - 1].UT;
+            bool runsLow = Ahead(row, nowUT) <= FewAhead;
+            // After a rewind over more launches than are kept, those of the new date are missing at the front.
+            bool startsLate = plan.Launches[0].UT < first - NoiseSeconds;
+            if (!runsLow && !startsLate)
+                return row;
+            StandingLoop next = CopyWithout(row, l => false);
+            foreach (StandingLoopLaunch launch in plan.Launches)
+            {
+                if (launch.UT < first - NoiseSeconds || (runsLow && launch.UT > last + NoiseSeconds && Ahead(next, nowUT) < MostAhead))
+                    Add(next, plan.LoopWays[launch.Way], launch);
+            }
+            if (next.Launches.Count == row.Launches.Count)
+                return row;
+            next.Launches.Sort((a, b) => a.UT.CompareTo(b.UT));
+            for (int i = 1; i < next.Launches.Count; i++)
+            {
+                if (LeavesTooSoon(next, next.Launches[i - 1], next.Launches[i].UT))
+                    return null;
+            }
+            next = KeepPast(next, nowUT, MostPast);
+            // Those furthest ahead come back when they are wanted.
+            return next.Launches.Count <= Most ? next : CopyWithout(next, l => l.UT >= next.Launches[Most].UT);
+        }
+
+        /// <summary>How far two parts of a ship may reach into each other, in seconds: the reader of the own
+        /// game finds the date of a change to a thousandth (<c>LaunchStretchReader</c>).</summary>
+        internal const double PartSlack = 2e-3;
+
+        /// <summary>
+        /// How far two launches may reach into each other, in seconds: the date a launch leaves at and the one it is over at
+        /// were both written as an earlier plan had them, up to <see cref="NoiseSeconds"/> beside the plan the next one is of.
+        /// </summary>
+        internal const double LaunchSlack = 2.0 * NoiseSeconds + PartSlack;
+
+        /// <summary>Whether a launch after <paramref name="before"/> leaves before that one is over, for a writer and a reader alike.</summary>
+        internal static bool LeavesTooSoon(StandingLoop loop, StandingLoopLaunch before, double launchUT)
+            => launchUT < before.UT + loop.LoopWays[before.Way].Seconds - LaunchSlack;
+
+        /// <summary>The row with no more than <paramref name="most"/> launches that have left.</summary>
+        internal static StandingLoop KeepPast(StandingLoop row, double nowUT, int most)
+        {
+            int over = row.Launches.Count - Ahead(row, nowUT) - most;
+            // One row has one launch at least.
+            over = Math.Min(over, row.Launches.Count - 1);
+            if (over <= 0)
+                return row;
+            double from = row.Launches[over].UT;
+            return CopyWithout(row, l => l.UT < from);
+        }
+
+        /// <summary>A copy without some launches, and without the ways no launch is left of.</summary>
+        internal static StandingLoop CopyWithout(StandingLoop row, Func<StandingLoopLaunch, bool> leaveOut)
+        {
+            var copy = new StandingLoop
+            {
+                TreeId = row.TreeId, FirstUT = row.FirstUT, EverySeconds = row.EverySeconds, StartUT = row.StartUT, FromUT = row.FromUT, UntilUT = row.UntilUT,
+            };
+            copy.Ships.AddRange(row.Ships);
+            foreach (StandingLoopLaunch launch in row.Launches)
+            {
+                if (!leaveOut(launch))
+                    Add(copy, row.LoopWays[launch.Way], launch);
+            }
+            return copy;
+        }
+
+        /// <summary>Adds a launch at the end, with its way when none of the row's is the same.</summary>
+        internal static void Add(StandingLoop row, StandingLoopWay way, StandingLoopLaunch launch)
+        {
+            int at = row.LoopWays.FindIndex(w => IsSameWay(w, way, SameEdgeSeconds, SamePlaceSeconds, SameTurnDegrees));
+            if (at < 0)
+            {
+                at = row.LoopWays.Count;
+                row.LoopWays.Add(way);
+            }
+            var added = new StandingLoopLaunch { UT = launch.UT, TurnDegrees = launch.TurnDegrees, Way = at };
+            added.Orbits.AddRange(launch.Orbits);
+            row.Launches.Add(added);
+        }
+
+        /// <summary>
+        /// Every launch in the time that both tell of is in both. Where the plan begins after the row's last launch there is no
+        /// such time, and the row takes the new launches: its old ones were told as the loop was then.
+        /// </summary>
+        private static bool IsSameLoop(StandingLoop row, StandingLoop plan)
+        {
+            double from = Math.Max(row.Launches[0].UT, plan.Launches[0].UT) - NoiseSeconds;
+            double until = Math.Min(row.Launches[row.Launches.Count - 1].UT, plan.Launches[plan.Launches.Count - 1].UT) + NoiseSeconds;
+            List<StandingLoopLaunch> a = row.Launches.FindAll(l => l.UT >= from && l.UT <= until), b = plan.Launches.FindAll(l => l.UT >= from && l.UT <= until);
+            if (a.Count == 0 && b.Count == 0)
+                return plan.Launches[0].UT > row.Launches[0].UT;
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!IsSameLaunch(row, a[i], plan, b[i]))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsSameLaunch(StandingLoop row, StandingLoopLaunch a, StandingLoop plan, StandingLoopLaunch b)
+        {
+            if (Math.Abs(a.UT - b.UT) > NoiseSeconds || !IsSameAngle(a.TurnDegrees, b.TurnDegrees, NoiseDegrees) || a.Orbits.Count != b.Orbits.Count
+                || !IsSameWay(row.LoopWays[a.Way], plan.LoopWays[b.Way], NoiseSeconds, NoiseSeconds, NoiseDegrees))
+                return false;
+            for (int i = 0; i < a.Orbits.Count; i++)
+            {
+                if (!IsSameOrbit(a.Orbits[i], b.Orbits[i]))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsSameWay(StandingLoopWay a, StandingLoopWay b, double edge, double place, double degrees)
+        {
+            if (a == b)
+                return true;
+            if (a.Ships.Count != b.Ships.Count)
+                return false;
+            for (int i = 0; i < a.Ships.Count; i++)
+            {
+                List<StandingLoopPart> of = a.Ships[i].Parts, with = b.Ships[i].Parts;
+                if (a.Ships[i].RecordingId != b.Ships[i].RecordingId || of.Count != with.Count)
+                    return false;
+                for (int k = 0; k < of.Count; k++)
+                {
+                    StandingLoopPart p = of[k], q = with[k];
+                    if (p.Stands != q.Stands || p.Orbit != q.Orbit || Math.Abs(p.AfterSeconds - q.AfterSeconds) > edge || Math.Abs(p.UntilSeconds - q.UntilSeconds) > edge
+                        || Math.Abs((p.AfterSeconds - p.RecordedUT) - (q.AfterSeconds - q.RecordedUT)) > place || !IsSameAngle(p.TurnDegrees, q.TurnDegrees, degrees))
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        // Where the ship is on it is one number of the place, so it is held to the angle.
+        private static bool IsSameOrbit(OrbitSegment a, OrbitSegment b)
+            => a.bodyName == b.bodyName && Math.Abs(a.semiMajorAxis - b.semiMajorAxis) <= NoiseOfOrbit * Math.Abs(a.semiMajorAxis)
+                && Math.Abs(a.eccentricity - b.eccentricity) <= NoiseOfOrbit && IsSameAngle(a.inclination, b.inclination, NoiseDegrees)
+                && IsSameAngle(a.longitudeOfAscendingNode, b.longitudeOfAscendingNode, NoiseDegrees)
+                && IsSameAngle(a.argumentOfPeriapsis, b.argumentOfPeriapsis, NoiseDegrees)
+                && Math.Abs(a.meanAnomalyAtEpoch - b.meanAnomalyAtEpoch) <= NoiseDegrees * Math.PI / 180.0 && Math.Abs(a.epoch - b.epoch) <= NoiseSeconds;
+
+        private static bool IsSameAngle(double a, double b, double degrees) => Math.Abs(Math.IEEERemainder(a - b, 360.0)) <= degrees;
+    }
+}

@@ -1458,7 +1458,7 @@ Tracking Station and as ghosts nearby, without the Watch camera.
   PowerShell would only be a thing to keep in step. The names come from `RivalStore.cs`, `RivalFlight.cs`
   and `RivalLaneFrame.cs` (R3W-07 as built; there is no `RivalFlags.cs`): R3W-23 adds its flag file to
   `RivalStoreFiles`. A line of the list may end in `*` (the `RaceRivalLane.*` cells). A line no file needs
-  is red. `RivalLoaderFiles_AreTheseThree` pins the loader list.
+  is red. `RivalLoaderFiles_AreTheseFour` pins the loader list.
 
 ### R3W-28 Source gate: what the rival lane never calls
 

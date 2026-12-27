@@ -971,9 +971,13 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
 time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
 `docs/dev/plans/multiplayer/r7-owner-review.md`, R7-12.
-- Open: moons, planets and several ships at once (part 2), loops with stations (part 3), supply routes (part 4). Until then each shows its
-  flight once, and the owner's log says `loop not shared: tree= reason=`.
-- Open: the lanes RACE-43 and RACE-4, and the cost of many loops (RACE-45, part 2).
+- Built too (part 2, 2026-12-27): loops to moons and from an orbit round the Sun, launch by launch (`Missions/LaunchList.cs`,
+  `RaceCore/LoopLaunches.cs`, drawn by `RaceWorld/RivalFlight.Launch.cs`). A loop with an orbit round a body this install has not is counted as
+  `notLooped[orbit]` and shows its flight once.
+- Open: planets and several ships at once (part 2), loops with stations (part 3), supply routes (part 4). Until then each shows its
+  flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
+- RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. Open: its two new pictures, and a green flight of RACE-45 (thirty loops cost
+  0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.
 
 ---

@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: ANA'S HALF
 # (docs/dev/plans/multiplayer/r7-owner-review.md, "Two copies in place of a second person"; design
-# docs/dev/design-competitive-multiplayer.md 7.6, 7.8, 7.12). FLOWN ONCE, 2026-12-27; owes a green one.
+# docs/dev/design-competitive-multiplayer.md 7.6, 7.8, 7.12). LIVE-PROVEN 2026-12-27 on 2de90d1a7a, both halves at the first attempt.
 #
 # RACE-31a and RACE-31b are the two halves of the group RACE-31 and need the whole machine:
 #   python tools/parallel_runner.py run --name race-31 --ids RACE-31a-same-first-retaken --slots 2

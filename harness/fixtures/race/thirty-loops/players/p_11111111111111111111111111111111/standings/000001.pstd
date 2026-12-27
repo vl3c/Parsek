@@ -1,0 +1,1374 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T18:31:00Z
+	frontierUT = 50000
+	LOOK
+	{
+		displayName = Ada
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-0
+			tree = tree-ada-0
+			startUT = 300
+			endUT = 700
+			prec = a7155e1a88b4c6e1
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-1
+			tree = tree-ada-1
+			startUT = 1000
+			endUT = 7000
+			prec = 75d5fe0bb3ae4a13
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-2
+			tree = tree-ada-2
+			startUT = 1700
+			endUT = 2100
+			prec = 9e2f351cdb3d3c27
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-3
+			tree = tree-ada-3
+			startUT = 2400
+			endUT = 8400
+			prec = 0af28c17c595a1bc
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-4
+			tree = tree-ada-4
+			startUT = 22000
+			endUT = 50000
+			prec = f36911b44090d128
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-5
+			tree = tree-ada-5
+			startUT = 22000
+			endUT = 50000
+			prec = 6468895038dc8066
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-6
+			tree = tree-ada-6
+			startUT = 22000
+			endUT = 50000
+			prec = d59a9426fc7d919b
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-7
+			tree = tree-ada-7
+			startUT = 22000
+			endUT = 50000
+			prec = 53be4f93da89cdfe
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-8
+			tree = tree-ada-8
+			startUT = 22000
+			endUT = 50000
+			prec = 74e5c1d99c8ce941
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-9
+			tree = tree-ada-9
+			startUT = 22000
+			endUT = 50000
+			prec = 97047a1c6036bc69
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-0
+			hash = 4e390e49afabc747
+			proof = deb1473f7464ef12143587426cd09370b52c616fc21bba72bd5277492095fcc6
+		}
+		TREE
+		{
+			id = tree-ada-1
+			hash = 30273a71899a4ba4
+			proof = 4aa389a4be82a35864a6bcf6911e167e51683bf1cca79c19f39f414f46efb8b5
+		}
+		TREE
+		{
+			id = tree-ada-2
+			hash = 7eedd26029c92a21
+			proof = 039e072ad645222c15193fe09921b0009aea5f45237b2f7bafde1a3d459547c8
+		}
+		TREE
+		{
+			id = tree-ada-3
+			hash = d21174922e2d47a3
+			proof = 358a548168f396d8880820fd02a97762abdee979ce0961f660c1e7e1d8a92d58
+		}
+		TREE
+		{
+			id = tree-ada-4
+			hash = 16af0029f7e23656
+			proof = 61f3b1e7f03e1874c759cf7447cb1ec3a571a8981da56595299488d74cc1487a
+		}
+		TREE
+		{
+			id = tree-ada-5
+			hash = 9d5d94c7d57f4d49
+			proof = fa09e6de9c8715b20d0ae95ca6660c74e39a18cd3af8bfd940f35ab18a18cc14
+		}
+		TREE
+		{
+			id = tree-ada-6
+			hash = 9ee9ff6534d7d483
+			proof = 31bcc362ad97ac09da5d05444607a3c452785f0ce21ca06672203d9f8300205a
+		}
+		TREE
+		{
+			id = tree-ada-7
+			hash = 68604661f3faac05
+			proof = 8e6a7087a23e7225bd7af540553b6809a07c3d7b5f6fc74212ac77890cc34f6e
+		}
+		TREE
+		{
+			id = tree-ada-8
+			hash = a49da278e6c2fd94
+			proof = fdca4f902f397b6fa70dca9c55619758fe7bc76770dfcf503c8577648d3d61be
+		}
+		TREE
+		{
+			id = tree-ada-9
+			hash = 76c90164bf306232
+			proof = 5514da57f4504c7d2e392d80b63d730c0aa857cdc5304c2dd4a3a76dadc621a9
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 460
+			recordingId = ada-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-1
+			fromUT = 7000
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = ada-3
+			fromUT = 8400
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = ada-4
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-5
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-6
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-7
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-8
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-9
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+	}
+	LOOPS
+	{
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-0
+			firstUT = 60000
+			everyS = 600
+			startUT = 300
+			fromUT = 60000
+			untilUT = 
+			SHIP
+			{
+				recordingId = ada-0
+				startUT = 300
+				endUT = 700
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-1
+			firstUT = 44098.850366179649
+			everyS = 21549.425183089825
+			startUT = 1000
+			fromUT = 44098.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = ada-1
+				startUT = 1000
+				endUT = 7000
+				drawnUntilUT = 22549.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-2
+			firstUT = 60020
+			everyS = 600
+			startUT = 1700
+			fromUT = 60020
+			untilUT = 
+			SHIP
+			{
+				recordingId = ada-2
+				startUT = 1700
+				endUT = 2100
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-ada-3
+			firstUT = 45498.850366179649
+			everyS = 21549.425183089825
+			startUT = 2400
+			fromUT = 45498.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = ada-3
+				startUT = 2400
+				endUT = 8400
+				drawnUntilUT = 23949.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-4
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-4
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 838115.2
+				turn = 313.8426
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 889122.4
+				turn = 85.9578
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 940129.6
+				turn = 218.073
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 991136.8
+				turn = 350.1881
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 1042144
+				turn = 122.3033
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-5
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-5
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 838115.2
+				turn = 313.8426
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 889122.4
+				turn = 85.9578
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 940129.6
+				turn = 218.073
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 991136.8
+				turn = 350.1881
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 1042144
+				turn = 122.3033
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-6
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-6
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 838115.2
+				turn = 313.8426
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 889122.4
+				turn = 85.9578
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 940129.6
+				turn = 218.073
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 991136.8
+				turn = 350.1881
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 1042144
+				turn = 122.3033
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-7
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-7
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 838115.2
+				turn = 313.8426
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 889122.4
+				turn = 85.9578
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 940129.6
+				turn = 218.073
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 991136.8
+				turn = 350.1881
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 1042144
+				turn = 122.3033
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-8
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-8
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 838115.2
+				turn = 313.8426
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 889122.4
+				turn = 85.9578
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 940129.6
+				turn = 218.073
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 991136.8
+				turn = 350.1881
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 1042144
+				turn = 122.3033
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-9
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-9
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 838115.2
+				turn = 313.8426
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 889122.4
+				turn = 85.9578
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 940129.6
+				turn = 218.073
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 991136.8
+				turn = 350.1881
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 1042144
+				turn = 122.3033
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-0
+			name = Ada Hopper 0
+		}
+		VESSEL
+		{
+			id = ada-1
+			name = Ada Orbiter 1
+		}
+		VESSEL
+		{
+			id = ada-2
+			name = Ada Hopper 2
+		}
+		VESSEL
+		{
+			id = ada-3
+			name = Ada Orbiter 3
+		}
+		VESSEL
+		{
+			id = ada-4
+			name = Ada Scout 4
+		}
+		VESSEL
+		{
+			id = ada-5
+			name = Ada Scout 5
+		}
+		VESSEL
+		{
+			id = ada-6
+			name = Ada Scout 6
+		}
+		VESSEL
+		{
+			id = ada-7
+			name = Ada Scout 7
+		}
+		VESSEL
+		{
+			id = ada-8
+			name = Ada Scout 8
+		}
+		VESSEL
+		{
+			id = ada-9
+			name = Ada Scout 9
+		}
+		MISSION
+		{
+			id = tree-ada-0
+			name = Ada Hopper 0
+		}
+		MISSION
+		{
+			id = tree-ada-1
+			name = Ada Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-ada-2
+			name = Ada Hopper 2
+		}
+		MISSION
+		{
+			id = tree-ada-3
+			name = Ada Orbiter 3
+		}
+		MISSION
+		{
+			id = tree-ada-4
+			name = Ada Scout 4
+		}
+		MISSION
+		{
+			id = tree-ada-5
+			name = Ada Scout 5
+		}
+		MISSION
+		{
+			id = tree-ada-6
+			name = Ada Scout 6
+		}
+		MISSION
+		{
+			id = tree-ada-7
+			name = Ada Scout 7
+		}
+		MISSION
+		{
+			id = tree-ada-8
+			name = Ada Scout 8
+		}
+		MISSION
+		{
+			id = tree-ada-9
+			name = Ada Scout 9
+		}
+	}
+}
+// parsek-proof 22714 4e55ceb4f88d475128e8d4f9c9912c81fa43bce0dfbd523bf7c797ef8f15cbc2

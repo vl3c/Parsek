@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-26
+# Pinned from Parsek.dll 2026-12-27
 
 [crossTypeStaticWrites]
 bound = 55
@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 394
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -187,6 +187,8 @@ keys = [
     "Parsek.KspStatePatcher::PartitionContractsForPatch(System.Collections.Generic.IReadOnlyList`1<Parsek.KspStatePatcher/ContractFilterEntry>,System.Collections.Generic.IReadOnlyList`1<Parsek.KspStatePatcher/ContractFilterEntry>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.List`1<System.Guid>&,System.Collections.Generic.List`1<System.Guid>&,System.Collections.Generic.HashSet`1<System.Guid>&,System.Collections.Generic.HashSet`1<System.Guid>&)",
     "Parsek.KspStatePatcher::PatchRepeatableRecordNode(ProgressNode,int32,string,bool)",
     "Parsek.LaunchDustInfo::get_dustObject()",
+    "Parsek.LaunchShip::TryAt(float64,Parsek.LaunchStretch&)",
+    "Parsek.LaunchStretch::TurnAt(float64,float64)",
     "Parsek.Ledger::AddAction(Parsek.GameAction)",
     "Parsek.Ledger::AddActions(System.Collections.Generic.IEnumerable`1<Parsek.GameAction>)",
     "Parsek.Ledger::SaveToFile(string)",
@@ -555,8 +557,8 @@ keys = [
     "Parsek.RecordingOptimizer::CanAutoMerge",
     "Parsek.RecordingOptimizer::MergeInto",
     "Parsek.RecordingOptimizer::TrimBoringTailInternal",
-    "Parsek.RecordingsTableUI::DrawGroupTree",
-    "Parsek.RecordingsTableUI::DrawRecordingBlock",
+    "Parsek.RecordingsTableUI::DrawGroupHeaderRow",
+    "Parsek.RecordingsTableUI::DrawRecordingRow",
     "Parsek.RecordingsTableUI::DrawRecordingsTableHeader",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
     "Parsek.RevertInterceptor::DiscardReFlyHandler",

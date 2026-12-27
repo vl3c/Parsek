@@ -147,9 +147,9 @@ namespace Parsek.Tests.Race.Sim
             return own.DiscardsByPlayer();
         }
 
-        public string LoopsToken()
+        public string LoopsToken(IReadOnlyList<StandingLoop> shared)
         {
-            return own.LoopsToken();
+            return own.LoopsToken(shared);
         }
 
         public bool Prepare()
