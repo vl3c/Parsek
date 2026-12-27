@@ -35,12 +35,12 @@ id = "TSD-2-no-terminate-before-a-later-flight"
 # of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once. (7) 36 to 38 until
 # read. (8) operator. (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0845`, 210 s).
 # =============================================================================
 tier = "operator"
 description = "A ship with a committed later flight cannot be terminated: on cs-career-mun4 a ship flies to orbit, another mission is flown, the ship is flown on from the Tracking Station; after a Rewind to Launch of the mission in between the Tracking Station refuses to terminate the ship, past the end of its second flight it is there once and terminates as any ship, no pool moves, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
-tags = ["TSD-2", "career", "tracking-station", "terminate", "claimed-vessel", "rewind-hold", "ledger", "rewind", "rewind-to-launch", "switch-segment", "ground-truth", "ingame-batch", "pending-flight"]
+tags = ["TSD-2", "career", "tracking-station", "terminate", "claimed-vessel", "rewind-hold", "ledger", "rewind", "rewind-to-launch", "switch-segment", "ground-truth", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

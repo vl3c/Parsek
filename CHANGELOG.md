@@ -12,6 +12,8 @@ Not released yet.
   (REFLY-MERGE-LOSES-A-SHIP)
 - **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.
   (REFLOWN-SHIP-LOST-AFTER-A-REWIND)
+- **Flying beside another ship of the same launch after a rewind no longer pays a Rendezvous
+  record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
   part of it. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a

@@ -6,7 +6,7 @@ tier = "operator"
 # flight, presses F5, and then rewinds to A's launch. In the past he hires a kerbal, upgrades a
 # building and flies a second mission B. Then he changes his mind and presses F9: everything
 # must be as at the F5, and rewinding again must still work.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0841`, 234 s).
 #
 # WHY. The user guide tells him to do this ("a regular save before a rewind lets you go back with
 # F9", Other Mods and Rewinds; "Loading a save restores that save"). Read over every spec's
@@ -40,7 +40,7 @@ description = "Mission A is put into orbit, committed and quicksaved; Rewind to 
 instanceProfile = "stock-tree"
 tags = ["LBR-1", "career", "ledger", "quickload", "f9", "rewind", "rewind-to-launch",
         "same-craft-pid", "end-spawn", "tracking-station", "ground-truth",
-        "ingame-batch", "editor", "pending-flight"]
+        "ingame-batch", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"

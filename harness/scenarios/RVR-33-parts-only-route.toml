@@ -14,7 +14,7 @@ tier = "operator"
 #   - the hold can only name a part: `stored-part:evaChute`. Beside a resource the token always
 #     names the resource (RVR-16 could not reach it).
 #
-# HOST: rover-relay-c-parts-only, PARTLY EDITED: rover-relay-c-recorded (a real drive)
+# HOST: rover-relay-c-parts-only, PARTLY EDITED, NOT FLOWN: rover-relay-c-recorded (a real drive)
 # with its two fuel transfers edited out of the recorded amounts
 # (`harness/tools/build_rover_relay_c_parts_only.py`). The parts and the ships are as flown.
 # Replace it when a drive that moves only parts has been flown and recorded.
