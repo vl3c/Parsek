@@ -144,7 +144,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// In the store's order, then the ships that fly again and again (<see cref="RivalPlaces"/>): a slot number of
+        /// In order of time, then the ships that fly again and again (<see cref="RivalPlaces"/>): a slot number of
         /// <see cref="Engine"/> is an index of this list. Empty when the lane could not be built.
         /// </summary>
         internal IReadOnlyList<RivalFlight> Flights => policy != null ? places.Flights : new RivalFlight[0];

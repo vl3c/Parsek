@@ -1459,9 +1459,11 @@ landing, a dock, an undock, an EVA. Its next ghost was built only then and settl
 rival engine what the own lane tells its own: a piece of the same craft takes over the ghost (`PairOf`,
 `GhostSeamHandover`), at a dock or an undock the ending ghost is drawn on until the next ones are built
 (`seamSuccessors`, `SeamCarry`). `RivalPlaces` keeps its slots in order of time, so the ending one comes first.
-Looped ships go on in their own launch. A pause of over half a second in a chain is still blank (the own lane holds the
-ship there), and under a fast warp a dock may be. Tests: `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks`),
-`Race51LaneLogTests`. Lane: RACE-51 watches a landing and a dock frame by frame.
+Looped ships go on in their own launch. A loop has no place for the recording of two docked ships and draws its ship
+through the stay, so that recording is looked through (`GoesOnIn`): the ship leaves its station without a gap too. A pause of over half a second in a chain is still blank (the own lane holds the
+ship there), under a fast warp a dock may be, and a piece that the ghost limits refuse in its first frame blinks (the own
+lane has a bridge). Tests: `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks`), `TheShipGoesOn_*` in
+`Race46/49/50/51LaneLogTests`. Lane: RACE-51 watches a landing and a dock frame by frame.
 
 ---
 

@@ -636,7 +636,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *What was seen:* a rival's ship was gone for some frames wherever one of its recordings ends and the next begins. On a route that is at every landing, dock and undock.
 - *Now* `RivalSeams` tells the rival engine what the player's own lane tells its own: a piece of one craft takes over the ghost as it stands, and at a dock, an undock or an EVA the ending ghost is drawn on until
   the next ones are built. It reads the chain and the branch points of the shared tree file, so nothing in the files is new and flights shared before gain by it too.
-- *Proof:* `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks` over one list of recordings), `Race51LaneLogTests.TheShipGoesOn_WhereItsLandingAndItsDockEnd`. *Lane, not flown:* RACE-51 counts every frame without the ship.
+  A loop has no place for the recording of two docked ships; it is looked through, so a ship leaves its station without a gap as well.
+- *Proof:* `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks` over one list of recordings), `TheShipGoesOn_*` in `Race46/49/50/51LaneLogTests` over the folders of those lanes. *Lane, not flown:* RACE-51 counts every frame without the ship.
 
 ## 5. Two copies in place of a second person
 

@@ -17,6 +17,10 @@ namespace Parsek
         // Around its end a flight is looked at more closely.
         private const double NearSeconds = 2.0;
         private const double Epsilon = 1e-6;
+        // The number RivalPlaces.ShipOf gives the flight itself.
+        private const int TheFlightItself = -1;
+        // Branch points looked through for one: a file made by hand may hold thousands.
+        private const int MaxLookedThrough = 16;
 
         private sealed class ShipSeam
         {
@@ -43,10 +47,13 @@ namespace Parsek
             this.flights = flights;
             this.isSameCraft = isSameCraft;
             var openedBy = new Dictionary<(string, string, int, string), List<int>>();
+            var placed = new HashSet<(string, string, int)>();
+            var goesOnIn = new Dictionary<(string, string, int, string), int[]>();
             var chains = new Dictionary<(string, string, int, string, int), List<int>>();
             for (int i = 0; i < flights.Count; i++)
             {
                 RivalFlightHeader header = flights[i].Header;
+                placed.Add((header.PlayerId, header.RecordingId, shipOf(i)));
                 if (!string.IsNullOrEmpty(header.ChainId))
                     Add(chains, ChainKey(header, shipOf(i)), i);
                 if (!header.IsDebris && !string.IsNullOrEmpty(header.ParentBranchPointId))
@@ -66,15 +73,54 @@ namespace Parsek
                     seams.Add(new ShipSeam { From = i, Next = new[] { next }, IsPiece = true });
                     pieceBefore[next] = i;
                 }
-                else if (!string.IsNullOrEmpty(header.ChildBranchPointId)
-                    && openedBy.TryGetValue((header.PlayerId, header.TreeId, shipOf(i), header.ChildBranchPointId), out List<int> children))
-                    seams.Add(new ShipSeam { From = i, Next = children.ToArray() });
+                else if (!string.IsNullOrEmpty(header.ChildBranchPointId))
+                {
+                    var key = (header.PlayerId, header.TreeId, shipOf(i), header.ChildBranchPointId);
+                    if (!goesOnIn.TryGetValue(key, out int[] children))
+                        goesOnIn[key] = children = GoesOnIn(key, openedBy, chains, placed);
+                    if (children.Length > 0)
+                        seams.Add(new ShipSeam { From = i, Next = children });
+                }
             }
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "seams between flights: seams={0} pieces={1} flights={2}", seams.Count, pieceBefore.Count, flights.Count));
         }
 
         internal int Count => seams.Count;
+
+        /// <summary>
+        /// The slots of one ship that begin at a branch point. A loop leaves out the recording of the docked ships, and draws its
+        /// ship through the stay instead (<see cref="RivalFlight"/>); the ship then goes on where that recording ends, so a
+        /// recording that has no place of its own is looked through. The dates, asked for each frame, tell which of them it is.
+        /// </summary>
+        private int[] GoesOnIn((string PlayerId, string TreeId, int Number, string BranchPointId) from, Dictionary<(string, string, int, string), List<int>> openedBy,
+            Dictionary<(string, string, int, string, int), List<int>> chains, HashSet<(string, string, int)> placed)
+        {
+            var slots = new List<int>();
+            var points = new List<string> { from.BranchPointId };
+            for (int k = 0; k < points.Count && k < MaxLookedThrough; k++)
+            {
+                if (openedBy.TryGetValue((from.PlayerId, from.TreeId, from.Number, points[k]), out List<int> own))
+                    slots.AddRange(own);
+                if (from.Number == TheFlightItself || !openedBy.TryGetValue((from.PlayerId, from.TreeId, TheFlightItself, points[k]), out List<int> flown))
+                    continue;
+                foreach (int slot in flown)
+                {
+                    RivalFlightHeader last = flights[slot].Header;
+                    if (placed.Contains((last.PlayerId, last.RecordingId, from.Number)))
+                        continue;
+                    // The point after a stay that was cut is on its last piece.
+                    if (!string.IsNullOrEmpty(last.ChainId))
+                    {
+                        List<int> pieces = chains[ChainKey(last, TheFlightItself)];
+                        last = flights[pieces[pieces.Count - 1]].Header;
+                    }
+                    if (!string.IsNullOrEmpty(last.ChildBranchPointId) && points.Count < MaxLookedThrough && !points.Contains(last.ChildBranchPointId))
+                        points.Add(last.ChildBranchPointId);
+                }
+            }
+            return slots.ToArray();
+        }
 
         private static (string, string, int, string, int) ChainKey(RivalFlightHeader header, int ship)
             => (header.PlayerId, header.TreeId, ship, header.ChainId, header.ChainBranch);

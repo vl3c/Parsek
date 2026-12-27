@@ -140,6 +140,35 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1, 3, 5 }, new[] { 0, 2, 4 }.Select(i => flags[i].seamSuccessors.Single()));
         }
 
+        /// <summary>A loop has no place for the recording of the docked ships; its ship is drawn through the stay instead.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AShipThatLeavesItsStation_GoesOnPastTheRecordingOfTheStay(bool stayWasCut)
+        {
+            Recording ship = Rec("ship", 100, 300, to: "dock"), after = Rec("after", 300.04, 400, from: "undock");
+            Recording[] stay = stayWasCut
+                ? new[] { Rec("stay", 200, 250, "chain", 0, from: "dock"), Rec("stay2", 250, 300, "chain", 1, to: "undock") }
+                : new[] { Rec("stay", 200, 300, from: "dock", to: "undock") };
+            RivalFlight[] flights = Flights(stay.Concat(new[] { ship, after, ship, after }).ToArray());
+            int n = stay.Length;
+            TrajectoryPlaybackFlags[] flags = Stamped(300.02, flights, shipOf: i => i < n + 2 ? -1 : 0);
+            Assert.Equal(new[] { n + 3 }, flags[n + 2].seamSuccessors);
+            // The flight itself has the recording of the stay.
+            Assert.Null(flags[n].seamSuccessors);
+            // So has a loop that has a place for it.
+            flights = flights.Concat(Flights(stay)).ToArray();
+            Assert.Null(Stamped(300.02, flights, shipOf: i => i < n + 2 ? -1 : 0)[n + 2].seamSuccessors);
+        }
+
+        [Fact]
+        public void BranchPointsThatLeadInACircle_AreFollowedOnce()
+        {
+            Recording a = Rec("a", 100, 200, from: "p", to: "p"), b = Rec("b", 100, 200, from: "p", to: "q"), c = Rec("c", 100, 200, from: "q", to: "p");
+            RivalFlight[] flights = Flights(a, b, c, Rec("ship", 100, 200, to: "p"));
+            Assert.Null(Stamped(200.02, flights, shipOf: i => i < 3 ? -1 : 0)[3].seamSuccessors);
+        }
+
         /// <summary>The place of the ship has the next launch already, or still the one before.</summary>
         [Fact]
         public void AnotherLaunchInThePlace_IsNotWhereTheShipGoesOn()
