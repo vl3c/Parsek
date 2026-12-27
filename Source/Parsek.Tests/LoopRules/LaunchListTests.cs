@@ -243,7 +243,7 @@ namespace Parsek.Tests.LoopRules
         {
             "dres-orbit", "duna-aerocapture", "duna-direct", "duna-direct-landing", "duna-ike", "duna-long-park-landing", "duna-one", "duna-park",
             "duna-slow-trip", "eeloo-orbit", "eve-gilly", "jool-laythe-bop",
-            "jool-bop", "jool-laythe", "jool-orbit", "jool-pol", "jool-tour", "jool-tylo", "jool-vall", "kerbin-return", "minmus-ground-duna", "moho-orbit",
+            "jool-bop", "jool-laythe", "jool-orbit", "jool-pol", "jool-tour", "jool-tylo", "jool-vall", "kerbin-return", "minmus-duna", "minmus-ground-duna", "minmus-kpark-duna", "moho-orbit",
             "mun-duna",
         };
 

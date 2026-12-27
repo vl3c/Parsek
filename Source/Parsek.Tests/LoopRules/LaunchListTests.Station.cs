@@ -124,7 +124,8 @@ namespace Parsek.Tests.LoopRules
 
         // A ship on the way beside the station it flies to has that place from the samples of the other, seconds apart: the own
         // game draws the depot of this one up to 5 m beside its path, and a friend on it.
-        private static double Within(string fixture) => fixture == "depot-route-recorded" ? 5.0 : 1.0;
+        // A ship that waits on a parking orbit goes round as far beside it as its last sample was, 7.8 m here; it is told on it.
+        private static double Within(string fixture) => fixture == "depot-route-recorded" ? 5.0 : fixture == "minmus-station-recorded" ? 8.0 : 1.0;
 
         /// <summary>The station where the row has it, for a viewer whose game shows no such station.</summary>
         [Theory]
@@ -132,11 +133,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-second-dock-recorded")]
         [InlineData("bdock-relative-recorded")]
         [InlineData("depot-route-recorded")]
+        [InlineData("minmus-station-recorded")]
         public void AFriendSeesEachShipAtHisStation_WhereItsOwnerDoes(string fixture)
         {
             Drawn drawn = FlyBeside(fixture);
             WriteWhatIsSaid();
-            Assert.True(drawn.Worst <= Within(fixture) && drawn.WorstOnMap <= 1.0 && drawn.WorstFading < 500.0, drawn.Worst + " m: " + drawn.Where);
+            Assert.True(drawn.Worst <= Within(fixture) && drawn.WorstOnMap <= (fixture == "depot-route-recorded" ? 1.0 : Within(fixture)) && drawn.WorstFading < 500.0, drawn.Worst + " m: " + drawn.Where);
             Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.Contains(rows[0].LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides), b => b.RecordingId != null && b.Places.Count > 0);
         }
@@ -147,6 +149,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-second-dock-recorded")]
         [InlineData("bdock-relative-recorded")]
         [InlineData("depot-route-recorded")]
+        [InlineData("minmus-station-recorded")]
         public void TheShipDocks_WithTheStationTheViewerSees(string fixture)
         {
             Drawn drawn = FlyBeside(fixture, loop => SeeTheStation(fixture, loop, 0.0));

@@ -417,7 +417,7 @@ namespace Parsek
 
             /// <summary>How <see cref="Place"/> moves a sample of recorded time <paramref name="ut"/>: onto an aimed coast, or
             /// with the station from where it was recorded (<paramref name="stationThen"/> with
-            /// <paramref name="stationThenOffset"/>) to where it is. False for one that stays. Pure.</summary>
+            /// <paramref name="stationThenOffset"/>, before <see cref="Tilt"/>) to where it is. False for one that stays. Pure.</summary>
             internal bool TryTellMove(double ut, out OrbitSegment? coast, out OrbitSegment stationThen, out Vector3d stationThenOffset)
             {
                 coast = null;
@@ -431,12 +431,11 @@ namespace Parsek
                 return true;
             }
 
-            /// <summary>The approach among what aims a launch, with nothing tilted on the way to it; null for none.</summary>
-            internal static AimedApproach Of(IAimedLaunch aim)
-            {
-                AimedApproach found = aim as AimedApproach ?? (aim as AfterAMoon)?.Then;
-                return found?.tilt == null ? found : null;
-            }
+            /// <summary>The approach among what aims a launch; null for none.</summary>
+            internal static AimedApproach Of(IAimedLaunch aim) => aim as AimedApproach ?? (aim as AfterAMoon)?.Then;
+
+            /// <summary>How what was recorded on the way is turned into the station's orbit first; null for nothing.</summary>
+            internal TrajectoryMath.AxisTurn? Tilt => tilt;
 
             public bool TryGetAimedSegments(
                 string recordingId, List<OrbitSegment> recorded, double offsetSeconds,

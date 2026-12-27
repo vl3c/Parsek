@@ -126,6 +126,7 @@ namespace Parsek
             }
             var added = new StandingLoopLaunch { UT = launch.UT, TurnDegrees = launch.TurnDegrees, Way = at };
             added.Orbits.AddRange(launch.Orbits);
+            added.Tilts.AddRange(launch.Tilts);
             row.Launches.Add(added);
         }
 
@@ -160,7 +161,17 @@ namespace Parsek
                 if (!(IsOfAStation(row.LoopWays[a.Way], i) ? IsSameStation(a.Orbits[i], b.Orbits[i]) : IsSameOrbit(a.Orbits[i], b.Orbits[i])))
                     return false;
             }
-            return true;
+            return a.Tilts.Count == b.Tilts.Count && a.Tilts.TrueForAll(t => b.Tilts.Exists(u => IsSameTilt(t, u)));
+        }
+
+        // A small turn about any axis is nearly none: the two are held together by their axes made as long as the angle. It follows the
+        // orbit of a station.
+        private static bool IsSameTilt(StandingLoopTilt a, StandingLoopTilt b)
+        {
+            const double rad = Math.PI / 180.0;
+            double up = a.Degrees * Math.Sin(a.AxisLatitude * rad) - b.Degrees * Math.Sin(b.AxisLatitude * rad), p = a.Degrees * Math.Cos(a.AxisLatitude * rad), q = b.Degrees * Math.Cos(b.AxisLatitude * rad);
+            double x = p * Math.Cos(a.AxisLongitude * rad) - q * Math.Cos(b.AxisLongitude * rad), y = p * Math.Sin(a.AxisLongitude * rad) - q * Math.Sin(b.AxisLongitude * rad);
+            return a.BodyName == b.BodyName && Math.Sqrt(x * x + y * y + up * up) <= StationDegrees;
         }
 
         private static bool IsOfAStation(StandingLoopWay way, int orbit) => way.Ships.Exists(s => s.Besides.Exists(b => b.Orbit == orbit));

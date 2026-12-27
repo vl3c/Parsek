@@ -126,6 +126,29 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ALaunchTurnedIntoTheOrbitOfAStation_IsReadAndWritten()
+        {
+            Standing s = Read(With(Listed(change: r =>
+            {
+                r.GetNodes("LAUNCH")[1].AddValue("tilt", "Planet Nine -12.5 170.25 6.0000000000000009");
+                r.GetNodes("LAUNCH")[1].AddValue("tilt", "Mun 0 -90 -180");
+            }), Listed("90000", "", r =>
+            {
+                r.RemoveNode("LAUNCH");
+                r.GetNode("LAUNCH").SetValue("ut", "90000");
+                r.GetNode("LAUNCH").AddValue("tilt", "Mun 1 2 3");
+                r.GetNode("LAUNCH").AddValue("tilt", "Mun 1 2 4");
+            })));
+            Assert.Equal(new[] { "bad-value:tilt" }, s.LoopsPassedOver);
+            byte[] bytes = StandingCodec.Write(s, 1);
+            StandingLoop loop = Read(bytes).Loops.Single();
+            Assert.Empty(loop.Launches[0].Tilts);
+            Assert.Equal(new[] { ("Planet Nine", -12.5, 170.25, 6.0000000000000009), ("Mun", 0.0, -90.0, -180.0) },
+                loop.Launches[1].Tilts.Select(t => (t.BodyName, t.AxisLatitude, t.AxisLongitude, t.Degrees)));
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+        }
+
+        [Fact]
         public void OneShip_HasOneRowAtADate()
         {
             Action<ConfigNode> second = Listed(change: r => r.SetValue("number", "1", true));
@@ -183,6 +206,12 @@ namespace Parsek.Tests
         [InlineData("LAUNCH", "orbit", "Kerbin -25461697 0.95 24 65 11 2.5 100", "bad-value:orbit")]
         [InlineData("LAUNCH", "orbit", "Kerbin 25461697 1.5 24 65 11 2.5 100", "bad-value:orbit")]
         [InlineData("LAUNCH", "orbit", "Kerbin 25461697 -0.5 24 65 11 2.5 100", "bad-value:orbit")]
+        [InlineData("LAUNCH", "tilt", "Mun 10 20", "bad-value:tilt")]
+        [InlineData("LAUNCH", "tilt", "10 20 30", "bad-value:tilt")]
+        [InlineData("LAUNCH", "tilt", "Mun 10 20 NaN", "bad-number:tilt")]
+        [InlineData("LAUNCH", "tilt", "Mun 91 20 30", "bad-value:tilt")]
+        [InlineData("LAUNCH", "tilt", "Mun 10 -361 30", "bad-value:tilt")]
+        [InlineData("LAUNCH", "tilt", "Mun 10 20 181", "bad-value:tilt")]
         public void OneWrongValue_CostsThatLoopAlone(string path, string key, string value, string why)
         {
             Standing s = Read(With(Listed("2000", "3000", row =>

@@ -154,7 +154,8 @@ namespace Parsek.Tests
             // When a loop flies and what it shows: never what it carries, or the vessel it docks with (design 4.3).
             Assert.Equal("TreeId FirstUT EverySeconds StartUT FromUT UntilUT Number Ships LoopWays Launches", fields(typeof(StandingLoop)));
             Assert.Equal("RecordingId StartUT EndUT DrawnUntilUT", fields(typeof(StandingLoopShip)));
-            Assert.Equal("UT TurnDegrees Way Orbits", fields(typeof(StandingLoopLaunch)));
+            Assert.Equal("UT TurnDegrees Way Orbits Tilts", fields(typeof(StandingLoopLaunch)));
+            Assert.Equal("BodyName AxisLatitude AxisLongitude Degrees", fields(typeof(StandingLoopTilt)));
             Assert.Equal("Ships", fields(typeof(StandingLoopWay)));
             Assert.Equal("RecordingId Parts Besides", fields(typeof(StandingLoopWayShip)));
             Assert.Equal("AfterSeconds RecordedUT Seconds TurnDegrees Stands InSpace Orbit Beside", fields(typeof(StandingLoopPart)));

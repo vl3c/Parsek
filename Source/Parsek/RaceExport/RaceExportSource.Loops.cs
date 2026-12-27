@@ -176,6 +176,7 @@ namespace Parsek
                     var told = new List<LaunchSide>();
                     foreach (LaunchStretch stretch in ship.Stretches)
                     {
+                        AddTilt(launch, stretch);
                         // A docked ship is turned with its station.
                         double turn = stretch.AtStation != null && stretch.Stands ? 0.0 : Math.IEEERemainder(stretch.TurnDegrees - launch.TurnDegrees, 360.0);
                         of.Parts.Add(new StandingLoopPart
@@ -193,6 +194,14 @@ namespace Parsek
                 LoopLaunches.Add(row, way, launch);
             }
             return row;
+        }
+
+        private static void AddTilt(StandingLoopLaunch launch, LaunchStretch stretch)
+        {
+            if (!stretch.Tilt.HasValue || launch.Tilts.Exists(t => t.BodyName == stretch.Body))
+                return;
+            stretch.Tilt.Value.ToAxisPlace(out double latitude, out double longitude, out double degrees);
+            launch.Tilts.Add(new StandingLoopTilt { BodyName = stretch.Body, AxisLatitude = latitude, AxisLongitude = longitude, Degrees = degrees });
         }
 
         private static int OrbitOf(StandingLoopLaunch launch, OrbitSegment orbit)

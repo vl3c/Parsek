@@ -54,6 +54,29 @@ namespace Parsek.Tests
         private string Text(double now) => string.Join("; ", rows.Select(r => FormattableString.Invariant($"{r.TreeId} {r.FromUT}..{r.UntilUT} ")
             + (r.IsListed ? r.Launches.Count - LoopLaunches.Ahead(r, now) + "+" + LoopLaunches.Ahead(r, now) : "even")));
 
+        /// <summary>The turn into a station's orbit is worked out from where that station is now, which shakes a little; by more it is
+        /// another launch. Two small turns about far-apart axes are nearly the same one.</summary>
+        [Theory]
+        [InlineData(10.0, 20.0, 6.0, 1)]
+        [InlineData(10.0, 20.0, 6.05, 1)]
+        [InlineData(-10.0, 200.0, -6.0, 1)]
+        [InlineData(10.0, 20.0, 6.2, 2)]
+        [InlineData(14.0, 20.0, 6.0, 2)]
+        [InlineData(null, 0.0, 0.0, 2)]
+        public void ALaunchTurnedOtherwise_IsAnotherLoop(double? latitude, double longitude, double degrees, int loops)
+        {
+            Func<StandingLoop, double?, double, double, StandingLoop> tilted = (loop, lat, lon, by) =>
+            {
+                foreach (StandingLoopLaunch launch in loop.Launches)
+                    if (lat.HasValue)
+                        launch.Tilts.Add(new StandingLoopTilt { BodyName = "Mun", AxisLatitude = lat.Value, AxisLongitude = lon, Degrees = by });
+                return loop;
+            };
+            Share(40000, tilted(Plan(40000), 10.0, 20.0, 6.0));
+            Share(50001, tilted(Plan(50001), latitude, longitude, degrees));
+            Assert.Equal(loops, rows.Count);
+        }
+
         [Fact]
         public void TwelveAhead_AreFilledUpWhenFourAreLeft_AndTheNewestFortyArePast()
         {
