@@ -160,6 +160,45 @@ namespace Parsek.Tests.LoopRules
                 }
         }
 
+        // catches: the flight's own lander, recorded beside its ship, taken for a station that comes round again: the loop then
+        // had no launch rule and left with its moon somewhere else. One that ran so before the rules of 1.0.7 lands its
+        // ships first.
+        [Theory]
+        [InlineData("Mun", false)]
+        [InlineData("Mun", true)]
+        [InlineData("Minmus and home", false)]
+        public void ALanderRecordedAgainstItsShip_IsNoStationTheLoopWaitsFor(string trip, bool ranBefore)
+        {
+            ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
+            var (stops, lander) = Trips[trip];
+            double stay = MotherShip.StayToMeet(stops, lander, Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(stay));
+            f.Name = trip;
+            MotherShip.Meeting m = MotherShip.Part(f, stops(stay), lander, 0.9);
+            LandingCompanionTests.CloseIn(world, f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked),
+                f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
+            f.PutInStore();
+            var log = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.DoesNotContain(log, s => s.Contains("UnsupportedRendezvous"));
+            Assert.NotNull(l.Unit.RelaunchSchedule?.LadderGrid as MoonTurn);
+            if (ranBefore)
+            {
+                double loadUT = l.Mission.LoopAnchorUT + 3.4 * GhostPlaybackLogic.PlayedSpanSeconds(l.Unit);
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                Assert.Contains(log, s => s.Contains("one ship at a time hand-over") && s.Contains("finishes=ships-under-way"));
+                Assert.True(FirstPassLandingTests.ShipsAt(l, loadUT).Count > 1);
+                Assert.NotNull(l.Unit.RelaunchSchedule?.LadderGrid as MoonTurn);
+                Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, loadUT) >= l.Unit.EarlierRun.UntilUT - 1e-3);
+            }
+            Assert.False(GhostPlaybackLogic.OverlapsItself(l.Unit));
+        }
+
         [Theory]
         [InlineData("A Mun B", 0.5, true)]
         [InlineData("A up B", 0.02, false)]

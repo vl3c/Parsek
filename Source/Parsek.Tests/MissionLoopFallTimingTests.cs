@@ -266,7 +266,7 @@ namespace Parsek.Tests
 
             var auto = BuildOne(tree, committed, Loop(LoopTimeUnit.Auto));
             Assert.Equal(span, auto.CadenceSeconds);
-            Assert.Equal(30, auto.OverlapCadenceSeconds);
+            Assert.False(GhostPlaybackLogic.OverlapsItself(auto)); // nobody asked for copies
 
             // the cap: span / 20, not the fall / 20 (which would read 15)
             var cap = BuildOne(tree, committed, Loop(LoopTimeUnit.Sec, 5));

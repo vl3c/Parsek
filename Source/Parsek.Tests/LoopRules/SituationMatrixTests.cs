@@ -138,7 +138,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-station-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "gilly-orbit-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "bop-orbit-recorded").Meets(),
-            Row(Situations.PlanetToTiltedMoon, Loop, "pol-orbit-recorded").Gap(S5Moon, EdgeJump(0.0263)),
+            Row(Situations.PlanetToTiltedMoon, Loop, "pol-orbit-recorded").Meets(),
         };
 
         internal static IEnumerable<MatrixRow> AllRows => Rows;

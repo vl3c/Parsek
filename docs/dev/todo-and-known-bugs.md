@@ -21,6 +21,38 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career, not flown]
+
+- Seen: near one planet a loop flies one ship at a time (`route-and-loop-rules.md`, "Loops too", owner 2026-12-25), but a loop nobody gave an interval sent a ship every 10 s or 20 of them for each flight. A Mun or Minmus flight then left at times its moon was somewhere else.
+- Cause: the interval a mission is made with (10 s) and Auto were read as if the player had asked for that many copies (`MissionLoopUnitBuilder`, the overlap cadence from `ComputeEffectiveLaunchCadence`), and `LaunchPlan.AsRecorded` and `TimeByWholePeriods` kept it. Only the methods that aim a flight launched one ship at a time.
+- Fix: an interval nobody set (`IsUntouchedInterval`) makes the overlap cadence the span clock's own (`LaunchSettings.UntouchedFliesOneShip`). An interval set by hand is flown as before, and between planets a ship still leaves in every window. A flight that goes on round the Sun for longer than one window stays a tour (`OverlapsAtItsWindows`): the one ship at a time alone would have turned it like a moon flight and left its burns out there up to 1,400 km off their path.
+- A loop that ran before (`loopRules107FromUT`, design 7.5a "One ship at a time"): every ship under way flies to its end, no other leaves on the old clock, and the first launch of today's timing follows.
+- Tests: `OneShipAtATimeTests`, `TourReplayTests`, `ForgedMatrixTests`, `MoonTurnLoopTests.ALoopThatFliesSeveralAtOnce_KeepsDoingSo`.
+- OPEN: a loop whose interval nobody set still keeps its docked time (`MissionLoopUnitBuilder.StaticCuts` asks its own `CopiesOverlap`, which reads the 10 s or Auto as copies: `stay cuts refused: overlapping-copies`), though it flies one ship at a time now. Left as it was, because the docked time is being changed on its own.
+- OPEN: lanes that ask for the old launches and have to be changed before they fly again. GS-12 (lines 250 and 251, `overlapCadence=30 overlaps=yes` at Auto). V16M (1095), V16T (565), V28M, V29M and V30M (98 each): `method=single-orbital ... zeroDrift=no`, where the loops to Laythe, Tylo, Bop and Pol now fly one ship and are turned to their moon.
+
+---
+
+## ~~LOOP-OWN-SHIPS-READ-AS-STATIONS: a loop misses its moon because it takes its own lander or kerbal for a station~~ [FOUND 2026-12-27 in the owner's career; mission loops, high; FIXED 2026-12-27, computed on that career, not flown]
+
+- Seen: a Mun and a Minmus landing with crew missed their moon by 2 to 10 times the radius of its space, another Minmus landing by up to 39, and a second Mun landing waited for its own lander.
+- Cause: `MissionPeriodicity.ResolveAnchorCandidate` counted as the mission's own only the vessel the mission starts with. A part of the recording flown beside the flight's own lander or a kerbal on EVA named a station; two of them were a "multi-rendezvous" (`UnsupportedRendezvous`), and then no launch rule applied.
+- Fix: `OwnShips` (read by `MissionTripReader.ReadOwnShips`) says which vessels came with the flight, by where each recording of the tree came from: split off from the ship, not docked or boarded from another flight. They ask for nothing. A station stays a station, also when its own recording lies in the tree or is the first one the loop flies (`HasNot`), and so does a half of an undock that may be one. A pid counts only with its launch.
+- A ship of another flight that the crew boarded and brought down, or that was recovered or lost, asks for nothing either: it is no longer where they met (rules file, the table of clocks: "something the flight itself moved elsewhere"). While it stays in orbit it is waited for as before.
+- Routes name their stations by their stops and are not changed. `MissionTrip` reads its stops as before.
+- After it: the first two meet their moon exactly at every launch. For the third see LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME.
+- Tests: `OwnShipsTests`, `ForgedSaveTests`, `MotherShipTests.ALanderRecordedAgainstItsShip_IsNoStationTheLoopWaitsFor`.
+
+---
+
+## LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME: a looped Minmus landing and back leaves years apart and still passes beside Minmus [FOUND 2026-12-27 with LOOP-OWN-SHIPS-READ-AS-STATIONS; mission loops, medium; computed, not looked at in the game; OPEN]
+
+- One Minmus landing of the owner's career has no foreign ship any more, but no method that turns or aims it fits: it leaves on whole periods, first some 3,270 Kerbin days ahead, and passes 0.4 to 0.9 of the radius of Minmus' space beside its recorded way in. Another trip of the same kind with one long coast home leaves every 56 days and meets Minmus.
+- Two causes. 1. The science instruments it left on Minmus are read as a ship that "flies on beside" it: their recordings are landed ones on rails with a surface position alone and no track section, which `StandsOnTheGround` does not know. 2. With that answered as standing (tried) the launches do not change: the ship burns 1,140 s after it leaves Minmus' space, and only the coast next to the edge is stretched, 57 s at most, not the 175,000 s after the burn.
+- To do: stretch the coast after a burn near the edge, and read a landed row without sections as standing.
+
+---
+
 ## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
 - Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.

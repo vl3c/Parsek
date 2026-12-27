@@ -322,7 +322,7 @@ namespace Parsek
             else
                 moon = ReadMoonTurn(request, out trip, out next, out refusal, out reason);
             if (moon != null && !trip.VisitsSeveralMoons && request.Settings.LaunchesFromEveryWindow
-                && OverlapsAtItsWindows(request, launch))
+                && OverlapsAtItsWindows(request, launch, roundASun: !GoesRoundABody(trip.PlanetName, request.Bodies)))
             {
                 refusal = LaunchRefusals.SeveralAtOnce;
                 reason = "several of its flights are under way at once, one from each of its windows";
@@ -394,12 +394,16 @@ namespace Parsek
             return refusal;
         }
 
-        // Whether the windows it would keep find one flight still under way when the next one leaves.
-        private static bool OverlapsAtItsWindows(in LaunchPlanRequest request, LaunchPlan asRecorded)
+        // Whether the windows it would keep find one flight still under way when the next one leaves. A flight that goes on
+        // round the Sun for longer than one of its windows is a tour (TimeByTour), also with an interval nobody set, which
+        // asks for no second ship: a turn leaves its burns out there off their path.
+        private static bool OverlapsAtItsWindows(in LaunchPlanRequest request, LaunchPlan asRecorded, bool roundASun)
         {
             LaunchPlan windows = asRecorded.Copy();
-            return TimeByWholePeriods(request, windows) == null
-                && windows.RelaunchSchedule == null && windows.OverlapCadenceSeconds < request.Span;
+            if (TimeByWholePeriods(request, windows) != null || windows.RelaunchSchedule != null)
+                return false;
+            bool everyWindow = roundASun && request.Settings.UntouchedFliesOneShip && IsUntouchedInterval(request.Mission);
+            return (everyWindow ? request.Periods.P : windows.OverlapCadenceSeconds) < request.Span;
         }
     }
 }

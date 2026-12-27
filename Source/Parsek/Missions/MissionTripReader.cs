@@ -29,12 +29,15 @@ namespace Parsek
             public bool Own;
             // Set apart by identity alone: a craft that left first may have been taken for this half.
             public bool Guessed;
+            // It is a craft of another flight that a kerbal of the ship boarded. A board may name no such craft. Read by OwnShips alone.
+            public bool Boarded;
             public readonly List<MissionTripStation> Stations = new List<MissionTripStation>();
 
             public void Add(Contents other)
             {
                 Own |= other.Own;
                 Guessed |= other.Guessed;
+                Boarded |= other.Boarded;
                 foreach (MissionTripStation s in other.Stations)
                     if (!Stations.Contains(s))
                         Stations.Add(s);
@@ -105,11 +108,41 @@ namespace Parsek
             return windows.Count == 0 ? null : new MissionTripReader(tree).Read(windows);
         }
 
-        private MissionTrip Read(Dictionary<string, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        /// <summary>The ships that came with the flight of <paramref name="tree"/>; null for none. Pure.</summary>
+        internal static OwnShips ReadOwnShips(RecordingTree tree)
         {
-            // Oldest first, so a station met early is known before a later recording names it.
+            if (tree?.Recordings == null)
+                return null;
+            var reader = new MissionTripReader(tree);
+            reader.ReadContents();
+            var ships = new OwnShips();
+            foreach (Recording rec in reader.byStart)
+            {
+                Contents c = reader.ContentsOf(rec);
+                // A kerbal who left the ship came with it, whatever else the ship holds.
+                bool kerbal = c.Own && !string.IsNullOrEmpty(rec.EvaCrewName);
+                // Of a ship its kerbal boarded and brought down no real one is where they met any more.
+                bool alone = !c.Guessed && (c.Boarded
+                    ? c.Stations.TrueForAll(s => s.Is(rec.VesselPersistentId, rec.RecordedVesselGuid)) && reader.EndsOffItsOrbit(rec)
+                    : c.Stations.Count == 0);
+                if (kerbal || (c.Own && alone))
+                    ships.Add(rec, own: true);
+                else if (!c.Own)
+                    ships.Add(rec, own: false);
+            }
+            return ships;
+        }
+
+        // Oldest first, so a station met early is known before a later recording names it.
+        private void ReadContents()
+        {
             foreach (Recording rec in byStart)
                 ContentsOf(rec);
+        }
+
+        private MissionTrip Read(Dictionary<string, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            ReadContents();
 
             Recording first = null;
             foreach (Recording rec in byStart)
@@ -350,7 +383,7 @@ namespace Parsek
                 {
                     case BranchPointType.Dock:
                     case BranchPointType.Board:
-                        var joined = new Contents();
+                        var joined = new Contents { Boarded = bp.Type == BranchPointType.Board && IsNewToTheFlight(rec) };
                         foreach (Contents side in SidesOf(bp))
                             joined.Add(side);
                         return joined;
@@ -373,6 +406,17 @@ namespace Parsek
                 || (byStart.Count > 0 && string.IsNullOrEmpty(tree.RootRecordingId) && ReferenceEquals(rec, byStart[0])))
                 return new Contents { Own = true };
             return HoldsStation(rec.VesselPersistentId, rec.RecordedVesselGuid);
+        }
+
+        // No recording of the tree names the vessel before this one: a craft the ship's kerbal boarded was another flight's.
+        private bool IsNewToTheFlight(Recording rec)
+            => !byStart.Exists(other => !ReferenceEquals(other, rec) && other.StartUT < rec.StartUT && IsSameVessel(rec, other));
+
+        // The last the tree has of the vessel is that it came down, was recovered or was lost.
+        private bool EndsOffItsOrbit(Recording rec)
+        {
+            TerminalState? end = byStart.FindLast(other => !other.IsDebris && IsSameVessel(rec, other))?.TerminalStateValue;
+            return end == TerminalState.Landed || end == TerminalState.Splashed || end == TerminalState.Recovered || end == TerminalState.Destroyed;
         }
 
         // The recording this one goes on from without a branch point: the piece before it in its
@@ -427,7 +471,10 @@ namespace Parsek
                 // Unless the flight began on the ground, an undock of a stack no dock was recorded
                 // for may leave a station the flight started docked to, or the mission's own lander.
                 if (bp.Type == BranchPointType.Undock && !RootStartsOnGround())
+                {
                     problem = problem ?? ProblemUndockNoDock;
+                    return new Contents { Own = true, Guessed = true, Boarded = before.Boarded };
+                }
                 return before;
             }
             if (bp.Type == BranchPointType.Undock)
@@ -526,7 +573,7 @@ namespace Parsek
                 }
             }
             problem = problem ?? ProblemUndockSides;
-            return new Contents { Own = true };
+            return new Contents { Own = true, Guessed = true };
         }
 
         private HashSet<uint> PartsOf(Recording rec)

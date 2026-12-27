@@ -23,6 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
+            UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -76,6 +77,14 @@ namespace Parsek
         /// <summary>The launches of 1.0.6, for a run that was under way when the rules of 1.0.7 came
         /// (<see cref="UnitTiming.AsOf106"/>): a loop from station to station stays docked at least as long as recorded.</summary>
         internal readonly bool FollowsTimingOf106;
+
+        /// <summary>A loop whose interval nobody set sends its next ship when the last one has ended. Off, it sends one
+        /// every 10 s or up to 20 at once, as before 1.0.7. A route's owner always sets the interval.</summary>
+        internal readonly bool UntouchedFliesOneShip;
+
+        /// <summary>A ship or a kerbal that came with the flight is no station its launches wait for
+        /// (<see cref="OwnShips"/>). Off for a route, which names its stations by its stops, and before 1.0.7.</summary>
+        internal readonly bool LeavesOutOwnShips;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

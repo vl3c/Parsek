@@ -257,11 +257,13 @@ namespace Parsek.Tests
         };
 
         // catches: a number the player chose changed, an automatic interval left at the recorded
-        // run, or copies that overlap drawn over a cut (they are placed without it).
+        // run, copies that overlap drawn over a cut (they are placed without it), or copies of a loop
+        // whose interval nobody set (it flies one ship at a time; its stays are still kept, see the todo).
         [Theory]
         [InlineData(200.0, false, 200.0, true)]
         [InlineData(170.0, false, 170.0, true)]
         [InlineData(1000.0, false, 1000.0, true)]
+        [InlineData(30.0, false, 264.2, false)]
         [InlineData(300.0, true, Played, true)]     // Auto that does not overlap: end to end
         [InlineData(160.0, false, 264.2, false)]
         [InlineData(10.0, false, 264.2, false)]     // the default period of a new mission
@@ -274,10 +276,12 @@ namespace Parsek.Tests
 
             Assert.Equal(cadence, unit.CadenceSeconds, 2);
             Assert.Equal(cut, GhostPlaybackLogic.LeavesOutDockedTime(unit));
-            Assert.Equal(!cut, GhostPlaybackLogic.UnitMemberOverlaps(unit));
+            bool nobodySetIt = auto || interval == 10.0;
+            Assert.Equal(!cut && !nobodySetIt, GhostPlaybackLogic.UnitMemberOverlaps(unit));
             Assert.Equal(!cut, logLines.Any(l => l.Contains("stay cuts refused: overlapping-copies")));
             if (!cut)
-                Assert.Equal(Math.Max(interval, Recorded / GhostPlayback.MaxOverlapMissionInstances), unit.OverlapCadenceSeconds, 2);
+                Assert.Equal(nobodySetIt ? cadence : Math.Max(interval, Recorded / GhostPlayback.MaxOverlapMissionInstances),
+                    unit.OverlapCadenceSeconds, 2);
         }
 
         // ------------------------------------------------------------------

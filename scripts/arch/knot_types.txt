@@ -291,6 +291,7 @@ OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitWaitArrivalAim                     core
 OrbitalCheckpointDensifier              core
+OwnShips                                cut 1
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
 ParsekFlight                            cut 2

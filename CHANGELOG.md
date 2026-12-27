@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
+  ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
+  brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
 - **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.
