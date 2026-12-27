@@ -3,7 +3,7 @@
 Since 2026-12-27 a supply route fills one inventory space per stored-part type at its destination, tops
 stacks up first, and delivers only what the player ticks (todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION).
 RVR-35 plays the settings between four runs and flew green the same day, and so did
-the lanes below (the run of each is in its own row; the three GUI lanes last). `RouteCargoLaneFixtureTests` runs the planner over their own saves for the numbers.
+the lanes below (the run of each is in its own row). `RouteCargoLaneFixtureTests` runs the planner over their own saves for the numbers.
 
 Lanes whose later runs stored the same parts again were pinned anew, and each row says so: RVR-2, RVR-16
 and RVR-33 raise the number of spaces through `RouteCommand action=cargo`; RVR-18, IR-1, IR-2, IR-3, IR-6

@@ -4,7 +4,8 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
 SURFACE CHANGE 2026-12-27, the cargo of a supply route (owner rulings, `supply-routes-index.md` 5.4,
-todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION; not seen in the game yet). In a route's details (3.6),
+todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION; seen in the pictures of GUI-20 to GUI-22, which cut a long
+part name off, so the name column went from 250 to 330 wide). In a route's details (3.6),
 Basic and Advanced, one row per delivered item under the `Delivers each run:` line: a tick with the
 item and its recorded amount, and for a stored part `Spaces: - 1 +`. An item left out also leaves
 the `Delivers` line and cell. Four hold texts join: a part at its number of spaces and all cargo left
