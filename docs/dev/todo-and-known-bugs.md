@@ -32,6 +32,59 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~PLAYTEST-LOG-NOISE-2026-12-27: three log lines that mislead~~ [FOUND 2026-12-27 in the owner's station route playtest; logs only, low; FIXED 2026-12-27]
+
+- `the live copy's data up to the commit end ... differs from the committed row (points 272!=273)` was a false alarm, four times: the resumed recorder samples the ship at the commit end once more. `SplitRuleV4.LiveHeadMismatch` leaves that one sample out; any other difference still warns.
+- `Route window delta` named resources only. It now ends with `transportParts=[...] endpointParts=[...]`, the stored parts each side gained or lost (`RouteProofCapture.FormatRoutePartsDelta`). The part of the line lanes BDOCK-1 and RDK-7 read is unchanged.
+- `Foreign inventory transfer not recorded` came once for every part moved between two slots of the player's own ship. It is rate limited per reason and vessel.
+- Tests: `LiveHeadMismatch_TheResumeSampleAtTheCommitEnd_IsNone`, `FormatRoutePartsDelta_NamesWhatEachSideGainedAndLost`.
+
+---
+
+## ~~VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE: a look at a station whose lab is running is kept as a flight~~ [FOUND 2026-12-27 in the owner's station route playtest; switch segments, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
+- Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
+- Fix: a `ConverterActivated` at the segment's own start does not count when its part has exactly one converter (a lab, a fuel cell), like the seed of a jetpack that was already out. A start or a stop after the segment's start counts, and so does a lab payout. A converter that stops by itself (full tank, no power) keeps the visit too: the event does not say who stopped it. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
+- Known limit: a visit to a running drill (three converters) or ISRU (four) is still kept. The recorder writes one event per part, so a change to another converter of a running part leaves nothing but the seed, and the segment has no end snapshot yet to compare with. `SwitchSegmentNoOpClassifier.CountConvertersOnPart` counts them in the segment's start snapshot; an unknown number keeps the visit.
+- Left, as before this fix: a resume in place (`IsNoOpResumeTail`) reads only what comes after the resume, so there a change to another converter of a running drill or ISRU goes unseen and the resume can be dropped.
+- Tests: `PromotionPartStateTests` (`AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`, `AVisitInWhichARunningConverterStops_IsKept`, `AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept`, `ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot`). No lane visits a running lab and leaves; S0.12 is the same visit without one.
+
+---
+
+## ~~FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING: the row of a ship that flew on says Destroyed~~ [FOUND 2026-12-27 in the owner's station route playtest; Recordings tab, watch of a loop, low; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a depot's row said Destroyed in the Recordings tab while the depot flew on. The row had been committed with a predicted crash, and a later flight went on from its end (a linked old tip, `design-split-rule-v4.md` 5.4).
+- Cause: the row keeps the ending of its commit on purpose, and these readers took it at face value.
+- Fix: the row's Status word, its hover and its sort order ask `RecordingChainQueries.EndingWasFlownPast` (a predicted ending or Destroyed, on a linked old tip) and show the row like any earlier piece. An ending that was flown, such as Orbiting, still shows.
+- Same reading, wrong too, fixed: the camera at the end of a loop copy held for an explosion that is not played instead of going on with the ship (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`); `SeamCarry.BuildLinks` said such a ship does not go on, so the far watch camera held at the seam; `GhostPlaybackLogic.ComesDownBy` refused the arrival shift of a cut parking orbit as if the ship had come down.
+- Left: the Tracking Station ghost popup's `End state` still prints the row's own ending.
+- Tests: `OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast`, `Watch_CrashThatWasFlownPast_GoesOnToTheNextRow`, `GoesOn_AfterAPredictedCrashThatWasFlownPast`, `TheDecisionAtTheTarget_NamesWhyItDeclines`, each with the unchanged version-3 row or a real crash beside it.
+
+---
+
+## ~~PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF: the Mission Profile says a ship has 0 m/s left when its engine was off at the end~~ [FOUND 2026-12-27 in the owner's station route playtest; Mission Profile, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a transporter with 858 m/s after its last burn showed `Left` 0 at its dock and at the end of its flight.
+- Cause: the figure is stock's. `DeltaVStageInfo` (decompiled, KSP 1.12.5) leaves an engine of the current stage out while it is not ignited, so a ship with its engine off reads 0 with full tanks.
+- Fix: `DeltaVSnapshotList.WithoutEngineOffZeros`, called by `MissionPhaseAnalyzer.CorrectEngineOffReadings` on a copy, never on the stored readings. A zero with no burn, staging, dock or other vessel event since the last reading takes that reading. A zero at the start of a stretch that a higher reading follows is unknown. A zero after a burn stays: the tanks can be empty. The build line counts the corrected readings (`dvEngineOff=`).
+- Known limit: a ship flown only with its engine off since its last dock or undock has no other reading and still shows 0.
+- Tests: `MissionPhaseAnalyzerTests` (`EngineOff*`, `TanksBurnedEmpty_LeftStaysZero`, `LastStageDropped_LeftStaysZero`, `OnlyZeroReadings_StayZero`). Lane DV-1 reads the snapshots of an ascent, not the window.
+
+---
+
+## ~~DOCKED-SHIP-READS-AS-DEAD: a ship that docks into another one is counted as a death of its own earlier recording~~ [FOUND 2026-12-27 in the owner's station route playtest; spawn bookkeeping, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: the player flew a committed ship on and docked it to a station. In the frame of the dock the log said `Spawn-death detected for terminal orbit and will not be retried` for the ship's committed row (two rows, two docks).
+- Cause: a dock gives the joined ship the pid of one side, so the other pid is gone. `ParsekPlaybackPolicy.RunSpawnDeathChecks` looks for the pid of each row's spawn claim and had no case for a ship that its own running flight had just docked. The row lost its claim and was marked as never to be put back, and the commit of the docking flight then found no spawned pid to hand on to the joined ship.
+- Effect: none seen in that flight, since both rows have a later piece that owns the ship. The mark is saved, so it can keep the ship from being put back when the docking flight is thrown away; that case is not proven.
+- Second case: a deleted ship's row that already ends Destroyed (a predicted crash, committed while the ship still flew) held a claim too and counted a death.
+- Fix: `ParsekPlaybackPolicy.DockedSpawnClaims.cs`. The claim is kept, with no death and no respawn, while the running or pending flight docked or boarded the ship under another pid (`FindDockedLegOfSpawnClaim`), or while the root part of an absorbed ship stands in a live vessel, which after an undock is the ship itself under its new pid. A row that ends Destroyed gives its claim up without a death.
+- A ship that is really lost is still a death: no dock, a dock that left the ship its pid, a dock before the recording began, a dock of another launch of the same craft, and a docked ship whose root part no vessel holds any more.
+- Tests: `DockedSpawnClaimTests`. No lane docks a flown-on ship from its own running flight; CI-9 and CI-14 forbid the spawn-death line for the ship that is docked to.
+
+---
+
 ## ~~ROUTE-NOT-OFFERED-OPEN-REFLY: a supply flight was not offered as a route, not even in the list of flights that cannot be one yet~~ [FOUND 2026-12-27 by the owner in his career; supply routes, high; FIXED 2026-12-27]
 
 - Seen: launch, dock at a station, move fuel and stored parts, undock, deorbit the transporter. No route offer. The flight stood under "Not finished yet" with a hover that did not say Seal is the way out.
@@ -79,7 +132,6 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `MoonAimTests.ABurnSoonAfterTheMoon_Stays_AndTheCoastAfterItIsAimed`, `AFlightThatCanBeAimedFromTheEdge_KeepsNoBurnApart`, `LandingAfterLapsTests.AVesselLeftAloneOnTheGround_StandsThere`, `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
 
 ---
-
 ## ~~FAR-WATCH-HANDBACK-GROUND-TILTED: a landed ship is put back in the ground after a far watch and thrown up~~ [FOUND 2026-12-27 by the test flights CLG-2 and CLG-3; far watch, high; FIXED 2026-12-27, flown green in FW-42 `2026-12-27_1948`]
 
 - A lander on the Mun watched a looped ghost in Mun orbit for 220 s. Back at the ship it stood 1.7 m in the ground (rest height 4.108 m, then 2.415 m) and was thrown up at 25 m/s; the same in a second flight, and 0.54 m on Duna after 15 s.

@@ -189,7 +189,7 @@ namespace Parsek.Tests
         // ---- other physics-made signals ----------------------------------------
 
         [Theory]
-        [InlineData(PartEventType.ConverterDeactivated)]
+        [InlineData(PartEventType.RoboticMotionStopped)]
         [InlineData(PartEventType.EvaRagdollStarted)]
         [InlineData(PartEventType.EvaRagdollEnded)]
         public void PassivePartEvent_IsNotMeaningful(PartEventType type)
@@ -200,6 +200,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(PartEventType.ConverterActivated)]
+        [InlineData(PartEventType.ConverterDeactivated)]
         [InlineData(PartEventType.EvaJetpackThrustStarted)]
         [InlineData(PartEventType.InventoryPartPlaced)]
         [InlineData(PartEventType.DeployableBroken)]

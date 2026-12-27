@@ -112,6 +112,7 @@ namespace Parsek
                             + " UT=" + ctx.currentUT.ToString("F2", CultureInfo.InvariantCulture)
                             + " duration=" + duration.ToString("F2", CultureInfo.InvariantCulture));
                 bool explodes = !primaryState.explosionFired
+                    && !flags.endIsLinkedOldTip
                     && GhostPlaybackLogic.OverlapCopyExplodes(ends, traj);
                 bool heldForWatch = GhostPlaybackLogic.DecideWatchedCopyEnd(
                         ends, primaryState.loopCycleIndex, explodes)

@@ -57,9 +57,10 @@ namespace Parsek
         /// </summary>
         internal static string FormatEndPosition(Recording rec, string parentVesselName = null)
         {
-            if (!rec.TerminalStateValue.HasValue)
+            if (!rec.TerminalStateValue.HasValue || RecordingChainQueries.EndingWasFlownPast(rec))
             {
-                // No terminal state (chain mid-segment or interior tree recording).
+                // No terminal state (chain mid-segment or interior tree recording), or a predicted
+                // one the ship flew on from.
                 // Fallback: display body path -> SegmentBodyName -> last trajectory point body -> StartBodyName.
                 string segBody = RecordingSegmentLabels.GetSegmentBodyDisplayLabel(rec);
 
