@@ -67,7 +67,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - act A is LAB-10b's and RF-L1's act A.
 # (2) no idle waits - every wait is an explicit-UT WarpToUT, 1x only around the separation and
 # the transmit. (3) no dwells. (4) no burns. (5) no coast beyond the warp to the KSC pass.
-# (6) fail fast - the two refusals are synchronous; retry `once`. (7) count window exact {2,2}.
+# (6) fail fast - the two refusals are synchronous; retry `once`. (7) count window exact {3,3}.
 # (8) tier - operator until a green flight (expected about 6 min). (9) flight_efficiency.py
 # after the first green flight.
 #
