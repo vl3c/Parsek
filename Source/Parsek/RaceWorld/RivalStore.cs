@@ -225,7 +225,7 @@ namespace Parsek
                         loopShips.Add(ship);
                     }
                     ship.Add(loop, row, row.DrawnUntilUT > row.EndUT
-                        ? RivalLeftover.DrawnOnUntilUT(ship.Flown.Header, row.DrawnUntilUT, bodies) : row.DrawnUntilUT);
+                        ? RivalLeftover.DrawnOnUntilUT(ship.AsFlown.Header, row.DrawnUntilUT, bodies) : row.DrawnUntilUT);
                 }
         }
 

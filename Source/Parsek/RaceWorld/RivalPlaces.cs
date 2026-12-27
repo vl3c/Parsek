@@ -32,7 +32,7 @@ namespace Parsek
             for (int i = 0; i < loops.Count; i++)
             {
                 launches[i] = loops[i].At(double.NegativeInfinity);
-                shown.Add(loops[i].Flown.MovedCopy(launches[i].Move, bodies));
+                shown.Add(loops[i].AsFlown.MovedCopy(launches[i].Move, bodies));
             }
         }
 
@@ -59,7 +59,7 @@ namespace Parsek
                 RivalLaunch now = launches[i];
                 RivalLaunch next = Choose(now, loops[i].At(ut), ut, leadSeconds);
                 RivalFlight before = shown[flights + i];
-                bool hasFiles = loops[i].Flown.HasPayload;
+                bool hasFiles = loops[i].AsFlown.HasPayload;
                 if (next.IsSame(now) && before.HasPayload == hasFiles)
                     continue;
                 if (hasFiles && made)
@@ -70,9 +70,9 @@ namespace Parsek
                     first = i + 1;
                 }
                 launches[i] = next;
-                shown[flights + i] = loops[i].Flown.MovedCopy(next.Move, bodies, before);
+                shown[flights + i] = loops[i].AsFlown.MovedCopy(next.Move, bodies, before);
                 if (!next.IsSame(now))
-                    Say(loops[i].Flown.Header, next, ut);
+                    Say(loops[i].AsFlown.Header, next, ut);
                 replaced(flights + i, before);
             }
         }

@@ -156,10 +156,5 @@ namespace Parsek
         internal double EndUT;
         /// <summary>How long the ship is drawn on where its recording left it: <see cref="EndUT"/>, or later.</summary>
         internal double DrawnUntilUT;
-
-        internal static int Compare(StandingLoopShip a, StandingLoopShip b)
-        {
-            return string.CompareOrdinal(a.RecordingId, b.RecordingId);
-        }
     }
 }

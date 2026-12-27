@@ -538,8 +538,8 @@ namespace Parsek.Tests.Race
             {
                 places.Tick(ut, RivalLaneFrame.OpenLeadGameSeconds, (slot, before) => ghostAltitudes.Remove(before.RecordingId));
                 foreach (RivalLoopShip ship in session.Runtime.Rivals.LoopShips)
-                    if (!ship.Flown.HasPayload && ship.At(ut).Exists && ship.At(ut).StartUT <= ut)
-                        Open(ship.Flown);
+                    if (!ship.AsFlown.HasPayload && ship.At(ut).Exists && ship.At(ut).StartUT <= ut)
+                        Open(ship.AsFlown);
             }
             return places.Flights;
         }

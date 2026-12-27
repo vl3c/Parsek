@@ -120,8 +120,8 @@ namespace Parsek.Tests
             RivalStore store = Build();
 
             RivalLoopShip ship = Assert.Single(store.LoopShips);
-            Assert.Equal("same/" + ana.Id, ship.Flown.RecordingId);
-            Assert.Contains(ship.Flown, store.Flights);
+            Assert.Equal("same/" + ana.Id, ship.AsFlown.RecordingId);
+            Assert.Contains(ship.AsFlown, store.Flights);
             Assert.Equal((0, 4.0, 1800.0), (ship.At(1800).Row, ship.At(1800).Number, ship.At(1800).StartUT));
             Assert.Equal((1, 0.0, 2000.0), (ship.At(1999).Row, ship.At(1999).Number, ship.At(1999).StartUT));
             Assert.Contains(" flights=4 unplayable=0 ", BuiltLine());
@@ -136,7 +136,7 @@ namespace Parsek.Tests
             };
             foreach (string id in ships)
                 loop.Ships.Add(new StandingLoopShip { RecordingId = id, StartUT = id == "a3" ? 110 : 100, EndUT = 140, DrawnUntilUT = 140 });
-            loop.Ships.Sort(StandingLoopShip.Compare);
+            loop.Ships.Sort((a, b) => string.CompareOrdinal(a.RecordingId, b.RecordingId));
             return loop;
         }
 

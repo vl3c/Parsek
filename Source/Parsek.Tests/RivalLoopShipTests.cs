@@ -212,7 +212,7 @@ namespace Parsek.Tests
 
         private static RivalPlaces Places(params RivalLoopShip[] ships)
         {
-            RivalStore store = RivalStore.ForTesting("ana", new StandingLook { DisplayName = "Ana", Look = 1 }, ships.Select(s => s.Flown), loops: ships);
+            RivalStore store = RivalStore.ForTesting("ana", new StandingLook { DisplayName = "Ana", Look = 1 }, ships.Select(s => s.AsFlown), loops: ships);
             return new RivalPlaces(store, RivalFlightFlattenTests.Body);
         }
 

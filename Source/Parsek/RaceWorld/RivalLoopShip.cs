@@ -35,7 +35,7 @@ namespace Parsek
         private struct Row
         {
             internal StandingLoop Loop;
-            internal StandingLoopShip Ship;
+            internal StandingLoopShip Shown;
         }
 
         // In order of date, no two at one date: one mission has one loop at a time.
@@ -43,10 +43,10 @@ namespace Parsek
 
         internal RivalLoopShip(RivalFlight flown)
         {
-            Flown = flown;
+            AsFlown = flown;
         }
 
-        internal RivalFlight Flown { get; }
+        internal RivalFlight AsFlown { get; }
 
         /// <param name="drawnUntilUT">Up to when, in the recorded dates, it can be drawn where the recording left it.</param>
         internal void Add(StandingLoop loop, StandingLoopShip ship, double drawnUntilUT)
@@ -55,7 +55,7 @@ namespace Parsek
             int at = rows.Count;
             while (at > 0 && rows[at - 1].Loop.FromUT > loop.FromUT)
                 at--;
-            rows.Insert(at, new Row { Loop = loop, Ship = ship });
+            rows.Insert(at, new Row { Loop = loop, Shown = ship });
         }
 
         /// <summary>The flight that is under way at a date, else the next one, else none.</summary>
@@ -64,7 +64,7 @@ namespace Parsek
             for (int i = 0; i < rows.Count; i++)
             {
                 StandingLoop loop = rows[i].Loop;
-                StandingLoopShip ship = rows[i].Ship;
+                StandingLoopShip ship = rows[i].Shown;
                 double until = loop.UntilUT ?? double.PositiveInfinity;
                 double from = Math.Max(ut, loop.FromUT);
                 if (from >= until)
@@ -83,8 +83,8 @@ namespace Parsek
         private RivalLaunch LaunchOf(int row, double number, double start)
         {
             StandingLoop loop = rows[row].Loop;
-            StandingLoopShip ship = rows[row].Ship;
-            RivalFlightHeader flown = Flown.Header;
+            StandingLoopShip ship = rows[row].Shown;
+            RivalFlightHeader flown = AsFlown.Header;
             double by = start - ship.StartUT;
             // What the loop leaves out, and the dates it began and ended at, cut the ship without an ending: no
             // explosion where the rival's game shows none.
