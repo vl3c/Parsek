@@ -16,6 +16,8 @@ Not released yet.
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
 - **A Re-Fly whose ship does not load takes you back to the Space Center** instead of leaving you in
   an empty flight. (REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT)
+- **A supply route that makes its fuel on the way is no longer held** because the depot has none of
+  that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
 
 ## 1.0.6
 

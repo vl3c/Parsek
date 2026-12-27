@@ -281,13 +281,120 @@ namespace Parsek.Tests.Logistics
         }
 
         // ---------------------------------------------------------------
+        // the frame a harvest window misses at its edge
+        // (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
+        // ---------------------------------------------------------------
+
+        // One 0.02 s frame of the 1 LiquidFuel/s refinery, made before the window's
+        // start manifest was read. The slack is 1 x 1.5 x 0.08 s x 2 edges = 0.24.
+        private const double MissedFrameFuel = 0.02;
+
+        // catches: a depot asked for the sliver of refined LiquidFuel no window saw.
+        // The run starts with none, makes 50.02 and delivers it all; the window shows
+        // 50. The debit kept LiquidFuel 0.02 beside the Ore, and the origin gate is all
+        // or nothing, so a depot with ore and no fuel held the route for ever.
+        [Fact]
+        public void Default_StartDockedDepot_OneStop_WindowMissedOneFrame_DepotPaysOnlyTheOre()
+        {
+            const double made = 50.0 + MissedFrameFuel;
+            RecordingTree tree = BuildOneStopTree(
+                startCargo: Cargo(100.0, 0.0), arrival: Cargo(0.0, made),
+                afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", made)),
+                startDockedDepot: true, Refinery(100.0, 200.0, fuelBefore: MissedFrameFuel));
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(made, Amount(Assert.Single(route.Stops).DeliveryManifest, "LiquidFuel"), 6);
+            Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
+            Assert.False(route.CostManifest.ContainsKey("LiquidFuel"));
+            Assert.True(RouteOriginCargoCheck.HasRequired(route.CostManifest,
+                name => name == "Ore" ? 100.0 : 0.0, out string lacking, out _), "held for " + lacking);
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("costManifestDroppedEdgeResidue=[LiquidFuel:"));
+        }
+
+        // The flight lane MINE-18 flies: a rover already on the ground docks to depot B,
+        // loads Ore 75, refines some of it on the way and gives the fuel to station A. The
+        // depot is a mid-tree origin with no fuel of its own: it pays the Ore used and
+        // nothing else, and the ore carried home is not charged.
+        [Fact]
+        public void Default_MidTreeDepot_RefineryOnTheWay_DepotPaysOnlyTheOreUsed()
+        {
+            const double made = 1.5 + 0.001;
+            Dictionary<string, ResourceAmount> loaded = Cargo(75.0, 0.0), refined = Cargo(67.5, made),
+                emptied = Cargo(67.5, 0.0), nothing = Cargo(0.0, 0.0);
+            RouteConnectionWindow load = Window("w-b", 1000.0, F.StartUndockUT, F.DepotBPid, 9202, 9203,
+                nothing, loaded, Cargo(150.0, 0.0), Cargo(75.0, 0.0));
+            RouteConnectionWindow deliver = Window("w-a", F.DeliveryDockUT, 3000.0, F.DepotAPid, 9002, 9003,
+                refined, emptied, nothing, Cargo(0.0, made));
+            RecordingTree tree = F.BuildKscShuttleTree(
+                kscRoot: false, withStages: false, startWindow: load, deliveryWindow: deliver);
+            tree.Recordings["root"].RouteRunManifest = RunManifest(nothing, nothing, TransportPart);
+            tree.Recordings["dockedB"].RouteRunManifest = RunManifest(nothing, loaded, TransportPart, 9203);
+            tree.Recordings["transit"].RouteRunManifest = RunManifest(loaded, refined, TransportPart);
+            tree.Recordings["dockedA"].RouteRunManifest = RunManifest(refined, emptied, TransportPart, 9003);
+            // One 0.02 s frame at 0.05 LiquidFuel/s ran before the window's start was read.
+            tree.Recordings["transit"].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                Converter("isru", 1700.0, 1730.0, Cargo(74.995, 0.001), refined,
+                    new Dictionary<string, double> { ["LiquidFuel"] = 0.05 }, RefineryInputs)
+            };
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.True(analysis.IsMidTreeDockedOrigin);
+            Assert.False(analysis.IsHarvestOrigin);
+            Assert.True(analysis.HarvestedManifest != null, "the gain check did not engage");
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(made, Amount(Assert.Single(route.Stops).DeliveryManifest, "LiquidFuel"), 6);
+            Assert.Equal(new[] { "Ore" }, new List<string>(route.CostManifest.Keys));
+            Assert.Equal(7.495, Amount(route.CostManifest, "Ore"), 6);
+        }
+
+        // The other direction: fuel the depot really gave is more than a missed frame
+        // and stays on its bill.
+        [Fact]
+        public void Default_StartDockedDepot_OneStop_DepotFuelBesideTheRefined_StaysCharged()
+        {
+            RecordingTree tree = BuildOneStopTree(
+                startCargo: Cargo(100.0, 5.0), arrival: Cargo(0.0, 55.0),
+                afterDelivery: Cargo(0.0, 0.0), stationGets: F.R(("LiquidFuel", 55.0)),
+                startDockedDepot: true, Refinery(100.0, 200.0, fuelBefore: 5.0));
+
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
+            Assert.Equal(5.0, Amount(route.CostManifest, "LiquidFuel"), 6);
+            Assert.DoesNotContain(logLines, l => l.Contains("costManifestDroppedEdgeResidue"));
+        }
+
+        // A small debit of a resource the run did not harvest is not a missed frame.
+        [Fact]
+        public void DropHarvestEdgeResidue_LooksOnlyAtHarvestedResources()
+        {
+            var cost = new Dictionary<string, double> { ["Metal"] = 0.01, ["LiquidFuel"] = 0.01 };
+            RouteBuilder.DropHarvestEdgeResidue(cost, new RouteAnalysisResult
+            {
+                PlausibleHarvestedManifest = new Dictionary<string, double> { ["LiquidFuel"] = 50.0 },
+                HarvestEdgeSlack = new Dictionary<string, double> { ["LiquidFuel"] = 0.24, ["Metal"] = 0.24 }
+            }, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(new[] { "Metal" }, new List<string>(cost.Keys));
+        }
+
+        // ---------------------------------------------------------------
         // the depot origin, two stops (the Default depot draw)
         // ---------------------------------------------------------------
 
         // The transport leaves depot B with Metal 50 and Ore 100, gives the Metal
         // to station A (9001), refines the Ore into LiquidFuel 50 in UT 520-580
         // and gives the LiquidFuel to station C (9101).
-        private static RecordingTree BuildTwoStopRefineryTree()
+        // missedFuel: what the refinery made before its window's start was read.
+        private static RecordingTree BuildTwoStopRefineryTree(double missedFuel = 0.0)
         {
             var tree = new RecordingTree { Id = "tree-trim", RootRecordingId = "root" };
             int order = 0;
@@ -310,15 +417,15 @@ namespace Parsek.Tests.Logistics
                     Cargo(100.0, 0.0, 50.0), Cargo(100.0, 0.0, 0.0), Cargo(0.0, 0.0, 0.0), Cargo(0.0, 0.0, 50.0))
             };
             Recording transit = Add("transit", "C0", 2, 500.0, 600.0);
-            transit.RouteRunManifest = RunManifest(Cargo(100.0, 0.0), Cargo(0.0, 50.0), TransportPart);
-            transit.RouteHarvestWindows = new List<RouteHarvestWindow> { Refinery(520.0, 580.0) };
+            transit.RouteRunManifest = RunManifest(Cargo(100.0, 0.0), Cargo(0.0, 50.0 + missedFuel), TransportPart);
+            transit.RouteHarvestWindows = new List<RouteHarvestWindow> { Refinery(520.0, 580.0, missedFuel) };
             Add("depotA", "C2", 0, 500.0, 550.0);
             Recording dockedC = Add("dockedC", "C0", 3, 600.0, 700.0);
-            dockedC.RouteRunManifest = RunManifest(Cargo(0.0, 50.0), Cargo(0.0, 0.0), TransportPart, 9103);
+            dockedC.RouteRunManifest = RunManifest(Cargo(0.0, 50.0 + missedFuel), Cargo(0.0, 0.0), TransportPart, 9103);
             dockedC.RouteConnectionWindows = new List<RouteConnectionWindow>
             {
                 Window("w-c", 600.0, 700.0, StationCPid, 9102, 9103,
-                    Cargo(0.0, 50.0), Cargo(0.0, 0.0), Cargo(0.0, 0.0), Cargo(0.0, 50.0))
+                    Cargo(0.0, 50.0 + missedFuel), Cargo(0.0, 0.0), Cargo(0.0, 0.0), Cargo(0.0, 50.0 + missedFuel))
             };
             Recording final = Add("final", "C0", 4, 700.0, 800.0);
             final.RouteRunManifest = RunManifest(Cargo(0.0, 0.0), Cargo(0.0, 0.0), TransportPart);
@@ -353,6 +460,22 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(50.0, Amount(route.CostManifest, "Metal"), 6);
             Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
             Assert.Equal(0.0, Amount(route.CostManifest, "LiquidFuel"), 6);
+        }
+
+        // catches: the missed frame charged on the two-stop path, where the depot pays
+        // every delivered unit no harvest covered.
+        [Fact]
+        public void Default_StartDockedDepot_TwoStops_WindowMissedOneFrame_DepotPaysOnlyTheOre()
+        {
+            RecordingTree tree = BuildTwoStopRefineryTree(MissedFrameFuel);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+            Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
+            Assert.Equal(MissedFrameFuel, Amount(analysis.DefaultDepotDrawManifest, "LiquidFuel"), 6);
+
+            Route route = Build(tree, analysis);
+            Assert.Equal(50.0, Amount(route.CostManifest, "Metal"), 6);
+            Assert.Equal(100.0, Amount(route.CostManifest, "Ore"), 6);
+            Assert.False(route.CostManifest.ContainsKey("LiquidFuel"));
         }
 
         // ---------------------------------------------------------------
