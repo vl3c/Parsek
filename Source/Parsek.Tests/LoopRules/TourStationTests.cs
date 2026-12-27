@@ -129,6 +129,122 @@ namespace Parsek.Tests.LoopRules
             Assert.True(after[left].UT > now);
         }
 
+        // catches: a ship under way that jumps when a station round one of its moons is moved, because the part of the flight there
+        // was turned by that station's orbit as it is read now. It flies on to the place it left for; the numbers of the launches
+        // stay, and the next ones go where the station is.
+        [Theory]
+        [InlineData("mun-station-minmus-station", 0, 60.0, 0.4)]
+        [InlineData("mun-station-minmus-station", 1, 60.0, 0.02)]
+        [InlineData("mun-station-minmus-station", 1, 60.0, 0.4)]
+        [InlineData("mun-station-minmus-station", 1, -100.0, 0.9)]
+        [InlineData("minmus-station-mun-station", 1, 60.0, 0.4)]
+        [InlineData("minmus-station-mun-base", 0, 60.0, 0.3)]
+        [InlineData("laythe-base-vall-station", 0, 60.0, 0.5)]
+        [InlineData("mun-minmus-stations-and-home", 1, 60.0, 0.4)]
+        public void AStationPushedOnTheWay_LeavesTheShipOnItsPath(string name, int which, double degrees, double share)
+        {
+            LoopFlight f = Play(name, true);
+            LaunchTable.Launch[] launches = LaunchTable.First(f.Unit, 4).ToArray();
+            double now = Under(f, launches[1], share, out double endUT);
+            BuildAt(f, now);
+            double[] at = Enumerable.Range(0, 60).Select(i => now + i * (endUT - 1.0 - now) / 59.0).ToArray();
+            List<ProbeGhost>[] was = at.Select(t => Shown(f, t)).ToArray();
+
+            world.DriftStation(world.StationPids.Where(p => !world.StationOnSurface(p)).ElementAt(which), degrees);
+            // Every build of the run keeps it, not only the first after the push.
+            foreach (int built in new[] { 0, 20, 40 })
+            {
+                BuildAt(f, at[built]);
+                Assert.Null(f.Unit.EarlierRun);
+                LaunchTable.Launch[] now4 = LaunchTable.First(f.Unit, 4).ToArray();
+                Assert.Equal(launches.Take(2).Select(l => (l.Cycle, Math.Round(l.UT, 3))), now4.Take(2).Select(l => (l.Cycle, Math.Round(l.UT, 3))));
+                for (int i = built; i < at.Length; i++)
+                    AssertStands(was[i], Shown(f, at[i]), 1.0, at[i] - launches[1].UT, endUT - launches[1].UT);
+            }
+            // The next one goes to where the station is.
+            AuditResult audit = RuleAudit.Run(f, 2, endUT);
+            Assert.Equal(2, audit.Launches.Count);
+            List<RuleBreak> broken = Situations.Judge(f, audit).Where(b => b.Rule != LoopRule.Wait).ToList();
+            Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
+        }
+
+        // catches: a station whose orbit reads a few metres otherwise from build to build taken for a moved one, a ship that stays on
+        // its old path for a station that is back in its place, or one that is forgotten while the route is held and its ship hidden.
+        [Fact]
+        public void AStationReadAnewOrPutBack_IsStillDockedWith()
+        {
+            LoopFlight f = Play("mun-station-minmus-station", true);
+            LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
+            double now = Under(f, second, 0.4, out double endUT);
+            BuildAt(f, now);
+            double[] at = Enumerable.Range(0, 20).Select(i => now + i * (endUT - 1.0 - now) / 19.0).ToArray();
+            List<ProbeGhost>[] was = at.Select(t => Shown(f, t)).ToArray();
+            uint pid = world.StationPids.ElementAt(1);
+            OrbitSegment there = world.StationOrbit(pid);
+
+            for (int i = 0; i < 6; i++)
+            {
+                world.DriftStation(pid, i % 2 == 0 ? 0.002 : -0.002);
+                BuildAt(f, at[i]);
+                Assert.Null(f.Unit.ShipOnItsWay);
+                AssertStands(was[i], Shown(f, at[i]), 20.0, at[i] - second.UT, endUT - second.UT);
+            }
+
+            // Off its orbit: the route is held. Then on it again, elsewhere, and at last where it was.
+            OrbitSegment higher = there;
+            higher.semiMajorAxis += 40e3;
+            world.AddStation(pid, null, "moved", higher);
+            f.Mission = RouteBackingMission.BuildMission(f.Route, at[6]);
+            f.BuildAgain(at[6]);
+            Assert.True(f.Unit.ShipOnItsWay == null, "a ship is drawn while the route is held");
+            world.AddStation(pid, null, "back", there);
+            world.DriftStation(pid, 60.0);
+            BuildAt(f, at[7]);
+            Assert.NotNull(f.Unit.ShipOnItsWay);
+            Assert.True(f.Unit.ShipOnItsWay.Unit.StationApproach.AsRecorded);
+            AssertStands(was[7], Shown(f, at[7]), 1.0, at[7] - second.UT, endUT - second.UT);
+            world.AddStation(pid, null, "back", there);
+            BuildAt(f, at[8]);
+            for (int i = 8; i < at.Length; i++)
+                AssertStands(was[i], Shown(f, at[i]), 1.0, at[i] - second.UT, endUT - second.UT);
+            Assert.False(f.Unit.At(at[8]).StationApproach.AsRecorded);
+            Assert.Null(f.Unit.EarlierRunAt(endUT + 1.0));
+        }
+
+        private double Under(LoopFlight f, LaunchTable.Launch launch, double share, out double endUT)
+        {
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, launch.UT + 1.0, out double launchUT, out endUT));
+            Assert.Equal(launch.UT, launchUT, 2);
+            return launchUT + share * (endUT - launchUT);
+        }
+
+        private void BuildAt(LoopFlight f, double ut)
+        {
+            f.Mission = RouteBackingMission.BuildMission(f.Route, ut);
+            f.BuildAgain(ut);
+            Assert.True(f.Refusal == null, f.Refusal);
+        }
+
+        private static List<ProbeGhost> Shown(LoopFlight f, double ut)
+        {
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            f.SetUnit(built.At(ut));
+            List<ProbeGhost> shown = new ReplayProbe(f).Flight(ut).Where(g => g.Placed).ToList();
+            f.SetUnit(built);
+            return shown;
+        }
+
+        private void AssertStands(List<ProbeGhost> was, List<ProbeGhost> now, double limitMeters, double after, double of)
+        {
+            Assert.True(now.Count >= was.Count, was.Count + " -> " + now.Count + " ships at " + after.ToString("F0", IC) + " of " + of.ToString("F0", IC));
+            foreach (ProbeGhost g in was)
+            {
+                double moved = now.Where(n => n.Body == g.Body).Select(n => (n.Pos - g.Pos).magnitude).DefaultIfEmpty(double.PositiveInfinity).Min();
+                // Its last minutes were drawn towards the station as it stood, some seconds of its way from the path.
+                Assert.True(moved < (g.Approach == StationApproachStretch.None ? limitMeters : 3000.0), string.Format(IC, "{0:F0} m off at {1:F0} s of {2:F0}, recorded {3:F1} at {4}", moved, after, of, g.ReplayUT, g.Body));
+            }
+        }
+
         // catches: a loop between stations of two moons that asks for more than its route does, and one that stops or
         // jumps to the live station when that was moved: it goes on by the recorded orbit.
         [Theory]
