@@ -21,7 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~ROUTE-REFINED-CARGO-FRAME-RESIDUE: a route whose fuel was made on the way is held for ever over a thousandth of a unit~~ [FOUND 2026-12-27 by reading the code for lane MINE-18; older than 1.0.7; supply routes, medium; FIXED 2026-12-27, not yet seen in the game]
+## ~~REFLOWN-SHIP-LOST-AFTER-A-REWIND: a ship you re-flew for a shorter time than its old flight never comes back after a rewind~~ [FOUND 2026-12-27 by lane ESP-2's first flight; older than 1.0.7; Re-Fly and rewind, high; FIXED 2026-12-27]
+
+- Seen: a lab flies until UT 500, its flight is re-flown from the separation, ends at UT 378 and is merged. A Rewind to Launch then replays both ships, and only the other one becomes a real ship again. The lab, with its kerbals, is in no later world. Evidence on the PC: `automation\results-archive\2026-12-27_0809_ESP-2-split-in-first-two-seconds-then-reflies`.
+- Cause: a rewind first marks each recording whose ship a later recording flies on, so only the last one puts the ship back (`MarkSupersededTerminalSpawnsForContinuedSources`). The old flight stays in the save as a replaced one, has the same ship and ended later, so it was taken for the continuation of the Re-Fly. A replaced flight does not play and puts nothing back. It needs a ship that stood in the world before the rewind, and a Re-Fly that ended before the old flight did.
+- Fix: a recording a Re-Fly replaced never marks another one; the flight that replaced it does. A mark a save already holds is cleared at the load and at the next commit or rewind when it names the old version of the marked recording's own flight (`ClearImpossibleTerminalSpawnSupersedeMarks`, `WasReplacedByOwnLine`), also on a later piece of the new flight. The ship then comes back at the next rewind to before its end.
+- Mirror case, kept: an earlier mission's ship that the replaced flight had flown on stays marked, and the Re-Fly marks it from then on, so no second ship appears.
+- Tests: `TreeCommitServiceUnitTests` (`ContinuationAReFlyReplaced_IsRefused`, `ShipCarriedOnByAReplacedFlight_IsMarkedByTheReFly`, `ClearsTheMarkOfAReplacedOldFlight`). Lane ESP-2 flies it again.
+
+---
+
+## ~~ROUTE-REFINED-CARGO-FRAME-RESIDUE: a route whose fuel was made on the way is held for ever over a thousandth of a unit~~ [FOUND 2026-12-27 by reading the code for lane MINE-18; older than 1.0.7; supply routes, medium; FIXED 2026-12-27, flown green in MINE-18, run `2026-12-27_0803`, which dropped 0.00045 LiquidFuel]
 
 - A rover loads ore at a depot, refines it on the way and gives a station the fuel. The depot should pay the ore the converter used and no fuel (owner, 2026-12-19). A harvest window reads its start after the converter's first frame (HARVEST-WINDOW-EDGE-FRAME, measured by MINE-5b), so the station got about 0.001 LiquidFuel more than the windows saw made. `RouteBuilder` charged the depot that sliver, the origin check is all or nothing, and a depot with no LiquidFuel held the route as `OriginLacksCargo` on every run.
 - Fix: the slack the eligibility check already grants is carried on the result (`RouteAnalysisResult.HarvestEdgeSlack`), and `RouteBuilder.DropHarvestEdgeResidue` drops a depot debit of a resource the run made when it is no larger than that slack. A larger debit stays whole, and so does one of a resource nobody made. Design: `docs/parsek-logistics-supply-routes-design.md` 19.4 M2, "Window edge slack".

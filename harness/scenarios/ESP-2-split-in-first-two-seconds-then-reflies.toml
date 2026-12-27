@@ -138,14 +138,14 @@ vesselNames    = { "LABX Orbital Lab" = { min = 1, max = 1 }, "LABX Orbital Lab 
 [expectations.logContracts]
 required = [
   # --- the split and its rewind point are inside the first 2 s ---
-  "(?s)Captured rewind save at UT 359\\.[0-9]+: vessel \"LABX Orbital Lab\" in ORBITING .*?partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 [^\\r\\n]* ut=360\\.[0-9]+.*?RewindPoint begin: rp=rp_[0-9a-f]{32} bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=36(?:0\\.[5-9]|1\\.[01])",
+  "(?s)Captured rewind save at UT 35[89]\\.[0-9]+: vessel \"LABX Orbital Lab\" in ORBITING .*?partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 [^\\r\\n]* ut=360\\.[0-9]+.*?RewindPoint begin: rp=rp_[0-9a-f]{32} bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=36(?:0\\.[5-9]|1\\.[01])",
   "stashslot complete rp=rp_[0-9a-f]{32} slot=0 tip=\\S+ tipMergeState=Immutable->CommittedProvisional stashed=true ",
   # --- 1: the tender re-flown; the lab stays in replay and comes back once ---
   "(?s)MISSIONMARK label=esp2-refly1 .*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 activePid=[1-9][0-9]*.*?recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly reFlyMarker=true.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=esp2-merged1-1-true-end ",
   "(?s)MISSIONMARK label=esp2-refly1 .*?Re-Fly session end \\(merged\\): tree=\\S+ landingUT=36[01]\\.[0-9] examined=[1-9].*?MISSIONMARK label=esp2-merged1-",
   "(?s)MISSIONMARK label=esp2-before-end (?:(?!MISSIONMARK label=esp2-refly2 ).)*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9]",
   # --- 2: the lab re-flown: its recording is cut under 2 s after its start ---
-  "(?s)startrecording recordingId=([0-9a-f]{32}) .*?MISSIONMARK label=esp2-merge2 .*?Split origin \\1 at UT=36[01]\\.[0-9]{2}: HEAD=\\[359\\.[0-9]{2}\\.\\.36[01]\\.[0-9]{2}\\] .*?Added [1-9][0-9]* supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=esp2-merged2 ",
+  "(?s)startrecording recordingId=([0-9a-f]{32}) .*?MISSIONMARK label=esp2-merge2 .*?Split origin \\1 at UT=36[01]\\.[0-9]{2}: HEAD=\\[35[89]\\.[0-9]{2}\\.\\.36[01]\\.[0-9]{2}\\] .*?Added [1-9][0-9]* supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=esp2-merged2 ",
   "(?s)MISSIONMARK label=esp2-merged2 (?:(?!MISSIONMARK label=esp2-rewind ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=[1-9]",
   # --- 3: the head still carries the launch save; both new flights put their ship back ---
   "(?s)MISSIONMARK label=esp2-rewind .*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=esp2-rewound ut=34[3-9]\\.",

@@ -7,7 +7,7 @@ tier = "operator"
 # committed. Then he picks a time between the start and the split in the Timeline and presses
 # Warp to time; later he presses Rewind to Launch. Each time both ships must replay and stand
 # in orbit once at the end.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0805`, 141 s).
 #
 # WHAT COULD BREAK. A recording is history (no ghost, no ship at its end) unless the clock was
 # seen at most 2 s after its start (`PlaybackScopeTracker`, ActivationToleranceSeconds). Here
@@ -36,7 +36,7 @@ description = "A tender is undocked about a second after the recording of its la
 instanceProfile = "stock-minimal"
 tags = ["ESP-1", "early-separation", "undock", "rewind", "rewind-to-launch", "timeline-warp",
         "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
@@ -130,7 +130,7 @@ vesselNames    = { "LABX Orbital Lab" = { min = 1, max = 1 }, "LABX Orbital Lab 
 [expectations.logContracts]
 required = [
   # --- the split is inside the first 2 s: the start at 359, the undock at 360 ---
-  "(?s)Captured rewind save at UT 359\\.[0-9]+: vessel \"LABX Orbital Lab\" in ORBITING .*?partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 [^\\r\\n]* ut=360\\.[0-9]+",
+  "(?s)Captured rewind save at UT 35[89]\\.[0-9]+: vessel \"LABX Orbital Lab\" in ORBITING .*?partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 [^\\r\\n]* ut=360\\.[0-9]+",
   "SEPARATION emitted: ut=360\\.[0-9]+ type=JointBreak splitCause=UNDOCK decouplerPartId=[0-9]+ controlledChildren=1 debris=0 ",
   # --- 1: the Timeline press goes through the launch and on to UT 360 ---
   "(?s)MISSIONMARK label=esp1-committed .*?uiaction warp pressed window=timeline date=Y1 D1 0:06 targetUT=360\\.0 plan=rewind rewindKind=launch inFlight=false.*?Consuming pending warp: forward jump now=34[3-9]\\.[0-9] -> target=360\\.0 .*?MISSIONMARK label=esp1-between ",

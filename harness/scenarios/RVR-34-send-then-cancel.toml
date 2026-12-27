@@ -29,11 +29,11 @@ tier = "operator"
 # GUESSES UNTIL THE FLIGHT: none of the numbers; the two refusal lines and the fresh first
 # launch after a Cancel are read from the code.
 # FAST LANE: jumps to explicit times only, one boot, no reload, no waits; RVR-32 less its load.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
-description = "Send, then Cancel before the first stop: nothing is taken, the route is Paused with an empty history; Send again flies one run (B 200 -> 45.6, A 200 -> 400), and Cancel is refused once it has loaded. NOT FLOWN YET."
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0802`, 51 s).
+description = "Send, then Cancel before the first stop: nothing is taken, the route is Paused with an empty history; Send again flies one run (B 200 -> 45.6, A 200 -> 400), and Cancel is refused once it has loaded."
 instanceProfile = "stock-minimal"
 tags = ["RVR-34", "logistics", "route", "multi-stop", "send-once", "route-cancel", "sandbox",
-        "recorded-fixture", "pending-flight"]
+        "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"

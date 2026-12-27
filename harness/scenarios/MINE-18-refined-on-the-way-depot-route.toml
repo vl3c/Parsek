@@ -36,11 +36,11 @@ tier = "operator"
 # refuses above 0.3 m/s: then the miner docks by itself and the lane is driver-INVALID at the
 # drive, not red).
 # FAST LANE: MINE-4 up to its create, one 32 s rails warp at 10x, one jump, no rewind.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
-description = "A rover loads ore at a depot, refines some of it on the way and gives a station the fuel: the route charges the depot exactly the ore the ISRU used, no fuel, and delivers the fuel again. NOT FLOWN YET."
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0803`, 153 s).
+description = "A rover loads ore at a depot, refines some of it on the way and gives a station the fuel: the route charges the depot exactly the ore the ISRU used, no fuel, and delivers the fuel again."
 instanceProfile = "stock-minimal"
 tags = ["MINE-18", "mining", "isru", "logistics", "route", "docked-origin", "converted-input",
-        "sandbox", "pending-flight"]
+        "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-relay"

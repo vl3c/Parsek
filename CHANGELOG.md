@@ -10,6 +10,8 @@ Not released yet.
 
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
+- **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.
+  (REFLOWN-SHIP-LOST-AFTER-A-REWIND)
 - **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
   part of it. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a

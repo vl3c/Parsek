@@ -23,19 +23,19 @@ id = "DIF-2-sliders-over-a-refly-and-its-discard"
 # allow negative funds / science off), the host of the RW lanes.
 #
 # NUMBERS. The craft, the split and the stash are RW-5's and RF-28's. 36 recordings: the host's 34,
-# the ship and the stand (RW-5 measured 37 with one more flight). PREDICTED FROM THE CODE: the two
+# the ship and the stand (RW-5 measured 37 with one more flight). Read green on the first flight: the two
 # carry lines and that the pools after the discard equal the ones before the Re-Fly.
 #
 # FAST-LANE CHECKLIST: (1) RW-5 is live-proven and long; adding the sliders would un-green it.
 # (2) explicit-UT waits. (3) 12 s of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted,
 # retry once. (7) 36 recordings. (8) operator. (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0808`, 118 s).
 # =============================================================================
 tier = "operator"
 description = "The difficulty sliders over a Re-Fly and its Discard: on cs-career-mun4 a pad split is committed, the player halves the funds multiplier, doubles the reputation loss and turns crew respawn off, re-flies the ship, changes the sliders again and presses Discard Re-Fly; each time the values he set last stay, no pool moves, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
-tags = ["DIF-2", "career", "difficulty-settings", "ledger", "rewind-to-separation", "refly", "discard-refly", "ground-truth", "ingame-batch", "pending-flight"]
+tags = ["DIF-2", "career", "difficulty-settings", "ledger", "rewind-to-separation", "refly", "discard-refly", "ground-truth", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

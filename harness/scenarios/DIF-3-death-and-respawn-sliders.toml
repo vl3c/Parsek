@@ -25,7 +25,7 @@ id = "DIF-3-death-and-respawn-sliders"
 #
 # NUMBERS. Stock takes reputationKerbalDeath x the multiplier: 10 x 2 = 20 (Reputation.OnCrewKilled,
 # decompiled; KD-1 measured the 10). The respawn is 7200 s after the death (the host's RespawnTimer).
-# PREDICTED, read on the first flight: that opening the Astronaut Complex after the two hours is
+# Read green on the first flight: that opening the Astronaut Complex after the two hours is
 # where stock asks for the respawn (AstronautComplexFacility.OnClicked, decompiled, calls
 # KerbalRoster.CheckRosterRespawn), that stock seats Jebediah first in the check launch, and the
 # number of recordings (the pod's death can leave the parachute as a piece of its own).
@@ -34,12 +34,12 @@ id = "DIF-3-death-and-respawn-sliders"
 # after. (2) explicit-UT waits. (3) 16 s of 1x. (4)(5) 6 s of burn. (6) seam steps, each budgeted,
 # retry once. (7) 35 to 40 recordings until read. (8) operator. (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0810`, 154 s).
 # =============================================================================
 tier = "operator"
 description = "A death keeps the settings it happened under: on cs-career-mun4 Jebediah dies in a recorded hop at 200% reputation loss with respawn on, the player then sets 50% and respawn off; Jebediah still comes back after two hours, a Rewind to Launch keeps the new sliders, the crossed death costs the same reputation as the first time, he comes back again and flies, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
-tags = ["DIF-3", "career", "difficulty-settings", "ledger", "kerbal-death", "crew-respawn", "rewind", "rewind-to-launch", "ground-truth", "ingame-batch", "pending-flight"]
+tags = ["DIF-3", "career", "difficulty-settings", "ledger", "kerbal-death", "crew-respawn", "rewind", "rewind-to-launch", "ground-truth", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

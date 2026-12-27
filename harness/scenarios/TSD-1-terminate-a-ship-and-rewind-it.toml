@@ -26,19 +26,19 @@ id = "TSD-1-terminate-a-ship-and-rewind-it"
 # into a 150 km orbit by CheatTeleport after it settles on the runway (RF-28's shape).
 #
 # NUMBERS. The recording runs from about 185806 to 185880, the terminate is at about 185990; every
-# later wait counts from the terminate's own time. PREDICTED FROM THE CODE, read on the first
+# later wait counts from the terminate's own time. Read green on the first
 # flight: the ghost on the map between the two, and its removal reason.
 #
 # FAST-LANE CHECKLIST: (1) no committed lane terminates a ship. (2) explicit-UT waits. (3) 6 s to
 # settle and 28 s in the Tracking Station at 1x. (4)(5) no burn, no coast. (6) seam steps, each
 # budgeted, retry once. (7) 35 recordings: the host's 34 and the ship. (8) operator. (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0803`, 239 s).
 # =============================================================================
 tier = "operator"
 description = "Terminate in the Tracking Station: on cs-career-mun4 a crewed recorded ship in orbit is terminated through stock's button; it costs nothing, its kerbal is Missing, it stays gone after a save and load and in the next flight, and after a Rewind to Launch of its own mission only its ghost is there, until the moment it was terminated; the pools end where they were and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
-tags = ["TSD-1", "career", "tracking-station", "terminate", "ledger", "rewind", "rewind-to-launch", "cold-load", "map-ghost", "ground-truth", "ingame-batch", "pending-flight"]
+tags = ["TSD-1", "career", "tracking-station", "terminate", "ledger", "rewind", "rewind-to-launch", "cold-load", "map-ghost", "ground-truth", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

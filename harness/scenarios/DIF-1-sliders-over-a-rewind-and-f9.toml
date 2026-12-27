@@ -25,7 +25,7 @@ id = "DIF-1-sliders-over-a-rewind-and-f9"
 #
 # NUMBERS. The report is 1.5 science and unearned (RW-21 measured). Kerbin/SurfaceEVA pays 3200
 # funds and 1 reputation at 100% (RW-3 measured), so 1600 at 50%. The rewound clock is about
-# 185785 (RW-21). PREDICTED FROM THE CODE, read them on the first flight: 0.75 credited to the
+# 185785 (RW-21). Read green on the first flight: 0.75 credited to the
 # earlier recovery and a 0.75 top-up for the later one; the pools after the crossing equal the
 # ones before the rewind.
 #
@@ -33,12 +33,12 @@ id = "DIF-1-sliders-over-a-rewind-and-f9"
 # (2) explicit-UT waits. (3) 20 s of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted,
 # retry once. (7) 35 recordings: the host's 34 and F. (8) operator. (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0800`, 190 s).
 # =============================================================================
 tier = "operator"
 description = "The difficulty sliders over a rewind and F9: on cs-career-mun4 the player halves the funds and science multipliers, doubles the reputation loss and turns crew respawn off in stock's dialog (allow negative stays locked); a Rewind to Launch keeps the new values, everything earned before and after keeps the value it was earned at, an F9 brings back the sliders of its save, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
-tags = ["DIF-1", "career", "difficulty-settings", "ledger", "rewind", "rewind-to-launch", "quickload", "science", "milestone", "ground-truth", "ingame-batch", "pending-flight"]
+tags = ["DIF-1", "career", "difficulty-settings", "ledger", "rewind", "rewind-to-launch", "quickload", "science", "milestone", "ground-truth", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
