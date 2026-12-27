@@ -157,7 +157,7 @@ The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
 - `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
 - `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station done 2026-12-27).
-- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION`, `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
+- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
 - Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
   `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
   `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,

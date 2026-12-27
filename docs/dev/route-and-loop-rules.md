@@ -508,6 +508,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A loop from a station round the planet to the moon and back to the same station is timed to that station twice, when it leaves and when
   it docks. A supply route does the same when it brings its cargo to a base on the moon and comes back to that station.
 - When the station a ship is on its way to is moved, that ship flies on to the place it left for; the next launches go where the station is now.
+  Built for loops, and since 12-27 for routes between moons; a route's ship between planets still moves (`ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION`).
 - A station round the moon on a tilted orbit (12-25): that orbit keeps its direction among the stars and does not turn with the path. So the part
   of the flight at the moon, with the dock, is turned about the orbit's own axis onto the station (G5), and the coasts there and back are aimed at where that part
   now begins and ends. Only on a launch where the turn about the pole alone would miss the station by more than the limits; those limits, the one of

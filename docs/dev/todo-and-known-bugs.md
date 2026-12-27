@@ -642,11 +642,22 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION: a supply route's ship under way between two moons jumps when a station round one of them is moved [FILED 2026-12-26 from the tests of MOON-TO-MOON-STATION-SELDOM; supply routes, low, OPEN]
+## ~~ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION~~: a supply route's ship under way between two moons jumped when a station round one of them was moved [FILED 2026-12-26 from the tests of MOON-TO-MOON-STATION-SELDOM; supply routes, low; FIXED 2026-12-27, not flown yet: unit tests only]
 
-- What was seen, with no game: Minmus station to Mun base and Mun station to Minmus station, a station moved on by 60 degrees of its orbit in the middle of a run. The drawn ship stands up to 3,900 and 7,700 km from where it was. Deliveries are not touched: a launch that has left keeps its time and its number.
-- Cause: the part of the flight at such a moon is turned by the station's orbit as it is read now (`MoonTour.StationClock`), also for a launch that has left. A loop finishes its run on the reading it left by (`FinishesItsRun`); a route has no such run beside its cursors.
-- Likely fix: keep the readings of the stations with the launches a route has under way, and turn those launches by them.
+- What was seen, with no game: Minmus station to Mun base and Mun station to Minmus station, a station moved on by 60 degrees of its orbit in the middle of a run. The drawn ship stood up to 3,900 and 7,700 km from where it was. Deliveries were not touched: a launch that has left keeps its time and its number.
+- Cause: the part of the flight at such a moon is turned by the station's orbit as it is read now (`MoonTour.StationClock`), also for a launch that has left. A loop finishes its run on the reading it left by (`FinishesItsRun`); a route had no such run.
+- Fix: a route keeps the reading its ship left by and draws the ship on it until its run ends or the next one leaves (`MissionLoopUnitBuilder.KeepsShipOnItsWay`, `LoopUnit.ShipOnItsWay`). Only what is drawn asks for it: launches, deliveries, cursors and holds read the route as before. The dock is drawn at the place the station had, with its ghost, as for loops. A new reading that moves the path by less than 0.0003 rad is followed.
+- Station put back during the run: same path, and the ship docks with the real one. Off its orbit or gone: the route holds and shows no ship, as before.
+- Not saved: after a load or a change of scene the ship flies by the stations as they are then, as a loop does. A save key would have to hold each station's orbit.
+- Tests: `TourStationTests.AStationPushedOnTheWay_LeavesTheShipOnItsPath` (eight flights, all red without the fix), `AStationReadAnewOrPutBack_IsStillDockedWith`, `TourRouteTickTests.AStationPushedOnTheWay_ChangesNoDeliveryOfThatRun`.
+
+---
+
+## ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION: a supply route's ship under way between two planets jumps when a station of its run is moved [FOUND 2026-12-27 with the entry above, no game; supply routes, low, OPEN]
+
+- What was seen: the station moved on by 60 degrees of its orbit at 10% and at 40% of the run, the ship drawn at the same moment before and after. Launch site to a Duna station 42 and 197 km, Kerbin station to Duna station 23 and 85 km, Minmus station to Duna station 22 and 74 km, Mun station to Ike station 347 and 1,403 km. The launch keeps its time.
+- A route from the launch site straight up to a Kerbin station stands 15 km off near its dock, and its last way in is drawn stretched to the moved station (up to some 750 km).
+- Not looked into. `KeepsShipOnItsWay` takes only flights whose parts at a moon turn with a station there (`TurnsWithStations`); whether the same run can be kept for these flights is to be checked, with the waits and arrival times that such a route reads anew.
 
 ---
 
