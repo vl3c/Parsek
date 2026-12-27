@@ -371,7 +371,9 @@ namespace Parsek.Tests
             // 151 units since the flown duna-slow-trip-recorded; without it the other 150 read 054bc22d844791d6 unchanged.
             // 152 units since the flown ike-station-recorded; without it the other 151 read 998f6863f69c6960 unchanged.
             // 153 units since the flown jool-fast-trip-recorded; without it the other 152 read 9887ae62b282699b unchanged.
-            Assert.Equal("153 units digest=6b1c5eed9f3073e1", Got(0));
+            // 156 units since the derived fixture rover-relay-c-parts-only (a unit for each of its three trees);
+            // without it the other 153 read 6b1c5eed9f3073e1 unchanged.
+            Assert.Equal("156 units digest=eaa366dd36ab13b4", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

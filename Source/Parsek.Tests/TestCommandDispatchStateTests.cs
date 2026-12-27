@@ -91,6 +91,9 @@ namespace Parsek.Tests
             public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
             public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
             public void SetVesselOrbit(ParsedCommand cmd) => Calls.Add("SetVesselOrbit");
+            public void TrackingStationTerminate(ParsedCommand cmd) => Calls.Add("TrackingStationTerminate");
+            public void DifficultySettings(ParsedCommand cmd) => Calls.Add("DifficultySettings");
+            public void TrackingStationWarpToSpawn(ParsedCommand cmd) => Calls.Add("TrackingStationWarpToSpawn");
             public void DumpMapGeometry(ParsedCommand cmd) => Calls.Add("DumpMapGeometry");
             public void MapCamera(ParsedCommand cmd) => Calls.Add("MapCamera");
             public void PartParitySweep(ParsedCommand cmd) => Calls.Add("PartParitySweep");
@@ -265,6 +268,12 @@ namespace Parsek.Tests
         [InlineData("MenusKey", "RequiresGameLoaded")]
         // SetVesselOrbit moves a non-active vessel's orbit in FLIGHT.
         [InlineData("SetVesselOrbit", "RequiresFlight")]
+        // TrackingStationTerminate: the Tracking Station only, the executor's typed REJECTED.
+        [InlineData("TrackingStationTerminate", "RequiresGameLoaded")]
+        // DifficultySettings: FLIGHT or the Space Center, the executor's typed REJECTED.
+        [InlineData("DifficultySettings", "RequiresGameLoaded")]
+        // TrackingStationWarpToSpawn: the Tracking Station only, the executor's typed REJECTED.
+        [InlineData("TrackingStationWarpToSpawn", "RequiresGameLoaded")]
         // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); FLIGHT with
         // the map closed is the executor's typed REJECTED (map-view-closed).
         [InlineData("DumpMapGeometry", "RequiresMapScene")]
@@ -357,6 +366,9 @@ namespace Parsek.Tests
             fake.CheatTeleport(cmd);
             fake.MenusKey(cmd);
             fake.SetVesselOrbit(cmd);
+            fake.TrackingStationTerminate(cmd);
+            fake.DifficultySettings(cmd);
+            fake.TrackingStationWarpToSpawn(cmd);
 
             // One interface method per implemented v1 verb, no more, no less.
             var interfaceMethods = typeof(ITestCommandExecutor).GetMethods();

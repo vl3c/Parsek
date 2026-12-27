@@ -80,12 +80,13 @@ namespace Parsek.Logistics
         /// <summary>
         /// Per-resource production the in-span windows can miss at their edges
         /// (HARVEST-WINDOW-EDGE-FRAME, <see cref="RouteHarvestCapture.ComputeWindowEdgeSlack"/>
-        /// summed). A VERDICT-ONLY tolerance: the gain verdict, the flow closure and
+        /// summed). A tolerance, never a credit: the gain verdict, the flow closure and
         /// the refined undocked-start gate add it to their epsilon, and the delivery
-        /// clamp does not report a cap inside it. It never enters
+        /// clamp does not report a cap inside it; and <c>RouteBuilder</c> drops a docked
+        /// depot's debit that is no larger than it once the harvest has paid
+        /// (ROUTE-REFINED-CARGO-FRAME-RESIDUE). It never enters
         /// <see cref="HarvestedManifest"/> or <see cref="PlausibleHarvestedManifest"/>,
-        /// so neither the D8 debit reduction nor the route credit can exceed what was
-        /// witnessed. Empty (never null) once the check engaged.
+        /// so the route credit never exceeds what was witnessed. Empty (never null) once the check engaged.
         /// </summary>
         public Dictionary<string, double> HarvestEdgeSlack;
         /// <summary>The gain-anchor lineage leg (diagnostics + logging).</summary>

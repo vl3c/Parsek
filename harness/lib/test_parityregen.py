@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -287,6 +288,22 @@ class NewestSweepTests(unittest.TestCase):
         self.assertEqual([], pr.labels_a_rebuild_drops({"pp1": "x"}, picked))
         self.assertEqual([], pr.labels_a_rebuild_drops(None, picked))
         self.assertEqual([], pr.labels_a_rebuild_drops(["pp3"], picked))
+
+    def test_a_sweep_whose_green_pictures_are_gone_is_no_candidate(self):
+        tools = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import parity_regen
+        import partparity
+        with tempfile.TemporaryDirectory() as root:
+            label = os.path.join(root, "2026-12-05_1000_PP-1-a_partparity", "pp1")
+            os.makedirs(label)
+            with open(os.path.join(label, pr.MANIFEST_FILE), "w") as fh:
+                fh.write("{}")
+            self.assertEqual(1, len(parity_regen.sweep_candidates([root])))
+            with open(os.path.join(label, partparity.THINNED_MARKER), "w"):
+                pass
+            self.assertEqual([], parity_regen.sweep_candidates([root]))
 
     def test_slots_are_capped_at_the_profiles_lane_count(self):
         self.assertEqual(2, pr.profile_slots(3, 2))

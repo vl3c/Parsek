@@ -1,0 +1,184 @@
+schema = 1
+id = "RW-30-ship-waiting-between-two-flights-drawn"
+# =============================================================================
+# RW-30: A SHIP WAITING BETWEEN TWO OF ITS FLIGHTS IS SEEN WHERE IT WAITS.
+#
+# THE STORY. The player puts a ship into orbit and leaves it there, flies another mission, then takes
+# the ship from the Tracking Station and flies it on. He rewinds to the mission in between and, before
+# the ship's second flight, flies a probe to within some 20 km of it. The ship is there, once, as a
+# ghost; its second flight then plays, and at that flight's end the real ship is there, once.
+#
+# WHAT COULD BREAK. The rewind takes the ship out of the world, because its second flight is ahead.
+# The spawn strip did it (RewindSpawnScope, `superseding-continuation-replays`), one step before the
+# vessel hold (ParsekScenario.ApplyRewindVesselHolds), and only a held ship is drawn: empty sky until
+# the second flight (todo REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING, read in TSD-2's log).
+# The strip now leaves such a ship to the hold (RewindSpawnScope.TryFindShipWaitingForLaterFlight).
+# Three wrong ends: nothing drawn (no hold line, no hold ghost), the ship left live as well (the read
+# beside it finds a ship), a second real ship after the second flight (two end spawns).
+#
+# WHY A NEW LANE. TSD-2 plays the same flights and stays in the Tracking Station, where a held ship is
+# hidden by the owner's ruling. AST-1, CI-14 and RSQ-5 see hold ghosts of ships a dock, a board or a
+# pickup claims; none of a ship that has only been flown on. FW-24 watches from the first flight on.
+#
+# HOST: `cs-career-mun4` (UT 185734, a career). The ship is a crewed Jumping Flea from the runway, put
+# into a 150 km orbit by CheatTeleport (TSD-2's shape). The probe is `CS Flea Probe` from the runway:
+# another craft, so its pid cannot be the ship's (a same-craft relaunch is kept live by `other-launch`).
+#
+# NUMBERS. CheatTeleport puts a ship at mean anomaly 0 at the time of the call (stock
+# FlightGlobals.SetShipOrbit passes 0 and the clock's UT as epoch, decompiled). Period at 750 km
+# from Kerbin's centre: 2 pi sqrt(7.5e5^3 / 3.5316e12) = 2171.6 s. The ship is put there at 185806,
+# so it is back at that point at 187977.6; the probe is put there at 187988, 10.4 s behind it at
+# 2170 m/s, about 23 km (18 to 27 with the waits' error). A ghost is drawn within 120 km
+# (DistanceThresholds.GhostVisualRangeMeters) and physics reach is 2.5 km.
+# First flight 185806 to 185850, the mission between 187896 to 187910 (landing about 187881),
+# the second flight 188100 to 188150. TSD-2 measured each of these steps to within 1 s.
+# 37 recordings, TSD-2's count.
+#
+# READ ON THE FIRST FLIGHT: that the probe is still on the runway when the mission in between plays
+# on the pad; the distance; and the release reason at 188100.
+#
+# FAST-LANE CHECKLIST: (1) TSD-2 cannot host it: it ends with the ship terminated, and the wait has to
+# span an orbit. (2) explicit-UT waits. (3) about 75 s of 1x: 8 s after the teleport, 15 s over each
+# end of the second flight. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once.
+# (7) 36 to 38 until read. (8) operator. (9) owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1029`, 251 s).
+# =============================================================================
+tier = "operator"
+description = "A ship that waits between two of its flights is drawn there after a rewind: on cs-career-mun4 a ship flies to orbit, another mission is flown an orbit later, the ship is flown on from the Tracking Station; after a Rewind to Launch of the mission in between a probe flown near the waiting ship sees it once as a hold ghost and no live ship, the ghost gives way to the second flight's replay, and at that flight's end the real ship is there once."
+instanceProfile = "stock-tree"
+tags = ["RW-30", "career", "rewind", "rewind-to-launch", "rewind-hold", "claimed-vessel", "hold-ghost", "switch-segment", "tracking-station", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- the ship's first flight: into orbit, committed ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185806", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185850", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- another mission, nearly one orbit later: a Flea recorded on the pad ----
+  { cmd = "WarpToUT", args = { ut = "187895", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "m", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "mr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "187910", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  # The marker Recover: the in-flight one leaves stock's summary open, which refuses the next warp.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${m.pid}" }, expect = "OK", budget = 60 },
+  # ---- the ship's second flight, flown on from the Tracking Station (FW-24, TSD-2) ----
+  { cmd = "WarpToUT", args = { ut = "188100", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${a.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a2", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188110", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188150", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "rw30-01-before-rewind" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rw30-before-rewind" }, expect = "OK" },
+  # ---- the rewind to the mission between them: the second flight is still ahead ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${mr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "rw30-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- a probe flown to the same orbit, about 23 km behind the waiting ship ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "p", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "187988", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rw30-to-orbit" }, expect = "OK" },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "187996", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a2.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rw30-beside" }, expect = "OK" },
+  # ---- the second flight plays ----
+  { cmd = "WarpToUT", args = { ut = "188095", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188110", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rw30-second-flight" }, expect = "OK" },
+  # ---- past its end the ship is real again ----
+  { cmd = "WarpToUT", args = { ut = "188145", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188160", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a2.activeRec}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rw30-real" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 36, max = 38 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  # ---- the rewind holds the ship for its second flight ----
+  "MISSIONMARK label=rw30-before-rewind ut=(?:(?!MISSIONMARK label=rw30-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='Jumping Flea' guid=[0-9a-f]{32} rec=[0-9a-f-]{32,36} firstClaimUT=1881[0-9]{2}\\.[0-9] evidence=flies flying=1 snapshot=yes",
+  # ---- the next flight draws it where the rewind save says it waits ----
+  "Rewind held vessel for its committed future: pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?MISSIONMARK label=rw30-rewound ut=(?:(?!MISSIONMARK label=rw30-to-orbit )[\\s\\S])*?Claimed vessel hold ghost shown: pid=\\1 name='Jumping Flea' chain=0 source=snapshot-orbit body=Kerbin parts=8 firstClaimUT=1881[0-9]{2}\\.[0-9]{2} UT=1878[89][0-9]\\.[0-9]{2} from=rewind-save",
+  # ---- the probe comes near: the ghost is in the scene, and no live ship stands beside it ----
+  "Rewind held vessel for its committed future: pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?MISSIONMARK label=rw30-to-orbit ut=(?:(?!MISSIONMARK label=rw30-beside )[\\s\\S])*?Claimed vessel hold ghost in visual range: pid=\\1 UT=1879[89][0-9]\\.",
+  "MISSIONMARK label=rw30-to-orbit ut=(?:(?!MISSIONMARK label=rw30-beside )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
+  # ---- it stays until the second flight starts, which then draws the ship ----
+  "MISSIONMARK label=rw30-beside ut=(?:(?!MISSIONMARK label=rw30-second-flight )[\\s\\S])*?Claimed vessel hold ghost released: pid=[0-9]+ name='Jumping Flea' reason=(?:claimed|covered-by-recording) shownSinceUT=1878[89][0-9]\\.[0-9]{2} UT=18810[0-9]\\.[0-9]{2}",
+  # ---- and at its end the real ship is there ----
+  "MISSIONMARK label=rw30-second-flight ut=(?:(?!MISSIONMARK label=rw30-real )[\\s\\S])*?essel spawn for #[0-9]+ \\(Jumping Flea\\) pid=([0-9]+) (?:(?!MISSIONMARK label=rw30-real )[\\s\\S])*?readvesselresources vessel index=0 rec=[0-9a-f-]{32,36} found=true pid=\\1 name='Jumping Flea' ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch refused",
+  "switchclick (?:rejected|refused|failed)",
+  # ---- drawn once: no hold ghost is built while one stands, none leaves before the second flight ----
+  "Claimed vessel hold ghost shown: pid=[0-9]+ name='Jumping Flea'(?:(?!Claimed vessel hold ghost released: )[\\s\\S])*Claimed vessel hold ghost shown: pid=[0-9]+ name='Jumping Flea'",
+  "MISSIONMARK label=rw30-to-orbit ut=(?:(?!MISSIONMARK label=rw30-beside )[\\s\\S])*?Claimed vessel hold ghost released: ",
+  "Claimed vessel hold ghost not drawn",
+  "Claimed vessel hold ghost orbit unreadable",
+  # ---- never live while it waits, and real once after its second flight ----
+  "was not held, removed: pid=",
+  "MISSIONMARK label=rw30-rewound ut=(?:(?!MISSIONMARK label=rw30-second-flight )[\\s\\S])*?essel spawn for #[0-9]+ \\(Jumping Flea\\) ",
+  "MISSIONMARK label=rw30-rewound ut=[\\s\\S]*?essel spawn for #[0-9]+ \\(Jumping Flea\\) [\\s\\S]*?essel spawn for #[0-9]+ \\(Jumping Flea\\) ",
+]
+
+[runtime]
+budgetSeconds = 5600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

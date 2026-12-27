@@ -322,8 +322,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The sealing row a refusal names: the first one that is not a zero-award
-        /// milestone, else the first. Every row in the list seals equally; this only
+        /// The sealing row a refusal names: the first one that is not a progress row that
+        /// pays nothing, else the first. Every row in the list seals equally; this only
         /// picks the one the player recognises (a first-reached milestone with no
         /// award sorts ahead of a lab earning at the same UT).
         /// </summary>
@@ -338,10 +338,18 @@ namespace Parsek
             return sealing[0];
         }
 
+        /// <summary>
+        /// A progress row that pays nothing: a milestone with no award, the crew kind a
+        /// milestone was reached with, or an unpaid record reach. Stock's progress node can
+        /// file up to one of each at the UT of the earning that caused it, ahead of it.
+        /// </summary>
         internal static bool IsZeroAwardMilestone(GameAction action)
         {
-            return action != null
-                && action.Type == GameActionType.MilestoneAchievement
+            if (action == null) return false;
+            if (action.Type == GameActionType.MilestoneKindAchieved
+                || action.Type == GameActionType.MilestoneRecordReached)
+                return true;
+            return action.Type == GameActionType.MilestoneAchievement
                 && action.MilestoneFundsAwarded == 0f
                 && action.MilestoneRepAwarded == 0f
                 && action.MilestoneScienceAwarded == 0f;

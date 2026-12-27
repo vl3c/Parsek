@@ -154,6 +154,8 @@ HANDLER_EXEMPT = {
         "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)",
     "Parsek.TestCommands.ParsekTestCommandAddon::OnTsRecoverRecoveredObserved(ProtoVessel,bool)":
         "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)",
+    "Parsek.TestCommands.ParsekTestCommandAddon::OnTsTerminateObserved(ProtoVessel)":
+        "TEST-SEAM observer; it listens in the Tracking Station only, where no far watch exists",
 }
 
 # Production methods returning Vessel that read ActiveVessel and are not reader wrappers.

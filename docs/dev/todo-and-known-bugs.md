@@ -21,6 +21,83 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
+
+- Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.
+- Cause: `SupersedeCommit.PickNamedSealingRow` passes over a milestone with no award, but the rows added later for a milestone's crew kind and for an unpaid record reach were not in that test. Which slots are refused did not change, and the player reads the same sentence either way.
+- Fix: `IsZeroAwardMilestone` covers both types (`ReFlyValueGateTests.PickNamedSealingRow_PassesOverProgressRowsThatPayNothing`). LAB-10 and RF-L1 accept only `ScienceLabEarning` now.
+
+---
+
+## ~~REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits~~ [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; FIXED 2026-12-27, seen in lane RW-30, run `2026-12-27_1029`]
+
+- A ship is flown to orbit and left there, another mission is flown, then the ship is taken up again from the Tracking Station. Rewind to Launch of the mission in between lands while the ship should be waiting in orbit. It was taken out of the world, which is right (its second flight is ahead), but no ghost stood in for it until that flight started. Evidence on the PC: `automation\results-archive\2026-12-27_0835_TSD-2-no-terminate-before-a-later-flight`.
+- Cause: the rewind's spawn strip removed the ship (`Rewind strip scope: strip spawned pid=... via superseding-continuation-replays`) one step before `ApplyRewindVesselHolds`, and only a held ship gets the waiting ghost.
+- Fix: before the strip takes a ship it asks whether the ship waits between two flights (`RewindSpawnScope.TryFindShipWaitingForLaterFlight`): one flight of it is over on the save's own clock and another starts after the landing, by the hold's own identity test (pid and a known, equal launch guid). Such a ship stays in the rewind save, and the hold takes it out of the world (`evidence=flies`) and draws it. All else is as after the strip: crew, spawn state, ledger, routes and the end spawn. If the hold ever missed one, the load removes it with a Warn (`RemoveWaitingShipsTheHoldMissed`), so none is left live.
+- Still stripped, as before: a rewind to before the first flight or into a flight; an early copy whose spawning flight is itself ahead; a ship of an unknown launch; a first flight that ends in the last 15 seconds before the save and replays, whose own ghost flies on. A flight a Re-Fly replaced counts for neither side.
+- Tests: `RewindWaitingShipTests` (13 of its cases fail without the fix). Lane RW-30 flies a probe near the waiting ship; TSD-2 now reads the hold line.
+- Not covered: a ship first flown without a recording and recorded only on its later flight is still stripped (via `holder-replays`), so nothing is drawn for it. Outside flight a waiting ship is hidden (owner, 2026-10-22).
+
+---
+
+## REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; OPEN]
+
+- A Re-Fly merge keeps the old recording up to the rewind point and replaces the rest. The rewind point is saved about 0.5 s after the separation, so that kept piece is very short. Inside a section, `RecordingOptimizer.SplitAtUT` refuses the cut when fewer than two body-fixed samples lie before it, and `RecordingTreeSplitter` then replaces the whole recording ("falling back to whole-recording supersede"). A later replay shows nothing of the dropped ship for that half second.
+- At a section's edge the same cut is allowed and keeps a piece with one sample. Which of the two happens depends on one physics frame. Evidence on the PC: `automation\results-archive\2026-12-27_0845_RVT-1-revert-then-fly-it-again` (refused) and `2026-12-27_0940_...` (cut).
+- Why the check is there: a piece with one body-fixed sample cannot be drawn by the parent-anchored path, which needs two. An idea is to give the head a second sample at the cut, interpolated from its neighbours, and to do the same at a section's edge.
+
+---
+
+## ~~PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH: a ship Parsek puts back pays a Rendezvous record beside the other half of its own launch~~ [FOUND 2026-12-27 by lane RVT-1's first full flight; older than 1.0.7; career, high; FIXED 2026-12-27, flown green in RVT-1, run `2026-12-27_0955`]
+
+- Seen: one launch drops a second ship with control, the second ship is re-flown, and the first one's recording ends beside it. Parsek puts that ship back, and stock pays the first Rendezvous at Kerbin: 24,000 funds, 2 science and 5 reputation for two halves of one launch. Evidence on the PC: `automation\results-archive\2026-12-27_0845_RVT-1-revert-then-fly-it-again`.
+- Cause: stock gives every part of one launch the same number (`Part.missionID`, `mid` in a save; `ShipConstruction.AssembleForLaunch`) and pays nothing between two ships that share it. Parsek gave each ship it put back a new one, one for all its parts. The same test guards Docking, StationConstruction, BaseConstruction and the crew transfer record (`KSPAchievements.Rendezvous`, `Docking`, `StationConstruction`, `BaseConstruction`, `CelestialBodyTransfer`).
+- Fix: a put-back part keeps its mission number, as it already kept its launch number (`VesselSnapshotOps.RegeneratePartIdentities`); only a part with no usable number gets a fresh one. Every launch still gets its own number from stock, also the same craft launched again after a rewind, so two launches still pay. A station keeps the number of each module. The spawn line logs `missionNumbersKept=`.
+- With it: stock finds the far end of a strut or fuel line by that number too, and by the part's persistent id when the two ends are of different launches (`CompoundPart.onStartComplete`). A put-back part has a new persistent id, so the link follows it now (`RemapCompoundPartTargets`, log `linkTargetsRemapped=`), and a strut between two docked modules holds.
+- Left as it is: a ship an older version put back keeps the number it got, and a record already paid stays paid.
+- Tests: `SpawnIdentityRegenerationTests`. Lane RVT-1 plays it (no Rendezvous paid, run `2026-12-27_0955`). No lane puts back a station with a strut across two launches yet.
+
+---
+
+## ~~REFLOWN-SHIP-LOST-AFTER-A-REWIND: a ship you re-flew for a shorter time than its old flight never comes back after a rewind~~ [FOUND 2026-12-27 by lane ESP-2's first flight; older than 1.0.7; Re-Fly and rewind, high; FIXED 2026-12-27]
+
+- Seen: a lab flies until UT 500, its flight is re-flown from the separation, ends at UT 378 and is merged. A Rewind to Launch then replays both ships, and only the other one becomes a real ship again. The lab, with its kerbals, is in no later world. Evidence on the PC: `automation\results-archive\2026-12-27_0809_ESP-2-split-in-first-two-seconds-then-reflies`.
+- Cause: a rewind first marks each recording whose ship a later recording flies on, so only the last one puts the ship back (`MarkSupersededTerminalSpawnsForContinuedSources`). The old flight stays in the save as a replaced one, has the same ship and ended later, so it was taken for the continuation of the Re-Fly. A replaced flight does not play and puts nothing back. It needs a ship that stood in the world before the rewind, and a Re-Fly that ended before the old flight did.
+- Fix: a recording a Re-Fly replaced never marks another one; the flight that replaced it does. A mark a save already holds is cleared at the load and at the next commit or rewind when it names the old version of the marked recording's own flight (`ClearImpossibleTerminalSpawnSupersedeMarks`, `WasReplacedByOwnLine`), also on a later piece of the new flight. The ship then comes back at the next rewind to before its end.
+- Mirror case, kept: an earlier mission's ship that the replaced flight had flown on stays marked, and the Re-Fly marks it from then on, so no second ship appears.
+- Tests: `TreeCommitServiceUnitTests` (`ContinuationAReFlyReplaced_IsRefused`, `ShipCarriedOnByAReplacedFlight_IsMarkedByTheReFly`, `ClearsTheMarkOfAReplacedOldFlight`). Lane ESP-2 flew green on the fix, run `2026-12-27_0835`.
+
+---
+
+## ~~ROUTE-REFINED-CARGO-FRAME-RESIDUE: a route whose fuel was made on the way is held for ever over a thousandth of a unit~~ [FOUND 2026-12-27 by reading the code for lane MINE-18; older than 1.0.7; supply routes, medium; FIXED 2026-12-27, flown green in MINE-18, run `2026-12-27_0803`, which dropped 0.00045 LiquidFuel]
+
+- A rover loads ore at a depot, refines it on the way and gives a station the fuel. The depot should pay the ore the converter used and no fuel (owner, 2026-12-19). A harvest window reads its start after the converter's first frame (HARVEST-WINDOW-EDGE-FRAME, measured by MINE-5b), so the station got about 0.001 LiquidFuel more than the windows saw made. `RouteBuilder` charged the depot that sliver, the origin check is all or nothing, and a depot with no LiquidFuel held the route as `OriginLacksCargo` on every run.
+- Fix: the slack the eligibility check already grants is carried on the result (`RouteAnalysisResult.HarvestEdgeSlack`), and `RouteBuilder.DropHarvestEdgeResidue` drops a depot debit of a resource the run made when it is no larger than that slack. A larger debit stays whole, and so does one of a resource nobody made. Design: `docs/parsek-logistics-supply-routes-design.md` 19.4 M2, "Window edge slack".
+- Tests: `RouteConverterInputChargeTests` (one stop, two stops, a refinery between a depot and a stop; the two missed-frame cases fail without the fix). Lane MINE-18 plays it with a depot that has no fuel at all.
+- Not covered: a route that starts at one of its own stops. Its result carries no slack, and ore both mined and refined after that start could leave the same sliver of Ore on the start depot. No recording has that shape.
+- An existing route keeps the charge it was created with: delete it and create it again.
+
+---
+
+## TOURIST-LEFT-AFTER-REWOUND-TOUR: after a rewind, a tourist whose tour ends again stays in the save for good [FILED 2026-12-27 while writing lane TOUR-2; crew and contracts, low: nothing on screen shows him; read from the code, not seen in a flight; the owner's choice, OPEN]
+
+- The first time: when the tour's ship is recovered, stock completes the contract and removes the tourist from the roster (`TourismContract.OnFinished` -> `ClearKerbalsSoft`, then `ScenarioContractEvents.TouristDepartures`, decompiled 1.12.5).
+- After a rewind to before the recovery he is held as a passenger, a Tourist marked Assigned, which is right (owner answer 2026-10-25, REWIND-LEAVES-A-STRIPPED-TOURIST-ASSIGNED). When the clock passes the recovery, `KspStatePatcher.ContractRemoval` files the contract as Completed without stock's end-of-contract code, and `ReturnExperimentalPartOfClosedContract` (the one thing done in its place) leaves tourists alone on purpose. No other Parsek code sets `hasToured` for him or removes him: only `VesselSpawner.CrewRoster` sets it, for a tourist it creates.
+- What it does to the player: nothing seen. He can not be seated, since the crew list shows Available kerbals only. The save keeps one roster entry for each such tour.
+- To decide: remove him when the timeline passes the recovery, as stock did; or leave it. The 2026-10-25 answer is about a tourist whose flight is still to come, not one whose tour is over.
+- Lane TOUR-2 pins the two halves that hold either way (held before, not to be seated after); its saves `tour2-03-crossed` and `persistent` show the roster entry.
+
+---
+
+## TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND: the kerbals of a terminated ship are free the moment the clock passes the terminate again [FILED 2026-12-27 while writing lane TSD-1; crew, low, rare; read from the code, not seen in a flight; the owner's choice, OPEN]
+
+- The first time: stock's Terminate (`SpaceTracking.OnVesselDeleteConfirm`, decompiled) calls `ProtoCrewMember.StartRespawnPeriod()` for each kerbal aboard: Missing, back after the career's respawn time (7200 s), or dead at that moment when crew respawn is off (`CheckRespawnTimer`).
+- After a rewind to before the terminate: the ship's crew is reserved until the terminate's date, where `KerbalsModule.CollectTerminationClosures` ends the hold. No stock Terminate runs again, and nothing in Parsek sets a kerbal Missing, so he is available at once. With respawn off he lives, though the first time he died two hours later.
+- To decide: hold him for the respawn time he had, as a recorded death does (`Death hold: ... respawn scheduled`), and for good with respawn off; or leave it, in the player's favour.
+- If it is built, the `VesselTerminated` row needs the respawn setting and time of its moment, as a recorded death's stamp has them (owner ruling S8). Lane TSD-1 reads the first half only.
+
+---
+
 ## ~~SEAT-DISMOUNT-KERBAL-TWICE~~: a replayed kerbal who leaves an outside seat is drawn in the seat and beside it for two frames [FOUND 2026-12-27 by lane SEAT-4, run `2026-12-27_0608`; since SHIPS-BLINK-AT-DOCK-SEAM (1.0.6); ghosts, low; FIXED 2026-12-27, SEAT-4 green (`twice=0 longestTwice=0`)]
 
 - Seen: his own ghost comes up at UT 44.95, the pod's recording ended at 44.935, and the kerbal in the pod's seat goes two frames later (`twice=2 longestTwice=2`, the lane allows 1). Green on 2026-12-08.
@@ -117,11 +194,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss is charged a second time [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; OPEN]
+## ~~PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN~~: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss still comes at its date [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; WON'T FIX, owner ruling 2026-12-27]
 
-- Seen (`2026-12-27_0450`): a pod blown up on the pad with Jebediah aboard. The recording is thrown away (`tree idle on pad`, nothing moved 30 m), the kerbal stays dead and the 10 reputation stay lost, as stock left them. That part is right: a thrown-away flight leaves the world as it is.
-- The loss is kept as an untagged `StockPoolAdjustment` row at the time of the discard (the rule for money the ledger does not know, game actions design 3.13). A later rewind to before the crash brings the kerbal back alive, since no recording holds his death, while the row stays ahead of the clock and takes the 10 reputation again when the clock reaches it (`committed-value-rule-implementation.md` 2.4, known limits).
-- Ways out: do not throw away a flight in which a kerbal died (a veto beside `TreeMovesHeldKerbalForIdle` in `ParsekFlight.PadEvidence.cs`, and in the pad-failure rule), so that the death and its loss both belong to the flight; or drop such a row together with the death on a rewind. The first changes what a failed launch on the pad leaves in the Missions list, so it is the owner's choice.
+- Seen (`2026-12-27_0450`): a capsule blown up on the pad with Jebediah aboard. The recording starts and holds the explosion, then is thrown away (`tree idle on pad`, nothing moved 30 m). The kerbal stays dead and the 10 reputation stay lost, as stock left them.
+- After a rewind to before it the kerbal is alive, since no recording holds his death, while the loss (an untagged `StockPoolAdjustment` row) is taken once when the clock reaches its date.
+- **Owner ruling 2026-12-27:** "we don't save or commit that event". A flight that never left the pad stays thrown away, a kerbal's death in it included; no veto is added to the pad rules. The loss follows the rule for every thrown-away flight: what stock paid or took during it (its launch cost, contract rewards, science, losses) stays on the ledger under no recording. Written in the flight recorder design 14.1 and game actions design 3.13.
 
 ---
 
@@ -372,6 +449,16 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Known limits of the replayed parts are listed in the archived text and `docs/dev/mod-compatibility-notes.md`.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
+
+---
+
+## HARNESS-RESULTS-TRIM: busy flight days fill the disk with old test flights' saves and pictures [FILED 2026-12-27 from the owner's question what used 40 GB in two days; test tooling only, no player sees it; BUILT, off until the owner switches it on]
+
+Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight results in the `Parsek-req-*` worktrees and 17 GB of logs and saved results. The retention passes bound each worktree by count, not by age and not over all worktrees.
+
+**Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay. `run.py` calls it for its own worktree only while the owner's switch file is on.
+
+**Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
 
 ---
 
@@ -822,13 +909,14 @@ Still to test
 - B8: a true linked pair, A to B and B back to A, dispatching in turn. IR-16 links two routes of one save, but no fixture holds two flights between the same two stations in opposite directions, so it needs a recording.
 - B9: routes on the modded installs beyond MC-6 and the Outer Planets lanes, and on the copy of the owner's own game.
 - A flight that qualifies only once it is trimmed, really flown (`rover-relay-c-trimmed-only` is made up; RVR-26 green).
+- A flight that moves only stored parts, really flown (`rover-relay-c-parts-only`, the host of RVR-33, has its fuel transfers edited out).
 - A start station with a tank for the ship's fuel, so that the circling fuel is charged in the game (Station A of the LSD fixtures has no monopropellant tank).
 - A recorded flight with a ground dock before a launch to a station (LSD-15's fixture is derived).
 - A career twin of the inter-body fixture.
 
 Small, from section D
 
-- A look in the game at the Logistics rename field losing focus (D7); a lane whose transport refines on the way to a depot stop (D12); a lane for a trimmed leg that ends just short of its last dock, and an untrimmed route of that shape is still created (D13); RVR-26's pin on `Endpoint named by a recording` (D14); a forced stop (`FlightRecorder.ForceStop`) forwards no harvest windows its recorder still holds, code read only (D3).
+- A look in the game at the Logistics rename field losing focus (D7); a lane whose transport refines on the way to a stop (D12: MINE-18 authored 2026-12-27, to be flown); a lane for a trimmed leg that ends just short of its last dock, and an untrimmed route of that shape is still created (D13); RVR-26's pin on `Endpoint named by a recording` (D14); a forced stop (`FlightRecorder.ForceStop`) forwards no harvest windows its recorder still holds, code read only (D3).
 - D4: rebuild the logistics design PDF on the PC (`python scripts/build-design-pdfs.py parsek-logistics-supply-routes-design`).
 
 Limits that are final for 1.0.6: no crew delivery; one route per recorded flight; ElectricCharge is never route cargo; a deleted route loses the cargo it has taken; a run in flight cannot be cancelled; a route connects by docking port or claw only.

@@ -57,7 +57,7 @@ namespace Parsek
             (new[] { "DMagic" }, "DMagic asteroid science corrections"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
-            (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),
+            (new[] { "AutomationFocusLock", "EvaMoveInput", "CycleKeyInput" }, "automated testing"),
             (new[] { "CameraDrone", "FarWatch", "FlightCameraTransform" }, "far watch camera"),
             (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),

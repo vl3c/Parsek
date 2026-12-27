@@ -6925,8 +6925,11 @@ def _harvest_part_parity(spec: Dict, run_id: str, instance_dir: Optional[str],
 
 
 def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
-    """Remove the oldest ``results/*_partparity`` dirs past the retention budget
-    (hlib.select_partparity_dirs_to_prune; the current run's dir is always kept).
+    """Take the green parts' pictures out of the oldest ``results/*_partparity`` dirs past
+    the retention budget (hlib.select_partparity_dirs_to_prune; the current run's dir is
+    always kept). Pictures of a part that failed, warned or was flagged in any judged sweep
+    here stay (owner rule), and so does a sweep with pictures and no readable verdicts; a sweep
+    with nothing to keep goes whole.
     Skipped in a ``--slot`` child, like the shots pass; the runner sweeps once."""
     if _CTX.slot_mode:
         logger.verbose("PartParity", "part parity retention skipped (slot mode; the runner "
@@ -6947,14 +6950,70 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
             continue
         entries.append((name, mtime, _dir_size_bytes(path)))
     prune = hlib.select_partparity_dirs_to_prune(entries, protect_name=protect_name)
+    if not prune:
+        return
+    sweeps = {name: _read_sweep_pictures(os.path.join(RESULTS_DIR, name))
+              for name, _mtime, _size in entries}
+    flagged = {part for labels in sweeps.values() for _dir, pics in labels
+               if pics is not None for part in pics.flagged_parts}
+    whole, thinned, removed = [], [], 0
     for name in prune:
-        shutil.rmtree(os.path.join(RESULTS_DIR, name), ignore_errors=True)
-    if prune:
-        logger.info("PartParity", "retention pruned %d old part parity dir(s) (keep newest "
-                                  "%d dirs / %d MiB total): %s"
-                    % (len(prune), hlib.PARTPARITY_KEEP_DIRS,
-                       hlib.PARTPARITY_MAX_TOTAL_BYTES // (1024 * 1024),
-                       ", ".join(prune[:5]) + (" ..." if len(prune) > 5 else "")))
+        path = os.path.join(RESULTS_DIR, name)
+        green: List[Tuple[str, List[str]]] = []
+        keeps = False
+        for label_dir, pics in sweeps[name]:
+            pictures = [n for n in os.listdir(label_dir)
+                        if n.lower().endswith(partparity.PICTURE_SUFFIXES)]
+            go = [] if pics is None else partparity.select_green_pictures(pictures, pics, flagged)
+            keeps = keeps or len(go) < len(pictures)
+            if go:
+                green.append((label_dir, go))
+        if not keeps:
+            shutil.rmtree(path, ignore_errors=True)
+            whole.append(name)
+            continue
+        for label_dir, go in green:
+            try:
+                with open(os.path.join(label_dir, partparity.THINNED_MARKER), "w",
+                          encoding="utf-8") as fh:
+                    fh.write("The pictures of green parts were removed by run.py's retention.\n")
+            except OSError:
+                continue
+            for picture in go:
+                try:
+                    os.remove(os.path.join(label_dir, picture))
+                    removed += 1
+                except OSError:
+                    pass
+        if green:
+            thinned.append(name)
+    if whole or thinned:
+        logger.info("PartParity", "retention past the newest %d dirs / %d MiB: removed %d old "
+                                  "part parity dir(s) whole, took %d green picture(s) out of %d "
+                                  "that hold red or yellow parts: %s"
+                    % (hlib.PARTPARITY_KEEP_DIRS,
+                       hlib.PARTPARITY_MAX_TOTAL_BYTES // (1024 * 1024), len(whole), removed,
+                       len(thinned), ", ".join((whole + thinned)[:5])
+                       + (" ..." if len(whole + thinned) > 5 else "")))
+
+
+def _read_sweep_pictures(sweep_root: str
+                         ) -> List[Tuple[str, "Optional[partparity.SweepPictures]"]]:
+    """``(label dir, its verdicts)`` for each label of one ``*_partparity`` dir; None where
+    the verdicts file is missing or unreadable."""
+    out = []
+    for label in sorted(os.listdir(sweep_root)):
+        label_dir = os.path.join(sweep_root, label)
+        if not os.path.isdir(label_dir):
+            continue
+        try:
+            with open(os.path.join(label_dir, partparity.VERDICTS_FILE), "r",
+                      encoding="utf-8") as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            doc = None
+        out.append((label_dir, partparity.read_sweep_pictures(doc)))
+    return out
 
 
 def _read_text_lines(path: str) -> Tuple[str, ...]:
@@ -7587,6 +7646,26 @@ def _load_run_index_module():
         raise
     _run_index_module = module
     return module
+
+
+def _trim_old_results(umbrella_root: str, logger) -> None:
+    """The age-based trim of this worktree's old saves and pictures
+    (tools/trim_results.py, rules in lib/resultstrim.py). Off unless the owner's switch
+    file is on; never in a slot child, whose siblings may be flying. Verdict-neutral."""
+    if _CTX.slot_mode:
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "trim_results", os.path.join(TOOLS_DIR, "trim_results.py"))
+        module = importlib.util.module_from_spec(spec)
+        # dataclasses resolves annotations through sys.modules.
+        sys.modules["trim_results"] = module
+        spec.loader.exec_module(module)
+    except Exception as exc:  # noqa: BLE001 - never let the trim touch a verdict
+        logger.warn("Trim", "old-result trim not loaded (%s: %s)" % (type(exc).__name__, exc))
+        return
+    module.auto_trim(RESULTS_DIR, umbrella_root, logger)
 
 
 RUN_INDEX_MUTEX_NAME = ".index-append.lock"
@@ -8795,6 +8874,8 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
                                                       lock_path, expr)
         if ran_any and refresh_coverage:
             refresh_coverage_and_flake(specs, registry, logger)
+        if ran_any:
+            _trim_old_results(umbrella_root, logger)
         return exit_code
     exit_code = 0
     ran_any = False
@@ -8876,6 +8957,8 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
 
     if ran_any and refresh_coverage:
         refresh_coverage_and_flake(specs, registry, logger)
+    if ran_any:
+        _trim_old_results(umbrella_root, logger)
 
     # The caller (run) owns logger.close() -- it must happen AFTER the lock is
     # released in its finally, so a release warning still reaches the log.
