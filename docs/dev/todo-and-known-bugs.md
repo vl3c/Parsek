@@ -26,9 +26,9 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen: launch, dock at a station, move fuel and stored parts, undock, deorbit the transporter. No route offer. The flight stood under "Not finished yet" with a hover that did not say Seal is the way out.
 - Cause: a flight was offered only when all of it was sealed, and a transporter thrown away after the undock leaves a flight that can still be re-flown.
 - Owner ruling 2026-12-27 19:45 (words in `supply-routes-index.md` 5.4): launch to undock is the supply run, finished at the undock and offered at once; what follows stays re-flyable and is no part of the route.
-- Fix: `RouteCandidateFinder.IsTreeFinished` (committed, no Re-Fly running) is the gate. `RewindInvoker.SlotChangesRouteSource` closes Fly only before the last undock the route uses (`RouteLastUndock`, new sparse route key `lastUsedUndockUT`). Seal and Stash no longer mark a recording's files changed: that paused a route made from the flight at the next load.
+- Fix: `RouteCandidateFinder.IsTreeFinished` (committed, no Re-Fly running) is the gate. `RewindInvoker.SlotChangesRouteSource` closes Fly only before the last undock the route uses (`RouteLastUndock`, new sparse route key `lastUsedUndockUT`). Seal and Stash no longer mark a recording's files changed: that paused a route made from the flight at the next load. A Re-Fly's load copies committed recordings its rewind point lacks or holds in an older shape (a launch cut later, a booster that ended later); a copy that is on disk as it stands is no longer written again (`ParsekScenario.CommittedCopyIsOnDisk`), which had moved its epoch and stopped the route as SourceChanged.
 - Known: any trip back in time to before the route was made, a Re-Fly of the last part too, puts the route to sleep until the clock is there again, and it comes back paused. That is the rule for every rewind and stays.
-- Tests: `RouteCandidateFinderTests`, `RouteSourceReFlyGateTests`, `RouteLastUndockTests`, `RouteSourceEpochMetadataRewriteTests`.
+- Tests: `RouteCandidateFinderTests`, `RouteSourceReFlyGateTests`, `RouteLastUndockTests`, `RouteSourceEpochMetadataRewriteTests`, `ReFlyAfterRouteUndockRestoreTests` (the load and the merge).
 
 ---
 

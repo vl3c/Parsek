@@ -423,12 +423,12 @@ namespace Parsek
                         // One that waits for its files keeps its mark (see the salvage above).
                         if (!committedRec.SidecarUnreadableKept)
                             RecordingSidecarStore.ClearSidecarLoadFailure(clone);
-                        // Mark dirty so the next OnSave rewrites the .sfs with the
-                        // spliced shape AND advances the .prec sidecar epoch in
-                        // lockstep — otherwise the committed-but-not-loaded recording
-                        // would resurface as a "stale-sidecar-epoch" warning on a
-                        // future scene reload (bug #270's mismatch detector).
-                        clone.MarkFilesDirty();
+                        // A copy that names the bytes on disk stays clean (CommittedCopyIsOnDisk).
+                        // Any other is marked dirty, so the next OnSave writes its files with a
+                        // fresh epoch; else it would read as a stale sidecar on a later load
+                        // (bug #270's mismatch detector).
+                        if (!CommittedCopyIsOnDisk(committedRec))
+                            clone.MarkFilesDirty();
                         loadedTree.AddOrReplaceRecording(clone);
                         splicedRecordings++;
                         splicedRecordingIds.Add(recId);
@@ -784,11 +784,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a committed recording's files on disk are what memory holds: it was saved
+        /// (epoch above 0), nothing waits to be written and none of its files failed to load. A
+        /// copy of it, with its epoch and hashes, then needs no write. Writing it anyway moves its
+        /// epoch, and a supply route made from it stops for good as SourceChanged although nothing
+        /// changed: a Re-Fly from the route's last undock must leave the route as it is (owner
+        /// ruling 2026-12-27). Pure.
+        /// </summary>
+        internal static bool CommittedCopyIsOnDisk(Recording committedRec)
+        {
+            return committedRec != null
+                && committedRec.SidecarEpoch > 0
+                && !committedRec.FilesDirty
+                && !committedRec.SidecarEpochAdvancePending
+                && !committedRec.SidecarLoadFailed
+                && !committedRec.SidecarUnreadableKept;
+        }
+
+        /// <summary>
         /// The overwrite half of <see cref="RefreshLoadedRecordingFromCommittedSplit"/>, with no
         /// divergence check: copies the committed copy's payload, end state and snapshots onto the
-        /// loaded recording, keeps the loaded recording's identity, clears its sidecar-load
-        /// failure and marks it dirty (the next OnSave writes it with a fresh epoch). In
-        /// recorder-state-preserving mode the recorder-owned transient flags are put back.
+        /// loaded recording, keeps the loaded recording's identity and clears its sidecar-load
+        /// failure. It marks it dirty (the next OnSave writes it with a fresh epoch) unless the
+        /// copy is the one on disk (<see cref="CommittedCopyIsOnDisk"/>) and the loaded recording
+        /// had nothing of its own to write. In recorder-state-preserving mode the recorder-owned
+        /// transient flags are put back, and it is always marked dirty.
         /// </summary>
         private static void CopyCommittedPayloadIntoLoadedRecording(
             Recording loadedRec,
@@ -838,6 +858,11 @@ namespace Parsek
             List<OrbitSegment> savedPreReFlyAnchorOrbitSegments = loadedRec.PreReFlyAnchorOrbitSegments;
             List<TrackSection> savedPreReFlyAnchorTrackSections = loadedRec.PreReFlyAnchorTrackSections;
 
+            bool nothingToWrite = !preserveRecorderOwnedState
+                && CommittedCopyIsOnDisk(committedRec)
+                && !loadedRec.FilesDirty
+                && !loadedRec.SidecarEpochAdvancePending;
+
             Recording sourceClone = Recording.DeepClone(committedRec);
             loadedRec.ApplyPersistenceArtifactsFrom(sourceClone);
             loadedRec.CopyStartLocationFrom(sourceClone);
@@ -873,10 +898,11 @@ namespace Parsek
                 loadedRec.SidecarUnreadableKeptPayloadSize = sourceClone.SidecarUnreadableKeptPayloadSize;
                 loadedRec.SidecarUnreadableKeptCommittedCopy = sourceClone.SidecarUnreadableKeptCommittedCopy;
             }
-            // Mark dirty so the next OnSave rewrites the .sfs with the refreshed
-            // shape + advances the .prec sidecar epoch in lockstep (same
-            // contract as the missing-id splice path above).
-            loadedRec.MarkFilesDirty();
+            // Same contract as the missing-id splice path above.
+            if (nothingToWrite)
+                loadedRec.InvalidateSegmentBodyDisplayLabelCache();
+            else
+                loadedRec.MarkFilesDirty();
 
             loadedRec.RecordingId = recordingId;
             loadedRec.TreeId = treeId;
