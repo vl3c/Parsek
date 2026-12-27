@@ -58,6 +58,8 @@ namespace Parsek.Tests.LoopRules
             "gilly-base-three-laps-kerbin-station", "minmus-base-duna-station", "minmus-base-part-lap-eve-station", "minmus-base-one-lap-bop-station",
             "minmus-base-three-laps-duna-station", "mun-base-duna-station", "duna-base-kerbin-station", "mun-base-station-duna-station", "rover-relay-c-recorded",
             "rover-relay-recorded",
+            // Docked for longer than a lap, up to months.
+            "mun-minmus-stations-and-home", "kerbin-duna-station-ike-station", "kerbin-ground-laythe-tylo-stations", "mun-station-kerbin-station-duna-station",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -170,7 +172,7 @@ namespace Parsek.Tests.LoopRules
 
         [Theory]
         [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
-        [InlineData("kerbin-duna-station-ike-station", LaunchStretchReader.StaysLong)]
+        [InlineData("duna-station-ike-station-kerbin-station", LaunchStretchReader.Tilted)]
         [InlineData("kerbin-past-eve-duna-station", LaunchStretchReader.Tour)]
         public void ARouteThatCannotBeSaid_IsLeftOut_AndLogged(string name, string why)
         {

@@ -45,6 +45,8 @@ namespace Parsek
             internal BallisticExtrapolator.TwoBodyOrbit? Aimed;
             internal TrajectoryMath.BoundaryFrame.BodyRotation Turns;
             internal string BodyName;
+            /// <summary>Of <see cref="Orbit"/>.</summary>
+            internal OrbitSegment Elements;
             /// <summary>To its path; all 0 for nothing known, and it flies nose first then.</summary>
             internal Quaternion ToItsPath;
 
@@ -74,7 +76,7 @@ namespace Parsek
         private bool TryFindStation(StandingLoopBeside beside, OrbitSegment told, List<StandingLoopTilt> tilts, double fromUT, double untilUT,
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, out BesideStation station)
         {
-            station = new BesideStation { BodyName = told.bodyName };
+            station = new BesideStation { BodyName = told.bodyName, Elements = told };
             TrajectoryMath.BoundaryFrame.BodyRotation? body = bodies(told.bodyName)?.Rotation;
             if (!body.HasValue || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(told, body.Value.GravParameter, out station.Orbit))
                 return false;
@@ -95,14 +97,16 @@ namespace Parsek
             if (!besides.Exists(b => b.Key == left))
                 besides.Add(new KeyValuePair<RivalFlight, bool>(left, left.HasPayload));
             RivalFlightHeader of = left.header;
+            OrbitSegment itsOrbit = RivalLeftover.OrbitOf(of, fromUT, untilUT);
             if (!of.LeftoverUntilUT.HasValue || fromUT < of.EndUT || untilUT > of.LeftoverUntilUT.Value || RivalLeftover.StandsOnGround(of) || of.TerminalOrbitBody != told.bodyName
-                || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(RivalLeftover.OrbitOf(of, fromUT, untilUT), body.Value.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(itsOrbit, body.Value.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
                 return true;
             // A station that has gone round to another place since is not the one the launch was timed to.
             double middle = 0.5 * (fromUT + untilUT);
             if (!((orbit.GetPositionAtUT(middle) - station.Orbit.GetPositionAtUT(middle)).magnitude <= NearMeters))
                 return true;
             station.Orbit = orbit;
+            station.Elements = itsOrbit;
             if (left.HasPayload && left.orbitSegments.Count > 0)
                 station.ToItsPath = left.orbitSegments[left.orbitSegments.Count - 1].orbitalFrameRotation;
             return true;
@@ -119,6 +123,8 @@ namespace Parsek
                 isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit ship) && on.Value.bodyName == station.BodyName;
                 station.Aimed = ship;
             }
+            if (isKnown && isDocked && StaySamples(part, station) > Math.Min(MostStaySamples, samplesLeft - 2) && TryAddStay(part, beside, station))
+                return;
             if (!isKnown || !TryFindDates(flown, part, beside, station, isDocked, samplesLeft, dates))
             {
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
@@ -144,6 +150,12 @@ namespace Parsek
                 environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = part.FromUT, endUT = part.UntilUT,
                 frames = frames, checkpoints = new List<OrbitSegment>(),
             });
+        }
+
+        private static double StaySamples(in Turned part, in BesideStation station)
+        {
+            double wide = Math.Min(station.Orbit.GetPositionAtUT(part.FromUT).magnitude, station.Orbit.GetPositionAtUT(part.UntilUT).magnitude);
+            return (part.UntilUT - part.FromUT) / LoopStationAnchor.BesideStepSeconds(wide, station.Turns.GravParameter);
         }
 
         // On its own path the ship has the samples of the recording; beside the station more, so that the two do not shake.

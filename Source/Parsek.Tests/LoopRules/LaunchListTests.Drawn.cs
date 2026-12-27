@@ -176,6 +176,9 @@ namespace Parsek.Tests.LoopRules
                                 positioner.ClearOrbitPlaybackCaches();
                             }
                             copy = had.Flight;
+                            // As the scene once a frame (RivalPlaces.Tick), at a clock that stands.
+                            if (copy.KeepNear(ut, 0.0))
+                                HasNothingToLookUp(copy);
                         }
                         bool there = copy != null && ut >= copy.StartUT && ut <= copy.EndUT && !copy.IsNotDrawnAt(ut);
                         string what = fixture + " launch " + n + " " + rec.RecordingId + " at " + ut.ToString("R") + " (" + (ut - from).ToString("F1") + " in)";

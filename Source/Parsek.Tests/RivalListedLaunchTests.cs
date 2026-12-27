@@ -427,6 +427,139 @@ namespace Parsek.Tests
                 Assert.True((placeOf(copy, ut) - placeOf(copy, ut - 0.5)).magnitude < 3000, "it jumps at " + ut);
         }
 
+        // ------------------------------------------------------------------ docked for long
+
+        private const double DockedFor = 40.0 * 86400.0;
+
+        // On the way from 5000 on, docked from 5100, and off again.
+        private static StandingLoop LongStay(double dockedFor = DockedFor)
+        {
+            StandingLoopPart docked = Part(100, 200, dockedFor, 0, true);
+            docked.Beside = 1;
+            StandingLoop loop = Loop(new[] { 5000.0 }, Part(0, 100, 100), docked, Part(100 + dockedFor, 200, 700));
+            var beside = new StandingLoopBeside();
+            beside.Places.Add(new StandingLoopPlace { RecordedUT = 200, X = 3, Y = -4, Z = 12, RotationW = 1f });
+            loop.LoopWays[0].Ships[0].Besides.Add(beside);
+            loop.Launches[0].Orbits.Add(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 750000, eccentricity = 0.02, inclination = 11, epoch = 5000 });
+            return loop;
+        }
+
+        // In space, by the orbit it is on or between two samples: as the map and the scene find it.
+        private static Vector3d InSpaceAt(RivalFlight copy, double ut, out bool isOnOrbit)
+        {
+            int sample = -1;
+            RivalMapPlace place = RivalMapPresence.Decide(copy, ut, true, ref sample);
+            isOnOrbit = place.PlaceKind == RivalMapKind.Orbit;
+            UnrecordedCoastBridge.BridgeBody body = RivalFlightFlattenTests.Body("Kerbin").Value;
+            if (isOnOrbit)
+                return OnOrbit(place.Segment, ut);
+            Assert.Equal(RivalMapKind.Sample, place.PlaceKind);
+            return TrajectoryMath.BoundaryFrame.BodyFixedCartesian(place.Sample.latitude,
+                place.Sample.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body.Rotation, ut), place.Sample.altitude, body.Rotation.Radius);
+        }
+
+        private static Vector3d StationOf(StandingLoop loop, double ut) => OnOrbit(loop.Launches[0].Orbits[0], ut);
+
+        private static Vector3d OnOrbit(OrbitSegment orbit, double ut)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, RivalFlightFlattenTests.Body("Kerbin").Value.Rotation.GravParameter, out BallisticExtrapolator.TwoBodyOrbit on));
+            return on.GetPositionAtUT(ut);
+        }
+
+        private static void IsInOrder(RivalFlight copy)
+        {
+            for (int i = 1; i < copy.Points.Count; i++)
+                Assert.True(copy.Points[i].ut > copy.Points[i - 1].ut, "samples at " + copy.Points[i].ut);
+            for (int i = 1; i < copy.TrackSections.Count; i++)
+                Assert.True(copy.TrackSections[i].startUT >= copy.TrackSections[i - 1].endUT, "sections at " + copy.TrackSections[i].startUT);
+            for (int i = 1; i < copy.OrbitSegments.Count; i++)
+                Assert.True(copy.OrbitSegments[i].startUT >= copy.OrbitSegments[i - 1].endUT, "orbits at " + copy.OrbitSegments[i].startUT);
+        }
+
+        [Fact]
+        public void DockedForWeeks_TheShipIsAtItsPlaceBesideTheStation_AtEveryDateThatIsShown()
+        {
+            StandingLoop loop = LongStay();
+            RivalFlight copy = Launch(Flown(), loop);
+            List<TrajectoryPoint> points = copy.Points;
+            List<OrbitSegment> orbits = copy.OrbitSegments;
+            // Nearly the first and the last instant (this ship is recorded far from the station, so it jumps there), on through the end of what is written, far ahead and back again.
+            double off = 5100 + DockedFor;
+            foreach (double ut in new[] { 5101.0, 5400, 5700, 6000, 9000, 9001, 2000000, 2000300, 7000, off - 200, off - 1, off - 0.001 })
+            {
+                copy.KeepNear(ut, 0.02);
+                Assert.False(copy.KeepNear(ut, 0.02), "written twice for " + ut);
+                Vector3d at = InSpaceAt(copy, ut, out bool isOnOrbit);
+                Assert.False(isOnOrbit, "no samples at " + ut);
+                Assert.True(Math.Abs((at - StationOf(loop, ut)).magnitude - 13.0) < 0.1, (at - StationOf(loop, ut)).magnitude + " m from the station at " + ut);
+                Assert.False(copy.IsNotDrawnAt(ut));
+                IsInOrder(copy);
+                Assert.InRange(copy.Points.Count, RivalFlight.NearSamples / 10, RivalFlight.NearSamples * 11 / 10);
+                Assert.InRange(copy.TrackSections.Count, 5, 5 + 1);
+            }
+            Assert.Same(points, copy.Points);
+            Assert.Same(orbits, copy.OrbitSegments);
+            Assert.False(copy.KeepNear(5050, 0.02));
+            Assert.False(copy.KeepNear(off + 1, 0.02));
+        }
+
+        [Fact]
+        public void WithAFastClock_TheShipIsOnTheStationsOrbit_AndNothingIsWritten()
+        {
+            StandingLoop loop = LongStay();
+            RivalFlight copy = Launch(Flown(), loop);
+            int samples = copy.Points.Count;
+            for (double ut = 5100; ut < 5100 + DockedFor; ut += 2000)
+            {
+                Assert.False(copy.KeepNear(ut, 2000));
+                Vector3d at = InSpaceAt(copy, ut, out bool isOnOrbit);
+                Assert.True(isOnOrbit);
+                Assert.True((at - StationOf(loop, ut)).magnitude < 0.01);
+            }
+            Assert.Equal(samples, copy.Points.Count);
+            Assert.Single(copy.OrbitSegments, o => o.semiMajorAxis == 750000);
+        }
+
+        /// <summary>One that is short enough is written whole, once.</summary>
+        [Theory]
+        [InlineData(300, false)]
+        [InlineData(3000, true)]
+        public void AShortStay_IsWrittenAtOnce(double dockedFor, bool isLong)
+        {
+            RivalFlight copy = Launch(Flown(), LongStay(dockedFor));
+            InSpaceAt(copy, 5250, out bool isOnOrbit);
+            Assert.Equal(isLong, isOnOrbit);
+            Assert.Equal(isLong, copy.KeepNear(5250, 0.02));
+        }
+
+        [Fact]
+        public void InTheScene_AShipDockedForWeeks_HasItsSamplesAsTheClockGoesOn()
+        {
+            StandingLoop loop = LongStay();
+            RivalLoopShip ship = Ship(Flown(), loop);
+            var places = new RivalPlaces(RivalStore.ForTesting("ana", new StandingLook { DisplayName = "Ana", Look = 1 }, new[] { ship.AsFlown }, loops: new[] { ship }),
+                RivalFlightFlattenTests.Body);
+            int replaced = 0, written = 0;
+            double had = double.NaN;
+            for (double ut = 8000; ut < 11000; ut += 0.5)
+            {
+                places.Tick(ut, 60, (slot, before) => replaced++);
+                InSpaceAt(places.Flights[1], ut, out bool isOnOrbit);
+                Assert.False(isOnOrbit, "no samples at " + ut);
+                double from = places.Flights[1].TrackSections.Find(s => s.startUT <= ut && s.endUT > ut).startUT;
+                written += from != had ? 1 : 0;
+                had = from;
+            }
+            Assert.Equal(0, replaced);
+            Assert.InRange(written, 3, 15);
+            // A jump: the orbit in its first frame, the samples in the next.
+            places.Tick(3000000, 60, (slot, before) => replaced++);
+            InSpaceAt(places.Flights[1], 3000000, out bool first);
+            places.Tick(3000000.02, 60, (slot, before) => replaced++);
+            InSpaceAt(places.Flights[1], 3000000.02, out bool second);
+            Assert.Equal((true, false, 0), (first, second, replaced));
+        }
+
         [Fact]
         public void EachShipThatFliesTheLoopAtOnce_HasAnIdOfItsOwn()
         {

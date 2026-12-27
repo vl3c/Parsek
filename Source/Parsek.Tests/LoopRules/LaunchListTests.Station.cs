@@ -271,13 +271,14 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(!isTold, log.Any(l => l.Contains(LaunchStretchReader.Base)));
             });
 
-        /// <summary>A lap docked is told up to 1,300 km over Kerbin, and no launch that a friend's game would draw only in part.</summary>
+        /// <summary>A lap beside a station is told up to 1,300 km over Kerbin, and no launch that a friend's game would draw only in
+        /// part. How long the ship is docked is no matter (<see cref="RivalFlight.KeepNear"/>).</summary>
         [Theory]
         [InlineData(100e3, 1.0, true)]
         [InlineData(1250e3, 1.0, true)]
         [InlineData(1350e3, 1.0, false)]
         [InlineData(100e3, 2.5, false)]
-        public void AStayThatTakesTooManySamples_IsNotTold(double altitude, double laps, bool isTold)
+        public void AFlightBesideAStationThatTakesTooManySamples_IsNotTold(double altitude, double laps, bool isTold)
         {
             double wide = 600e3 + altitude, mu = world.Bodies.GravParameter("Kerbin");
             var side = new LaunchSide { StationOrbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = wide }, ComesFromUT = 90000.0 };
@@ -286,7 +287,8 @@ namespace Parsek.Tests.LoopRules
                 new LaunchStretch { Seconds = 1e9 },
                 // The way there, on its own path but for the last 30 s.
                 new LaunchStretch { AtStation = side, RecordedUT = 10000.0, Seconds = 80030.0 },
-                new LaunchStretch { AtStation = side, Stands = true, Seconds = laps * 2.0 * Math.PI * Math.Sqrt(wide * wide * wide / mu) },
+                new LaunchStretch { AtStation = side, Stands = true, Seconds = 1e9 },
+                new LaunchStretch { AtStation = side, RecordedUT = 90100.0, Seconds = laps * 2.0 * Math.PI * Math.Sqrt(wide * wide * wide / mu) },
             };
             Assert.Equal(isTold, LaunchStretchReader.BesideSamples(stretches, world.Bodies.GravParameter) <= 0.9 * LoopStationAnchor.MostBesideSamples);
         }

@@ -616,6 +616,17 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
   `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`.
 
+**As built, long stays docked** (2026-12-27; pull request 8; design 7.7)
+
+- *What was in the way:* a docked ship was written out whole, up to seven samples a second, so a launch docked for longer than about a lap was left out (`stays-long-at-its-station`).
+- *Now* such a stay (more than 6,000 samples, a quarter of an hour low over Kerbin) has samples round the date that is shown only: 3,000 of them, a tenth behind it and the rest ahead, written again before the clock is
+  through them (`RivalFlight.KeepNear`, once a frame from `RivalPlaces.Tick`). The lists stay the same ones, so ghost and map vessel stay too. The rest of the stay is the station's own orbit.
+- *With a fast clock* (through 3,000 samples in fewer than 60 frames: above about 400 times low over Kerbin) nothing is written, and the ship is on the station's orbit: a few metres off, for as long as it was docked from the
+  station's middle. The first frame after a jump in time shows the same.
+- *Nothing new in the file.* `stays-long-at-its-station` is left for a ship that flies BESIDE a station for longer than a lap without docking.
+- *Told now:* 150 of the 167 routes, the four new ones within 7 cm. Two more with a long stay (`kerbin-duna-tilted-station-base`, `duna-station-ike-station-kerbin-station`) turn a body's recording twice in one launch (`tilted-turn`).
+- *Not proven yet:* the game itself. *Proof:* `RivalListedLaunchTests` (`DockedForWeeks_...`, `WithAFastClock_...`, `AShortStay_IsWrittenAtOnce`, `InTheScene_AShipDockedForWeeks_...`), `LoopRules/LaunchListTests` (`ToldRoutes`).
+
 ## 5. Two copies in place of a second person
 
 The owner has nobody to play with yet (2026-12-26). Until he has, two copies of KSP on one PC play the second
