@@ -134,6 +134,41 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops a pending tree that waits to be resumed in flight (Limbo) and only repeats a
+        /// committed tree, with the restore scheduled for it. A Re-Fly's load parks one: the rewind
+        /// point's copy of the mission, while the committed mission is back in the list. When the
+        /// Re-Fly fails nothing resumes it, and outside flight it would be committed over the
+        /// mission it copies. A tree that holds a recording the committed one lacks is kept, for
+        /// the outside-flight commit. No files are deleted. Returns true when it dropped one.
+        /// </summary>
+        internal static bool DropResumeCopyOfCommittedTree(string context)
+        {
+            RecordingTree pending = PendingTreeSlot.PendingTree;
+            if (pending == null || PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized)
+                return false;
+            RecordingTree committed = RecordingStore.FindCommittedTreeById(pending.Id);
+            int uncommitted = 0;
+            foreach (string recordingId in pending.Recordings.Keys)
+                if (committed == null || !committed.Recordings.ContainsKey(recordingId))
+                    uncommitted++;
+            if (committed == null || uncommitted > 0)
+            {
+                ParsekLog.Info("Scenario",
+                    $"Resume copy kept ({context}): pending tree '{pending.TreeName}' id={pending.Id} holds " +
+                    $"{uncommitted.ToString(CultureInfo.InvariantCulture)} recording(s) not committed");
+                return false;
+            }
+
+            PendingTreeSlot.PopPendingTree();
+            ScheduleActiveTreeRestoreOnFlightReady = ActiveTreeRestoreMode.None;
+            ClearPendingQuickloadResumeContext();
+            ParsekLog.Info("Scenario",
+                $"Resume copy dropped ({context}): pending tree '{pending.TreeName}' id={pending.Id} repeats the " +
+                $"committed one, recordings={pending.Recordings.Count.ToString(CultureInfo.InvariantCulture)}");
+            return true;
+        }
+
+        /// <summary>
         /// How an outside-Flight auto-commit disposes of the pending tree's
         /// <see cref="Recording.VesselSnapshot"/>s. Returned by
         /// <see cref="ClassifyAutoCommitFidelity"/>; the two full-fidelity routes
