@@ -127,7 +127,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 - Career mission 47: rec d41239ef stops for 0.04 s over the Mun and jumps 24 m, rec 24216999 for 0.18 s at Kerbin and jumps 307 m. Of the 667 recordings of that career, 19 end their samples this way and 30 more places lie in the middle of a recording (up to 0.4 s); two go from the orbit back to samples.
 - Cause: the recorder closes the samples with the last physics frame and opens the stored orbit a few frames later. No section and no orbit holds the moment between. Such a hole counts as covered (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`), but the flat points drew it, held on the last one. Only a predicted orbit was flown back to the last point.
-- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. The drawn ghost, the place every distance reads, the map icon and, past the last sample, the Space Center ask it. A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
+- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. The drawn ghost, the place every distance reads, the map icon and, past the last sample, the Space Center ask it. A launch that is turned or aimed again asks with its own orbits: the recorded one was 1000 km from them (`eve3-landing-stock`). A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
 - Tests: `GhostJointStepTests`.
 
 ---

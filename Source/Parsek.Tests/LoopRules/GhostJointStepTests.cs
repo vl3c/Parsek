@@ -271,6 +271,36 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a launch turned from the recorded one that takes the recorded orbit over the hole, 1000 km from its own.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void OverAShortHole_ATurnedLaunchFliesOnAlongItsOwnOrbit(bool samplesAgain)
+        {
+            Recording rec = Coast(false, Hole, samplesAgain);
+            OrbitSegment own = rec.OrbitSegments[0];
+            own.longitudeOfAscendingNode += 30.0;
+            ParsekFlightGhostPositioner positioner = ReplayProbe.NewPositioner(GhostPlaybackLogic.LoopUnitSet.Empty, out _);
+            foreach (double ut in samplesAgain ? new[] { LastUT + 0.1, CoastEndUT + 0.1 } : new[] { LastUT + 0.1 })
+            {
+                Assert.InRange((At(own) - world.OrbitPos(own, ut).xzy).magnitude, 0.0, 0.5);
+                // With no orbit of its own beside the hole it stays with its samples.
+                OrbitSegment elsewhere = own;
+                elsewhere.startUT = CoastEndUT + 500.0;
+                elsewhere.endUT = CoastEndUT + 600.0;
+                Assert.True((At(elsewhere) - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude > 50.0);
+
+                Vector3d At(OrbitSegment orbit)
+                {
+                    var window = new Parsek.Reaim.ReaimedTrajectory(rec, new List<OrbitSegment> { orbit }, null, 0.0, null, null,
+                        double.NaN, CoastEndUT + 400.0, 30.0);
+                    world.StandAt(ut, "Kerbin");
+                    Assert.True(positioner.TryResolvePlaybackWorldPosition(0, window, new GhostPlaybackState(), ut, out Vector3d at));
+                    return at - world["Kerbin"].position;
+                }
+            }
+        }
+
         [Fact]
         public void ALongerHole_AndAShipOnTheGround_AreNotFlownOver()
         {
@@ -307,6 +337,11 @@ namespace Parsek.Tests.LoopRules
             int entry = draw.IndexOf("void InterpolateAndPositionEntryCore(", StringComparison.Ordinal);
             int hole = draw.IndexOf("OrbitAcrossShortHole.TryFind(traj, ut,", entry, StringComparison.Ordinal);
             Assert.InRange(hole, entry, draw.IndexOf("pointFrameSource: \"flat-points\"", entry, StringComparison.Ordinal));
+            // A window of a launch aimed again asks with its own orbits before it borrows the recorded samples.
+            string orbits = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
+            int own = orbits.IndexOf("window.Inner?.TrackSections, traj.OrbitSegments, ut,", StringComparison.Ordinal);
+            Assert.InRange(own, 0, orbits.IndexOf("if (!TryPositionRecordedLaunch(", StringComparison.Ordinal));
         }
 
         private bool Ground(string body, double lat, double lon, double alt, out Vector3d at, out Quaternion attitude)

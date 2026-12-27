@@ -298,8 +298,9 @@ namespace Parsek
                     shift.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
         }
 
+        // ofAWindow: the samples of a re-aim window, whose orbits are not the recorded ones.
         private void InterpolateAndPositionEntryCore(int index, IPlaybackTrajectory traj,
-            GhostPlaybackState state, double ut)
+            GhostPlaybackState state, double ut, bool ofAWindow = false)
         {
             int playbackIdx = state.playbackIndex;
             InterpolationResult interpResult;
@@ -382,7 +383,7 @@ namespace Parsek
             }
 
             // A moment left out between samples and a recorded orbit: on that orbit, in its own cache slot.
-            if (splineSectionIdx < 0
+            if (splineSectionIdx < 0 && !ofAWindow
                 && OrbitAcrossShortHole.TryFind(traj, ut, out OrbitSegment acrossHole, out int acrossHoleIdx, out _))
             {
                 int holePlaybackIdx = playbackIdx;

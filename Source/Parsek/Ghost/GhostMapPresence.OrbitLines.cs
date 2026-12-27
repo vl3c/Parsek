@@ -150,6 +150,10 @@ namespace Parsek
                     && GhostPlaybackLogic.TryGetCirclingOrbit(committedIndex, rec, liveUT, sampleUT, loopUnits, out LoopCircling _)))
                 return null;
             int i = TrajectoryMath.FindOrbitSegmentIndex(drawn, sampleUT);
+            // Over a moment the recording left out beside that orbit too, where the recorded one would answer.
+            if (i < 0 && OrbitAcrossShortHole.TryFind(rec.TrackSections, drawn, sampleUT, out OrbitSegment acrossHole, out _, out int beside)
+                && !ShortCheckpointBridge.IsShortCheckpointBridge(rec.TrackSections, beside))
+                return acrossHole;
             return i >= 0 && TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
         }
 

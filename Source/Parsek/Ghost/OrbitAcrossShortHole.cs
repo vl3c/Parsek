@@ -14,13 +14,18 @@ namespace Parsek
     {
         /// <summary>The recorded orbit that carries <paramref name="traj"/> over the short hole at
         /// <paramref name="ut"/>, its span stretched over the hole, its index in the
-        /// recorded list, and the section that holds it.</summary>
+        /// list it is from, and the section that holds it.</summary>
         internal static bool TryFind(IPlaybackTrajectory traj, double ut, out OrbitSegment orbit, out int orbitIndex, out int orbitSection)
+            => TryFind(traj?.TrackSections, traj?.OrbitSegments, ut, out orbit, out orbitIndex, out orbitSection);
+
+        /// <summary>The same over the recorded <paramref name="sections"/> with the <paramref name="orbits"/> the ship is
+        /// drawn on: a launch that is turned or aimed again has its own, and the recorded one beside the hole can be a
+        /// thousand km from them.</summary>
+        internal static bool TryFind(List<TrackSection> sections, List<OrbitSegment> orbits, double ut,
+            out OrbitSegment orbit, out int orbitIndex, out int orbitSection)
         {
             orbit = default(OrbitSegment);
             orbitIndex = orbitSection = -1;
-            List<TrackSection> sections = traj?.TrackSections;
-            List<OrbitSegment> orbits = traj?.OrbitSegments;
             if (sections == null || orbits == null || orbits.Count == 0)
                 return false;
             for (int i = 0; i + 1 < sections.Count; i++)

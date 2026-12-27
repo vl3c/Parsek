@@ -61,6 +61,11 @@ namespace Parsek
                 }
             }
 
+            // A moment the recording left out beside one of the window's own orbits.
+            if (!foundSegment && traj is Parsek.Reaim.ReaimedTrajectory window)
+                foundSegment = OrbitAcrossShortHole.TryFind(
+                    window.Inner?.TrackSections, traj.OrbitSegments, ut, out seg, out segmentIndex, out _);
+
             if (!foundSegment)
             {
                 // No segment covers the UT. A re-aim window flies its recorded launch there, and a
@@ -138,7 +143,7 @@ namespace Parsek
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             try
             {
-                InterpolateAndPositionEntryCore(index, source, state, ut);
+                InterpolateAndPositionEntryCore(index, source, state, ut, ofAWindow: true);
             }
             finally
             {
