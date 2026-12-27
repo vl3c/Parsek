@@ -557,7 +557,7 @@ reason = "the spawn carry's path cache, keyed on the seed's elements, the start 
 [[type]]
 name = "Parsek.EscapingEnding"
 default = "process"
-reason = "LiveBodies: dependency-inversion body lookup installed once by ParsekHarmony.Awake; it reads the live bodies on every call and holds nothing"
+reason = "liveBodies: dependency-inversion body lookup installed once by ParsekHarmony.Awake; it reads the live bodies on every call and holds nothing"
 
 [[type]]
 name = "Parsek.LoopTurnBack"

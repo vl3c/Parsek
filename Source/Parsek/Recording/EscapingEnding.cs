@@ -15,7 +15,9 @@ namespace Parsek
         /// <summary>The game's own bodies, a planet pack's included, handed in at startup
         /// (ParsekHarmony.Awake) so the readers of the word stay clear of the live game. Null
         /// (unit tests): the stock table.</summary>
-        internal static Func<string, RecordingOptimizer.BodyFacts> LiveBodies;
+        private static Func<string, RecordingOptimizer.BodyFacts> liveBodies;
+
+        internal static void ReadBodiesFrom(Func<string, RecordingOptimizer.BodyFacts> bodies) => liveBodies = bodies;
 
         /// <summary>Does this recording end on its way out of its last body?</summary>
         internal static bool Is(Recording rec)
@@ -23,7 +25,7 @@ namespace Parsek
             if (rec == null || rec.TerminalStateValue != TerminalState.SubOrbital
                 || string.IsNullOrEmpty(rec.TerminalOrbitBody))
                 return false;
-            return Is(rec, (LiveBodies ?? RecordingOptimizer.StockBodyFacts)(rec.TerminalOrbitBody));
+            return Is(rec, (liveBodies ?? RecordingOptimizer.StockBodyFacts)(rec.TerminalOrbitBody));
         }
 
         internal static bool Is(Recording rec, RecordingOptimizer.BodyFacts body)

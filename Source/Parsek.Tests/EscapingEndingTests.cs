@@ -33,7 +33,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
-            EscapingEnding.LiveBodies = null;
+            EscapingEnding.ReadBodiesFrom(null);
             ParsekLog.ResetTestOverrides();
             MissionStructureBuilder.SuppressLogging = false;
             MissionCompositionBuilder.SuppressLogging = false;
@@ -126,14 +126,14 @@ namespace Parsek.Tests
                 .Ends(TerminalState.SubOrbital, "Mun", -100000, 3.5, 100).Build();
             rec.TerminalOrbitMeanAnomalyAtEpoch = -1;
             Assert.True(EscapingEnding.Is(rec));
-            EscapingEnding.LiveBodies = name =>
+            EscapingEnding.ReadBodiesFrom(name =>
             {
                 RecordingOptimizer.BodyFacts f = RecordingOptimizer.StockBodyFacts(name);
                 f.Radius = 300000;
                 return f;
-            };
+            });
             Assert.False(EscapingEnding.Is(rec));
-            Assert.Contains("EscapingEnding.LiveBodies = RecordingOptimizer.ResolveBodyFacts;",
+            Assert.Contains("EscapingEnding.ReadBodiesFrom(RecordingOptimizer.ResolveBodyFacts);",
                 SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
                     AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", "ParsekHarmony.cs"))));
         }
