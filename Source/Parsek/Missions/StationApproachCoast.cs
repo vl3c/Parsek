@@ -34,19 +34,19 @@ namespace Parsek
         internal const double SmallestGapMeters = 30.0;
 
         // An earlier coast is only asked when the last one costs more than this.
-        private const double CheapMetersPerSecond = 30.0;
-        private const int MostCoasts = 4;
-        private const double ShortestCoastSeconds = 30.0;
-        private const int StartsPerCoast = 4;
+        internal const double CheapMetersPerSecond = 30.0;
+        internal const int MostCoasts = 4;
+        internal const double ShortestCoastSeconds = 30.0;
+        internal const int StartsPerCoast = 4;
         // Two recorded orbits that meet closer than this are one coast.
         private const double SameCoastMeters = 500.0;
         private const double SameCoastMetersPerSecond = 0.5;
         private const int SolverSteps = 20;
         private const double SolvedMeters = 0.01;
-        private const int PathSamples = 48;
+        internal const int PathSamples = 48;
         private const int LaunchesKept = 16;
 
-        private struct ShipCoast
+        internal struct ShipCoast
         {
             internal double StartUT, EndUT;
             internal TwoBodyOrbit First, Last;
@@ -149,7 +149,7 @@ namespace Parsek
             return last;
         }
 
-        private static List<ShipCoast> ReadCoasts(
+        internal static List<ShipCoast> ReadCoasts(
             IReadOnlyList<OrbitSegment> segments, string bodyName, double mu, double fromUT, double untilUT)
         {
             var sorted = new List<OrbitSegment>(segments);
@@ -181,6 +181,21 @@ namespace Parsek
                 coasts.Add(new ShipCoast { StartUT = start, EndUT = end, First = orbit, Last = orbit });
             }
             return coasts;
+        }
+
+        /// <summary>Whether an aimed coast goes no lower than the recorded one did, or than the air or the ground
+        /// (<paramref name="lowestRadius"/>). Pure.</summary>
+        internal static bool StaysUp(
+            in TwoBodyOrbit recordedOrbit, in TwoBodyOrbit orbit, double startUT, double endUT, double lowestRadius)
+        {
+            double recorded = double.PositiveInfinity, now = double.PositiveInfinity;
+            for (int k = 0; k <= PathSamples; k++)
+            {
+                double ut = startUT + (endUT - startUT) * k / PathSamples;
+                recorded = Math.Min(recorded, recordedOrbit.GetPositionAtUT(ut).magnitude);
+                now = Math.Min(now, orbit.GetPositionAtUT(ut).magnitude);
+            }
+            return now >= Math.Min(recorded, lowestRadius) - 100.0;
         }
 
         // ------------------------------------------------------------------ one launch
@@ -327,24 +342,11 @@ namespace Parsek
                     orbit.GetStateAtUT(start, out _, out Vector3d from);
                     orbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
                     costs += (from - v0).magnitude + (to - v1).magnitude;
-                    if (!(costs <= MaxCostMetersPerSecond) || !StaysUp(coast, orbit, start))
+                    if (!(costs <= MaxCostMetersPerSecond) || !StaysUp(coast.First, orbit, start, coast.EndUT, owner.lowestRadius))
                         return false;
                     aimed.Add(BallisticExtrapolator.CreateSegmentStoredFrame(orbit, owner.body.BodyName, start, coast.EndUT));
                 }
                 return aimed.Count > 0;
-            }
-
-            // An aimed coast goes no lower than the recorded one did, or than the air or the ground.
-            private bool StaysUp(in ShipCoast coast, in TwoBodyOrbit orbit, double startUT)
-            {
-                double recorded = double.PositiveInfinity, now = double.PositiveInfinity;
-                for (int k = 0; k <= PathSamples; k++)
-                {
-                    double ut = startUT + (coast.EndUT - startUT) * k / PathSamples;
-                    recorded = Math.Min(recorded, coast.First.GetPositionAtUT(ut).magnitude);
-                    now = Math.Min(now, orbit.GetPositionAtUT(ut).magnitude);
-                }
-                return now >= Math.Min(recorded, owner.lowestRadius) - 100.0;
             }
 
             // Whether the approach plan's ship flies this recorded time on an aimed coast (its orbit), beside
@@ -550,7 +552,7 @@ namespace Parsek
 
         // Aims a coast that starts at p0 with about velocity v0 so that it is at p1 at the end: the change of
         // the start velocity is searched from the recorded one, so a coast of several laps stays the same one.
-        private static bool TryAim(
+        internal static bool TryAim(
             Vector3d p0, Vector3d v0, double startUT, Vector3d p1, double endUT, double mu, out TwoBodyOrbit orbit)
         {
             orbit = default(TwoBodyOrbit);

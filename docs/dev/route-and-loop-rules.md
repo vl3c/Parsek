@@ -183,8 +183,8 @@ this replaces "docks and disappears" (12-10). Checked in the code and the record
 | | Coming | Going |
 |---|---|---|
 | Recorded | Relative to the station, also another mission's. Older flights with a station of their own hold it the wrong way round, the station relative to the ship, for the last seconds; the replay turns them round (from 12-25 on). A flight with neither gets the timing only | Relative to the station, whichever half the player keeps (from 12-24 on). In older flights where he stayed with the ship it is the wrong way round, the station relative to the ship; the replay turns it round, so the ship is drawn beside the real station there too (in space, while that station exists). A station with no crew and no command part gets no recording, and the ship then stays on its own path |
-| Loop, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on). When it was moved or is gone: with the recorded ghosts | At the real station, blended out onto its own path within a minute or two (from 12-24 on), also when its recording ends in that time and the ship is drawn on (from 12-26 on). When it was moved or is gone, or the launch does not meet it: with the recorded ghosts |
-| Route, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on) | At the real station, blended out onto its own path within a minute or two (from 12-24 on) |
+| Loop, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on). When it was moved or is gone: with the recorded ghosts | At the real station; its first coast after the undock starts there and ends on its own path, or is flown on when nothing follows (from 12-27 on). Where that would cost over 100 m/s, blended out onto its own path within a minute or two (from 12-24 on), also when its recording ends in that time and the ship is drawn on (from 12-26 on). When it was moved or is gone, or the launch does not meet it: with the recorded ghosts |
+| Route, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on) | As for a loop |
 | On the ground | The recorded ground path, right while the base stands where it stood | The same |
 
 A stop of a route is a dock, a transfer of resources or stored parts, and an undock. Owner, 12-24 11:10: "we do not deliver crew; a route is defined by
@@ -198,7 +198,8 @@ counts: more than about 500 m in low orbit (more in higher ones), 2 m/s (12-10, 
 drawn relative to the real station, and the coast before the approach is made to reach the orbit the station has now. A large recorded push (a ship that raises
 the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17. BUILT 2026-12-24, for loops and routes (`StationLeftOrbit.cs`,
 `StationApproachCoast.cs`), no lane flown with a large push yet. A coast is aimed when that changes the ship's speed by at most 100 m/s (the small rule of 11:15); beyond
-that the ship slides over to the station in the last two kilometres, as before.
+that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
+`StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the

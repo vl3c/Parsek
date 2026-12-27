@@ -434,6 +434,7 @@ namespace Parsek.Tests.LoopRules
             Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
             Quaternion attitude = AttitudeOf(pid, live + lead);
             g.Beside = pid;
+            positioner.LiveUTForTesting = live;
             positioner.VisitsLiveStationForTesting = (r, from) =>
                 units.VisitsLiveStation(rec.RecordingId, r.VesselPersistentId, r.RecordedVesselGuid, from, live, committed);
             if (!positioner.SettleBesideLiveStation(committed.GroupBy(r => r.RecordingId).ToDictionary(r => r.Key, r => r.First()),
@@ -474,6 +475,10 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The trajectory one copy plays: <c>SubstituteReaimTrajectories</c> for the running copy,
         /// <c>SelectReaimCopyTrajectory</c> for the next one; a launch aimed at a moon on the way has its own coasts.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+            => GhostPlaybackLogic.LeavingTrajectory(units, i, WithoutLeave(i, live, copyCycle), live, copyCycle);
+
+        // SubstituteLeaves and ResolveCopyTrajectory put the coast from a real station on last of all.
+        private IPlaybackTrajectory WithoutLeave(int i, double live, long copyCycle)
         {
             Turn(i);
             if (unit.DrawsEachLaunch)
@@ -494,7 +499,7 @@ namespace Parsek.Tests.LoopRules
                 drawn = list[i];
             }
             else if (ReferenceEquals(drawn, recorded[i]))
-                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, Trajectory(i, live), live, copyCycle);
+                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, WithoutLeave(i, live, GhostPlaybackLogic.PrimaryCopyCycle), live, copyCycle);
             return windowTrajectories[key] = drawn;
         }
 

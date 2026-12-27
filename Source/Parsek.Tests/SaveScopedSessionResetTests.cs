@@ -63,6 +63,8 @@ namespace Parsek.Tests
             typeof(ClaimedVesselHoldGhost),
             // LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS: what looped ships are drawn from past their recordings.
             typeof(LoopTails),
+            // LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: the stations looped ships are on their way from.
+            typeof(StationsLeft),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -1024,7 +1026,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=19"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=20"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

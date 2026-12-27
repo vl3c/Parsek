@@ -744,6 +744,11 @@ namespace Parsek
             mapLoopUnits = loopUnits;
         }
 
+        /// <summary>How the launch in the air of member <paramref name="index"/> leaves a real station, read from the units
+        /// the scene seeds its conics with; null for none.</summary>
+        internal static StationLeaveCoast LeaveOnTheMap(int index, double liveUT)
+            => GhostPlaybackLogic.LeaveOf(mapLoopUnits, index, liveUT);
+
         /// <summary>
         /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
         /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
