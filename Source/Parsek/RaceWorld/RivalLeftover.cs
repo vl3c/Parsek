@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
@@ -13,6 +14,11 @@ namespace Parsek
         /// for whoever counts with a flight's end.</summary>
         internal const double OpenEndUT = 1e12;
 
+        /// <summary>How far from a craft on a launch site the rest of its mission may end and still keep it in view.</summary>
+        internal const double BesideMeters = 2500.0;
+        /// <summary>How long at most it is kept so: nothing parks there (owner, 2026-11-14).</summary>
+        internal const double MostSecondsBeside = 3600.0;
+
         internal const string DroppedEnding = "ending";
         internal const string DroppedNoPlace = "no-place";
         internal const string DroppedOrbit = "orbit";
@@ -23,8 +29,9 @@ namespace Parsek
         /// Puts the leftover of the rival's row into the header, or says why there is none. The flight itself
         /// is played either way.
         /// </summary>
+        /// <param name="mission">The flights of the header's own mission; null for none known.</param>
         internal static bool TryAdd(ref RivalFlightHeader header, StandingLeftover row,
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string dropped)
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string dropped, IReadOnlyList<RivalFlightHeader> mission = null)
         {
             dropped = null;
             if (!header.Playable || header.IsDebris || !LeavesACraft(header.TerminalStateValue))
@@ -39,7 +46,13 @@ namespace Parsek
                 if (!place.HasValue)
                     dropped = DroppedNoPlace;
                 else if (SiteTable.IsInLaunchArea(place.Value.body, place.Value.latitude, place.Value.longitude))
-                    dropped = DroppedLaunchArea;
+                {
+                    double beside = LastBesideUT(header, bodies(place.Value.body)?.Rotation.Radius ?? 0.0, mission);
+                    if (beside > header.EndUT)
+                        until = Math.Min(until, beside);
+                    else
+                        dropped = DroppedLaunchArea;
+                }
             }
             else if (string.IsNullOrEmpty(header.TerminalOrbitBody))
                 dropped = DroppedNoPlace;
@@ -62,6 +75,29 @@ namespace Parsek
                 && IsCraft(type))
                 header.LeftoverType = type;
             return true;
+        }
+
+        /// <summary>
+        /// When the last of the mission's flights is over that were under way as the craft's own ended and that
+        /// end near it on the ground: a pilot who climbed out walks beside his ship, whose recording is cut ten
+        /// seconds after its last event. A tower is not kept by the rocket that flew away. The craft's own end
+        /// for none.
+        /// </summary>
+        private static double LastBesideUT(RivalFlightHeader header, double radius, IReadOnlyList<RivalFlightHeader> mission)
+        {
+            double last = header.EndUT;
+            if (mission == null || !(radius > 0.0))
+                return last;
+            SurfacePosition at = header.EndPlace.Value;
+            foreach (RivalFlightHeader other in mission)
+            {
+                SurfacePosition? end = other.EndPlace;
+                if (other.Playable && !other.IsDebris && other.StartUT <= header.EndUT && other.EndUT > last && StandsOnGround(other)
+                    && end.HasValue && end.Value.body == at.body
+                    && LaunchAreaGeometry.SurfaceDistanceMeters(end.Value.latitude, end.Value.longitude, at.latitude, at.longitude, radius) < BesideMeters)
+                    last = other.EndUT;
+            }
+            return Math.Min(last, header.EndUT + MostSecondsBeside);
         }
 
         private static bool IsCraft(VesselType type)

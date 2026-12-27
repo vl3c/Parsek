@@ -29,8 +29,8 @@ tier = "operator"
 #     defect.
 #   - one ghost instead of two: the pilot outside is not shown. Read `recs` first: under 2 the flight was shared
 #     without him.
-#   - she is looked at 5 s after the pilot climbed out: her ship's recording is cut 10 s after its last event (flown
-#     2026-12-27, a look at 15 s found the kerbal alone).
+#   - the kerbal alone at 15 s: her ship's recording is cut 10 s after its last event, and it is kept in view while the
+#     rest of her mission goes on beside it (RivalLeftover.LastBesideUT; found by this lane, 2026-12-27). A product defect.
 #   - `ghosts=1` or more after the end: something of hers is left on the pad. A product defect: the next launch of any
 #     player stands in it.
 #   - `vessel=true`: the reading compares places within 1 cm; two ships of the same height on one pad would give it.
@@ -115,7 +115,7 @@ steps = [
   { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Kerbal X" },               expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", args = { site = "Desert_Launch_Site" },                        expect = "OK", budget = 180 },
   { cmd = "WarpToUT",         args = { ut = "${out.ut}" },                                   expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",         args = { ut = "${out.ut+5}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "${out.ut+15}", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race39-one-pad" },                          expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race39-b-sees-her" },                        expect = "OK" },

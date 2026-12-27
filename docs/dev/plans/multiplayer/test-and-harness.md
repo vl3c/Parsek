@@ -2400,8 +2400,8 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-30a/b-first-evening | r7 section 5 | operator (two slots) | no (launch) | 5 to 7 min, not flown | Create and Join on the pages in two games at once; each sees the other's flight climb at its date |
 | RACE-31a/b-same-first-retaken | r7 section 5 | operator (two slots) | no (kRPC) | 28 to 34 min, not flown | Both take the same firsts, one rewinds and retakes them, the other is told; a synced folder each |
 | RACE-32a/b-two-synced-folders | r7 section 5 | operator (two slots) | no (launch) | 7 to 9 min, not flown | A flight that arrives without files, half written and whole; four turns over two synced folders |
-| RACE-34a1 to c2 (`game-three`, 6 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to three) | no (kRPC) | about 55 min in all, not flown | Three players fly the first orbit without each other's files, one joins; then the folders are put together |
-| RACE-35a1 to d2 (`game-four`, 9 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to two) | no (kRPC) | about 95 min in all, not flown | Four players, four sites and colours, an end date; every save finds one final board |
+| RACE-34a1 to c2 (`game-three`, 6 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to three) | no (kRPC) | 6 stages green 2026-12-27 | Three players fly the first orbit without each other's files, one joins; then the folders are put together |
+| RACE-35a1 to d2 (`game-four`, 9 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to two) | no (kRPC) | 9 stages green 2026-12-27 | Four players, four sites and colours, an end date; every save finds one final board |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 36) |
@@ -2416,12 +2416,12 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
 | RACE-29-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | 100 s | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
 | RACE-33-flyby-outside-flight | R7-05 | operator | no (kRPC) | unmeasured, 7 to 9 min | A ship left on its way passes the Mun with the player in the Tracking Station, and the first counts for it |
-| RACE-36-beside-a-friends-station | r7 section 6 | operator | no (launch) | 200 s, not flown | A friend's station 300 m before my ship in orbit is drawn without a jump, also over the end of its recording |
-| RACE-37-beside-a-friends-lander | r7 section 6 | operator | yes | 240 s, not flown | A friend's lander and flag 30 m from mine on the Mun, and 99 days later |
-| RACE-38-back-after-weeks | r7 section 6 | operator | no (launch) | 200 s, not flown | Thirty flights of three friends taken in at once and played over 45 days |
-| RACE-39-shared-pad-new-suit | r7 section 6 | operator | no (launch) | 330 s, not flown | Two players on the desert pad, a kerbal outside, a new name and suit |
-| RACE-40-science-game | r7 section 6 | operator | no (launch) | 200 s, not flown | A science game: the friend's flights and board, none of her science or tech |
-| RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 420 s, not flown | The end date passes in a flight: the later orbit does not count, and is told once |
+| RACE-36-beside-a-friends-station | r7 section 6 | operator | no (launch) | 210 s, green 2026-12-27 | A friend's station 300 m before my ship in orbit is drawn without a jump, also over the end of its recording |
+| RACE-37-beside-a-friends-lander | r7 section 6 | operator | yes | 170 s, green 2026-12-27 | A friend's lander and flag 30 m from mine on the Mun, and 99 days later |
+| RACE-38-back-after-weeks | r7 section 6 | operator | no (launch) | 117 s, green 2026-12-27 | Thirty flights of three friends taken in at once and played over 45 days |
+| RACE-39-shared-pad-new-suit | r7 section 6 | operator | no (launch) | 211 s, red 2026-12-27 (fixed since, second flight owed) | Two players on the desert pad, a kerbal outside, a new name and suit |
+| RACE-40-science-game | r7 section 6 | operator | no (launch) | 78 s, green 2026-12-27 | A science game: the friend's flights and board, none of her science or tech |
+| RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 318 s, green 2026-12-27 | The end date passes in a flight: the later orbit does not count, and is told once |
 | RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | unmeasured, about 2 min | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
