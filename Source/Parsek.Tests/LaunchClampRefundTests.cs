@@ -145,7 +145,7 @@ namespace Parsek.Tests
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 ReFlySessionMarker marker = StartReFly();
-                bool outside = RecoveryDispatchScope.IsOutsideTheFlight(Clamp(100), 100);
+                bool outside = ParsekScenario.IsRecoveryOutsideTheFlight(Clamp(100), 100);
                 Assert.False(outside);
                 GameStateEvent evt = CleanOneClamp(100, 5000.0 + attempt, outside);
                 Assert.Equal(LiveRec, evt.recordingId);
@@ -165,7 +165,7 @@ namespace Parsek.Tests
         public void WithNoReFly_TheLiveDecisionBooksTheClampAtOnce()
         {
             ReFlyAwardTagging.InFlightProviderForTesting = () => true;
-            bool outside = RecoveryDispatchScope.IsOutsideTheFlight(Clamp(100), 100);
+            bool outside = ParsekScenario.IsRecoveryOutsideTheFlight(Clamp(100), 100);
             Assert.True(outside);
             CleanOneClamp(100, 5000.0, outside);
             Assert.True(string.IsNullOrEmpty(Assert.Single(RecoveryRows()).RecordingId));

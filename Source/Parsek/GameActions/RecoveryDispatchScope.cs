@@ -131,22 +131,6 @@ namespace Parsek
             return isFlightScene && !recordedByLiveTree && !recordedByPendingTree && !reFlySessionLive;
         }
 
-        /// <summary><see cref="DecideOutsideTheFlight"/> over the live scene, trees and Re-Fly
-        /// session.</summary>
-        internal static bool IsOutsideTheFlight(RecoveredVesselIdentity identity, uint pid)
-        {
-            bool inFlight = ReFlyAwardTagging.IsInFlight();
-            bool live = ParsekFlight.LiveTreeRecordsVessel(identity, pid);
-            bool pending = ParsekScenario.HasPendingLedgerRecordingForVessel(identity, pid);
-            bool reFly = ReFlyAwardTagging.IsSessionLive();
-            bool outside = DecideOutsideTheFlight(inFlight, live, pending, reFly);
-            if (!outside && reFly && DecideOutsideTheFlight(inFlight, live, pending, reFlySessionLive: false))
-                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Recovery of a vessel no recording owns stays with the Re-Fly attempt: {0} pid={1}",
-                    identity.FormatForLog(), pid));
-            return outside;
-        }
-
         /// <summary>
         /// Pure: why a recovery dispatch opens no scope, or null to open one. A ghost map
         /// vessel, a rewind strip and Parsek's own crew-suppressed housekeeping recoveries are
@@ -194,7 +178,7 @@ namespace Parsek
                 return false;
             }
 
-            Open(identity, pid, route, IsOutsideTheFlight(identity, pid));
+            Open(identity, pid, route, ParsekScenario.IsRecoveryOutsideTheFlight(identity, pid));
             return true;
         }
 

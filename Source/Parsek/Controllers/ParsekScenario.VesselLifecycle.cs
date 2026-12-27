@@ -909,6 +909,23 @@ namespace Parsek
                    !HasPendingLedgerRecordingForVessel(identity, vesselPid);
         }
 
+        /// <summary><see cref="RecoveryDispatchScope.DecideOutsideTheFlight"/> over the live scene,
+        /// trees and Re-Fly session.</summary>
+        internal static bool IsRecoveryOutsideTheFlight(RecoveredVesselIdentity identity, uint vesselPid)
+        {
+            bool inFlight = ReFlyAwardTagging.IsInFlight();
+            bool live = ParsekFlight.LiveTreeRecordsVessel(identity, vesselPid);
+            bool pending = HasPendingLedgerRecordingForVessel(identity, vesselPid);
+            bool reFly = ReFlyAwardTagging.IsSessionLive();
+            bool outside = RecoveryDispatchScope.DecideOutsideTheFlight(inFlight, live, pending, reFly);
+            if (!outside && reFly && RecoveryDispatchScope.DecideOutsideTheFlight(
+                    inFlight, live, pending, reFlySessionLive: false))
+                ParsekLog.Verbose("RecoveryScope", string.Format(CultureInfo.InvariantCulture,
+                    "Recovery of a vessel no recording owns stays with the Re-Fly attempt: {0} pid={1}",
+                    identity.FormatForLog(), vesselPid));
+            return outside;
+        }
+
         /// <summary>
         /// Pure: true when a recovery in the flight scene is booked at once: only inside stock's
         /// own recovery dispatch for this vessel (<paramref name="dispatchPid"/> non-zero), where
