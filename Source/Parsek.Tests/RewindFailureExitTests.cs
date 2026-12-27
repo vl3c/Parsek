@@ -27,6 +27,7 @@ namespace Parsek.Tests
         private static Action whenLoading;
         private static Action whenWriting;
         private readonly HighLogic highLogicBefore = HighLogic.fetch;
+        private static readonly GameScenes SceneBefore = HighLogic.LoadedScene;
         private static readonly List<string> IdTableSteps = new List<string>();
         private readonly string saveDir;
         private string PersistentPath => Path.Combine(saveDir, "persistent.sfs");
@@ -63,6 +64,10 @@ namespace Parsek.Tests
             RewindInvoker.FlightReadyProbeOverrideForTesting = null;
             RewindLauncher.RewindWritePersistentForTesting = null;
             SceneExitInterceptor.ResetTestOverrides();
+            RewindInvoker.NoLiveShipForTesting = null;
+            HighLogic.LoadedScene = SceneBefore;
+            SettledSceneNotices.Clear();
+            ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady = ParsekScenario.ActiveTreeRestoreMode.None;
             RevertInterceptor.ResetTestOverrides();
             RewindContext.TakePendingRestoredWorldInventory(RewindSpawnScope.RestoredWorldContextDiscardReFly, out _);
             staticSaveDir = null;
@@ -140,6 +145,94 @@ namespace Parsek.Tests
             WatchTheFailureExit();
             RewindInvoker.FlightReadyProbeOverrideForTesting = () => false;
             Assert.InRange(RunWait(() => { }, secondsPerFrame), expected, expected + 1);
+        }
+
+        // ---------- a failed Re-Fly whose flight has no ship
+
+        // Runs the wait to a failure (or a live session) in FLIGHT and returns the scenes it loaded.
+        private void RunToTheEnd(string end, bool noShip, bool saveWorks = true)
+        {
+            WatchTheFailureExit();
+            Prefix(typeof(HighLogic).GetMethod("LoadScene", new[] { typeof(GameScenes) }), nameof(NoteSceneLoad));
+            var scenario = new ParsekScenario();
+            ParsekScenario.SetInstanceForTesting(scenario);
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            RewindInvoker.NoLiveShipForTesting = () => noShip;
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ =>
+            {
+                Assert.False(RewindInvokeContext.Pending);
+                saveAttempts++;
+                return saveWorks;
+            };
+            RewindInvokeContext.Pending = true;
+            RewindInvoker.FlightReadyProbeOverrideForTesting = () => end != "never ready";
+            RunWait(() =>
+            {
+                if (end == "throws") throw new InvalidOperationException("injected");
+                if (end == "session live")
+                    scenario.ActiveReFlySessionMarker = new ReFlySessionMarker { SessionId = "live" };
+                RewindInvokeContext.Clear();
+            }, 1.0 / 60);
+        }
+
+        public static bool NoteSceneLoad(GameScenes __0)
+        {
+            Assert.Equal(GameScenes.SPACECENTER, __0);
+            sceneLoads++;
+            return false;
+        }
+
+        [Theory]
+        [InlineData("never ready", true)]
+        [InlineData("throws", true)]
+        [InlineData("reports its own failure", true)]
+        [InlineData("never ready", false)] // a save that fails does not keep the player there
+        public void FailedReFlyWithNoShip_GoesToTheSpaceCenter(string end, bool saveWorks)
+        {
+            RunToTheEnd(end, noShip: true, saveWorks: saveWorks);
+
+            Assert.Equal(1, sceneLoads);
+            Assert.Equal(1, saveAttempts);
+            Assert.Equal(RewindInvoker.ShipDidNotLoadMessage, Assert.Single(SettledSceneNotices.TakePending()).Text);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewind]") && l.Contains("leaving for the Space Center"));
+        }
+
+        [Theory]
+        [InlineData("never ready", false)] // the pause menu works
+        [InlineData("session live", true)] // the ship was lost in the first frame of a started Re-Fly
+        public void ReFlyWithAShipOrALiveSession_StaysInTheFlight(string end, bool noShip)
+        {
+            RunToTheEnd(end, noShip);
+            Assert.Equal(0, sceneLoads);
+            Assert.Equal(0, saveAttempts);
+            Assert.Equal(0, SettledSceneNotices.PendingCount);
+        }
+
+        // The load parks the rewind point's copy of the mission for a resume that never comes.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheParkedCopyOfTheMission_IsDroppedUnlessItHoldsSomethingNew(bool holdsNew)
+        {
+            RecordingTree Tree(params string[] ids)
+            {
+                var tree = new RecordingTree { Id = "t", TreeName = "Probe", RootRecordingId = "a" };
+                foreach (string id in ids)
+                    tree.Recordings[id] = new Recording { RecordingId = id, TreeId = "t", VesselName = "Probe" };
+                return tree;
+            }
+            RecordingTree committed = Tree("a", "b");
+            RecordingStore.AddCommittedTreeForTesting(committed);
+            PendingTreeSlot.StashPendingTree(holdsNew ? Tree("a", "c") : Tree("a"), PendingTreeState.Limbo);
+            ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady = ParsekScenario.ActiveTreeRestoreMode.Quickload;
+
+            RunToTheEnd("never ready", noShip: true);
+
+            Assert.Equal(holdsNew, PendingTreeSlot.HasPendingTree);
+            Assert.Equal(holdsNew ? ParsekScenario.ActiveTreeRestoreMode.Quickload : ParsekScenario.ActiveTreeRestoreMode.None,
+                ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady);
+            Assert.Same(committed, RecordingStore.FindCommittedTreeById("t"));
+            Assert.Equal(1, sceneLoads);
         }
 
         public static bool Throw() { throw new InvalidOperationException("injected"); }

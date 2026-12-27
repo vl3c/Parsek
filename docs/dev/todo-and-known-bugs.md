@@ -32,6 +32,21 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT: a Re-Fly that fails after its load leaves the player in a flight with no ship~~ DONE 2026-12-27 [FOUND 2026-12-27 by lane MRW-26, run `2026-12-27_0104`; Re-Fly, medium, rare]
+
+- Seen: after `Rewind failed: the flight did not finish loading` the flight scene stayed open with no ship and an exception on every frame. No Re-Fly session was left behind (`sessionLive=False`), but the load had parked the rewind point's copy of the mission for a resume that never came, and leaving the flight would have committed that copy again.
+- Fix: `RewindInvoker.LeaveFlightWithoutShip`, at the end of the wait for the flight. No live session, no live active vessel: drop the parked copy when every recording in it is committed (`ParsekScenario.DropResumeCopyOfCommittedTree`), save, load the Space Center, one message there (`Rewind failed: the ship did not load, so the flight was closed`). A flight that has a ship is left alone.
+- Tests: `RewindFailureExitTests`. Not seen in the game: with REFLY-PAD-SPLIT-NAN-ORBIT fixed no known save reaches it.
+
+---
+
+## REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare; read from the code and the log, OPEN]
+
+- What stays: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stay. The steps that bring such ships back (`ReconcileRestoredWorldAtReFlyStart`, `ApplyUnrecordedWorldVessels`, `ApplyRestoredWorldCarry`) run only after a started Re-Fly's marker, and the flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
+- Way out: before `StartInvoke` loads the point, save the running game to a file of its own; on a failure after the load, put that file back as persistent.sfs and load it, with the bundle the Re-Fly captured. That needs its own load kind in `LoadReconcilePolicy` and a lane, so it was not built with the entry above.
+
+---
+
 ## REFLY-PAD-PART-SINKS-DURING-THE-HOLD: a part released on the pad after physics started may load a little inside the pad on its Re-Fly [FILED 2026-12-27 with REFLY-PAD-SPLIT-NAN-ORBIT; Re-Fly, low; read from stock's code only, not seen; OPEN]
 
 - Such a part is stored FLYING with a good orbit. Stock keeps a loaded FLYING ship packed for 25 frames (`Vessel.PhysicsHoldExpired`) and moves it along that orbit, which is a fall of about 1 to 5 m; a stand on the pad is about 1 m above it.
