@@ -8280,8 +8280,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
-    # PRB-1 ENTERED on 2026-12-27, authored and not flown yet.
-    INTERIM_PIN_IDS: set = {"PRB-1-probes-released-one-by-one"}
+    # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
