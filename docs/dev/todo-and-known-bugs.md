@@ -469,11 +469,12 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS: the windows of a mod pod shine white while its ghost burns [FILED 2026-12-25 from PP-73's pictures; ghost visuals, low; OPEN]
+## ~~GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS~~: the windows of a mod pod shone white while its ghost burned [FILED 2026-12-25 from PP-73's pictures; FIXED 2026-12-27, not flown yet: PP-73's pictures would prove it; ghost visuals, low]
 
 - What the player sees: during a replayed reentry the cabin windows of Bluedog's Apollo pod are lit bright white (`firefly-apollo-entry.png`). The same with stock-style flames, since the glow is older than Firefly's flames.
-- Cause: the ghost's heat glow raises `_EmissiveColor`, and the pod's emissive map is its windows. Stock heats a hull through another property. Pods whose cabin light is a colour changer are left alone already (`DecideReentryGlowMaterial`).
-- Proposed: glow such a material by its tint alone.
+- Cause: the ghost's heat glow raised `_EmissiveColor`, which lights what the material's own emissive map (`_Emissive`; stock `PartReader` reads the two together) marks, and the pod's map is its windows. Stock heats a hull through `_TemperatureColor` (decompiled `Part.temperatureRenderer`, `PhysicsGlobals.TemperaturePropertyID`), never through the emissive colour. Pods whose cabin light is a colour changer were left alone already.
+- Fixed: a material with an emissive map of its own glows by its tint alone; its emissive colour stays dark (`DecideReentryGlowMaterial`, `hasEmissiveMap`). It covers every part with such a map that no heat clip of its own drives, not pods alone. A material without a map glows as before.
+- To look at in PP-73: `firefly-apollo-entry.png`, dark windows on the ghost and a hull still tinted red.
 
 ---
 

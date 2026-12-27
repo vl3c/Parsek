@@ -490,7 +490,7 @@ namespace Parsek.Tests
         [Fact]
         public void ReentryGlow_UnownedMaterial_IsClonedAndItsEmissiveDriven()
         {
-            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(false, null, "_EmissiveColor");
+            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(false, null, "_EmissiveColor", false);
             Assert.True(plan.cloneMaterial);
             Assert.True(plan.driveEmissive);
         }
@@ -499,7 +499,7 @@ namespace Parsek.Tests
         public void ReentryGlow_LensOrCabinLightMaterial_IsReusedAndItsEmissiveLeftToTheOwner()
         {
             // The light lens / cabin-light colour changer drive _EmissiveColor themselves.
-            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(true, "_EmissiveColor", "_EmissiveColor");
+            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(true, "_EmissiveColor", "_EmissiveColor", false);
             Assert.False(plan.cloneMaterial);
             Assert.False(plan.driveEmissive);
         }
@@ -508,16 +508,45 @@ namespace Parsek.Tests
         public void ReentryGlow_HeatShieldCharMaterial_IsReusedButStillGlows()
         {
             // The ablation-char colour changer drives _BurnColor, so the glow keeps _EmissiveColor.
-            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(true, "_BurnColor", "_EmissiveColor");
+            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(true, "_BurnColor", "_EmissiveColor", false);
             Assert.False(plan.cloneMaterial);
             Assert.True(plan.driveEmissive);
+        }
+
+        [Theory]
+        [InlineData(false, null)]            // Bluedog's Apollo pod: no owner, its windows in the map
+        [InlineData(true, "_BurnColor")]     // a heat shield whose char is driven, with lamps in the map
+        public void ReentryGlow_MaterialWithAnEmissiveMap_GlowsByItsTintAlone(bool owned, string ownerProperty)
+        {
+            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(owned, ownerProperty, "_EmissiveColor", true);
+            Assert.False(plan.driveEmissive);
+            Assert.True(plan.clearEmissive);
+            Assert.Equal(!owned, plan.cloneMaterial);
+        }
+
+        [Fact]
+        public void ReentryGlow_OwnedCabinLightWithAMap_IsNeitherClearedNorDriven()
+        {
+            var plan = GhostVisualBuilder.DecideReentryGlowMaterial(true, "_EmissiveColor", "_EmissiveColor", true);
+            Assert.False(plan.clearEmissive);
+            Assert.False(plan.driveEmissive);
+        }
+
+        [Theory]
+        [InlineData("_EmissiveColor", "_Emissive")]
+        [InlineData("_EmissionColor", "_EmissionMap")]
+        [InlineData("_Emissive", null)]
+        [InlineData(null, null)]
+        public void ReentryGlow_EmissiveMapOfAColour(string color, string map)
+        {
+            Assert.Equal(map, GhostVisualBuilder.EmissiveMapProperty(color));
         }
 
         [Fact]
         public void ReentryGlow_NoEmissiveProperty_DrivesNoEmissive()
         {
-            Assert.False(GhostVisualBuilder.DecideReentryGlowMaterial(false, null, null).driveEmissive);
-            Assert.False(GhostVisualBuilder.DecideReentryGlowMaterial(true, "_TintColor", null).driveEmissive);
+            Assert.False(GhostVisualBuilder.DecideReentryGlowMaterial(false, null, null, false).driveEmissive);
+            Assert.False(GhostVisualBuilder.DecideReentryGlowMaterial(true, "_TintColor", null, false).driveEmissive);
         }
 
         [Theory]
