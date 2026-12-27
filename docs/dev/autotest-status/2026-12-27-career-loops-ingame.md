@@ -23,7 +23,9 @@ are in the expectations since the second round.
 The calculated check was wrong in two places (corrected 2026-12-28). In missions 38 and 40 it called a rover of
 another mission missing after the seconds recorded at its undock; the rules say that nothing is drawn of it after its last
 recording, and that it is left out between two recordings while the real one is there. In mission 32 its map took the straight way over 55 minutes that nobody recorded; it takes the coast that
-bridges them now, as the game's map does.
+bridges them now, as the game's map does. Sweep of the three missions with both corrections: 32 and 38 have no fault left, 40 only its
+depot, which is not drawn for 274 s between two recordings while the real one is gone (a fault of the game). Each new test fails without
+its correction. The check counts a real station that was moved as there.
 
 All three were flown twice on 2026-12-27. The first time they stopped on a fault of the lane, not of the game. CLG-2 and CLG-3 asked for a
 watch 0.05 s after a jump, while the landed ship in focus still settled on its legs
