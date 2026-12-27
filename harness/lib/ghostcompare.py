@@ -45,7 +45,10 @@ END_SECONDS = 16.0                         # but the end this near: a watch coun
 SPEED_LEAST, SPEED_SHARE, SPEED_RUN = 5.0, 0.02, 3
 CAMERA_METERS = 10000.0
 TIME_SECONDS = 0.1
-SHAPE_SHARE = 0.1                          # of the way flown between two samples
+SHAPE_SHARE = 0.1                          # of the way flown between two samples, and of the change of speed over a burn
+SHAPE_SPEED = 8.0                          # m/s; a place may bend some metres between two points, read here over seconds
+FREE_SPEED = 1.5                           # m/s; a coast changes its speed by gravity alone
+CHORD_SECONDS = 5.0                        # the speeds of a burn are read over ways this long, a short burn over a quarter of itself
 # What a launch only repeats: seen in one pass of the run it need not be seen in each. Where a flight meets the ground, a
 # station or another body is decided anew for every launch, and is never excused.
 REPEATED = ("BurnStart", "BurnEnd", "Start", "End")
@@ -59,6 +62,8 @@ NEEDS = {
     "aimed arc": ("A4", "A5", "A6"),
     # Flown parts keep their shape; where they sit on the coasts between them moves (route-and-loop-rules.md, section 2).
     "burn carried on its aimed way": ("A4", "A5", "A6"),
+    # Round the Sun an aimed arc can run through the time of a recorded burn; a burn it needs instead is a corner of the arc (A5).
+    "aimed arc in place of a burn": ("A4", "A5", "A6"),
     "circles while it waits": ("A2", "A6"),
     "beside the live station": ("A3",),
     "held on the live station": ("A3",),
@@ -110,6 +115,7 @@ class _Bodies(object):
     def __init__(self, samples):
         self.radius = {r["name"]: r["radius"] for r in samples if r.get("k") == "body"}
         self.air = {r["name"]: r.get("air") or 0.0 for r in samples if r.get("k") == "body"}
+        self.pull = {r["name"]: (r["mu"], 2.0 * math.pi / r["day"] if r["day"] else 0.0) for r in samples if r.get("k") == "body" and r.get("mu")}
 
     def place(self, row, prefix=""):
         """Metres from the body's centre, turning with it; None without a place."""
@@ -119,6 +125,47 @@ class _Bodies(object):
         la, lo = math.radians(row[prefix + "lat"]), math.radians(row[prefix + "lon"])
         r = self.radius[body] + row[prefix + "alt"]
         return (r * math.cos(la) * math.cos(lo), r * math.cos(la) * math.sin(lo), r * math.sin(la))
+
+
+    def changes(self, rows, prefix=""):
+        """How the speed of a ship changes besides gravity, from its first way on: m/s along, across and out of its first way, in axes that
+        do not turn. Two flights of one burn give the same numbers wherever they are. None for fewer than two ways."""
+        body = rows[0][prefix + "body"]
+        chord = min(CHORD_SECONDS, max(0.4, (rows[-1]["ut"] - rows[0]["ut"]) / 4.0))
+        kept = rows[:1]
+        for r in rows[1:]:
+            if r["ut"] - kept[-1]["ut"] >= chord:
+                kept.append(r)
+        if len(kept) < 3 or body not in self.pull:
+            return None
+        mu, turn = self.pull[body]
+        at = []
+        for r in kept:
+            t = r[prefix + "ut"] - rows[0][prefix + "ut"]
+            (a, b, c), cos, sin = self.place(r, prefix), math.cos(turn * t), math.sin(turn * t)
+            at.append((t, (a * cos - b * sin, a * sin + b * cos, c)))
+        out, fell, before, first, axes = [], (0.0, 0.0, 0.0), None, None, None
+        for (t0, a), (t1, b) in zip(at, at[1:]):
+            speed, middle = tuple((q - p) / (t1 - t0) for p, q in zip(a, b)), tuple(0.5 * (p + q) for p, q in zip(a, b))
+            now = (0.5 * (t0 + t1), tuple(-mu * p / _size(middle) ** 3 for p in middle))
+            if before is None:
+                first, along, out_of = speed, speed, _cross(middle, speed)
+                if not _size(out_of):
+                    return None
+                axes = [tuple(p / _size(v) for p in v) for v in (along, _cross(out_of, along), out_of)]
+            else:
+                fell = tuple(f + 0.5 * (now[0] - before[0]) * (p + q) for f, p, q in zip(fell, now[1], before[1]))
+            before = now
+            out.append(tuple(_dot(axis, tuple(v - f - g for v, f, g in zip(speed, first, fell))) for axis in axes))
+        return out
+
+
+def _dot(a, b):
+    return sum(p * q for p, q in zip(a, b))
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 def _size(v):
@@ -131,6 +178,12 @@ def _apart(a, b):
 
 def _less(a, b):
     return tuple(p - q for p, q in zip(a, b))
+
+
+def _one_burn(a, b):
+    """Two samples one after the other of one flown stretch, on a clock that runs as the recording's."""
+    return all(r.get("rsrc") == "points" and r["body"] == r["rbody"] and r.get("rlat") is not None for r in (a, b)) and a["body"] == b["body"] \
+        and b["ut"] - a["ut"] <= 120.0 and abs((b["ut"] - a["ut"]) - (b["rut"] - a["rut"])) <= 0.05
 
 
 class _ShipReport(object):
@@ -291,9 +344,15 @@ class _Comparison(object):
             at = self.bodies.place(x)
             if at is not None:
                 runs[(self.flight_of.get((n, ut)), rid, c)].append((ut, x["body"], at, x))
-        self.speed_at, self.beside, self.sides, self.apart = {}, {}, {}, {}
+        self.speed_at, self.beside, self.sides, self.apart, self.burn_of = {}, {}, {}, {}, {}
         for (fl, rid, c), run in runs.items():
             run.sort(key=lambda r: r[0])       # two frames can have one time
+            burn = []
+            for ut, body, at, x in run:
+                if not (burn and _one_burn(burn[-1], x)):
+                    burn = []
+                burn.append(x)
+                self.burn_of[(fl, rid, c, ut)] = burn
             for i, (ut, body, at, _) in enumerate(run):
                 self.beside[(fl, rid, c, ut)] = [r[3] for r in run[max(0, i - 1):i] + run[i + 1:i + 2]]
                 self.sides[(fl, rid, c, ut)] = [[r[3] for r in run[max(0, i - 2):i]][::-1], [r[3] for r in run[i + 1:i + 3]]]
@@ -493,9 +552,8 @@ class _Comparison(object):
                 rep.say(FAULT, "the calculated flight leaves the recorded ground", "", _apart(there, flown) if x["body"] == x["rbody"] else None, near, "m", ut, x["rut"])
                 return False
             if kind is None:
-                if x.get("rsrc") == "points" and self._carried(fl, x):
-                    kind = "burn carried on its aimed way"
-                elif x.get("rsrc") in ("points", "ground"):
+                kind = self._carried(fl, x) if x.get("rsrc") == "points" else None
+                if kind is None and x.get("rsrc") in ("points", "ground"):
                     rep.say(FAULT, "a flown stretch has another shape than recorded", "", _apart(there, flown) if x["body"] == x["rbody"] else None, near, "m", ut, x["rut"])
                     return False
                 kind = kind or "aimed arc"
@@ -509,9 +567,16 @@ class _Comparison(object):
         return verdict == OK
 
     def _carried(self, fl, x):
-        """A flown stretch out of the air that keeps its shape: as long a way, as far up or down, as in the recording."""
+        """What became of a flown stretch out of the air: its shape kept, an aimed arc in its place, or None. The change of its speed
+        says it; where a stretch is too short for that, the length of its way does."""
         if x["body"] != x["rbody"] or min(x["alt"], x["ralt"]) <= max(self.bodies.air.get(x["body"], 0.0), 10000.0):
-            return False
+            return None
+        burn = self.burn_of.get((fl, x["id"], self._cycle(x), x["ut"])) or [x]
+        key = (fl, x["id"], self._cycle(x), burn[0]["ut"])
+        if key not in self._burns:
+            self._burns[key] = self._shape(burn)
+        if self._burns[key] is not None:
+            return self._burns[key] or None
         for other in self.apart.get((fl, x["id"], self._cycle(x), x["ut"]), ()):
             if other.get("rsrc") != "points" or other["body"] != x["body"] or other["rbody"] != x["rbody"] or abs(other["ut"] - x["ut"]) > 120.0:
                 continue
@@ -519,13 +584,23 @@ class _Comparison(object):
                 continue
             way, flown = (_apart(self.bodies.place(x, p), self.bodies.place(other, p)) for p in ("", "r"))
             if abs(way - flown) <= SHAPE_SHARE * flown + 1.0:
-                return True
-        return False
+                return "burn carried on its aimed way"
+        return None
+
+    def _shape(self, burn):
+        """The kind of a whole stretch by its change of speed; "" for neither, None where it cannot be told."""
+        here, flown = self.bodies.changes(burn), self.bodies.changes(burn, "r")
+        if here is None or flown is None:
+            return None
+        burnt = max(map(_size, flown))
+        if max(map(_size, here)) <= FREE_SPEED < burnt:
+            return "aimed arc in place of a burn"
+        return "burn carried on its aimed way" if max(map(_apart, here, flown)) <= SHAPE_SHARE * burnt + SHAPE_SPEED else ""
 
     # ------------------------------------------------------------------ the run of frames
 
     def _go(self):
-        self._ground, self._starts = {}, {}
+        self._ground, self._starts, self._burns = {}, {}, {}
         self._speeds()
         good = collections.defaultdict(list)       # (fl, row id, cycle) -> (ut, sample, x)
         for r in self.flights:

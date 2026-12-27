@@ -1431,8 +1431,11 @@ project first writes, for exactly the sampled frames, where the calculated fligh
 (`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is
 of a kind the rules know (turned with its body, an aimed arc, a burn carried
-on that arc, circling, beside the live station) and the calculated check
-of that launch passed; else it is a fault. Each ship of each launch gets `ok`, `planned`, `not measured` or `fault`; a
+on that arc, an aimed arc in place of a burn, circling, beside the live station) and the calculated check
+of that launch passed; else it is a fault. What became of a burn elsewhere than recorded is
+told by its change of speed, with gravity and the turning of the body taken out: the recorded change (within a tenth and 8 m/s) is a carried burn, none
+(under 1.5 m/s) an aimed arc in its place, as round the Sun, and anything else is another shape, a fault; one too short for two ways
+of 0.4 s is held to the length of its way only, and one that keeps its height is called turned before this is asked. Each ship of each launch gets `ok`, `planned`, `not measured` or `fault`; a
 `note` changes no verdict. `--log` takes the path of the run's `KSP.log` also where a slim run left it compressed (`KSP.log.gz`) or only a
 pointer to it (`KSP.log.where.txt`), and reads it line by line, however long it is; a log with a part left out, or one that did not begin to
 sample this flight as often as the samples say (`[GhostSamples] sampling follow=`), keeps the run from being called ok. The log of another run of
@@ -1482,8 +1485,10 @@ is refused while it moves over the ground) and watches again (about 6 s, 8 s mor
 a mission that docks: a real station that is still loaded would stay where it stands). A watch names the recording its ship
 has at that moment; the dry check finds one that is asked for before it begins. Several `--mission` numbers make one lane
 that flies them in one boot, each from the save as it was; `--boot-minutes 45` shares all missions out that way.
+A pass is left 0.5 s before its end (a rewatch 1.5 s, because it leaves by itself), so a dock or a landing
+that is the end is seen too.
 `--estimate` prints the time of every mission in the rows. The tool checks a lane before it writes it (every event a pass is
-flown for in a 1x stretch, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
+flown for in a 1x stretch, a watch on before and after every landing, dock, undock and edge of space, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
 from a flight has no such save: `--no-rewatch`. A flight a supply route was made from cannot be looped by hand, so stage a career with
 `stage_local_fixture.py --drop-routes` and give that staged copy as `--save-dir`. `--resumes` is for a ship in focus whose recording goes on after a load. Lanes go to
 `scenarios/local/`, which git ignores: a lane of a private save is not committed. `--focus-pid` names the ship the loop is

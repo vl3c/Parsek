@@ -56,7 +56,7 @@ class LoopLaneTests(unittest.TestCase):
         w = waits(ll.pass_steps(ln.mission, "b", "x", "p")[0])
         self.assertIn((3000.0 - ll.BEFORE, 100), w)
         self.assertIn((3060.0 + ll.AFTER, 1), w)
-        self.assertEqual(60000.0 - ll.STOP_BEFORE_END, w[-1][0])
+        self.assertEqual(60000.0 - ll.REWATCH_ENDS, w[-1][0])
         self.assertEqual([t for t, _ in w], sorted({t for t, _ in w}))
 
     def test_a_launch_is_flown_at_its_own_times(self):
@@ -97,7 +97,7 @@ class LoopLaneTests(unittest.TestCase):
         ln = lane(own, plan="short", launches=2)
         self.assertEqual([], ll.uncovered(ln))
         steps = ll.pass_steps(ln.mission, "b", "x", "p", ln.mission.launches[0], ll.JUMPED, TREE)[0]
-        at = next(i for i, s in enumerate(steps) if s["cmd"] == "WarpToUT" and "+%.0f}" % (45000 - ll.STOP_BEFORE_END - ll.SETTLE) in s["args"]["ut"])
+        at = next(i for i, s in enumerate(steps) if s["cmd"] == "WarpToUT" and "+%.0f}" % (45000 - ll.LEAVE_BEFORE - ll.SETTLE) in s["args"]["ut"])
         self.assertEqual(LANDER, [s for s in steps[:at] if s["cmd"] == "FarWatch" and s["args"]["op"] == "start"][-1]["args"]["rec"])
         self.assertEqual(["FarWatch", "WarpToUT", "FarWatch"], [s["cmd"] for s in steps[at + 1:at + 4]])
         self.assertEqual(SHIP, steps[at + 3]["args"]["rec"])
@@ -240,7 +240,7 @@ class LoopLaneTests(unittest.TestCase):
         ln = lane(own, plan="short", launches=2)
         self.assertEqual([], ll.uncovered(ln))
         steps = ll.pass_steps(ln.mission, "b", "x", "p", ln.mission.launches[0], ll.JUMPED, TREE)[0]
-        at = next(i for i, s in enumerate(steps) if s["cmd"] == "WarpToUT" and "+%.0f}" % (45000 - ll.STOP_BEFORE_END) in s["args"]["ut"])
+        at = next(i for i, s in enumerate(steps) if s["cmd"] == "WarpToUT" and "+%.0f}" % (45000 - ll.LEAVE_BEFORE) in s["args"]["ut"])
         self.assertEqual(SHIP, steps[at + 1]["args"]["rec"])
         self.assertEqual(new, [s for s in steps if s["cmd"] == "FarWatch" and s["args"]["op"] == "start"][-1]["args"]["rec"])
 
@@ -317,6 +317,40 @@ class LoopLaneTests(unittest.TestCase):
             self.assertTrue(any("is not in a 1x stretch" in w for w in ll.uncovered(ln)))
         finally:
             ll.BEFORE = before
+
+    def ends_with(self, kind, before=0.0):
+        own = rows()
+        for n, at in ((1, 1e6), (2, 2e6 + 5000)):
+            own.append(dict(next(r for r in own if r["kind"] == "event" and r["launch"] == n), event=kind, ship=SHIP, recordedUT=T0 + 60000 - before,
+                            liveUT=at + 60000 - before, lastLiveUT=at + 60000 - before))
+        return own
+
+    def test_a_dock_that_is_the_end_of_the_flight_is_seen_until_just_before_it(self):
+        # CLG-4 left its watch 3 s before its docks.
+        for kind, before in (("Dock", 0.0), ("Landing", 4.5)):
+            ln = lane(self.ends_with(kind, before), plan="pilot")
+            self.assertEqual([], ll.uncovered(ln))
+            steps = [s for s in ll.lane_steps(ln)[0] if isinstance(s, dict)]
+            stops = [i for i, s in enumerate(steps) if s["cmd"] == "FarWatch" and s["args"]["op"] == "stop" and steps[i + 1]["cmd"] == "FarWatch" and steps[i + 1]["args"]["op"] == "status"]
+            self.assertEqual(len(ln.mission.launches), len(stops))
+            for i, launch in zip(stops, ln.mission.launches):
+                self.assertEqual(("WarpToUT", "1"), (steps[i - 1]["cmd"], steps[i - 1]["args"]["maxRate"]))
+                self.assertRegex(steps[i - 1]["args"]["ut"], r"\+%g\}$" % (ln.mission.length(launch) - ll.WATCH_ENDS))
+
+    def test_the_dry_check_finds_a_dock_nobody_watches(self):
+        ln, steps = lane(self.ends_with("Dock"), plan="pilot"), ll.pass_steps
+        try:
+            ll.pass_steps = lambda *a, **kw: self.left_early(steps(*a, **kw))
+            said = ll.uncovered(ln)
+        finally:
+            ll.pass_steps = steps
+        self.assertTrue(any("is not watched" in s for s in said), said)
+
+    @staticmethod
+    def left_early(made):
+        out = [dict(s) if isinstance(s, dict) else s for s in made[0]]
+        last = max(i for i, s in enumerate(out) if isinstance(s, dict) and s["cmd"] == "WarpToUT")
+        return (out[:last] + [{"cmd": "FarWatch", "args": {"op": "stop"}}] + out[last:],) + tuple(made[1:])
 
     def test_the_log_patterns_read_the_lines_the_game_writes(self):
         ln = lane()

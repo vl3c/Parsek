@@ -75,8 +75,8 @@ stage B.
   watch runs, in a rewatch too by the code; not with `nextkey` or a stop and a new start. Still to be proved in mission 47.
 - The stops come at the time each launch has the event, not at the recorded distance from its start: a launch waits and
   leaves out laps. The game's launch was 0.03 s from the calculated one in the first flight.
-- The watch is stopped 14 s before the end of the flight; the end is sampled without it. The rewatch is left there too, so
-  its last 14 s are not measured.
+- The watch is stopped 0.5 s before the end of the flight, the rewatch 1.5 s before (it leaves by itself). Until 2026-12-28
+  it was 3 s, so CLG-4 did not see its docks, which are the ends of its runs.
 
 One lane per mission group on the copy of the career. Before a loop pass the lane goes to a landed ship far from the
 mission's path, with recording off, so that ship neither limits the warp nor records. For each mission:

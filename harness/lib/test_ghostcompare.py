@@ -244,6 +244,54 @@ class GhostCompareTests(unittest.TestCase):
             self.run_ = Run()
             self.assertEqual(gc.FAULT, self.carried(**kw)["verdict"])
 
+    def burn(self, thrust=0.0, swing=0.0, across=0):
+        """Recorded 25 to 40 is a burn of 20 m/s2 in orbit; the loop flies that time elsewhere and at another speed, under ``thrust``,
+        and swings ``swing`` metres off its way in the middle."""
+        self.run_ = Run()
+        self.run_.e = [e for e in self.run_.e if e.get("event") not in ("Liftoff", "Landing")]
+        mu, day = 3.5316e12, 21549.4
+        for b in self.run_.s:
+            if b["k"] == "body":
+                b.update(mu=mu, day=day)
+
+        def way(t, turn, radius, speed, push):
+            at, v, step = [radius, 0.0, 0.0], [0.0, speed, 0.0], 0.01
+            for _ in range(int(round(t / step))):
+                size = math.sqrt(sum(p * p for p in at))
+                for i in range(3):
+                    v[i] += step * (-mu * at[i] / size ** 3 + (push if i == 1 else 0.0))
+                    at[i] += step * v[i]
+            return at, turn
+
+        def put(row, prefix, at, turn, t):
+            size = math.sqrt(sum(p * p for p in at))
+            row[prefix + "lat"] = math.degrees(math.asin(at[2] / size))
+            row[prefix + "lon"] = turn + math.degrees(math.atan2(at[1], at[0]) - 2.0 * math.pi * t / day)
+            row[prefix + "alt"] = size - RADIUS
+
+        for x in self.run_.expected(2, SHIP, 0, 25) + self.run_.expected(2, SHIP, 40, 60):
+            x["rsrc"] = "orbit"
+        for x, g in zip(self.run_.expected(2, SHIP, 25, 40), self.run_.ghosts(2, SHIP, 25, 40)):
+            t = x["rut"] - T0 - 25
+            put(x, "r", way(t, 0.0, RADIUS + 200000.0, 2100.0, 20.0)[0], 10.0, t)
+            at = way(t, 0.0, RADIUS + 300000.0, 2000.0, thrust)[0]
+            at[across] += swing * math.sin(math.pi * t / 15.0)
+            put(x, "", at, 80.0, t)
+            g.update({k: x[k] for k in ("lat", "lon", "alt")})
+        s = self.ship(self.run_.compare())
+        return {a["what"]: a["verdict"] for a in s["said"]}
+
+    def test_a_burn_is_told_by_its_change_of_speed_wherever_it_is(self):
+        other = "a flown stretch has another shape than recorded"
+        for thrust, kind in ((20.0, "burn carried on its aimed way"), (0.0, "aimed arc in place of a burn")):
+            said = self.burn(thrust)
+            self.assertEqual(gc.PLANNED, said.get(kind), said)
+            self.assertNotIn(other, said)
+            for across in range(3):
+                self.assertEqual(gc.FAULT, self.burn(thrust, 1000.0, across).get(other), (thrust, across))
+        # Half the burn is neither.
+        self.assertEqual(gc.FAULT, self.burn(10.0).get(other))
+
     def test_a_carried_burn_is_measured_past_the_frames_one_tick_away(self):
         # Where a ghost appears the run writes the frame before it too, so a sample can have both its neighbours within 0.2 s.
         self.run_.e = [e for e in self.run_.e if e.get("event") not in ("Liftoff", "Landing")]
