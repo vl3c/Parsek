@@ -33,11 +33,15 @@ namespace Parsek.TestCommands
             double? axisUT = null;
             if (argReason == null)
                 argReason = TestCommandCheatTeleport.ParseAxisUT(opArg, axisArg, out axisUT);
+            string incArg = ArgOrNull(cmd, TestCommandCheatTeleport.IncKey), lanArg = ArgOrNull(cmd, TestCommandCheatTeleport.LanKey);
+            double inc = 0.0, lan = 0.0;
+            if (argReason == null)
+                argReason = TestCommandCheatTeleport.ParseAngles(opArg, incArg, lanArg, out inc, out lan);
             if (argReason != null)
             {
                 RejectCheatTeleport(argReason, "op=" + (opArg ?? string.Empty) + " body=" + (bodyArg ?? string.Empty)
                     + " sma=" + (smaArg ?? string.Empty) + " confirm=" + (confirmArg ?? string.Empty)
-                    + " axisUT=" + (axisArg ?? string.Empty));
+                    + " axisUT=" + (axisArg ?? string.Empty) + " inc=" + (incArg ?? string.Empty) + " lan=" + (lanArg ?? string.Empty));
                 return;
             }
 
@@ -69,7 +73,7 @@ namespace Parsek.TestCommands
                 // hands it to the recorder.
                 string fromBody = active.mainBody != null ? active.mainBody.name : null;
                 double meanAnomaly = TestCommandCheatTeleport.MeanAnomaly(axisUT, Planetarium.GetUniversalTime(), sma, cb.gravParameter);
-                FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0.0, sma, 0.0, 0.0, meanAnomaly, 0.0, 0.0);
+                FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0.0, sma, inc, lan, meanAnomaly, 0.0, 0.0);
                 // Stock moves the active vessel it read itself; it never switches vessels.
                 string toBody = active.mainBody != null ? active.mainBody.name : null;
                 string vesselName = active.vesselName;

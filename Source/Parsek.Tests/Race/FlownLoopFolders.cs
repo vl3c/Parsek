@@ -9,7 +9,7 @@ using Parsek.Tests.LoopRules;
 namespace Parsek.Tests.Race
 {
     /// <summary>
-    /// Shared folders in which a friend loops a made-up flight of <see cref="ForgedFlights"/> or sends it as a supply route
+    /// Shared folders in which a rival loops a made-up flight of <see cref="ForgedFlights"/> or sends it as a supply route
     /// (multiplayer R7-12): the flights, their files and the launches are what the export writes for that loop or route, so a lane
     /// that plays one proves both ends.
     /// </summary>
@@ -21,11 +21,13 @@ namespace Parsek.Tests.Race
         /// <summary>By folder name: the made-up flight.</summary>
         internal static readonly SortedDictionary<string, string> All = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
+            { "rival-base-route", "kerbin-station-kerbin-base-and-back" },
             { "friend-duna-loop", "kerbin-duna-burn-round-the-sun" },
             { "friend-mun-station-loop", "kerbin-ground-mun-station" },
             { "friend-station-loop", "kerbin-ground-orbit-station-landing" },
             { "friend-supply-route", "kerbin-ground-orbit-station-landing" },
             { "friend-supply-route-paused", "kerbin-ground-orbit-station-landing" },
+            { "rival-long-stay", "kerbin-station-long-stay" },
         };
 
         /// <summary>How long after its fourth launch the route is paused: that ship is on its way to the station then.</summary>
@@ -34,6 +36,15 @@ namespace Parsek.Tests.Race
         /// <summary>How long after its flight has ended the route is switched on: its first ship then docks where the
         /// station's orbit crosses the equator, and RACE-47 can put a ship beside the two.</summary>
         private const double SwitchedOnAfterSeconds = 48500.0;
+
+        /// <summary>The three stations of the ship that stays docked are on orbits as steep as this: over the ground they go round
+        /// another way each lap.</summary>
+        private const double StaysInclinationDeg = 20.0;
+
+        /// <summary>The space center of the player who joins the rival's game; the base stands 314 m north of its launch pad, on
+        /// level ground.</summary>
+        internal static SiteRow SecondSite => SiteTable.Get(RaceFormat.SiteTableKerbinEquator1)[1];
+        internal static double BaseLatitude => SecondSite.PadLatitude + 0.03;
 
         internal static RaceFolderBuilder Build(string name)
         {
@@ -45,18 +56,29 @@ namespace Parsek.Tests.Race
                 {
                     ForgedFlights.Entry entry = ForgedFlights.Get(All[name]);
                     Stop[] stops = entry.Stops();
-                    foreach (Stop stop in stops.Where(s => s.Kind == StopKind.Station))
-                        stop.StationPid = JumpingFleaPid;
+                    if (name == "rival-long-stay")
+                        foreach (Stop stop in stops)
+                            stop.IncDeg = StaysInclinationDeg;
+                    foreach (Stop stop in stops.Where(s => s.Kind == StopKind.Base))
+                    {
+                        stop.Lat = BaseLatitude;
+                        stop.Lon = SecondSite.PadLongitude;
+                        stop.Altitude = SecondSite.GroundHeightMeters;
+                    }
+                    // The first the ship comes to: a lane puts the player's ship beside that one.
+                    Stop beside = stops.Skip(1).FirstOrDefault(s => s.Kind == StopKind.Station || s.Kind == StopKind.Base);
+                    if (beside != null)
+                        beside.StationPid = JumpingFleaPid;
                     ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, entry.TakesLevel, stops);
                     made.Name = name;
                     ForgedSave.WriteSidecars(ForgedSave.Prefix + name, made, Path.Combine(root, "Parsek", "Recordings"));
-                    bool asRoute = name.StartsWith("friend-supply-route", StringComparison.Ordinal);
-                    LoopFlight flight = ForgedFlights.Play(world, made, asRoute, asRoute ? SwitchedOnAfterSeconds / Situations.YearSeconds : 0.0);
+                    bool asRoute = !name.EndsWith("-loop", StringComparison.Ordinal);
+                    LoopFlight flight = ForgedFlights.Play(world, made, asRoute, name == "friend-supply-route" || name == "friend-supply-route-paused" ? SwitchedOnAfterSeconds / Situations.YearSeconds : 0.0);
                     if (flight.Refusal != null)
                         throw new InvalidOperationException(name + ": " + flight.Refusal);
                     RaceFolderBuilder race = new RaceFolderBuilder().TestGame();
                     if (asRoute)
-                        SendTheRoute(race.Player("Ada"), flight, root, name == "friend-supply-route-paused");
+                        SendTheRoute(race.Player("Ada"), flight, root, name);
                     else
                         Loop(race.Player("Ada"), flight, root);
                     return race;
@@ -87,14 +109,16 @@ namespace Parsek.Tests.Race
 
         /// <summary>
         /// A standing for each change of the route: it is switched on, its second ship finds no room and stays home, the third
-        /// leaves. Paused, it is in no scene any more.
+        /// leaves. Paused, it is in no scene any more. The routes to a base and with a long stay are switched on, and that is all.
         /// </summary>
-        private static void SendTheRoute(RacePlayerBuilder player, LoopFlight flight, string root, bool pausedToo)
+        private static void SendTheRoute(RacePlayerBuilder player, LoopFlight flight, string root, string name)
         {
             Route route = flight.Route;
             GhostPlaybackLogic.LoopUnitSet units = Units(flight);
             Look(units, flight, flight.NowUT);
             player.ShareModel(root, "2026-12-22T19:00:00Z");
+            if (name == "rival-long-stay" || name == "rival-base-route")
+                return;
             double[] launches = player.Newest.Loops.Single().Launches.Select(l => l.UT).ToArray();
             route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = launches[1] } };
             Look(units, flight, launches[1] + 5.0);
@@ -102,7 +126,7 @@ namespace Parsek.Tests.Race
             route.HeldLaunches[0] = new HeldLaunch { LaunchUT = launches[1], Passed = true };
             Look(units, flight, launches[2] + 5.0);
             player.ShareModel(root, "2026-12-22T19:40:00Z");
-            if (!pausedToo)
+            if (name != "friend-supply-route-paused")
                 return;
             route.Status = RouteStatus.Paused;
             Look(GhostPlaybackLogic.LoopUnitSet.Empty, flight, launches[3] + PausedAfterSeconds);

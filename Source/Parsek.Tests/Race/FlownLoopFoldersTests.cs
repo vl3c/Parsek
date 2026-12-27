@@ -42,11 +42,13 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
+        [InlineData("rival-base-route")]
         [InlineData("friend-duna-loop")]
         [InlineData("friend-mun-station-loop")]
         [InlineData("friend-station-loop")]
         [InlineData("friend-supply-route")]
         [InlineData("friend-supply-route-paused")]
+        [InlineData("rival-long-stay")]
         public void ACommittedFolder_TellsTheLoopsTheExportTellsToday(string name)
         {
             RaceFolderBuilder race = FlownLoopFolders.Build(name);
@@ -139,6 +141,29 @@ namespace Parsek.Tests.Race
             Apart(238765, 400, 499);
             Apart(238885, 400, 499);
             Apart(238906, 560, 639);
+        }
+
+        /// <summary>The same of RACE-50: the ship is 150 m behind the station on the station's own orbit, all the way.</summary>
+        [Theory]
+        [InlineData(0, 0, 322230, 322341)]
+        [InlineData(1, 2, 326105, 340181)]
+        public void ThePlayersShip_FliesAlongWithTheStation(int teleport, int orbit, double from, double until)
+        {
+            const double grav = 3.5316e12;
+            StandingLoop route = Told("rival-long-stay").Loops.Single();
+            StandingLoopWay way = route.LoopWays[route.Launches[0].Way];
+            StandingLoopPart stay = way.Ships.Single(s => s.Parts[0].AfterSeconds == 0.0).Parts.Last();
+            Assert.Equal(322256.35, route.Launches[0].UT, 1);
+            Assert.True(stay.Stands);
+            Assert.Equal(326209.1, route.Launches[0].UT + stay.AfterSeconds, 1);
+            Assert.Equal(328228.64, route.Launches[0].UT + stay.UntilSeconds, 2);
+            for (double at = from; at <= until; at += (until - from) / 20.0)
+            {
+                Assert.True(BallisticExtrapolator.TryPropagate(route.Launches[0].Orbits[orbit], grav, at, out Vector3d there, out Vector3d speed));
+                Assert.True(BallisticExtrapolator.TryPropagate(Race50LaneLogTests.Teleported()[teleport], grav, at, out Vector3d here, out _));
+                Assert.InRange((there - here).magnitude, 149.0, 151.0);
+                Assert.True(Vector3d.Dot(there - here, speed) > 0.0, "the station is ahead");
+            }
         }
 
         /// <summary>The second launch stayed home and is in no row; the pause ends the row while the fourth is under way.</summary>

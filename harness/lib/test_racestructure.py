@@ -94,6 +94,8 @@ class CleanFolderTests(_Base):
             "friend-station-loop": [(0, 1, 1, 1, 0, 0, 0, 0)],
             "friend-supply-route": [(0, 3, 3, 3, 2, 0, 0, 0)],
             "friend-supply-route-paused": [(0, 4, 4, 4, 3, 0, 0, 0)],
+            "rival-base-route": [(0, 1, 1, 1, 0, 0, 0, 0)],
+            "rival-long-stay": [(0, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen1": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen2": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "holder-gen3": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 3, 3, 3, 2, 0, 0, 0)],

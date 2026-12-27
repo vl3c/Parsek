@@ -25,6 +25,8 @@ shared folder").
 | `holder-gen3` | And later still: Bela has landed on the Mun, where nobody was before | `RaceFixtureFolders.Holder(3)` |
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
+| `rival-base-route` | Ada alone, with a supply route from her station 150 km up to her base and back, a ship each 14490 s from 115240 s on. The base stands 314 m north of the launch pad of the second space center and has the persistentId of a stock Jumping Flea (`RACE-51`) | `FlownLoopFolders` |
+| `rival-long-stay` | Ada alone, with a supply route between three stations on orbits tilted by 20 degrees, the first ship at 322256 s; it stays docked at the second for 34 minutes. That station has the persistentId of a stock Jumping Flea (`RACE-50`) | `FlownLoopFolders` |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag; the station's mission is looped, a launch each turn of Kerbin from 22549 s on | `RaceFixtureFolders.RivalStation` |
 | `science-start` | A science game before anybody shared: Ana alone (`RACE-40`) | `RaceFixtureFolders.ScienceStart` |
 | `scoring-marks` | A normal game with "No retakes" that is over: every date that does not count and why (test tools, uncounted parts, another tech tree, a debug button, a retake, an unlisted flight, no date, after the end); Cora's first share is gone | `RaceFixtureFolders.ScoringMarks` |

@@ -6344,6 +6344,9 @@ The optional `axisUT=<date>` (2026-12-27, lane RACE-36) says when the ship cross
 are counted from (without it that is now, the mean anomaly 0), so a lane that knows where another ship is can be put
 at a fixed distance from it whatever the frame its step runs in. Refused `cheatteleport-axisut-arg-invalid` when it is
 no finite number or the op is `orbit`.
+The optional `inc=<0 to 180>` and `lan=<degrees>` (2026-12-27, lane RACE-50) tilt that orbit. The angles are then counted from
+its ascending node, so `axisUT` is when the ship is there. With them the player's ship flies along with a ship whose orbit
+the lane knows. Refused `cheatteleport-angle-arg-invalid` when one is no such number or the op is `orbit`.
 
 #### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
 

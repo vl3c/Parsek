@@ -607,6 +607,28 @@ namespace Parsek.Tests.Race
         /// <summary>The player's ship is on this orbit, so <see cref="FromShip"/> is measured, for each ship within 100 km.</summary>
         protected OrbitSegment? OwnOrbit;
 
+        /// <summary>The same for a ship that stands at this place of Kerbin.</summary>
+        protected SurfacePosition? OwnGround;
+
+        private static Vector3d OverTheGround(string bodyName, double latitude, double longitude, double altitude, double ut)
+        {
+            double lat = latitude * Math.PI / 180.0;
+            double lon = (longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Body(bodyName).Value.Rotation, ut)) * Math.PI / 180.0;
+            return new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat))
+                * (altitude + RecordingOptimizer.StockBodyFacts(bodyName).Radius);
+        }
+
+        private bool TryOwnPlace(double ut, out string bodyName, out Vector3d at)
+        {
+            at = default(Vector3d);
+            bodyName = OwnOrbit?.bodyName ?? OwnGround?.body;
+            if (OwnOrbit.HasValue)
+                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, RecordingOptimizer.StockBodyFacts(bodyName).GravParameter, ut, out at, out _));
+            else if (OwnGround.HasValue)
+                at = OverTheGround(bodyName, OwnGround.Value.latitude, OwnGround.Value.longitude, OwnGround.Value.altitude, ut);
+            return bodyName != null;
+        }
+
         private readonly HashSet<string> onMap = new HashSet<string>();
         private readonly Dictionary<string, double> orbitOnMap = new Dictionary<string, double>();
         private readonly Dictionary<string, double> ghostAltitudes = new Dictionary<string, double>();
@@ -626,10 +648,7 @@ namespace Parsek.Tests.Race
             if (place.PlaceKind == RivalMapKind.Sample)
             {
                 altitude = place.Sample.altitude;
-                double lat = place.Sample.latitude * Math.PI / 180.0;
-                double lon = (place.Sample.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Body(place.BodyName).Value.Rotation, ut)) * Math.PI / 180.0;
-                at = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat))
-                    * (altitude + RecordingOptimizer.StockBodyFacts(place.BodyName).Radius);
+                at = OverTheGround(place.BodyName, place.Sample.latitude, place.Sample.longitude, altitude, ut);
             }
             else if (place.PlaceKind == RivalMapKind.Orbit)
             {
@@ -640,12 +659,10 @@ namespace Parsek.Tests.Race
             else
                 return false;
             body = place.BodyName;
-            if (OwnOrbit.HasValue)
+            if (TryOwnPlace(ut, out string ownBody, out Vector3d own))
             {
                 FromShip.Remove(flight.Header.RecordingId);
-                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, RecordingOptimizer.StockBodyFacts(OwnOrbit.Value.bodyName).GravParameter, ut,
-                    out Vector3d own, out _));
-                if (body == OwnOrbit.Value.bodyName && (at - own).magnitude < 100000.0)
+                if (body == ownBody && (at - own).magnitude < 100000.0)
                     FromShip[flight.Header.RecordingId] = (at - own).magnitude;
             }
             double orbitStart = place.PlaceKind == RivalMapKind.Orbit ? place.Segment.startUT : double.NaN;

@@ -11535,6 +11535,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-47-friends-supply-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folders `friend-supply-route` and, laid over it later, `friend-supply-route-paused`: the ships of a friend's route that left dock with her station, the first beside the player's own ship and watched by the in-game cell RaceRivalDock, the one that stayed home is not drawn, and after the pause the ship under way is gone and none comes (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-48-friends-duna-loop.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-duna-loop`: a friend's loop round the Sun to Duna, two ships under way at once, each launch on the arc of its own by size and node, over warps and jumps until the last one listed is over (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-49-friends-mun-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-mun-station-loop`: a friend's looped ship comes over to the friend's station round the Mun in the plane of its orbit, docks near the player's own ship, watched by the in-game cell RaceRivalDock, and is gone when the launch is over (multiplayer R7-12). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1622)",
+        "RACE-50-rivals-long-stay.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-long-stay`: a rival's supply route between three stations on tilted orbits, the player's own ship flying along with them: the ship leaves the first, docks with the second, stays with it for 34 minutes, watched by the in-game cell RaceRivalDock twice, and leaves (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
+        "RACE-51-rivals-base-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-base-route`: a rival's supply route from a station to a base beside the player's launch pad and back, watched by the in-game cell RaceRivalDock twice (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
         "RACE-36-beside-a-friends-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the committed race folder `friend-nearby`: a teleport puts the player 300 m behind a rival's station and the in-game cell RaceRivalBeside watches it, before and over the end of its flight. AUTHORED 2026-12-27; owed: the first flight",
@@ -20401,10 +20403,13 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
         self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
         self.assertIn('internal const string AxisUtKey = "%s";' % hlib.CHEATTELEPORT_AXISUT_KEY, text)
+        self.assertIn('internal const string IncKey = "%s";' % hlib.CHEATTELEPORT_INC_KEY, text)
+        self.assertIn('internal const string LanKey = "%s";' % hlib.CHEATTELEPORT_LAN_KEY, text)
         self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
         self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
-                          hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY, hlib.CHEATTELEPORT_AXISUT_KEY),
+                          hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY, hlib.CHEATTELEPORT_AXISUT_KEY,
+                          hlib.CHEATTELEPORT_INC_KEY, hlib.CHEATTELEPORT_LAN_KEY),
                          hlib.CHEATTELEPORT_ARG_KEYS)
         self.assertIn('internal const string OrbitOp = "orbit";', text)
         self.assertIn("internal const double BudgetSeconds = %r;"
@@ -20471,6 +20476,12 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
             with self.subTest(op=op, axisUT=bad):
                 self.assertIn("cheatteleport-axisut-arg-invalid",
                               v(0, {"op": op, "body": "Mun", "sma": "300000", "axisUT": bad})[0])
+        self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "inc": "12.5", "lan": "-20"}))
+        for op, key, bad in (("orbit", "inc", "1"), ("orbit-direct", "inc", "181"), ("orbit-direct", "inc", "nan"),
+                             ("orbit-direct", "lan", "far")):
+            with self.subTest(op=op, key=key, angle=bad):
+                self.assertIn("cheatteleport-angle-arg-invalid",
+                              v(0, {"op": op, "body": "Mun", "sma": "300000", key: bad})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
@@ -34518,6 +34529,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-44-friends-mun-loop.toml", "RACE-45-thirty-loops.toml",
                          "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
                          "RACE-48-friends-duna-loop.toml", "RACE-49-friends-mun-station.toml",
+                         "RACE-50-rivals-long-stay.toml", "RACE-51-rivals-base-route.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -34814,6 +34826,8 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-45-thirty-loops.toml": 1, "RACE-46-friends-station-dock.toml": 1,
                             "RACE-47-friends-supply-route.toml": 1, "RACE-48-friends-duna-loop.toml": 1,
                             "RACE-49-friends-mun-station.toml": 1,
+                            "RACE-50-rivals-long-stay.toml": 1,
+                            "RACE-51-rivals-base-route.toml": 1,
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
@@ -35143,6 +35157,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RACE-44-friends-mun-loop.toml", "RACE-45-thirty-loops.toml",
                              "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
                              "RACE-48-friends-duna-loop.toml", "RACE-49-friends-mun-station.toml",
+                             "RACE-50-rivals-long-stay.toml", "RACE-51-rivals-base-route.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",

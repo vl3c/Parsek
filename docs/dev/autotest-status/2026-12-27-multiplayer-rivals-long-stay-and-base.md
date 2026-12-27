@@ -1,0 +1,20 @@
+# A rival's ship that stays docked, and one at a base on the ground (multiplayer R7-12)
+
+Two lanes for the three newest parts of rivals' supply routes: a start at a station, a dock on the way (its recording has the station's parts too, which are hidden), and a stay that is too long to be written
+out whole. Neither has flown yet.
+
+- `RACE-50`: the route goes from a station 150 km up to one at 400 km and on to one at 700 km. The stations' orbits are tilted by 20 degrees. The ship stays docked at the second for 34 minutes. The player's ship flies
+  along 150 m behind a station, on the station's own orbit: `CheatTeleport op=orbit-direct` takes `inc` and `lan` for that.
+- `RACE-51`: the route goes from a station down to a base and back to the station. The base stands 314 m north of the launch pad of the second space center, which the joining player gets, and that player's ship stands on the pad.
+
+Both use the in-game cell `RaceRivalDock` of `RACE-46` twice: for the dock, and in the middle of the stay after a warp, where it finds the two docked. The cell now goes on where one recording of a launch follows
+another (`handovers=`), so a ship that is missing for a frame there is seen (`blank=`), and it allows a lander's speed.
+
+The folders `rival-long-stay` and `rival-base-route` are made by `FlownLoopFolders` and shared by the game's own export. `Race50LaneLogTests` and `Race51LaneLogTests` play both lanes on the disk before a flight.
+
+Not seen by any lane: a stay of days, a base that was moved, a rival's loop (not a route) that starts at a station.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| RACE-50-rivals-long-stay | operator by the calibration discipline (stock-tree) | AUTHORED 2026-12-27, NEVER FLOWN (multiplayer R7-12). A rival's route between three stations on tilted orbits: the ship starts at the first, docks with the second without a jump, stays in one place with it for 34 minutes, also after a warp, leaves it, and is gone when its run is over | D19 rival-loops, beside-a-rival |
+| RACE-51-rivals-base-route | operator by the calibration discipline (stock-tree) | AUTHORED 2026-12-27, NEVER FLOWN (multiplayer R7-12). A rival's route from a station to a base on the ground beside the player's launch pad and back: the ship comes down, docks without a jump or a missing frame, stays, goes up; the base stays | D19 rival-loops, beside-a-rival |

@@ -471,7 +471,7 @@ In the order to build them.
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | merged #3882 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | merged #3876 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | merged #3878 |
-| R7-12 | Friends' loops and supply routes are drawn (eight pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked built |
+| R7-12 | Rivals' loops and supply routes are drawn (nine pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-50, RACE-51, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked #3909; RACE-50 and RACE-51 written |
 | R7-14 | Small things left over from the review | S | R7-04, R7-10 | - | - | - | - | RACE-7 | - | merged #3889 |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
@@ -1085,7 +1085,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 
 ### F.5 MS-1e Two people, two PCs, one evening (14 tasks, all merged)
 
-DO / SEE: two friends on two PCs try the race one evening, with no test tool. From Start New each
+DO / SEE: two rivals on two PCs try the race one evening, with no test tool. From Start New each
 picks Multiplayer; one creates a game, the other joins it through the shared folder; both fly, see
 each other's ghosts and read the Space Race window; the next evening each picks the game up again
 from Continue or from stock's Resume Saved. The screens look like stock KSP. Both still launch
@@ -1373,8 +1373,8 @@ ask for it.
 
 ### F.16 MS-11 The owner's review (14 tasks, 12 merged)
 
-DO / SEE: two friends get in without asking anybody, see at a glance who leads and why, and neither loses points without a word;
-a friend's loops and routes fly in your world.
+DO / SEE: two rivals get in without asking anybody, see at a glance who leads and why, and neither loses points without a word;
+a rival's loops and routes fly in your world.
 
 Exit proof: one evening of two people on two PCs with a real sync program and a normal game, after R7-01 to R7-11; the new lanes of
 R7-12.
