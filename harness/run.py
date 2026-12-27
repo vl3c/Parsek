@@ -6686,17 +6686,32 @@ def _plan_run_screenshots(screenshots_dir: str, run_start_epoch: float
     return hlib.select_run_screenshots(candidates, run_start_epoch)
 
 
+def _put_only_log(tmp: str, dst: str) -> None:
+    """Give a slim run's one log its name. A rename that stays refused becomes a copy: no
+    other folder has this log."""
+    try:
+        slimrun.replace_patiently(tmp, dst)
+    except PermissionError:
+        shutil.copyfile(tmp, dst)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass  # a leftover .harness-tmp beside the log
+
+
 def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
                            run_start_epoch: float, logger: HarnessLogger,
                            screenshot_plan: Optional[Tuple[List[str], int, int]] = None,
-                           slim: bool = False) -> Dict:
+                           slim: bool = False, log_dir: Optional[str] = None) -> Dict:
     """Copy the run's KSP.log (bounded, hlib.plan_artifact_log_copy) and any
     run-window Screenshots/ images (hlib.select_run_screenshots) into
     ``results/<runId>_shots/``, then run the shots-dir retention pass
     (hlib.select_shots_dirs_to_prune). Returns the additive ``artifacts``
     result block. ``screenshot_plan`` is the selection the pipelined post-quit
     copy already made (its Screenshots/ holds only the selected files). ``slim``
-    writes ``KSP.log.gz`` instead, whole up to ``slimrun.LOG_CAP_BYTES``."""
+    writes ``KSP.log.gz`` instead, whole up to ``slimrun.LOG_CAP_BYTES``, into ``log_dir``
+    when given (the collect-logs folder, which the retention pass never prunes) with a
+    pointer in the shots dir."""
     artifacts: Dict = dict(_EMPTY_ARTIFACTS)
     if not instance_dir:
         return artifacts
@@ -6720,7 +6735,7 @@ def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
                 cap = slimrun.LOG_CAP_BYTES
                 plan = hlib.plan_artifact_log_copy(size, cap, slimrun.LOG_HEAD_BYTES,
                                                    cap - slimrun.LOG_HEAD_BYTES)
-                dst += slimrun.GZ_SUFFIX
+                dst = os.path.join(log_dir or shots_dir, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
                 artifacts["kspLogGzip"] = True
             else:
                 cap = hlib.ARTIFACT_LOG_CAP_BYTES
@@ -6756,7 +6771,12 @@ def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
                                    "is from the snapshot, NOT the real end of the "
                                    "log\n" % size).encode("utf-8"))
                     artifacts["kspLogTruncated"] = True
-            os.replace(tmp, dst)
+            if slim:
+                _put_only_log(tmp, dst)
+                if log_dir:
+                    _point_at_log([shots_dir], dst, logger)
+            else:
+                os.replace(tmp, dst)
             artifacts["kspLog"] = True
 
         # (2) Screenshots stamped inside this run's wall-clock window (the
@@ -7381,27 +7401,27 @@ def _point_at_log(folders: Sequence[str], target: str, logger: HarnessLogger) ->
 
 
 def _keep_archived_log_only(result: Dict, archived_dir: str, logger: HarnessLogger) -> None:
-    """A slim run's ``_shots/KSP.log.gz`` once the archive holds the same bytes: drop it and
-    point there. Kept when anything is in doubt."""
+    """A slim run's own ``KSP.log.gz`` (in ``_shots``, or in the collect-logs folder of a run
+    that did not pass) once the archive holds the same bytes: drop it and point there. Kept
+    when anything is in doubt."""
+    if not (result.get("artifacts") or {}).get("kspLogGzip"):
+        return
     shots = os.path.join(RESULTS_DIR, "%s_shots" % result["runId"])
-    local = os.path.join(shots, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
-    if not os.path.isfile(local):
+    local = slimrun.resolve_log(os.path.join(shots, "KSP.log"))
+    if local is None:
         return
     archived = os.path.join(archived_dir, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
     try:
+        if os.path.exists(archived) and os.path.samefile(local, archived):
+            return
         if not filecmp.cmp(local, archived, shallow=False):
             raise OSError("the archived copy differs")
-        folders = [shots]
-        collect_dir = (result.get("collectLogs") or {}).get("path")
-        if collect_dir and os.path.isfile(os.path.join(collect_dir,
-                                                       "KSP.log" + slimrun.WHERE_SUFFIX)):
-            folders.append(collect_dir)
-        if _point_at_log(folders, archived, logger):
+        if _point_at_log([shots, os.path.dirname(local)], archived, logger):
             os.remove(local)
             logger.info("Archive", "KSP.log.gz of run=%s kept in the archive only" % result["runId"])
     except OSError as exc:
-        logger.warn("Archive", "KSP.log.gz of run=%s stays in %s (%s)"
-                    % (result["runId"], shots, exc))
+        logger.warn("Archive", "KSP.log.gz of run=%s stays at %s (%s)"
+                    % (result["runId"], local, exc))
 
 
 def _retain_save_snapshots(run_id: str, logger: HarnessLogger) -> None:
@@ -7583,17 +7603,32 @@ def _rmtree_quiet(path: str) -> None:
 _DLL_SHA_FROM_INSTANCE = object()
 
 
-def _replace_dir_patiently(src: str, dst: str, attempts: int = 6, delay_seconds: float = 0.5) -> None:
-    """``os.replace`` for a directory that was just written: on Windows a scanner
-    may still hold one of its files open, and the rename is refused until it lets go."""
-    for attempt in range(1, attempts + 1):
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if attempt == attempts:
-                raise
-            time.sleep(delay_seconds)
+def _json_value(path: str, key: str):
+    """One top-level value of a JSON file, or None when it cannot be read."""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            obj = json.load(fh)
+        return obj.get(key) if isinstance(obj, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _archive_entry_conflict(run_id: str, held: str, new: str) -> Optional[str]:
+    """Why the archive entry ``held`` must not be replaced by ``new``, or None. A run id has
+    a resolution of one minute, so two worktrees that fly the same lane can share one; and
+    the entry may hold the only KSP.log of its run."""
+    for name, key in (("%s.json" % run_id, "startedUtc"),
+                      (hlib.RESULTS_ARCHIVE_MANIFEST_NAME, "worktree")):
+        ours, theirs = (_json_value(os.path.join(d, name), key) for d in (new, held))
+        if key == "worktree":
+            ours, theirs = (os.path.normcase(os.path.normpath(v)) if isinstance(v, str) else None
+                            for v in (ours, theirs))
+        if ours and theirs and ours != theirs:
+            return "it is another run (%s %s, not %s)" % (key, theirs, ours)
+    log = hlib.RESULTS_ARCHIVE_KSP_LOG_NAME
+    if os.path.isfile(os.path.join(held, log)) and not os.path.isfile(os.path.join(new, log)):
+        return "it holds the run's KSP.log and the new copy does not"
+    return None
 
 
 def archive_run_results(run_id: str, results_dir: str, archive_root: str,
@@ -7607,7 +7642,8 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
 
     Built in ``.<runId>.archive-tmp`` and renamed into place, so a re-archive
     of the same run replaces the old dir whole and a reader never sees a torn
-    one. Returns the archived dir, or None when skipped / failed (a Warn is
+    one. An entry of another run, or one with a KSP.log the new copy lacks, is
+    left as it is (_archive_entry_conflict). Returns the archived dir, or None when skipped / failed (a Warn is
     logged). Never raises. ``record_git_head=False`` is the back-fill shape:
     the worktree's HEAD today says nothing about the HEAD that flew the run.
     ``parsek_dll_sha256`` given (pipelined verification) is the hash taken when
@@ -7677,10 +7713,7 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
                 files.append((entry.dest_name, os.path.getsize(dst),
                               slimrun.gzip_text_bytes(dst) if kept else os.path.getsize(src)))
             except OSError as exc:
-                # A file that vanished or is unreadable costs only itself; an archive
-                # that may hold the only log is not replaced by one without it.
-                if kept and os.path.isdir(final):
-                    raise
+                # A file that vanished or is unreadable costs only itself.
                 missing.append("%s (%s)" % (entry.dest_name, type(exc).__name__))
         dll_sha = None
         if parsek_dll_sha256 is not _DLL_SHA_FROM_INSTANCE:
@@ -7698,9 +7731,21 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
             fh.write(hlib.serialize_results_archive_manifest(manifest))
         # A directory rename cannot replace an existing dir on Windows, so move
         # the old copy aside first and drop it once the new one is in place.
-        if os.path.isdir(final):
-            _replace_dir_patiently(final, old)
-        _replace_dir_patiently(tmp, final)
+        replacing = os.path.isdir(final)
+        if replacing:
+            conflict = _archive_entry_conflict(run_id, final, tmp)
+            if conflict:
+                _rmtree_quiet(tmp)
+                logger.warn("Archive", "results archive entry kept run=%s: %s; this copy is not "
+                                       "archived" % (run_id, conflict))
+                return None
+            slimrun.replace_patiently(final, old)
+        try:
+            slimrun.replace_patiently(tmp, final)
+        except OSError:
+            if replacing:
+                slimrun.replace_patiently(old, final)
+            raise
         _rmtree_quiet(old)
         logger.info("Archive", "results archived run=%s files=%d bytes=%d missing=%d -> %s"
                     % (run_id, len(files), manifest["totalBytes"], len(missing), final))
@@ -8022,10 +8067,7 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     result["artifacts"] = _collect_run_artifacts(
         run_id, instance_dir, start_wall, logger,
         screenshot_plan=post_quit_copy.screenshot_plan if post_quit_copy else None,
-        **slim_kwargs)
-    if collect_dir and result["artifacts"]["kspLog"]:
-        _point_at_log([collect_dir], os.path.join(
-            RESULTS_DIR, "%s_shots" % run_id, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME), logger)
+        **(dict(slim_kwargs, log_dir=collect_dir) if slim else {}))
     write_result(result, logger, append_summary=False)
     # V3 contact sheet: AFTER the durable result lands so the sheet reads the
     # written record. Failure-isolated; never moves the verdict.

@@ -2566,7 +2566,9 @@ HEAD, the deployed Parsek.dll sha256 and every file's archived and source size.
 Missing optional files are listed there, not fatal. The copy runs after the
 scenario's `[Cost]` line (so the archived harness log holds its retry and cost
 facts), is built in a dot-prefixed temp dir and renamed into place (re-archiving
-a run id replaces it whole), and is verdict-neutral: a failure is one
+a run id replaces it whole, except an entry of another run or one whose `KSP.log.gz`
+the new copy lacks: a run id has a resolution of one minute, so two worktrees flying
+one lane can share it, and the first keeps the entry), and is verdict-neutral: a failure is one
 `[Warn][Archive]` line. Decisions: `hlib.plan_results_archive` /
 `build_results_archive_manifest`; copy: `run.archive_run_results`.
 
@@ -2576,7 +2578,7 @@ a run id replaces it whole), and is verdict-neutral: a failure is one
 - Back-fill an existing results dir (a surviving snapshot, an old worktree):
   `python tools/archive_results.py --from <results-dir> [--from ...] [--since
   YYYY-MM-DD] [--overwrite] [--dry-run]`. Runs already archived are skipped
-  unless `--overwrite`; nothing in `--from` is touched. Source harness logs may
+  unless `--overwrite`, which counts an entry it may not replace as failed; nothing in `--from` is touched. Source harness logs may
   be plain or `.gz`; each run keeps only its own block, gzipped.
 - Size: about 0.4 MB per run (median 384 KB, max 437 KB over 10 flown runs): the
   2.2 MB KSP.log gzips to about 210 KB, the harness-log block to about 14 KB, and
@@ -3340,7 +3342,7 @@ changes. `PARSEK_HARNESS_KEEP_FULL=1` keeps everything as for any other lane.
 | | PASS | not PASS |
 | --- | --- | --- |
 | produced save, changed files only | `results/<runId>_save/` | `logs/<stamp>_<lane>/saves/<name>/` (outlives the worktree and the retention pass); no `_save` |
-| `KSP.log.gz` | results archive | results archive |
+| `KSP.log.gz` | results archive; not archived: `results/<runId>_shots/` | results archive; not archived: `logs/<stamp>_<lane>/` |
 | `Player.log.gz`, test results, ModuleManager logs, git state | - | `logs/<stamp>_<lane>/` |
 | pictures and dumps | `results/<runId>_shots/` | `results/<runId>_shots/` |
 
@@ -3362,9 +3364,11 @@ changes. `PARSEK_HARNESS_KEEP_FULL=1` keeps everything as for any other lane.
   save it was staged from, another worktree's copy).
 - **The log.** Kept whole up to 2 GiB of text (then head and tail). Where a `KSP.log` would have
   been, `KSP.log.where.txt` names the kept file in its first line; `slimrun.resolve_log(path)`
-  follows it and `slimrun.read_log_text` reads it, as the contact sheet, `gui_mirror.py` and
-  `flight_efficiency.py` do. With the archive off or failed, and for a `--hold` run, which is
-  never archived, the log stays as `results/<runId>_shots/KSP.log.gz`.
+  follows it and `slimrun.read_log_text` reads it, as the contact sheet, `gui_mirror.py`,
+  `flight_efficiency.py` and `ledger_audit.py` do. The run's own copy is deleted only when the
+  archive holds the same bytes and the pointer is written. With the archive off or failed, and
+  for a `--hold` run, which is never archived, the log stays with the run, and only a PASS then
+  has it where the retention pass can take it.
 - `tools/mutation_check.py` reads neither: it needs a run kept in full.
 - Measured on `2026-12-27_1556_CLG-1-career-mun-landing-loop-and-rewatch` (15 minutes): 1.55 GB
   before; 37 MB for a PASS and 61 MB for a run that did not pass.

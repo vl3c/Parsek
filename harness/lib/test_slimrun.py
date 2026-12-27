@@ -31,6 +31,7 @@ import archive_results  # noqa: E402
 import contact_sheet  # noqa: E402
 import flight_efficiency  # noqa: E402
 import gui_mirror  # noqa: E402
+import ledger_audit  # noqa: E402
 import rebuild_local_save  # noqa: E402
 import test_run_smoke as smoke  # noqa: E402
 
@@ -193,6 +194,37 @@ class SlimSaveTests(_Box):
         self.assertEqual(TEMPLATE, _tree(self.template))
         self.assertFalse(os.path.exists(os.path.join(self.box, "evil")))
 
+    def test_out_may_end_in_a_separator(self):
+        self._slim()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, rebuild_local_save.main([self.slim, "--out", self.out + os.sep]))
+        self.assertEqual(TEMPLATE, _tree(self.out))
+
+    def test_a_rename_refused_for_a_moment_is_tried_again(self):
+        """A scanner holds a file of the folder that was just written."""
+        real, refused = os.replace, []
+
+        def replace(src, dst):
+            if dst not in refused:
+                refused.append(dst)
+                raise PermissionError(13, "Access is denied")
+            return real(src, dst)
+        with mock.patch.object(slimrun.os, "replace", replace), \
+                mock.patch.object(slimrun.time, "sleep"):
+            self._slim()
+            slimrun.rebuild_save(self.slim, self.out)
+            slimrun.write_where(self.slim, self.out)
+        self.assertEqual([self.slim, self.out, os.path.join(self.slim, "KSP.log.where.txt")],
+                         refused)
+        self.assertEqual(TEMPLATE, _tree(self.out))
+
+    def test_a_rename_refused_for_good_leaves_nothing_behind(self):
+        with mock.patch.object(slimrun.os, "replace", side_effect=PermissionError(13, "no")), \
+                mock.patch.object(slimrun.time, "sleep"):
+            with self.assertRaises(PermissionError):
+                self._slim()
+        self.assertEqual(["saves", "template"], sorted(os.listdir(self.box)))
+
     def test_a_copy_that_fails_leaves_nothing_behind(self):
         slim = slimrun.compare_save(self.save, self.template)
         with mock.patch.object(slimrun.shutil, "copy2", side_effect=OSError("disk full")):
@@ -252,6 +284,24 @@ class LogTests(_Box):
         (found,) = flight_efficiency.discover(self.box)
         self.assertEqual(archived, found["kspLog"])
         self.assertEqual("hello\n", flight_efficiency._read_log_text(found["kspLog"]))
+
+
+    def test_the_ledger_audit_follows_the_pointer(self):
+        run_dir = os.path.join(self.box, "logs", "stamp_LANE")
+        os.makedirs(run_dir)
+        archived = os.path.join(self.box, "archive", "KSP.log.gz")
+        os.makedirs(os.path.dirname(archived))
+        with gzip.open(archived, "wb") as fh:
+            fh.write(b"hello\n")
+        with self.assertRaises(ledger_audit.UsageError):
+            ledger_audit.find_log(run_dir)
+        slimrun.write_where(run_dir, archived)
+        for target in (run_dir, os.path.dirname(run_dir), os.path.join(run_dir, "KSP.log")):
+            self.assertEqual(archived, ledger_audit.find_log(target), target)
+        with contextlib.redirect_stdout(io.StringIO()):
+            ledger_audit.run([os.path.join(run_dir, "KSP.log")])
+        self.assertTrue(os.path.isfile(os.path.join(run_dir, "audit.txt")))
+        self.assertEqual(["KSP.log.gz"], os.listdir(os.path.dirname(archived)))
 
 
 def _collect(ksp_dir, logs, *extra):
@@ -333,6 +383,9 @@ class SlimFlightTests(unittest.TestCase):
                if k not in (hlib.RESULTS_ARCHIVE_OPT_OUT_ENV, slimrun.KEEP_FULL_ENV)}
         for patch in (mock.patch.object(run, "HARNESS_ROOT", os.path.join(self.box, "h")),
                       mock.patch.object(run, "RESULTS_DIR", os.path.join(self.box, "results")),
+                      # The results folder of a flight here is in no worktree.
+                      mock.patch.object(archive_results, "_worktree_of",
+                                        lambda _dir: run.WORKTREE_ROOT),
                       mock.patch.dict(os.environ, env, clear=True)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -434,13 +487,90 @@ class SlimFlightTests(unittest.TestCase):
                 self.assertEqual([], self._find(umbrella, "KSP.log.where.txt"))
                 self.assertEqual(2, len(self._find(umbrella, "KSP.log")))
 
-    def test_without_the_archive_the_log_stays_in_the_shots_folder(self):
-        result, _rt, umbrella = self._fly(red=True, archive=False)
-        where = "results/%s_shots/KSP.log.gz" % result["runId"]
-        self.assertEqual([where], self._find(umbrella, "KSP.log.gz"))
-        self.assertEqual(
-            os.path.join(umbrella, *where.split("/")),
-            slimrun.resolve_log(os.path.join(result["collectLogs"]["path"], "KSP.log")))
+    def _log_text(self):
+        with open(os.path.join(self.instance, "KSP.log"), encoding="utf-8") as fh:
+            return fh.read()
+
+    def _only_log(self, result, umbrella):
+        """The run's one log, checked to be reachable from the shots folder."""
+        (where,) = self._find(umbrella, "KSP.log.gz")
+        path = os.path.join(umbrella, *where.split("/"))
+        self.assertEqual(self._log_text(), slimrun.read_log_text(path))
+        self.assertEqual(path, slimrun.resolve_log(os.path.join(
+            umbrella, "results", result["runId"] + "_shots", "KSP.log")))
+        return where
+
+    def test_a_pass_without_the_archive_keeps_its_log_in_the_shots_folder(self):
+        result, _rt, umbrella = self._fly(archive=False)
+        self.assertEqual("results/%s_shots/KSP.log.gz" % result["runId"],
+                         self._only_log(result, umbrella))
+
+    def test_a_run_that_did_not_pass_and_was_not_archived_keeps_its_log_where_nothing_prunes(self):
+        off = self._fly(red=True, archive=False)
+        self._check_kept_in_the_log_folder(*off)
+        with mock.patch.object(hlib, "plan_results_archive", side_effect=OSError("disk full")):
+            failed = self._fly(red=True)
+        self._check_kept_in_the_log_folder(*failed)
+
+    def _check_kept_in_the_log_folder(self, result, _rt, umbrella):
+        self.assertEqual("PARSEK-FAIL", result["verdict"])
+        folder = result["collectLogs"]["path"]
+        self.assertEqual(os.path.join(folder, "KSP.log.gz"),
+                         os.path.join(umbrella, *self._only_log(result, umbrella).split("/")))
+        shutil.rmtree(os.path.join(umbrella, "results", result["runId"] + "_shots"))
+        self.assertEqual(self._log_text(), slimrun.read_log_text(
+            slimrun.resolve_log(os.path.join(folder, "KSP.log"))))
+
+    def test_a_refused_rename_of_the_log_does_not_lose_it(self):
+        real = os.replace
+
+        def replace(src, dst):
+            if str(dst).endswith("KSP.log.gz"):
+                raise PermissionError(13, "Access is denied")
+            return real(src, dst)
+        for red in (False, True):
+            with self.subTest(red=red), mock.patch.object(run.os, "replace", replace), \
+                    mock.patch.object(slimrun.time, "sleep"):
+                result, _rt, umbrella = self._fly(red=red)
+                self.assertTrue(result["artifacts"]["kspLog"])
+                self.assertIn("results-archive", self._only_log(result, umbrella))
+
+    def test_the_local_log_stays_unless_the_archive_holds_the_same_bytes(self):
+        real = run.archive_run_results
+
+        def spoil(*args, **kwargs):
+            done = real(*args, **kwargs)
+            log = os.path.join(done, "KSP.log.gz")
+            size = os.path.getsize(log)
+            with open(log, "r+b") as fh:
+                fh.seek(size // 2)
+                byte = fh.read(1)
+                fh.seek(size // 2)
+                fh.write(bytes([byte[0] ^ 255]))
+            return done
+        for red in (False, True):
+            with self.subTest(red=red), mock.patch.object(run, "archive_run_results", spoil):
+                result, _rt, umbrella = self._fly(red=red)
+                shots = os.path.join(umbrella, "results", result["runId"] + "_shots")
+                own = slimrun.resolve_log(os.path.join(shots, "KSP.log"))
+                self.assertNotIn("results-archive", own)
+                self.assertEqual(self._log_text(), slimrun.read_log_text(own))
+
+    def test_the_local_log_stays_when_the_pointer_cannot_be_written(self):
+        real = slimrun.write_where
+
+        def refuse(folder, target, name="KSP.log"):
+            if "results-archive" in target:
+                raise PermissionError(13, "Access is denied")
+            return real(folder, target, name)
+        for red in (False, True):
+            with self.subTest(red=red), mock.patch.object(slimrun, "write_where", refuse):
+                result, _rt, umbrella = self._fly(red=red)
+                shots = os.path.join(umbrella, "results", result["runId"] + "_shots")
+                own = slimrun.resolve_log(os.path.join(shots, "KSP.log"))
+                self.assertIsNotNone(own)
+                self.assertNotIn("results-archive", own)
+                self.assertEqual(self._log_text(), slimrun.read_log_text(own))
 
     def test_archiving_again_never_loses_the_only_log(self):
         result, _rt, umbrella = self._fly()
@@ -468,6 +598,75 @@ class SlimFlightTests(unittest.TestCase):
         with mock.patch.object(run.shutil, "copyfile", refuse):
             self.assertEqual(1, again())
         self.assertEqual(text, slimrun.read_log_text(log))
+
+    def test_archiving_again_without_the_log_leaves_the_entry_that_has_it(self):
+        result, _rt, umbrella = self._fly()
+        rid = result["runId"]
+        root = run.results_archive_root(umbrella)
+        before = _tree(os.path.join(root, rid))
+        shutil.rmtree(os.path.join(run.RESULTS_DIR, rid + "_shots"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(1, archive_results.main(
+                ["--from", run.RESULTS_DIR, "--archive-dir", root, "--overwrite"]))
+        self.assertIn("entry kept run=%s: it holds the run's KSP.log" % rid, out.getvalue())
+        self.assertEqual(before, _tree(os.path.join(root, rid)))
+        self.assertEqual([rid], [n for n in os.listdir(root) if n.startswith((rid, "." + rid))])
+
+    def test_a_swap_that_fails_puts_the_old_entry_back(self):
+        result, _rt, umbrella = self._fly()
+        root = run.results_archive_root(umbrella)
+        entry = os.path.join(root, result["runId"])
+        before, real = _tree(entry), os.replace
+
+        def replace(src, dst):
+            if str(src).endswith(hlib.results_archive_tmp_name(result["runId"])):
+                raise PermissionError(13, "Access is denied")
+            return real(src, dst)
+        with mock.patch.object(slimrun.os, "replace", replace), \
+                mock.patch.object(slimrun.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(1, archive_results.main(
+                ["--from", run.RESULTS_DIR, "--archive-dir", root, "--overwrite"]))
+        self.assertEqual(before, _tree(entry))
+
+    def test_two_worktrees_with_one_run_id_keep_both_logs(self):
+        """The run id has a resolution of one minute."""
+        for key in ("startedUtc", "worktree"):
+            for red in (False, True):
+                with self.subTest(key=key, red=red):
+                    self._two_runs_with_one_id(key, red)
+
+    def _two_runs_with_one_id(self, key, red):
+        umbrella = tempfile.mkdtemp(prefix="two-", dir=self.box)
+        rid = "2026-12-27_1556_LANE"
+        logger = run.HarnessLogger(os.path.join(umbrella, "h.log"))
+        self.addCleanup(logger.close)
+        real, runs = run.archive_run_results, []
+        for name in ("A", "B"):
+            run.RESULTS_DIR = os.path.join(umbrella, name, "results")
+            shots = os.path.join(run.RESULTS_DIR, rid + "_shots")
+            home = os.path.join(umbrella, name, "logs") if red else shots
+            os.makedirs(shots)
+            os.makedirs(home, exist_ok=True)
+            with gzip.open(os.path.join(home, "KSP.log.gz"), "wb") as fh:
+                fh.write(name.encode() * 50)
+            if red:
+                slimrun.write_where(shots, os.path.join(home, "KSP.log.gz"))
+            result = {"runId": rid, "artifacts": {"kspLogGzip": True},
+                      "startedUtc": "T-" + (name if key == "startedUtc" else "same")}
+            with open(os.path.join(run.RESULTS_DIR, rid + ".json"), "w") as fh:
+                json.dump(result, fh)
+            tree = os.path.join(umbrella, name if key == "worktree" else "same")
+            with mock.patch.object(run, "archive_run_results", lambda *a, **k: real(
+                    *a, **dict(k, worktree=tree))), contextlib.redirect_stdout(io.StringIO()):
+                run._archive_attempt_results([result], umbrella, None, logger)
+            runs.append((name, shots, home))
+        for name, shots, home in runs:
+            for folder in {shots, home}:
+                self.assertEqual(name * 50, slimrun.read_log_text(
+                    slimrun.resolve_log(os.path.join(folder, "KSP.log"))))
+        self.assertEqual(2, len(self._find(umbrella, "KSP.log.gz")))
 
     def test_a_comparison_that_fails_keeps_the_whole_save(self):
         with mock.patch.object(slimrun, "compare_save", side_effect=OSError("in use")):

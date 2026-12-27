@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import shutil
+import time
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -75,6 +76,19 @@ class SlimSave:
     @property
     def unchanged_bytes(self) -> int:
         return sum(r["bytes"] for r in self.unchanged)
+
+
+def replace_patiently(src: str, dst: str, attempts: int = 6, delay_seconds: float = 0.5) -> None:
+    """``os.replace`` for something that was just written: on Windows a scanner may still
+    hold one of its files open, and the rename is refused until it lets go."""
+    for attempt in range(1, attempts + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(delay_seconds)
 
 
 def _native(root: str, rel: str) -> str:
@@ -173,7 +187,7 @@ def write_slim_save(slim: SlimSave, dst: str, run_id: str, template_name: str,
             shutil.copy2(_native(slim.save_dir, row["path"]), target)
         with open(os.path.join(tmp, MANIFEST_NAME), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(serialize_manifest(build_manifest(slim, run_id, template_name)))
-        os.rename(tmp, dst)
+        replace_patiently(tmp, dst)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -209,6 +223,8 @@ def rebuild_save(slim_dir: str, out_dir: str,
     first, then the manifest's own; a file counts only when its hash is the recorded one, so
     a template that was staged again since is caught, never mixed in. Raises
     ``SlimSaveError`` and leaves no ``out_dir`` when a file cannot be found."""
+    # A trailing separator would put the temporary folder inside the one to be written.
+    out_dir = os.path.abspath(out_dir)
     manifest = read_manifest(slim_dir)
     sources = [d for d in list(template_dirs) + [manifest.get("templateDir")]
                if d and os.path.isdir(d)]
@@ -242,7 +258,7 @@ def rebuild_save(slim_dir: str, out_dir: str,
             raise SlimSaveError(
                 "%d file(s) missing or changed since the run, first: %s (searched: %s)"
                 % (len(bad), ", ".join(bad[:5]), ", ".join(sources) or "no template folder"))
-        os.rename(tmp, out_dir)
+        replace_patiently(tmp, out_dir)
     except (KeyError, TypeError) as exc:
         raise SlimSaveError("malformed manifest in %s (%r)" % (slim_dir, exc))
     finally:
@@ -269,7 +285,7 @@ def write_where(folder: str, target: str, name: str = "KSP.log") -> str:
     tmp = path + ".harness-tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(where_text(target))
-    os.replace(tmp, path)
+    replace_patiently(tmp, path)
     return path
 
 
