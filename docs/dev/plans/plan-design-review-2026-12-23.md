@@ -47,7 +47,7 @@ agent work with tests, M several files with a lane, L a design of its own.
 | 12 | Do replayed kerbals stand, walk and run? | S14-G2 | Yes, on the ground | M to L | **NEEDS VLAD'S DECISION** |
 | 13 | Does a jump name the first alarm it passes? | X1-G4 | Yes, one line in the existing question | S to M | **NEEDS VLAD'S DECISION** |
 | 14 | Do later alarms survive a rewind? | X1-G3 | Yes, those not tied to a ship | M | **NEEDS VLAD'S DECISION** |
-| 15 | Does a route come back running if it was running? | S7-G2 | Yes | S | **NEEDS VLAD'S DECISION** |
+| 15 | Does a route come back running if it was running? | S7-G2 | Yes | S | Re-Fly: **yes** (2026-12-27). Plain rewind: **NEEDS VLAD'S DECISION** |
 | 16 | What does a closed tank mean to a route? | S8-G5 | Never taken from, may be filled | S | **NEEDS VLAD'S DECISION** |
 | 17 | Say that Parsek is still off after a teleport and a Revert to Launch? | S6-G2 | Yes, one message | S | **NEEDS VLAD'S DECISION** |
 | 18 to 32 | Fifteen small rules | section 5 | see there | mostly S | **NEEDS VLAD'S DECISION** |
@@ -287,7 +287,7 @@ re-flyable. His words are in `../supply-routes-index.md` 5.4. The rest of this i
 
 ### 15. A route comes back paused (S7-G2)
 
-**NEEDS VLAD'S DECISION**
+**DECIDED FOR A RE-FLY (owner, 2026-12-27: "yes", it comes back running if it was running). The plain rewind STILL NEEDS HIS DECISION.**
 
 - Today: rewind to before a route was created and it returns on its date, paused, with "available again".
 - Proposed rule: it returns running or paused, as the player left it, with the loop count started fresh

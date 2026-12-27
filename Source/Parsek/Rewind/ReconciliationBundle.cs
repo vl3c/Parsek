@@ -377,7 +377,8 @@ namespace Parsek
                     routeCutoffUT,
                     keptRouteEvents,
                     logTag: "ReconciliationBundle",
-                    logPrefix: "Restore");
+                    logPrefix: "Restore",
+                    runningRoutesRunWhenBack: true);
                 // The reconcile resets every kept loop cursor to -1, and the dispatch dedup keys
                 // on a counter-based cycle id, so the first tick would re-fire the crossing that
                 // most recently passed under a fresh id. Sets Route fields only (no ledger write).
