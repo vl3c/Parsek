@@ -322,6 +322,111 @@ namespace Parsek.Tests
             Assert.Contains("ParsekUiScale.ReleaseAllScaledLocks(", src);
         }
 
+        /// <summary>
+        /// Unity's window record as UnityPlayer.dll (KSP 1.12.5) keeps it, for the main window's
+        /// height: a window call takes the rect it is passed unless the window is marked as
+        /// moved, and clears the mark; the fit after a Layout pass sets the mark only when it
+        /// changes the rect.
+        /// </summary>
+        private sealed class UnityWindowModel
+        {
+            private readonly float content;
+            private Rect position;
+            private bool moved;
+
+            internal UnityWindowModel(float content)
+            {
+                this.content = content;
+            }
+
+            internal Rect Call(Rect passed)
+            {
+                if (!moved)
+                    position = passed;
+                moved = false;
+                return position;
+            }
+
+            internal void Fit()
+            {
+                float fitted = Math.Max(position.height, content);
+                if (fitted == position.height) return;
+                position.height = fitted;
+                moved = true;
+            }
+
+            internal float PaintedHeight => position.height;
+        }
+
+        // Frames of zero to three input events each, every event either reaching the hosts or
+        // used by another window first; returns how many Repaints painted no height.
+        private static int CountBlinks(Func<Rect, EventType, Rect> request)
+        {
+            int blinks = 0;
+            for (int events = 0; events <= 3; events++)
+            {
+                for (int usedMask = 0; usedMask < (1 << events); usedMask++)
+                {
+                    var window = new UnityWindowModel(300f);
+                    var stored = new Rect(20f, 100f, 250f, 10f);
+                    for (int frame = 0; frame < 4; frame++)
+                    {
+                        for (int e = 0; e < events; e++)
+                        {
+                            stored = window.Call(request(stored, EventType.Layout));
+                            window.Fit();
+                            if ((usedMask & (1 << e)) == 0)
+                                stored = window.Call(request(stored, EventType.ScrollWheel));
+                        }
+                        stored = window.Call(request(stored, EventType.Layout));
+                        window.Fit();
+                        stored = window.Call(request(stored, EventType.Repaint));
+                        if (window.PaintedHeight != 300f || stored.height != 300f)
+                            blinks++;
+                    }
+                }
+            }
+            return blinks;
+        }
+
+        [Fact]
+        public void ContentSizedRequest_NeverPaintsTheWindowWithoutItsHeight()
+        {
+            Assert.Equal(0, CountBlinks(ParsekUiScale.ContentSizedRequest));
+        }
+
+        [Fact]
+        public void HeightZeroOnEveryPass_BlinksWhenAnotherWindowUsesTheEvent()
+        {
+            // The model reproduces the defect the request exists for.
+            Assert.True(CountBlinks((stored, type) =>
+            {
+                stored.height = 0f;
+                return stored;
+            }) > 0);
+        }
+
+        [Fact]
+        public void ContentSizedRequest_LetsTheWindowShrink()
+        {
+            var tall = new Rect(20f, 100f, 250f, 500f);
+            Assert.Equal(new Rect(20f, 100f, 250f, 0f),
+                ParsekUiScale.ContentSizedRequest(tall, EventType.Layout));
+            Assert.Equal(tall, ParsekUiScale.ContentSizedRequest(tall, EventType.Repaint));
+            Assert.Equal(tall, ParsekUiScale.ContentSizedRequest(tall, EventType.ScrollWheel));
+        }
+
+        [Theory]
+        [InlineData("Controllers/ParsekFlight.cs")]
+        [InlineData("Controllers/ParsekKSC.cs")]
+        public void MainWindowHosts_AskForTheHeightThroughTheOneRequest(string file)
+        {
+            string src = SourceScanText.StripCommentsAndMaskLiterals(
+                ParsekFlightSourceFiles.ReadText(Path.Combine(SourceRoot(), file)));
+            Assert.Contains("windowRect = ParsekUiScale.ContentSizedRequest(windowRect, Event.current.type);", src);
+            Assert.DoesNotContain("windowRect.height = 0", src);
+        }
+
         private static bool IsInGameTestProbe(string relative)
         {
             return relative.StartsWith("InGameTests/", StringComparison.Ordinal)
