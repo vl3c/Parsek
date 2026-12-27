@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # RF-29: THE GAME IS QUIT AND STARTED AGAIN AFTER A RE-FLY WAS MERGED, AND THE OTHER SHIP OF THE
 # SAME SEPARATION IS THEN RE-FLOWN.
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0607`, 197 s).
 #
 # WHAT COULD BREAK. Inside one session the committed recordings, the ledger and the Re-Fly lists
 # (points, supersede rows, slot states) stay in memory over every load, so no lane that loads after a

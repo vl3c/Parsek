@@ -91,7 +91,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `BackgroundRecorder` reads an on-rails ship's orbit when it opens a segment and again only at a warp change, a switch, an SOI change or a time jump. The commit read the right orbit and then healed it back to the last segment's (`ParsekFlight.PopulateTerminalOrbitFromLastSegment`), because an on-rails orbit keeps the epoch of its last change and so looks older than the segment's end.
 - Way out: compare the live orbit with the open segment's in `UpdateOnRails` at a low rate and re-capture on a real difference (`RecaptureOnRailsOrbit` exists for time jumps); a change of the guard alone would leave the drawn path wrong. Not built: ordinary flying, the stock cheat menu (active ship only) and warps do not reach it.
 - A warp of a single step makes no checkpoint either (`2026-12-27_0439`): stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, on the way up and on the way down, and `ShouldSkipDuplicateWarpCheckpointEvent` takes both for repeats. It matters only for a ship that was moved.
-- PRB-1 warps to UT 700 after the move, over several rates, which re-reads the orbit.
+- PRB-1 warps up to 10x after the move, over two rates on the way down, which re-reads the orbit.
 
 ---
 
