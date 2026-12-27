@@ -4396,7 +4396,8 @@ namespace Parsek.Display
                     chainRunMemberSegsScratch.Add(memberCoalesced);
                     chainRunMemberReaimScratch.Add(memberReaimWindow);
                     chainRunMemberReaimDigestScratch.Add(GhostMapPresence.ResolveReaimWindowDigest(
-                        member.index, member.rec.RecordingId, member.rec.OrbitSegments, loopUnits, memberReaimWindow));
+                        member.index, member.rec.RecordingId, member.rec.OrbitSegments, loopUnits, memberReaimWindow,
+                        currentUT, runCopyCycle));
                     // The orbits of a way down turn with the ground from one recorded instant on, and no
                     // other orbit of such a member turns: read there while the ship has yet to reach it.
                     LoopTurnBack memberTurnBack =

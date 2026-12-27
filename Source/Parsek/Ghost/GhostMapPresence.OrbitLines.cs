@@ -70,6 +70,8 @@ namespace Parsek
         // A route ship that circles gets its circling list, also with windowIndex = -1: a cache key adds
         // CirclingDigest for it. A launch aimed at a moon on the way (MoonTurn.Bends) gets its own list, with
         // its cycle as the window.
+        // A launch that leaves a real station on a coast aimed from it (StationLeaveCoast) gets that coast into whichever of
+        // these lists it has; where that is the recorded one, with its cycle as the window too.
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out long windowIndex,
@@ -84,6 +86,22 @@ namespace Parsek
                 && TryResolveCirclingSegments(
                     committedIndex, liveCurrentUT, loopUnits, out List<OrbitSegment> circling, out _, out _))
                 return circling;
+            List<OrbitSegment> flown = ResolveFlownMapOrbitSegments(
+                committedIndex, recordingId, recorded, liveCurrentUT, unit, copyCycle, out windowIndex);
+            List<OrbitSegment> leaving = GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveCurrentUT, copyCycle)?.OrbitsOf(flown);
+            if (leaving == null || ReferenceEquals(leaving, flown))
+                return flown;
+            if (windowIndex < 0 && !GhostPlaybackLogic.TryResolveCycle(unit, liveCurrentUT, copyCycle, out windowIndex))
+                return flown;
+            return leaving;
+        }
+
+        // The same without the coast from a real station.
+        private static List<OrbitSegment> ResolveFlownMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded, double liveCurrentUT,
+            in GhostPlaybackLogic.LoopUnit unit, long copyCycle, out long windowIndex)
+        {
+            windowIndex = -1;
             if (unit.DrawsEachLaunch)
             {
                 windowIndex = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
@@ -140,8 +158,7 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet loopUnits, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             if (rec == null || loopUnits == null
-                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
-                || !GhostPlaybackLogic.DrawsOwnOrbits(unit))
+                || !GhostPlaybackLogic.DrawsOwnOrbits(loopUnits, committedIndex))
                 return null;
             List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(
                 committedIndex, rec.RecordingId, rec.OrbitSegments, liveUT, loopUnits, out long _, copyCycle);
@@ -168,6 +185,14 @@ namespace Parsek
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out TurnedBodies targetBodies,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+            => WithLeave(ResolveFlownLandingTurnedMapOrbitSegments(
+                committedIndex, recordingId, recorded, liveCurrentUT, loopUnits, out targetBodies, copyCycle),
+                loopUnits, committedIndex, liveCurrentUT, copyCycle);
+
+        private static List<OrbitSegment> ResolveFlownLandingTurnedMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out TurnedBodies targetBodies,
+            long copyCycle)
         {
             targetBodies = default(TurnedBodies);
             if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null)
@@ -219,6 +244,15 @@ namespace Parsek
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
             out TurnedBodies launchBodies,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+            => WithLeave(ResolveFlownLaunchTurnedMapOrbitSegments(
+                committedIndex, recordingId, recorded, liveCurrentUT, loopUnits, out launchBodies, copyCycle),
+                loopUnits, committedIndex, liveCurrentUT, copyCycle);
+
+        private static List<OrbitSegment> ResolveFlownLaunchTurnedMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            out TurnedBodies launchBodies,
+            long copyCycle)
         {
             launchBodies = default(TurnedBodies);
             if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
@@ -263,6 +297,11 @@ namespace Parsek
             launchBodies = plan.LaunchBodies(unit.MoonLaunch?.LaunchMoon);
             return turned;
         }
+
+        private static List<OrbitSegment> WithLeave(
+            List<OrbitSegment> flown, GhostPlaybackLogic.LoopUnitSet loopUnits, int committedIndex, double liveUT, long copyCycle)
+            => flown == null ? null
+                : GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveUT, copyCycle)?.OrbitsOf(flown) ?? flown;
 
         // A switched-on later piece of an arrival-turned window (W1 step E2): its turned segment list
         // and the target body, read from the TRANSFER member's window decision (the piece turns by
@@ -1264,7 +1303,18 @@ namespace Parsek
         /// the transfer member's, whose window it shares. 0 for a recorded list (window -1). A window
         /// number alone is not a cache key: a loop started again counts from 0 over another schedule.
         /// </summary>
+        /// <remarks>The coast from a real station the list has at <paramref name="liveUT"/> is told with it.</remarks>
         internal static ulong ResolveReaimWindowDigest(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, long windowIndex, double liveUT = double.NaN,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+        {
+            ulong flown = ResolveFlownWindowDigest(committedIndex, recordingId, recorded, loopUnits, windowIndex);
+            StationLeaveCoast leave = windowIndex < 0 ? null : GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveUT, copyCycle);
+            return leave == null ? flown : unchecked(flown * 1099511628211UL ^ leave.Digest) | 1UL;
+        }
+
+        private static ulong ResolveFlownWindowDigest(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             GhostPlaybackLogic.LoopUnitSet loopUnits, long windowIndex)
         {

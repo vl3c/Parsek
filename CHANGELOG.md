@@ -32,6 +32,8 @@ Not released yet.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A looped or route ship leaves a station on a slightly oval or tilted orbit from its side,** and
+  no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A looped or supply ship no longer jumps up to 14 km** when it starts down to land after a wait

@@ -278,6 +278,9 @@ namespace Parsek
             }
             else
             {
+                // A launch whose coast from here starts at the station has its own path beside it.
+                if (TryGetStationLeft(recordingId, station, targetUT, out Vector3d left))
+                    place = left;
                 bool? visits = StationLeaveBlend.IsOutOfDockingRange((place - worldPos).magnitude)
                     ? VisitsLiveStation(recordingId, station, StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings))
                     : null;
@@ -300,6 +303,20 @@ namespace Parsek
             if (ParsekLog.IsVerboseEnabled)
                 LogHandBack(recordingId, targetUT, startUT, endUT, weight, gap, outcome);
             return beside;
+        }
+
+        private bool TryGetStationLeft(string recordingId, Recording station, double targetUT, out Vector3d worldPos)
+        {
+            worldPos = Vector3d.zero;
+            BesideStationPaths paths = host?.cachedLoopUnits?.BesideStations;
+            if (paths == null || station == null || !paths.TryGetStationLeft(recordingId, station.VesselPersistentId, targetUT,
+                    LiveUTForTesting ?? Planetarium.GetUniversalTime(), out string bodyName, out double lat, out double lon, out double alt))
+                return false;
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), bodyName);
+            if (body == null)
+                return false;
+            worldPos = body.GetWorldSurfacePosition(lat, lon, alt);
+            return ParsekFlight.IsFiniteVector3d(worldPos);
         }
 
         private bool? VisitsLiveStation(string recordingId, Recording station, double stretchStartUT)

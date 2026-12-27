@@ -420,19 +420,22 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+## ~~LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path~~ [FIXED 2026-12-27, not flown yet: lane FFL-44 leaves a station whose plane is a tenth of a degree off (2.4 km on its second launch); a stretched one needs a new lane; filed 2026-12-24; loops and routes, low]
 
 - The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
-- On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
+- On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spread it over the recorded stretch beside the station, which is about ten seconds long.
+- Now the coast to a station is run backwards (`Missions/StationLeaveCoast.cs`, found for each launch in `Ghost/BesideStationPaths.Leaves.cs`): the first coast after the undock starts at the real station and joins the ship's own path a quarter to the whole of the way along it, for at most 100 m/s in all, over up to four coasts. What is flown before it (the seconds beside the station, a burn) moves along with the station. A flight that ends on that coast has nothing to come back to and flies on from the station as it is. Launch times, docks and landings are as before, and flight and map take the coast from the same place.
+- Measured on 15 made-up flights, 12 s after the undock: within 40 m of the station, 0.4 to 39 km before; no step over 5 m on flights where the ship stepped up to 129 km over to its path. Tests: `LeaveAStretchedStationTests`.
+- A ship on its way keeps its coast when the station is pushed or the loop is built again (`Missions/StationsLeft.cs`).
+- Log: `[StationApproach] coast from the station: rec=... undock=... gap=...m joins its own path at ut=... after N coast(s), X m/s`, or why there is none.
+- Still as before, over to the own path beside the station: a coast that would cost more than 100 m/s; a tour whose every launch has a path of its own, and a loop with several ships of one planet's flight at once (`LoopUnit.DrawsEachLaunch`, `UnitMemberOverlaps`); a flight that waits beside the station after its undock.
 
 ---
 
 ## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship steps onto its own path when it undocks from the second station of its flight [the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 green; OPEN: the smaller steps below; mission loops, low]
 
 - 230 to 600 m on `station-direct-recorded`, `station-phasing-recorded` and `station-trio-recorded`: the real station's orbit is not quite the recorded one, and these flights recorded nothing beside the station to spread the difference over. Rows: `LeavesB` in `SituationMatrixTests`.
-- 0.3 to 3.2 km sideways in ten seconds from a station tilted by 0.1 degree or more (FFL-44): the station's plane is not turned with the flight. A made-up third station tilted by 20 degrees: up to 96 km.
-- 54 km round Eve (eccentricity 0.01) and 131 km round Kerbin (0.03) from a stretched second station; measured 2026-12-24, not looked at again since.
-- 52 to 84 km on most launches of a loop from a Bop base to a station 1,000 km over Tylo, about 10 s after the undock; not traced.
+- Where seconds were recorded beside the station, the ship now leaves on a coast aimed from it (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS, 2026-12-27). That takes away the 0.3 to 3.2 km sideways from a station tilted by 0.1 degree (FFL-44, not flown since), the 131 km round Kerbin from a stretched second station (0.03) and the 52 to 84 km of a loop from a Bop base to a station 1,000 km over Tylo. Not measured again: 54 km round Eve (0.01), and up to 96 km from a made-up third station tilted by 20 degrees, which may cost more than the 100 m/s allowed.
 - With the station moved or lost, the recorded docked pair steps by the changed stay in the middle of it (12 km on `station-trio-recorded`).
 - Rare: with near-identical orbits, where no launch meets the third station, a rebuild can choose another next launch (`LadderEvaluatePin` falls back to `LadderSearchLeg`). A run in the air that lasts years can be dropped when its station is moved (`LoopTryLaunchIn` skips its era).
 

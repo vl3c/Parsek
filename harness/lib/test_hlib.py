@@ -29930,6 +29930,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
     # The older siblings: partials of the class that the reader deliberately skips.
     BG_RECORDER_OTHER_PARTIALS = (
         "BackgroundRecorder.MemberDocks.cs",
+        "BackgroundRecorder.MovedOrbit.cs",
         "BackgroundRecorder.PartEventPolling.cs",
         "BackgroundRecorder.PhysicsSoi.cs",
         "BackgroundRecorder.SeparationWindows.cs",

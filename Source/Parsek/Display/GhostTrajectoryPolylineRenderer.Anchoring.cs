@@ -185,6 +185,19 @@ namespace Parsek.Display
             GhostPlaybackLogic.LoopUnitSet loopUnits, out ReaimedLegFilter filter,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
+            bool any = TryResolveFlownLegFilter(recordingIndex, rec, currentUT, loopUnits, out filter, copyCycle);
+            StationLeaveCoast leave = rec == null ? null : GhostPlaybackLogic.LeaveOf(loopUnits, recordingIndex, currentUT, copyCycle);
+            if (leave == null)
+                return any;
+            filter.Coasts = leave.CoastsWith(filter.Coasts, rec.OrbitSegments);
+            return true;
+        }
+
+        // The same without the coast from a real station.
+        private static bool TryResolveFlownLegFilter(
+            int recordingIndex, Recording rec, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, out ReaimedLegFilter filter, long copyCycle)
+        {
             filter = default(ReaimedLegFilter);
             if (rec == null || loopUnits == null)
                 return false;

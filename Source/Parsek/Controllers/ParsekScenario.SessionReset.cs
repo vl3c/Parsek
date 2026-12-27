@@ -130,6 +130,10 @@ namespace Parsek
             LoopTails.Forget();
             storesReset++;
 
+            // The stations its looped ships were on their way from.
+            StationsLeft.Forget();
+            storesReset++;
+
             coldLoadsThisProcess++;
             ParsekLog.Info("Scenario",
                 "Save-scoped session state reset: reason=" + (reason ?? "unspecified")

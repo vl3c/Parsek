@@ -34,11 +34,11 @@ namespace Parsek
         internal const double SmallestGapMeters = 30.0;
 
         // An earlier coast is only asked when the last one costs more than this.
-        private const double CheapMetersPerSecond = 30.0;
-        private const int MostCoasts = 4;
-        private const double ShortestCoastSeconds = 30.0;
-        private const int StartsPerCoast = 4;
-        private const int PathSamples = 48;
+        internal const double CheapMetersPerSecond = 30.0;
+        internal const int MostCoasts = 4;
+        internal const double ShortestCoastSeconds = 30.0;
+        internal const int StartsPerCoast = 4;
+        internal const int PathSamples = 48;
         private const int LaunchesKept = 16;
 
         private readonly LoopStationApproachPlan plan;
@@ -136,6 +136,21 @@ namespace Parsek
                     last = Math.Max(last, b.UT);
             }
             return last;
+        }
+
+        /// <summary>Whether an aimed coast goes no lower than the recorded one did, or than the air or the ground
+        /// (<paramref name="lowestRadius"/>). Pure.</summary>
+        internal static bool StaysUp(
+            in TwoBodyOrbit recordedOrbit, in TwoBodyOrbit orbit, double startUT, double endUT, double lowestRadius)
+        {
+            double recorded = double.PositiveInfinity, now = double.PositiveInfinity;
+            for (int k = 0; k <= PathSamples; k++)
+            {
+                double ut = startUT + (endUT - startUT) * k / PathSamples;
+                recorded = Math.Min(recorded, recordedOrbit.GetPositionAtUT(ut).magnitude);
+                now = Math.Min(now, orbit.GetPositionAtUT(ut).magnitude);
+            }
+            return now >= Math.Min(recorded, lowestRadius) - 100.0;
         }
 
         // ------------------------------------------------------------------ one launch
@@ -282,24 +297,11 @@ namespace Parsek
                     orbit.GetStateAtUT(start, out _, out Vector3d from);
                     orbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
                     costs += (from - v0).magnitude + (to - v1).magnitude;
-                    if (!(costs <= MaxCostMetersPerSecond) || !StaysUp(coast, orbit, start))
+                    if (!(costs <= MaxCostMetersPerSecond) || !StaysUp(coast.First, orbit, start, coast.EndUT, owner.lowestRadius))
                         return false;
                     aimed.Add(BallisticExtrapolator.CreateSegmentStoredFrame(orbit, owner.body.BodyName, start, coast.EndUT));
                 }
                 return aimed.Count > 0;
-            }
-
-            // An aimed coast goes no lower than the recorded one did, or than the air or the ground.
-            private bool StaysUp(in ShipCoast coast, in TwoBodyOrbit orbit, double startUT)
-            {
-                double recorded = double.PositiveInfinity, now = double.PositiveInfinity;
-                for (int k = 0; k <= PathSamples; k++)
-                {
-                    double ut = startUT + (coast.EndUT - startUT) * k / PathSamples;
-                    recorded = Math.Min(recorded, coast.First.GetPositionAtUT(ut).magnitude);
-                    now = Math.Min(now, orbit.GetPositionAtUT(ut).magnitude);
-                }
-                return now >= Math.Min(recorded, owner.lowestRadius) - 100.0;
             }
 
             // Whether the approach plan's ship flies this recorded time on an aimed coast (its orbit), beside
