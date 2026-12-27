@@ -506,7 +506,12 @@ copy; the verifier reads it in place.
 - Its own retention pass (`hlib.select_partparity_dirs_to_prune`: the `_shots` rule, newest first,
   stop on the first budget trip, the current run's dir always kept, over `PARTPARITY_KEEP_DIRS = 6`
   and `PARTPARITY_MAX_TOTAL_BYTES = 8 GiB`) runs after every harvest, skipped in a `--slot` child
-  like the shots pass, and once in `run.py --sweep-results`.
+  like the shots pass, and once in `run.py --sweep-results`. Past the budget only the pictures of
+  green parts go (owner rule: every picture of a red or yellow part stays): a part is green when no
+  judged sweep in the results dir has it fail, warn, give a reason or carry a page state or owner
+  flag (`partparity.read_sweep_pictures`, `select_green_pictures`). A sweep with nothing to keep
+  goes whole; one with pictures and no readable verdicts, or an invalid one, keeps its pictures.
+  Kept pictures lie outside the budget: measured 2026-12-27 over 71 sweep dirs, 3.1 of 13.0 GB, about 45 MB each.
 - Only `manifest.json` and the `*.part.json` sidecars go to the results archive
   (`hlib.select_partparity_archive_files` into `plan_results_archive`), under
   `<runId>/partparity/<label>/` (the archive already owns `<runId>/manifest.json`); the atlases,

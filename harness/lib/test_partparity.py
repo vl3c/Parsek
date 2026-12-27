@@ -771,6 +771,40 @@ class SpecSurfaceTests(unittest.TestCase):
                             for e in hlib.validate_spec(spec, reg).errors))
 
 
+class OldSweepPictureTests(unittest.TestCase):
+    @staticmethod
+    def _case(cid, part, verdict="pass", reasons=()):
+        return {"caseId": cid, "part": part, "verdict": verdict, "reasons": list(reasons)}
+
+    def test_only_pictures_of_plainly_green_parts_go(self):
+        c = self._case
+        sweep = pp.read_sweep_pictures({
+            "cases": [c("green.0--a--1", "Green.0"), c("red--a--2", "Red"),
+                      c("red--b--3", "Red", "fail"), c("warn--a--4", "Warn", "warn"),
+                      c("noted--a--5", "Noted", "pass", ["x"]), c("paged--a--6", "Paged"),
+                      c("owner--a--7", "Owner"), c("recomp--a--8", "Recomp"),
+                      c("other--a--9", "Other")],
+            "pageStates": {"paged--a--6": {}}, "ownerFlagged": {"owner--a--7": ["y"]},
+            "recompute": {"cases": ["green.0--a--1"], "mismatches": ["recomp--a--8 maxShapeBlobPx"]}})
+        names = ["green.0--a--1.png", "green.0--a--1.fx.PNG", "green.0--a--1.part.json",
+                 "unknown--a--0.png", "manifest.json"] + [
+                     n + ".png" for n in ("red--a--2", "red--b--3", "warn--a--4", "noted--a--5",
+                                          "paged--a--6", "owner--a--7", "recomp--a--8",
+                                          "other--a--9")]
+        self.assertEqual(["green.0--a--1.fx.PNG", "green.0--a--1.png"],
+                         pp.select_green_pictures(names, sweep, {"Other"}))
+
+    def test_an_invalid_sweep_keeps_its_pictures_but_its_flags_count(self):
+        sweep = pp.read_sweep_pictures({"invalidSubkind": "parity-controls", "cases": [
+            self._case("a--1", "A"), self._case("b--1", "B", "fail")]})
+        self.assertEqual({"B"}, set(sweep.flagged_parts))
+        self.assertEqual([], pp.select_green_pictures(["a--1.png"], sweep))
+
+    def test_an_unreadable_document_is_none(self):
+        for doc in (None, [], {}, {"cases": [{"caseId": "x"}]}):
+            self.assertIsNone(pp.read_sweep_pictures(doc), doc)
+
+
 class HarvestRetentionArchiveDecisionTests(unittest.TestCase):
     """The pure hlib halves of the harvest leg (design 5.1)."""
 
