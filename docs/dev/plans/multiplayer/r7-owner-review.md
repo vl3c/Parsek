@@ -371,9 +371,11 @@ friends' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 1
    *Tests:* codec (bad row, limits, `de-DE`, an older reader); same digest after 1,000 launches; each date of the table; the place of a moved flight against the own
    engine's, within 1 m; the isolation gate over the lane's files (`RivalLaneWiringGateTests`), single player byte-identical.
    *Lanes:* RACE-43, a friend's loop round Kerbin over three launches, a stop, and a warp; RACE-4 with a loop in its folder.
-2. **Launches with cut waits, turns and aimed arcs.** (L to XL, the hard one) Moons, planets, several ships at once. No single place in the game says how a launch is
-   drawn: only trips past planets have one (`Reaim/TourPath.cs`), the rest is worked out while drawing. That reader comes first, in the Missions code, with no change to what is drawn.
-   *Tests:* every committed loop fixture, 50 dates each, shared plan against own ghost within 1 km; what the reader cannot say is left out and counted.
+2. **Launches with cut waits, turns and aimed arcs.** (L to XL, the hard one) Moons, planets, several ships at once. The corrections are worked out while drawing, but what the
+   map and the Tracking Station ask is without a scene and gives them all for a flight round one planet and its moons: the clock (`TryComputeUnitLoopUT`), the turn
+   (`ResolveSampleLoopTurnBack`), coasts aimed at a moon (`AimedCopyTrajectory`). A launch is a list of stretches for each recording, not one for the ship. The reader comes
+   first, in the Missions code, with no change to what is drawn (built, see "As built, the reader"); then planets, launches that overlap, the rows, the exporter and the viewer.
+   *Tests:* every committed loop fixture, 50 dates each, shared plan against own ghost within 1 m (10 s after a stage's last sample: 500 m); what the reader cannot say is left out and counted.
    *Lanes:* RACE-44, a loop to the Mun; RACE-45, three friends with ten loops each, `meanMs` under 5.
 3. **Loops with stations.** (L) The ship is drawn at the friend's station as it stands in the viewer's world, or at its recorded ghost, never at a vessel of the local game.
    *Tests:* station there, moved, gone; a local vessel with the same id. *Lane:* RACE-46, beside a friend's station while his loop docks.
@@ -415,6 +417,18 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Proof:* `PlainLoopsTests` (committed saves: orbit flights are shared; station, moon and planet trips are refused; each ship within 1 m of where the own loop clock has it),
   `LoopRowsTests`, `StandingLoopsTests`, `RaceSyncExportTests` (same digest after 1,000 launches), `RivalLoopShipTests`, `RivalIsolationByteIdentityTests` with a loop.
 - *Not proven yet:* how it looks and what it costs in the game. Lanes `RACE-43-friends-loop` (new) and `RACE-4-isolation-whole-save` (its folder has a loop now); `RACE-3` flies that folder too.
+
+**As built, the reader** (2026-12-27; `Missions/LaunchStretches.cs`, first half of pull request 2; nothing calls it yet)
+
+- *A stretch:* game date, recorded date, length, and a turn about the body's axis of the place the recording had in space (not over the ground). Every moon launch has one.
+- *How:* it knows no rule. It asks the clock and the turn at every date where something may change and halves the time between two that differ.
+- *Said:* 19 of the 76 committed flights when looped, three launches each: 2 round one planet, 16 with moons, 1 from an orbit round the Sun. 3 mm off at most.
+- *Refused, with the reason:* 26 between planets, 16 with a station, 13 launched again before they are over, 2 past or to several planets (`tour`). Also a second ship, hidden
+  parts, a ship that circles while it waits, a turn about a tilted axis. A loop with a station needs live vessels: pull request 3.
+- *No launch it says changes a wait today.* Laps added and cut are proven on a made-up Mun flight with the waits changed by hand; a wait on the ground is written, not proven.
+- *Found:* up to 10 s after its last sample a dropped stage is drawn up to 130 m aside, because the fading offset (`OrbitTailContinuity`) is read over ground that has turned on. Not changed.
+- *Hardest left:* between planets the arc comes from a shared store a scene fills for the running launch (`ReaimPlaybackResolver`), with its own landing and arrival turns; the reader
+  has to ask for later launches, each searched for up to seconds. *Proof:* `LoopRules/LaunchStretchesTests`.
 
 ## 5. Two copies in place of a second person
 

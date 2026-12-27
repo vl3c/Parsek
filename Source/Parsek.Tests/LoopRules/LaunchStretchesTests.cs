@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -199,5 +200,35 @@ namespace Parsek.Tests.LoopRules
             Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
             Assert.True(told.WorstFadingMetres < 500.0, told.WorstFadingMetres + " m while an offset fades out");
         }
+
+        // No committed loop that is said changes a wait today, so the waits are changed here by hand: the first launch flies two
+        // laps more on the longest orbit, the second one lap less, the third as recorded.
+        [Fact]
+        public void LapsAddedAndCut_AreSaid()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-mun-orbit", false);
+            OrbitSegment orbit = f.Unit.MemberIndices.SelectMany(i => f.Committed[i].OrbitSegments).Where(o => o.eccentricity < 0.9 && !o.isPredicted)
+                .OrderByDescending(o => (o.endUT - o.startUT) / Lap(o)).First();
+            double lap = Lap(orbit), at = orbit.startUT + 0.25 * lap;
+            Assert.True(orbit.endUT > at + 1.5 * lap, "only " + (orbit.endUT - orbit.startUT) / lap + " laps");
+            var timings = (IDictionary<long, LaunchTimingEntry>)typeof(MissionRelaunchSchedule)
+                .GetField("ladderTimings", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(f.Unit.RelaunchSchedule);
+            double span = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
+            List<LaunchTable.Launch> launches = LaunchTable.First(f.Unit, Launches).ToList();
+            timings[launches[0].Cycle] = new LaunchTimingEntry
+            {
+                Inserts = new[] { new LoopInsert { AtUT = at, Seconds = 2.0 * lap, LapSeconds = lap } }, EffectiveSpanSeconds = span + 2.0 * lap,
+            };
+            timings[launches[1].Cycle] = new LaunchTimingEntry
+            {
+                Cuts = new[] { new GhostPlaybackLogic.LoopCut { StartUT = at, LengthSeconds = lap } }, EffectiveSpanSeconds = span - lap,
+            };
+            Told told = Compare(f);
+            Assert.Empty(told.Refused);
+            Assert.True(told.Jumps > 0, "no wait was changed");
+            Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
+        }
+
+        private double Lap(OrbitSegment o) => 2.0 * Math.PI * Math.Sqrt(Math.Pow(o.semiMajorAxis, 3) / world[o.bodyName].gravParameter);
     }
 }
