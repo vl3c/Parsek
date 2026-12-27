@@ -232,6 +232,45 @@ namespace Parsek.Tests.LoopRules
                 Assert.Contains(log, l => l.Contains(LaunchStretchReader.Base));
             });
 
+        /// <summary>The ship was recorded 100 m from the base, on the side of it that looks north while the base is not turned. It is on
+        /// its own path only while the base stands 100 m from it with that side towards it.</summary>
+        [Theory]
+        [InlineData(-100.0, 0.0, true)]
+        [InlineData(100.0, 0.0, false)]
+        [InlineData(-100.0, 180.0, false)]
+        [InlineData(100.0, 180.0, true)]
+        [InlineData(-100.0, 90.0, false)]
+        public void AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt(double metersNorth, double degreesTurned, bool isTold)
+            => InASave("mun-base-mun-station", () =>
+            {
+                uint itsBase = 0u;
+                FlyRoute("mun-base-mun-station", 0.0, () =>
+                {
+                    itsBase = world.StationPids.Single(world.StationOnSurface);
+                    Vector3d north = world.NorthOfBase(itsBase, 100.0);
+                    int moved = 0;
+                    foreach (TrackSection section in flight.Tree.Recordings.Values.SelectMany(r => r.TrackSections).Where(s => s.referenceFrame == ReferenceFrame.Relative
+                        && flight.Tree.Recordings.TryGetValue(s.anchorRecordingId ?? "", out Recording beside) && beside.VesselPersistentId == itsBase))
+                        for (int i = 0; i < section.frames.Count; i++, moved++)
+                        {
+                            // In such a section these are metres along the axes of what the ship is beside.
+                            TrajectoryPoint p = section.frames[i];
+                            p.latitude = north.x;
+                            p.longitude = north.y;
+                            p.altitude = north.z;
+                            section.frames[i] = p;
+                        }
+                    Assert.True(moved > 0, "not beside its base");
+                });
+                world.MoveBase(itsBase, metersNorth);
+                world.TurnBase(itsBase, degreesTurned);
+                At(Set(), flight.NowUT);
+                source = Source();
+                Share(flight.NowUT);
+                Assert.True(isTold == rows.Any(r => r.Launches.Count > 0), string.Join("\n", log.Where(l => l.Contains("reason="))));
+                Assert.Equal(!isTold, log.Any(l => l.Contains(LaunchStretchReader.Base)));
+            });
+
         /// <summary>A lap docked is told up to 1,300 km over Kerbin, and no launch that a friend's game would draw only in part.</summary>
         [Theory]
         [InlineData(100e3, 1.0, true)]

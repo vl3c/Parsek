@@ -381,6 +381,7 @@ namespace Parsek.Tests.LoopRules
             internal OrbitSegment Orbit;
             internal bool OnSurface;
             internal double Lat, Lon, Alt;
+            internal UnityEngine.Quaternion Turned = UnityEngine.Quaternion.identity;
         }
 
         private readonly List<Station> stations = new List<Station>();
@@ -450,6 +451,21 @@ namespace Parsek.Tests.LoopRules
         {
             Station s = Get(pid);
             s.Lat += metersNorth / this[s.Orbit.bodyName].Radius * 180.0 / Math.PI;
+        }
+
+        /// <summary>A base turned about its vertical, where it stands. Only what is read of the live base turns.</summary>
+        internal void TurnBase(uint pid, double degrees)
+        {
+            Station s = Get(pid);
+            Vector3d up = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(s.Lat, s.Lon, 0.0, 1.0).xzy;
+            s.Turned = TrajectoryMath.PureAngleAxis((float)degrees, up);
+        }
+
+        /// <summary>So many metres north of a base, along the axes it has while it is not turned.</summary>
+        internal Vector3d NorthOfBase(uint pid, double meters)
+        {
+            Station s = Get(pid);
+            return TrajectoryMath.BoundaryFrame.BodyFixedCartesian(s.Lat + 90.0, s.Lon, 0.0, meters).xzy;
         }
 
         internal void RemoveStation(uint pid)
@@ -603,7 +619,7 @@ namespace Parsek.Tests.LoopRules
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
                     // ReplayProbe.AttitudeOf: a base turns with its ground, a station does not turn in space.
-                    SurfaceAttitude = s.OnSurface ? UnityEngine.Quaternion.identity : TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Altitude = s.Alt, Packed = true, Elements = s.Orbit,
+                    SurfaceAttitude = s.OnSurface ? s.Turned : TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Altitude = s.Alt, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };

@@ -612,7 +612,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Told now:* 146 of the 167 routes (56 new) and 51 of the 76 loops. Left out: `stays-long-at-its-station` 6, `led-along-the-station's-orbit` 6, `faster-or-slower-to-its-station` 4,
   `beside-another-ship` 2, `tour` 2, and `gilly-base-pol-station`, whose made-up burn from Gilly has an orbit that no reader takes (`trajectory-bad-orbit`).
 - *How exact:* three launches, 50 dates: 0.9 m at most, but 1.9 m for two landers that leave a station low over Duna, where the samples are 2 s apart.
-- *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
+- *Open:* a base that is driven away while its owner plays does not take back launches already told, before the loops are planned again.
+- *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
   `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`.
 
 ## 5. Two copies in place of a second person

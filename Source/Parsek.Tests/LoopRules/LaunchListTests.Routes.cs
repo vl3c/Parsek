@@ -63,7 +63,7 @@ namespace Parsek.Tests.LoopRules
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
 
         /// <summary>Makes the route the game offers of a flight and switches it on, in a scene that plays it.</summary>
-        private void FlyRoute(string name, double laterSeconds = 0.0)
+        private void FlyRoute(string name, double laterSeconds = 0.0, Action change = null)
         {
             asRoute = true;
             if (Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name)))
@@ -77,6 +77,7 @@ namespace Parsek.Tests.LoopRules
                     ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
                 flight = LoopFlight.FromStore(world, name);
             }
+            change?.Invoke();
             flight.NowUT += laterSeconds;
             flight.AsRoute();
             Assert.True(flight.Refusal == null, flight.Refusal);
