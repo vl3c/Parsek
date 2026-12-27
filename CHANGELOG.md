@@ -38,6 +38,8 @@ Not released yet.
   recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
 - **Watching a loop that starts at an undock stays with the ship** when the next run begins, not the
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
+- **A supply ship that comes a little late to its last dock now reaches the port** before its run
+  ends. (LOOP-BACK-TO-THE-SAME-STATION)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.

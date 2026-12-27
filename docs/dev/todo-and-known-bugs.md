@@ -962,7 +962,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 **Loops and routes, near home**
 
 - LOOP-HOME-TO-A-DEPOT-NOT-AIMED: from the ground to two stations of the planet and home, the way down keeps whole periods.
-- LOOP-BACK-TO-THE-SAME-STATION: a route that ends at the second dock can stop drawing its ship 12 to 16 s early, 165 to 316 m short of the station.
+- ~~LOOP-BACK-TO-THE-SAME-STATION: a route that ends at the second dock can stop drawing its ship 12 to 16 s early, 165 to 316 m short of the station.~~ [FIXED 2026-12-27, not flown yet: the second launch of the flight FFL-61 flies, which that lane does not wait for] The flight back to the SAME station no longer shows it (42 made-up flights, 6 launches each); the route `mun-two-stations-tug` did, 15.6 s and 63 m. What was wrong: a ship that comes a few seconds late makes that up on its last stretch, but only while the stretch plays at most 1.9 times as fast; on a shorter one the rest was left for the docked stay, and a route that ends at the dock has no stay (`LoopStationAnchor.ComputeFrameOnAxis`). Such a ship now always makes it up: its last half minute plays up to about 3 times as fast and ends on the port. A loop or route with a docked stay is as before.
 - LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP: a late ship is hidden for its last seconds (28 s on one made-up flight), and until the dock the station's recorded piece is drawn beside the live one (up to 11 km on `depot-route-recorded`).
 - LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT: a route from a station round Minmus to a Mun base steps by 12.7 of the Mun's spheres.
 - TWO-STATION-LAPS-BESIDE-A-LANDER: a loop from a station that lands on the way to another station is not timed (`station-not-usable`).

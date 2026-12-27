@@ -525,7 +525,8 @@ namespace Parsek
         internal const double DockingApproachMeters = DistanceThresholds.RelativeFrame.DockingApproachMeters;
 
         /// <summary>The final stretch returns the skew to 0 only when the recorded relative
-        /// timeline keeps moving forward at no less than 1 - this rate.</summary>
+        /// timeline keeps moving forward at no less than 1 - this rate; a late ship whose flight ends
+        /// at the dock always returns it.</summary>
         internal const double MaxFinalReturnRate = 0.9;
 
         /// <summary>The largest slope of the smoothstep 3x^2 - 2x^3 (at x = 0.5).</summary>
@@ -844,7 +845,11 @@ namespace Parsek
             frame.Weight = 1.0;
             double c = h - l;
             double span = d - c;
-            if (span > 0.0 && SmoothstepPeakSlope * Math.Abs(l) / span <= MaxFinalReturnRate)
+            // A late ship (negative) only plays its last seconds faster, so nothing runs backwards. With a docked
+            // stay the rest of its approach runs into the stay at its own speed (GhostPlaybackLogic.DockedHoldUT);
+            // a flight that ends at this dock has no stay, and would stop being drawn short of the port.
+            bool endsAtTheDock = l < 0.0 && double.IsNaN(plan.DockedHoldEndUT);
+            if (span > 0.0 && (endsAtTheDock || SmoothstepPeakSlope * Math.Abs(l) / span <= MaxFinalReturnRate))
             {
                 double s = Smoothstep((loopUT - c) / span);
                 frame.SkewSeconds = l * (1.0 - s);
@@ -854,7 +859,7 @@ namespace Parsek
             {
                 // A final stretch too short to return the skew without running the recorded
                 // relative timeline backwards: keep it, holding the docked pose (positive) or
-                // ending short of the port (negative).
+                // still short of the port at the dock (negative).
                 frame.SkewSeconds = l;
                 frame.PositionUT = double.IsNaN(d) ? u : Math.Min(u, d);
             }

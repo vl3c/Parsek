@@ -412,6 +412,32 @@ namespace Parsek.Tests
             Assert.Equal(plan.DockUT, f.PositionUT, 9); // held on the port
         }
 
+        // catches: a flight that ends at its dock stops being drawn 12 to 16 s short of the port, because the ship came
+        // late and its last stretch is short (todo LOOP-BACK-TO-THE-SAME-STATION). With a docked stay the rest of the
+        // approach runs into the stay instead, at its own speed.
+        [Theory]
+        [InlineData(double.NaN)]
+        [InlineData(600.0)]
+        public void Final_ALateShipOnAShortLastStretch_ReachesThePort_WhenTheFlightEndsThere(double staySeconds)
+        {
+            LoopStationApproachPlan plan = LivePlan();
+            plan.HandOverEndUT = plan.DockUT - 27.8;
+            plan.DockedHoldEndUT = plan.DockUT + staySeconds;
+            const double late = -15.56;
+            double applied = LoopStationAnchor.ClampLeftoverToRate(late, 1000.0, out _);
+            LoopStationApproachFrame atDock = LoopStationAnchor.ComputeFrame(plan, plan.DockUT, late);
+            Assert.Equal(StationApproachStretch.Final, atDock.Stretch);
+            Assert.Equal(double.IsNaN(staySeconds) ? plan.DockUT : plan.DockUT + applied, atDock.PositionUT, 9);
+
+            double last = double.NaN;
+            for (double t = plan.HandOverEndUT; t <= plan.DockUT; t += 0.1)
+            {
+                double u = LoopStationAnchor.ComputeFrame(plan, t, late).PositionUT;
+                Assert.True(double.IsNaN(last) || (u > last && u - last < 0.5), "step " + (u - last) + " at " + t);
+                last = u;
+            }
+        }
+
         // --- Timing only ---
 
         [Fact]
