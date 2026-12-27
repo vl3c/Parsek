@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// A launch told as stretches of its recordings (multiplayer R7-12): over the committed flights, each looped as a player
+    /// loops it, a ship put where the stretches say, by the recording alone, stands where the own game draws it.
+    /// </summary>
+    [Collection("Sequential")]
+    public class LaunchStretchesTests : IDisposable
+    {
+        private const int Launches = 3, Dates = 50;
+
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+
+        public LaunchStretchesTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            PlaybackRows.ShowTails(null);
+            world.Dispose();
+            LoopFlight.ResetProduct();
+        }
+
+        private sealed class Told
+        {
+            internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced;
+            internal double WorstMetres, WorstFadingMetres;
+            internal string Worst;
+            internal readonly List<string> Refused = new List<string>();
+        }
+
+        private Told Compare(LoopFlight f)
+        {
+            var told = new Told();
+            var probe = new ReplayProbe(f);
+            var ghosts = new List<ProbeGhost>();
+            foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, Launches))
+            {
+                DrawnLaunch drawn;
+                string why;
+                if (!LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why))
+                {
+                    told.Refused.Add(why.Split(':')[0]);
+                    output.WriteLine(f.Name + " launch " + launch.Cycle + " refused " + why);
+                    continue;
+                }
+                told.Launches++;
+                told.Stretches += drawn.Ships.Sum(s => s.Stretches.Count);
+                told.OwnOrbits += drawn.Ships.Sum(s => s.Stretches.Count(x => x.Orbit.HasValue));
+                told.Waits += drawn.Ships.Sum(s => s.Stretches.Count(x => x.Stands));
+                told.Jumps += drawn.Ships.Sum(s => s.Stretches.Skip(1).Where((x, k) =>
+                    Math.Abs(x.RecordedUT - s.Stretches[k].RecordedAt(x.GameUT)) > 1.0).Count());
+                // Dates spread over the launch, and over each recording: a climb is a thousandth of a trip to a moon.
+                var dates = Enumerable.Range(0, Dates).Select(k => drawn.LaunchUT + (k + 0.5) * (drawn.EndUT - drawn.LaunchUT) / Dates).ToList();
+                foreach (LaunchShip ship in drawn.Ships)
+                    dates.AddRange(Enumerable.Range(0, 5).Select(k => ship.Stretches[0].GameUT
+                        + (k + 0.37) * (ship.Stretches[ship.Stretches.Count - 1].UntilUT - ship.Stretches[0].GameUT) / 5));
+                foreach (double ut in dates)
+                    for (int i = 0; i < f.Committed.Count; i++)
+                    {
+                        ghosts.Clear();
+                        if (f.Unit.MemberIndices.Contains(i))
+                            probe.Member(i, ut, ghosts);
+                        else if (f.Unit.MemberIndices.Contains(f.Committed[i].LoopSyncParentIdx))
+                            probe.DroppedStage(i, ut, ghosts);
+                        LaunchStretch at = default(LaunchStretch);
+                        LaunchShip ship = drawn.Ships.Find(s => s.RecordingId == f.Committed[i].RecordingId);
+                        bool said = ship != null && ship.TryAt(ut, out at);
+                        string what = f.Name + " launch " + launch.Cycle + " " + f.Committed[i].RecordingId + " at " + ut.ToString("R");
+                        if (said != ghosts.Count > 0)
+                        {
+                            told.WorstMetres = double.PositiveInfinity;
+                            told.Worst = what + (said ? " is not drawn" : " is drawn at " + ghosts[0].ReplayUT.ToString("R"));
+                            continue;
+                        }
+                        if (!said)
+                            continue;
+                        Vector3d place;
+                        if (!ghosts[0].Placed || !TryReplay(probe, i, at, ut, out place))
+                        {
+                            told.Unplaced++;
+                            continue;
+                        }
+                        told.Places++;
+                        double off = (place - ghosts[0].Pos).magnitude;
+                        if (OffsetFades(f.Committed[i], ghosts[0].ReplayUT))
+                        {
+                            told.WorstFadingMetres = Math.Max(told.WorstFadingMetres, off);
+                            continue;
+                        }
+                        if (!(off <= told.WorstMetres))
+                        {
+                            told.WorstMetres = off;
+                            told.Worst = what + " recorded " + ghosts[0].ReplayUT.ToString("R") + " said " + at.RecordedAt(ut).ToString("R")
+                                + " turn " + at.TurnDegrees.ToString("R") + " round " + ghosts[0].Body + (at.Orbit.HasValue ? " own orbit" : "") + (at.Stands ? " stands" : "");
+                        }
+                    }
+            }
+            output.WriteLine(f.Name + " " + LaunchTable.Kind(f.Unit) + " launches=" + told.Launches + " stretches=" + told.Stretches + " ownOrbits=" + told.OwnOrbits
+                + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " worst=" + told.WorstMetres.ToString("F3")
+                + " fading=" + told.WorstFadingMetres.ToString("F1") + " " + told.Worst);
+            return told;
+        }
+
+        // Up to 10 s past its last sample a ghost is drawn beside its predicted fall by an offset that fades out. The offset is
+        // read over the ground as it stands at the date asked, not at the sample's, and a plain replay keeps the one it asked
+        // for first: two replays of one date differ there, a loop or not.
+        private static bool OffsetFades(Recording rec, double ut)
+            => rec.OrbitSegments.Any(o => ParsekFlightGhostPositioner.ShouldApplyPredictedOrbitTailContinuity(rec, o, ut));
+
+        // What a friend's PC does: the recording as it was, at the recorded date, and one turn about the axis.
+        private bool TryReplay(ReplayProbe probe, int i, in LaunchStretch at, double ut, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            double recorded = at.RecordedAt(ut);
+            string body;
+            Vector3d there;
+            if (at.Orbit.HasValue)
+            {
+                body = at.Orbit.Value.bodyName;
+                there = world.OrbitPos(at.Orbit.Value, recorded);
+            }
+            else
+            {
+                ProbeGhost was;
+                if (!probe.Recorded(i, recorded, out was))
+                    return false;
+                body = was.Body;
+                there = was.Pos - world.BodyPos(body, recorded);
+            }
+            double turn = at.TurnAt(ut, world.Bodies.RotationPeriod(body)) * Math.PI / 180.0;
+            place = world.BodyPos(body, ut) + new Vector3d(there.x * Math.Cos(turn) - there.y * Math.Sin(turn), there.x * Math.Sin(turn) + there.y * Math.Cos(turn), there.z);
+            return true;
+        }
+
+        // Every loop the reader does not say yet, by the reason it gives for each of the launches. The others are all said.
+        private static readonly Dictionary<string, string> Refused = new[]
+        {
+            (LaunchStretchReader.BetweenPlanets, "dres-orbit duna-aerocapture duna-direct duna-direct-landing duna-ike duna-long-park-landing duna-one "
+                + "duna-park duna-slow-trip eeloo-orbit eve-gilly interbody-route jool-bop jool-laythe jool-laythe-bop jool-orbit jool-pol jool-tour "
+                + "jool-tylo jool-vall kerbin-return minmus-duna minmus-ground-duna minmus-kpark-duna moho-orbit mun-duna"),
+            (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
+            (LaunchStretchReader.Station, "bdock bdock-origin-redock bdock-redock-transfer bdock-relative bdock-second-dock bdock-station-flown "
+                + "depot-route duna-station-ike duna-station-landing duna-two-stations ike-station minmus-station station-direct station-phasing "
+                + "station-stay station-trio"),
+            (LaunchStretchReader.Overlaps, "air-circuit bop-orbit cs-career-mun4 cs-career-mun4-vessel-repair laythe-orbit miner-launch "
+                + "pol-orbit refly-autopilot refly-split-crewed rover-relay rover-relay-c rover-route tylo-orbit"),
+        }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);
+
+        // The recordings with a stretch the positioner itself refuses to place, looped or not.
+        private static readonly Dictionary<string, int> NeverPlaced = new Dictionary<string, int> { { "refly-a-recorded", 48 } };
+
+        public static IEnumerable<object[]> Every()
+            => Directory.GetDirectories(FixtureCorpus.HarnessSavesRoot()).Select(Path.GetFileName)
+                .Where(n => n.EndsWith("-recorded") || n.StartsWith("cs-career-mun")).OrderBy(n => n, StringComparer.Ordinal)
+                .Select(n => new object[] { n });
+
+        [Fact]
+        public void HowManyLoopsAreSaid()
+        {
+            var names = Every().Select(n => (string)n[0]).ToList();
+            Assert.Empty(Refused.Keys.Except(names));
+            Assert.Equal("76 loops, 19 said; between-planets 26, shorter-than-the-flight 13, station 16, tour 2",
+                names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
+                + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
+        }
+
+        /// <summary>The first launches of every committed flight looped: each is said, and the ship stands where the own game
+        /// draws it to a metre at every date asked, or it is refused for the reason in the table.</summary>
+        [Theory]
+        [MemberData(nameof(Every))]
+        public void AShipReplayedByTheStretchesStandsWhereTheOwnGameDrawsIt(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
+            Assert.Null(f.Refusal);
+            Told told = Compare(f);
+            if (Refused.TryGetValue(fixture, out string why))
+            {
+                Assert.Equal(Enumerable.Repeat(why, Launches), told.Refused);
+                return;
+            }
+            Assert.Empty(told.Refused);
+            Assert.Equal(Launches, told.Launches);
+            Assert.True(told.Places >= Launches * Dates / 2, "only " + told.Places + " places compared");
+            NeverPlaced.TryGetValue(fixture, out int neverPlaced);
+            Assert.Equal(neverPlaced, told.Unplaced);
+            Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
+            Assert.True(told.WorstFadingMetres < 500.0, told.WorstFadingMetres + " m while an offset fades out");
+        }
+    }
+}
