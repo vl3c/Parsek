@@ -366,6 +366,16 @@ namespace Parsek.Tests
             Assert.Equal(Max + FarWatchGroundSettle.TerrainTicks, inertial.Run(4.108, t => 2.415));
             Assert.Equal(new[] { FarWatchGroundFixStep.Realign, FarWatchGroundFixStep.Rebuild }, inertial.Fixes);
             Assert.Equal(2 * Max, new Wait { Rotating = t => false, RebuildStarts = false }.Run(4.108, t => 2.415));
+            // A pass that turned tiles and failed: still one rebuild, and the same ends.
+            foreach (bool starts in new[] { true, false })
+            {
+                var once = new Wait { PassFails = true, TurnsTiles = t => t == 1, RebuildStarts = starts };
+                Assert.Equal(starts ? Settled : 2 * Max, once.Run(4.108, t => 2.415));
+                Assert.Equal(new[] { FarWatchGroundFixStep.Rebuild }, once.Fixes);
+                var always = new Wait { PassFails = true, TurnsTiles = t => true, RebuildStarts = starts };
+                Assert.InRange(always.Run(4.108, t => 2.415), 2 * Max, 2 * Max + 1);
+                Assert.Equal(new[] { FarWatchGroundFixStep.Rebuild }, always.Fixes);
+            }
         }
 
         // catches: a ship put on the terrain under a runway or a base that is still loading, also
@@ -511,7 +521,7 @@ namespace Parsek.Tests
             Assert.Matches(@"groundHoldReadyTicks = CountReadyTicks\(groundHoldReadyTicks,\s*active && RaycastGroundUnder\(", hold);
             string count = FarWatchSource.Body(ground, "private int CountReadyTicks(");
             Assert.Matches(@"readyTicks = groundSettle\.Count\(readyTicks, HoldTicksAfterTerrain, hitGround, kind, pick\.Height, pick\.OnTerrain,\s*shipRestOnTerrain, terrainAlign\.Checked, terrainAlign\.Failed, hitGround && v\.mainBody\.rotates\);"
-                + @"[\s\S]*groundSettle\.Rebuilt\(RebuildGroundCore\(v\.mainBody\)\);[\s\S]*terrainAlign\.Clear\(\);"
+                + @"[\s\S]*groundSettle\.Rebuilt\(RebuildGroundCore\(v\.mainBody\)\);\s*if \(groundSettle\.Fix == FarWatchGroundFixStep\.Realign \|\| groundSettle\.Fix == FarWatchGroundFixStep\.Rebuild\)\s*terrainAlign\.Clear\(\);"
                 + @"[\s\S]*FarWatchGroundVerdict\.SettleAsItIs\)\s*\{\s*groundAsItIs = true;[\s\S]*return readyTicks;", count);
             string rebuild = FarWatchSource.Body(ground, "private static bool RebuildGroundCore(");
             Assert.Matches(@"sphere\.parentSphere == null\)\s*\{\s*sphere\.ResetAndWait\(\);\s*return true;[\s\S]*return false;", rebuild);
