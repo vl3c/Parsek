@@ -6,7 +6,7 @@ tier = "operator"
 # into two ships, both slots open. The player re-flies the first ship and merges, flies and
 # commits an unrelated mission B, then re-flies the second ship. The second Re-Fly goes back to
 # before B, so B is the future: its ship and its cost must come back when the clock gets there.
-# AUTHORED 2026-12-27, NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0446`, 224 s).
 #
 # WHAT COULD BREAK. The rewind point's save is older than B, so B exists only as a recording and
 # a ledger row while the second ship is re-flown (RewindInvoker.StripActivate leaves out every

@@ -28,7 +28,7 @@ tier = "operator"
 description = "Pause pressed while a two-stop relay route drives from B to A: the run finishes (A 200 -> 400), the route pauses after it and sends no second run; a quicksave made in between brings the pause order back, and the same run finishes once more after the load."
 instanceProfile = "stock-minimal"
 tags = ["RVR-32", "logistics", "route", "multi-stop", "route-pause", "quickload", "sandbox",
-        "recorded-fixture", "pending-flight"]
+        "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"

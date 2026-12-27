@@ -39,7 +39,7 @@ tier = "operator"
 description = "Two stages and the crewed ship are left on a Kerbin orbit that meets Minmus again and again; after a Rewind to Launch the clock jumps 35 years ahead and all three must be there as real ships, once each, on orbits followed through every meeting (at least one through 8 sphere changes or more, where the spawn once gave up). A save and a load later they are the same three ships. Host minmus-crossing-stack. Todo SPAWN-CARRY-LONG-GAP."
 instanceProfile = "stock-minimal"
 tags = ["SPW-13", "spawn", "end-spawn", "debris", "controlled-child", "minmus", "soi", "time-jump",
-        "rewind-to-launch", "crewed", "kerbin", "sandbox", "pending-flight"]
+        "rewind-to-launch", "crewed", "kerbin", "sandbox", "flown"]
 
 [fixture]
 # By construction from gs2-orbital-stack. Nothing is launched, so no shared-ships row.
