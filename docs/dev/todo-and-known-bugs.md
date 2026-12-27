@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE: a look at a station whose lab is running is kept as a flight~~ [FOUND 2026-12-27 in the owner's station route playtest; switch segments, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
+- Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
+- Fix: a `ConverterActivated` at the segment's own start does not count, like the seed of a jetpack that was already out. It holds for a drill or an ISRU too: only what the player does counts (owner ruling 2026-11-01). One the player starts later counts, and so does a lab payout. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
+- Tests: `PromotionPartStateTests.AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`. No lane visits a running lab and leaves; S0.12 is the same visit without one.
+
+---
+
 ## ~~FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING: the row of a ship that flew on says Destroyed~~ [FOUND 2026-12-27 in the owner's station route playtest; Recordings tab, watch of a loop, low; FIXED 2026-12-27, unit tests, no flight]
 
 - Seen: a depot's row said Destroyed in the Recordings tab while the depot flew on. The row had been committed with a predicted crash, and a later flight went on from its end (a linked old tip, `design-split-rule-v4.md` 5.4).

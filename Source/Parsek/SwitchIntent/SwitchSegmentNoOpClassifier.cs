@@ -566,6 +566,10 @@ namespace Parsek
         /// actually moved is caught by the surface-motion or environment gates.</item>
         /// <item>An EvaJetpackDeployed at the owner's start UT is the promotion seed of a pack
         /// that was already out, so it does not count; a later one is the player's.</item>
+        /// <item>A ConverterActivated at the owner's start UT is the promotion seed of a lab, drill or
+        /// ISRU that was already running
+        /// (<see cref="FlightRecorder.EmitConverterSeedEventsForPromotion"/>), so it does not count;
+        /// a later one is the player's.</item>
         /// <item>A part state (parachute, deployable, gear, bay, wheel, shroud, fairing) at the
         /// owner's start UT is the promotion's account of how the vessel already stood
         /// (<see cref="PartStateSeeder.EmitPromotionStateEvents"/>), so it does not count either;
@@ -627,6 +631,16 @@ namespace Parsek
                     if (owner != null && evt.ut <= owner.StartUT)
                     {
                         passive.JetpackSeeds++;
+                        return false;
+                    }
+                    return true;
+
+                // The promotion seed (FlightRecorder.EmitConverterSeedEventsForPromotion) of a
+                // converter that was already running when the segment began.
+                case PartEventType.ConverterActivated:
+                    if (owner != null && evt.ut <= owner.StartUT)
+                    {
+                        passive.StateSeeds++;
                         return false;
                     }
                     return true;

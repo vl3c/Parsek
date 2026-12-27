@@ -725,12 +725,35 @@ namespace Parsek.Tests
                 Ev(100.0, PartEventType.ParachuteDeployed)));
         }
 
+        // A visit to a station whose lab was running all along changed nothing. A converter the
+        // player starts during the visit is a change, and a promotion state event it is not: the
+        // recorder's own seed writes it.
+        [Fact]
+        public void AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers()
+        {
+            Recording Segment(double ut)
+            {
+                var rec = new Recording { RecordingId = "seg", ExplicitStartUT = 100.0 };
+                rec.Points.Add(new TrajectoryPoint { ut = 100.08, bodyName = "Kerbin" });
+                rec.Points.Add(new TrajectoryPoint { ut = 200.0, bodyName = "Kerbin" });
+                rec.PartEvents.Add(Ev(ut, PartEventType.ConverterActivated));
+                return rec;
+            }
+
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(Segment(100.0), false, out string reason));
+            Assert.Null(reason);
+            Assert.Contains(logLines, l => l.Contains("[SwitchSegment]") && l.Contains("stateSeeds=1"));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(Segment(100.5), false, out reason));
+            Assert.Equal("part-event:ConverterActivated", reason);
+            Assert.True(SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent(Ev(100.0, PartEventType.ConverterActivated)));
+            Assert.False(PartStateSeeder.IsPromotionStateEvent(PartEventType.ConverterActivated));
+        }
+
         [Theory]
         [InlineData(PartEventType.Decoupled)]
         [InlineData(PartEventType.Destroyed)]
         [InlineData(PartEventType.Docked)]
         [InlineData(PartEventType.ParachuteDestroyed)]
-        [InlineData(PartEventType.ConverterActivated)]
         public void AStructuralEventAtTheSegmentStart_IsStillMeaningful(PartEventType type)
         {
             Assert.False(PartStateSeeder.IsPromotionStateEvent(type));
