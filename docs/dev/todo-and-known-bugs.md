@@ -389,7 +389,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 - Mission 20, a flight past Eve that waited 75 days round Kerbin: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
 - Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
-- Direction: count the laps with the orbit the ship was on for most of the wait. With it the jump is 3 cm. It moves the times of such a loop by a fraction of a second, so it needs the rule for loops that run already.
+- Direction (design only, no code yet): in `DetectRuns` the lap is L / (R - 1), where L is the time from the run's start in which the ship really flew R - 1 laps (the sum of time / lap over the run's segments, a gap counted with the segment before it), and R is the whole laps of that sum. With it the jump is 3 cm in mission 20.
+- Mirror: a mean over the whole run is wrong when the first orbit was kept and only the last lap differs (right today); the longest segment alone is wrong for a slow real change. The time of R - 1 laps is right for both. Lower R by one while R laps are longer than the run (`StationLadder` refuses such a run).
+- Keep today's lap, bit for bit, where the difference over the laps left out is at most 0.02 s (one physics tick), so that other missions' plans stay equal (prove with the sweep). Still to read: whether the old clock of a running loop (`MissionLoopUnitBuilder.HandOver.cs`, `Mission.LoopRules107FromUT`) needs the old lap to finish the ship under way.
 
 ---
 
@@ -399,6 +401,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.
 - Cause: `MissionLoopUnitBuilder.WithDrawnTails` gives no tail to any recording of a station of another mission (`IsOneOf(realStations, ...)`), also when the flight records it again later.
 - Direction: such a recording gets its tail up to the station's next recording in the flight, and is left out for as long as the real one is there, as the rule has it.
+- No code yet. `WithDrawnTails` skips the recording before it looks at `nextAt`: let one of `realStations` through only when the ship's next recording is in the flight, never up to the end of the flight. It cannot tell whether the real one is there; still to read where that is asked at draw time (`IsUnitMemberHiddenByStationApproach`). Tests go in `LoopTailsTests` and `AlwaysDrawnTests`.
 - Not a fault: two vehicles of missions 38 and 40, not drawn for the last 46.0 s and 509.9 s. Each is another mission's, with nothing recorded after the undock, and nothing is drawn after those seconds, as ruled. The undock gave them a new id; the save's links say they are the same vehicle, and it stands there. The sweep (`LoopCheck.StandsThereItself`) does not know that line of the rules and should accept them.
 
 ---
