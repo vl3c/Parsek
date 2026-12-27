@@ -117,9 +117,9 @@ steps = [
   { cmd = "MissionMark",      args = { label = "rwl1-back-${c2.count}" }, expect = "OK" },
   { cmd = "SaveGame",         args = { name = "rwl1-after" }, expect = "OK", budget = 120 },
   { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
-  # The Runway is still sold to the future: the click is refused, and stock's dialog closed.
+  # The Runway's later upgrade still holds its 75,000: the free funds do not pay for one now, so stock
+  # builds nothing. Parsek lets the click through (owner ruling 2026-12-06), so no dialog opens.
   { cmd = "KscAction",        args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "REJECTED", budget = 60 },
-  { cmd = "UiAction",         args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
   { cmd = "WarpToUT",         args = { ut = "185945", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "MissionMark",      args = { label = "rwl1-ghost" }, expect = "OK" },
@@ -169,8 +169,8 @@ required = [
   # --- THE SUBJECT: through the main menu, a cold load, the recordings all there ---
   "(?s)MISSIONMARK label=rwl1-left-([1-9][0-9]*) ut=1859[23][0-9]\\..*?exittomainmenu complete scene=MAINMENU .*?Load classified: early=Cold refined=Cold [^\\r\\n]*coldReason=main-menu .*?MISSIONMARK label=rwl1-back-\\1 ut=1859[23][0-9]\\.",
   "(?s)MISSIONMARK label=rwl1-left-.*?Replay scope installed from the save \\(load Cold\\): inScope=[1-9][0-9]* [^\\r\\n]*node=present.*?MISSIONMARK label=rwl1-back-",
-  # --- A is not back yet, the Runway is still sold to the future, A's ghost is on the map ---
-  "(?s)MISSIONMARK label=rwl1-back-(?:(?!MISSIONMARK label=rwl1-ghost ).)*?readvesselresources complete vessels=1 missing=1 (?:(?!MISSIONMARK label=rwl1-ghost ).)*?kscaction refused action=upgrade-facility reason=blocked-committed target=SpaceCenter/Runway",
+  # --- A is not back yet, the Runway's price is still held for later, A's ghost is on the map ---
+  "(?s)MISSIONMARK label=rwl1-back-(?:(?!MISSIONMARK label=rwl1-ghost ).)*?readvesselresources complete vessels=1 missing=1 (?:(?!MISSIONMARK label=rwl1-ghost ).)*?Allowing facility upgrade: 'SpaceCenter/Runway' - 1 committed future upgrade row\\(s\\) left (?:(?!MISSIONMARK label=rwl1-ghost ).)*?kscaction refused action=upgrade-facility reason=upgrade-not-applied ",
   "(?s)MISSIONMARK label=rwl1-back-(?:(?!MISSIONMARK label=rwl1-ghost ).)*?Created ghost vessel 'Ghost: Jumping Flea' ghostPid=[1-9]",
   # --- the upgrade is built when its time comes, and A's ship is back beside B's ---
   "(?s)MISSIONMARK label=rwl1-ghost (?:(?!MISSIONMARK label=rwl1-crossed ).)*?PatchFacilities: 'SpaceCenter/Runway' level 0 -> 1 ",
