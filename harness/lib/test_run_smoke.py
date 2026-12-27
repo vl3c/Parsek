@@ -8424,7 +8424,7 @@ class _InstanceReadWalker:
     READERS = {"os.path.isfile", "os.path.isdir", "os.path.exists", "os.path.getsize",
                "os.path.getmtime", "os.listdir", "os.scandir", "os.stat", "os.walk",
                "shutil.copy", "shutil.copy2", "shutil.copyfile", "shutil.copytree",
-               "gzip.open", "open"}
+               "gzip.open", "open", "slimrun.compare_save"}
     SUBPROCESS_READERS = {"runtime.run_analyzer", "runtime.run_log_validate",
                           "runtime.run_seed_analyzer"}
     NON_READS = {"bool", "os.path.basename"}
@@ -8640,7 +8640,10 @@ def _collect_logs_problems(text):
     files, dirs = _copy_set()
     tree = ast.parse(text)
     exempt = {"detect_save", "_detect_save_from_ksp_log", "_detect_save_from_mtime"}
-    readers = {"copy_file", "copy_parsek_sidecar_dirs", "run_log_validation"}
+    readers = {"copy_file", "copy_log", "compress_file", "copy_parsek_sidecar_dirs",
+               "run_log_validation"}
+    # A function that is handed a folder of the install is walked from that folder.
+    handed = {"copy_save": {"save_dir": ("saves", "<runSave>")}}
     method_reads = {"is_file", "is_dir", "exists", "read_text", "read_bytes", "stat"}
     problems, reads = [], set()
     for fn in tree.body:
@@ -8648,10 +8651,10 @@ def _collect_logs_problems(text):
             continue
         params = {a.arg for a in fn.args.args}
         names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
-        if "ksp_dir" not in params and "ksp_dir" not in names:
+        if "ksp_dir" not in params and "ksp_dir" not in names and fn.name not in handed:
             continue
         nodes, parents = _function_nodes(fn)
-        taint = {"ksp_dir": ()}
+        taint = dict(handed.get(fn.name, {"ksp_dir": ()}))
 
         def chain(expr, rel):
             parent = parents.get(expr)
@@ -8707,6 +8710,8 @@ def _collect_logs_problems(text):
                     if not _covered(rel, files, dirs):
                         problems.append("%s: %s reads %s" % (where, fname, "/".join(rel)))
                     continue
+                if fname in handed and rel == handed[fname]["save_dir"]:
+                    continue  # walked as its own function
                 if fname in ("copy_render_manifest_if_current", "detect_save") and rel == ():
                     continue  # walked as its own function / only reached without --save
                 if fname == "write_log_validation_failure":
@@ -8823,7 +8828,7 @@ class PipelinedVerifyCopySetTests(unittest.TestCase):
 
     def test_the_collect_logs_walk_reds_a_deeper_uncopied_read(self):
         text = self._collect_logs_text()
-        anchor = '    copy_file(ksp_dir / "KSP.log", out_dir)\n'
+        anchor = '    copy_file(ksp_dir / "parsek-test-results.txt", out_dir)\n'
         self.assertEqual(1, text.count(anchor))
         for inject, needle in (
                 ('    copy_file(ksp_dir / "Logs" / "kRPC" / "x.log", out_dir)\n',

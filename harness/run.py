@@ -26,6 +26,7 @@ ASCII only; stdlib only (plus hlib + provlib, the pure siblings).
 from __future__ import annotations
 
 import argparse
+import filecmp
 import gzip
 import json
 import os
@@ -66,6 +67,7 @@ import provlib  # noqa: E402
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
 import sharedboot  # noqa: E402
+import slimrun  # noqa: E402  (what a flight on an operator-local fixture keeps)
 import slotrun  # noqa: E402  (install-slot decisions: ports, runner token, launch args, report)
 import slots  # noqa: E402  (the install-slot contract shared with provision and the runner)
 import samplingq  # noqa: E402  (the recording-sampling measures behind the saveParse row's sampling block)
@@ -698,9 +700,14 @@ class Runtime:
         return self._run(args, timeout, cwd=WORKTREE_ROOT)
 
     def run_collect_logs(self, label: str, save_name: str, instance_dir: str,
-                         timeout: float, player_log: Optional[str] = None) -> ToolResult:
+                         timeout: float, player_log: Optional[str] = None,
+                         slim: bool = False) -> ToolResult:
         args = [sys.executable, os.path.join(SCRIPTS_DIR, "collect-logs.py"),
                 label, "--save", save_name, "--ksp-dir", instance_dir]
+        if slim:
+            # run.py itself puts the changed files of the save, and the pointer to the one
+            # KSP.log.gz, into the folder (slimrun).
+            args += ["--compress-logs", "--skip-ksp-log", "--skip-save"]
         # Pipelined verification hands collect-logs a private copy of Player.log
         # (the next lane's boot rewrites the live one); otherwise it reads the
         # instance's own, the -logFile every launch passes.
@@ -6681,14 +6688,15 @@ def _plan_run_screenshots(screenshots_dir: str, run_start_epoch: float
 
 def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
                            run_start_epoch: float, logger: HarnessLogger,
-                           screenshot_plan: Optional[Tuple[List[str], int, int]] = None
-                           ) -> Dict:
+                           screenshot_plan: Optional[Tuple[List[str], int, int]] = None,
+                           slim: bool = False) -> Dict:
     """Copy the run's KSP.log (bounded, hlib.plan_artifact_log_copy) and any
     run-window Screenshots/ images (hlib.select_run_screenshots) into
     ``results/<runId>_shots/``, then run the shots-dir retention pass
     (hlib.select_shots_dirs_to_prune). Returns the additive ``artifacts``
     result block. ``screenshot_plan`` is the selection the pipelined post-quit
-    copy already made (its Screenshots/ holds only the selected files)."""
+    copy already made (its Screenshots/ holds only the selected files). ``slim``
+    writes ``KSP.log.gz`` instead, whole up to ``slimrun.LOG_CAP_BYTES``."""
     artifacts: Dict = dict(_EMPTY_ARTIFACTS)
     if not instance_dir:
         return artifacts
@@ -6707,18 +6715,28 @@ def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
         log_src = os.path.join(instance_dir, "KSP.log")
         if os.path.isfile(log_src):
             size = os.path.getsize(log_src)
-            plan = hlib.plan_artifact_log_copy(size)
             dst = os.path.join(shots_dir, "KSP.log")
+            if slim:
+                cap = slimrun.LOG_CAP_BYTES
+                plan = hlib.plan_artifact_log_copy(size, cap, slimrun.LOG_HEAD_BYTES,
+                                                   cap - slimrun.LOG_HEAD_BYTES)
+                dst += slimrun.GZ_SUFFIX
+                artifacts["kspLogGzip"] = True
+            else:
+                cap = hlib.ARTIFACT_LOG_CAP_BYTES
+                plan = hlib.plan_artifact_log_copy(size)
             tmp = dst + ".harness-tmp"
-            with open(log_src, "rb") as src, open(tmp, "wb") as out:
+            with open(log_src, "rb") as src, \
+                    (gzip.open(tmp, "wb", compresslevel=6) if slim
+                     else open(tmp, "wb")) as out:
                 if plan.copy_all:
-                    copied = _copy_bounded(src, out, hlib.ARTIFACT_LOG_CAP_BYTES)
+                    copied = _copy_bounded(src, out, cap)
                     if src.read(1):
                         # The file outgrew its copy-all snapshot past the cap
                         # mid-copy; say so instead of silently cutting.
                         out.write(("\n[harness-artifact] KSP.log grew past the "
                                    "%d-byte cap during the copy; remainder dropped\n"
-                                   % hlib.ARTIFACT_LOG_CAP_BYTES).encode("utf-8"))
+                                   % cap).encode("utf-8"))
                 else:
                     _copy_bounded(src, out, plan.head_bytes)
                     out.write(("\n[harness-artifact] KSP.log TRUNCATED for the "
@@ -7288,6 +7306,105 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
                                    "%s%s%s" % (run_id, SAVE_SNAPSHOT_DIR_SUFFIX,
                                                SAVE_SNAPSHOT_TMP_SUFFIX)),
                       ignore_errors=True)
+    _retain_save_snapshots(run_id, logger)
+    return snap
+
+
+def _keep_slim_save(run_id: str, spec: Dict, verdict: str, instance_dir: str,
+                    run_save_name: str, collect_dir: Optional[str],
+                    logger: HarnessLogger) -> Optional[Dict]:
+    """The produced save of a lane on an operator-local fixture, without the files its
+    template holds (slimrun). A run that did not pass keeps it in its collect-logs folder
+    (``collect_dir``), which outlives the worktree and the retention pass, and nowhere else;
+    any other run in ``results/<runId>_save/``. Returns the ``snapshot`` record, or None when
+    it could not be kept that way: the caller then copies the whole save as for any lane."""
+    try:
+        src = os.path.join(instance_dir, "saves", run_save_name)
+        if not os.path.isdir(src):
+            return None
+        template_name = spec["fixture"]["saveTemplate"]
+        slim = slimrun.compare_save(src, os.path.join(HARNESS_ROOT, template_name))
+        snap = dict(_EMPTY_SNAPSHOT)
+        snap["slim"] = {"template": template_name, "unchangedFiles": len(slim.unchanged),
+                        "unchangedBytes": slim.unchanged_bytes}
+        if collect_dir:
+            dst = os.path.join(collect_dir, "saves", run_save_name)
+            snap["reason"] = "kept-in-collect-logs verdict=%s" % verdict
+        else:
+            dst = os.path.join(RESULTS_DIR, "%s%s" % (run_id, SAVE_SNAPSHOT_DIR_SUFFIX))
+            os.makedirs(RESULTS_DIR, exist_ok=True)
+            decision = hlib.decide_save_snapshot(verdict, spec, slim.kept_bytes,
+                                                 shutil.disk_usage(RESULTS_DIR).free)
+            snap["reason"] = decision.reason
+            if not decision.snapshot:
+                logger.info("Snapshot", "produced-save snapshot run=%s result=skipped reason=%s"
+                            % (run_id, decision.reason))
+                return snap
+            shutil.rmtree(dst, ignore_errors=True)
+        slimrun.write_slim_save(slim, dst, run_id, template_name)
+        if not collect_dir:
+            snap["ran"] = True
+            snap["path"] = os.path.basename(dst)
+        snap["bytes"] = _dir_size_bytes(dst)
+        snap["files"] = _dir_file_count(dst)
+        logger.info("Snapshot", "produced-save snapshot run=%s result=slim bytes=%d files=%d "
+                                "unchangedFiles=%d unchangedBytes=%d reason=%s path=%s"
+                    % (run_id, snap["bytes"], snap["files"], len(slim.unchanged),
+                       slim.unchanged_bytes, snap["reason"], dst))
+    except Exception as exc:  # noqa: BLE001 - failure isolation by design
+        logger.warn("Snapshot", "slim produced-save copy FAILED run=%s (%s: %s); copying the "
+                                "whole save, verdict unaffected"
+                    % (run_id, type(exc).__name__, exc))
+        return None
+    _retain_save_snapshots(run_id, logger)
+    return snap
+
+
+def _slim_collect_dir(stdout: str) -> Optional[str]:
+    """The folder collect-logs wrote: the last line of its output that is one."""
+    for line in reversed((stdout or "").splitlines()):
+        if line.strip() and os.path.isabs(line.strip()) and os.path.isdir(line.strip()):
+            return line.strip()
+    return None
+
+
+def _point_at_log(folders: Sequence[str], target: str, logger: HarnessLogger) -> bool:
+    """Name ``target`` as the run's one KSP.log in every folder; False when one failed."""
+    ok = True
+    for folder in folders:
+        try:
+            slimrun.write_where(folder, target)
+        except OSError as exc:
+            ok = False
+            logger.warn("Artifacts", "no KSP.log pointer in %s (%s)" % (folder, exc))
+    return ok
+
+
+def _keep_archived_log_only(result: Dict, archived_dir: str, logger: HarnessLogger) -> None:
+    """A slim run's ``_shots/KSP.log.gz`` once the archive holds the same bytes: drop it and
+    point there. Kept when anything is in doubt."""
+    shots = os.path.join(RESULTS_DIR, "%s_shots" % result["runId"])
+    local = os.path.join(shots, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
+    if not os.path.isfile(local):
+        return
+    archived = os.path.join(archived_dir, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
+    try:
+        if not filecmp.cmp(local, archived, shallow=False):
+            raise OSError("the archived copy differs")
+        folders = [shots]
+        collect_dir = (result.get("collectLogs") or {}).get("path")
+        if collect_dir and os.path.isfile(os.path.join(collect_dir,
+                                                       "KSP.log" + slimrun.WHERE_SUFFIX)):
+            folders.append(collect_dir)
+        if _point_at_log(folders, archived, logger):
+            os.remove(local)
+            logger.info("Archive", "KSP.log.gz of run=%s kept in the archive only" % result["runId"])
+    except OSError as exc:
+        logger.warn("Archive", "KSP.log.gz of run=%s stays in %s (%s)"
+                    % (result["runId"], shots, exc))
+
+
+def _retain_save_snapshots(run_id: str, logger: HarnessLogger) -> None:
     # Retention in its OWN try (mirroring the shots pass): a copy that failed
     # for want of disk is exactly when pruning matters most.
     try:
@@ -7295,7 +7412,6 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
     except Exception as exc:  # noqa: BLE001 - failure isolation by design
         logger.warn("Snapshot", "save-snapshot retention FAILED run=%s (%s: %s); "
                                 "verdict unaffected" % (run_id, type(exc).__name__, exc))
-    return snap
 
 
 def _scenario_id_of_snapshot_dir(name: str) -> str:
@@ -7503,6 +7619,9 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         except OSError:
             names = []
         shots_log = os.path.join(results_dir, "%s_shots" % run_id, "KSP.log")
+        # A slim run's log is gzipped there already, or (archived before) only in the
+        # archive, where a second archiving must not lose it.
+        kept_log = None if os.path.isfile(shots_log) else slimrun.resolve_log(shots_log)
         harness_name = (os.path.basename(harness_log_path)
                         if harness_log_path and os.path.isfile(harness_log_path) else None)
         pp_root = os.path.join(results_dir, hlib.partparity_results_dir_name(run_id))
@@ -7513,7 +7632,8 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
                     pp_listing[label] = os.listdir(os.path.join(pp_root, label))
         plan = hlib.plan_results_archive(run_id, names, os.path.isfile(shots_log),
                                          harness_name,
-                                         hlib.select_partparity_archive_files(pp_listing))
+                                         hlib.select_partparity_archive_files(pp_listing),
+                                         kept_ksp_log=kept_log is not None)
         if plan.skip_reason:
             logger.warn("Archive", "results archive skipped run=%s reason=%s"
                         % (run_id, plan.skip_reason))
@@ -7531,6 +7651,9 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         for entry in plan.entries:
             src = (os.path.join(results_dir, *entry.source_rel)
                    if entry.source_rel is not None else harness_log_path)
+            kept = entry.dest_name == hlib.RESULTS_ARCHIVE_KSP_LOG_NAME and not entry.gzip
+            if kept:
+                src = kept_log
             dst = os.path.join(tmp, *entry.dest_name.split("/"))
             try:
                 if os.path.dirname(dst) != tmp:
@@ -7551,9 +7674,13 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
                         shutil.copyfileobj(fin, fout, 1024 * 1024)
                 else:
                     shutil.copyfile(src, dst)
-                files.append((entry.dest_name, os.path.getsize(dst), os.path.getsize(src)))
+                files.append((entry.dest_name, os.path.getsize(dst),
+                              slimrun.gzip_text_bytes(dst) if kept else os.path.getsize(src)))
             except OSError as exc:
-                # A file that vanished or is unreadable costs only itself.
+                # A file that vanished or is unreadable costs only itself; an archive
+                # that may hold the only log is not replaced by one without it.
+                if kept and os.path.isdir(final):
+                    raise
                 missing.append("%s (%s)" % (entry.dest_name, type(exc).__name__))
         dll_sha = None
         if parsek_dll_sha256 is not _DLL_SHA_FROM_INSTANCE:
@@ -7615,6 +7742,7 @@ def _archive_attempt_results(results: Sequence[Dict], umbrella_root: Optional[st
                                        instance_dir=instance_dir)
         if done:
             archived.append(run_id)
+            _keep_archived_log_only(result, done, logger)
     if archived and _CTX.slot_mode:
         # The runner appends every run id once at its end (run_index.append_runs
         # is idempotent); two children appending at once would race the file.
@@ -7806,18 +7934,27 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     killed = bool(drive and (drive.killed or drive.boot_hung))
     exit_code = drive.exit_code if drive else None
 
+    # A lane on an operator-local fixture keeps only what the flight changed, once
+    # (slimrun). The verifiers have read the full files by now.
+    slim = slimrun.applies(spec, os.environ)
+    slim_kwargs = {"slim": True} if slim else {}
+    collect_dir = None
     # collect-logs on non-PASS (design results layout / edge 18).
     collect = {"ran": False, "path": None}
     if verdict.verdict != hlib.VERDICT_PASS and run_save_name and instance_dir:
         if post_quit_copy is not None:
             res = runtime.run_collect_logs(scenario_id, run_save_name, instance_dir,
                                            COLLECT_LOGS_TIMEOUT_SECONDS,
-                                           player_log=post_quit_copy.player_log)
+                                           player_log=post_quit_copy.player_log,
+                                           **slim_kwargs)
         else:
             res = runtime.run_collect_logs(scenario_id, run_save_name, instance_dir,
-                                           COLLECT_LOGS_TIMEOUT_SECONDS)
+                                           COLLECT_LOGS_TIMEOUT_SECONDS, **slim_kwargs)
         if res.ok:
             collect = {"ran": True, "path": _extract_collect_path(res.stdout)}
+            if slim:
+                collect_dir = _slim_collect_dir(res.stdout)
+                collect["path"] = collect_dir or collect["path"]
             logger.info("Collect", "collect-logs label=%s -> %s" % (scenario_id, collect["path"]))
         else:
             logger.error("Collect", "collect-logs failed: exit=%s timedOut=%s; snapshot degraded: %s"
@@ -7874,13 +8011,21 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     write_result(result, logger)
     # HARNESS-PRODUCED-SAVE-CLOBBERED-BY-SIBLING-RUN: take the run's own copy of
     # the produced save while the machine lock is still held. Verdict-neutral.
-    result["snapshot"] = _snapshot_produced_save(run_id, spec, verdict.verdict,
-                                                 instance_dir, run_save_name, logger)
+    snapshot = None
+    if slim and instance_dir and run_save_name:
+        snapshot = _keep_slim_save(run_id, spec, verdict.verdict, instance_dir,
+                                   run_save_name, collect_dir, logger)
+    result["snapshot"] = snapshot or _snapshot_produced_save(
+        run_id, spec, verdict.verdict, instance_dir, run_save_name, logger)
     # V3 always-collect: the light UNCONDITIONAL artifact snapshot (KSP.log +
     # run-window screenshots into results/<runId>_shots/), verdict-neutral.
     result["artifacts"] = _collect_run_artifacts(
         run_id, instance_dir, start_wall, logger,
-        screenshot_plan=post_quit_copy.screenshot_plan if post_quit_copy else None)
+        screenshot_plan=post_quit_copy.screenshot_plan if post_quit_copy else None,
+        **slim_kwargs)
+    if collect_dir and result["artifacts"]["kspLog"]:
+        _point_at_log([collect_dir], os.path.join(
+            RESULTS_DIR, "%s_shots" % run_id, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME), logger)
     write_result(result, logger, append_summary=False)
     # V3 contact sheet: AFTER the durable result lands so the sheet reads the
     # written record. Failure-isolated; never moves the verdict.
