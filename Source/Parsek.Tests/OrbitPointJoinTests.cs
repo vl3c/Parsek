@@ -25,7 +25,7 @@ namespace Parsek.Tests
 
         private static readonly BodyRotation Kerbin = new BodyRotation
         {
-            BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12, RotationPeriod = 21549.425,
+            BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12, RotationPeriod = 21549.425183089825,
             InitialRotationDeg = 90.0, Rotates = true,
         };
 
@@ -193,20 +193,158 @@ namespace Parsek.Tests
             Assert.InRange((own - Place(Sample(orbit, orbit.endUT, FirstSession))).magnitude, 0.0, 1.0);
         }
 
+        // A point of a ship whose root part sits this far from its centre of mass along the orbit's axes: the centre of
+        // mass flies the orbit, the point is the root's (todo REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT).
+        private static TrajectoryPoint RootOf(OrbitSegment orbit, double ut, Vector3d root)
+        {
+            State(orbit, ut, out Vector3d position, out Vector3d velocity);
+            return Sample(orbit, ut, 0.0, OrbitPointJoin.ToFrame(root, position, velocity));
+        }
+
+        private static TrackSection RootPoints(OrbitSegment orbit, double startUT, double endUT, Vector3d root)
+        {
+            TrackSection section = Points(orbit, startUT, endUT, 0.0);
+            section.frames = section.frames.Select(p => RootOf(orbit, p.ut, root)).ToList();
+            return section;
+        }
+
+        private static double OffRoot(OrbitSegment orbit, OrbitPointJoin join, double ut, Vector3d root)
+            => (Drawn(orbit, join, ut) - Place(RootOf(orbit, ut, root))).magnitude;
+
+        /// <summary>A station 11 m long below its root part, low over Kerbin: drawn on the stored orbit it stepped 11 m
+        /// at both ends of every coast.</summary>
         [Fact]
-        public void NearAPlanet_ARecordedCoastIsDrawnAsStored_AndAnEndedShipIsJoined()
+        public void NearAPlanet_ACoastIsDrawnAtTheRootPart_NotAtTheCentreOfMass()
         {
             OrbitSegment orbit = LowOrbit(Split, Split + 1000.0);
-            var aside = new Vector3d(3.0, -2.0, 1.0);
-            Recording rec = Flight(Points(orbit, Split - 20.0, Split, 0.0, aside), Rails(orbit));
-            Assert.False(Build(orbit, rec).Active);
-            Recording ended = Flight(Points(orbit, Split - 20.0, Split, 0.0, aside));
-            OrbitPointJoin join = Build(orbit, ended, pastEnd: true);
-            Assert.True(join.HasStart, join.StartNote);
+            var root = new Vector3d(0.4, 11.2, 0.1);
+            Recording rec = Flight(RootPoints(orbit, Split - 20.0, Split, root), Rails(orbit),
+                RootPoints(orbit, orbit.endUT, orbit.endUT + 20.0, root));
+            OrbitPointJoin join = Build(orbit, rec);
+            Assert.True(join.HasStart && join.HasEnd, join.StartNote + " " + join.EndNote);
+            Assert.InRange(OffRoot(orbit, default(OrbitPointJoin), orbit.startUT, root), 11.0, 11.4);
+            for (double t = 0.0; t <= 1000.0; t += 125.0)
+                Assert.InRange(OffRoot(orbit, join, Split + t, root), 0.0, 0.01);
+        }
+
+        /// <summary>The ship was turned round, or dropped a stage, where the coast ends: both ends meet their points.</summary>
+        [Fact]
+        public void NearAPlanet_AShipThatIsTurnedAtTheEnd_MeetsBothEnds()
+        {
+            OrbitSegment orbit = LowOrbit(Split, Split + 1000.0);
+            Vector3d ahead = new Vector3d(0.0, 8.0, 0.0), behind = new Vector3d(1.0, -6.0, 0.0);
+            OrbitPointJoin join = Build(orbit, Flight(RootPoints(orbit, Split - 20.0, Split, ahead), Rails(orbit),
+                RootPoints(orbit, orbit.endUT, orbit.endUT + 20.0, behind)));
+            Assert.InRange(OffRoot(orbit, join, orbit.startUT, ahead), 0.0, 0.01);
+            Assert.InRange(OffRoot(orbit, join, orbit.endUT, behind), 0.0, 0.01);
+        }
+
+        [Fact]
+        public void NearAPlanet_AShipPastItsEnd_GoesOnWithoutAStep()
+        {
+            OrbitSegment orbit = LowOrbit(Split, Split + 1000.0);
+            var root = new Vector3d(0.4, 11.2, 0.1);
+            // Ended on its own orbit, and ended in points.
+            Recording onOrbit = Flight(RootPoints(orbit, Split - 20.0, Split, root), Rails(orbit));
+            Assert.InRange(OffRoot(orbit, Build(orbit, onOrbit), orbit.endUT, root), 0.0, 0.01);
+            Assert.InRange(OffRoot(orbit, Build(orbit, onOrbit, pastEnd: true), orbit.endUT, root), 0.0, 0.01);
+            OrbitPointJoin join = Build(orbit, Flight(RootPoints(orbit, Split - 20.0, Split, root)), pastEnd: true);
             // Once round the planet it is still as far aside, not thousands of metres along.
             double period = 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis, 3.0) / Kerbin.GravParameter);
-            State(orbit, Split + period, out Vector3d stored, out _);
-            Assert.InRange((Drawn(orbit, join, Split + period) - stored).magnitude, 3.7, 3.8);
+            Assert.InRange(OffRoot(orbit, join, Split, root), 0.0, 0.01);
+            Assert.InRange(OffRoot(orbit, join, Split + period, root), 0.0, 0.01);
+        }
+
+        /// <summary>No ship is that long: the jump is the recording's.</summary>
+        [Fact]
+        public void NearAPlanet_AGapLongerThanAShip_IsLeftAlone()
+        {
+            OrbitSegment orbit = LowOrbit(Split, Split + 1000.0);
+            Assert.True(Build(orbit, Flight(RootPoints(orbit, Split - 20.0, Split, new Vector3d(0.0, 45.0, 0.0)), Rails(orbit))).Active);
+            OrbitPointJoin join = Build(orbit, Flight(RootPoints(orbit, Split - 20.0, Split, new Vector3d(0.0, 60.0, 0.0)), Rails(orbit)));
+            Assert.False(join.Active);
+            Assert.StartsWith("refused:60.0", join.StartNote);
+        }
+
+        /// <summary>In a Re-Fly the recorded points are drawn moved onto the stored orbit, so the orbit stays; far out
+        /// it is joined as ever.</summary>
+        [Fact]
+        public void PointsMovedOntoTheOrbit_KeepTheStoredOrbitNearAPlanet()
+        {
+            OrbitSegment low = LowOrbit(Split, Split + 1000.0), far = SunOrbit(Split, Split + 9000.0);
+            Recording near = Flight(RootPoints(low, Split - 20.0, Split, new Vector3d(0.0, 11.0, 0.0)), Rails(low));
+            Assert.True(OrbitPointJoin.TryBuild(low, new OrbitJoinRequest { Rec = near, PointsMoved = true }, Bodies, out OrbitPointJoin join));
+            Assert.False(join.Active);
+            Recording sun = Flight(Points(far, Split - 20.0, Split, FirstSession), Rails(far));
+            Assert.True(OrbitPointJoin.TryBuild(far, new OrbitJoinRequest { Rec = sun, PointsMoved = true }, Bodies, out join));
+            Assert.True(join.HasStart, join.StartNote);
+        }
+
+        /// <summary>A ship recorded beside a station that is on rails is placed from the station's root part, where its
+        /// ghost is drawn: its offset was measured from there.</summary>
+        [Fact]
+        public void AnAnchorOnRails_TakesTheJoinItsGhostIsDrawnWith()
+        {
+            OrbitSegment orbit = LowOrbit(Split, Split + 1000.0);
+            var root = new Vector3d(0.4, 11.2, 0.1);
+            Recording station = Flight(RootPoints(orbit, Split - 20.0, Split, root), Rails(orbit));
+            OrbitPointJoin join = AnchorOrbitJoins.Of(station, orbit, false, Bodies);
+            Assert.InRange(OffRoot(orbit, join, Split + 500.0, root), 0.0, 0.01);
+            // In a Re-Fly that moves the station's points its ghost stays on the stored orbit, and so does the anchor.
+            Assert.False(AnchorOrbitJoins.Of(station, orbit, true, Bodies).Active);
+            Assert.True(AnchorOrbitJoins.Of(station, orbit, false, Bodies).Active);
+            // Still being flown: the points after the coast are read when they are there.
+            var turned = new Vector3d(0.0, -5.0, 0.0);
+            station.TrackSections.Add(RootPoints(orbit, orbit.endUT, orbit.endUT + 20.0, turned));
+            Assert.InRange(OffRoot(orbit, AnchorOrbitJoins.Of(station, orbit, false, Bodies), orbit.endUT, turned), 0.0, 0.01);
+            Assert.False(AnchorOrbitJoins.Of(null, orbit, false, Bodies).Active);
+            Assert.False(AnchorOrbitJoins.Of(Flight(Rails(orbit)), orbit, false, name => null).Active);
+        }
+
+        /// <summary>The committed station flights, every coast round Kerbin that touches recorded points: the ship steps
+        /// metres there on the stored orbit, and not at all as it is drawn.</summary>
+        [Fact]
+        public void TheCoastsOfTheStationFlights_MeetTheirPoints()
+        {
+            ParsekLog.SuppressLogging = true;
+            var stored = new List<double>();
+            foreach (string flight in new[] { "bdock-recorded", "station-direct-recorded", "station-stay-recorded" })
+                foreach (string file in FixtureCorpus.DistinctByContent(Directory.GetFiles(
+                    Path.Combine(FixtureCorpus.HarnessSavesRoot(), flight), "*.prec", SearchOption.AllDirectories)))
+                    CollectSteps(file, stored);
+            Assert.InRange(stored.Count, 10, int.MaxValue);
+            Assert.InRange(stored.Max(), 1.0, OrbitPointJoin.ShipReachMeters);
+        }
+
+        private static void CollectSteps(string file, List<double> stored)
+        {
+            var rec = new Recording();
+            if (!RecordingSidecarStore.TryProbeTrajectorySidecar(file, out TrajectorySidecarProbe probe) || !probe.Supported)
+                return;
+            RecordingSidecarStore.DeserializeTrajectorySidecar(file, probe, rec);
+            for (int i = 0; i < rec.TrackSections.Count; i++)
+            {
+                TrackSection coast = rec.TrackSections[i];
+                if (coast.referenceFrame != ReferenceFrame.OrbitalCheckpoint || coast.checkpoints == null) continue;
+                for (int side = 0; side < 2 && coast.checkpoints.Count > 0; side++)
+                {
+                    int next = side == 0 ? i - 1 : i + 1;
+                    if (next < 0 || next >= rec.TrackSections.Count) continue;
+                    TrackSection beside = rec.TrackSections[next];
+                    List<TrajectoryPoint> frames = beside.referenceFrame == ReferenceFrame.Relative ? beside.bodyFixedFrames
+                        : beside.referenceFrame == ReferenceFrame.Absolute ? beside.frames : null;
+                    OrbitSegment orbit = coast.checkpoints[side == 0 ? 0 : coast.checkpoints.Count - 1];
+                    if (frames == null || frames.Count == 0 || orbit.bodyName != "Kerbin") continue;
+                    TrajectoryPoint point = frames[side == 0 ? frames.Count - 1 : 0];
+                    if (point.bodyName != "Kerbin" || Math.Abs(point.ut - (side == 0 ? orbit.startUT : orbit.endUT)) > 1e-3) continue;
+                    OrbitPointJoin join = Build(orbit, rec);
+                    string where = Path.GetFileName(file) + " section " + i + ": " + join.StartNote + " " + join.EndNote;
+                    Assert.True(side == 0 ? join.HasStart : join.HasEnd, where);
+                    double drawn = (Drawn(orbit, join, point.ut) - Place(point)).magnitude;
+                    Assert.True(drawn < 0.01, where);
+                    stored.Add((Drawn(orbit, default(OrbitPointJoin), point.ut) - Place(point)).magnitude);
+                }
+            }
         }
 
         [Fact]
@@ -255,6 +393,12 @@ namespace Parsek.Tests
             Assert.Equal(1, Count(Read("ParsekFlightGhostPositioner.Checkpoint.cs"), "OrbitJoinOffset(OrbitJoinOf(traj)"));
             Assert.Contains("rawOrbitPos + e.orbitJoinOffset + orbitContinuityOffset", Read("ParsekFlightPlaybackHost.cs"));
             Assert.Contains("Positioner.PastEndJoinOffset(rec, segment, orbit, body, pos, evalUT)", Read("FarWatchController.Gaps.cs"));
+            Assert.Contains("request.PointsMoved = anchorCount > 0 && Rendering.RenderSessionState.HasAnchors(request.Rec.RecordingId)",
+                Read("ParsekFlightGhostPositioner.OrbitJoin.cs"));
+            // An anchor on rails: flight draws it where its ghost is, the recorders measure from its root part.
+            Assert.Contains("orbitalCheckpointPoseResolver: TryResolveDrawnCheckpointAnchorPose,", Read("ParsekFlight.TimelinePlayback.cs"));
+            foreach (string recorder in new[] { "FlightRecorder.RelativeAnchors.cs", "BackgroundRecorder.RelativeAnchors.cs" })
+                Assert.Contains("orbitalCheckpointPoseResolver: ParsekFlight.TryResolveRootCheckpointAnchorPose)", Read("../Recording/" + recorder));
         }
     }
 }
