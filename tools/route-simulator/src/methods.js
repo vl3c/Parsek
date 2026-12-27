@@ -6,7 +6,7 @@ const HOW = {
   "station-to-station":
     "Circles beside the real station until the next one is in place, with up to 2% extra fuel. Or waits docked and turns the flown path to where the two stations are then, when that docks first (proposed).",
   "next-station":
-    "Waits docked until the next station is in place and turns the flown path to it. Or circles, with up to 2% extra fuel, when that docks first (proposed).",
+    "Waits docked until the next station is in place and turns the flown path to it. Or circles, with up to 2% extra fuel, when that docks first.",
   "orbit-to-landing":
     "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
   "planet-to-own-moon":

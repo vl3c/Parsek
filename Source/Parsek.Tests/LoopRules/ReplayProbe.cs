@@ -355,7 +355,7 @@ namespace Parsek.Tests.LoopRules
             world.StandAt(live, g.Body);
             var state = new GhostPlaybackState { loopCycleIndex = cycle };
             GhostPlaybackLogic.StampLoopTurnBack(state,
-                GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units), live,
+                GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units, live), live,
                 ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             state.bodyFixedShiftSeconds = shift;
             state.launchCut = cut;
@@ -388,7 +388,7 @@ namespace Parsek.Tests.LoopRules
             world.StandAt(live, world.Root);
             var state = new GhostPlaybackState();
             IPlaybackTrajectory drawn = Trajectory(i, live);
-            GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units),
+            GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units, live),
                 live, ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             if (!positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
                 return false;

@@ -54,15 +54,8 @@ namespace Parsek
             reason = "its stations are not read round one body";
             if (source == null || !start.HaveMeeting || !met.HaveMeeting || start.Meeting.BodyName != met.Meeting.BodyName)
                 return null;
-            string body = met.Meeting.BodyName;
-            TrajectoryMath.BoundaryFrame.BodyRotation? turning = source.BodyRotationOf(body);
-            reason = "the body does not turn";
-            if (!turning.HasValue || !turning.Value.Rotates || turning.Value.RotationPeriod == 0.0)
-                return null;
-            reason = "it flies elsewhere than round " + body;
-            if (!StaysAt(body, request.Committed, request.MemberIndices))
-                return null;
-            if (!TryReadShipsAwayFromTheGround(request, body, out LowOrbitCompanions companions, out reason))
+            var round = new StationsRoundOneBody { Source = source, Body = met.Meeting.BodyName };
+            if (!TryReadTheirBody(request, ref round, out LowOrbitCompanions companions, out reason))
                 return null;
 
             StationTurn from = StationTurn.TryBuild(
@@ -71,49 +64,135 @@ namespace Parsek
             if (from == null)
                 return null;
             var legs = new List<TurnedStationsLaunch.Leg>();
-            double startUT = request.Extraction.UT0;
-            bool Add(StationTurn leaves, in StationLockResult to, in PhaseConstraint station, double lead, double waitUT, double mostCut, out string why)
-            {
-                StationOverhead passes = TurnedStationsLaunch.PassesFrom(
-                    leaves, to.Meeting, source.ReadStationOrbit(to.Candidate.StationPid, to.Candidate.StationGuid), turning.Value,
-                    to.Match.BiasSeconds, MissionPeriodicity.ToleranceSecondsFor(station, null), lead,
-                    MissionPeriodicity.LateLimitSecondsFor(station), out why);
-                if (passes != null)
-                    legs.Add(new TurnedStationsLaunch.Leg
-                    {
-                        From = leaves, To = passes, WaitUT = waitUT, MostCutSeconds = mostCut, Station = station,
-                        DockUT = startUT + station.PhaseOffsetSeconds,
-                    });
-                return passes != null;
-            }
-            if (!Add(from, met, destination, met.LeadSeconds, double.NaN, 0.0, out reason))
+            if (!TryAddLeg(request, round, from, met, destination, legs, out reason)
+                || !TryReadLegsOn(request, round, met, companions, legs, later, out reason))
                 return null;
+            // Rarer than the two are back at their recorded places, or than any loop may stand still: not turned.
+            double spacing = Math.Max(request.CadenceSeconds, request.Span);
+            double unturned = Math.Min(StationLadder.LoopLongestWaitSeconds, TurnedStationsLaunch.UnturnedMeanGapSeconds(
+                legs[0].From.PeriodSeconds, destination.PeriodSeconds,
+                MissionPeriodicity.ToleranceSecondsFor(destination, null) + MissionPeriodicity.LateLimitSecondsFor(destination),
+                spacing));
+            TurnedStationsLaunch grid = TurnedStationsLaunch.TryBuild(
+                legs.ToArray(), round.Turning.RotationPeriod, spacing, unturned, companions, out reason,
+                request.Span, RequestedCadence(request.Mission, 0.0));
+            // The turned path goes with this station, so the ship is drawn beside it as it stands: it is named, with no phase
+            // to look it up at in the recording.
+            if (grid != null)
+                grid.StartStation = new PhaseConstraint
+                {
+                    Kind = ConstraintKind.VesselOrbital, BodyName = round.Body, AnchorVesselPid = start.Candidate.StationPid,
+                    PeriodSeconds = double.NaN, LivePhaseBiasSeconds = double.NaN,
+                };
+            return grid;
+        }
 
+        /// <summary>The ways on from the first station a supply route of <paramref name="laterDocks"/> later docks comes to, each turned
+        /// with the station it leaves (<see cref="TurnedAfterDock"/>). Null, with <paramref name="reason"/>, for a route no turn fits: it
+        /// waits for its next station in whole laps then, or circles.</summary>
+        private static TurnedAfterDock ReadTurnedAfterDock(in LaunchPlanRequest request, int laterDocks, out string reason)
+        {
+            reason = "it is told to keep the recorded places";
+            if (request.Settings.FollowsEarlierRules || KeepsRecordedPlacesForTesting)
+                return null;
+            reason = "its stations are not read round one body";
+            StationLockResult met = request.StationLock;
+            if (!(request.Bodies is IStationGeometrySource source) || request.Trip == null || !met.HaveMeeting)
+                return null;
+            var round = new StationsRoundOneBody { Source = source, Body = met.Meeting.BodyName };
+            if (!TryReadTheirBody(request, ref round, out LowOrbitCompanions companions, out reason))
+                return null;
+            var legs = new List<TurnedStationsLaunch.Leg>();
+            var later = new List<StationLockResult>();
+            if (!TryReadLegsOn(request, round, met, companions, legs, later, out reason))
+                return null;
+            // What goes on beside a docked ship does so on every launch of a schedule, and here some launches are not turned.
+            reason = "another ship of the flight flies on beside the docked one";
+            if (companions.AnyGoesOn)
+                return null;
+            reason = "it times " + laterDocks.ToString(CultureInfo.InvariantCulture) + " later docks and flies to " +
+                later.Count.ToString(CultureInfo.InvariantCulture);
+            return later.Count != laterDocks || laterDocks == 0 ? null
+                : new TurnedAfterDock(legs.ToArray(), round.Body, round.Turning.RotationPeriod, companions);
+        }
+
+        // The one body that every station of the flight goes round, and what reads their orbits.
+        private struct StationsRoundOneBody
+        {
+            public IStationGeometrySource Source;
+            public string Body;
+            public TrajectoryMath.BoundaryFrame.BodyRotation Turning;
+        }
+
+        // False for a flight whose path cannot turn with its stations: round a body that does not turn, one that flies
+        // elsewhere too, or one with a ship on the ground.
+        private static bool TryReadTheirBody(
+            in LaunchPlanRequest request, ref StationsRoundOneBody round, out LowOrbitCompanions companions, out string reason)
+        {
+            companions = null;
+            TrajectoryMath.BoundaryFrame.BodyRotation? turning = round.Source.BodyRotationOf(round.Body);
+            reason = "the body does not turn";
+            if (!turning.HasValue || !turning.Value.Rotates || turning.Value.RotationPeriod == 0.0)
+                return false;
+            round.Turning = turning.Value;
+            reason = "it flies elsewhere than round " + round.Body;
+            return StaysAt(round.Body, request.Committed, request.MemberIndices)
+                && TryReadShipsAwayFromTheGround(request, round.Body, out companions, out reason);
+        }
+
+        // The way from the station `leaves` is of to the one `to` read. False when the turned path does not meet it.
+        private static bool TryAddLeg(
+            in LaunchPlanRequest request, in StationsRoundOneBody round, StationTurn leaves, in StationLockResult to, in PhaseConstraint station,
+            List<TurnedStationsLaunch.Leg> legs, out string reason)
+        {
+            StationOverhead passes = TurnedStationsLaunch.PassesFrom(
+                leaves, to.Meeting, round.Source.ReadStationOrbit(to.Candidate.StationPid, to.Candidate.StationGuid), round.Turning,
+                to.Match.BiasSeconds, MissionPeriodicity.ToleranceSecondsFor(station, null), to.LeadSeconds,
+                MissionPeriodicity.LateLimitSecondsFor(station), out reason);
+            if (passes != null)
+                legs.Add(new TurnedStationsLaunch.Leg
+                {
+                    From = leaves, To = passes, WaitUT = double.NaN, Station = station,
+                    DockUT = request.Extraction.UT0 + station.PhaseOffsetSeconds,
+                });
+            return passes != null;
+        }
+
+        // The ways on from the station of the flight's destination, `met`, one for each stop after it, and what it flies after the
+        // last one. False for a stop that no turn fits.
+        private static bool TryReadLegsOn(
+            in LaunchPlanRequest request, in StationsRoundOneBody round, StationLockResult met, LowOrbitCompanions companions,
+            List<TurnedStationsLaunch.Leg> legs, List<StationLockResult> later, out string reason)
+        {
+            MissionTrip trip = request.Trip;
+            IStationGeometrySource source = round.Source;
+            reason = null;
+            StationTurn from;
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
                 MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed);
-            List<StationUndock> undocks = ReadUndocks(request);
+            List<StationUndock> undocks = ReadUndocks(request, ofRoutesToo: true);
             for (int i = trip.DestinationIndex + 1; i < trip.Stops.Count; i++)
             {
                 MissionTripStop left = trip.Stops[i - 1], stop = trip.Stops[i];
                 reason = "it stops on the ground, or at a station the recording does not tell";
                 StationLockFocus focus = stop.OnGround ? StationLockFocus.None : trip.FocusAt(stop.DockUT);
                 if (!focus.IsSet)
-                    return null;
+                    return false;
                 StationLockResult next = StationNextLock.Read(focus, request.Tree, windows, request.Committed, source);
-                PhaseConstraint station = StationLadder.NextConstraint(next, startUT, focus, out bool read);
-                if (!read || !next.HaveMeeting || next.Meeting.BodyName != body)
-                    return null;
+                PhaseConstraint station = StationLadder.NextConstraint(next, request.Extraction.UT0, focus, out bool read);
+                if (!read || !next.HaveMeeting || next.Meeting.BodyName != round.Body)
+                    return false;
                 int undock = undocks.FindIndex(u => u.DockUT == left.DockUT);
                 reason = "it has no moment to wait at while docked before it flies on";
                 if (undock < 0 || double.IsNaN(undocks[undock].WaitUT))
-                    return null;
+                    return false;
                 from = StationTurn.TryBuild(
                     source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Match.BiasSeconds, left.UndockUT, out reason);
-                if (from == null || !Add(from, next, station, next.LeadSeconds, double.NaN, 0.0, out reason))
-                    return null;
+                if (from == null || !TryAddLeg(request, round, from, next, station, legs, out reason))
+                    return false;
                 TurnedStationsLaunch.Leg leg = legs[legs.Count - 1];
                 if (!TryReadDockedTime(request, met, undocks[undock], leg.To.PeriodSeconds, companions, ref leg, out reason))
-                    return null;
+                    return false;
                 legs[legs.Count - 1] = leg;
                 later.Add(next);
                 met = next;
@@ -126,41 +205,26 @@ namespace Parsek
                 from = StationTurn.TryBuild(
                     source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Match.BiasSeconds, last.UndockUT, out reason);
                 if (from == null)
-                    return null;
+                    return false;
                 int undock = undocks.FindIndex(u => u.DockUT == last.DockUT);
                 var leg = new TurnedStationsLaunch.Leg { From = from, WaitUT = double.NaN };
                 if (undock >= 0 && !double.IsNaN(undocks[undock].WaitUT))
                     TryReadDockedTime(request, met, undocks[undock], from.PeriodSeconds, companions, ref leg, out _);
                 legs.Add(leg);
             }
-            // Rarer than the two are back at their recorded places, or than any loop may stand still: not turned.
-            double spacing = Math.Max(request.CadenceSeconds, request.Span);
-            double unturned = Math.Min(StationLadder.LoopLongestWaitSeconds, TurnedStationsLaunch.UnturnedMeanGapSeconds(
-                legs[0].From.PeriodSeconds, destination.PeriodSeconds,
-                MissionPeriodicity.ToleranceSecondsFor(destination, null) + MissionPeriodicity.LateLimitSecondsFor(destination),
-                spacing));
-            TurnedStationsLaunch grid = TurnedStationsLaunch.TryBuild(
-                legs.ToArray(), turning.Value.RotationPeriod, spacing, unturned, companions, out reason,
-                request.Span, RequestedCadence(request.Mission, 0.0));
-            // The turned path goes with this station, so the ship is drawn beside it as it stands: it is named, with no phase
-            // to look it up at in the recording.
-            if (grid != null)
-                grid.StartStation = new PhaseConstraint
-                {
-                    Kind = ConstraintKind.VesselOrbital, BodyName = body, AnchorVesselPid = start.Candidate.StationPid,
-                    PeriodSeconds = double.NaN, LivePhaseBiasSeconds = double.NaN,
-                };
-            return grid;
+            return true;
         }
 
         // Where the ship waits while docked before `leg`, and how much of that stay a launch may leave out: all but a lap
-        // of the station, inside the longest part in which no other ship does anything. What stays is split before and after
+        // of the station (a route: all but its stop), inside the longest part in which no other ship does anything. What stays is split before and after
         // the cut. False for a ship beside it that has to be somewhere even so.
         private static bool TryReadDockedTime(
             in LaunchPlanRequest request, in StationLockResult at, in StationUndock stay, double longestWait,
             LowOrbitCompanions companions, ref TurnedStationsLaunch.Leg leg, out string reason)
         {
-            double cut = request.Settings.FollowsTimingOf106 ? 0.0 : Math.Max(0.0, Math.Min(stay.MostCutSeconds, stay.UndockUT - stay.DockUT - leg.From.PeriodSeconds));
+            // A looped mission stays for a lap, a supply route for its short stop.
+            double keeps = request.Settings.CountsFromItsAnchor ? leg.From.PeriodSeconds : GroundDockPause.SecondsPerStop;
+            double cut = request.Settings.FollowsTimingOf106 ? 0.0 : Math.Max(0.0, Math.Min(stay.MostCutSeconds, stay.UndockUT - stay.DockUT - keeps));
             double waitUT = stay.WaitUT - 0.5 * cut;
             bool alone = TryReadShipsBesideTheDock(request, at, waitUT, Math.Max(longestWait, cut), companions, out reason);
             if (!alone && cut > 0.0)

@@ -36,6 +36,8 @@ Not released yet.
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
+- **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
+  often. Delivery times change once. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A looped or supply ship no longer jumps up to 14 km** when it starts down to land after a wait
   in orbit, and the map shows it there. (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP)
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a

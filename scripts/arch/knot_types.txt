@@ -635,6 +635,7 @@ TreeDiscardService                      core
 TrimOfferCache                          core
 TrimOfferSearch                         core
 TripTiming                              core
+TurnedAfterDock                         cut 1
 TurnedStationsLaunch                    cut 1
 UndockStationHalf                       cut 4
 UnfinishedFlightClassifier              core

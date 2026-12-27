@@ -308,7 +308,7 @@ namespace Parsek
                 || !unit.Launches.TryGetStartStation(
                     out uint pid, out double bias, out double period, plan.DockUT))
                 return default(StartStationPhase);
-            return new StartStationPhase(pid, bias, period);
+            return new StartStationPhase(pid, unit.Launches.ComesTurnedToDock(currentUT, plan.DockUT) ? double.NaN : bias, period);
         }
 
         /// <summary>

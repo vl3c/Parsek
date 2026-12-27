@@ -334,9 +334,11 @@ namespace Parsek
             // The set the engine draws it with says which anchors turn along; before its first frame there
             // is only how the path turns.
             LoopTurnBackBodies bodies = host.engine?.LoopTurnBackBodiesOf(index);
+            LoopPathTurn turn = GhostPlaybackLogic.UnitPathTurn(index, null, units, Planetarium.GetUniversalTime());
+            if (turn == null)
+                bodies = bodies?.AsRecorded;
             if (bodies?.PathTurn == null && !(playbackUT >= bodies?.ConicsTurnFromUT))
             {
-                LoopPathTurn turn = GhostPlaybackLogic.UnitPathTurn(index, null, units);
                 if (turn == null)
                     return null;
                 if (!ReferenceEquals(memberlessTurnBodies?.PathTurn, turn))

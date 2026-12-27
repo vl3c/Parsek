@@ -462,6 +462,8 @@ namespace Parsek
         {
             if (LadderMeeting?.Companions.ComesDown(index) == true)
                 return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Meeting.LeavesStagesOut;
+            if (LadderAfterDock?.Companions.ComesDown(index) == true)
+                return TryGetLadderLaunch(cycleIndex, out LadderLaunch turned) && turned.TurnedWaits != null;
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
