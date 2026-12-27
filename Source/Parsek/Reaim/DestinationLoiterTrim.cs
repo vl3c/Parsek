@@ -41,6 +41,10 @@ namespace Parsek.Reaim
         /// always compressed (it never replays dozens of revs just to shave the frozen hold).</summary>
         internal const int DefaultMaxKeepRevs = 10;
 
+        /// <summary>How far off its place, as a share of its sphere of influence, a moon passed on the way in may be left by
+        /// the laps cut after it: the burns of a few ten m/s that aim the ship at it (<c>MoonArrivalAim</c>) reach that far.</summary>
+        internal const double PassedMoonReach = 0.25;
+
         /// <summary>Epsilon (seconds) by which a candidate run's <c>EndUT</c> may exceed the recorded
         /// deorbit UT and still count as "the loiter immediately preceding the deorbit" (the parking
         /// run ends AT the deorbit, so its EndUT lands at / a hair past the recorded surface UT).</summary>
@@ -121,6 +125,12 @@ namespace Parsek.Reaim
         /// HasLandingRotation gates).</param>
         /// <param name="destRotation">The target-body Rotation constraint (its period + the schedule
         /// tolerance dispatch).</param>
+        /// <param name="passedMoon">For a landing that turns its way in and passes a moon on it before the
+        /// parking orbit: that moon, else null. Such a landing waits nowhere, so the laps are not chosen for
+        /// the shortest hold. The orbit is entered and flown once before the cut, which leaves the ship room to come
+        /// back from the aimed pass. With a moon that comes round once in the target's day the fewest laps are kept
+        /// that make the cut a whole number of days, as nearly as leaves that moon within
+        /// <see cref="PassedMoonReach"/> of its place; where none do, those that come nearest.</param>
         internal static DestinationLoiterTrimResult SolveTrimAndHold(
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> allRuns,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
@@ -136,7 +146,8 @@ namespace Parsek.Reaim
             double spanSeconds,
             TransitedBodyRotationMode mode,
             int maxKeepRevs,
-            IBodyInfo bodyInfo)
+            IBodyInfo bodyInfo,
+            string passedMoon = null)
         {
             // --- Gates (fail closed; the shipped ComputeArrivalHold owns each of these shapes) -------
             if (bodyInfo == null || string.IsNullOrEmpty(targetBody))
@@ -184,9 +195,13 @@ namespace Parsek.Reaim
             if (double.IsNaN(tol) || double.IsInfinity(tol) || tol < 0.0)
                 tol = 0.0;
 
+            bool pastAMoon = passedMoon != null;
+            bool moonInTheDay = pastAMoon && OrbitArrivalTurn.KeepsItsSide(bodyInfo.OrbitPeriod(passedMoon), rotationPeriod);
+            double nearEnough = moonInTheDay ? PassedMoonReach * bodyInfo.SoiRadius(passedMoon) / bodyInfo.OrbitalVelocity(passedMoon) : 0.0;
+            double cutStartUT = pastAMoon ? destRun.StartUT + destRun.PeriodSeconds : destRun.StartUT;
             int bestR = -1;
-            double bestW = double.PositiveInfinity;
-            for (int r = 1; r <= rMax; r++)
+            double bestW = double.PositiveInfinity, bestOff = double.PositiveInfinity;
+            for (int r = pastAMoon ? 2 : 1; r <= rMax; r++)
             {
                 // The cut at keepRevs=r excises (WholeRevs - r) whole periods from the run start; r ==
                 // WholeRevs keeps the full loiter (no cut). r is capped <= WholeRevs by rMax.
@@ -199,7 +214,7 @@ namespace Parsek.Reaim
                 {
                     cut = new GhostPlaybackLogic.LoopCut
                     {
-                        StartUT = destRun.StartUT,
+                        StartUT = cutStartUT,
                         LengthSeconds = (destRun.WholeRevs - r) * destRun.PeriodSeconds,
                     };
                     trialCuts.Add(cut);
@@ -217,19 +232,26 @@ namespace Parsek.Reaim
                 if (double.IsNaN(w) || double.IsInfinity(w))
                     continue;
 
+                double off = moonInTheDay
+                    ? Math.Abs(Math.IEEERemainder(GhostPlaybackLogic.TotalCutLength(trialCuts)
+                        - GhostPlaybackLogic.TotalCutLength(launchSideCuts), rotationPeriod)) : 0.0;
                 if (bestR < 0)
                 {
                     // First valid candidate (the smallest valid r, usually r=1) is the baseline: the
                     // most-compressed option.
                     bestR = r;
                     bestW = w;
+                    bestOff = off;
                 }
-                else if (w < bestW - tol)
+                else if (pastAMoon ? off < bestOff - tol : w < bestW - tol)
                 {
                     // Keep more recorded revolutions ONLY when it cuts the frozen hold meaningfully.
                     bestR = r;
                     bestW = w;
+                    bestOff = off;
                 }
+                if (moonInTheDay && bestOff <= nearEnough)
+                    break;
             }
 
             if (bestR < 0)
@@ -244,7 +266,7 @@ namespace Parsek.Reaim
                 DestinationCut = keepHasCut
                     ? new GhostPlaybackLogic.LoopCut
                     {
-                        StartUT = destRun.StartUT,
+                        StartUT = cutStartUT,
                         LengthSeconds = (destRun.WholeRevs - bestR) * destRun.PeriodSeconds,
                     }
                     : default(GhostPlaybackLogic.LoopCut),

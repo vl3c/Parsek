@@ -8,7 +8,7 @@ namespace Parsek.Tests.LoopRules
     /// way (<see cref="ForgeTransfer"/>).</summary>
     internal sealed partial class FlightForge
     {
-        private const int LeaveSteps = 60, FlightSteps = 14, MoonSteps = 16, MoonPlaces = 36;
+        private const int LeaveSteps = 60, FlightSteps = 14, MoonSteps = 16, MoonPlaces = 36, FinerMoonPlaces = 8;
 
         private void GoTo(int i, int j)
         {
@@ -267,24 +267,29 @@ namespace Parsek.Tests.LoopRules
                 double best = double.PositiveInfinity, fall = moon.Sma / Math.Sqrt(2.0 * moon.Mu / moon.Sma), first = t[0];
                 double fast = leaving ? direct.Nodes[0].VOut.magnitude : 0.0;
                 double[] found = null;
-                int places = leaving ? MoonPlaces : MoonPlaces / 2;
-                for (int s = 0; s < places; s++)
-                    for (int f = 0; f < 3; f++)
-                    {
-                        double[] u = (double[])t.Clone();
-                        if (leaving)
+                // A light moon bends the path by a few degrees only: where nothing is found it is looked for once more, closer together.
+                for (int fine = 1; fine <= FinerMoonPlaces && found == null; fine += FinerMoonPlaces - 1)
+                {
+                    int places = (leaving ? MoonPlaces : MoonPlaces / 2) * fine, speeds = 2 * fine + 1;
+                    for (int s = 0; s < places; s++)
+                        for (int f = 0; f < speeds; f++)
                         {
-                            u[k] = first + moon.Period * s / places;
-                            LeaveToMoon(orbit, nodes[k].Body, fast * (0.8 + 0.2 * f), u, from);
+                            double[] u = (double[])t.Clone();
+                            double share = f * 2.0 / (speeds - 1);
+                            if (leaving)
+                            {
+                                u[k] = first + moon.Period * s / places;
+                                LeaveToMoon(orbit, nodes[k].Body, fast * (0.8 + 0.2 * share), u, from);
+                            }
+                            else
+                            {
+                                u[k + 1] += moon.Period * s / places;
+                                u[k] = u[k + 1] - fall * (0.35 + 0.3 * share);
+                            }
+                            double c = cost(u);
+                            if (c < best) { best = c; found = u; }
                         }
-                        else
-                        {
-                            u[k + 1] += moon.Period * s / places;
-                            u[k] = u[k + 1] - fall * (0.35 + 0.3 * f);
-                        }
-                        double c = cost(u);
-                        if (c < best) { best = c; found = u; }
-                    }
+                }
                 if (found == null) throw Cannot("no way past " + nodes[k].Body);
                 t = found;
             }

@@ -58,10 +58,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, high; OPEN]
+## ~~LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna~~ [FIXED 2026-12-27, not flown yet: V3S-duna-sun-burn-landing-loop, re-derived for it; found 2026-12-27 by the career loop sweep; mission loops and supply routes, re-aim, high]
 
 - Missions 43 and 54: 320 km under the ground of Duna at the worst (54, recorded 250909453.4), a corner of 138 degrees there, then a step of one whole space back to the edge. The owner's rule: "Never draw that" (`route-and-loop-rules.md`, A turned way in, 2026-12-23 21:21).
-- Cause: `OrbitArrivalTurn` refuses to turn such a way in (log: `landing turn not eligible reason=moon-pass`), so the flight keeps the older look, whose arc round the Sun ends at the centre of the planet. 43 also misses Ike by 4.8 of its spheres, a known gap of `SituationMatrixTests` (`duna3-landing-stock`).
+- Cause, confirmed: `OrbitArrivalTurn.DecideLandingEligibilityCore` (`Reaim/OrbitArrivalTurn.Landing.cs`) refused every landing with something recorded at a moon of the target after the arrival (`moon-pass`), so the arc round the Sun was solved to the centre of the planet and drawn up to there. On `duna3-landing-stock` 320 km under the ground and Ike missed by 5.65 of its spheres; the same at Kerbin past the Mun or Minmus (600 km under the ground).
+- Fix: such a landing turns like any other, with the orbits round the moon in the turn. Its place on the ground comes first. Ike turns with Duna's ground, so it is then nearly in place, and small burns to and from it (at most 102 and 172 m/s on the two committed flights) take up the rest. The Mun, Minmus and Gilly are in place for a few turns only, so the ship arrives up to one lap of the moon later on one that has both (`Reaim/PassedMoonClock.cs`, `Missions/MissionLoopUnitBuilder.PassedMoon.cs`). The laps cut between the moon and the landing are whole days of the planet (`DestinationLoiterTrim`), so up to 10 laps stay. Of all committed fixtures only `duna3-landing-stock` and `duna-one-recorded` change. A loop that already runs finishes its run as it was (`Mission.LoopRules107FromUT`); a supply route takes the new times at the update.
+- Left, by design of the build: a launch on which the moon and the landing place never fit within a lap of the moon, a flight past two or more moons, and one past a moon of a moon are turned for the landing place alone. The landing is exact and nothing goes through the planet, but the ship steps to the moon and back at the edge of its space (made-up flight past Minmus and the Mun: 37 and 10 of their spaces, as before).
+- Looked at with it: the other way round. A flight out of an orbit round Duna past Ike (`duna-orbit-past-ike-kerbin-landing`) never went through the planet; Ike is up to 0.13 of its space off there, as in FLYBY-SEAM-CENSUS-MISSES-JUMPS. Not changed.
+- Owed: V3S and V24W flown again (V24W has no wait beside Duna left, so its hold clause has nothing to read).
 
 ---
 

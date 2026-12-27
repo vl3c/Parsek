@@ -152,7 +152,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED`~~ | fixed 2026-12-24: the undock closes the dock's window on the earlier recording; lane RDK-7 green |
 | ~~`ROUTE-BACKGROUND-UNDOCK-NOT-READ`~~ | fixed 2026-12-24: the undock of a ship nobody flies closes its dock like the flown ship's |
 | ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~ | a ship that docks twice at a station on its way; fixed 2026-12-24; no fixture has the shape, its recording lane is described in the todo |
-| `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the arrival shapes that still jump at the target's edge: past a moon, at a station, on a moon, several ships that all stay in orbit |
+| `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the arrival shapes that still jump at the target's edge: ~~past a moon~~ (built 2026-12-27), at a station, on a moon, several ships that all stay in orbit |
 | `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; done 2026-12-24 for tours round one planet, with stations too, and after a flight from another planet; the rest with steps 2, 5 and 7 |
 | ~~`LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP`~~ | BUILT 2026-12-24: the ship goes over from the live station to its own path in 20 s or more |
 | ~~`ROUTE-RETURN-TO-START-STATION-OLD-PHASE`~~ | BUILT 2026-12-24: back at Station A the ship reads its phase at that dock |

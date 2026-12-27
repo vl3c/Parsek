@@ -214,8 +214,9 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (built for loops) |
 | 12-23 23:21 30 years for Eeloo | 12-24 11:15 30 years for every pair with a window less often than every 20 |
 
-Only until the new part is built: a landing that passes a moon keeps today's look (12-19); a trip longer than its window
-launches at every Nth one (12-20 14:56 rules every window).
+Only until the new part is built: a trip longer than its window launches at every Nth one (12-20 14:56 rules every window).
+Built 2026-12-27, so no longer in force: a landing that passes a moon keeps today's look (12-19). Its way in is turned like
+the others (12-23 21:15 and 21:21).
 
 ### 5.3 Loops and routes: timing and shape
 

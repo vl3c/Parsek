@@ -17,7 +17,7 @@ namespace Parsek.Reaim
         // launchBody null: the path starts from a burn round the Sun.
         private static LandingAim.Window DecideLandingWindow(in ReaimMissionPlan plan, long window,
             CelestialBody launchBody, CelestialBody targetBody, bool met, in LiveShell shell)
-            => plan.LandingHold.WaitSecondsOf != null ? default(LandingAim.Window)
+            => plan.LandingHold.WaitSecondsOf != null && plan.PassedMoons == null ? default(LandingAim.Window)
                 : plan.LandingHold.WaitsInOrbit
                 ? new LandingAim.Window
                 {

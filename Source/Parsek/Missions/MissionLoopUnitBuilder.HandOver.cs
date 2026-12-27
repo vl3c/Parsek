@@ -155,7 +155,7 @@ namespace Parsek
         /// <summary>
         /// Today's timing, and for a loop that already ran when that timing began
         /// (<see cref="Mission.LoopTrueWindowsFromUT"/>, or <see cref="Mission.LoopRules107FromUT"/> for one that leaves laps
-        /// out before it lands, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
+        /// out before it lands or turns a landing past a moon, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
         /// Both are worked out from saved data alone, so every scene and the route clock hand over at the
         /// same instant, on every load. When no run is under way the earlier clock's next launch still
         /// flies if today's timing has none near it: a launch the player saw announced is not lost.
@@ -173,8 +173,8 @@ namespace Parsek
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
             UnitTiming before = UnitTiming.Earlier();
-            // The laps before a landing are left out since later than the rest of today's timing.
-            if (unit.LapsLeftOutSeconds > 0.0 && !double.IsNaN(mission.LoopRules107FromUT)
+            // The laps before a landing are left out, and a landing past a moon is turned, since later than the rest of today's timing.
+            if ((unit.LapsLeftOutSeconds > 0.0 || LandsPastAMoon(unit)) && !double.IsNaN(mission.LoopRules107FromUT)
                 && !(mission.LoopRules107FromUT <= fromUT))
             {
                 fromUT = mission.LoopRules107FromUT;
@@ -626,6 +626,9 @@ namespace Parsek
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule != null
                 && (unit.RelaunchSchedule.Landing != null || unit.RelaunchSchedule.KeepsLapsForItsLanding);
+
+        // It turns onto its landing place where a flight that passes a moon on the way in waited at the edge until 1.0.6.
+        private static bool LandsPastAMoon(in GhostPlaybackLogic.LoopUnit unit) => unit.ReaimPlan?.PassedMoons != null;
 
         // Its launches are not evenly spaced, so one equal launch and spacing never makes it another clock's equal.
         private static bool IsTimedByItsStations(in GhostPlaybackLogic.LoopUnit unit)
