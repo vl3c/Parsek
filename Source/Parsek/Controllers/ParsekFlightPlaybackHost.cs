@@ -3379,6 +3379,9 @@ namespace Parsek
             {
                 Recording rec = FindTipRecordingById(entry.FlyingRecordingIds[r]);
                 VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(rec, entry.Pid, logContext);
+                VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                    entry.FlyingRecordingIds[r], rec, entry.Pid, logContext,
+                    PendingTreeSlot.PendingTree, host.activeTree);
             }
         }
 

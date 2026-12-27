@@ -352,6 +352,14 @@ namespace Parsek
                 $"Re-Fly failed after its load: sess={RewindInvokeContext.SessionId ?? "<none>"} " +
                 $"sessionLive={ParsekScenario.Instance?.ActiveReFlySessionMarker != null} message='{message}'");
             ShowUserError(message);
+            // The loaded save already lacks the separation's other ships; with no session to
+            // replay them, only the replay scope brings them back.
+            if (ParsekScenario.Instance?.ActiveReFlySessionMarker == null)
+                ParsekScenario.KeepSessionTreeReplaying(
+                    RecordingStore.TryFindCommittedRecordingById(
+                        RewindInvokeContext.SelectedOriginChildRecordingId)?.TreeId,
+                    RewindInvokeContext.RewindPoint?.UT ?? double.NaN,
+                    null, duringLoad: false, sessionEnd: "refly-failed-after-load");
             try
             {
                 RecalculateLedgerAfterInvokeLoad(retireCutoffUT);

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Parsek.Tests
@@ -105,6 +107,98 @@ namespace Parsek.Tests
             Assert.False(VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(StationTip(StationPid), 0, "chain=1"));
             Assert.False(tip.VesselSpawned);
             Assert.DoesNotContain(logLines, l => l.Contains("Chain tip spawn claim released"));
+        }
+
+        // ---- the session tree's own copy (todo REFLY-MERGE-LOSES-A-SHIP) ----
+
+        private static RecordingTree TreeWith(Recording rec)
+        {
+            var tree = new RecordingTree { Id = "tree-1" };
+            tree.Recordings[rec.RecordingId] = rec;
+            return tree;
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SessionTreeCopy_ReleasedWithTheRow_SoTheCommitDoesNotBringTheClaimBack(bool inActiveTree)
+        {
+            Recording row = StationTip(StationPid);
+            Recording copy = Recording.DeepClone(row);
+            RecordingTree tree = TreeWith(copy);
+            VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(row, StationPid, "refly-invoke-hold");
+
+            int released = VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                row.RecordingId, row, StationPid, "refly-invoke-hold",
+                inActiveTree ? null : tree, inActiveTree ? tree : null);
+
+            Assert.Equal(1, released);
+            // The commit puts the copy in the row's place, with its own claim or none.
+            int preserved = 0;
+            TreeCommitService.PreserveSpawnClaimOnReplace(
+                row, copy, new HashSet<uint> { 1u }, null, ref preserved);
+            Assert.False(copy.VesselSpawned);
+            Assert.Equal(0u, copy.SpawnedVesselPersistentId);
+            Assert.Contains(logLines, l => l.Contains("Chain tip spawn claim released")
+                && l.Contains("(refly-invoke-hold session-tree-copy)"));
+        }
+
+        [Fact]
+        public void SessionTreeCopy_OfAnotherVesselOrTheRowItself_LeftAlone()
+        {
+            Recording row = StationTip(StationPid);
+            Recording otherVessel = StationTip(2000000001);
+
+            // The tree holds the row itself: nothing more to release here.
+            Assert.Equal(0, VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                row.RecordingId, row, StationPid, "chain=1", TreeWith(row), TreeWith(row)));
+            Assert.True(row.VesselSpawned);
+
+            // The copy's claim names a vessel that is still there.
+            Assert.Equal(0, VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                row.RecordingId, row, StationPid, "chain=1", TreeWith(otherVessel), null));
+            Assert.True(otherVessel.VesselSpawned);
+
+            // Another recording of the tree that carries the same stamp is not the tip.
+            Assert.Equal(0, VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                "another-id", null, StationPid, "chain=1", TreeWith(StationTip(StationPid)), null));
+            Assert.Equal(0, VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                null, null, StationPid, "chain=1", null, null));
+        }
+
+        [Fact]
+        public void EveryFlightReleaseAndTheStrip_AlsoSettleTheSessionTree()
+        {
+            // catches: a flight-scene release, or the post-strip reconcile, that settles the
+            // committed row alone while a session's tree is live.
+            string dir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"));
+            foreach (string file in new[] { "ParsekFlightPlaybackHost.cs", "ParsekFlightSpawnHost.cs" })
+            {
+                string code = SourceScanText.ReadCode(Path.Combine(dir, file));
+                Assert.Matches(
+                    @"ReleaseTipSpawnClaimOnGhostedVessel\([^;]*\);\s*" +
+                    @"VesselGhoster\.ReleaseSpawnClaimOnSessionTreeCopies\([^;]*" +
+                    @"PendingTreeSlot\.PendingTree,\s*host\.activeTree\);", code);
+                Assert.Single(Regex.Matches(code, @"ReleaseTipSpawnClaimOnGhostedVessel\("));
+            }
+
+            string strip = SourceScanText.ReadCode(Path.Combine(
+                dir, "..", "Rewind", "RewindInvoker.StripActivate.cs"));
+            Assert.Matches(
+                @"ReconcilePostStripSpawnState\([^;]*CollectSessionTreeCopies\(\s*committed,\s*" +
+                @"PendingTreeSlot\.PendingTree,\s*" +
+                @"ParsekFlight\.Instance\?\.ActiveTreeForSerialization\)\);", strip);
+        }
+
+        [Fact]
+        public void SessionTreeCopy_SameInstanceInBothTrees_CountsOnce()
+        {
+            Recording row = StationTip(StationPid);
+            RecordingTree tree = TreeWith(Recording.DeepClone(row));
+
+            Assert.Equal(1, VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                row.RecordingId, row, StationPid, "chain=1", tree, tree));
         }
     }
 }
