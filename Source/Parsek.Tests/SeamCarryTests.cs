@@ -63,6 +63,23 @@ namespace Parsek.Tests
         // ---- which recordings end at a seam ----
 
         [Fact]
+        public void GoesOn_WhereAnotherRecordingTakesTheShipOver()
+        {
+            Recording destroyed = Parent("lost", 100, 200, "bp2");
+            destroyed.TerminalStateValue = TerminalState.Destroyed;
+            foreach (Recording rec in new[] {
+                Piece("first", 100, 200, 0), Piece("second", 200.1, 300, 1), Piece("afterAPause", 303, 400, 2),
+                destroyed, Child("wreck", 200, 300, "bp2") })
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+            Assert.True(SeamCarryTable.GoesOn(0));
+            // A pause nobody recorded, the last piece, a ship that was lost, a row that is not there.
+            Assert.False(SeamCarryTable.GoesOn(1));
+            Assert.False(SeamCarryTable.GoesOn(2));
+            Assert.False(SeamCarryTable.GoesOn(3));
+            Assert.False(SeamCarryTable.GoesOn(99));
+        }
+
+        [Fact]
         public void Undock_BothShipsAreSuccessors_UntilTheLastOneStarts()
         {
             SeamCarryLink link = Assert.Single(Links(

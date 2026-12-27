@@ -12,6 +12,8 @@ Not released yet.
 
 - **A ship that breaks up piece by piece no longer explodes whole at every step:** only the parts it
   really lost explode. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
+- **The far watch camera no longer stops for a moment while a fast ship flies on** where one of its
+  recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
 
 ## 1.0.6
 
