@@ -35,7 +35,7 @@ namespace Parsek.Tests.LoopRules
                 }
                 else
                 {
-                    if (k > 0 && a.FromNode != node) AddEvent(ForgedEventKind.Pass, now, 0, 0.0, a.Conic);
+                    if (k > 0 && a.FromNode != node && nodes[a.FromNode].Kind == ForgeTransfer.NodeKind.Pass) AddEvent(ForgedEventKind.Pass, now, 0, 0.0, a.Conic);
                     SetOrbit(a.Conic, nodes[a.FromNode].Burn);
                 }
                 node = a.FromNode;
@@ -99,7 +99,7 @@ namespace Parsek.Tests.LoopRules
                 },
             };
             for (int k = i; k < j; k++)
-                nodes.Add(new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.Pass, Body = stops[k].Body, Rp = sky.Radius(stops[k].Body) + stops[k].Altitude });
+                nodes.Add(stops[k].Kind == StopKind.Burn ? new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.Burn, Body = stops[k].Body } : new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.Pass, Body = stops[k].Body, Rp = sky.Radius(stops[k].Body) + stops[k].Altitude });
             Stop s = stops[j];
             ForgedStation known = s.Kind == StopKind.Station ? Known(s.Name) : null;
             string b = BodyOf(s);
@@ -125,6 +125,8 @@ namespace Parsek.Tests.LoopRules
         /// <paramref name="from"/>.</summary>
         private ForgeTransfer Search(ForgeConic orbit, int i, int j, double from, double[] planned, List<ForgeTransfer.Arc> arcs)
         {
+            int burns = Array.FindIndex(stops, i, j - i, s => s.Kind == StopKind.Burn);
+            if (burns >= 0) return WithABurn(orbit, i, j, burns, from, planned, arcs);
             List<ForgeTransfer.Node> nodes = NodesOf(orbit, i, j);
             int n = nodes.Count;
             var way = new ForgeTransfer(sky, nodes);
@@ -232,6 +234,45 @@ namespace Parsek.Tests.LoopRules
             }
             for (int k = 0; k < n; k++) nodes[k].UT = best[k];
             if (!way.Solve(arcs)) throw Cannot(way.Why);
+            return way;
+        }
+
+        /// <summary>The way without the burn is timed first. At its times the place of the burn is moved off that way until the burn is
+        /// as strong as asked.</summary>
+        private ForgeTransfer WithABurn(ForgeConic orbit, int i, int j, int at, double from, double[] planned, List<ForgeTransfer.Arc> arcs)
+        {
+            Stop[] all = stops;
+            Stop burn = all[at];
+            int node = at - i + 1;
+            var times = new List<double>();
+            var straight = new List<ForgeTransfer.Arc>();
+            try
+            {
+                stops = all.Where((s, k) => k != at).ToArray();
+                ForgeTransfer direct = Search(orbit, i, j - 1, from, planned?.Where((t, k) => k != node).ToArray(), straight);
+                times.AddRange(direct.Nodes.Select(n => n.UT));
+            }
+            finally { stops = all; }
+            double burnUT = times[node - 1] + burn.Laps * (times[node] - times[node - 1]);
+            times.Insert(node, burnUT);
+            Vector3d place = straight.Single(a => a.Body == burn.Body && a.StartUT < burnUT && a.EndUT > burnUT).Conic.Pos(burnUT);
+            List<ForgeTransfer.Node> nodes = NodesOf(orbit, i, j);
+            var way = new ForgeTransfer(sky, nodes);
+            bool Solve(double off, List<ForgeTransfer.Arc> to)
+            {
+                for (int k = 0; k < nodes.Count; k++) nodes[k].UT = times[k];
+                nodes[node].Place = place * (1.0 + off) + place.magnitude * off * burn.Ecc * Up;
+                return way.Solve(to);
+            }
+            double less = 0.0, more = 0.01;
+            while (Solve(more, null) && nodes[node].Burn < burn.Altitude) { less = more; more *= 1.5; }
+            if (!(nodes[node].Burn >= burn.Altitude)) throw Cannot("no burn as strong as that on the way: " + way.Why);
+            for (int k = 0; k < 40; k++)
+            {
+                double middle = 0.5 * (less + more);
+                if (Solve(middle, null) && nodes[node].Burn < burn.Altitude) less = middle; else more = middle;
+            }
+            if (!Solve(less, arcs)) throw Cannot(way.Why);
             return way;
         }
 

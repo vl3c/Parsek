@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Parsek.Tests.LoopRules
 {
-    internal enum StopKind { Ground, Orbit, Station, FlyBy, AirBrake, End, Base }
+    internal enum StopKind { Ground, Orbit, Station, FlyBy, AirBrake, End, Base, Burn }
 
     /// <summary>One thing a forged flight does, in order. Heights are metres above the body's radius.</summary>
     internal sealed class Stop
@@ -70,6 +70,15 @@ namespace Parsek.Tests.LoopRules
         /// <summary>A pass without a stop. Its lowest point is where the bend needs it, not below <paramref name="leastAltitude"/>.
         /// </summary>
         internal static Stop FlyBy(string body, double leastAltitude) => new Stop { Kind = StopKind.FlyBy, Body = body, Altitude = leastAltitude };
+
+        /// <summary>A burn of <paramref name="metersPerSecond"/> far from any planet, after <paramref name="share"/> of the time from the
+        /// stop before it to the one after: the ship passes the way without it on the outside, and by
+        /// <paramref name="up"/> of that much above it. Comes after a pass.</summary>
+        internal static Stop BurnOnTheWay(string body, double metersPerSecond, double share, double up = 0.0)
+            => new Stop { Kind = StopKind.Burn, Body = body, Altitude = metersPerSecond, Laps = share, Ecc = up };
+
+        /// <summary>It is flown through on the way to the stop after it.</summary>
+        internal bool IsOnTheWay => Kind == StopKind.FlyBy || Kind == StopKind.Burn;
 
         /// <summary>Slows down in the air at <paramref name="altitude"/> into an orbit that rises to
         /// <paramref name="apoapsisAltitude"/>.</summary>
@@ -251,10 +260,10 @@ namespace Parsek.Tests.LoopRules
                     s.Body = known.Body;
                     if (s.Kind == StopKind.Base) { s.Lat = known.Lat; s.Lon = known.Lon; }
                 }
-                if (s.Kind == StopKind.FlyBy)
+                if (s.IsOnTheWay)
                 {
                     int j = i;
-                    while (stops[j].Kind == StopKind.FlyBy) j++;
+                    while (stops[j].IsOnTheWay) j++;
                     GoTo(i, j);
                     i = j;
                     s = stops[j];
@@ -315,7 +324,7 @@ namespace Parsek.Tests.LoopRules
             }
             if (i >= stops.Length || stops[i].Kind == StopKind.End || BodyOf(stops[i]) == body) return until;
             int j = i;
-            while (stops[j].Kind == StopKind.FlyBy) j++;
+            while (stops[j].IsOnTheWay) j++;
             double lead = (laps + 0.6) * from.Period + (at == At.Ground ? 400.0 : 60.0);
             ForgeTransfer way = Search(from, i, j, until + lead, null, null);
             plan = way.Nodes.Select(n => n.UT).ToArray();

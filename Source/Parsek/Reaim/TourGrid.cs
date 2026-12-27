@@ -52,6 +52,8 @@ namespace Parsek.Reaim
             // What the arc costs at the least, whatever it is next to: the bend and the sizes of the speeds. Nearly every
             // arc is thrown out on this alone.
             internal double Least;
+            // Of an arc with a burn on it: which way the ship leaves and when it burns (TourAimer.SolveOverTheBurn).
+            internal double WayOut, Share;
         }
 
         // What is left over from one grid time on, for each angle, and the arc or the end of the stay that leaves it.
@@ -67,6 +69,8 @@ namespace Parsek.Reaim
         {
             internal readonly long[] Times;
             internal readonly bool[] Unrolled;
+            // Where it burns on the arcs that keep a burn; null without any.
+            internal BurnPlace[] Burns;
             // What the aimer says it costs, m/s.
             internal double Cost;
 
@@ -344,7 +348,7 @@ namespace Parsek.Reaim
             for (int n = 0; n < Asked && n < cost.Length && !double.IsPositiveInfinity(cost[n]); n++)
             {
                 Way found = Follow(leave, by[n], angle[by[n]]);
-                found.Cost = aimer.RoughCost(TimesOf(found), found.Unrolled);
+                found.Cost = aimer.HasBurns ? aimer.RoughCost(TimesOf(found), found.Unrolled, found.Burns) : aimer.RoughCost(TimesOf(found), found.Unrolled);
                 if (!(found.Cost < bound))
                     continue;
                 int place = asked.Count;
@@ -379,6 +383,8 @@ namespace Parsek.Reaim
         {
             int arcs = plan.Arcs.Count;
             var way = new Way(arcs + 1);
+            if (aimer.HasBurns)
+                way.Burns = new BurnPlace[arcs];
             way.Times[0] = leave;
             for (int a = 0; a < arcs; a++)
             {
@@ -392,9 +398,36 @@ namespace Parsek.Reaim
                 Row row = RowOf(a, way.Times[a]);
                 way.Times[a + 1] = row.First + (by >> 1);
                 way.Unrolled[a] = (by & 1) != 0;
+                if (plan.Arcs[a].Burn != null)
+                {
+                    double exitUT = LeavesUT(a, way.Times[a]);
+                    way.Burns[a] = aimer.PlaceOfTheBurn(a, aimer.PlaceOf(a, exitUT), way.Times[a + 1] * Step[a + 1] - exitUT, row.Arcs[by].WayOut, row.Arcs[by].Share);
+                }
                 ArriveAt(a + 1, way.Times[a + 1], row.Arcs[by].Arriving, way.Unrolled[a], out angle);
             }
             return way;
+        }
+
+        // One arc with its burn instead of the two kinds, looked for from where the one before it in the row has the burn, or from
+        // where the recorded one was.
+        private void OverTheBurn(int arc, in TourAimer.Place from, in TourAimer.Place to, double seconds, RowArc[] row, int at)
+        {
+            ref RowArc r = ref row[at];
+            row[at + 1].Least = double.PositiveInfinity;
+            r.Least = double.PositiveInfinity;
+            for (int tried = at >= 2 && row[at - 2].Least < TourSearch.FitsSpeed ? 0 : 1; tried < 2 && !(r.Least < TourSearch.FitsSpeed); tried++)
+            {
+                RowArc a = default;
+                if (tried == 0)
+                    (a.WayOut, a.Share) = (row[at - 2].WayOut, row[at - 2].Share);
+                else
+                    aimer.AsRecorded(arc, out a.WayOut, out a.Share);
+                if (!aimer.SolveOverTheBurn(arc, from, to, seconds, ref a.WayOut, ref a.Share, out a.Leaving, out a.Arriving, out a.BendCost))
+                    continue;
+                a.Least = a.BendCost + aimer.LeastMisfit(arc, a.Leaving, a.Arriving);
+                if (a.Least < r.Least)
+                    r = a;
+            }
         }
 
         private Row RowOf(int arc, long key)
@@ -411,6 +444,11 @@ namespace Parsek.Reaim
                 double entryUT = (first + k) * Step[arc + 1];
                 if (!places[arc].TryGetValue(first + k, out TourAimer.Place to))
                     places[arc][first + k] = to = aimer.PlaceOf(arc + 1, entryUT);
+                if (plan.Arcs[arc].Burn != null)
+                {
+                    OverTheBurn(arc, from, to, entryUT - exitUT, row.Arcs, 2 * k);
+                    continue;
+                }
                 for (int kind = 0; kind < 2; kind++)
                 {
                     ref RowArc r = ref row.Arcs[2 * k + kind];
