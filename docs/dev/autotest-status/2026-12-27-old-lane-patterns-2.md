@@ -1,7 +1,7 @@
-# Three older lanes say what the game does now: RF-19, SD-1, LAB-4
+# Four older lanes say what the game does now: RF-19, SD-1, LAB-4, GS-10
 
-2026-12-27, branch `old-lane-patterns-2`. No lane added; only expectations and one wait. All three failed in a sweep of
-older lanes on 09c260a2c7; each cause was read in the flight's own log.
+2026-12-27, branch `old-lane-patterns-2`. No lane added; only expectations and one wait. All four failed in a sweep of
+older lanes on 09c260a2c7 and 3c3d8526bd; each cause was read in the flight's own log.
 
 - **RF-19** (`2026-12-27_0721`): the merge sealed the flight as before, but the first sealing row is now the crew kind of
   the milestone (`recordingAction:MilestoneKindAchieved:`, REPLAY-MANNED-UPGRADE-LOST), so the pattern takes either row.
@@ -9,6 +9,9 @@ older lanes on 09c260a2c7; each cause was read in the flight's own log.
 - **LAB-4** (`2026-12-27_0619`, INVALID twice): the lane asked for a rails warp about a second after a load, while the ship
   still settled. Stock then gives physics warp, the warp stays at 4x and runs out of its budget. The lane waits at 1x
   until UT 404 first.
+- **GS-10** (`2026-12-27_0815`): 7 recordings, the lane wanted at least 8. The parent and its six boosters were there and
+  both boosters it is about ran into their 60 s limit; the eighth is a piece of the wreck, which only some crashes leave
+  alive long enough to record. The floor is 7 again, as it was until 2026-12-22.
 
-All three flew green with the corrections on 2026-12-27, first attempt each: `2026-12-27_0735_SD-1`,
-`2026-12-27_0737_LAB-4`, `2026-12-27_0740_RF-19`.
+The first three flew green with the corrections on 2026-12-27, first attempt each: `2026-12-27_0735_SD-1`,
+`2026-12-27_0737_LAB-4`, `2026-12-27_0740_RF-19`. GS-10 flies again with its correction.
