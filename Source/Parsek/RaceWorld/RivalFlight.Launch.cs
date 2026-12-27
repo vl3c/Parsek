@@ -167,7 +167,7 @@ namespace Parsek
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
             double hangStep = HangStep(flown, move, bodies);
             double drawnUntil = double.NaN;
-            int besideSamples = LoopStationAnchor.MostBesideSamples;
+            int besideSamples = LoopStationAnchor.MostBesideSamples, staySamples = MostStaySamples;
             for (int i = 0; i < parts.Count; i++)
             {
                 Turned part = PartOf(move.Told, move.Flies, i, double.IsNaN(drawnUntil) ? double.NegativeInfinity : drawnUntil);
@@ -184,7 +184,7 @@ namespace Parsek
                 }
                 if (parts[i].Beside > 0)
                     AddBeside(flown, part, move.Flies.Besides[parts[i].Beside - 1],
-                        parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, move.Told, parts[i].Stands, bodies, flights, ref besideSamples);
+                        parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, move.Told, parts[i].Stands, bodies, flights, ref besideSamples, ref staySamples);
                 else if (parts[i].InSpace)
                     AddHanging(flown, part, parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, bodies, hangStep);
                 else if (parts[i].Orbit >= 0)

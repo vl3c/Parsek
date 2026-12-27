@@ -524,8 +524,8 @@ namespace Parsek
         // A friend's ship is drawn on the line between two samples, its station on its orbit: so far may the one be from the other.
         private const double BesideSagMeters = 0.02;
         private const double LongestBesideStep = 1.0;
-        /// <summary>The most samples a friend's ship is written with beside its stations in one launch: a lap docked, up to about
-        /// 1,300 km over Kerbin.</summary>
+        /// <summary>The most samples a friend's ship is written with beside its stations in one launch: a lap, up to about
+        /// 1,300 km over Kerbin. One that is docked for long needs none of them (RivalFlight.KeepNear).</summary>
         internal const int MostBesideSamples = 24000;
 
         /// <summary>How many seconds a sample beside a station lasts, so far from its body.</summary>

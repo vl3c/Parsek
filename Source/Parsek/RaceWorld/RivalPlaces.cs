@@ -22,6 +22,7 @@ namespace Parsek
         private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> bodies;
         private readonly Dictionary<(string, string), RivalFlight> flightsById = new Dictionary<(string, string), RivalFlight>();
         private int first;
+        private double lastUT = double.NaN;
 
         internal RivalPlaces(RivalStore store, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
@@ -48,7 +49,8 @@ namespace Parsek
         /// <summary>
         /// Once a frame, before anything is drawn or opened: gives each place the flight the date asks for. At most
         /// one with its points and orbits is made in a frame, so a fast clock costs no more than a slow one; the
-        /// places take turns.
+        /// places take turns. So it is with the samples of a ship that stays docked for long
+        /// (<see cref="RivalFlight.KeepNear"/>).
         /// </summary>
         /// <param name="leadSeconds">As for <see cref="RivalLaneFrame.ComputeFlags"/>.</param>
         /// <param name="replaced">The slot whose ship is another one now, and the one before.</param>
@@ -56,6 +58,8 @@ namespace Parsek
         {
             bool made = false;
             int begin = first;
+            double frameSeconds = double.IsNaN(lastUT) ? 0.0 : ut - lastUT;
+            lastUT = ut;
             for (int n = 0; n < launches.Length; n++)
             {
                 int i = (begin + n) % launches.Length;
@@ -64,7 +68,14 @@ namespace Parsek
                 RivalFlight before = shown[flights + i];
                 bool hasFiles = loops[i].AsFlown.HasPayload;
                 if (next.IsSame(now) && before.HasPayload == hasFiles && !before.IsBesideAnother)
+                {
+                    if (!made && before.KeepNear(ut, frameSeconds))
+                    {
+                        made = true;
+                        first = i + 1;
+                    }
                     continue;
+                }
                 if (hasFiles && made)
                     continue;
                 if (hasFiles)
@@ -74,6 +85,7 @@ namespace Parsek
                 }
                 launches[i] = next;
                 shown[flights + i] = loops[i].AsFlown.MovedCopy(next.Move, bodies, before, loops[i].Number, FlightOf);
+                shown[flights + i].KeepNear(ut, frameSeconds);
                 if (!next.IsSame(now))
                     Say(loops[i], next, ut);
                 replaced(flights + i, before);

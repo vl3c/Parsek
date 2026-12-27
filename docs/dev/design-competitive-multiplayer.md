@@ -2415,8 +2415,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
     vessel of the local game is never asked, whatever its id: the stretch is written out as samples over the ground when the copy is made
     (`RivalFlight.Beside.cs`), at most 2 cm off the station's orbit between two. A station that moved changes the plan of its owner's game, and the row at his next sync.
     A ship that starts at a station leaves the rival's station in the same way. At a base on the ground it flies its own path; once
-    the base was moved, no launch that starts there is told. While it is docked on its way, only the ship is drawn (`HIDES`, 6.1), since the station stands there by itself. Docked, it is written out for a lap at most, up to 1,300 km over Kerbin; a launch that stays longer is
-    left out. Shown once: a loop led along the station's orbit (the stations of Duna and Ike), and one whose ship flies faster or slower to its station at every launch.
+    the base was moved, no launch that starts there is told. While it is docked on its way, only the ship is drawn (`HIDES`, 6.1), since the station stands there by itself. Docked for more than about a quarter of an hour, it has samples for the
+    minutes round the date that is shown only, written again as the clock goes on, and is on the station's own orbit before and after them and with a clock too fast to see the difference (`RivalFlight.Stay.cs`). A launch that flies beside a station,
+    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. Shown once: a loop led along the station's orbit (the stations of Duna and Ike), and one whose ship flies faster or slower to its station at every launch.
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its
