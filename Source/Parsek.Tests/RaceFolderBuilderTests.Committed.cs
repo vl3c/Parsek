@@ -63,6 +63,7 @@ namespace Parsek.Tests
         [InlineData("enddate-between", "Ada 1/1|Bela 2/2")]
         [InlineData("holder-gen1", "Ada 1/1|Bela 1/1")]
         [InlineData("holder-gen2", "Ada 1/1|Bela 2/2")]
+        [InlineData("holder-gen3", "Ada 1/1|Bela 3/3")]
         [InlineData("noretakes-seen-first", "Ada 1/1|Bela 2/2")]
         [InlineData("rival-station", "Ada 3/3")]
         [InlineData("scoring-marks", "Ada 2/2|Bela 3/3|Cora 2/2 gaps:1")]
@@ -103,6 +104,7 @@ namespace Parsek.Tests
             Assert.Equal("Kerbin/Orbit@20200:cora-orbit/3 ReachedSpace@220:cora-hop/1", dates("three-rivals", 2));
             Assert.Equal("ReachedSpace@220:bela-hop/1", dates("holder-gen1", 1));
             Assert.Equal("Kerbin/Orbit@1200:bela-orbit/2 ReachedSpace@220:bela-hop/1", dates("holder-gen2", 1));
+            Assert.Equal("Kerbin/Orbit@1200:bela-orbit/2 Mun/Landing@70200:bela-lander/3 ReachedSpace@220:bela-hop/1", dates("holder-gen3", 1));
             Assert.Equal("Kerbin/Orbit@1200:ada-station/1 Mun/FlagPlant@70300:ada-lander/3 Mun/Flyby@38513:ada-mun/2 Mun/Landing@70200:ada-lander/3", dates("rival-station", 0));
             Assert.Equal("Kerbin/Orbit@1200:bob-station/1 Mun/FlagPlant@24300:bob-lander/2 Mun/Landing@24200:bob-lander/2", dates("friend-nearby", 1));
             Assert.Equal("Kerbin/Orbit@114200:cora-1/2 ReachedSpace@27760:cora-0/1", dates("weeks-away", 2));

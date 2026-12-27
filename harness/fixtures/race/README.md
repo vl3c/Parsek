@@ -13,8 +13,9 @@ shared folder").
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `flown-orbit` | The race campaign after its first turn: Ana has flown to orbit and landed, two missions of seven flights, and holds the first flight to space and the first orbit; Bob has joined and shared nothing | KSP, in the lane `RCA-1-first-orbit` (run `2026-12-24_0054`), by `harness/tools/harvest_bdock_station.py --race-folder` |
 | `friend-nearby` | A sandbox game in which Bob's ships are where Ana's are: a station on a round orbit 250 km over Kerbin, and a lander with a flag 30 m from the ship of `mun-landing-recorded` (`RACE-36`, `RACE-37`) | `RaceFixtureFolders.FriendNearby` |
-| `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(false)` |
-| `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
+| `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(1)` |
+| `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(2)` |
+| `holder-gen3` | And later still: Bela has landed on the Mun, where nobody was before | `RaceFixtureFolders.Holder(3)` |
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |

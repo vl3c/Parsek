@@ -20,8 +20,9 @@ namespace Parsek.Tests.Generators
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "friend-nearby", FriendNearby },
-            { "holder-gen1", () => Holder(false) },
-            { "holder-gen2", () => Holder(true) },
+            { "holder-gen1", () => Holder(1) },
+            { "holder-gen2", () => Holder(2) },
+            { "holder-gen3", () => Holder(3) },
             { "noretakes-seen-first", NoRetakesSeenFirst },
             { "rival-station", RivalStation },
             { "science-start", ScienceStart },
@@ -270,29 +271,31 @@ namespace Parsek.Tests.Generators
         }
 
         /// <summary>One race at two moments: Ada holds the first orbit, then Bela shares an earlier one.</summary>
-        private static RaceFolderBuilder Holder(bool later)
+        private static RaceFolderBuilder Holder(int belaShares)
         {
             RaceFolderBuilder race = Race();
             race.Player("Ada").Fly(ToOrbit(0, "ada-orbit", 3000, 9000, "Ada Orbiter")).Reaches("Kerbin/Orbit", 3200, "ada-orbit")
                 .Share("2026-12-22T18:30:00Z");
             RacePlayerBuilder bela = race.Player("Bela").Fly(Hop(1, "bela-hop", 60, "Bela Hopper")).Reaches("ReachedSpace", 220, "bela-hop")
                 .Share("2026-12-22T18:40:00Z");
-            if (later)
+            if (belaShares > 1)
                 bela.Fly(ToOrbit(1, "bela-orbit", 1000, 5000, "Bela One")).Reaches("Kerbin/Orbit", 1200, "bela-orbit").Share("2026-12-22T19:10:00Z");
+            if (belaShares > 2)
+                bela.Fly(OntoTheMun("bela-lander", 70000, "Bela Lander", "Bela Kerman")).Reaches("Mun/Landing", 70200, "bela-lander").Share("2026-12-22T19:40:00Z");
             return race;
         }
 
         /// <summary>The race ended between Bela's two standings, so only the first counts.</summary>
         private static RaceFolderBuilder EndDateBetween()
         {
-            RaceFolderBuilder race = Holder(true);
+            RaceFolderBuilder race = Holder(2);
             return race.EndsAt("2026-12-22T19:00:00Z");
         }
 
         /// <summary>No retakes: Bela's game had Ada's orbit when Bela shared an earlier one, so Bela's does not count.</summary>
         private static RaceFolderBuilder NoRetakesSeenFirst()
         {
-            RaceFolderBuilder race = Holder(true).NoRetakes();
+            RaceFolderBuilder race = Holder(2).NoRetakes();
             race.Players[1].Saw(race.Players[0]);
             return race;
         }

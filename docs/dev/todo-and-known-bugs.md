@@ -4095,18 +4095,21 @@ board with what this player was last told (`TOLD` in the save's `local.cfg`) and
 
 The player's rules it builds:
 
-- Only a first that is or was yours, and is or was a rival's, is worth a message.
+- A change of hands is worth a message when the first is or was yours, and is or was a rival's.
+- Since 2026-12-26 (R7-10, branch `mp/r7-10-first-messages`) so is another player's first date for any milestone, in their color:
+  "Bogdan: Mun Landing, day 31 (2nd)". One date is told once, and never again after a load, a rewind or a new flight.
 - What changed while the game was closed is told at the next Space Center or Tracking Station, once. A
   newcomer is told nothing about how things stood when they came.
-- More than two changes at once are one message that names the window. During a flight there is none.
+- More than two at once are one message for each player. During a flight there is none.
 - A rival whose files cannot be read now has lost nothing.
 
 - A message that comes while a scene loads is shown once the scene stands, but not in the main menu.
 
 Log: `[RaceBoard] Holder changed: milestone=.. from=.. to=.. ut=..` for every change (20 a run, then a
-count), and `[RaceSync] Message posted: ..`.
+count), `[RaceBoard] First reached: milestone=.. player=.. ut=.. place=..` for every first date of another player, and
+`[RaceSync] Message posted: .. color=#..`.
 
-Owed: a real change of hands, which needs R3E-11 and R3E-18; the lane is T-32 RACE-7.
+Owed: the next flight of RACE-7 (T-32), which has the colors and a first date since R7-10.
 
 Gates: `RaceMessagesTests`, `RaceSyncTickTests`.
 

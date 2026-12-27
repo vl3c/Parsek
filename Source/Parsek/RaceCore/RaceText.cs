@@ -57,6 +57,12 @@ namespace Parsek
             return date.IsKnown ? "day " + date.Day.ToString(CultureInfo.InvariantCulture) : UnknownDay;
         }
 
+        /// <summary><c>1st</c>. A game has at most four players.</summary>
+        internal static string PlaceName(int place)
+        {
+            return place.ToString(CultureInfo.InvariantCulture) + (place == 1 ? "st" : place == 2 ? "nd" : place == 3 ? "rd" : "th");
+        }
+
         /// <summary><c>day 31, 2:14:05</c>.</summary>
         internal static string DayAndTime(RaceDate date)
         {
