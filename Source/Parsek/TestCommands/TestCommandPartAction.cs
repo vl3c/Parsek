@@ -118,6 +118,15 @@ namespace Parsek.TestCommands
         /// into it. The target must be the active vessel (stock reads the active vessel's data
         /// count for the button).</summary>
         CollectAll,
+        /// <summary>An EVA kerbal's "Take Data (n)" on a pod or a science container of another
+        /// vessel (<c>ModuleScienceContainer.CollectDataExternalEvent</c>, KSP 1.12.5 decompiled:
+        /// an <c>externalToEVAOnly</c>, <c>guiActiveUnfocused</c> event that calls
+        /// <c>TransferToContainer</c> with the ACTIVE vessel's container, the kerbal's own): one
+        /// press takes the data of EVERY <c>IScienceDataContainer</c> module on that part, so a
+        /// pod gives its crew report and its stored results together. Stock refreshes the
+        /// button's <c>active</c> flag only when the part menu opens or the container's own store
+        /// changes, so the applier refreshes it first, as opening the menu does.</summary>
+        TakeAll,
     }
 
     /// <summary>One module reading of the target part for the <c>state=</c> answer field: plain
@@ -243,7 +252,9 @@ namespace Parsek.TestCommands
     /// (<c>collect-not-active-vessel</c>; a part with no <c>ModuleScienceContainer</c> is
     /// <c>container-not-found</c>). Both append <c>dataBefore= dataAfter=</c>, the receiving
     /// container's data count around the press, and answer ERROR <c>science-not-moved</c> when
-    /// it did not grow. Neither takes <c>all=</c>.</para>
+    /// it did not grow. Neither takes <c>all=</c>. <c>takeall</c> is the EVA kerbal's "Take Data"
+    /// on the named part's CONTAINER, which hands over everything the part holds in one press
+    /// (gates and tail as <c>takedata</c>, plus <c>container-not-found</c>).</para>
     ///
     /// <para><b>Packed vessels.</b> Nothing here refuses a PACKED (on-rails) vessel: it is still
     /// loaded and its part modules and events still exist, so a press in rails warp runs the same
@@ -254,7 +265,7 @@ namespace Parsek.TestCommands
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
-    /// takedata|collectall [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// takedata|collectall|takeall [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -433,8 +444,10 @@ namespace Parsek.TestCommands
         internal const string BreakWheelToken = "breakwheel";
         internal const string TakeDataToken = "takedata";
         internal const string CollectAllToken = "collectall";
+        internal const string TakeAllToken = "takeall";
 
-        /// <summary>The <c>event=</c> of every takedata: the experiment's EVA "Take Data".</summary>
+        /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
+        /// every takeall (the container's, the same event name).</summary>
         internal const string TakeDataEventName = "CollectDataExternalEvent";
 
         /// <summary>The container's "Collect All" action every collectall presses.</summary>
@@ -489,7 +502,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
-            TakeDataToken, CollectAllToken,
+            TakeDataToken, CollectAllToken, TakeAllToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -662,6 +675,7 @@ namespace Parsek.TestCommands
                 case BreakWheelToken: kind = PartActionKind.BreakWheel; return null;
                 case TakeDataToken: kind = PartActionKind.TakeData; return null;
                 case CollectAllToken: kind = PartActionKind.CollectAll; return null;
+                case TakeAllToken: kind = PartActionKind.TakeAll; return null;
                 default: return ButtonArgInvalidReason;
             }
         }
@@ -698,6 +712,7 @@ namespace Parsek.TestCommands
                 case PartActionKind.BreakWheel: return BreakWheelToken;
                 case PartActionKind.TakeData: return TakeDataToken;
                 case PartActionKind.CollectAll: return CollectAllToken;
+                case PartActionKind.TakeAll: return TakeAllToken;
                 default: return "unknown";
             }
         }
@@ -863,7 +878,12 @@ namespace Parsek.TestCommands
         /// <c>servo-not-found</c> / <c>rotor-not-found</c> gate.</summary>
         internal static bool IsTypedModuleKind(PartActionKind kind)
             => IsRadiatorKind(kind) || IsEngineKind(kind) || IsParachuteKind(kind) || IsServoKind(kind)
-                || IsRotorKind(kind) || IsBreakKind(kind) || kind == PartActionKind.CollectAll;
+                || IsRotorKind(kind) || IsBreakKind(kind) || IsContainerKind(kind);
+
+        /// <summary>True for the buttons whose candidates are science containers only: collectall
+        /// and takeall (<c>container-not-found</c> on a part carrying none).</summary>
+        internal static bool IsContainerKind(PartActionKind kind)
+            => kind == PartActionKind.CollectAll || kind == PartActionKind.TakeAll;
 
         /// <summary>True for the two buttons a <c>converter=</c> filter applies to.</summary>
         internal static bool AcceptsConverter(PartActionKind kind)
@@ -901,7 +921,7 @@ namespace Parsek.TestCommands
             => kind != PartActionKind.Unknown && kind != PartActionKind.Undock
                 && kind != PartActionKind.Decouple && kind != PartActionKind.ControlFrom
                 && kind != PartActionKind.Explode && kind != PartActionKind.Transfer
-                && kind != PartActionKind.TakeData && kind != PartActionKind.CollectAll;
+                && kind != PartActionKind.TakeData && !IsContainerKind(kind);
 
         /// <summary>True for the buttons whose candidates are the named parts themselves rather
         /// than a live module event on them: inspect (reads) and explode (destroys the part).</summary>
@@ -1111,6 +1131,9 @@ namespace Parsek.TestCommands
                 // externalToEVAOnly = true, guiActive = false)] CollectDataExternalEvent(),
                 // the EVA kerbal's "Take Data" (KSP 1.12.5 decompiled).
                 case PartActionKind.TakeData: return new[] { TakeDataEventName };
+                // ModuleScienceContainer: the same attributes and the same event name, on the
+                // container (KSP 1.12.5 decompiled).
+                case PartActionKind.TakeAll: return new[] { TakeDataEventName };
                 // labprocess presses the results dialog page's callback; inspect presses nothing;
                 // explode calls Part.explode() on the part itself (no KSPEvent).
                 default: return new string[0];
@@ -1173,7 +1196,7 @@ namespace Parsek.TestCommands
             if (IsRotorKind(kind) && typedModules == 0) return RotorNotFoundReason;
             if (kind == PartActionKind.BreakPanel && typedModules == 0) return DeployableNotFoundReason;
             if (kind == PartActionKind.BreakWheel && typedModules == 0) return WheelNotFoundReason;
-            if (kind == PartActionKind.CollectAll && typedModules == 0) return ContainerNotFoundReason;
+            if (IsContainerKind(kind) && typedModules == 0) return ContainerNotFoundReason;
             if (candidates == 0)
                 return (kind == PartActionKind.LabProcess || kind == PartActionKind.TakeData)
                        && experimentModules > 0

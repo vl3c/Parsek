@@ -1129,6 +1129,13 @@ namespace Parsek.TestCommands
                 TryCompleteTrackingStationTerminate(now);
                 return;
             }
+            // TrackingStationWarpToSpawn, in the .TrackingStationWarpToSpawn.cs partial: the
+            // popup, its button, then the ship and stock's selection.
+            if (completionVerb == TestCommandTrackingStationWarpToSpawn.Verb)
+            {
+                TryCompleteTrackingStationWarpToSpawn(now);
+                return;
+            }
             // DifficultySettings, in the .DifficultySettings.cs partial: the change's dialog.
             if (completionVerb == TestCommandDifficultySettings.Verb)
             {
@@ -1958,6 +1965,9 @@ namespace Parsek.TestCommands
         // DifficultySettings: body + two-phase change completion in
         // ParsekTestCommandAddon.DifficultySettings.cs.
         void ITestCommandExecutor.DifficultySettings(ParsedCommand cmd) => DifficultySettingsImpl(cmd);
+        // TrackingStationWarpToSpawn: body + two-phase completion in
+        // ParsekTestCommandAddon.TrackingStationWarpToSpawn.cs.
+        void ITestCommandExecutor.TrackingStationWarpToSpawn(ParsedCommand cmd) => TrackingStationWarpToSpawnImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -2053,6 +2063,7 @@ namespace Parsek.TestCommands
                 case "SetVesselOrbit": exec.SetVesselOrbit(cmd); break;
                 case "TrackingStationTerminate": exec.TrackingStationTerminate(cmd); break;
                 case "DifficultySettings": exec.DifficultySettings(cmd); break;
+                case "TrackingStationWarpToSpawn": exec.TrackingStationWarpToSpawn(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;

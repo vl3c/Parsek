@@ -107,6 +107,8 @@ namespace Parsek.Tests
         [InlineData("TrackingStationTerminate", true)]
         // DifficultySettings changes the game's parameters.
         [InlineData("DifficultySettings", true)]
+        // TrackingStationWarpToSpawn moves the clock and spawns a vessel.
+        [InlineData("TrackingStationWarpToSpawn", true)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

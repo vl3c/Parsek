@@ -22,7 +22,17 @@ namespace Parsek.TestCommands
     /// the vessel stock's final step would have taken (<c>stockWouldPick=</c>) and says
     /// <c>leftToStock=true</c>.</para>
     ///
-    /// <para><b>Grammar.</b> <c>cmd=CycleVessel direction=next|prev [forceGhost=true|false]</c>.
+    /// <para><b>The key itself (<c>key=true</c>).</b> For the press stock makes on its own: the
+    /// applier arms <see cref="CycleKeyInputPatch"/> for the one binding and calls the live
+    /// <c>VesselSwitching</c>'s own <c>Update</c>, so Parsek's Prefix reads the key, runs its
+    /// body with no report, and stock's Update then does its own switch, all in the order of a
+    /// real press. The answer is <c>outcome=key-press</c> with the candidate fields empty;
+    /// <c>detail=</c> is <c>key-read</c>, or <c>key-not-read</c> when nothing read the key as
+    /// down (an input lock on it, or stock not reading it). It does not combine with
+    /// <c>forceGhost=true</c>.</para>
+    ///
+    /// <para><b>Grammar.</b> <c>cmd=CycleVessel direction=next|prev [forceGhost=true|false]
+    /// [key=true|false]</c>.
     /// <c>direction=</c> REQUIRED (<c>next</c> is <c>]</c>, <c>prev</c> is <c>[</c>).
     /// <c>forceGhost=true</c> also probes the backstop after the press: it calls
     /// <c>FlightGlobals.ForceSetActiveVessel</c> on the first ghost map marker among the
@@ -44,13 +54,16 @@ namespace Parsek.TestCommands
         internal const string Verb = "CycleVessel";
         internal const string DirectionKey = "direction";
         internal const string ForceGhostKey = "forceGhost";
+        internal const string KeyKey = "key";
         internal const string DirectionNext = "next";
         internal const string DirectionPrev = "prev";
 
         internal const string DirectionArgMissingReason = "cyclevessel-direction-arg-missing";
         internal const string DirectionArgInvalidReason = "cyclevessel-direction-arg-invalid";
         internal const string ForceGhostArgInvalidReason = "cyclevessel-forceghost-arg-invalid";
+        internal const string KeyArgInvalidReason = "cyclevessel-key-arg-invalid";
         internal const string NoActiveVesselReason = "cyclevessel-no-active-vessel";
+        internal const string NoStockSwitcherReason = "cyclevessel-no-stock-switcher";
 
         /// <summary>The REJECTED vocabulary, in gate order. hlib.CYCLEVESSEL_REASONS mirrors it
         /// (CycleVesselSourceSyncTests).</summary>
@@ -59,12 +72,15 @@ namespace Parsek.TestCommands
             "cyclevessel-direction-arg-missing",
             "cyclevessel-direction-arg-invalid",
             "cyclevessel-forceghost-arg-invalid",
+            "cyclevessel-key-arg-invalid",
             "cyclevessel-no-active-vessel",
+            "cyclevessel-no-stock-switcher",
         };
 
         /// <summary>The <c>outcome=</c> values, one per
         /// <see cref="VesselCycleReFlySwitchPatch.CycleOutcome"/> member in declaration order,
-        /// then <c>inert</c> (the game-mode gate). hlib.CYCLEVESSEL_OUTCOMES mirrors it.</summary>
+        /// then <c>inert</c> (the game-mode gate) and <c>key-press</c> (<c>key=true</c>).
+        /// hlib.CYCLEVESSEL_OUTCOMES mirrors it.</summary>
         internal static readonly string[] Outcomes =
         {
             "stock-early-return",
@@ -77,7 +93,13 @@ namespace Parsek.TestCommands
             "set-active-fallback",
             "pre-switch-handoff",
             "inert",
+            "key-press",
         };
+
+        internal const string InertOutcome = "inert";
+        internal const string KeyPressOutcome = "key-press";
+        internal const string KeyReadDetail = "key-read";
+        internal const string KeyNotReadDetail = "key-not-read";
 
         internal const string ForceGhostSkipped = "skipped";
         internal const string ForceGhostNoGhost = "no-ghost";
@@ -87,12 +109,15 @@ namespace Parsek.TestCommands
 
         /// <summary>Parses the args. Returns null on success or the refusal reason (direction
         /// first). <c>direction=</c> is exact and lower-case; <c>forceGhost=</c> is
-        /// <c>true</c> / <c>false</c> (case-insensitive), absent means false.</summary>
-        internal static string ParseArgs(string rawDirection, string rawForceGhost,
-            out bool previous, out bool forceGhost)
+        /// <c>true</c> / <c>false</c> (case-insensitive), absent means false; <c>key=</c> the
+        /// same, and refused together with <c>forceGhost=true</c> (a key press collects no
+        /// candidate list to probe).</summary>
+        internal static string ParseArgs(string rawDirection, string rawForceGhost, string rawKey,
+            out bool previous, out bool forceGhost, out bool key)
         {
             previous = false;
             forceGhost = false;
+            key = false;
             if (string.IsNullOrWhiteSpace(rawDirection))
                 return DirectionArgMissingReason;
             if (string.Equals(rawDirection, DirectionPrev, StringComparison.Ordinal))
@@ -106,6 +131,15 @@ namespace Parsek.TestCommands
                 else if (!string.Equals(rawForceGhost, "false", StringComparison.OrdinalIgnoreCase))
                     return ForceGhostArgInvalidReason;
             }
+            if (rawKey != null)
+            {
+                if (string.Equals(rawKey, "true", StringComparison.OrdinalIgnoreCase))
+                    key = true;
+                else if (!string.Equals(rawKey, "false", StringComparison.OrdinalIgnoreCase))
+                    return KeyArgInvalidReason;
+            }
+            if (key && forceGhost)
+                return KeyArgInvalidReason;
             return null;
         }
 
@@ -113,7 +147,8 @@ namespace Parsek.TestCommands
         internal static string OutcomeToken(VesselCycleReFlySwitchPatch.CycleOutcome outcome)
         {
             int i = (int)outcome;
-            return i >= 0 && i < Outcomes.Length - 1 ? Outcomes[i] : "unknown";
+            // The last two entries are no enum member (the gate's and the key press's own).
+            return i >= 0 && i < Outcomes.Length - 2 ? Outcomes[i] : "unknown";
         }
 
         /// <summary>The first ghost map marker among the press's candidates (stock order), or 0.</summary>

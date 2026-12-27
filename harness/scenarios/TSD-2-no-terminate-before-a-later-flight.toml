@@ -9,9 +9,11 @@ id = "TSD-2-no-terminate-before-a-later-flight"
 # and he terminates it.
 #
 # THE RULE, READ FROM THE CODE. A plain rewind takes every ship a committed later flight uses out
-# of the world: here the spawn strip does it (RewindSpawnScope, `superseding-continuation-replays`,
-# read in flight 2026-12-27_0835), where it does not the vessel hold does
-# (ParsekScenario.ApplyRewindVesselHolds). So the Tracking Station has no such ship to select: the terminate is refused with
+# of the world. This one waits between two flights, so the spawn strip leaves it to the vessel hold
+# (RewindSpawnScope.TryFindShipWaitingForLaterFlight, ParsekScenario.ApplyRewindVesselHolds), which
+# takes it out and draws it in flight until its next one; RW-30 looks at that ghost. Flight
+# 2026-12-27_0835 read the older strip line (todo REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING).
+# So the Tracking Station has no such ship to select: the terminate is refused with
 # `tsterminate-vessel-not-found`. A held ship that is still in the world has its Delete button
 # greyed (Patches/ClaimedVesselDisposalPatches.cs), which answers `tsterminate-button-locked`; LS-2
 # plays that hold on the Fly button. Both are the rule, so the lane takes either.
@@ -35,7 +37,7 @@ id = "TSD-2-no-terminate-before-a-later-flight"
 # of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once. (7) 36 to 38 until
 # read. (8) operator. (9) owed.
 #
-# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0845`, 210 s).
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1033`, 192 s).
 # =============================================================================
 tier = "operator"
 description = "A ship with a committed later flight cannot be terminated: on cs-career-mun4 a ship flies to orbit, another mission is flown, the ship is flown on from the Tracking Station; after a Rewind to Launch of the mission in between the Tracking Station refuses to terminate the ship, past the end of its second flight it is there once and terminates as any ship, no pool moves, and LedgerGroundTruth closes the career."
@@ -147,9 +149,9 @@ committedTrees = { min = 7, max = 7 }
 [expectations.logContracts]
 required = [
   # ---- the ship leaves the world at the rewind, for its second flight ----
-  "MISSIONMARK label=tsd2-before-rewind ut=(?:(?!MISSIONMARK label=tsd2-rewound )[\\s\\S])*?Rewind strip scope: strip spawned pid=[0-9]+ of 'Jumping Flea' \\(id=[0-9a-f]{32}\\) via superseding-continuation-replays:[0-9a-f-]{32,36}\\s",
+  "MISSIONMARK label=tsd2-before-rewind ut=(?:(?!MISSIONMARK label=tsd2-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='Jumping Flea' guid=[0-9a-f]{32} rec=[0-9a-f-]{32,36} firstClaimUT=1859[0-9]{2}\\.[0-9] evidence=flies flying=1 snapshot=yes",
   # ---- so the Tracking Station has nothing to terminate (or a greyed button) ----
-  "Rewind strip scope: strip spawned pid=([0-9]+) of 'Jumping Flea' [\\s\\S]*?MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?tsterminate rejected reason=tsterminate-(?:vessel-not-found|button-locked) pid=\\1 ",
+  "Rewind held vessel for its committed future: pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?tsterminate rejected reason=tsterminate-(?:vessel-not-found|button-locked) pid=\\1 ",
   "MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
 
   # ---- once, real, after its second flight; and then it may be terminated ----

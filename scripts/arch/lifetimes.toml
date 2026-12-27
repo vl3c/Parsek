@@ -750,6 +750,11 @@ default = "scoped"
 reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): armed by one EvaMove step's applier, disarmed by its completion, its reset and the addon's two-phase clear"
 
 [[type]]
+name = "Parsek.TestCommands.CycleKeyInputPatch"
+default = "scoped"
+reason = "the CycleVessel key press (automation only, Prepare-gated): armed and disarmed inside one CycleVessel key=true call, in its finally"
+
+[[type]]
 name = "Parsek.TestCommands.PartParityBurstDriver"
 reason = "the part parity sweep's live burst driver (automation only)"
 [type.fields]
