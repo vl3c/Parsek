@@ -236,7 +236,7 @@ namespace Parsek
                     Refuse(default(ShownAt), Base, rec, at);
                 return false;
             }
-            // One that cannot stand where the recording had it is read further along its orbit, where no friend sees it.
+            // One that cannot stand where the recording had it is read further along its orbit, where no rival sees it.
             StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
             if (phase.IsSet && phase.Pid == station.VesselPersistentId && Math.Abs(phase.LeadSeconds(at, ut)) >= LoopTurnBack.MinSeconds)
             {
@@ -346,7 +346,7 @@ namespace Parsek
                 Refuse(default(ShownAt), StaysLong, rows[index], stretches.FindLast(s => s.AtStation != null).RecordedUT);
         }
 
-        /// <summary>How many samples a friend's game writes the ship out with where it is beside a station: many a second, so that
+        /// <summary>How many samples a rival's game writes the ship out with where it is beside a station: many a second, so that
         /// the two do not shake. On its way there on its own path it has those of its recording, and docked for long those round the
         /// date that is shown.</summary>
         internal static double BesideSamples(List<LaunchStretch> stretches, Func<string, double> gravParameter)

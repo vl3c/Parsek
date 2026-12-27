@@ -8,7 +8,7 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Start New now asks Singleplayer or Multiplayer.** Share one folder with your friends in Dropbox,
+- **Start New now asks Singleplayer or Multiplayer.** Share one folder with the others in Dropbox,
   OneDrive or Syncthing; everyone types where it is on their own PC. (MP-CREATE-JOIN-PAGES)
 - **Whoever creates a multiplayer game ticks its gameplay mods.** Players with the same ones score;
   the creator chooses whether others can play without scoring or not at all. (MP-GAMEPLAY-MODS)
@@ -28,17 +28,17 @@ Not released yet.
   milestone by day. 1st place gets all points, 2nd 75%, 3rd 50%, 4th 25%. (MP-SPACE-RACE-WINDOW)
 - **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
-- **In a multiplayer game, a message says when a friend reaches a milestone for the first time,**
+- **In a multiplayer game, a message says when a rival reaches a milestone for the first time,**
   or takes a first from you, in their color, also after you were away. (MP-RACE-MESSAGES)
 - **When a multiplayer game's end date has passed, the Space Race window and a message name the
   winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
-- **A friend's looped missions and supply routes keep flying in your game too,** to moons, planets
-  and that friend's stations. Hide the friend to hide them. (MP-FRIENDS-LOOPS)
+- **A rival's looped missions and supply routes keep flying in your game too,** to moons, planets
+  and that rival's stations and bases. Hide the rival to hide them. (MP-RIVALS-LOOPS)
 - **Your rivals' flags stand where they were planted, and a click opens the plaque,** which also
   says who planted the flag, for which player and exactly when. (MP-RIVAL-FLAGS)
-- **If two friends join at the same moment and get the same space center, the later one moves** to
+- **If two players join at the same moment and get the same space center, the later one moves** to
   a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 - **In a multiplayer game F9 and Load open only a save of a flight that is not merged yet,** so
   nobody loses what they have already seen of you. Rewind works as always. (MP-LOAD-RULE)

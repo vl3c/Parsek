@@ -292,7 +292,7 @@ These are binding. Quotes are the owner's words.
 - When a game is created, the part sets ticked at first are the ones the creator has installed
   (decision card "The ones the creator has installed", 2026-12-22; 7.2). This replaces the
   assumption that none is ticked.
-- Two friends who join at the same moment and get the same space center: the later one moves to the
+- Two rivals who join at the same moment and get the same space center: the later one moves to the
   next free one, before their first launch (decision card "The later one moves before first
   launch", 2026-12-22; 7.3).
 
@@ -368,10 +368,10 @@ section below still describes today's build, it names the ruling. The tasks are 
   synced basically)". This replaces, for what the others do, the ruling of 2026-11-15 that a first is announced only
   when a rival is involved (Q-14; 7.8, R7-10; built 2026-12-26).
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
-- A friend's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
+- A rival's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
   replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet, to its moons and
   to planets are built 2026-12-27, and those that dock with a station round Kerbin; supply routes 2026-12-27 too; other stations come later.
-- Known limitations "for now": the Watch camera on a friend's ship, friends in the Space Center view, and a strict game that
+- Known limitations "for now": the Watch camera on a rival's ship, rivals in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
   decide the end date when they create the game" (7.10).
@@ -430,8 +430,8 @@ most points wins.
 | Player comes back to a race another day | They load it from stock's Resume Saved, like any save, or from Start New, Multiplayer, Continue, which lists only their multiplayer games |
 | Player creates a race | They pick a race name, game mode, difficulty, shared folder, optional end date, gameplay mods and house rules, then their own name and look. A fresh save starts at day 1 at their space center |
 | Player's KSP has other gameplay mods than the game | The creator chose: either they can play without scoring, told before joining and before every load, or they cannot play. Both name the mods to install or to remove, and nothing is changed (7.2) |
-| Friend joins | They point at the shared folder, see the race and who is in it, pick a name and a free look, and get a fresh save at their own space center, on the far side of Kerbin |
-| A friend joins weeks later | The same Join. A race always has four seats; any free one can be taken at any time. The newcomer starts at day 1, sees everything the others already did as ghosts and board dates, and can still take any first by reaching it at an earlier game date |
+| Rival joins | They point at the shared folder, see the race and who is in it, pick a name and a free look, and get a fresh save at their own space center, on the far side of Kerbin |
+| A rival joins weeks later | The same Join. A race always has four seats; any free one can be taken at any time. The newcomer starts at day 1, sees everything the others already did as ghosts and board dates, and can still take any first by reaching it at an earlier game date |
 | Player launches | From their own KSC (only they can), or, when the race uses them, from any stock alternate launch site (anyone can; they need the Making History expansion, 7.3) |
 | Player launches with a part outside the game's counted part sets | It flies as usual; one message says the flight will not score and names the part; its milestones show on the board at 0 points (7.12) |
 | Player commits a flight | Their public state is written to their own subfolder of the shared folder |
@@ -1467,7 +1467,7 @@ The first page of Create and that of Join begin with how to connect (owner, 2026
 the first lines of the feature description etc."; built): every player needs the same folder, kept in step by a program
 such as Dropbox, OneDrive or Syncthing; the creator shares it in that program, and each player types where it is on their
 own PC. One line below says how a first is won, with the Mun as the example: the landing with the earliest game date is the first. The user guide's chapter "Play
-with Friends", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
+Multiplayer", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
 shared, so it says this and refuses nothing.
 
 **Create a race.** The creator sets (owner, 2026-11-15):
@@ -1979,7 +1979,7 @@ in every game.
   Island airfield): common. Any player can launch from them, exactly as stock offers them.
   The review found the catch: all of them come with the Making History expansion, and a game
   without it has none. So whether a race uses them is a race setting the creator chooses
-  (owner ruling 2026-11-14). It is off unless the creator turns it on, so a friend without
+  (owner ruling 2026-11-14). It is off unless the creator turns it on, so a rival without
   the expansion can join by default (owner, 2026-11-15). When it is on, joining needs the
   expansion, and the race's
   difficulty settings enable the sites from the start, so nobody has to travel farther than a
@@ -4202,7 +4202,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Reopening | Where is a saved multiplayer game reopened? | DECIDED 2026-12-22 (decision card "Also under Start New, Multiplayer"): from stock's Resume Saved, and from a Continue page under Start New, Multiplayer (7.2) |
 | Loading | Which saves may a player load in a running multiplayer game? | DECIDED 2026-12-24 (in words, on a decision card): only one of the current flight, as long as it is not merged; no creator's option. A load of an older state would take back flights, flags and firsts that the others already have, and loading back and forth would make every board jump (7.16) |
 | Debris | May debris pile up in a long game? | DECIDED 2026-12-26 ("we should enforce having the auto-deletion of debris option on, so that the game does not slow down"; decision card "100 for everyone"): stock's Max Persistent Debris is at most 100 in a multiplayer game, no creator's option; a player's lower number stays (7.12) |
-| Same-moment joins | Two friends join at the same moment and get the same space center? | DECIDED 2026-12-22 (decision card "The later one moves before first launch"): the later one, by an order every game agrees on, moves to the next free site before their first launch; after it both keep the site (7.3) |
+| Same-moment joins | Two rivals join at the same moment and get the same space center? | DECIDED 2026-12-22 (decision card "The later one moves before first launch"): the later one, by an order every game agrees on, moves to the next free site before their first launch; after it both keep the site (7.3) |
 
 ### 13.B Chosen by the designer, for the owner to overrule
 
@@ -4218,7 +4218,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Under "no retakes": a block lasts only while the rival's claim stands, and improving your own date never costs you the date you had | 7.11 |
 | Moving to a new PC is copying the save folder; "start over in my seat" exists only for a lost save and says what it costs | 7.2 |
 | The 60-second standing-still rule is not in the first build | 7.7 |
-| A friend's ship on a launch site stays in view while the rest of its mission goes on beside it (a pilot who walks about), an hour at most | 7.7 |
+| A rival's ship on a launch site stays in view while the rest of its mission goes on beside it (a pilot who walks about), an hour at most | 7.7 |
 | Rival sites get no map marker (how the folder location is entered is the owner's, 13.A) | 0, 7.2 |
 | Every file access is on the main thread first; one background worker that only copies files comes only with the owner's yes, as an exception to the no-threads rule, after spike S8, which runs last (question Q-18) | 15.9 |
 | A rival's docking approach, or a kerbal beside its lander, is played from the stored body-fixed positions, not relative to the other vessel | 15.5 |
@@ -4366,7 +4366,7 @@ race save created and joined; MS-1c, the headless skeleton (two simulated machin
 MS-1d, the live skeleton (a merged flight written to the shared folder, played as a ghost in a
 second game, and the same board in both). Its tasks are taken first. Right after it comes MS-1e,
 the first evening for two people: the Create, Join and Continue pages and the Space Race window
-with its table, so that two friends on two PCs can try the race before the rings are built (review
+with its table, so that two rivals on two PCs can try the race before the rings are built (review
 of 2026-12-22). The rings follow, each with its lanes: MS-2 the four sites, MS-3 edit evidence and
 self-heal, MS-4 the rival world beyond flight, MS-5 messages and the finished window, MS-6 the
 scoring rules, MS-7 looks, MS-8 the end date and no retakes, MS-9 sync tuning (spike S8, last).

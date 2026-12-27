@@ -488,7 +488,7 @@ A click that reaches the action some other way (another mod, a different button)
 
 Research, part purchases, building upgrades, hires and contracts you handle at the Space Center are on the timeline the moment you do them, with or without a flight. Archiving a recording hides its rows only; its rewards stay and its ghost still flies.
 
-## Play with Friends
+## Play Multiplayer
 
 Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. Whoever creates the game shares that folder with the others in that program, and each player types where it is on their own PC. First on the Mun is the earliest landing by game date: rewind and fly earlier to win. The same holds for every other first.
 
@@ -496,20 +496,20 @@ Up to four players fly in the same solar system, each in their own time and in t
 
 **Create a game**
 
-1. Make an empty folder inside your Dropbox, OneDrive or Syncthing folder. Share it with your friends in that program, and let them change files in it.
+1. Make an empty folder inside your Dropbox, OneDrive or Syncthing folder. Share it with the other players in that program, and let them change files in it.
 2. Set the folder to always stay on your PC (in OneDrive "Always keep on this device", in Dropbox "Make available offline").
-3. In KSP's main menu pick **Start New**, **Multiplayer**, **Create a game** and give the path of the folder. You can paste it from Windows Explorer ("Copy as path"): quotes around it are taken off. **Check** says whether Parsek can use the folder. It cannot tell whether the folder is shared, so look in the program itself when a friend does not find the game.
+3. In KSP's main menu pick **Start New**, **Multiplayer**, **Create a game** and give the path of the folder. You can paste it from Windows Explorer ("Copy as path"): quotes around it are taken off. **Check** says whether Parsek can use the folder. It cannot tell whether the folder is shared, so look in the program itself when another player does not find the game.
 
 **Join a game**
 
 1. Accept the folder in the same program and wait until it is on your PC. Set it to always stay there.
-2. Pick **Start New**, **Multiplayer**, **Join a game** and give the path of the folder on your PC. It is usually another path than your friend's.
+2. Pick **Start New**, **Multiplayer**, **Join a game** and give the path of the folder on your PC. It is usually another path than the creator's.
 
 **Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.
 
 **The save opens only with Parsek.** KSP without it, or with a Parsek older than 1.1.0, lists a multiplayer save as incompatible and does not open it. The save itself is not harmed. To open one without Parsek anyway, copy the save's folder first, since KSP alone may destroy ships that stand at another space center than its own. Then, in a text editor, change the line `version = 0.0.0.Parsek` near the top of each `.sfs` file of the copy to `version = ` and the number behind `parsekRealVersion` in the same file.
 
-**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. A milestone gives the first player all its points, the 2nd 75%, the 3rd 50% and the 4th 25%; the earliest date in the game counts as first. When a friend reaches a milestone for the first time, a message in their color says so, with the day and the place, or that they took a first from you; what came while you were away or in a flight is told at the Space Center. A friend's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. A mission a friend loops flies again and again in your game as well, by your own date, also when that friend has stopped playing. This works for loops round one planet, to its moons and from one planet to another without a dock, and for a loop that flies from the ground to your friend's station round Kerbin: the ship docks with that station where your game shows it. A loop that starts at a station is not among them yet. Round one planet and to its moons each launch has to leave after the one before is over; on a long trip between planets you see all the ships that are on their way at once. To a moon you see the launches that friend's game has planned, up to twelve ahead, and to another planet the next two of each ship. Of every other loop you see the flight once. A friend's supply route flies in your game in the same way for as long as it sends ships: while it waits, no new ship leaves in your game either, and once it is paused or deleted there are none. What a route carries, what it costs and why it waits stays with that friend. Many routes are not among them yet, such as those that start at a station; of these you see the recorded flight once. When a friend turns a loop off, it stops in your game at that date, from your next scene on. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
+**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. A milestone gives the first player all its points, the 2nd 75%, the 3rd 50% and the 4th 25%; the earliest date in the game counts as first. When a rival reaches a milestone for the first time, a message in their color says so, with the day and the place, or that they took a first from you; what came while you were away or in a flight is told at the Space Center. A rival's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. A mission a rival loops flies again and again in your game as well, by your own date, also when that rival has stopped playing. This works for loops round one planet, to its moons and from one planet to another, and for most loops that start at or dock with that rival's stations and bases: the ship docks where your game shows the station. Round one planet and to its moons each launch has to leave after the one before is over; on a long trip between planets you see all the ships that are on their way at once. To a moon you see the launches that rival's game has planned, up to twelve ahead, and to another planet the next two of each ship. Of a loop your game cannot show you see the flight once. A rival's supply route flies in your game in the same way for as long as it sends ships: while it waits, no new ship leaves in your game either, and once it is paused or deleted there are none. What a route carries, what it costs and why it waits stays with that rival. When a rival turns a loop off, it stops in your game at that date, from your next scene on. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
 
 **The Space Race window** opens with the **Space Race** button in the Parsek window and has three tabs:
 
@@ -521,7 +521,7 @@ Up to four players fly in the same solar system, each in their own time and in t
 
 Point at a milestone to read its date to the second, the ship, why it brings no points if it does not, and how to see that flight. Point at the line under a name to read what is different there.
 
-**No retakes** is a choice of the creator. With it on, flying earlier does not take a first back once your game shows that a friend was there first. You then get the points of the next place.
+**No retakes** is a choice of the creator. With it on, flying earlier does not take a first back once your game shows that a rival was there first. You then get the points of the next place.
 
 ## Automatic Behaviors
 

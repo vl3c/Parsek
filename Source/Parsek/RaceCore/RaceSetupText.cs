@@ -16,8 +16,8 @@ namespace Parsek
         /// </summary>
         private const string SameFolder = "Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. ";
         internal const string ConnectCreate = SameFolder
-            + "In that program, share it with your friends. Each of them picks Join a game and types where it is on their own PC.";
-        internal const string ConnectJoin = SameFolder + "Your friend shares it with you in that program. Type or paste where it is on this PC.";
+            + "In that program, share it with the other players. Each of them picks Join a game and types where it is on their own PC.";
+        internal const string ConnectJoin = SameFolder + "The creator of the game shares it with you in that program. Type or paste where it is on this PC.";
         /// <summary>Short enough for one line of a page.</summary>
         internal const string HowToWin = "First on the Mun is the earliest landing by game date: rewind and fly earlier to win.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
@@ -276,7 +276,7 @@ namespace Parsek
         internal static string PlayersFound(int count)
         {
             return (count == 1 ? "1 player" : count.ToString(CultureInfo.InvariantCulture) + " players")
-                + " found. If a friend is missing, wait until your sync program has finished, then check again.";
+                + " found. If somebody is missing, wait until your sync program has finished, then check again.";
         }
 
         /// <summary>When a game ends, in this PC's time.</summary>

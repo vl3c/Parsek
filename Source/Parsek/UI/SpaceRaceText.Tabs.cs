@@ -19,7 +19,7 @@ namespace Parsek
         internal const string Rule = "The earliest date is 1st and gets all points. 2nd gets 75%, 3rd 50%, 4th 25%.";
         internal const string RuleHover = "On the same game day the exact second decides. Players who were there in the same second share.";
         internal const string FreePlace = "Free place";
-        internal const string FreePlaceHint = "a friend can join any time";
+        internal const string FreePlaceHint = "a rival can join any time";
         internal const string NoMilestoneYet = "No milestone yet.";
         internal const string You = "you";
         internal const string PointsWord = "points";
