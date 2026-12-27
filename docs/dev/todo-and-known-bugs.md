@@ -64,6 +64,57 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career, not flown]
+
+- Seen: near one planet a loop flies one ship at a time (`route-and-loop-rules.md`, "Loops too", owner 2026-12-25), but a loop nobody gave an interval sent a ship every 10 s or 20 of them for each flight. A Mun or Minmus flight then left at times its moon was somewhere else.
+- Cause: the interval a mission is made with (10 s) and Auto were read as if the player had asked for that many copies (`MissionLoopUnitBuilder`, the overlap cadence from `ComputeEffectiveLaunchCadence`), and `LaunchPlan.AsRecorded` and `TimeByWholePeriods` kept it. Only the methods that aim a flight launched one ship at a time.
+- Fix: an interval nobody set (`IsUntouchedInterval`) makes the overlap cadence the span clock's own (`LaunchSettings.UntouchedFliesOneShip`). An interval set by hand is flown as before. Between planets a flight aimed at its planet still sends a ship in every window; one on its recorded timing (`forceFaithfulLoopPlayback`, or a flight no method aims) flies one ship at a time too. A flight that goes on round the Sun for longer than one window stays a tour (`OverlapsAtItsWindows`): the one ship at a time alone would have turned it like a moon flight and left its burns out there up to 1,400 km off their path.
+- A loop that ran before (`loopRules107FromUT`, design 7.5a "One ship at a time"): every ship under way flies to its end, no other leaves on the old clock, and the first launch of today's timing follows. A loop with an interval set by hand hands over alike, from 1.0.5 too, also where its new timing still sends several at once: before that one shorter than its flight lost every ship at the first load after the update.
+- An update straight from 1.0.5 still dropped them where no rule of 1.0.6 times the loop (2026-12-27, second review): `TryBuildOnItsClock` asked `TimingRulesMatter` alone, and a flight whose own lander is no station any more is a plain loop on another clock than 1.0.5's. Round Kerbin every 42,556 s or 120,574 s, and a long stay round the Mun every 9,000, 68,270 or 273,082 s, lost every ship. Such a loop is now built by the rules of 1.0.5 too and hands over when its launches differ (`SameLaunchesFrom`); one that launches as it did hands over nothing. Test: `ShipsAtTheUpdateTests`, whose 1.0.5 side now comes from the 1.0.5 rules themselves: before, it went through the same early return and compared the loop with itself.
+- Tests: `OneShipAtATimeTests`, `TourReplayTests`, `ForgedMatrixTests`, `MoonTurnLoopTests.ALoopThatFliesSeveralAtOnce_KeepsDoingSo`.
+- Docked time on the ground is left out of such a loop too: `MissionLoopUnitBuilder.ApplyStayCuts` no longer refuses it with `overlapping-copies` (that refusal is for an interval the player set). Of the committed flights the two rover routes, the rover relays and the miner's launch leave sooner by it. Tests: `MissionStayCutsTests.TheInterval`, `CommittedFixtures_OnlyTheGroundDocksChange`, `OneShipAtATimeTests.DockedTimeOnTheGround_IsLeftOut_ButNotOfTheShipsUnderWay`.
+- Lanes: GS-12, V16M, V16T, V28M, V29M and V30M asked for the old launches. Their patterns and jump times are changed and read against a headless build of each, NOT FLOWN YET (`autotest-status/2026-12-27-loops-one-ship-at-a-time.md`). V8F asked for copies of a flight between planets on its recorded timing: it sets 30 s by hand now. LX-1, LX-2, SWS-2 and FW-21 launch first at the same time and repeat as often, without the copies in between.
+
+---
+
+## ~~LOOP-OWN-SHIPS-READ-AS-STATIONS: a loop misses its moon because it takes its own lander or kerbal for a station~~ [FOUND 2026-12-27 in the owner's career; mission loops, high; FIXED 2026-12-27, computed on that career, not flown]
+
+- Seen: a Mun and a Minmus landing with crew missed their moon by 2 to 10 times the radius of its space, another Minmus landing by up to 39, and a second Mun landing waited for its own lander.
+- Cause: `MissionPeriodicity.ResolveAnchorCandidate` counted as the mission's own only the vessel the mission starts with. A part of the recording flown beside the flight's own lander or a kerbal on EVA named a station; two of them were a "multi-rendezvous" (`UnsupportedRendezvous`), and then no launch rule applied.
+- Fix: `OwnShips` (read by `MissionTripReader.ReadOwnShips`) says which vessels came with the flight, by where each recording of the tree came from: split off from the ship, not docked or boarded from another flight. They ask for nothing. A station stays a station, also when its own recording lies in the tree or is the first one the loop flies (`HasNot`), and so does a half of an undock that may be one. A pid counts only with its launch, and not at all where a half that may be a station bears it: the docked pair such a flight began as has the pid of one of its halves (`OwnShips.AddUnknown`), and the loop of one was timed by the wrong half and slid 244 m past its station with every launch.
+- A ship of another flight that the crew boarded and brought down, or that was recovered or lost, asks for nothing either: it is no longer where they met (rules file, the table of clocks: "something the flight itself moved elsewhere"). While it stays in orbit it is waited for as before.
+- Routes name their stations by their stops and are not changed. `MissionTrip` reads its stops as before.
+- After it: the first two meet their moon exactly at every launch. The third needed LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME too. A flight that stays round Kerbin, lets its lander go in orbit and docks with it again leaves 104 s sooner and then once a day (21,549 s) where it took 21,969 s: it waited not only for the turn of the pad but also for its own lander's orbit (`turned-ground-launch`, period 2,739 s), as for a station; now for the pad alone (`whole-periods`). All its checks read the same.
+- Tests: `OwnShipsTests`, `ForgedSaveTests`, `MotherShipTests.ALanderRecordedAgainstItsShip_IsNoStationTheLoopWaitsFor`.
+
+---
+
+## ~~LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME: a looped Minmus landing and back leaves years apart and still passes beside Minmus~~ [FOUND and FIXED 2026-12-27 with LOOP-OWN-SHIPS-READ-AS-STATIONS; mission loops, medium; computed, not looked at in the game]
+
+- One Minmus landing of the owner's career had no foreign ship any more, but no method that turns or aims it fitted: it left on whole periods, first some 3,270 Kerbin days ahead, and passed 0.4 to 0.9 of the radius of Minmus' space beside its recorded way in. Now it leaves 13 days ahead and then about every 23, and meets Minmus exactly.
+- Cause: 1,140 s after it leaves Minmus' space the ship burns 166 m/s, more than the 143 m/s a new burn on the way may cost, and then coasts home for 175,000 s. Only the coast next to the edge was aimed again, and 1,140 s are too short to turn anything.
+- Fix (`MoonBend.EarlyBurn.cs`, `MoonBends.BurnSoonAfterTheEdge`): where the last burn dearer than that limit comes within the first tenth of the way home, the coast after it is the one aimed again. The ship leaves the moon as recorded, flies on to the burn with the moon's motion of that launch, burns at the recorded instant, and the burn itself is what changes. Its change counts as the new burn and has the same two limits (143 m/s for Minmus, 44 degrees). Tried only when nothing else turns the flight, so no other flight changes: launches of 46 committed fixtures and 249 forged flights are the same.
+- Also: a vessel left on the ground, on record with its place alone or with gaps between its sections, counts as standing (`StandsOnTheGround`), no longer as one that "flies on beside" the landing.
+- Neither is used by a supply route or by a run that left on the timing of 1.0.6 (`LaunchSettings.KeepsEarlyBurns`, `KnowsLoneStands`).
+- Not covered: a big burn shortly before the ship arrives at a moon, a flight to several moons of one planet, and routes. None is known to need it.
+- Tests: `MoonAimTests.ABurnSoonAfterTheMoon_Stays_AndTheCoastAfterItIsAimed`, `AFlightThatCanBeAimedFromTheEdge_KeepsNoBurnApart`, `LandingAfterLapsTests.AVesselLeftAloneOnTheGround_StandsThere`, `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
+
+---
+
+## ~~FAR-WATCH-HANDBACK-GROUND-TILTED: a landed ship is put back in the ground after a far watch and thrown up~~ [FOUND 2026-12-27 by the test flights CLG-2 and CLG-3; far watch, high; FIXED 2026-12-27, flown green in FW-42 `2026-12-27_1948`]
+
+- A lander on the Mun watched a looped ghost in Mun orbit for 220 s. Back at the ship it stood 1.7 m in the ground (rest height 4.108 m, then 2.415 m) and was thrown up at 25 m/s; the same in a second flight, and 0.54 m on Duna after 15 s.
+- Cause: the ground tile under a ship is not a child of the planet in KSP (`PQ.SetupQuad` puts the deepest level under `PQS.LocalSpacePQStorage`). High up the frame is inertial and `CelestialBody.CBUpdate` turns the planet; the tile keeps its old rotation, and stock's correction (`PQ.PreciseUpdateSubQuadsPosition`) writes its position only. A watch round the ship's own planet keeps the tiles (`PQSMod_CelestialBodyTransform` only deactivates the sphere), so they come back tilted by the spin over the time away.
+- Proof: that tilt times the ship's distance from its tile's centre is the error in all four flights: 220.3 s, 0.571 degrees, 170 m, 1.69 m; 223.0 s, 1.72 m; Duna 15.3 s, 0.54 m; Duna 6.5 s, 0.23 m. When the watch went to another planet or moon the ground was built anew and the ship was right to 0.1 m. The error grows with the time away: an hour on the Mun would be 28 m.
+- The Duna ship that was 0.23 m off was under the 0.5 m bound, so it was lifted onto the tilted ground and its altitude was saved that way until the next hand-back.
+- Stock then let the ship go in the ground: `Vessel.GoOffRails` skips its ground check for a landed ship whose stored terrain levels equal the planet's.
+- Fix: whenever the watch is back in the rotating frame of a planet, tiles that do not have the planet's rotation get it, with stock's own position correction after (`FarWatchTerrainAlign`; line `kept ground turned back to the body`). Second layer: a ship is not released while its ground is over 0.5 m from its rest height (`FarWatchHandbackGround.IsOffItsGround`). The tiles are checked again, after 2 s stock builds the ground anew once, and after 30 s the ship stays on rails where it was saved until the ground is right. After 60 s more on ground that is there and stays off, it is put on that ground and released.
+- A root part that rests about 0.1 m up (a landed probe) comes back a few centimetres under its surface, where stock's ray from the root misses it or reads what is below a runway. The height is therefore signed and read over the whole column of the root (`ReadGroundHeight`), and such a ship is lifted and released. The highest surface within 0.25 m of the rest height counts, so a slab wins over the terrain just under it. No committed fixture has a landed ship with a root that low (the lowest that is no debris, flag or kerbal is over 0.4 m), so this case has unit tests and no lane.
+- Not from here: the exit of a Mission Rewatch loads a save, which builds all ground anew (`PSystemSetup.OnSceneChange`), and a time jump beside the ship does not turn the planet in the rotating frame (`CBUpdate` moves `Planetarium.InverseRotAngle`). A jump or warp during a far watch adds to the time away and is covered.
+- Tests: `FarWatchTerrainAlignTests`, `FarWatchGroundMismatchTests`.
+
+---
+
 ## ~~FLYBY-ENDS-SUBORBITAL: a fly-by that leaves its last body is shown as ended suborbital~~ [FOUND 2026-12-27 by the owner on an Eeloo fly-by; Missions, Recordings, Timeline and Profile words, medium; FIXED 2026-12-27]
 
 - Seen: a probe passed Eeloo 10 km up and leaves the Sun for good. The Missions row, its summary line, the Mission Log and the Profile all said Suborbital. The Profile also gave `reached 115,056 km` for the pass (the edge of Eeloo's sphere), and the Summary's bodies left Eeloo out.
@@ -93,11 +144,35 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, high; OPEN]
+## ~~GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT: a dropped stage steps up to 200 m aside where its recorded points end~~ [FOUND 2026-12-27 by the ghost comparison, seen in the game's samples and log; replays and loops, low; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Past its last recorded point a stage is drawn on its predicted orbit, and what the two lie apart at that point fades over 5 to 10 s (`ParsekFlightGhostPositioner.TryResolvePredictedOrbitTailContinuityOffset`). The point was placed over the ground where the planet stood in the frame that asked first, the orbit where it was at the point's own time. So the offset held the turn of the planet between the two: about 176 m for each second at Kerbin's surface, more further out.
+- Proof: two runs of CLG-1 replay one recording. The log gives `rawMeters=45.04` when the first frame past the point is 0.256 s late and `rawMeters=19.50` when it is 0.111 s late (rec 40f18aac). The value was kept for the whole fade. High warp makes the first frame late, so the step was largest there.
+- Fix: `ContinuityAnchorInSpace` takes the point back to where it was in space at its own time, on top of the turn a loop draws the stretch before it with. The Space Center has the same rule (`ParsekKSC.TryResolveKscTailPose`). In a loop the offset is measured anew each frame, because every launch turns the point by another amount, and a stage recorded beside its parent now takes its parent's turn (it took none). The map icon has no fade and was right. A tail that starts more than 30 s after the last point (the slide) measured both sides alike already.
+- Tests: `GhostJointStepTests` (the replay, the same stage beside its parent, two launches of a loop, an orbit that starts 8 s later, the Space Center).
+
+---
+
+## ~~LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight~~ [FOUND 2026-12-27 by the career loop sweep; mission loops, high; FIXED 2026-12-27, computed on that career, not looked at in the game]
 
 - Missions 47 and 53, and a few metres in 52. In 47 the lander of the flight still stands in orbit as a real ship, so the loop takes it for a station (`station=674585384 name='Mun 9 - CL Lander' inPlace=true ... -> the loop flies to the real one`): at the dock its two ships are 18.4 km apart, and at the undock (recorded 85461082.6) the looped ship jumps by 19 km. In 53 the probe starts beside the real mother ship where that stands today, 111 m from its place, and steps over to its own path within half a second.
 - Cause in 47: `StationsAsFlown.Judge` asks whether the station came along with the flight only when the real one is not in place. Cause in 53: `RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose` (through `ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`) binds any real ship of the same launch and leaves out only the stations listed as flown as recorded.
-- To decide with the fix: a ship of the looped flight itself is never its station. A real station that the flight only visited stays one.
+- Fix, 47: the ships that came with the flight are no stations any more (LOOP-OWN-SHIPS-READ-AS-STATIONS, `OwnShips`).
+- Fix, 53 and 52: `MissionLoopUnitBuilder.WithVesselsAsRecorded` (`.OwnShips.cs`) puts the same ships on the list of vessels a loop has as recorded (`LoopUnit.StationsAsRecorded`), which both views already read before they place a ghost beside a real ship (`ParsekFlight.LiveLaunchMatchedAnchorFor`, `IsReadAsRecorded`). Ships of a loop that parted from it carry the same list.
+- Stays as it was: a real station the flight only visited, a vessel that cannot be told from one, a pid that a vessel of another flight bears too, supply routes, plain replay, Mission Rewatch and Re-Fly (none of them reads the list). A run still under way on the timing of 1.0.6 docks with the real ship it was sent to and ends as it left.
+- A real ship more than 200 m from its recorded place took no part already (`StationLeaveBlend.IsOutOfDockingRange`), so only one near the looped ship drew it aside.
+- Left: where the other ship's recording has ended and the ship has one sample of its own, the ghost is gone for that stretch when no real ship stands in for the other: one Minmus landing of the career, 2.8 s after an undock. It was drawn beside the real one there, and jumped 560 m at the end of the stretch. A replay with no real ship up has the same hole (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE is its neighbour).
+- Tests: `MotherShipTests.ALanderWithTheRealMotherShipNearby_ClosesInOnTheDrawnOne` (91 m off instead of 11 without the fix), `OwnShipsTests.TheVesselsAlwaysDrawnAsRecorded_AreTheShipsOfTheFlight`.
+
+---
+
+## ~~LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP: on a loop turned to its moon a lander docks beside its mother ship, not with it~~ [FOUND 2026-12-27 by `MotherShipTests` on forged flights; mission loops, high; FIXED 2026-12-27, computed, not seen in the game]
+
+- Seen: a forged Mun flight whose lander goes back up to its mother ship: 299 s before the dock the two are drawn 454 km apart, on a Minmus flight 140 km. The same with and without a real ship in orbit.
+- Cause: near its mother ship the lander is recorded relative to it. The mother ship is recorded as an orbit there, and `RelativeAnchorResolver` gives that recorded orbit, while the mother ship itself is drawn on the orbit turned to where the moon is now. Tours to other planets had this rule already.
+- Fix: `GhostPlaybackLogic.IsBesideAShipOfItsTour` also answers for a loop whose path is turned or aimed at each launch: beside a ship that came with the flight (`LoopUnit.OwnShips`) the lander is drawn from its own samples, which take the turn. Flight view and map read the same answer. Beside a real station nothing changed, nor in supply routes and in loops that fly as recorded.
+- A recording without samples of its own beside the ship keeps the old picture.
+- Tests: `MotherShipTests.ALanderRecordedAgainstItsShip_ClosesInOnIt`, the Mun and Minmus rows (454 and 140 km off without the fix).
 
 ---
 
@@ -128,9 +203,37 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 - Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off.
 - Cause: a stretch beside another ship of the flight is drawn from the ship's own samples, which take the launch's turn. A section ends up to a sample interval after its last one, and there the ship was put beside the other ship's recorded orbit, which nothing had turned (`ParsekFlightGhostPositioner.TryResolveRecordedRelativeAnchorPose`; the edge branch is never reached). The same in a piece of 0.04 s between two such stretches, which the second of them draws.
-- Fix: there the ship goes on along its own path, for at most 3 s, else the other ship's orbit takes the turn it is drawn with (`TurnOrbitAnchorWithTheShip`), and the short piece counts as beside that ship (`GhostPlaybackLogic.IsBesideAShipOfItsTour`). Tests: `TourDrawingTests.AShipBesideTheShipOfTheTour_StaysThere_PastItsLastSample`.
+- Fix: there the ship goes on along its own path, for at most 3 s, else the other ship's orbit takes the turn it is drawn with (`TurnOrbitAnchorWithTheShip`), and the short piece counts as beside that ship (`GhostPlaybackLogic.IsBesideAShipOfItsTour`). Tests: `TourDrawingTests.AShipBesideTheShipOfTheTour_StaysThere_PastItsLastSample`; for a flight turned to its moon `MotherShipTests.ALanderOfAFlightTurnedToItsMoon_StaysWithItsShip_PastItsLastSample` (without it 140 to 454 km off).
+- Mission 34, a lander beside its mother ship: for 0.1 s after the last sample of a Relative section (recorded 28018752.53 to .63) it is 157 km off, on the orbit the mother ship was recorded on. The map does the same at recorded 28018566.7. The same cause and the same fix.
 - Mission 51, recorded 150423689.80 to .83, was an error of the check and not of the game: round the Sun a launch hands out orbits alone and the ship is on its arc all the time, but `ReplayProbe.BesideLiveStation` read the recorded sections there. There is no hole between two arcs. The probe asks what the launch hands out now.
 - Left: in mission 48 the map has no icon for the lander for those 1.3 s (`RelativeNotCovered`), as in a plain replay.
+
+---
+
+## ~~GHOST-GONE-BEFORE-ITS-COAST: a ship vanishes for up to three seconds between its last sample beside a ship it left behind and its coast~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; FIXED 2026-12-27, computed]
+
+- Mission 34, a mother ship on its way up from Minmus with its lander left in orbit: gone for 2.76 s at recorded 28019265.2, with everyone aboard (seven recordings, one leg).
+- Cause: the recorder closed a Relative section on the first sample of the next coast, so the section holds one sample and an orbit-only one follows. The lander it is recorded beside had ended 90 s earlier, and one sample draws nothing by itself.
+- Main has it too: the map icon is refused there at the same time (`RelativeNotCovered`, all three launches), and so is a replay without the lander still flying. The loop's ship in flight was drawn on main only because the lander is still a real ship in that career and the loop was put beside it, 159 km off; since LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION it is not, and the gap shows.
+- Fix: such a section goes on along the last stretch of the section before it, for at most 3 s (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, which flight, the map and the Space Center all ask). Test: `ParentAnchoredSectionSeamTests.LoneSampleBeforeACoast_GoesOnAlongTheWayItCame`.
+
+---
+
+## GHOST-ONE-TICK-BEHIND-WHERE-A-SECTION-BEGINS: a ghost is a metre or two behind for one or two frames where a recorded section begins [FOUND 2026-12-27 by the career loop sweep, computed, too short to see; recorder, visual, very low; OPEN]
+
+- Mission 34, two kerbals beside their ship: 1.37 m off for about 0.04 s at two section starts (recorded 28019233.68, 28019163.64). The sweep's limits there are 1.255 m and 0.553 m.
+- Cause, read from the samples: a new section begins with two samples of one time whose places over the ground differ by one physics tick of ground motion (0.02 s at 137 m/s, 2.74 m). The first one's place is a tick old (`FlightRecorder.SeedBoundaryPoint`, `SeedRelativeBoundaryPoint`). The short gap to the section before is drawn towards that one, so the ship is half a tick behind; a kerbal drawn from its own samples is right.
+- Main has it too: the first of the two is there with the same 1.36987 m, also at today's launch dates. At the second one main draws the kerbal from its ship, so both are behind together.
+- Direction: the recorder takes the place and the time of a section's first sample from one tick. Flights recorded already stay as they are.
+
+---
+
+## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
+
+- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground and a rover show the same for 16 to 270 s.
+- A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
+- Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14). Main's own sweep has it where a mission flies one ship: mission 40, a lander on the ground, 273.8 s.
+- Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
 
 ---
 
