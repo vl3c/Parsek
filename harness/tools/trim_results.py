@@ -18,14 +18,17 @@ does nothing.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import shutil
 import subprocess
 import sys
 import time
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS_DIR = os.path.dirname(_HERE)
@@ -46,6 +49,7 @@ GIT_PATHS = ("docs", "harness", "scripts", "Source", "CHANGELOG.md", ":!harness/
 # Umbrella folders (outside git) with notes and evidence, and how deep to read them.
 UMBRELLA_TEXT = (("docs", 6), ("logs/flights", 3), ("logs/for-threads", 3))
 TEXT_SUFFIXES = (".md", ".txt", ".tsv", ".csv", ".json", ".html")
+NOTE_SUFFIXES = TEXT_SUFFIXES + (".toml", ".py", ".cs", ".ps1", ".sh", ".yml")
 TEXT_MAX_BYTES = 5 * 1024 * 1024
 GIT_TIMEOUT_SECONDS = 120
 
@@ -105,12 +109,45 @@ def _text_stamps(root: str, depth: int) -> Set[str]:
     return out
 
 
+def _uncommitted_stamps(worktree: str) -> Set[str]:
+    """Stamps in the changed and untracked text files of one worktree."""
+    if not os.path.isdir(worktree):
+        return set()      # listed by git, but its folder is gone
+    out: Set[str] = set()
+    for rel in set(_git(worktree, "ls-files", "-z", "-m", "-o", "--exclude-standard", "--",
+                        *GIT_PATHS).split("\0")):
+        path = os.path.join(worktree, rel)
+        if not rel.lower().endswith(NOTE_SUFFIXES) or not os.path.isfile(path):
+            continue
+        try:
+            if os.path.getsize(path) <= TEXT_MAX_BYTES:
+                with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                    out |= rt.citation_stamps(fh.read())
+        except OSError as exc:
+            raise CitationError("cannot read %s: %s" % (path, type(exc).__name__))
+    return out
+
+
+def committed_saves(worktree: str) -> Set[str]:
+    """Names below ``harness/fixtures/saves`` on main, on multiplayer and at this worktree's
+    head. Raises ``CitationError``."""
+    out: Set[str] = set()
+    for rev in ["HEAD"] + _git(worktree, "for-each-ref", "--format=%(objectname)",
+                               "refs/remotes/origin/main",
+                               "refs/remotes/origin/multiplayer").split():
+        out |= {line.rsplit("/", 1)[-1] for line in
+                _git(worktree, "ls-tree", "--name-only", rev, "--", ":/harness/fixtures/saves/"
+                     ).splitlines()}
+    return out
+
+
 def collect_citations(worktree: str, umbrella_root: str) -> Set[str]:
-    """Every run minute cited by main, by the head of any worktree on this PC, by this
-    worktree's uncommitted files or by the umbrella's notes. Raises ``CitationError``."""
-    heads = {line.split()[1] for line in
-             _git(worktree, "worktree", "list", "--porcelain").splitlines()
+    """Every run minute cited by main, by the head or an uncommitted file of any
+    worktree on this PC or by the umbrella's notes. Raises ``CitationError``."""
+    listed = _git(worktree, "worktree", "list", "--porcelain").splitlines()
+    heads = {line.split()[1] for line in listed
              if line.startswith("HEAD ") and set(line.split()[1]) != {"0"}}
+    paths = [line[len("worktree "):] for line in listed if line.startswith("worktree ")]
     refs = _git(worktree, "for-each-ref", "--format=%(objectname)",
                 "refs/remotes/origin/main", "refs/remotes/origin/multiplayer").split()
     if not refs:
@@ -121,8 +158,9 @@ def collect_citations(worktree: str, umbrella_root: str) -> Set[str]:
     for i in range(0, len(revs), 20):
         out |= rt.citation_stamps(_git(worktree, "grep", "-hoE", rt.CITATION_GREP,
                                        *revs[i:i + 20], "--", *GIT_PATHS, ok=(0, 1)))
-    out |= rt.citation_stamps(_git(worktree, "grep", "--untracked", "-hoE", rt.CITATION_GREP,
-                                   "--", *GIT_PATHS, ok=(0, 1)))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for stamps in pool.map(_uncommitted_stamps, paths):
+            out |= stamps
     for rel, depth in UMBRELLA_TEXT:
         path = os.path.join(umbrella_root, *rel.split("/"))
         if os.path.isdir(path):
@@ -157,6 +195,7 @@ class Item:
 @dataclass
 class Plan:
     results_dir: str
+    umbrella_root: str
     items: List[Item] = field(default_factory=list)
     kept: Dict[str, List[int]] = field(default_factory=dict)   # reason -> [runs, bytes]
 
@@ -179,13 +218,65 @@ def _log_archived(results_dir: str, archive_root: str, run_id: str) -> bool:
                and r.get("bytes") == gz and r.get("sourceBytes") == size for r in rows or ())
 
 
+def results_dir_problem(results_dir: str, umbrella_root: str) -> Optional[str]:
+    """Why nothing below ``results_dir`` may be trimmed, None when it may: it must be a
+    ``harness/results`` folder inside the umbrella, reached through no link."""
+    path = os.path.normcase(os.path.abspath(results_dir))
+    root = os.path.normcase(os.path.realpath(umbrella_root))
+    if not path.endswith(os.path.join(os.sep + "harness", "results")):
+        return "not a harness results folder"
+    real = os.path.normcase(os.path.realpath(results_dir))
+    if not real.startswith(root.rstrip(os.sep) + os.sep):
+        return "outside the Parsek folder"
+    # The umbrella itself may be reached by another spelling; below it nothing may be a link.
+    named = os.path.normcase(os.path.abspath(umbrella_root))
+    if real != os.path.join(root, os.path.relpath(path, named if path.startswith(named)
+                                                  else root)):
+        return "reached through a link"
+    return None
+
+
+def _spec_text(results_dir: str, scenario: Optional[str]) -> Optional[str]:
+    """The run's scenario spec: from the worktree that holds the results, or from this one
+    when only the results are left of it (``--salvage``)."""
+    specs = os.path.join(os.path.dirname(results_dir), "scenarios")
+    if not os.path.isdir(specs):
+        specs = os.path.join(_HARNESS_DIR, "scenarios")
+    try:
+        with open(os.path.join(specs, "%s.toml" % scenario), "r", encoding="utf-8") as fh:
+            return fh.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _harness_log(archive_root: str, run_id: str) -> Optional[str]:
+    """The run's archived harness log; None when missing or unreadable."""
+    adir = os.path.join(archive_root, run_id)
+    try:
+        text = ""
+        for name in sorted(os.listdir(adir)):
+            if name.endswith("_harness.log.gz"):
+                with gzip.open(os.path.join(adir, name), "rt", encoding="utf-8",
+                               errors="replace") as fh:
+                    text += fh.read()
+        return text or None
+    except (OSError, EOFError, zlib.error):
+        return None
+
+
 class Citations:
-    """``collect_citations``, read once and only when an old enough run needs it (it takes
-    about 15 s; most runs are recent)."""
+    """What only git and the documents know, each read once and only when an old enough run
+    needs it (most runs are recent): the cited minutes (call it) and ``saves()``."""
 
     def __init__(self, worktree: str, umbrella_root: str):
         self._where = (worktree, umbrella_root)
         self._stamps: Optional[Set[str]] = None
+        self._saves: Optional[Set[str]] = None
+
+    def saves(self) -> Set[str]:
+        if self._saves is None:
+            self._saves = committed_saves(self._where[0])
+        return self._saves
 
     def __call__(self) -> Set[str]:
         if self._stamps is None:
@@ -193,10 +284,15 @@ class Citations:
         return self._stamps
 
 
-def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[str]],
+def build_plan(results_dir: str, umbrella_root: str, citations: "Citations",
                now: float, keep_days: float = rt.KEEP_DAYS) -> Plan:
-    """What would go from one results dir. Reads only. Raises ``CitationError``."""
-    plan = Plan(results_dir)
+    """What would go from one results dir. Reads only. Raises ``CitationError``, and
+    ``ValueError`` for a folder that may not be trimmed (``results_dir_problem``)."""
+    problem = results_dir_problem(results_dir, umbrella_root)
+    if problem:
+        raise ValueError("%s: %s" % (results_dir, problem))
+    archive_root = os.path.join(umbrella_root, *hlib.RESULTS_ARCHIVE_RELPATH)
+    plan = Plan(results_dir, umbrella_root)
     runs: Dict[str, List[Tuple[str, str]]] = {}
     names = set(os.listdir(results_dir))
     for name in sorted(names):
@@ -235,6 +331,10 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
         facts = rt.RunFacts(run_id, newest, ok, archived.get("verdict") if ok else None,
                             run_id + rt.KEEP_MARKER_SUFFIX in names)
         reason = rt.decide_run(facts, (), now, keep_days)
+        if reason == rt.REASON_OK and not rt.flew_committed_saves(
+                _harness_log(archive_root, run_id),
+                _spec_text(results_dir, rt.run_scenario(run_id)), citations.saves()):
+            reason = rt.REASON_PRIVATE
         if reason == rt.REASON_OK:
             reason = rt.decide_run(facts, citations(), now, keep_days)
         before = plan.bytes
@@ -266,17 +366,21 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
 
 def apply_plan(plan: Plan, now: float, keep_days: float = rt.KEEP_DAYS) -> Tuple[int, int, int]:
     """Delete the plan's items; ``(items, bytes, failed)``. Each is checked again right
-    before: still directly in this results dir, no link, unchanged since the cut."""
+    before: in this results dir, which is inside the umbrella, reached through no link and
+    unchanged since the cut."""
     root = os.path.realpath(plan.results_dir)
     cutoff = now - keep_days * 86400.0
     done, freed, failed = 0, 0, 0
     per_run: Dict[str, List[int]] = {}
     for item in plan.items:
         try:
+            if results_dir_problem(plan.results_dir, plan.umbrella_root):
+                raise OSError("outside the Parsek folder")
             rel = os.path.relpath(os.path.realpath(item.path), root)
             top = rt.split_bulky_dir(rel.split(os.sep)[0])
             if rel.startswith("..") or os.path.isabs(rel) or top is None \
-                    or top[0] != item.run_id or _is_link(item.path):
+                    or top[0] != item.run_id or _is_link(item.path) \
+                    or rel != os.path.relpath(item.path, plan.results_dir):
                 raise OSError("outside the results dir")
             size, newest = (_tree_facts(item.path) if item.is_dir else
                             (os.path.getsize(item.path), os.path.getmtime(item.path)))
@@ -291,7 +395,7 @@ def apply_plan(plan: Plan, now: float, keep_days: float = rt.KEEP_DAYS) -> Tuple
                 shutil.rmtree(item.path)
             else:
                 os.remove(item.path)
-        except OSError:
+        except (OSError, ValueError):   # ValueError: relpath across two drives
             failed += 1
             continue
         done, freed = done + 1, freed + item.bytes
@@ -324,6 +428,10 @@ def auto_trim(results_dir: str, umbrella_root: str, logger, worktree: str = _WOR
             return None
         if not os.path.isdir(results_dir):
             return None
+        problem = results_dir_problem(results_dir, umbrella_root)
+        if problem:
+            logger.warn("Trim", "old-result trim refused: %s dir=%s" % (problem, results_dir))
+            return None
         last = os.path.join(results_dir, LAST_FILE)
         if not rt.auto_due(os.path.getmtime(last) if os.path.isfile(last) else None, now):
             logger.verbose("Trim", "old-result trim not due yet")
@@ -331,7 +439,7 @@ def auto_trim(results_dir: str, umbrella_root: str, logger, worktree: str = _WOR
         with open(last, "w", encoding="utf-8") as fh:
             fh.write("%d\n" % now)
         os.utime(last, (now, now))
-        plan = build_plan(results_dir, os.path.join(umbrella_root, *hlib.RESULTS_ARCHIVE_RELPATH),
+        plan = build_plan(results_dir, umbrella_root,
                           Citations(worktree, umbrella_root), now)
         done, freed, failed = apply_plan(plan, now)
         logger.info("Trim", "old-result trim items=%d bytes=%d failed=%d dir=%s"
@@ -375,13 +483,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not dirs:
         dirs = [os.path.join(_HARNESS_DIR, "results")]
     now = time.time()
-    archive = os.path.join(args.umbrella_root, *hlib.RESULTS_ARCHIVE_RELPATH)
     citations = Citations(_WORKTREE, args.umbrella_root)
     try:
-        plans = [build_plan(d, archive, citations, now, args.days)
+        plans = [build_plan(d, args.umbrella_root, citations, now, args.days)
                  for d in dirs if os.path.isdir(d)]
     except CitationError as exc:
         print("STOPPED: could not read every document that may cite a flight (%s)" % exc)
+        return 2
+    except ValueError as exc:
+        print("STOPPED: %s" % exc)
         return 2
     for p in plans:
         print("%8.2f GB  %5d items  %s" % (p.bytes / 2**30, len(p.items), p.results_dir))

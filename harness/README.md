@@ -2590,15 +2590,20 @@ This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_res
   the `_partparity` pictures of parts that passed.
 - **What must hold for a run, all of it:** older than 3 days by its run id and by its newest
   write (14 days when its verdict is not PASS); its result JSON is in the results archive;
-  no document names its minute; no `results/<runId>.keep` file. Anything unreadable keeps
-  the run, and a document source that cannot be read stops the whole trim.
+  no document names its minute; no `results/<runId>.keep` file; its archived harness log
+  says it staged only saves committed under `fixtures/saves/`, and its spec names no
+  `local-saves` fixture (anything else may be a copy of the owner's own save).
+  Anything unreadable keeps the run, and a document source that cannot be read stops the
+  whole trim.
+- **Where:** only a `harness/results` folder inside the umbrella, reached through no link or
+  junction; anything else is refused, and a link found inside a save copy is not followed.
 - **What never goes:** result files, logs, contact sheets, sidecars, dumps, every picture of
   a part that failed, warned or was flagged in any sweep still in the results dir, and the
   loose pictures of the part comparison lanes. While a sweep there has no readable
   verdicts, no part picture goes at all.
 - **Documents read:** tracked text on `origin/main`, `origin/multiplayer` and the head of
-  every worktree on the PC (not `harness/coverage`, whose run ids are timing data), this
-  worktree's uncommitted files, and the umbrella's `docs`, `logs/flights` and
+  every worktree on the PC and their uncommitted text files (not `harness/coverage`, whose
+  run ids are timing data), and the umbrella's `docs`, `logs/flights` and
   `logs/for-threads`. A run named only in a pull request comment or on a branch that is not
   checked out is NOT seen: mark it with a `.keep` file.
 - **By hand:** `python tools/trim_results.py` lists (`--from DIR`, `--salvage` for the results
