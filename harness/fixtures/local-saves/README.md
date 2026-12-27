@@ -47,7 +47,8 @@ files that differ, a manifest of the others, and each log once, gzipped
 
 - **Leave a staged folder as it is while its runs matter.** `tools/rebuild_local_save.py` takes
   the unchanged files from it. To stage a newer state of the same save, use another leaf name.
-- `PARSEK_HARNESS_KEEP_FULL=1` keeps whole saves and plain logs, about 1.5 GB a flight.
+- `PARSEK_HARNESS_KEEP_FULL=1` keeps whole saves and plain logs, about 0.6 GB for a
+  PASS and 1.5 GB for a run that did not pass.
 
 ## A stock copy of one mission
 

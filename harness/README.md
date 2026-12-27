@@ -3370,8 +3370,8 @@ changes. `PARSEK_HARNESS_KEEP_FULL=1` keeps everything as for any other lane.
   for a `--hold` run, which is never archived, the log stays with the run, and only a PASS then
   has it where the retention pass can take it.
 - `tools/mutation_check.py` reads neither: it needs a run kept in full.
-- Measured on `2026-12-27_1556_CLG-1-career-mun-landing-loop-and-rewatch` (15 minutes): 1.55 GB
-  before; 37 MB for a PASS and 61 MB for a run that did not pass.
+- Measured on `2026-12-27_1556_CLG-1-career-mun-landing-loop-and-rewatch` (15 minutes): a
+  run that did not pass keeps 61 MB (1.55 GB before), a PASS 37 MB (0.6 GB before).
 
 ### Stock copies of an operator-local mission (`tools/build_stock_landing_copy.py`)
 
