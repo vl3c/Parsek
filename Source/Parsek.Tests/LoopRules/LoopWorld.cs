@@ -127,7 +127,7 @@ namespace Parsek.Tests.LoopRules
         // CelestialBody.initialRotation of the stock bodies. LoopWorldTests holds each one a committed recording can
         // witness to that recording: a burn or climb is drawn over the ground, the coast after it on an orbit, and the
         // two meet only when this angle is right.
-        private static double StockInitialRotationDeg(string name)
+        internal static double StockInitialRotationDeg(string name)
         {
             switch (name)
             {

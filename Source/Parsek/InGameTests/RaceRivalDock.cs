@@ -10,7 +10,7 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// A rival's looped ship docking with a station that a flight of his left, seen from the player's own ship near both
-    /// (multiplayer, lanes RACE-46 and RACE-47). The ship of a supply route is over at the dock, as in its owner's game. Like
+    /// (multiplayer, lanes RACE-46, RACE-47 and RACE-49). The ship of a supply route is over at the dock, as in its owner's game. Like
     /// <see cref="RaceRivalBeside"/> it only watches what the running race draws.
     /// </summary>
     public class RaceRivalDock

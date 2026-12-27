@@ -582,7 +582,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   lets it go over to its own path (95 m off in the last seconds). `TryLookLeaving` asked what the scenes drew then, and asks the row now.
 - *How exact:* each of the 75, three launches, 50 dates: 1 m at most, but 5 m for `depot-route-recorded` (as before) and 7.8 m for `minmus-station-recorded`, where a ship that waits on a parking orbit
   goes round 7.8 m beside it in the own game and on it for a friend. At the dock within 0.1 m of where the ship was beside its station.
-- *Not seen in KSP:* no lane flies to a station round a moon yet.
+- *Lane:* `RACE-49-friends-mun-station`, green on its third flight (2026-12-27_1622): a looped made-up flight to a station round the Mun, beside the player's ship. Its fourth launch is turned by 0.86 degrees; without that turn
+  the ship would be 3000 m from the player instead of 1200 m on its way over. A tilt of many degrees (Minmus, Duna, Jool) no lane sees: the teleport makes level orbits only.
 
 ## 5. Two copies in place of a second person
 
