@@ -358,7 +358,7 @@ the older build could otherwise keep into the part R6 loses.
 `RunOptimizationPass` collects every route source id and holds live copies
 (`CommittedListOptimizer.cs:59-70`); `ChooseMergeCandidateIndex` (`:311-330`) skips any pair
 that touches one; the split and trim passes take the same set (`:81`, `:128-129`). A Re-Fly of a
-flight a route names is refused at the gate (owner ruling Q17, `RewindInvoker.Gate.cs:110-120`).
+flight a route names is refused at the gate up to the route's last undock (owner ruling Q17, narrowed 2026-12-27, `RewindInvoker.Gate.cs:110-120`).
 So no optimizer merge moves a route source's number, `RouteStore.FirstDifferingField`
 (`RouteStore.cs:2229-2257`) never sees a format drift from it, and no route pauses. No fix is
 needed; a test pins it (10.2).

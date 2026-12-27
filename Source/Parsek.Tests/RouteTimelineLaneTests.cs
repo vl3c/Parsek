@@ -266,39 +266,6 @@ namespace Parsek.Tests
             return ShipsNear(m.World, new ReplayProbe(m.World, set, m.Committed), m.Committed, DunaStation, ut).ToList();
         }
 
-        // A lane makes its route only of a flight nobody can fly again (IR-17's first flight, 2026-12-24_1042): when the save's
-        // flight has an open rewind point, a SealSlot step comes first.
-        [Fact]
-        public void EveryLaneThatMakesARouteOfASavedFlight_MakesItOfASealedOne()
-        {
-            var open = new List<string>();
-            int read = 0;
-            foreach (string file in System.IO.Directory.GetFiles(System.IO.Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml"))
-            {
-                string spec = SourceTextCache.ReadAllText(file).Replace("\r\n", "\n");
-                List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
-                string save = System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(),
-                    Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value);
-                for (int i = 0; i < steps.Count; i++)
-                {
-                    if (steps[i].Cmd != "RouteCommand" || !steps[i].Args.TryGetValue("action", out string action) || action != "create"
-                        || !steps[i].Args.TryGetValue("tree", out string id))
-                        continue;
-                    ConfigNode scenario = FixtureCorpus.ScenarioNode(save);
-                    ConfigNode node = scenario?.GetNodes("RECORDING_TREE").FirstOrDefault(t => t.GetValue("id") == id && t.GetValue("isActive") != "True");
-                    if (node == null) continue; // the lane flies it, or its preset writes it
-                    read++;
-                    List<RecordingSupersedeRelation> supersedes = scenario.GetNodes("RECORDING_SUPERSEDES").SelectMany(l => l.GetNodes("ENTRY"))
-                        .Select(RecordingSupersedeRelation.LoadFrom).ToList();
-                    if (!RouteCandidateFinder.IsTreeFullySealed(RecordingTree.Load(node), supersedes)
-                        && !steps.Take(i).Any(s => s.Cmd == "SealSlot" && (s.Args.ContainsKey("rp") || s.Args["tree"] == id)))
-                        open.Add(System.IO.Path.GetFileName(file));
-                }
-            }
-            Assert.True(read >= 40, "read " + read.ToString(IC));
-            Assert.True(open.Count == 0, "no SealSlot before the route is made: " + string.Join(", ", open));
-        }
-
         // Late: the scene loads and the walk to the pad take far longer than on the flights measured so far.
         [Theory]
         [InlineData("LSD-20-route-orbital-rewind-to-launch.toml", false)]

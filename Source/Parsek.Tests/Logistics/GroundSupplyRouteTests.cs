@@ -319,38 +319,36 @@ namespace Parsek.Tests.Logistics
         }
 
         // ------------------------------------------------------------------
-        // (d) Candidate surfacing + the sealed gate
+        // (d) Candidate surfacing + the finished gate
         // ------------------------------------------------------------------
 
-        // catches: the sealed-tree gate flipping in either direction. A sealed
-        // rover tree must surface as a Create-Route candidate; a still-re-flyable
-        // one must NOT (an open CommittedProvisional recording can be rewritten,
-        // which is exactly what disqualified the H35 fixture).
+        // catches: the finished gate flipping in either direction. A committed rover tree
+        // must surface as a Create-Route candidate, also while part of it can still be
+        // re-flown; one with a recording not committed yet must not.
         [Fact]
-        public void SealedRoverTree_SurfacesAsCandidate_ProvisionalChildHidesIt()
+        public void CommittedRoverTree_SurfacesAsCandidate_NotCommittedChildHidesIt()
         {
             RecordingTree tree = BuildRoverSupplyTree(out _, out Recording dockChild);
             var trees = new List<RecordingTree> { tree };
             var noRoutes = new List<Route>();
 
-            List<RouteCandidate> sealedCandidates =
+            List<RouteCandidate> found =
                 RouteCandidateFinder.DeriveCandidates(trees, noRoutes);
 
-            RouteCandidate candidate = Assert.Single(sealedCandidates);
+            RouteCandidate candidate = Assert.Single(found);
             Assert.Same(tree, candidate.Tree);
             Assert.True(candidate.Analysis.IsEligible);
             Assert.Empty(NearMissDerivation.Derive(trees));
 
-            // Re-open the dock-merged child: the proof can still change, so the
-            // tree stops being a candidate and becomes a not-sealed near-miss.
+            // A Re-Fly slot still open on the dock-merged child holds nothing back.
             dockChild.MergeState = MergeState.CommittedProvisional;
+            Assert.Same(tree, Assert.Single(RouteCandidateFinder.DeriveCandidates(trees, noRoutes)).Tree);
 
+            dockChild.MergeState = MergeState.NotCommitted;
             Assert.Empty(RouteCandidateFinder.DeriveCandidates(trees, noRoutes));
-
             RouteNearMiss nearMiss = Assert.Single(NearMissDerivation.Derive(trees));
             Assert.Same(tree, nearMiss.Tree);
-            Assert.True(nearMiss.NotSealed);
-            Assert.Equal(1, nearMiss.ReflyableCount);
+            Assert.True(nearMiss.NotFinished);
         }
 
         // ------------------------------------------------------------------
