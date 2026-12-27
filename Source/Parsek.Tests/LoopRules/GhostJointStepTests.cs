@@ -151,7 +151,7 @@ namespace Parsek.Tests.LoopRules
         public enum Launch { InSpace, Tilted, ToTheGround, TurnedWithoutItsParent }
 
         // What fades is what was recorded, 3 m, whatever turn a launch draws the path with: none, one about an axis that is not
-        // the pole (from Minmus, or a tour), or the planet's own for a fall that ends on the ground.
+        // the pole (from Minmus, or a tour), the planet's own for a fall that ends on the ground, or a part of it to meet a moon.
         // catches: the tilt read with the ground of the drawn moment instead of the sample's (up to 55 m aside, 700 km out), and over
         // the Space Center no fade at all for a stage recorded beside its parent.
         [Theory]
@@ -171,12 +171,14 @@ namespace Parsek.Tests.LoopRules
                 { DrawnInSpace = how == Launch.Tilted };
             // A parent unticked in the mission is not drawn, and the stage goes by its own samples (DrawsFromOwnSamples).
             bool alone = how == Launch.TurnedWithoutItsParent;
+            if (alone)
+                bodies.PathTurn = new LoopPathTurn(new Dictionary<string, double> { ["Kerbin"] = 0.4 });
             bodies.SetDrawnWith(new Dictionary<string, LoopTurnBackBodies> { ["stage"] = bodies, ["ship"] = alone ? null : bodies });
             LaunchCutClock clock = null;
             CelestialBody kerbin = world["Kerbin"];
             if (how == Launch.ToTheGround)
                 rec.TerminalStateValue = TerminalState.Destroyed;
-            if (how == Launch.Tilted || alone)
+            if (how == Launch.Tilted)
             {
                 TrajectoryMath.AxisTurn tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.6, 0.8), 75.0);
                 clock = LaunchCutClock.OfTour(new[]
@@ -193,7 +195,9 @@ namespace Parsek.Tests.LoopRules
                 double ut = LastUT + after;
                 TrajectoryPoint fall = Sample(tail, ut);
                 world.StandAt(ut + Later, "Kerbin");
-                Vector3d on = how == Launch.ToTheGround ? kerbin.GetWorldSurfacePosition(fall.latitude, fall.longitude, fall.altitude)
+                double behindTheGround = alone ? 360.0 * (0.6 * Later) / kerbin.rotationPeriod : 0.0;
+                Vector3d on = how == Launch.ToTheGround || alone
+                    ? kerbin.GetWorldSurfacePosition(fall.latitude, fall.longitude - behindTheGround, fall.altitude)
                     : kerbin.position + world.OrbitPos(drawn, ut).xzy;
                 var state = new GhostPlaybackState { loopCycleIndex = 1 };
                 GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + Later);
@@ -414,12 +418,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The lander stands from its mother ship as it did: as far, as far up, and as far north.
-        private void AsRecordedFrom(Vector3d ship, Vector3d lander, double ut, OrbitSegment orbit)
+        private void AsRecordedFrom(Vector3d ship, Vector3d lander, double ut, OrbitSegment orbit, double within = 1.0)
         {
             Vector3d centre = world["Kerbin"].position, up = world.OrbitPos(orbit, ut).xzy.normalized, off = lander - ship;
-            Assert.InRange(off.magnitude - FromTheMotherShip.magnitude, -1.0, 1.0);
-            Assert.InRange(Vector3d.Dot(off, (ship - centre).normalized) - Vector3d.Dot(FromTheMotherShip, up), -1.0, 1.0);
-            Assert.InRange(off.y - FromTheMotherShip.y, -1.0, 1.0);
+            Assert.InRange(off.magnitude - FromTheMotherShip.magnitude, -within, within);
+            Assert.InRange(Vector3d.Dot(off, (ship - centre).normalized) - Vector3d.Dot(FromTheMotherShip, up), -within, within);
+            Assert.InRange(off.y - FromTheMotherShip.y, -within, within);
         }
 
         // catches: GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: 2 km of offset laid along the mother ship's orbit, which is
@@ -442,14 +446,15 @@ namespace Parsek.Tests.LoopRules
                 world.StandAt(live, "Kerbin");
                 Vector3d At(string id)
                 {
-                    var state = new GhostPlaybackState();
+                    var state = new GhostPlaybackState { loopCycleIndex = loop == Loop.None ? -1 : 1 };
                     if (loop != Loop.None)
                         GhostPlaybackLogic.StampLoopTurnBack(state, DrawnAs(loop, tree), live);
                     Assert.True(positioner.TryResolvePlaybackWorldPosition(0, tree.Recordings[id], state, ut, out Vector3d at), id + " " + (ut - LastUT));
                     return at;
                 }
                 Vector3d ship = At("ship"), lander = At("lander");
-                AsRecordedFrom(ship, lander, ut, orbit);
+                // Past its last sample it goes on straight, 3 m off her curve after 0.8 s.
+                AsRecordedFrom(ship, lander, ut, orbit, ut > LastUT ? 4.0 : 1.0);
                 if (ut < LastUT)
                     Assert.InRange((At("kerbal") - lander).magnitude, 4.9, 5.1);
             }
@@ -498,11 +503,15 @@ namespace Parsek.Tests.LoopRules
             RecordingTree tree = LanderBesideItsMotherShip(stored: true);
             world.StandAt(LastUT - 5.0, "Kerbin");
             TrackSection hers = tree.Recordings["ship"].TrackSections[0], its = tree.Recordings["lander"].TrackSections[0];
-            Assert.True(ParsekFlight.TryResolveOrbitalCheckpointAnchorPose(tree.Recordings["ship"], hers, 0, LastUT - 5.0, out AnchorPose known));
+            Assert.True(ParsekFlight.TryComputeOrbitalCheckpointAnchorPose(
+                tree.Recordings["ship"], hers.checkpoints[0], world["Kerbin"], 0, LastUT - 5.0, out AnchorPose known));
             Assert.False(known.AttitudeIsGuessed);
             RelativeAnchorResolverContext context = ParsekFlight.BuildFlightRelativeAnchorResolverContext(tree, "lander", null);
+            TrajectoryPoint offset = its.frames[0];
+            Vector3d From(AnchorPose anchor) => TrajectoryMath.ResolveRelativePlaybackPosition(
+                anchor.WorldPos, anchor.WorldRotation, offset.latitude, offset.longitude, offset.altitude);
             double Moved(TrackSection section, double ut, AnchorPose anchor)
-                => (RelativeAnchorResolver.SettleOnOwnSamples(context, section, ut, anchor).WorldPos - anchor.WorldPos).magnitude;
+                => (From(RelativeAnchorResolver.SettleOnOwnSamples(context, section, ut, anchor)) - From(anchor)).magnitude;
             Assert.Equal(0.0, Moved(its, LastUT - 5.0, known));
 
             var guessed = new AnchorPose(known.WorldPos, known.WorldRotation, 0, "ship", attitudeIsGuessed: true);

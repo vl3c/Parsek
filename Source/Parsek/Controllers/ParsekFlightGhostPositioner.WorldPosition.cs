@@ -78,8 +78,8 @@ namespace Parsek
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;
-            if (state == null)
-                state = GroundTurnedQueryState(index, playbackUT);
+            if (state == null && (state = GroundTurnedQueryState(index, playbackUT)) != null)
+                state.shadowSections = shadowSections;
             // A re-aim window's climb and launch burns are drawn from its recording.
             traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
@@ -459,6 +459,7 @@ namespace Parsek
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
+            turnBack.ShadowSections = state.shadowSections;
             turnBack.TurnedConicBodies = GhostPlaybackLogic.TurnedConicBodiesOf(state);
             return turnBack.WithLaunchTurn(state.launchCut, playbackUT);
         }
