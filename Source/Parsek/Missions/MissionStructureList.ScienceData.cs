@@ -488,7 +488,7 @@ namespace Parsek
                 List<SnapshotScienceData> aboard = ReadSnapshotScienceData(rec.VesselSnapshot);
                 if (aboard.Count == 0) continue;
                 string location = term.HasValue
-                    ? TerminalLocation(rec, term.Value)
+                    ? TerminalLocation(rec, term.Value, leg.EndsEscaping)
                     : StructureLocationFormatter.AtRecordingTrajectory(rec, leg.EndUT);
                 string label, full;
                 DataAboardText(ctx, detail, rec, aboard, location, out label, out full);

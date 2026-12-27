@@ -97,6 +97,8 @@ namespace Parsek
                 case TerminalState.Disassembled:
                     return !string.IsNullOrEmpty(body) ? "Disassembled, " + body : "Disassembled";
                 case TerminalState.SubOrbital:
+                    if (EscapingEnding.Is(rec))
+                        return EscapeTrajectoryTerminal.EndingWord + " " + rec.TerminalOrbitBody;
                     return !string.IsNullOrEmpty(body) ? "Sub-orbital, " + body : "Sub-orbital";
                 case TerminalState.Boarded:
                     return !string.IsNullOrEmpty(parentVesselName)

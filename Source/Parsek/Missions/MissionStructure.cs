@@ -28,6 +28,8 @@ namespace Parsek
         // it holds predicted data only. Route timing reads it; playback reads EndUT.
         public double RecordedEndUT = double.NaN;
         public TerminalState? TerminalStateValue;
+        // A SubOrbital ending whose path ahead leaves its body (EscapingEnding).
+        public bool EndsEscaping;
 
         // Crew name if this leg is an EVA kerbal (its own controllable craft); null
         // for vessels. IsAnchoredOffshoot = this leg separated and is anchored to a
@@ -190,6 +192,7 @@ namespace Parsek
                     EndUT = rec.EndUT,
                     RecordedEndUT = PredictedEndingTakeover.ResolveRecordedEndUT(rec),
                     TerminalStateValue = rec.TerminalStateValue,
+                    EndsEscaping = EscapingEnding.Is(rec),
                     EvaCrewName = rec.EvaCrewName,
                     IsAnchoredOffshoot = !string.IsNullOrEmpty(rec.ParentAnchorRecordingId)
                 };
