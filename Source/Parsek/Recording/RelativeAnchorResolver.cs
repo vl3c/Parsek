@@ -1735,16 +1735,19 @@ namespace Parsek
             Vector3d worldPos = TrajectoryMath.ResolveRelativePlaybackPosition(place, attitude, -dx, -dy, -dz);
             if (!IsFinite(worldPos) || !IsFinite(attitude))
                 return anchor;
-            string focus = context.FocusRecordingId;
-            ParsekLog.VerboseRateLimited("Anchor", "own-samples-beside-guessed-attitude|" + (focus ?? "(none)"),
-                () => "recorded-relative on its own samples: the anchor's attitude was not recorded"
-                    + " focusRecordingId=" + (focus ?? "(none)")
-                    + " anchorRecordingId=" + (anchor.ResolvedRecordingId ?? "(none)")
-                    + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture)
-                    + " movedAnchorM=" + (worldPos - anchor.WorldPos).magnitude.ToString("F1", CultureInfo.InvariantCulture));
+            LogSettledOnOwnSamples(context.FocusRecordingId ?? "(none)", anchor.ResolvedRecordingId ?? "(none)", ut, (worldPos - anchor.WorldPos).magnitude);
             return new AnchorPose(worldPos, attitude, anchor.ResolvedSectionIndex, anchor.ResolvedRecordingId,
                 anchor.ResolvedRecordingId, ship.BodyFixedBodyName);
         }
+
+        // Apart from its caller: a line that is put together later allocates where its method starts, for every ghost in every frame.
+        private static void LogSettledOnOwnSamples(string focus, string anchorId, double ut, double movedAnchorMeters)
+            => ParsekLog.VerboseRateLimited("Anchor", "own-samples-beside-guessed-attitude|" + focus,
+                () => "recorded-relative on its own samples: the anchor's attitude was not recorded"
+                    + " focusRecordingId=" + focus
+                    + " anchorRecordingId=" + anchorId
+                    + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture)
+                    + " movedAnchorM=" + movedAnchorMeters.ToString("F1", CultureInfo.InvariantCulture));
 
         /// <summary>
         /// True when a Relative section is resolved from its body-fixed frames because it is

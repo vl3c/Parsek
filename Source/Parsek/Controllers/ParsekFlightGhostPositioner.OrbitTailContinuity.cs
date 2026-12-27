@@ -256,11 +256,7 @@ namespace Parsek
         /// </summary>
         private static Vector3d ContinuityAnchorInSpace(
             string bodyName, Vector3d groundWorld, double playbackUT, double anchorUT, BodyFixedTurn drawnShift)
-            => TurnWorldPositionAboutBody(bodyName, SinceTheSample(drawnShift, playbackUT, anchorUT), groundWorld);
-
-        /// <summary>The turn of <see cref="ContinuityAnchorInSpace"/>. Pure.</summary>
-        internal static BodyFixedTurn SinceTheSample(BodyFixedTurn drawnShift, double playbackUT, double anchorUT)
-            => drawnShift.At(anchorUT).WithSeconds(drawnShift.Seconds + (playbackUT - anchorUT));
+            => TurnWorldPositionAboutBody(bodyName, drawnShift.SinceTheSample(anchorUT, playbackUT), groundWorld);
 
         /// <summary>
         /// Whether the continuity offset may read the last flat point as lat/lon/alt when the

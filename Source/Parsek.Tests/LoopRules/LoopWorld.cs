@@ -176,7 +176,7 @@ namespace Parsek.Tests.LoopRules
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
                 GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
-                LoopTails.BridgeBodiesForTesting = BridgeBodyOf;
+                CoastBridgePlayback.BridgeBodiesForTesting = BridgeBodyOf;
                 LoopTails.BodiesForTesting = ExtrapolationBodies;
                 GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
                 // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
@@ -218,7 +218,7 @@ namespace Parsek.Tests.LoopRules
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
             GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
-            LoopTails.BridgeBodiesForTesting = null;
+            CoastBridgePlayback.BridgeBodiesForTesting = null;
             LoopTails.BodiesForTesting = null;
             LoopTails.Forget();
             PlaybackRows.Clear();

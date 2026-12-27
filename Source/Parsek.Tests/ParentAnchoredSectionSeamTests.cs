@@ -392,7 +392,7 @@ namespace Parsek.Tests
             const double Last = 265.163, CoastAt = 265.563;
             var kerbin = new TrajectoryMath.BoundaryFrame.BodyRotation
                 { BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12, RotationPeriod = 21549.425, InitialRotationDeg = 90.0, Rotates = true };
-            LoopTails.BridgeBodiesForTesting = name => new UnrecordedCoastBridge.BridgeBody { Rotation = kerbin };
+            CoastBridgePlayback.BridgeBodiesForTesting = name => new UnrecordedCoastBridge.BridgeBody { Rotation = kerbin };
             try
             {
                 var orbits = new List<OrbitSegment> { new OrbitSegment { startUT = CoastAt, endUT = 24000.0, inclination = 12.0, eccentricity = 0.01, semiMajorAxis = 700000.0, epoch = CoastAt, bodyName = "Kerbin" } };
@@ -423,7 +423,7 @@ namespace Parsek.Tests
             }
             finally
             {
-                LoopTails.BridgeBodiesForTesting = null;
+                CoastBridgePlayback.BridgeBodiesForTesting = null;
             }
         }
 

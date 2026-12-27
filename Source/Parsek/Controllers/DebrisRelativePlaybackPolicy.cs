@@ -535,9 +535,9 @@ namespace Parsek
                 return carried;
             TrackSection coast = sections[sectionIndex + 1];
             List<OrbitSegment> orbits = coast.recordedCheckpoints ?? coast.checkpoints;
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = LoopTails.BridgeBodiesForTesting ?? CoastBridgePlayback.LiveBodies;
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = CoastBridgePlayback.BridgeBodiesForTesting ?? CoastBridgePlayback.LiveBodies;
             TrajectoryMath.BoundaryFrame.BodyRotation? Rotation(string name) => bodies(name)?.Rotation;
-            if (!ParsekFlightGhostPositioner.TryGoOnAlongOrbit(orbits, carried.ut, last, Rotation, out TrajectoryPoint along)
+            if (!TrajectoryMath.BoundaryFrame.TryGoOnAlongOrbit(orbits, carried.ut, last, double.PositiveInfinity, Rotation, out TrajectoryPoint along)
                 || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, carried.ut, Rotation,
                     out string bodyName, out double lat, out double lon, out double alt))
                 return carried;

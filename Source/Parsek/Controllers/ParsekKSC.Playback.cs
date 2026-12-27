@@ -463,7 +463,7 @@ namespace Parsek
                     // The point stands over the ground of now, the conic is read at the point's time: the
                     // ground's turn since then is taken out, as in the flight scene.
                     Vector3d lastPointInSpace = tailTurnLookup != null
-                        && tailTurnLookup(lastPoint.bodyName, ParsekFlightGhostPositioner.SinceTheSample(drawnShift, targetUT, lastPoint.ut),
+                        && tailTurnLookup(lastPoint.bodyName, drawnShift.SinceTheSample(lastPoint.ut, targetUT),
                             out GhostPlaybackLogic.TailPlanetTurn sincePoint)
                             ? sincePoint.Apply(bodyPos, lastPointWorld)
                             : lastPointWorld;
