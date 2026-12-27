@@ -95,7 +95,7 @@ namespace Parsek.Tests.Race
 
         // ------------------------------------------------------------------ the save
 
-        private string SharedPath => Path.Combine(root, "shared");
+        protected string SharedPath => Path.Combine(root, "shared");
         private string SaveDirectory => Path.Combine(root, "saves", save);
 
         private sealed class DiskSave : IRaceNewSave

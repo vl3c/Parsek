@@ -864,7 +864,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `load-rule` (multiplayer R1-29, claimed by RACE-28-older-saves-refused): F9 and the Load windows open only a
 # save made in a flight that still has every merged flight of the game.
 # What an evening of friends does beside that (docs/dev/plans/multiplayer/r7-owner-review.md section 6):
-# `beside-a-rival` (claimed by RACE-36, RACE-37, RACE-39 and RACE-46): a rival's ship near the player's own, in orbit, on
+# `beside-a-rival` (claimed by RACE-36, RACE-37, RACE-39, RACE-46 and RACE-47): a rival's ship near the player's own, in orbit, on
 # the Mun and on one launch pad. `long-absence` (RACE-38-back-after-weeks): thirty flights of three rivals taken in
 # at one look and played over 45 days. `look-change` (RACE-39-shared-pad-new-suit): a player's new name and suit
 # as the other player has them. `science-game` (RACE-40-science-game): a race in a science game. `end-in-flight`
@@ -872,7 +872,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.
 # `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop, RACE-45-thirty-loops,
-# RACE-46-friends-station-dock and RACE-48-friends-duna-loop): the looped missions of another player fly again and again in this player's game, until that player turned the loop off, and are right again after a fast warp.
+# RACE-46-friends-station-dock, RACE-47-friends-supply-route and RACE-48-friends-duna-loop): the looped missions and supply routes of another player fly again and again in this player's game, until that player turned the loop off or paused the route, and are right again after a fast warp.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",

@@ -4,7 +4,7 @@
 At the first launch the player's ship stands on the pad, and ship and station are read on the map 150 km up. At the sixth the
 player's ship is put 120 m from the station by a teleport, and the new in-game cell `RaceRivalDock` (one cell, category of the same
 name) watches the friend's ship come in from 100 m, dock and stay: drawn in every frame, no jump, the same place. It turns the
-camera to the two and takes the picture `race46-dock` while they are apart. Then the ship is read on the ground at home, and gone.
+camera to the two and takes the picture `rival-dock` while they are apart. Then the ship is read on the ground at home, and gone.
 
 The player's Jumping Flea has the persistentId of the friend's station, 2905720181, as two players who launch the same stock craft
 have. A ship put beside the player's vessel in place of the station has `fromShip=0` or stands on the pad, and reds the lane.

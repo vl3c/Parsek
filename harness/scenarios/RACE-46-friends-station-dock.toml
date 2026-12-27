@@ -77,7 +77,7 @@ steps = [
   { cmd = "ExitMapView",                                                                    expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race46-first-dock" },                       expect = "OK" },
 
-  # ---- near the station: the sixth comes in and docks; the cell takes the picture `race46-dock` with the two 100 m apart ----
+  # ---- near the station: the sixth comes in and docks; the cell takes the picture `rival-dock` with the two 100 m apart ----
   { cmd = "WarpToUT",         args = { ut = "163000" },                                     expect = "OK", budget = 180 },
   { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "750100", axisUT = "117596.1585" }, expect = "OK" },
   { cmd = "WarpToUT",         args = { ut = "163020", maxRate = "1" },                      expect = "OK", budget = 120 },

@@ -35,7 +35,7 @@ namespace Parsek.Tests.Race
 
         internal static Standing Told(string name)
         {
-            string file = Directory.GetFiles(Path.Combine(Root(name), "players"), "000001.pstd", SearchOption.AllDirectories).Single();
+            string file = Directory.GetFiles(Path.Combine(Root(name), "players"), "*.pstd", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).Last();
             Assert.True(StandingCodec.TryRead(File.ReadAllBytes(file), out Standing standing, out string reason), reason);
             Assert.Empty(standing.LoopsPassedOver);
             return standing;
@@ -44,6 +44,8 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("friend-duna-loop")]
         [InlineData("friend-station-loop")]
+        [InlineData("friend-supply-route")]
+        [InlineData("friend-supply-route-paused")]
         public void ACommittedFolder_TellsTheLoopsTheExportTellsToday(string name)
         {
             RaceFolderBuilder race = FlownLoopFolders.Build(name);
@@ -91,18 +93,20 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>
-        /// The orbit RACE-46 puts the player's ship on: 100 m over the station's, near the place where the two cross. Near enough
+        /// The orbit a lane puts the player's ship on: 100 m over the station's, near the place where the two cross. Near enough
         /// to see both, and too far for one to be taken for the other.
         /// </summary>
-        [Fact]
-        public void ThePlayersShip_IsNearTheStationWhenTheSixthLaunchDocks()
+        [Theory]
+        [InlineData("RACE-46-friends-station-dock", "friend-station-loop", 5, 157959.98)]
+        [InlineData("RACE-47-friends-supply-route", "friend-supply-route", 0, 157960.03)]
+        public void ThePlayersShip_IsNearTheStationWhenAShipDocks(string lane, string folder, int number, double launchUT)
         {
             const double grav = 3.5316e12, sma = 750100.0;
-            string spec = File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-46-friends-station-dock.toml"));
+            string spec = File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", lane + ".toml"));
             string axis = System.Text.RegularExpressions.Regex.Match(spec, "sma = \"750100\", axisUT = \"([0-9.]+)\"").Groups[1].Value;
             double crosses = double.Parse(axis, CultureInfo.InvariantCulture);
-            StandingLoopLaunch launch = Told("friend-station-loop").Loops.Single().Launches[5];
-            Assert.Equal(157959.98, launch.UT, 1);
+            StandingLoopLaunch launch = Told(folder).Loops.Single().Launches[number];
+            Assert.Equal(launchUT, launch.UT, 1);
             OrbitSegment station = launch.Orbits[1];
             foreach (double at in new[] { launch.UT + 5100.0, launch.UT + 5130.1, launch.UT + 5150.0 })
             {
@@ -111,6 +115,17 @@ namespace Parsek.Tests.Race
                 Assert.True(BallisticExtrapolator.TryPropagate(own, grav, at, out Vector3d here, out _));
                 Assert.InRange((there - here).magnitude, 80.0, 250.0);
             }
+        }
+
+        /// <summary>The second launch stayed home and is in no row; the pause ends the row while the fourth is under way.</summary>
+        [Fact]
+        public void TheRoute_TellsTheShipsThatLeft_AndEndsWhenItIsPaused()
+        {
+            StandingLoop sends = Told("friend-supply-route").Loops.Single(), paused = Told("friend-supply-route-paused").Loops.Single();
+            Assert.Null(sends.UntilUT);
+            Assert.Equal(new[] { 157960.0, 172450.0, 179695.0, 186940.0 }, sends.Launches.Take(4).Select(l => Math.Round(l.UT)));
+            Assert.Equal(new[] { 157960.0, 172450.0, 179695.0 }, paused.Launches.Select(l => Math.Round(l.UT)));
+            Assert.Equal(180395.0, paused.UntilUT.Value, 1);
         }
     }
 }

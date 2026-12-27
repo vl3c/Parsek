@@ -11532,6 +11532,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-44-friends-mun-loop.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-mun-loop`: a friend's loop to the Mun, told launch by launch, climbs, coasts and passes the Mun, turned with the pad, after a warp over ten launches too (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-45-thirty-loops.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `thirty-loops`: three friends with ten loops each, all thirty on the map for under 5 ms of a frame, before and after a warp over thousands of launches (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-46-friends-station-dock.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-station-loop`: a friend's looped ship is docked with the friend's station at one launch, seen from the pad, and docks with it 120 m from the player's own ship at a later one, watched by the in-game cell RaceRivalDock, then lands at home; the player's ship has the station's persistentId (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
+        "RACE-47-friends-supply-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folders `friend-supply-route` and, laid over it later, `friend-supply-route-paused`: the ships of a friend's route that left dock with her station, the first beside the player's own ship and watched by the in-game cell RaceRivalDock, the one that stayed home is not drawn, and after the pause the ship under way is gone and none comes (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-48-friends-duna-loop.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-duna-loop`: a friend's loop round the Sun to Duna, two ships under way at once, each launch on the arc of its own by size and node, over warps and jumps until the last one listed is over (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
@@ -34514,7 +34515,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-39-shared-pad-new-suit.toml", "RACE-40-science-game.toml",
                          "RACE-41-game-ends-in-flight.toml", "RACE-43-friends-loop.toml",
                          "RACE-44-friends-mun-loop.toml", "RACE-45-thirty-loops.toml",
-                         "RACE-46-friends-station-dock.toml", "RACE-48-friends-duna-loop.toml",
+                         "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
+                         "RACE-48-friends-duna-loop.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -34809,7 +34811,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-2-import-generator-folder.toml": 1, "RACE-3-rival-ghosts-flight.toml": 1,
                             "RACE-43-friends-loop.toml": 1, "RACE-44-friends-mun-loop.toml": 1,
                             "RACE-45-thirty-loops.toml": 1, "RACE-46-friends-station-dock.toml": 1,
-                            "RACE-48-friends-duna-loop.toml": 1,
+                            "RACE-47-friends-supply-route.toml": 1, "RACE-48-friends-duna-loop.toml": 1,
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
@@ -35090,9 +35092,9 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
                             "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
     # takes its first race out of it before it creates the second, RACE-7 (T-32) gets a rival's
-    # newer share, and RACE-8 (T-25) damages its player's files in it, which her game must put back.
+    # newer share, RACE-47 (R7-12) one in which her route is paused, and RACE-8 (T-25) damages its player's files in it, which her game must put back.
     OWN_FOLDER_STEP_SPECS = {"SITES-3-launch-rules.toml", "RACE-7-holder-change-folder-update.toml",
-                             "RACE-8-export-self-heal-offline.toml"}
+                             "RACE-47-friends-supply-route.toml", "RACE-8-export-self-heal-offline.toml"}
 
     def test_no_committed_spec_uses_a_harness_step(self):
         users = set()
@@ -35129,7 +35131,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-13a, RACE-13b (T-34): first flown together, armed and green, 2026-12-24_0555.
     # RACE-30 to RACE-32, both halves of each: first flown 2026-12-27; RACE-30 and RACE-32 green.
     # RACE-43 (R7-12): first flown and green 2026-12-27. RACE-44, RACE-45: authored that day, never flown.
-    # RACE-46, RACE-48 (R7-12): authored 2026-12-27, never flown.
+    # RACE-46 to RACE-48 (R7-12): authored 2026-12-27, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-36-beside-a-friends-station.toml",
                              "RACE-37-beside-a-friends-lander.toml",
@@ -35137,7 +35139,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RACE-39-shared-pad-new-suit.toml", "RACE-40-science-game.toml",
                              "RACE-41-game-ends-in-flight.toml", "RACE-43-friends-loop.toml",
                              "RACE-44-friends-mun-loop.toml", "RACE-45-thirty-loops.toml",
-                             "RACE-46-friends-station-dock.toml", "RACE-48-friends-duna-loop.toml",
+                             "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
+                             "RACE-48-friends-duna-loop.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",

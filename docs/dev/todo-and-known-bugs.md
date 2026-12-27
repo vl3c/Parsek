@@ -981,7 +981,9 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   `RaceWorld/RivalFlight.Beside.cs`).
 - Built too (part 4, 2026-12-27): supply routes, launch by launch while they send ships (`RaceExport/RaceExportSource.Routes.cs`,
   `RaceCore/LoopDepartures.cs`). 49 of the 163 routes that the committed and forged flights offer can be told. Open: the rest, by the same reasons as for loops: 41 start at a station,
-  30 have a station on the ground, 24 a tilted turn, 13 hide parts, 4 are led along the station's orbit, 2 are tours; and the lane RACE-47.
+  30 have a station on the ground, 24 a tilted turn, 13 hide parts, 4 are led along the station's orbit, 2 are tours; the first flight of the lane
+  RACE-47; and single launches of a told route that are left out as `beside-another-ship` where the aimed coast meets the way over to the station (one seen, at 143470 s of
+  `kerbin-ground-orbit-station-landing`): a friend does not see that ship.
 - Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`); the first flight of the lane
   RACE-46 (a ship docks with its friend's station and comes home), and that of RACE-48 (a loop to Duna, two ships at once).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its

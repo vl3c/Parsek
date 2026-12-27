@@ -561,7 +561,11 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   the ship was beside its station, by the station the viewer sees.
 - *Proof:* `Logistics/RouteLaunchesToldTests` (three times 1,000 random days through the game's own route tick: full, sending again, paused, on again, deleted, warps over several launches),
   `LoopRules/LaunchListTests` (partial `.Routes`: every route that is told, the words that never stand in the file, the own game and its saved routes unchanged).
-- *Not proven yet:* the game itself. Lane `RACE-47` is not written.
+- *Found by the lane's folder, not mended:* of a route on `kerbin-ground-orbit-station-landing` one launch (at 143470 s) is `launch left out ... reason=beside-another-ship`,
+  while its neighbours are told: it stops at 105041.8, where the aimed coast meets the way over to the station (`LaunchStretches.cs`, `BesideAnother`); why only there was not looked into. A friend does not see that ship.
+- *Not proven yet:* the game itself.
+- *Lane:* `RACE-47-friends-supply-route`, authored 2026-12-27, not flown. Its two folders are a made-up flight sent as a route and shared by the export itself at each change (`FlownLoopFolders`):
+  switched on, the second ship held, the third gone, paused. The run of a route ends at its last dock, as in the own game, so the ship is gone there and the cell `RaceRivalDock` watches it up to that date.
 
 ## 5. Two copies in place of a second person
 
