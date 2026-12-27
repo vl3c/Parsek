@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using HarmonyLib;
 using Parsek.Patches;
 using Xunit;
 
@@ -302,6 +303,22 @@ namespace Parsek.Tests.Race
         {
             Assert.Equal(locks, RaceSaveLockIo.ReadersInPlace(new[] { "Another", failed }));
             Assert.True(RaceSaveLockIo.ReadersInPlace(new string[0]));
+            // A class the sweep does not look at would be missing without a word.
+            Assert.True(typeof(RaceSaveUnlockFilePatch).IsDefined(typeof(HarmonyPatch), false));
+            Assert.True(typeof(RaceSaveUnlockGamePatch).IsDefined(typeof(HarmonyPatch), false));
+            IReadOnlyList<string> before = ParsekHarmony.LastFailedPatchNames;
+            try
+            {
+                ParsekHarmony.LastFailedPatchNames = new[] { "Another", failed };
+                ConfigNode save = Save(Mark());
+                string text = save.ToString();
+                Assert.Equal(locks, RaceSaveLockIo.TryLock(save, "f"));
+                Assert.Equal(!locks, save.ToString() == text);
+            }
+            finally
+            {
+                ParsekHarmony.LastFailedPatchNames = before;
+            }
             // The names are the ones the startup sweep keeps.
             Assert.Equal(nameof(RaceSaveUnlockFilePatch), StartupNotices.PatchClassKey(typeof(RaceSaveUnlockFilePatch)));
             Assert.Equal(nameof(RaceSaveUnlockGamePatch), StartupNotices.PatchClassKey(typeof(RaceSaveUnlockGamePatch)));

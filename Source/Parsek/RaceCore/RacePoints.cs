@@ -74,6 +74,13 @@ namespace Parsek
             return twelfths % PerPoint == 0 ? (twelfths / PerPoint).ToString(CultureInfo.InvariantCulture) : ToDisplay();
         }
 
+        /// <summary>For a narrow place whose hover says it in full: <c>12</c>, <c>10.3</c>, and <c>108</c> for 108.33.</summary>
+        internal string ToBox()
+        {
+            return twelfths % PerPoint == 0 ? ToShort()
+                : ((decimal)twelfths / PerPoint).ToString(twelfths < 100 * PerPoint ? "0.0" : "0", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>With two decimals: <c>0.33</c>, <c>12.00</c>.</summary>
         internal string ToDisplay()
         {

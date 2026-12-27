@@ -113,6 +113,8 @@ namespace Parsek
         private float[] rowTops;
         /// <summary>The own day both were made for.</summary>
         private long builtOn;
+        /// <summary>The own time <see cref="ranking"/> was made at.</summary>
+        private double rankedAt;
 
         /// <summary>The milestone under the pointer, which every column lights.</summary>
         private BoardRow litRow, nextLitRow;
@@ -142,7 +144,11 @@ namespace Parsek
 
         private void MakeTabs()
         {
-            long today = RaceDate.Of(NowUT(), view.Calendar).Day;
+            double now = NowUT();
+            long today = RaceDate.Of(now, view.Calendar).Day;
+            // What can still be gained changes at the second a date is over.
+            if (ranking != null && ranking.IsOver(rankedAt, now))
+                ranking = null;
             if (today != builtOn)
             {
                 ranking = null;
@@ -150,10 +156,14 @@ namespace Parsek
                 builtOn = today;
             }
             if (tab == SpaceRaceTab.Ranking && ranking == null)
-                ranking = RaceRanking.Build(view, NowUT(), shutWorlds);
+            {
+                ranking = RaceRanking.Build(view, now, shutWorlds);
+                rankedAt = now;
+                lineTexts.Clear();
+            }
             if (tab != SpaceRaceTab.Timeline || timeline != null)
                 return;
-            timeline = RaceTimeline.Build(view, NowUT(), showLaunches, turnedSpans);
+            timeline = RaceTimeline.Build(view, now, showLaunches, turnedSpans);
             rowTops = new float[timeline.Rows.Count + 1];
             for (int i = 0; i < timeline.Rows.Count; i++)
                 rowTops[i + 1] = rowTops[i] + timeline.Rows[i].Lines * RowHeight + DayPad;
@@ -320,7 +330,7 @@ namespace Parsek
             {
                 Name = new GUIContent(Shortened(name, places.NameWidth, cell), SpaceRaceText.DateHover(view, date, SightOf(date), canWarp)),
                 DateWord = word, Places = places,
-                Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? RaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToShort(), CanWarp = canWarp,
+                Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? RaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToBox(), CanWarp = canWarp,
             };
         }
 
@@ -333,7 +343,7 @@ namespace Parsek
             else
                 Outline(at, color);
             GUI.contentColor = isFull ? Color.black : color;
-            GUI.Label(at, points, center);
+            Word(at, points, center);
             GUI.contentColor = before;
         }
 
@@ -467,7 +477,7 @@ namespace Parsek
                     continue;
                 }
                 Word(at, Arrow(line.IsOpen) + line.World, bold);
-                Word(new Rect(at.xMax - SpaceRaceSeats.BoxWidth, at.y, SpaceRaceSeats.BoxWidth, at.height), line.Points.ToShort(), center);
+                Word(new Rect(at.xMax - SpaceRaceSeats.BoxWidth, at.y, SpaceRaceSeats.BoxWidth, at.height), line.Points.ToBox(), center);
                 if (!FoldClicked(at, SpaceRaceText.WorldHover))
                     continue;
                 if (!shutWorlds.Remove(line.World))
@@ -692,7 +702,7 @@ namespace Parsek
                 if (!row.IsOpen)
                     Word(lane, SpaceRaceText.LaunchCount(sum.Launches), muted);
                 if (!sum.Points.IsNone)
-                    Word(new Rect(lane.xMax - SpaceRaceSeats.BoxWidth, lane.y, SpaceRaceSeats.BoxWidth, lane.height), sum.Points.ToShort(), center);
+                    Word(new Rect(lane.xMax - SpaceRaceSeats.BoxWidth, lane.y, SpaceRaceSeats.BoxWidth, lane.height), sum.Points.ToBox(), center);
             }
             if (!FoldClicked(at, SpaceRaceText.SpanHover))
                 return false;

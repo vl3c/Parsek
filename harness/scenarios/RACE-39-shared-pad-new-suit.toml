@@ -29,6 +29,8 @@ tier = "operator"
 #     defect.
 #   - one ghost instead of two: the pilot outside is not shown. Read `recs` first: under 2 the flight was shared
 #     without him.
+#   - the kerbal alone at 15 s: her ship's recording is cut 10 s after its last event, and it is kept in view while the
+#     rest of her mission goes on beside it (RivalLeftover.LastBesideUT; found by this lane, 2026-12-27). A product defect.
 #   - `ghosts=1` or more after the end: something of hers is left on the pad. A product defect: the next launch of any
 #     player stands in it.
 #   - `vessel=true`: the reading compares places within 1 cm; two ships of the same height on one pad would give it.

@@ -162,7 +162,7 @@ namespace Parsek
                     if (leftovers.TryGetValue(header.RecordingId, out StandingLeftover leftover))
                     {
                         string dropped = NotLeftTooMany;
-                        if (leftoversLeft > 0 && RivalLeftover.TryAdd(ref header, leftover, bodies, out dropped))
+                        if (leftoversLeft > 0 && RivalLeftover.TryAdd(ref header, leftover, bodies, out dropped, headers))
                             leftoversLeft--;
                         else
                             Count(notLeft, dropped, 1);

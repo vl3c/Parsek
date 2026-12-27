@@ -42,6 +42,8 @@ Not released yet.
   nobody loses what they have already seen of you. Rewind works as always. (MP-LOAD-RULE)
 - **A multiplayer save opens only with Parsek installed;** KSP without it lists the save as
   incompatible. The user guide says how to open one anyway. (R7-11)
+- **A multiplayer game keeps at most 100 vessels before it drops your oldest debris,** whatever
+  your KSP settings say. Ships, flags and crew always stay. (MP-DEBRIS-LIMIT)
 
 ## 1.0.6
 

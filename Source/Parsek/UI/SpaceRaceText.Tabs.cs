@@ -190,7 +190,7 @@ namespace Parsek
 
         internal static string GainPoints(RaceGain gain)
         {
-            return "+" + gain.Points.ToShort();
+            return "+" + gain.Points.ToBox();
         }
 
         /// <summary>What stands before and behind the other player's name: <c>1st before </c>, <c>, day 296</c>.</summary>

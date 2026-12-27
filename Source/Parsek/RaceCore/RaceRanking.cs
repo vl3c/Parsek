@@ -66,6 +66,8 @@ namespace Parsek
         internal readonly List<RaceGain> FlyOn = new List<RaceGain>();
         /// <summary>What going back brings: the 1st place of a date that is over.</summary>
         internal readonly List<RaceGain> GoBack = new List<RaceGain>();
+        /// <summary>Of the others' milestones with a place, which <see cref="FlyOn"/> and <see cref="GoBack"/> go by.</summary>
+        private readonly List<double> dates = new List<double>();
 
         /// <param name="nowUT">Of the local player's game.</param>
         /// <param name="shut">The worlds whose milestones are not listed.</param>
@@ -79,6 +81,21 @@ namespace Parsek
             if (own >= 0 && view.Winners == null && !view.Players[own].Disclosure.NotScoring)
                 ranking.FindGains(view, own, nowUT);
             return ranking;
+        }
+
+        /// <summary>
+        /// What was made at <paramref name="madeAt"/> is not true at <paramref name="nowUT"/>: a rival's date lies
+        /// between the two.
+        /// </summary>
+        internal bool IsOver(double madeAt, double nowUT)
+        {
+            double from = Math.Min(madeAt, nowUT), to = Math.Max(madeAt, nowUT);
+            foreach (double date in dates)
+            {
+                if (date > from && date <= to)
+                    return true;
+            }
+            return false;
         }
 
         private static List<RankingLine> LinesOf(SpaceRaceView view, int player, long today, ICollection<string> shut)
@@ -116,6 +133,8 @@ namespace Parsek
                 int points = row.Row.LadderRow.Points;
                 List<RaceDateView> rivals = row.Cells.Where((c, p) => p != own && c.Date != null && c.Date.PlaceTaken > 0)
                     .Select(c => c.Date).OrderBy(d => d.PlaceTaken).ToList();
+                foreach (RaceDateView rival in rivals)
+                    dates.Add(rival.Entry.Reached.UT);
                 // A date the player knows of cannot be beaten in such a game, wherever the own clock stands.
                 List<RaceDateView> ahead = rivals.FindAll(d => view.NoRetakes || d.Entry.Reached.UT <= nowUT);
                 RaceDateView mine = row.Cells[own].Date;

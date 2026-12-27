@@ -35,6 +35,15 @@ namespace Parsek.Tests.Race
         private static void Committed() => ParsekLog.Info("TestCommands", "listhandles kind=committed count="
             + RaceSaveLoadGuard.MergedNow().Count + " truncated=false");
 
+        /// <summary>One build of the save state with stock's debris limit turned off, as the lane sets it.</summary>
+        private static void Save()
+        {
+            int players = GameSettings.MAX_VESSELS_BUDGET;
+            GameSettings.MAX_VESSELS_BUDGET = -1;
+            FlightStateGhostBudgetPatch.Apply(0, RaceGate.HasRaceMark);
+            GameSettings.MAX_VESSELS_BUDGET = players;
+        }
+
         private string Fly()
         {
             lane.log.Clear();
@@ -42,6 +51,7 @@ namespace Parsek.Tests.Race
             lane.MainMenu();
             lane.Enter("fresh-career", null);
             Race1LaneLogTests.Player ana = lane.Create();
+            Save();
             lane.Label("race28-on-pad");
             Refuse(RaceLoadRuleTests.File((int)GameScenes.SPACECENTER, new RecordingTree[0], null, "isActive", ana.Plan.Link), "flight");
             Cell("FlightLoadsOnlyItsOwnQuicksaves: own let in, other refused");
@@ -70,7 +80,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required");
-            Assert.Equal(3, required.Length);
+            Assert.Equal(4, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -85,6 +95,7 @@ namespace Parsek.Tests.Race
         [InlineData("the flight not named", "flight=Jumping Flea", "flight=none")]
         [InlineData("a save let in", "Load rule: save refused from=flight", "Load rule: save let in from=flight")]
         [InlineData("the merged flight lost", "(kind=committed count=)1( [\\s\\S]*race28-done)", "${1}0$2")]
+        [InlineData("the debris limit not held", "race debris limit", "no limit")]
         [InlineData("no race afterwards", "racecommand status: mark=true active=true", "racecommand status: mark=true active=false")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

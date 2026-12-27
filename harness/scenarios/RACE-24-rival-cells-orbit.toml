@@ -22,6 +22,10 @@ tier = "operator"
 #
 # LIVE-PROVEN on its third flight, `2026-12-23_1817` (89 s), with the same two tallies.
 #
+# THE DEBRIS LIMIT (2026-12-26, MP-DEBRIS-LIMIT). RaceVesselFocusInGameTest.FlyReachesItsVesselPastTheDebrisLimit
+# joined the Tracking Station's category for this host's vessels: the oldest is made debris, the limit leaves it
+# out of a real save, and Fly still gets the vessel it asked for. The second tally went from 21 / 15 to 22 / 16.
+#
 # TIME. 85 s.
 # =====================================================================================
 description = "The rival cells with the player in orbit (multiplayer T-35, T-36): RaceRivalLane on a save with flown missions, the leftover in orbit and the coast without a record required, then RaceRivalLaneTrackingStation in the Tracking Station."
@@ -63,7 +67,7 @@ batchVacuityOptOut = true
 batchVacuityOptOutReason = "two categories batched in one boot, each in its scene; one pattern requires both batch lines in order, and the lines the cells write are required too"
 required = [
   # ---- both batches in the lane's order; the second tally holds the first ----
-  "(?s)BATCH_COMPLETE v1 total=20 passed=14 failed=0 skipped=6 category=RaceRivalLane scene=FLIGHT.*?BATCH_COMPLETE v1 total=21 passed=15 failed=0 skipped=6 category=RaceRivalLaneTrackingStation scene=TRACKSTATION",
+  "(?s)BATCH_COMPLETE v1 total=20 passed=14 failed=0 skipped=6 category=RaceRivalLane scene=FLIGHT.*?BATCH_COMPLETE v1 total=22 passed=16 failed=0 skipped=6 category=RaceRivalLaneTrackingStation scene=TRACKSTATION",
 
   # ---- each cell writes its line after its last check, so a skipped one has none ----
   "RaceRivalLane rival flight OK: ",
@@ -74,6 +78,9 @@ required = [
   "RaceRivalLane leftover OK: rec=leftover-orbit type=Station ",
   "RaceRivalLane coast OK: hole=[1-9][0-9]*s worst=[0-9.]+ offMap=[0-9.]+ line=-[1-9][0-9]*",
   "RaceRivalLane station vessel OK: ",
+  "RaceVesselFocus OK: live=[0-9]+ saved=[0-9]+ fly [0-9]+ -> [0-9]+ debris -> [0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[Race\\] Vessel focus: the save holds fewer vessels than the scene: ",
+  "\\[Parsek\\]\\[INFO\\]\\[Race\\] Vessel focus: the vessel was left out as debris, saved again with it: ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[RivalFlight\\]",
