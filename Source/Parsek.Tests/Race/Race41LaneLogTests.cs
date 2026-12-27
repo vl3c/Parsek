@@ -1,4 +1,4 @@
-using System.Threading;
+using System;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -19,14 +19,14 @@ namespace Parsek.Tests.Race
             {
                 if (played != null)
                     return played;
-                EndsIn(12);
+                EndsIn(120);
                 Overlay("cs-career/slot0", "fresh-career");
                 Sync();
                 ListBoard();
                 Mark("race41-before");
                 Scene(flight: true);
                 Mark("race41-flying");
-                Thread.Sleep(12000);
+                RaceClock.AheadForTesting = TimeSpan.FromSeconds(121);
                 Typed("TestCommands", TestCommands.TestCommandCheatTeleport.FormatDirectLine("Jumping Flea", "Kerbin", "Kerbin", 1, 700000, 260));
                 Mark("race41-in-orbit");
                 Typed("GameStateRecorder", "Game state: MilestoneAchieved 'Kerbin/Orbit' (awaiting reward enrichment)");

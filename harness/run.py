@@ -3112,7 +3112,7 @@ def _snapshot_race_shared(run_id: str, spec: Dict, instance_dir: str,
             if os.path.lexists(stale) and not _rmtree_contained(stale, RESULTS_DIR):
                 raise OSError("could not clear %s" % stale)
         shutil.copytree(_io_path(src), _io_path(tmp))
-        os.rename(tmp, dst)
+        _replace_dir_patiently(tmp, dst)
         rows = _tree_rows(dst)
         listing = os.path.join(RESULTS_DIR, run_id + hlib.RACE_LISTING_SUFFIX)
         with open(listing, "w", encoding="utf-8", newline="\n") as fh:
@@ -8323,7 +8323,7 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(dst, ignore_errors=True)
         shutil.copytree(src, tmp)
-        os.rename(tmp, dst)
+        _replace_dir_patiently(tmp, dst)
         snap["ran"] = True
         # The BASENAME, not the absolute path -- same rule as artifacts.shotsDir:
         # the record must be byte-identical across machines, and the dir is
@@ -8408,7 +8408,7 @@ def _snapshot_named_saves(run_id: str, spec: Dict, verdict: str,
                 if os.path.lexists(stale) and not _rmtree_contained(stale, RESULTS_DIR):
                     raise OSError("could not clear %s" % stale)
             shutil.copytree(src, tmp)
-            os.rename(tmp, dst)
+            _replace_dir_patiently(tmp, dst)
             snap.update({"ran": True, "path": os.path.basename(dst),
                          "bytes": _dir_size_bytes(dst), "files": _dir_file_count(dst)})
             logger.info("Snapshot", "named-save snapshot run=%s save=%s result=copied bytes=%d "

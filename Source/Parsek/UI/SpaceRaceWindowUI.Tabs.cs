@@ -7,7 +7,7 @@ namespace Parsek
     /// <summary>Where the players' columns of the Ranking and Timeline tabs stand: one for each seat, taken or not. Pure.</summary>
     internal struct SpaceRaceSeats
     {
-        internal const float Gap = 6f, PlaceWidth = 36f, BoxWidth = 34f, DayWidth = 58f;
+        internal const float Gap = 6f, PlaceWidth = 36f, BoxWidth = 34f, DayWidth = 68f;
 
         /// <summary>Of the first column.</summary>
         internal float Left;
@@ -40,7 +40,7 @@ namespace Parsek
     {
         private const float TopLineHeight = 24f, LaunchesWidth = 95f, TextGap = 8f;
         private const float HeadHeight = 26f, BarHeight = 5f, HeadGap = 4f, WorldGap = 5f, DayPad = 2f;
-        private const float DayColumnWidth = 78f, StripPad = 6f, StripBoxWidth = 38f;
+        private const float DayColumnWidth = 98f, StripPad = 6f, StripBoxWidth = 38f;
         private const int StripRows = 3;
         /// <summary>A window lower than this shows the list alone.</summary>
         private const float LeastHeightWithStrip = 330f;
@@ -119,6 +119,9 @@ namespace Parsek
                 ranking = null;
             if (today != builtOn)
             {
+                // The own span stands open by itself: one opened by hand before the own day came there would shut.
+                if (RaceTimeline.SpanOf(Math.Max(1, today)) != RaceTimeline.SpanOf(Math.Max(1, builtOn)))
+                    turnedSpans.Remove(RaceTimeline.SpanOf(Math.Max(1, today)));
                 ranking = null;
                 timeline = null;
                 builtOn = today;

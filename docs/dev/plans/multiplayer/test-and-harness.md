@@ -2419,10 +2419,10 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-36-beside-a-friends-station | r7 section 6 | operator | no (launch) | 210 s, green 2026-12-27 | A friend's station 300 m before my ship in orbit is drawn without a jump, also over the end of its recording |
 | RACE-37-beside-a-friends-lander | r7 section 6 | operator | yes | 170 s, green 2026-12-27 | A friend's lander and flag 30 m from mine on the Mun, and 99 days later |
 | RACE-38-back-after-weeks | r7 section 6 | operator | no (launch) | 117 s, green 2026-12-27 | Thirty flights of three friends taken in at once and played over 45 days |
-| RACE-39-shared-pad-new-suit | r7 section 6 | operator | no (launch) | 211 s, red 2026-12-27 (fixed since, second flight owed) | Two players on the desert pad, a kerbal outside, a new name and suit |
+| RACE-39-shared-pad-new-suit | r7 section 6 | operator | no (launch) | 211 s, green 2026-12-27 (red on its first flight, fixed) | Two players on the desert pad, a kerbal outside, a new name and suit |
 | RACE-40-science-game | r7 section 6 | operator | no (launch) | 78 s, green 2026-12-27 | A science game: the friend's flights and board, none of her science or tech |
 | RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 318 s, green 2026-12-27 | The end date passes in a flight: the later orbit does not count, and is told once |
-| RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | unmeasured, about 2 min | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
+| RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | 98 s, green 2026-12-27 | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3
