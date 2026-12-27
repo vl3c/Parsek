@@ -30,6 +30,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-FIRST-PIECE-STAYS: a Re-Fly of a ship that was flown on from the Tracking Station leaves the first piece of its old flight in the timeline~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, medium; FIXED 2026-12-27]
+
+- Seen: the tender's old flight is two recordings, 332522f4 (357.27 to 371.99) and, after a Fly from the Tracking Station, 927f4f48. The merge of its Re-Fly wrote one supersede row, for 927f4f48; 332522f4 stayed beside the new flight. Same run as REFLY-MERGE-LOSES-A-SHIP.
+- Cause: the merge roots its closure at the last piece. The rewind point is written after the coalesce window (357.79), so the first piece starts 0.5 s before it and is left to `RecordingTreeSplitter`. That found it, but `SplitAtUT` refused the cut (one body-fixed sample before it, two are needed), and the fallback "whole-recording supersede" then took the unchanged root, the last piece.
+- Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
+- Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
+- Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.

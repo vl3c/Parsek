@@ -571,6 +571,9 @@ namespace Parsek
             }
             else
             {
+                // The closure root can be a later piece of the vessel's flight while the piece
+                // the split would have cut is its first one: hide that one too.
+                RecordingTreeSplitter.RerootWholeSupersedeAtSpanningAncestor(marker, scenario);
                 ParsekLog.Verbose(Tag,
                     $"Whole-recording fallback sess={sessionId}: no completed split on the closure root " +
                     $"({marker?.SupersedeTargetId ?? marker?.OriginChildRecordingId ?? "<none>"}); split will be skipped");
