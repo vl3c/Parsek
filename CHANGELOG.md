@@ -4,6 +4,15 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
+### Watching and Mission Rewatch
+
+- **A ship that breaks up piece by piece no longer explodes whole at every step:** only the parts it
+  really lost explode. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch

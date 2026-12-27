@@ -21,11 +21,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
+## ~~BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP~~: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; FIXED 2026-12-27, not flown yet: MRW-24 would prove it; recorder and ghosts, visual, medium]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.
-- Cause: when the root part is lost KSP makes the remains a new vessel with a new id. The old vessel counts as destroyed, although its split point says that the parent goes on (`parentContinues = True`).
-- Way out: at such an end explode only the parts that no piece starting at the same moment carries on. The recordings hold what is needed (the pieces' part ids), so old flights would profit too.
+- Cause: when the root part is lost, stock (`Part.Die`) makes each part under it a new vessel and the old one is gone, so its recording ends Destroyed. The ending exploded every part still on the ghost, and the part events of that last tick, which take the pieces off it, are not applied before the explosion.
+- Fixed: `BreakupCarriedParts` finds the pieces that split off where the recording ends (a branch point of this very recording, up to its gathering window before the end) and the ending leaves their parts out (`TryPlayVesselEndBlasts`, `carriedOnPids`), in flight, rewatch, loops, the Space Center and the manual preview. It reads what is recorded, so old flights profit; nothing in a recording changes. A piece recorded for less than 0.1 s explodes with the ship; with no piece the ship explodes whole.
+- Left: the ship is not drawn for the frames its next recording takes to build, and in flights before 1.0.6 for the half second that is missing after the first step (PROBE-FIRST-HALF-SECOND-MISSING).
 
 ---
 

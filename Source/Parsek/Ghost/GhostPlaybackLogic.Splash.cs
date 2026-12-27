@@ -409,12 +409,16 @@ namespace Parsek
 
         /// <summary>
         /// The Space Center's Destroyed-ending line: the explosion it plays, or, when every part
-        /// left was in the water (owner ruling Q1 b with Q2 a), that nothing is drawn.
+        /// left was in the water (owner ruling Q1 b with Q2 a) or flies on in a piece, that nothing is drawn.
         /// </summary>
-        internal static string FormatKscEndingLine(int recIdx, string vesselName, float vesselLength, bool onlyWater)
+        internal static string FormatKscEndingLine(int recIdx, string vesselName, float vesselLength, bool onlyWater,
+            bool allCarriedOn = false)
         {
             var ic = CultureInfo.InvariantCulture;
-            string head = onlyWater
+            string head = allCarriedOn
+                ? "Ending for ghost #" + recIdx.ToString(ic) + " \"" + (vesselName ?? "?") + "\": nothing drawn"
+                  + " (every part left flies on in a piece of the breakup)"
+                : onlyWater
                 ? "Ending for ghost #" + recIdx.ToString(ic) + " \"" + (vesselName ?? "?") + "\" in the water: nothing drawn"
                   + " (no splash in the Space Center, no explosion in the water, owner ruling Q1 2026-11-28)"
                 : "Explosion for ghost #" + recIdx.ToString(ic) + " \"" + (vesselName ?? "?") + "\"";
