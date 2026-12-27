@@ -154,17 +154,22 @@ namespace Parsek.Tests
             Assert.Contains(lines, l => l.Contains(" is not turned to a moon: ") && l.Contains(why));
         }
 
-        // catches: a loop that flew several ships at once cut down to one at a time. A flight from orbit to
-        // a moon has a window every lap of the moon, and at Auto one ship leaves in each.
+        // A flight from orbit to a moon has a window every lap of the moon.
+        // catches: a loop the player asked several ships at once of cut down to one at a time, and one whose interval
+        // nobody set flying several.
         [Theory]
         [InlineData("laythe-orbit-recorded")]
         [InlineData("tylo-orbit-recorded")]
         public void ALoopThatFliesSeveralAtOnce_KeepsDoingSo(string fixture)
         {
-            Loop loop = Load(fixture);
+            Loop loop = Load(fixture, null, m => LoopRules.OneShipAtATimeTests.Every(m, 30.0));
             Assert.Null(loop.Moon);
             Assert.True(GhostPlaybackLogic.OverlapsItself(loop.Unit));
             Assert.Contains(lines, l => l.Contains("several of its flights are under way at once"));
+
+            loop = Load(fixture);
+            Assert.NotNull(loop.Moon);
+            Assert.False(GhostPlaybackLogic.OverlapsItself(loop.Unit));
         }
 
         // The loop was running when its flights began to turn: whenever the save is first loaded, the run

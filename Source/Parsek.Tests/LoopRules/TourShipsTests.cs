@@ -134,16 +134,17 @@ namespace Parsek.Tests.LoopRules
                 new List<Mission> { flight.Mission }, flight.Trees, flight.Committed, 30.0, world.Bodies);
             GhostPlaybackLogic.LoopUnitSet inPlace = Set();
             Assert.True(inPlace.Count > 1, "one ship: " + flight.Refusal);
-            Assert.All(inPlace.UnitsByOwner.Values, u => Assert.Null(u.StationsAsRecorded));
-
             uint station = Assert.Single(world.StationPids);
+            // The ship itself is drawn as recorded always, a real one of it or not.
+            Assert.All(inPlace.UnitsByOwner.Values, u => Assert.Equal(new[] { ForgeWriter.ShipPid }, u.StationsAsRecorded));
+
             world.RemoveStation(station);
             GhostPlaybackLogic.LoopUnitSet moved = Set();
             Assert.Equal(inPlace.UnitsByOwner.Keys.OrderBy(k => k), moved.UnitsByOwner.Keys.OrderBy(k => k));
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit> unit in moved.UnitsByOwner)
             {
                 Assert.Equal(inPlace.UnitsByOwner[unit.Key].PhaseAnchorUT, unit.Value.PhaseAnchorUT, 3);
-                Assert.Equal(new[] { station }, unit.Value.StationsAsRecorded);
+                Assert.Equal(new[] { ForgeWriter.ShipPid, station }, unit.Value.StationsAsRecorded.OrderBy(p => p));
                 for (LoopStationApproachPlan dock = unit.Value.StationApproach; dock != null; dock = dock.Next)
                     Assert.True(dock.AsRecorded, "owner " + unit.Key);
             }

@@ -109,7 +109,10 @@ steps = [
   # parse; the unit-rebuild signature folds the flag, so the arm below
   # builds the forced-faithful unit directly.
   { cmd = "SetSetting", args = { name = "forceFaithfulLoopPlayback", value = "true" }, expect = "OK" },
-  { cmd = "MissionConfig", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, expect = "OK" },
+  # 30 s set by hand: a loop on its recorded timing whose interval nobody set flies one ship at a time (since 2026-12-27,
+  # todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), and this lane needs its twenty copies. The cap makes of 30 s the same
+  # 788199.807250766 s (span/20) as of the 10 s a mission is made with, so every launch and token stays.
+  { cmd = "MissionConfig", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true", intervalSeconds = "30", unit = "sec" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, expect = "OK", budget = 300 },
   # Instance-0 Sun->Eve arrival bracket on the measured faithful clock
   # (-182 / -62 / +158 around 31,437,182.5), paced per V8's line-blink

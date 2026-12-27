@@ -1016,6 +1016,22 @@ class V16CalibrationSeedTests(unittest.TestCase):
     def _period(self):
         return 2.0 * math.pi * math.sqrt(A_LAYTHE ** 3 / MU_JOOL)
 
+    def _launch_step(self):
+        """One ship at a time, turned to where Laythe is (2026-12-27): the flight touches
+        no ground, so it may leave at any time, and the planner offers a launch every
+        1/360 of Laythe's lap from the recorded start (MoonTurn.AnyTimeSteps)."""
+        return self._period() / 360.0
+
+    def _first_launch(self):
+        step = self._launch_step()
+        reference = max(self.SAVE_UT, self.SPAN_END)
+        return self.UT0 + math.ceil((reference - self.UT0) / step - 1e-9) * step
+
+    def _cadence(self):
+        """The next ship leaves on the first of those launches after the flight has ended."""
+        step = self._launch_step()
+        return math.ceil((self.SPAN_END - self.UT0) / step - 1e-9) * step
+
     def _fixture_tree_id(self):
         path = os.path.join(HARNESS_ROOT, "fixtures", "saves",
                             "laythe-orbit-recorded", "persistent.sfs")
@@ -1038,7 +1054,9 @@ class V16CalibrationSeedTests(unittest.TestCase):
                 self.assertEqual(fixture_tree, tree)
 
     def test_the_cadence_multiple_is_twenty_from_the_measured_span(self):
-        """THE LANE'S SHARPEST CLAIM, now CLOSED against the harvest.
+        """How many laps of Laythe the flight takes. Until 2026-12-27 the loop waited for a
+        whole lap, so this was its cadence; now it leaves turned to where Laythe is
+        (`_cadence`), and the cell only pins the span the two timings differ by.
 
         `QuantizeCadenceToMultipleOfP` takes the smallest `k*P` at or above the
         raw cadence, and the raw cadence is floored at the recording's SPAN.
@@ -1077,15 +1095,10 @@ class V16CalibrationSeedTests(unittest.TestCase):
         self.assertAlmostEqual(self.SEG0_START - self.UT0, 2.540, delta=0.01)
 
     def test_the_jump_table_is_derived_from_the_recordings_own_bytes(self):
-        """THE CALIBRATION, re-run. Every jump UT is the anchor plus a fixed
-        offset, and the anchor is `NextWindow(UT0, P, referenceUT)` with
-        `referenceUT = max(save clock, spanEndUT)`. If the fixture is ever
-        re-harvested this reds with the arithmetic in hand."""
-        p = self._period()
-        reference = max(self.SAVE_UT, self.SPAN_END)
-        k = math.ceil((reference - self.UT0) / p - 1e-9)
-        self.assertEqual(20, k)
-        anchor = self.UT0 + k * p
+        """THE CALIBRATION, re-run. Every jump UT is the first launch plus a fixed
+        offset. If the fixture is ever re-harvested this reds with the arithmetic
+        in hand."""
+        anchor = self._first_launch()
         seam_off = self.SEAM - self.UT0
         uts = self._jump_uts(self.m)
         for got, want in zip(uts[:3], (seam_off - 180.0, seam_off - 60.0,
@@ -1126,8 +1139,7 @@ class V16CalibrationSeedTests(unittest.TestCase):
         on the inbound leg, still falling toward periapsis - not on the park. The
         fraction is applied to the TAIL instead, and this cell asserts the epoch
         really is in it, with enough room left for the 40-tick dwell block."""
-        p = self._period()
-        anchor = self.UT0 + 20 * p
+        anchor = self._first_launch()
         park_ut = self._jump_uts(self.m)[3]
         self.assertGreater(park_ut, anchor + (self.LAST_SEG_END - self.UT0),
                            "the cycle-1 park epoch is BEFORE the last closed "
@@ -1152,11 +1164,12 @@ class V16CalibrationSeedTests(unittest.TestCase):
         self.assertEqual(len(set(uts)), len(uts))
 
     def test_the_v16m_cycle_two_bracket_is_cycle_one_plus_the_CADENCE(self):
-        """THE k > 1 CLAIM AS ARITHMETIC, and the cell that would catch the
-        commonest possible mistake on this lane: seeding the cycle-2 jumps one
-        PERIOD later (every prior loop lane's shape) instead of one CADENCE."""
+        """The cell that would catch the commonest possible mistake on this lane:
+        seeding the cycle-2 jumps one moon PERIOD later (every prior loop lane's
+        shape) instead of one CADENCE."""
         p = self._period()
-        cadence = 20.0 * p
+        cadence = self._cadence()
+        self.assertLess(cadence - (self.SPAN_END - self.UT0), self._launch_step())
         uts = self._jump_uts(self.m)
         for cycle1, cycle2 in zip(uts[:4], uts[4:]):
             self.assertAlmostEqual(cycle2 - cycle1, cadence, delta=1.5,
@@ -1297,12 +1310,16 @@ class V16CalibrationSeedTests(unittest.TestCase):
         deliberately required only the VALUE-FREE prefix, because `method=` was
         the thing being measured at a k > 1 cadence and V14M's header records
         what pre-pinning a predicted method costs; it came back
-        `single-orbital`, so the conjunction is armed FROM the measurement."""
+        `single-orbital`, so the conjunction is armed FROM the measurement.
+        Since 2026-12-27 the lock is still Laythe's orbit alone, but the launch is
+        turned to it, which is what leaves no drift; the plan line names the method."""
         want = ("PhaseLock APPLIED: mission=.*method=single-orbital"
-                ".*zeroDrift=no")
+                ".*zeroDrift=yes")
         for spec in (self.m, self.t):
             req = spec["expectations"]["logContracts"]["required"]
             self.assertIn(want, req)
+            self.assertIn(r"Launch plan: mission=[^\r\n]* method=turned-to-moon ", req)
+            self.assertIn(r"MissionLoopUnit: [^\r\n]*overlaps=no [^\r\n]*scheduled=yes", req)
             self.assertIn(r"Orbital\(Laythe\) same-parent", req)
             self.assertIn("support=Supported", req)
 

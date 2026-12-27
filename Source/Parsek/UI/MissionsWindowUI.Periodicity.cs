@@ -137,7 +137,8 @@ namespace Parsek
             {
                 extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys,
-                    bodies, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
+                    bodies, supersedes: EffectiveState.CurrentSupersedesOrEmpty(),
+                    ownShips: GetCountingFlight(tree).OwnShips);
                 solution = MissionPeriodicity.Solve(
                     extraction.Constraints, extraction.Support, extraction.UT0, nowUT, bodies);
             }
