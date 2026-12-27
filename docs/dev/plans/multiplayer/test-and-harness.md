@@ -2428,7 +2428,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-45-thirty-loops | R7-12 | operator | no (launch) | 200 s expected, green 2026-12-27 | Three friends with ten loops each: all on the map for under 5 ms of a frame, before and after a warp over thousands of launches |
 | RACE-46-friends-station-dock | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's looped ship docks with the friend's station 120 m from mine and lands at home; my ship has the station's persistentId and is never taken for it |
 <<<<<<< HEAD
-| RACE-47-friends-supply-route | R7-12 | operator | no (launch) | 250 s expected, to fly again | A friend's supply route: two of its ships dock with the friend's station, one 120 m from mine; the one that stayed home is not drawn; after the pause the ship under way is gone and no other comes |
+| RACE-47-friends-supply-route | R7-12 | operator | no (launch) | 357 s, green 2026-12-27 | A friend's supply route: two of its ships dock with the friend's station, one 120 m from mine; the one that stayed home is not drawn; after the pause the ship under way is gone and no other comes |
 | RACE-48-friends-duna-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to Duna: two ships under way at once, each on the arc of its own launch, at Duna, and gone after the last one listed |
 =======
 | RACE-48-friends-duna-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to Duna: two ships under way at once, each on the arc of its own launch, at Duna, and gone after the last one listed |

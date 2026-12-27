@@ -66,6 +66,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "PendingRoomClaims", "JudgesLaunch")
                     .NotPersisted("looked at again by the next tick",
                         "NextLaunchUT", "NextLaunchWaitSeconds", "NextLaunchHeld")
+                    .NotPersisted("for the exchange of a multiplayer game, a second later: what it told is in the shared file, and the launches held last are saved",
+                        "LaunchesAtHome")
                     .NotPersisted("read again from the loop unit at the first cursor stamp after a load",
                         "BackingLaunches")
                     .Fill("BackingLaunches", () => new EvenLaunches())

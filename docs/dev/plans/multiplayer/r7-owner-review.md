@@ -565,9 +565,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   (the game rounds the date the way over begins at), or it met the station two ten thousandths of a second off. Proof: `EveryShipOfARoute_IsTold_WheneverTheRouteIsSwitchedOn`.
 - *Still left out, one by one* (49 routes, five dates each to switch on, about 45 launches each): to a station round the Mun three of four (`tilted-turn`), round Kerbin about one of twenty
   that meets its station up to 3 s early or late (`faster-or-slower-to-its-station`).
-- *Not proven yet:* the game itself.
-- *Lane:* `RACE-47-friends-supply-route`: on its first flight (run 2026-12-27_1357) the route went as described; one pattern had the player's own share wrong (the teleport earns
-  stock's altitude record); to fly again. Its two folders are a made-up flight sent as a route and shared by the export itself at each change (`FlownLoopFolders`):
+- *Lane:* `RACE-47-friends-supply-route`: green (run 2026-12-27_1422). Its two folders are a made-up flight sent as a route and shared by the export itself at each change (`FlownLoopFolders`):
   switched on, the second ship held, the third gone, paused. The run of a route ends at its last dock, as in the own game, so the ship is gone there and the cell `RaceRivalDock` watches it up to that date.
 
 ## 5. Two copies in place of a second person

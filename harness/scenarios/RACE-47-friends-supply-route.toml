@@ -4,8 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND'S SUPPLY ROUTE FLIES IN THIS PLAYER'S GAME: THE SHIPS THAT LEFT, AND NONE AFTER THE PAUSE
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, supply routes"; design
-# docs/dev/design-competitive-multiplayer.md 4.3 and 7.7). Flown 2026-12-27 (run 2026-12-27_1357), red by one
-# pattern of its own (the teleport earns stock's altitude record, so the player's own share is the second); to fly again.
+# docs/dev/design-competitive-multiplayer.md 4.3 and 7.7). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1422, 357 s).
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-supply-route`). She sends a supply route from the pad to her station
 # 150 km up, a ship each 7245 s from 157960 s on, 5130 s from launch to dock. Her second ship found no room and stayed home.
