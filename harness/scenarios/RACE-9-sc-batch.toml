@@ -148,7 +148,7 @@ required = [
 
   # ---- SpaceRace ----
   "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0 paid=[1-9][0-9]* otherPay=0 stockPay=true",
-  "\\[SpaceRaceInGame\\] WindowDraws: scene=SPACECENTER tabs=3 boards=16 dates=[1-9][0-9]* closed=true",
+  "\\[SpaceRaceInGame\\] WindowDraws: scene=SPACECENTER tabs=3 boards=21 dates=[1-9][0-9]* closed=true",
 
   # ---- RaceLooks: all four looks, and the crew wore Bob's own before; the locked suit window ----
   "RaceLooks: looks=4 crewDressed=[1-9][0-9]* joined=8 raceLook=1 dyed=3",

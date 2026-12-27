@@ -65,7 +65,7 @@ namespace Parsek.Tests.Race
             var standing = new Standing();
             standing.DebugCompletions.AddRange(Enumerable.Repeat(new StandingDebugCompletion { MilestoneId = Orbit, UT = 5 }, count));
             var player = new RacePlayerBlock { DisplayName = "Bogdan", IsLocal = true, SharedAt = DateTime.UtcNow, Disclosure = RaceDisclosure.Of(standing, new RaceManifest()) };
-            Assert.Equal("! Bogdan", SpaceRaceText.HeaderName(player));
+            Assert.Equal("", SpaceRaceText.PlayerWord(player));
             Assert.Equal("You. Put in your folder just now." + says, SpaceRaceText.NameHover(player, DateTime.UtcNow));
         }
 

@@ -46,8 +46,6 @@ namespace Parsek
         /// <summary>How many milestone dates the player's debug menu made. The board has none of them.</summary>
         internal int DebugCompleted;
 
-        internal bool IsAny => TestTooling || DebugCompleted > 0 || SaveMark != null || Settings.Count + Mods.Count + ContentDiffers.Length > 0;
-
         /// <summary>What one of the two does not say is no difference.</summary>
         /// <param name="standing">Null for a player who has shared nothing yet.</param>
         internal static RaceDisclosure Of(Standing standing, RaceManifest race)

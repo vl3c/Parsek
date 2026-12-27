@@ -416,12 +416,35 @@ namespace Parsek.UI.Gallery
 
         // ----- space race -----
 
-        // The first drawn date that carries the covered mark.
+        /// <summary>The words that the covered dates of a Space Race board carry (<see cref="SpaceRaceText.DateWord"/>), each once.</summary>
+        internal static List<string> DateWordsOf(SpaceRaceView view, IReadOnlyList<string> covers)
+        {
+            var words = new List<string>();
+            foreach (string cover in covers)
+            {
+                ClaimStatus want;
+                if (!cover.StartsWith("ClaimStatus.", StringComparison.Ordinal) || !TryParseEnum(out want, cover.Substring("ClaimStatus.".Length)))
+                    continue;
+                RaceDateView date = view.Dates.Find(d => d.IsInCell && (d.Entry.Marks & want) != 0);
+                string word = date == null ? "" : SpaceRaceText.DateWord(date.Entry);
+                if (word.Length > 0 && !words.Contains(word))
+                    words.Add(word);
+            }
+            return words;
+        }
+
+        // The first drawn date that carries the covered mark; in the columns its words, which stand apart from the date.
         private static void AppendSpaceRaceCovered(GuiMockSpaceRace mock, string tab, string enumName,
                                                    string member, List<string> into)
         {
             ClaimStatus want;
-            if (enumName != "ClaimStatus" || tab == RankingTab || tab == TimelineTab || !TryParseEnum(out want, member)) return;
+            if (enumName != "ClaimStatus" || !TryParseEnum(out want, member)) return;
+            if (tab == RankingTab || tab == TimelineTab)
+            {
+                foreach (string word in DateWordsOf(mock.View, new[] { enumName + "." + member }))
+                    Add(into, word);
+                return;
+            }
             foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock))
             {
                 if ((date.Key.Entry.Marks & want) == 0) continue;
@@ -437,21 +460,29 @@ namespace Parsek.UI.Gallery
             if (mock.View.Winners != null)
                 Add(into, SpaceRaceText.FinalBoard);
             if (tab == RankingTab)
-                AppendRanking(mock.View, into);
+                AppendRanking(mock.View, mock.IsNarrow, into);
             else if (tab == TimelineTab)
                 AppendTimeline(mock.View, into);
             else
+            {
+                // A name can be cut in a narrow column.
+                if (!mock.IsNarrow)
+                    Add(into, SpaceRaceText.Name(mock.View.Players[mock.View.Players.Count - 1]));
                 foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock))
                     Add(into, date.Value);
+            }
         }
 
-        // The names over the columns: they are drawn whole at every width, the rest can be cut. The last first,
-        // which tells the races apart.
-        private static void AppendRanking(SpaceRaceView view, List<string> into)
+        // The names over the columns, the last first, which tells the races apart. In the narrowest window a wide
+        // name is cut, so only its beginning is asked for.
+        private static void AppendRanking(SpaceRaceView view, bool isNarrow, List<string> into)
         {
             List<RaceColumn> columns = RaceColumn.Of(view);
             for (int i = columns.Count - 1; i >= 0; i--)
-                Add(into, SpaceRaceText.ColumnName(view.Players[columns[i].Player], columns[i].Rank));
+            {
+                string name = SpaceRaceText.ColumnName(view.Players[columns[i].Player], columns[i].Rank);
+                Add(into, isNarrow ? name.Substring(0, Math.Min(name.Length, 5)) : name);
+            }
         }
 
         // The line of the own day, which the tab opens on, and the row above it.
@@ -471,8 +502,13 @@ namespace Parsek.UI.Gallery
                 if (line.Cells == null) continue;
                 foreach (RaceCellView cell in line.Cells)
                 {
-                    if (cell.Date != null)
-                        yield return new KeyValuePair<RaceDateView, string>(cell.Date, SpaceRaceText.Cell(cell));
+                    if (cell.Date == null) continue;
+                    // The time of day can have no room beside words and in a narrow column, the day none behind the longest words.
+                    string word = SpaceRaceText.DateWord(cell.Date.Entry);
+                    if (word.Length > 0 && (word == SpaceRaceText.AfterTheEnd || cell.ShowTimeOfDay || mock.IsNarrow))
+                        yield return new KeyValuePair<RaceDateView, string>(cell.Date, word);
+                    else
+                        yield return new KeyValuePair<RaceDateView, string>(cell.Date, SpaceRaceText.Cell(cell, mock.IsNarrow ? _ => false : (Func<string, bool>)null));
                 }
             }
         }

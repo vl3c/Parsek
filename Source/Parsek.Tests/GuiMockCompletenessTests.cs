@@ -96,8 +96,8 @@ namespace Parsek.Tests
                 EnumType = typeof(ClaimStatus),
                 ShortName = "ClaimStatus",
                 RelativePath = "UI/SpaceRaceText.cs",
-                MethodMarker = "internal static string Marks(ClaimStatus marks)",
-                Why = "each mark is a character after a date of the Space Race board",
+                MethodMarker = "private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string milestone, string click)",
+                Why = "each is a sentence of a date's hover, and most make the date read 0 points",
             },
         };
 
@@ -125,7 +125,7 @@ namespace Parsek.Tests
                 // its Docked / Boarded branch row already says it
                 // (MissionStructureListBuilder's terminal pass skips both words). The
                 // structure.mission.terminal-docked state photographs that absence.
-                { "ClaimStatus.None", "a date nothing is said against carries no mark" },
+                { "ClaimStatus.None", "a date nothing is said against has no such sentence" },
                 { "TerminalState.Docked",
                   "the Log's terminal pass skips a leg that ended Docked; its Docked branch "
                   + "row carries the event" },

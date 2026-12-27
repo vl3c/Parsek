@@ -59,10 +59,10 @@ namespace Parsek.Tests.Race
         [InlineData(21600, "day 2, 0:00:00")]
         [InlineData(656045.9, "day 31, 2:14:05")]
         [InlineData(9201600, "day 427, 0:00:00")] // no year
-        [InlineData(-1, "day ?")]
-        [InlineData(double.NaN, "day ?")]
-        [InlineData(double.PositiveInfinity, "day ?")]
-        [InlineData(FarAway, "day ?")]
+        [InlineData(-1, "unknown day")]
+        [InlineData(double.NaN, "unknown day")]
+        [InlineData(double.PositiveInfinity, "unknown day")]
+        [InlineData(FarAway, "unknown day")]
         public void ADateIsADayAndATimeOfTheRacesCalendar(double ut, string text)
         {
             Assert.Equal(text, RaceText.DayAndTime(RaceDate.Of(ut, GameCalendar.StockKerbin)));
@@ -117,37 +117,37 @@ namespace Parsek.Tests.Race
         }
 
         [Fact]
-        public void TheOtherDatesOfAPlayer_AreCounted_AndThreeAreNamed()
+        public void TheOtherDatesOfAPlayer_AreNamedInTheHover_TheFirstThree()
         {
             var players = new BoardFixture();
             foreach (int day in new[] { 60, 31, 55, 40, 70 })
                 players.Reached(Ana, "Mun/Landing", Day(day));
             SpaceRaceView view = View(players);
-            Assert.Equal("day 31 +4", Text(view, "Mun/Landing", Ana));
+            Assert.Equal("day 31", Text(view, "Mun/Landing", Ana));
             Assert.Contains(" Also on day 40, day 55, day 60 and 1 more.", Hover(view, "Mun/Landing", Ana));
         }
 
         [Fact]
-        public void ADateThatDoesNotCount_IsMarked_AndTheHoverSaysWhy()
+        public void ADateThatDoesNotCount_SaysSo_AndTheHoverSaysWhy()
         {
             var players = new BoardFixture { Bodies = new[] { "Kerbin" } };
             players.Claims(Ana, "Kerbin/Orbit", Day(3), null).Claims(Bogdan, "Kerbin/Orbit", FarAway, null)
                 .Reached(Bogdan, "Mun/Orbit", Day(4));
             SpaceRaceView view = View(players);
-            Assert.Equal("day 3 ?", Text(view, "Kerbin/Orbit", Ana));
+            Assert.Equal("0 points, day 3", Text(view, "Kerbin/Orbit", Ana));
             Assert.Contains("0 points: no flight was recorded then.", Hover(view, "Kerbin/Orbit", Ana));
             Assert.False(CellOf(view, "Kerbin/Orbit", Ana).Date.Holds);
-            Assert.StartsWith("day ? ?", Text(view, "Kerbin/Orbit", Bogdan));
-            Assert.StartsWith("Bogdan, day ?. ", Hover(view, "Kerbin/Orbit", Bogdan));
-            Assert.Equal("day 4 *", Text(view, "Mun/Orbit", Bogdan));
-            Assert.Contains("your game does not have this body", Hover(view, "Mun/Orbit", Bogdan));
+            Assert.Equal("0 points, unknown day", Text(view, "Kerbin/Orbit", Bogdan));
+            Assert.StartsWith("Bogdan, unknown day. 0 points: ", Hover(view, "Kerbin/Orbit", Bogdan));
+            Assert.Equal("day 4", Text(view, "Mun/Orbit", Bogdan));
+            Assert.Contains("You cannot watch it: your game does not have this planet or moon.", Hover(view, "Mun/Orbit", Bogdan));
         }
 
         [Fact]
         public void ADockingOnTheGround_SaysThatItCountsInOrbitOnly()
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "Kerbin/Docking", Day(3)).Reached(Bogdan, "Kerbin/Docking", Day(4)).InOrbit(Bogdan));
-            Assert.Equal("day 3 o", Text(view, "Kerbin/Docking", Ana));
+            Assert.Equal("0 points, day 3", Text(view, "Kerbin/Docking", Ana));
             Assert.Equal("Ana, day 3, 1:00:00. 0 points: a docking counts in orbit only. A game day is 6 hours.", Hover(view, "Kerbin/Docking", Ana));
             Assert.Equal("day 4", Text(view, "Kerbin/Docking", Bogdan));
             Assert.Contains("1st: 5 points.", Hover(view, "Kerbin/Docking", Bogdan));
@@ -227,7 +227,7 @@ namespace Parsek.Tests.Race
             players.Of(Bogdan).Look.SiteSlot = 0;
             SpaceRaceView view = View(players, Bogdan, id => id != Ana);
             RacePlayerBlock ana = view.Players[Place(view, Ana)], own = view.Players[Place(view, Bogdan)];
-            Assert.Equal("22 points, 1 first", SpaceRaceText.Score(ana));
+            Assert.Equal("22 points, 1 first place", SpaceRaceText.Score(ana));
             Assert.Equal("at day 61", SpaceRaceText.Frontier(ana));
             Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(ana));
             Assert.Equal(3, ana.Look);
@@ -235,7 +235,7 @@ namespace Parsek.Tests.Race
             Assert.StartsWith("KSC, ", SpaceRaceText.Site(own));
             Assert.True(own.IsLocal && own.FlightsShown);
             var now = new DateTime(2026, 12, 22, 11, 0, 0, DateTimeKind.Utc);
-            Assert.Equal("Synced 2 days ago. Tick to see Ana's flights, from the next scene on.", SpaceRaceText.NameHover(ana, now));
+            Assert.Equal("Synced 2 days ago. Tick to see Ana's flights after the next loading screen.", SpaceRaceText.NameHover(ana, now));
             Assert.StartsWith("You. ", SpaceRaceText.NameHover(own, now));
         }
 
@@ -261,7 +261,7 @@ namespace Parsek.Tests.Race
             SpaceRaceView view = RaceBoardPresentation.Build(board, race, Ana, _ => true);
             Assert.Empty(view.Dates);
             Assert.Equal("", SpaceRaceText.Frontier(view.Players[0]));
-            Assert.Equal("0 points, 0 firsts", SpaceRaceText.Score(view.Players[0]));
+            Assert.Equal("0 points, 0 first places", SpaceRaceText.Score(view.Players[0]));
             Assert.Equal("You. Nothing in your folder yet.", SpaceRaceText.NameHover(view.Players[0], DateTime.UtcNow));
         }
 
@@ -284,9 +284,9 @@ namespace Parsek.Tests.Race
             string[] words = Ladder().Select(r => SpaceRaceText.Milestone(r.Id)).ToArray();
             Assert.Equal(words.Distinct(), words);
             Assert.All(words, w => Assert.DoesNotContain("/", w));
-            Assert.Contains("Mun: Land or splash down", words);
+            Assert.Contains("Mun: Landing", words);
             Assert.Contains("Reach space", words);
-            Assert.Contains("Kerbin: Dock in orbit", words);
+            Assert.Contains("Kerbin: Docking", words);
         }
 
         [Fact]
@@ -299,7 +299,7 @@ namespace Parsek.Tests.Race
                 var players = new BoardFixture().Reached(Ana, "Mun/Orbit", Day(20)).Reached(Bogdan, "Mun/Orbit", Day(20));
                 players.Of(Ana).Look.SiteSlot = 2;
                 SpaceRaceView view = View(players);
-                Assert.Equal("22 points, 1 first", SpaceRaceText.Score(view.Players[0]));
+                Assert.Equal("22 points, 1 first place", SpaceRaceText.Score(view.Players[0]));
                 Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(view.Players[0]));
                 Assert.Contains("22 points each.", Hover(view, "Mun/Orbit", Ana));
             }

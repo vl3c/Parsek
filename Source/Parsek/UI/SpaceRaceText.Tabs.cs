@@ -17,14 +17,14 @@ namespace Parsek
         internal const string Launches = "Launches";
         internal const string LaunchesHover = "Show the launches and the names of the ships.";
         internal const string Rule = "The earliest date is 1st and gets all points. 2nd gets 75%, 3rd 50%, 4th 25%.";
-        internal const string RuleHover = "Of one game day the exact second decides. In the same second you share.";
+        internal const string RuleHover = "On the same game day the exact second decides. Players who were there in the same second share.";
         internal const string FreePlace = "Free place";
         internal const string FreePlaceHint = "a friend can join any time";
         internal const string NoMilestoneYet = "No milestone yet.";
         internal const string You = "you";
         internal const string PointsWord = "points";
         internal const string DayHeader = "Game day";
-        internal const string DayHeaderHover = "Days of the game's calendar, counted from day 1.";
+        internal const string DayHeaderHover = "Days of KSP's own clock, counted from the start of the game.";
         internal const string WorldHover = "Click to open or close it for every player.";
         internal const string SpanHover = "Click to open or close these days.";
         internal const string FlyOn = "Fly on and get these";
@@ -38,25 +38,10 @@ namespace Parsek
         private const string WarpHover = "Click to warp your own game to that day.";
         private const string UnnamedShip = "a ship";
 
-        /// <summary>A milestone under its world's heading: <c>Home from orbit</c>.</summary>
-        internal static string ShortStep(string milestoneId)
-        {
-            string step = milestoneId.Substring(milestoneId.IndexOf('/') + 1);
-            switch (step)
-            {
-                case "ReachedSpace": return "Reach space";
-                case "Flyby": return "Fly-by";
-                case "SurfaceEVA": return "Surface walk";
-                case "ReturnFromOrbit": return "Home from orbit";
-                case "ReturnFromSurface": return "Home from surface";
-                default: return step;
-            }
-        }
-
         /// <summary>Away from a heading: <c>Mun landing</c>, <c>Home from Mun orbit</c>, and of the home world <c>Kerbin orbit</c>, <c>Docking</c>.</summary>
         internal static string ShortMilestone(string milestoneId)
         {
-            string step = ShortStep(milestoneId), world = RaceLadder.BodyOf(milestoneId);
+            string step = Step(milestoneId), world = RaceLadder.BodyOf(milestoneId);
             const string home = "Home from ";
             if (world == null || (world == HomeWorld && step != "Orbit"))
                 return step;
@@ -66,23 +51,25 @@ namespace Parsek
 
         private const string HomeWorld = "Kerbin";
 
-        /// <summary><c>1. Bob</c>; the mark of <see cref="HeaderName"/> first, and no number before the first point.</summary>
+        /// <summary><c>1. Bob</c>; no number before the first point.</summary>
         internal static string ColumnName(RacePlayerBlock player, int rank)
         {
-            return (HasMark(player) ? "! " : "") + (rank > 0 ? rank.ToString(Ic) + ". " : "") + Name(player);
+            return (rank > 0 ? rank.ToString(Ic) + ". " : "") + Name(player);
         }
 
-        /// <summary><c>flown to day 64</c>, and of the local player <c>you are on day 61</c>.</summary>
-        internal static string FlownTo(RacePlayerBlock player, long today)
+        /// <summary><c>flown to day 64</c>, and of the local player <c>you are on day 61</c>; behind it the word of <see cref="PlayerWord"/>.</summary>
+        /// <param name="fits">As of <see cref="Cell"/>.</param>
+        internal static string FlownTo(RacePlayerBlock player, long today, Func<string, bool> fits = null)
         {
             string text = player.IsLocal ? "you are on day " + today.ToString(Ic)
                 : player.HasFlown && player.Frontier.IsKnown ? "flown to " + RaceText.Day(player.Frontier) : player.SharedAt != null ? "nothing flown yet" : "";
-            return !player.Disclosure.NotScoring ? text : text.Length == 0 ? "not scoring" : text + ", not scoring";
+            string word = PlayerWord(player);
+            return word.Length == 0 ? text : FirstThatFits(fits, Joined(text, word), word);
         }
 
         internal static string FlownToHover(RacePlayerBlock player)
         {
-            return player.IsLocal ? FrontierHover(player, "The day of your own game.") : FrontierHover(player, "The day the player's last shared flight ends.");
+            return player.IsLocal ? FrontierHover(player, "The day of your own game.") : FrontierHover(player, "The day the last flight you got from this player ends.");
         }
 
         /// <param name="now">By this PC's clock and time zone.</param>

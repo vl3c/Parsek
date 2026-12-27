@@ -30,7 +30,7 @@ namespace Parsek.Tests.Race
         {
             int column = ranking.Columns.FindIndex(c => view.Players[c.Player].PlayerId == player);
             return string.Join("; ", ranking.Lines[column].Select(l => l.Date == null ? l.World + (l.IsOpen ? "" : " shut") + " " + l.Points.ToShort()
-                : SpaceRaceText.ShortStep(l.Date.Row.LadderRow.Id) + " " + l.Date.PlaceTaken + (l.IsAhead ? " ahead" : "")));
+                : SpaceRaceText.Step(l.Date.Row.LadderRow.Id) + " " + l.Date.PlaceTaken + (l.IsAhead ? " ahead" : "")));
         }
 
         private static string Gains(IEnumerable<RaceGain> gains)
@@ -156,8 +156,8 @@ namespace Parsek.Tests.Race
 
         /// <summary>On a screen 1280 wide the four columns do not fit beside the main window.</summary>
         [Theory]
-        [InlineData(1920f, 320f, 1000f)]
-        [InlineData(1280f, 280f, 1000f)]
+        [InlineData(1920f, 320f, 1100f)]
+        [InlineData(1280f, 180f, 1100f)]
         [InlineData(853f, 0f, 853f)]
         public void TheWindowOpensWholeOnTheScreen(float screen, float x, float width)
         {

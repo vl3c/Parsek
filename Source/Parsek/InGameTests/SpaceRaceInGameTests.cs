@@ -212,10 +212,12 @@ namespace Parsek.InGameTests
                         state.Id + " has its columns " + window.ColumnsOffForTesting.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " px off their headers");
                     if (window.CutForTesting.Count > 0)
                         cuts.Add(state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
+                    foreach (string word in GuiMockWitness.DateWordsOf(mock.View, state.Covers))
+                        InGameAssert.IsTrue(window.DateWordsForTesting.Contains(word), state.Id + " shows the words '" + word + "' at no date");
                     foreach (RaceColumn column in RaceColumn.Of(mock.View))
                     {
                         RacePlayerBlock player = mock.View.Players[column.Player];
-                        string name = window.SelectedTabForTesting == (int)SpaceRaceTab.Milestones ? SpaceRaceText.HeaderName(player)
+                        string name = window.SelectedTabForTesting == (int)SpaceRaceTab.Milestones ? SpaceRaceText.Name(player)
                             : SpaceRaceText.ColumnName(player, column.Rank), shown = window.NameDrawnForTesting(player) ?? "";
                         InGameAssert.IsTrue(shown == name || (shown.EndsWith("...") && shown.Length > 7 && name.StartsWith(shown.Substring(0, shown.Length - 3))),
                             state.Id + " shows '" + name + "' as '" + shown + "'");

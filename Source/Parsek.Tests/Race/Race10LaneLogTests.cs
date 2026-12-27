@@ -160,7 +160,7 @@ namespace Parsek.Tests.Race
         [InlineData("a category that runs nothing", "total=1 passed=1 failed=0 skipped=0", "total=1 passed=0 failed=0 skipped=1")]
         [InlineData("the wrong scene", "scene=TRACKSTATION", "scene=SPACECENTER")]
         [InlineData("skipped: the window", ".*WindowDraws.*", "")]
-        [InlineData("a sample board not drawn", "boards=16", "boards=15")]
+        [InlineData("a sample board not drawn", "boards=21", "boards=20")]
         [InlineData("a tab not opened", "tabs=3", "tabs=2")]
         [InlineData("the race's facts are off", "(RaceFactsInGame: )armed=1", "${1}armed=0")]
         [InlineData("no mark for the test tools", "TestTooling/-@61,", "")]

@@ -3857,8 +3857,8 @@ section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (20
 sections scroll only while the window is taller than the screen, and elsewhere it reads back 0.
 
 `window=spacerace` HAS ONE READ-ONLY KEY (2026-12-24, multiplayer T-40): `racePlayers`, the players
-of the window's header as it drew them last, joined with `; `: `! ` before a name with a disclosure
-mark, the name, then the header's own words, as in `! Ada, day 4, not scoring; Bela, at day 1`.
+of the window's header as it drew them last, joined with `; `: the name, then the header's own words, as in
+`Ada, day 4, not scoring; Bela, at day 1` (`other settings` and `files changed` stand in the same place).
 It is the header of the Milestones tab; the window opens on Ranking, so a spec sends `op=tab tab=milestones` first.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll

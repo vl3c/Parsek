@@ -363,7 +363,7 @@ section below still describes today's build, it names the ruling. The tasks are 
   R7-06). Built 2026-12-27.
 - "we should list launches in the Space Race window like we do milestones" (7.13, R7-07). Built 2026-12-27.
 - "Synced 9 days ago" stands by each player's name (decision card, then "\"synced\" instead of \"shared\""; 7.13, R7-08). Built 2026-12-27. Holding flights back stays allowed.
-- Words replace the one-letter marks, only where needed (decision card; 7.13, R7-09).
+- Words replace the one-letter marks, only where needed (decision card; 7.13, R7-09). Built 2026-12-27.
 - "we need notification messages in the color of the player when they do something for the first time (when that event gets
   synced basically)". This replaces, for what the others do, the ruling of 2026-11-15 that a first is announced only
   when a rival is involved (Q-14; 7.8, R7-10; built 2026-12-26).
@@ -2811,9 +2811,9 @@ when they differ from the race's:
 - **Difficulty:** a player may change their own difficulty settings mid-game, and nothing is
   blocked (owner, 2026-11-15), apart from the options a race holds: stock's "allow other launch
   sites" (7.3) and the progression settings below. The standing carries the save's difficulty
-  settings (`DIFFICULTY` in `DISCLOSURE`, 6.1). A `!` stands before the player's name in the window
-  when a value is not the manifest's or a mod is not in its list in that version, and the name's
-  hover names the settings and the mods; what does not fit is a count. "The difficulty settings" are an explicit, ordered
+  settings (`DIFFICULTY` in `DISCLOSURE`, 6.1). "other settings" stands under the player's name in the window
+  when a value is not the manifest's (7.13), and the name's hover names the settings, and the mods that are not in
+  the manifest's list in that version; what does not fit is a count. "The difficulty settings" are an explicit, ordered
   list of STOCK difficulty settings only, named field by field, every one a gameplay setting of the
   stock difficulty panel: the eleven fields of stock's difficulty block
   (`GameParameters.DifficultyParams`); three switches of `GameParameters.FlightParams` that the
@@ -2843,7 +2843,7 @@ when they differ from the race's:
   window closes, set back with one screen message that says why. Three of the nine (the entry
   purchase bypass, resource abundance, kerbal experience) have a control in stock's new game window
   only, so there is nothing to grey for them in a running game. The other
-  thirty-four stay free and are shown by the mark, apart from "allow other launch sites", which is
+  thirty-four stay free and are shown as other settings, apart from "allow other launch sites", which is
   held the same way in a race created without the shared launch sites (7.3). The starting funds,
   science and reputation act only when a save is created, so they need no lock.
 - **The debris limit is held** (owner, 2026-12-26). It is no difficulty setting: "Max Persistent
@@ -3086,8 +3086,8 @@ from the setup dialog, both would score 0 and nobody would hold the orbit. A per
 joins a test game by hand plays by the same rules as the harness's players (8, case 38).
 
 A standing stamped before the end date that the local machine first saw more than 1 hour
-after it is marked "arrived late" locally (7.10), on each of its dates: "Shared before the end, and here only
-after it."
+after it is marked "arrived late" locally (7.10), in the hover of each of its dates: "Synced before the end, but
+it reached you only after it."
 
 What is known of a player's files is said at the player's name, with the settings and mods, and never moves a
 point: files in the folder were changed and how it was noticed (7.15); the player saw another version of
@@ -3097,9 +3097,8 @@ a game with other planets cannot join (7.2).
 
 ### 7.13 The Space Race window
 
-**Ruled on 2026-12-26 and built** (R7-06 to R7-08): the three tabs below, from the sketch the owner picked ("Ranking looks nice",
-"first Timeline version is still the best"). **Ruled, not built yet** (R7-09): words ("0 points", "after the end", "other settings")
-in place of the one-letter marks of the Milestones tab.
+**Ruled on 2026-12-26 and built** (R7-06 to R7-09): the three tabs below, from the sketch the owner picked ("Ranking looks nice",
+"first Timeline version is still the best"), and words in place of the one-letter marks.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
 window. **It must look like stock KSP**, as every multiplayer screen does (owner,
@@ -3134,16 +3133,21 @@ Station (owner, 2026-11-15).
   flight flown on from the Tracking Station, a kerbal outside and debris are none. The standing says it (`launchSite`, 6.2).
 - **Pointing at a milestone** lights the same one in every column, and the hover says what the Milestones tab says. Where the date is ahead
   of the own day, a click offers Parsek's Warp to Time.
+- **Words, only where needed** (owner, 2026-12-26), the same in all three tabs and never more than one at a date or a player; every
+  reason is in the hover. A date that does not score says "0 points" ("0 points, day 31"; in the columns in the place of the place and
+  the points). One first synced after the end that would score says "after the end", in the columns in the place of the day and the
+  "1st". Without room the time of day goes first, then the day, and never the words; only a column with less than 80 px left for the
+  milestone's name leaves "after the end" to the hover. Behind the day under a player's name stands "not scoring", else
+  "files changed" (7.15), else "other settings" (7.12). Nothing stands there for a mod that changes no flight or another version of one.
 - **Milestones, header:** one block per player in their color: name, points, frontier ("at day
-  61"), last shared time, their site and its height, disclosure marks, the show toggle.
+  61"), their site and its height, the words above, the show toggle.
 - **Milestones, table:** ladder milestones as rows, grouped by body; one column per player. A cell shows
   the game date that player reached the milestone, or nothing. The holder's cell is
-  highlighted in their color; an unverified, tool-marked, "seen first", "history
-  incomplete", "cannot be watched here" or "not checked here" cell is marked, and its hover
-  says why. A date reached with parts outside the counted sets is listed at its date with
-  0 points and its own mark, and its hover names the parts ("0 points: flown with parts
+  highlighted in their color. What is known against a date, or beside it (7.8), its hover says. A date
+  reached with parts outside the counted sets is listed at its date with
+  0 points, and its hover names the parts ("0 points: flown with parts
   outside this game's list: <part names>"; owner, 2026-11-15), or says "changed values"
-  for a counted part whose values differ. A docking on the ground has a mark too ("0 points: a docking
+  for a counted part whose values differ. So is a docking on the ground ("0 points: a docking
   counts in orbit only."). A date that fails the test of 7.8 for several
   reasons lists every one. A player whose game differs from the race content table, in a
   race that allows play without scoring, shows "not scoring" in their header block, with

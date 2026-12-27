@@ -22,7 +22,7 @@ namespace Parsek
         internal const int MaxGameNameLength = 64;
         /// <summary>The longest name of a mod, a part or a tech node.</summary>
         internal const int MaxTitleLength = 64;
-        internal const string UnknownDay = "day ?";
+        internal const string UnknownDay = "unknown day";
 
         /// <summary>The longest name of a vessel or mission.</summary>
         internal const int MaxVesselNameLength = 100;

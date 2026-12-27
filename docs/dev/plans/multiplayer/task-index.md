@@ -469,7 +469,7 @@ In the order to build them.
 | R7-06 | The Space Race window: Ranking and Timeline tabs | L | R7-04 | - | - | sees the list | in-game | - | 1 |
 | R7-07 | Launches in the timeline | M | R7-06 | - | - | sees the list | lanes | - | 2 |
 | R7-08 | "Synced 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
-| R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 2 |
+| R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 0 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | 1 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | 0 |
 | R7-12 | Friends' loops and supply routes are drawn (three pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | flight | - | - |

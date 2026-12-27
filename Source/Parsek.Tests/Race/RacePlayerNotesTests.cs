@@ -12,7 +12,7 @@ namespace Parsek.Tests.Race
     /// </summary>
     public class RacePlayerNotesTests
     {
-        private const string Start = "Synced just now. Tick to see Ana's flights, from the next scene on.";
+        private const string Start = "Synced just now. Tick to see Ana's flights after the next loading screen.";
         private static readonly DateTime Now = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
 
         /// <summary>The header block of Ana on Bogdan's PC, with what the import says of them.</summary>
@@ -34,42 +34,42 @@ namespace Parsek.Tests.Race
 
         private static string Hover(RacePlayerBlock player)
         {
-            Assert.Equal((player.Notes.IsAny ? "! " : "") + player.DisplayName, SpaceRaceText.HeaderName(player));
+            Assert.Equal(player.Notes.FilesChanged ? "files changed" : player.Disclosure.Settings.Count > 0 ? "other settings" : "", SpaceRaceText.PlayerWord(player));
             string hover = SpaceRaceText.NameHover(player, Now);
             Assert.InRange(hover.Length, 1, SpaceRaceText.HoverMost);
             return hover;
         }
 
         [Fact]
-        public void WithNothingToSay_TheNameHasNoMark()
+        public void WithNothingToSay_TheNameHasNoWords()
         {
             Assert.Equal(Start, Hover(Block()));
         }
 
         [Theory]
-        [InlineData(WitnessLog.WordChanged, ": a file is not what it was.")]
-        [InlineData(WitnessLog.WordTwoVersions, ": one share has two versions, as from two computers.")]
-        [InlineData(WitnessLog.WordChain, ": two shares do not fit together.")]
-        [InlineData(WitnessLog.WordBackwards, ": the newest share is gone.")]
+        [InlineData(WitnessLog.WordChanged, ": one is not what it was.")]
+        [InlineData(WitnessLog.WordTwoVersions, ": there are two versions of one sync, as from two PCs.")]
+        [InlineData(WitnessLog.WordChain, ": they do not fit together.")]
+        [InlineData(WitnessLog.WordBackwards, ": the newest ones are gone.")]
         [InlineData("a-word-of-a-later-parsek", ".")]
         public void ChangedFiles_AreSaidWithTheCause_AndOfTheFolderOnly(string word, string cause)
         {
-            Assert.Equal(Start + " Files in Ana's folder were changed" + cause + " The last good share counts.",
+            Assert.Equal(Start + " Files in Ana's folder were changed" + cause + " What was synced before that still counts.",
                 Hover(Block(v => v[0].Marks.Add(WitnessLog.Mark(word)))));
         }
 
         [Fact]
         public void OfSeveralCauses_TheOneThePlayersCanActOnIsNamed()
         {
-            Assert.Contains("two computers", Hover(Block(v => v[0].Marks.AddRange(new[]
+            Assert.Contains("two PCs", Hover(Block(v => v[0].Marks.AddRange(new[]
                 { WitnessLog.Mark(WitnessLog.WordChain), WitnessLog.Mark(WitnessLog.WordChanged), WitnessLog.Mark(WitnessLog.WordTwoVersions) }))));
         }
 
         [Fact]
         public void WithoutAGoodShare_NoneIsSaidToCount()
         {
-            Assert.Equal("Nothing that can be used yet. Tick to see ana's flights, from the next scene on."
-                + " Files in ana's folder were changed: a file is not what it was.",
+            Assert.Equal("Nothing usable synced yet. Tick to see ana's flights after the next loading screen."
+                + " Files in ana's folder were changed: one is not what it was.",
                 Hover(Block(v => v[0].Marks.Add(WitnessLog.Mark(WitnessLog.WordChanged)), shared: false)));
         }
 
@@ -80,7 +80,7 @@ namespace Parsek.Tests.Race
         public void WhoSawAnotherVersion_IsSaidWithWhoseItIs(string of, string ownId, string whose)
         {
             string text = Hover(Block(v => v[0].Disagreements.Add(Ana + " " + of + " 5"), ownId));
-            Assert.EndsWith(" Saw another version of " + whose + " share 5 than you.", text);
+            Assert.EndsWith(" Got another version of " + whose + " files than you did.", text);
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace Parsek.Tests.Race
             player.Notes.MissingParts = new[] { "tank.a", "tank.b" };
             Assert.Equal(Start + " Parts you do not have: tank.a, tank.b.", Hover(player));
             player.Notes.MissingParts = Enumerable.Range(10, 40).Select(i => "tank" + i).ToArray();
-            Assert.Contains("tank19 +30.", Hover(player));
+            Assert.Contains("tank19 and 30 more.", Hover(player));
             player.Notes.MissingParts = new[] { new string('x', 5000) };
             Assert.EndsWith(" Parts you do not have: 1.", Hover(player));
         }
