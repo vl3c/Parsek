@@ -34,8 +34,9 @@ Source/Parsek/Analyzer/Rules/Inv9RewindPoint.cs 1
 # The career-start snapshot stays plain by ruling R7 (never compressed).
 Source/Parsek/Harness/CareerStartSnapshot.cs 1
 # Recording sidecar targets, quarantine and version restores; the point files go through
-# RewindPointFileId / RewindPointStoredPaths (both stored names).
-Source/Parsek/Recording/ParsekFileCollector.cs 5
+# RewindPointFileId / RewindPointStoredPaths (both stored names). Two more are the list file of
+# the saves (save-references.cache) and the write times of a point's stored names, all of them.
+Source/Parsek/Recording/ParsekFileCollector.cs 7
 # In-game Storage cells: recording sidecars and mirrors, and the save-root
 # Parsek_TempRP_ temp; the point quicksave itself resolves through
 # RecordingPaths.ResolveRewindPointQuicksavePath.

@@ -1,0 +1,184 @@
+schema = 1
+id = "KD-2-two-kerbals-die-apart"
+# =====================================================================================
+# KD-2: TWO KERBALS DIE AT DIFFERENT MOMENTS OF ONE FLIGHT, ONE ON A SHIP NOT FLOWN.
+#
+# In gameplay terms: a craft with two capsules drops one of them on the pad. The kerbal in the
+# dropped one dies while the player sits in the other; half a minute later the flown ship lifts off
+# and its kerbal dies too. The flight is committed, rewound to its launch and played forward: each death must take its
+# own reputation at its own moment, no more and no less than KSP took.
+#
+# WHAT COULD BREAK (todos ONE-DEATH-PENALTY-PER-FLIGHT and BACKGROUND-DEATH-NO-PENALTY-ROW, both
+# fixed 2026-12-22 with unit tests only). The commit once filed ONE reputation row per flight, so the
+# earlier death came free after a rewind; and it tagged every loss with the ship being flown, so a
+# death elsewhere had no row at all. The capture still tags the flown ship; the commit moves the
+# loss (LedgerOrchestrator.MoveDeathLossesToTheirShips) to the ship whose recording lost that kerbal,
+# which must end within 5 s of the death (KerbalDeathRepPenalty.DeathToEndToleranceSeconds).
+#
+# WHY THESE STEPS. `PartAction explode pid=` is stock's Part.explode on any loaded ship (CI-13 and
+# RVC-1 use it on a ship not flown), so both deaths come at known moments. The
+# dropped ship is blown up whole within a second or two, or its recording would not end at the death.
+#
+# HOST cs-career-mun4 (RW-7's): reputation 115.00, crew respawn on after 7200 s (both deaths stay
+# inside it). CRAFT `CS Flea Two Pods` (tools/build_cs_flea_stand_crafts.py). Stock seats a crew in the
+# first control part only (KerbalRoster.DefaultCrewForVessel stops after it; the first flight launched
+# with crew=1), so Bob is put into the second capsule with the crew dialog. The flown ship lights its
+# booster before the last death: a flight that stayed within 30 m of the pad is thrown away
+# (`idle on pad`, the first flight), and nothing would be left to rewind to.
+#
+# NUMBERS READ ON THE FIRST FLIGHT: the size of the two losses (KD-1 measured 9.99 near zero
+# reputation; the curve at 115 is not measured), the recordings count (the flown ship's break-up
+# debris), the two names.
+#
+# FAST-LANE CHECKLIST: 1 no lane loses two kerbals in one flight. 2 explicit-UT WarpToUT only. 3 30 s
+# between the deaths, to tell them apart after the rewind. 4-5 n/a. 6 `none`: deterministic. 7 above.
+# 8-9 owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0530`, 170 s).
+# =====================================================================================
+tier = "operator"
+description = "Two kerbals die at different moments of one flight: on cs-career-mun4 a craft with two capsules drops one on the pad, the kerbal in it dies while the player flies the other, and the flown one dies half a minute later. The commit files one reputation loss per death, each on the ship its kerbal died on; after a Rewind to Launch the first loss lands at the first death, the second at the second, the reputation ends where it was before the rewind, and LedgerGroundTruth closes the career against KSP's own save."
+instanceProfile = "stock-tree"
+tags = ["KD-2", "career", "ledger", "reputation", "kerbal-death", "crew-loss", "background",
+        "controlled-child", "rewind", "rewind-to-launch", "editor", "ground-truth", "ingame-batch",
+        "timeline-ops", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 8 x 120 warps + 2 x (120 StockScreen + 60 KscAction) + 2 x (120 GoToEditor + 180 LaunchFromEditor) + 180
+# StartRecording + 120 exit + 300 rewind + 4 x 120 SaveGame + 540 RunTests = 3840.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the flight: two capsules, one left standing beside the other ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Two Pods" },       expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Bob Kerman" },      expect = "OK", budget = 60 },
+  { cmd = "LaunchFromEditor",                                     label = "f",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+8}", maxRate = "1" },                  expect = "OK", budget = 120 },
+
+  # ---- the first death, on the ship not flown; the rest of that ship right after ----
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${dec.newPid}" }, label = "d1", expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTankSmallFlat", pid = "${dec.newPid}" },  expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler", pid = "${dec.newPid}" },    expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "kd2-first-death" },                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${d1.ut+30}", maxRate = "1" },                  expect = "OK", budget = 120 },
+
+  # ---- the second death, on the flown ship, a few hundred metres up ----
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${f.pid}" }, label = "lift", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${lift.ut+6}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${f.pid}" }, label = "d2", expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "kd2-second-death" },                         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${d2.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "kd02-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "kd2-before-rewind" },                        expect = "OK" },
+
+  # ---- the rewind, then forward: between the deaths, and past both ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "kd2-rewound" },                              expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "kd02-02-rewound" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "${d1.ut+15}", maxRate = "10" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "kd2-between" },                              expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${d2.ut+60}", maxRate = "10" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "kd2-crossed" },                              expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "kd02-03-crossed" },                          expect = "OK", budget = 120 },
+
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  # Stock seats Jebediah, who is dead: the seat is cleared, and stock then asks about a ship with no crew.
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Valentina Kerman" }, expect = "OK", budget = 60 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "${d2.ut+120}" },                                expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D8  = ["funds", "reputation", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the two ships, and the flown ship's break-up (RW-7's window for the same one).
+# READ ON THE FIRST FLIGHT.
+count = { min = 36, max = 45 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the host's 5 trees plus this flight's.
+committedTrees = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
+
+  # ---- each capsule has its own kerbal; the first dies on the ship not flown, the second on the flown one ----
+  "launchfromeditor start ship=CS Flea Two Pods parts=11 site=LaunchPad crew=2 ",
+  "launchfromeditor complete scene=FLIGHT vessel=CS Flea Two Pods pid=([0-9]+) [\\s\\S]*?partaction applied button=decouple pid=\\1 part='radialDecoupler' partId=[0-9]+ event=Decouple newPid=([1-9][0-9]*) [\\s\\S]*?partaction applied button=explode pid=\\2 part='mk1pod\\.v2' [\\s\\S]*?partaction applied button=explode pid=\\2 part='radialDecoupler' [\\s\\S]*?MISSIONMARK label=kd2-first-death ut=[\\s\\S]*?partaction applied button=explode pid=\\1 part='mk1pod\\.v2' [\\s\\S]*?MISSIONMARK label=kd2-second-death ut=",
+
+  # ---- THE CLAIM, 1: the first loss goes to the ship its kerbal died on, and each ship has its own ----
+  "MISSIONMARK label=kd2-second-death ut=(?:(?!MISSIONMARK label=kd2-before-rewind )[\\s\\S])*?KerbalDeath rep loss moved to the ship he died on: crew='[^'\\r\\n]+' ut=([0-9.]+) flown='([0-9a-f]{32})' ship='((?!\\2)[0-9a-f]{32})'(?:(?!MISSIONMARK label=kd2-before-rewind )[\\s\\S])*?KerbalDeath rep penalty: recording='\\3' applied=[0-9.]+ ut=\\1 dead=1 ",
+  "KerbalDeath rep loss moved to the ship he died on: crew='[^'\\r\\n]+' ut=([0-9.]+) flown='([0-9a-f]{32})' ship='[0-9a-f]{32}'(?:(?!MISSIONMARK label=kd2-before-rewind )[\\s\\S])*?KerbalDeath rep penalty: recording='\\2' applied=[0-9.]+ ut=(?!\\1 )[0-9.]+ dead=1 [^\\r\\n]*-> ReputationPenalty\\(KerbalDeath\\) candidate",
+  "MISSIONMARK label=kd2-second-death ut=(?:(?!MISSIONMARK label=kd2-before-rewind )[\\s\\S])*?Silent full-fidelity auto-commit \\([^)\\r\\n]+\\): tree='[^'\\r\\n]*' recordings=",
+
+  # ---- the rewind gives the reputation back ----
+  "MISSIONMARK label=kd2-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\S+ rep=115\\.00 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=kd2-rewound ut=1857[0-9]{2}\\.",
+
+  # ---- THE CLAIM, 2: one loss between the deaths, both past them, where the career was before the rewind ----
+  "MISSIONMARK label=kd2-rewound ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\S+ rep=10[0-9]\\.[0-9]{2} (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=kd2-between ut=",
+  "MISSIONMARK label=kd2-between ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\S+ rep=(?:8[5-9]|9[0-9])\\.[0-9]{2} (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=kd2-crossed ut=",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=kd2-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\1 rep=\\2 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=kd2-crossed ut=",
+  "MISSIONMARK label=kd2-rewound ut=[\\s\\S]*?RepPenalty \\(KerbalDeath, pre-curved\\) at UT=([0-9.]+): [\\s\\S]*?RepPenalty \\(KerbalDeath, pre-curved\\) at UT=(?!\\1:)[0-9.]+: ",
+
+  # ---- both kerbals are held dead until their stock respawn ----
+  "MISSIONMARK label=kd2-rewound ut=[\\s\\S]*?Death hold: '([^'\\r\\n]+)' recording '([0-9a-f]{32})' respawn scheduled [\\s\\S]*?Death hold: '(?!\\1')[^'\\r\\n]+' recording '(?!\\2')[0-9a-f]{32}' respawn scheduled ",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # ---- the bugs: a death with no row, and the amount kept as a bare pool correction ----
+  "KerbalDeath rep penalty: [^\\r\\n]* - no row",
+  "filed StockPoolAdjustment amount=",
+  "result: hardFailures=[1-9]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  # Neither ship comes back.
+  "MISSIONMARK label=kd2-rewound ut=[\\s\\S]*Vessel spawned for #[0-9]+ \"CS Flea Two Pods",
+  "invokerewindtolaunch refused",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 4200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

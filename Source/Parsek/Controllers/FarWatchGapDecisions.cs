@@ -273,6 +273,26 @@ namespace Parsek
                 && playbackUT > endUT;
         }
 
+        /// <summary>A drone coasting over a seam is held only when it would meet the ground this soon: the
+        /// coast is over within a second or two frames.</summary>
+        internal const double SeamCoastFallSeconds = 3.0;
+
+        /// <summary>How long past the end the next recording's ghost can take to be there
+        /// (<see cref="SeamCarry"/>): the pause between the two and the wait for its build.</summary>
+        internal const double SeamCoastMaxSeconds = SeamCarry.MaxGapSeconds + SeamCarry.MaxBuildWaitSeconds;
+
+        /// <summary>
+        /// Whether the drone coasts on past the end of the followed recording instead of being held:
+        /// another recording takes the same ship over there (<paramref name="shipGoesOn"/>), and the
+        /// watch has not had its chance to go over yet: it does so in a frame's update, which at a
+        /// warp rate is more game time than the seam itself, so the frame of the first tick past
+        /// the end and the next one always count (<paramref name="framesPastEnd"/>).
+        /// </summary>
+        internal static bool CoastsOverSeam(bool shipGoesOn, double playbackUT, double endUT, int framesPastEnd)
+        {
+            return shipGoesOn && (framesPastEnd <= 1 || playbackUT - endUT <= SeamCoastMaxSeconds);
+        }
+
         /// <summary>
         /// The last UT the follow reads from the trajectory: the recording's end, or its last
         /// authored sample (the last flat point or the end of the last orbit segment) when that

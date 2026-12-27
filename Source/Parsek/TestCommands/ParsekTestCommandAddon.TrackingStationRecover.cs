@@ -400,9 +400,12 @@ namespace Parsek.TestCommands
             return null;
         }
 
-        // The confirm button, identified by the stock method its callback runs first rather
-        // than by position or by its localized label.
         private static DialogGUIButton FindTsRecoverConfirmButton(PopupDialog popup)
+            => FindDialogButtonByCallback(popup, TestCommandTrackingStationRecover.ConfirmCallbackMethodName);
+
+        // A dialog button, identified by the stock method its callback runs rather than by
+        // position or by its localized label.
+        private static DialogGUIButton FindDialogButtonByCallback(PopupDialog popup, string methodName)
         {
             List<DialogGUIButton> buttons = GetDialogButtons(popup);
             for (int i = 0; i < buttons.Count; i++)
@@ -412,8 +415,7 @@ namespace Parsek.TestCommands
                 Delegate[] list = b.onOptionSelected.GetInvocationList();
                 for (int j = 0; j < list.Length; j++)
                 {
-                    if (list[j] != null && list[j].Method != null
-                        && list[j].Method.Name == TestCommandTrackingStationRecover.ConfirmCallbackMethodName)
+                    if (list[j] != null && list[j].Method != null && list[j].Method.Name == methodName)
                         return b;
                 }
             }

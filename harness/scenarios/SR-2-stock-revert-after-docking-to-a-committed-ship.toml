@@ -30,7 +30,7 @@
 # coast; (6) retry once, the drive is physics; (7) one committed recording, read on the first
 # flight; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27, not flown yet.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0421`, 161 s).
 # =============================================================================
 schema = 1
 id = "SR-2-stock-revert-after-docking-to-a-committed-ship"
@@ -38,7 +38,7 @@ tier = "operator"
 description = "SR-2: an ore depot's own flight is committed, a rover docks with it, and stock's Revert to Launch undoes the docking. The mark the dock put on the depot's recording must go with it, the depot is held for its committed flight, and at the Space Center it must stand there again exactly once with its 24 parts beside the rover's 28."
 instanceProfile = "stock-minimal"
 tags = ["SR-2", "stock-revert", "revert-to-launch", "dock", "end-spawn", "rewind-hold", "ksc",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-pad"

@@ -63,6 +63,93 @@ namespace Parsek.Tests
             };
         }
 
+        // ------------------------------------------------------------------ opening to full
+
+        // Stock ModuleParachute grows the drag from semi to full by animTime ^ deploymentCurve
+        // after the state already reads DEPLOYED.
+        private static ParachuteDescentInput StockOpening(
+            double animTime, double altitude, double verticalSpeed, double openingSeconds = 5.0)
+        {
+            var tally = new OpenChuteTally();
+            tally.NoteStockChute(ParachuteCanopyState.Deployed, 500.0, 7u, 1.0, 500.0,
+                animTime, 2.5, openingSeconds);
+            ParachuteDescentInput input = Input(tally.Canopy, altitude, verticalSpeed);
+            input.OpenChuteDragSource = tally.CombineDrag(
+                out input.OpenChuteDragNow, out input.OpenChuteDragFull);
+            input.OpeningDrag = tally.SampleOpening(input.OpenChuteDragNow, out input.OpeningSeconds);
+            return input;
+        }
+
+        // catches: a stock stage read in the first moment after its canopy's full-deploy event
+        // predicted to crash at the half open speed.
+        [Fact]
+        public void Opening_StockCanopyJustDeployed_LandsAtTheFullCanopysSpeed()
+        {
+            ParachuteDescentInput input = StockOpening(0.0, 570.0, -120.0);
+            Assert.Equal(1.0, input.OpenChuteDragNow, 6);
+            Assert.True(ParachuteDescentPlanner.TryPlan(input, out ParachuteDescentPlan plan, out _));
+            Assert.Equal(TerminalState.Landed, plan.Terminal);
+            Assert.Equal(120.0 / Math.Sqrt(500.0), plan.LandingRate, 6);
+            Assert.Equal("measured-opening", plan.RateSource);
+            Assert.Equal(120.0, plan.Phase1Rate, 6);
+            Assert.Equal(5.0, plan.OpeningSeconds, 6);
+            // Each point is lower and slower than the one before, down to the ground.
+            for (int i = 1; i < plan.Points.Count; i++)
+            {
+                Assert.True(plan.Points[i].altitude < plan.Points[i - 1].altitude);
+                Assert.True(plan.Points[i].ut > plan.Points[i - 1].ut);
+                Assert.True(-plan.Points[i].velocity.y <= -plan.Points[i - 1].velocity.y + 1e-3f);
+            }
+            Assert.Equal(70.0, plan.Points[plan.Points.Count - 1].altitude, 6);
+            Assert.Equal(plan.TouchdownUT, plan.Points[plan.Points.Count - 1].ut, 6);
+        }
+
+        [Fact]
+        public void Opening_StockCanopyHalfWay_CountsTheDragItHas()
+        {
+            ParachuteDescentInput input = StockOpening(0.5, 400.0, -30.0);
+            Assert.Equal(1.0 + 499.0 * Math.Pow(0.5, 2.5), input.OpenChuteDragNow, 6);
+            Assert.Equal(500.0, input.OpenChuteDragFull, 6);
+            Assert.Equal(2.5, input.OpeningSeconds, 6);
+        }
+
+        // The ground comes before the canopy is full: the descent ends there, judged on the
+        // full canopies' speed (owner ruling Q11).
+        [Fact]
+        public void Opening_ThatReachesTheGroundFirst_EndsAtTheGround()
+        {
+            ParachuteDescentInput input = StockOpening(0.0, 120.0, -100.0);
+            Assert.True(ParachuteDescentPlanner.TryPlan(input, out ParachuteDescentPlan plan, out _));
+            Assert.Equal(TerminalState.Landed, plan.Terminal);
+            Assert.InRange(plan.TouchdownUT, 1000.5, 1002.0);
+            Assert.Equal(plan.TouchdownUT, plan.Points[plan.Points.Count - 1].ut, 6);
+            Assert.Equal(70.0, plan.Points[plan.Points.Count - 1].altitude, 6);
+        }
+
+        // catches (mirror): a canopy that is full, or whose clip time is not read, or a stage
+        // too heavy for its full canopies, changed by the opening.
+        [Theory]
+        [InlineData(1.0)]
+        [InlineData(double.NaN)]
+        public void Opening_OverOrUnread_KeepsTheMeasuredRate(double animTime)
+        {
+            ParachuteDescentInput input = StockOpening(animTime, 1000.0, -8.0);
+            Assert.Null(input.OpeningDrag);
+            Assert.Equal(500.0, input.OpenChuteDragNow, 6);
+            Assert.True(ParachuteDescentPlanner.TryPlan(input, out ParachuteDescentPlan plan, out _));
+            Assert.Equal(8.0, plan.LandingRate, 6);
+            Assert.Equal(8.0, plan.Phase2Rate, 6);
+            Assert.Equal(2, plan.Points.Count);
+        }
+
+        [Fact]
+        public void Opening_OfTooSmallACanopy_StillCrashes()
+        {
+            ParachuteDescentInput input = StockOpening(0.0, 1000.0, -300.0);
+            Assert.True(ParachuteDescentPlanner.TryPlan(input, out ParachuteDescentPlan plan, out _));
+            Assert.Equal(TerminalState.Destroyed, plan.Terminal);
+        }
+
         // ------------------------------------------------------------------ planner
 
         // catches: a deployed canopy descending at its measured rate to the ground below

@@ -90,6 +90,9 @@ namespace Parsek
                     storeDeltas.WindowScopedSciDelta);
             }
 
+            FoldAlreadyFiledScienceRows(
+                ref emittedDeltas, newActions, events, ledgerActions, startUT, endUT, recordingId);
+
             LogEarningsWindowActionSummary(emittedDeltas, startUT, endUT);
             WarnOnEarningsWindowMismatches(
                 storeDeltas,
@@ -101,6 +104,90 @@ namespace Parsek
                 fundsTracked,
                 scienceTracked,
                 repTracked);
+        }
+
+        /// <summary>
+        /// Adds to the emitted science of <see cref="ReconcileEarningsWindow"/> the science
+        /// rows an EARLIER commit of this recording already put in the ledger. A flight that
+        /// goes on from a committed recording commits that recording again: its captured
+        /// science events are still in the store, while this commit files no row for them.
+        /// A row is folded only when it names this recording and one of the store side's own
+        /// events (in scope, in the window) is its credit
+        /// (<see cref="IsScienceEventOfRow"/>). The row brings the amount the walk credited,
+        /// never the event's: an event with no row, and a row that disagrees with its event,
+        /// still warn. The rows stay out of <c>EffectiveScienceActions</c>, whose windows
+        /// widen the store side.
+        /// </summary>
+        private static void FoldAlreadyFiledScienceRows(
+            ref EarningsWindowEmittedDeltas deltas,
+            IReadOnlyList<GameAction> newActions,
+            IReadOnlyList<GameStateEvent> events,
+            IReadOnlyList<GameAction> ledgerActions,
+            double startUT,
+            double endUT,
+            string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId) || events == null || ledgerActions == null)
+                return;
+
+            int folded = 0;
+            double foldedScience = 0.0;
+            for (int i = 0; i < ledgerActions.Count; i++)
+            {
+                var row = ledgerActions[i];
+                if (row == null
+                    || (row.Type != GameActionType.ScienceEarning
+                        && row.Type != GameActionType.ScienceLabEarning)
+                    || !string.Equals(row.RecordingId, recordingId, StringComparison.Ordinal)
+                    || IsSameRowIn(newActions, row))
+                    continue;
+
+                bool paired = false;
+                for (int j = 0; j < events.Count && !paired; j++)
+                {
+                    var e = events[j];
+                    // The store side's window rule: an event in this recording's scope counts
+                    // past endUT too (ComputeEarningsWindowStoreDeltas).
+                    paired = e.ut >= startUT
+                        && EventMatchesRecordingScope(e, recordingId)
+                        && IsScienceEventOfRow(e, row);
+                }
+                if (!paired) continue;
+
+                double before = deltas.EmittedSciDelta;
+                deltas.EmittedSciDelta += row.Type == GameActionType.ScienceEarning
+                    ? row.EffectiveScience
+                    : row.ScienceAwarded;
+                if (row.HasTakeBack)
+                    deltas.EmittedSciDelta += row.TakeBackScience;
+                foldedScience += deltas.EmittedSciDelta - before;
+                folded++;
+            }
+
+            if (folded > 0)
+                ParsekLog.Verbose(Tag,
+                    $"ReconcileEarningsWindow: counted {folded.ToString(CultureInfo.InvariantCulture)} science row(s) " +
+                    $"totalling {PostWalkActionReconciler.FormatFixed1(foldedScience)} that an earlier commit of this " +
+                    $"recording filed (scope='{recordingId}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)}," +
+                    $"{PostWalkActionReconciler.FormatFixed1(endUT)}])");
+        }
+
+        /// <summary>
+        /// True when <paramref name="evt"/> is the pool credit science row
+        /// <paramref name="row"/> was filed for: a ScienceChanged capture with the row's
+        /// reason, at the row's moment (stock pays the pool and names the subject in one
+        /// call). One recovery event can be the credit of several rows. The amount is not
+        /// part of the match. Pure.
+        /// </summary>
+        internal static bool IsScienceEventOfRow(GameStateEvent evt, GameAction row)
+        {
+            return row != null
+                && evt.eventType == GameStateEventType.ScienceChanged
+                && Math.Abs(evt.ut - row.UT) <= PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds
+                && string.Equals(
+                    evt.key ?? "",
+                    PostWalkActionReconciler.GetScienceChangedReasonKey(row),
+                    StringComparison.Ordinal);
         }
 
         private struct EarningsWindowStoreDeltas

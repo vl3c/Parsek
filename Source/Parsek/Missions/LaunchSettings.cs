@@ -22,6 +22,7 @@ namespace Parsek
                 && (route ? mission.RouteLaunchesFromGround : LoopsFollowStations);
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
+            FollowsTimingOf106 = timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -71,6 +72,10 @@ namespace Parsek
         /// the timing changed (<see cref="UnitTiming.Earlier"/>): whole days of the launch planet, nothing
         /// turned, no launch timed to a moon, no kept first leg. Nor is a flight to a moon turned, or a landing waited for.</summary>
         internal readonly bool FollowsEarlierRules;
+
+        /// <summary>The launches of 1.0.6, for a run that was under way when the rules of 1.0.7 came
+        /// (<see cref="UnitTiming.AsOf106"/>): a loop from station to station stays docked at least as long as recorded.</summary>
+        internal readonly bool FollowsTimingOf106;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

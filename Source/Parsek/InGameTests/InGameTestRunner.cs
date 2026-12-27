@@ -674,6 +674,12 @@ namespace Parsek.InGameTests
         {
             ParsekLog.Info(Tag,
                 $"PerformBetweenRunCleanup: begin reason={reason} scene={HighLogic.LoadedScene}");
+            if (RewatchHooks.CallIsRunning())
+            {
+                // Its ghosts and its watch are the visit itself: ending them would end the visit.
+                ParsekLog.Info(Tag, $"PerformBetweenRunCleanup: skipped reason={reason}: a rewatch is running");
+                return;
+            }
 
             int ghostsBefore = 0;
             int mapPidsBefore = GhostMapPresence.ghostMapVesselPids.Count;
@@ -1641,8 +1647,14 @@ namespace Parsek.InGameTests
             return null;
         }
 
+        /// <summary>Why no restore-backed test runs while a Mission Rewatch runs.</summary>
+        internal const string RewatchNoBaselineReason =
+            "Automatic batch restore is not available while rewatching (its load would end the visit).";
+
         private static string GetBatchFlightBaselineUnavailableReason()
         {
+            if (RewatchHooks.CallIsRunning())
+                return RewatchNoBaselineReason;
             return BatchBaselineUnavailableReasonForScene(
                 HighLogic.LoadedScene,
                 HighLogic.CurrentGame != null,
@@ -1690,6 +1702,16 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>
+        /// A batch started while a Mission Rewatch runs takes no baseline. Reverting one is a scene
+        /// load, which the rewatch's gate (<see cref="RewatchDecisions.DecideSceneLoad"/>) refuses and
+        /// answers by ending the visit, and the visit's own return puts the whole save folder back.
+        /// </summary>
+        internal static BatchIsolationMode IsolationModeDuringRewatch(BatchIsolationMode mode, bool rewatchRunning)
+        {
+            return rewatchRunning ? BatchIsolationMode.None : mode;
+        }
+
+        /// <summary>
         /// Universal batch-start campaign isolation. InMemoryAndDisk captures the full
         /// baseline (quicksave slot + Parsek sidecar snapshot + persistent.sfs .bak).
         /// DiskOnly takes ONLY the persistent.sfs safety .bak (no quicksave, no
@@ -1701,6 +1723,11 @@ namespace Parsek.InGameTests
         /// </summary>
         private void CaptureBatchBaseline(BatchIsolationMode mode)
         {
+            bool rewatchRunning = RewatchHooks.CallIsRunning();
+            if (rewatchRunning)
+                ParsekLog.Info(Tag, "Batch isolation: none while a rewatch runs (sceneMode=" + mode
+                    + "); the visit's return puts the save back");
+            mode = IsolationModeDuringRewatch(mode, rewatchRunning);
             batchIsolationMode = mode;
             if (mode == BatchIsolationMode.None)
                 return;

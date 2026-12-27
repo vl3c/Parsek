@@ -68,6 +68,8 @@ namespace Parsek.Tests
         [InlineData("CheatTeleport")]
         [InlineData("MenusKey")]
         [InlineData("SetVesselOrbit")]
+        [InlineData("TrackingStationTerminate")]
+        [InlineData("DifficultySettings")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -265,7 +267,11 @@ namespace Parsek.Tests
             // pressed as a real key, rebound and read (todo PARSEK-MENUS-KEY).
             // SetVesselOrbit is ADDITIVE (75 -> 76; reserved unchanged at 4): a non-active
             // orbiting vessel moved off its orbit on rails and back (todo LSD5-SEPRATRON-NO-PUSH).
-            Assert.Equal(76, TestCommandVerbs.ImplementedVerbNames.Count);
+            // TrackingStationTerminate is ADDITIVE (76 -> 77; reserved unchanged at 4): a
+            // player's Delete in the Tracking Station (lanes TSD-1 / TSD-2).
+            // DifficultySettings is ADDITIVE (77 -> 78; reserved unchanged at 4): the career's
+            // difficulty sliders through stock's own dialog (lanes DIF-1 to DIF-3).
+            Assert.Equal(78, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

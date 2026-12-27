@@ -11,6 +11,8 @@ namespace Parsek
     // The per-row and per-group Watch button: enable rule, reason and tooltip text, the transition-log caches and their stale-entry pruning, and the observability suffix.
     internal partial class RecordingsTableUI
     {
+        private int lastWatchPruneStateVersion = int.MinValue;
+
         /// <summary>
         /// Bug #279 follow-up: removes lastCanWatchByRecId / lastCanWatchByGroup
         /// entries whose RecordingId is no longer present in the committed
@@ -21,6 +23,9 @@ namespace Parsek
         /// </summary>
         internal void PruneStaleWatchTransitionEntries(IReadOnlyList<Recording> committed)
         {
+            // An id can only leave the list with a StateVersion bump (the committed-list contract).
+            if (lastWatchPruneStateVersion == RecordingStore.StateVersion) return;
+            lastWatchPruneStateVersion = RecordingStore.StateVersion;
             PruneStaleWatchEntries(
                 lastCanWatchByRecId,
                 lastCanWatchByGroup,

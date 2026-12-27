@@ -1,0 +1,218 @@
+schema = 1
+id = "LBR-1-f9-to-a-quicksave-from-before-the-rewind"
+tier = "operator"
+# =====================================================================================
+# LBR-1: THE PLAYER REGRETS A REWIND AND PRESSES F9. He flies mission A into orbit, saves the
+# flight, presses F5, and then rewinds to A's launch. In the past he hires a kerbal, upgrades a
+# building and flies a second mission B. Then he changes his mind and presses F9: everything
+# must be as at the F5, and rewinding again must still work.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0841`, 234 s).
+#
+# WHY. The user guide tells him to do this ("a regular save before a rewind lets you go back with
+# F9", Other Mods and Rewinds; "Loading a save restores that save"). Read over every spec's
+# steps: about 90 lanes load a save after a rewind, and every one of them loads a save made after
+# that rewind. None loads one made before it.
+#
+# WHAT COULD BREAK. The rewind and mission B leave marks in memory and on disk: A is in replay
+# scope (`PlaybackScopeTracker`), so past its end Parsek could put A's ship into orbit beside the
+# real one the save holds; B's recording, launch cost, hire and upgrade could stay in the
+# ledger, and B's ship, whose end is still ahead of the F5's clock, could appear; a file clean-up
+# after the load could take A's launch save. A and B are one craft, so KSP gives both ships the
+# SAME persistent id (SOAK-1's log: 2905720181 five times): only the launch guid tells them apart.
+# The load is a save-file load, which `LoadReconcilePolicy` classifies Cold: the save owns all.
+#
+# HOST: `cs-career-mun4` (career, UT 185734, 157546 funds), SOAK-1's and RF-28's. Each mission is
+# RF-28's mission B: a stock Jumping Flea from the pad (2932 funds), set into a circular orbit
+# before its recording starts, so no ascent is flown. A at 150 km, B at 200 km.
+# TIMES. A rolls out at 185800, records 185900 to 185930. The rewind lands 15 s before the start,
+# 185885, so B rolls out 85 s after A, outside the 60 s duplicate-rollout window (RW-4). B
+# records 185900 to 185950. The F9 lands at 185930, before B's end.
+# MONEY. The hire is about 71031 (RW-12) and the runway 75000 (RW-1), so about 8500 funds are left
+# for B's 2932.
+# HOW THE CAREER IS READ. `careerCompare` diffs the F5 against a save made after the F9 and one made
+# after B's dates: money, science, buildings, contracts, milestones, kerbals, ships by name with
+# orbit and crew.
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane has a save from before its rewind to load;
+# (2) explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the
+# recordings are derived; (8) operator until flown; (9) owed.
+# =====================================================================================
+description = "Mission A is put into orbit, committed and quicksaved; Rewind to Launch, a hire, an upgrade and a second mission B follow, and then F9 to that quicksave: the career, the kerbals and the ships are the quicksave's, A's ship stands once and gets no copy when the clock passes B's dates, nothing of B is left, and a second Rewind to Launch of A works and puts its ship back once."
+instanceProfile = "stock-tree"
+tags = ["LBR-1", "career", "ledger", "quickload", "f9", "rewind", "rewind-to-launch",
+        "same-craft-pid", "end-spawn", "tracking-station", "ground-truth",
+        "ingame-batch", "editor", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # Stock makes the host's first applicants when the Astronaut Complex opens (RW-12), and the save
+  # the rewind loads needs them for the hire (flight 2026-12-27_0821, INVALID, no-applicant).
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "open" },                 expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "close" },                expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- A: launched, in orbit, committed, and the F5 ----
+  { cmd = "MissionMark",    args = { label = "lbr1-a" },                                   expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "va",            expect = "OK", budget = 180 },
+  # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit.
+  { cmd = "WarpToUT",       args = { ut = "185815", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185898", maxRate = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185900", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185930", maxRate = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "quicksave" },                                 expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lbr1-f5-${c1.count}" },                      expect = "OK" },
+  # ---- the rewind, and what he does in the past ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "lbr1-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "hire-kerbal", kerbal = "applicant-first" }, label = "hire", expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "vb",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185900", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "800000" }, expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "b",                       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185950", maxRate = "10" },                      expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  # ---- THE SUBJECT: F9 to the save from before the rewind ----
+  { cmd = "MissionMark",    args = { label = "lbr1-f9" },                                  expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  # The load picks A's recording up again on the ship in focus: drop that.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c2",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lbr1-back-${c2.count}" },                    expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${va.pid}", resources = "ElectricCharge" }, expect = "OK" },
+  # B's recording is not on the timeline any more.
+  { cmd = "ReadVesselResources", args = { rec = "${b.activeRec}", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "lbr1-back" },                                 expect = "OK", budget = 120 },
+  # ---- past the dates of A's replay and of B, where ships are put back ----
+  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "50" },                      expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "186010", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "lbr1-later" },                                expect = "OK", budget = 120 },
+  # ---- A's launch save is still there ----
+  { cmd = "MissionMark",    args = { label = "lbr1-again" },                               expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c3",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lbr1-rewound2-${c3.count}" },                expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "50" },                      expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "186010", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lbr1-put-back" },                            expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  # ---- the check: an unrecorded launch, and the ledger against KSP's own save ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186040" },                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lbr1-check" },                               expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                    expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the host's 34 (RF-28) and A's one. B's is gone with the F9.
+count = { min = 35, max = 35 }
+
+[expectations.careerCompare]
+gating = true
+pairs = [
+  { reference = "quicksave", candidate = "lbr1-back" },
+  { reference = "quicksave", candidate = "lbr1-later" },
+]
+# The host's 5 kerbals, 3 Mun debris and 21 milestones (SOAK-1), and A's ship.
+minCompared = { kerbals = 5, vessels = 4, milestones = 21 }
+
+[expectations.logContracts]
+required = [
+  # --- A in orbit and committed, then the rewind to 15 s before its start ---
+  "(?s)MISSIONMARK label=lbr1-a ut=.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ .*?cheatteleport direct: [^\\r\\n]*vessel=Jumping Flea [^\\r\\n]*to=Kerbin .*?committree committed=true.*?MISSIONMARK label=lbr1-f5-[1-9][0-9]* ",
+  "(?s)MISSIONMARK label=lbr1-f5-.*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=lbr1-rewound ut=1858[89][0-9]\\.",
+  # --- the past he will take back: a hire, an upgrade, a mission of the same craft and id ---
+  "(?s)MISSIONMARK label=lbr1-rewound .*?kscaction action=hire-kerbal target=[^\\r\\n]+ applied=true.*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true.*?committree committed=true.*?MISSIONMARK label=lbr1-f9 ut=1859[45][0-9]\\.",
+  "(?s)MISSIONMARK label=lbr1-a ut=.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) .*?MISSIONMARK label=lbr1-rewound .*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=\\1 .*?MISSIONMARK label=lbr1-f9 ",
+  # --- THE SUBJECT: the F9 is a cold load of the older save, and the list is as long as at the F5 ---
+  "(?s)MISSIONMARK label=lbr1-f9 .*?loadgame start save=\\S+ name=quicksave [^\\r\\n]*playerLoad=true.*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*coldReason=save-file .*?MISSIONMARK label=lbr1-back-",
+  "(?s)MISSIONMARK label=lbr1-f5-([1-9][0-9]*) .*?MISSIONMARK label=lbr1-back-\\1 ut=1859[23][0-9]\\.",
+  "(?s)MISSIONMARK label=lbr1-back-.*?readvesselresources rejected reason=readvesselresources-unknown-recording ",
+  # --- the launch save outlived it: the second rewind, and A's ship back once ---
+  "(?s)MISSIONMARK label=lbr1-f5-([1-9][0-9]*) .*?MISSIONMARK label=lbr1-again .*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=lbr1-rewound2-\\1 ut=1858[89][0-9]\\..*?readvesselresources complete vessels=1 missing=1 ",
+  "(?s)MISSIONMARK label=lbr1-rewound2-(?:(?!MISSIONMARK label=lbr1-put-back ).)*?Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\" pid=[1-9]",
+  "(?s)MISSIONMARK label=lbr1-put-back .*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 ",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "warptout refused",
+  # After the F9 and before the second rewind nothing is put back: A's ship is there, B never was.
+  "(?s)MISSIONMARK label=lbr1-f9 (?:(?!MISSIONMARK label=lbr1-again ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  # Once in the Tracking Station (which prints two lines for one ship), and not again in the flight.
+  "(?s)MISSIONMARK label=lbr1-again (?:.*?Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\" pid=[1-9]){2}",
+  "(?s)MISSIONMARK label=lbr1-put-back .*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "result: hardFailures=[1-9]",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# Two loads and two rewinds 300 each, three editor visits 120 and launches 180, two starts 180, two
+# commits, the waits, the scene changes and the saves 120 each, the batch 540.
+budgetSeconds = 6000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -425,11 +425,14 @@ namespace Parsek
                 && host.WatchedGhostStateForFarWatch(index)?.dockedHold == null
                 && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec)))
             {
-                HoldPastRecordingEnd(index, rec, playbackUT);
+                if (!CoastOverSeam(index, rec, playbackUT))
+                    HoldPastRecordingEnd(index, rec, playbackUT);
                 return false;
             }
             if (pastEndHeldRecordingId != null)
                 ReleasePastEndHold(index, rec, playbackUT);
+            else if (seamCoastRecordingId != null)
+                EndSeamCoast(index, rec, playbackUT);
             switch (src)
             {
                 case FarWatchFollowSource.HoldLast:
@@ -479,7 +482,8 @@ namespace Parsek
         /// never under the terrain floor, as a hold between loop copies does, until a follow write resumes; any other coasts on
         /// (pure <see cref="FarWatchGapDecisions.DecideUnwrittenFollowHold"/>).
         /// </summary>
-        private void HoldUnwrittenFollow(string why, int index)
+        private void HoldUnwrittenFollow(string why, int index,
+            double minFallSeconds = FarWatchGapDecisions.UnwrittenFollowFallSeconds)
         {
             if (drone == null || destroyingDrone || drone.mainBody == null || drone.orbit == null)
                 return;
@@ -497,7 +501,8 @@ namespace Parsek
             ReadDroneFall(body, lat, lon, altitude, out terrain, out ground, out g, out periapsisAboveGround,
                 out fallSeconds, out tickSeconds);
             double clearance = altitude - ground;
-            bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds, tickSeconds);
+            bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds, tickSeconds,
+                minFallSeconds);
             double heldAltitude = CameraDrone.UnwrittenHoldAltitude(altitude, terrain, body.ocean, g, tickSeconds);
             ParsekLog.InfoRateLimited(DroneTag, "unwritten-follow-" + why + "-" + hold, string.Format(ic,
                 "follow tick wrote nothing why={0} held={1} rec=#{2} body={3} clearanceM={4:F0} periapsisAboveGroundM={5:F0} fallS={6:F1} heldClearanceM={7:F0}",
@@ -811,6 +816,73 @@ namespace Parsek
                 SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
             ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatKeptOnDrawnOrbitLine(index, rec.RecordingId,
                 playbackUT, drone.mainBody.bodyName, clear, droneFollowWritten));
+        }
+
+        // The recording whose seam the drone is coasting over, and the frame its first tick past the end ran in.
+        private string seamCoastRecordingId;
+        private int seamCoastFirstFrame;
+
+        /// <summary>
+        /// The physics ticks between the end of a recording and the watch going over to the next one
+        /// of the same ship. The watch goes over in the frame's update, so a second tick of a frame
+        /// finds the clock past the end while the watch is still on the ended recording. A hold taken
+        /// there stands still, and so does the tick that restarts the velocity sample after it, while
+        /// the ship flies on (todo FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END: 603 m at 1,508 m/s and
+        /// 10x). The drone coasts on its last follow state instead, as the ship does. False once the
+        /// hand-over is overdue (<see cref="FarWatchGapDecisions.CoastsOverSeam"/>) and when no
+        /// recording takes the ship over: the past-end hold is right then.
+        /// </summary>
+        private bool CoastOverSeam(int index, Recording rec, double playbackUT)
+        {
+            if (drone == null || pastEndHeldRecordingId != null)
+                return false;
+            int frame = ReadFrameCountCore();
+            bool started = seamCoastRecordingId == rec.RecordingId;
+            if (!FarWatchGapDecisions.CoastsOverSeam(droneFollowWritten && SeamCarryTable.GoesOn(index),
+                    playbackUT, FollowEndUT(rec), started ? frame - seamCoastFirstFrame : 0))
+            {
+                // The watch did not go over: the ended ghost stands behind the drone, so the hold
+                // starts at the ghost again, as for a recording the drone never followed.
+                if (started)
+                    droneFollowWritten = false;
+                seamCoastRecordingId = null;
+                return false;
+            }
+            if (!started)
+            {
+                seamCoastRecordingId = rec.RecordingId;
+                seamCoastFirstFrame = frame;
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "follow past the recording end at a seam: the drone coasts on until the watch goes over rec=#{0} id={1} playbackUT={2:F2} endUT={3:F2}",
+                    index, rec.RecordingId, playbackUT, rec.EndUT));
+            }
+            HoldUnwrittenFollow("seam", index, FarWatchGapDecisions.SeamCoastFallSeconds);
+            return true;
+        }
+
+        /// <summary>
+        /// The follow is back inside a recording after a seam: on the next recording the velocity
+        /// carries over; back in the same one (a loop restart) the sample restarts as after a hold.
+        /// </summary>
+        private void EndSeamCoast(int index, Recording rec, double playbackUT)
+        {
+            bool sameRecording = seamCoastRecordingId == rec.RecordingId;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "follow over the seam: from id={0} to rec=#{1} id={2} playbackUT={3:F2} velocity={4}",
+                seamCoastRecordingId, index, rec.RecordingId, playbackUT, sameRecording ? "restarts" : "carried"));
+            seamCoastRecordingId = null;
+            if (sameRecording)
+                RestartFollowSample();
+        }
+
+        private void RestartFollowSample()
+        {
+            followSampled = false;
+            followJumpPending = true;
+            droneFollowWritten = false;
+            prevBody = null;
+            prevUT = double.NaN;
+            invalidStreak = 0;
         }
 
         /// <summary>

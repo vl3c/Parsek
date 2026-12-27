@@ -3,6 +3,9 @@
 Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
 for loops and routes; this page keeps the detail.
 
+Status 2026-12-27: a looped mission from station to station round one body leaves out all but about one
+lap of a docked stay in orbit (`TurnedStationsLaunch`, todo LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT). Routes
+leave whole laps out, as before.
 Status 2026-12-23: step 5 is BUILT for ground stops (branch `claude/mission-stays-local`, section
 9.5): a looped mission that is not a route waits 10 s per ground stop too. Its stays in orbit
 are replayed as recorded. Lane LSD-16 is green (2026-12-23).
@@ -740,7 +743,9 @@ again when what the loop draws changes.
   None changes at the default period.
 - xUnit `MissionStayCutsTests`. Lane `LSD-16-mission-loop-ground-stop` green `2026-12-23_0910`.
 
-Open: stays in orbit, and docked time left out of copies that overlap.
+Stays in orbit: built 2026-12-27 for loops whose path is turned with the station they leave. Open: loops that
+wait for their stations at their recorded places, stays beside a leg to a moon or planet, and docked time
+left out of copies that overlap.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 

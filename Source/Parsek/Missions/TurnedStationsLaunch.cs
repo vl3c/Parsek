@@ -14,6 +14,10 @@ namespace Parsek
     // at their recorded places. Docked there it waits the same way for the one after it, for a part of a beat of those
     // two, and the path from there on is turned with that station. So is what it flies after the last one: from a tilted or
     // stretched orbit it leaves when that station takes it along, less than a lap later. Nothing is circled. Pure.
+    //
+    // A ship that was docked for longer than a lap leaves a part of that out (section 15; owner, 2026-12-23 19:16: one
+    // lap, for every kind of wait) and is off with the first pass of the next station from then on. The path goes with the
+    // station it leaves, so the ship leaves it at its true place after any time.
     internal sealed class TurnedStationsLaunch : LowOrbitMeeting
     {
         /// <summary>One way of the flight: from the station the ship leaves to the next one, or to nowhere after the
@@ -28,6 +32,11 @@ namespace Parsek
             /// on the first leg, which begins with the launch, and on the last one of a ship that has no moment to wait
             /// at: its path keeps the turn it had, and it has to begin at the station so.</summary>
             public double WaitUT;
+            /// <summary>The recorded stay that instant lies in. The instant itself hangs on the station's lap, which reads
+            /// otherwise from frame to frame while the player is on it: a saved wait is found by the stay.</summary>
+            public double StayFromUT, StayUntilUT;
+            /// <summary>The most of the docked time from <see cref="WaitUT"/> on that a launch may leave out; 0 for none.</summary>
+            public double MostCutSeconds;
             /// <summary>The recorded dock at the next station, and how that station is timed.</summary>
             public double DockUT;
             public PhaseConstraint Station;
@@ -61,6 +70,8 @@ namespace Parsek
             internal override double LeftoverAtLaterDock(int laterDock)
                 => laterDock < arrives.Length ? grid.LeftoverAt(laterDock, arrives[laterDock]) : double.NaN;
 
+            internal override bool LeavesDockedTimeOut => ExtraSeconds < 0.0;
+
             internal override LadderWait[] ToWaits()
                 => Changes.Length == 0 ? null : Array.ConvertAll(Changes, c => new LadderWait
                 {
@@ -77,16 +88,23 @@ namespace Parsek
 
         internal override string Name => "station to station";
 
+        /// <summary>True when a launch may stay docked at some station for less than recorded.</summary>
+        internal bool LetsDockedStaysOut => Array.Exists(legs, l => l.MostCutSeconds > 0.0);
+
         /// <summary>The stations after the first one the ship docks with, in the order it does.</summary>
         internal IReadOnlyList<PhaseConstraint> LaterStations { get; }
 
         /// <summary>The share of the launches asked for that can be flown (0 to 1).</summary>
         internal double UsableShare { get; private set; }
 
+        /// <summary>The time from launch to launch the player asked for; 0 for one ship after the other.</summary>
+        private double AskedSpacingSeconds { get; set; }
+
         /// <summary>The mean time between two launches of one ship, back before it leaves again.</summary>
         internal double MeanGapSeconds { get; private set; }
 
-        private TurnedStationsLaunch(Leg[] legs, double daySeconds, LowOrbitCompanions companions) : base(null, companions)
+        private TurnedStationsLaunch(Leg[] legs, double daySeconds, LowOrbitCompanions companions)
+            : base(null, companions)
         {
             this.legs = legs;
             this.daySeconds = daySeconds;
@@ -137,11 +155,13 @@ namespace Parsek
         /// <summary>The launches of a flight over <paramref name="legs"/>, all round one body that turns once in
         /// <paramref name="daySeconds"/>, <paramref name="spacingSeconds"/> apart at least. Null with
         /// <paramref name="reason"/> when they come more rarely than <paramref name="mostGapSeconds"/>, as between
-        /// stations on tilted or stretched orbits, which the turned path fits at a few places alone. Pure.</summary>
+        /// stations on tilted or stretched orbits, which the turned path fits at a few places alone. How often they come is
+        /// read with the docked time they leave out. Pure.</summary>
         internal static TurnedStationsLaunch TryBuild(
-            Leg[] legs, double daySeconds, double spacingSeconds, double mostGapSeconds, LowOrbitCompanions companions, out string reason)
+            Leg[] legs, double daySeconds, double spacingSeconds, double mostGapSeconds, LowOrbitCompanions companions, out string reason,
+            double spanSeconds, double askedSpacingSeconds)
         {
-            var grid = new TurnedStationsLaunch(legs, daySeconds, companions);
+            var grid = new TurnedStationsLaunch(legs, daySeconds, companions) { AskedSpacingSeconds = askedSpacingSeconds };
             // The launch at step 0 is the recorded one, which always fits and tells nothing.
             int good = 0, flown = 0;
             double back = double.NegativeInfinity;
@@ -153,7 +173,8 @@ namespace Parsek
                 if (launch.LeavesAfterSeconds < back)
                     continue;
                 flown++;
-                back = launch.LeavesAfterSeconds + spacingSeconds + launch.ExtraSeconds;
+                back = launch.LeavesAfterSeconds + (launch.LeavesDockedTimeOut
+                    ? grid.SpacingAfter(launch, spacingSeconds, spanSeconds) : spacingSeconds + launch.ExtraSeconds);
             }
             grid.UsableShare = good / (double)StepsProbed;
             grid.MeanGapSeconds = StepsProbed * grid.PeriodSeconds / flown;
@@ -194,12 +215,13 @@ namespace Parsek
             for (int i = 1; i < legs.Length; i++)
             {
                 bool fits = true;
+                double mostCut = legs[i].MostCutSeconds;
                 if (legs[i].To != null)
-                    fits = TryReadWait(legs[i], at, out waits[i]);
+                    fits = TryReadWait(legs[i], at, mostCut, out waits[i]);
                 else if (double.IsNaN(legs[i].WaitUT))
                     fits = legs[i].From.IsWhereAPathBegins(at, legs[i - 1].From.Radians(at));
                 else
-                    waits[i] = WaitOf(legs[i].From.NextToLeaveAt(at) - at);
+                    waits[i] = WaitOf(legs[i].From.NextToLeaveAt(at - mostCut) - at);
                 if (!fits)
                     return false;
                 at += waits[i];
@@ -208,17 +230,19 @@ namespace Parsek
             return true;
         }
 
-        // How long the ship stays docked past its recorded stay, for the first pass of the next station at which
-        // the one it leaves takes it along. It is docked `offset` later than recorded.
-        private static bool TryReadWait(in Leg leg, double offset, out double seconds)
+        // How long the ship stays docked past its recorded stay, or less than it (negative), for the first pass of the next
+        // station at which the one it leaves takes it along. It is docked `offset` later than recorded and leaves out `mostCut`
+        // seconds at most.
+        private static bool TryReadWait(in Leg leg, double offset, double mostCut, out double seconds)
         {
             seconds = 0.0;
+            double from = offset - mostCut;
             StationOverhead to = leg.To;
             // A stretched orbit passes some seconds off the even steps.
-            long first = PhaseGrid.Ceil(offset, -to.BiasSeconds, to.PeriodSeconds) - 1;
+            long first = PhaseGrid.Ceil(from, -to.BiasSeconds, to.PeriodSeconds) - 1;
             for (long k = first; k < first + PassesTried; k++)
             {
-                if (!to.TryReadExactPass(k, out double leaves) || leaves < offset - SameInstantSeconds || !leg.From.TakesTheShipAlong(leaves))
+                if (!to.TryReadExactPass(k, out double leaves) || leaves < from - SameInstantSeconds || !leg.From.TakesTheShipAlong(leaves))
                     continue;
                 seconds = WaitOf(leaves - offset);
                 return true;
@@ -226,9 +250,10 @@ namespace Parsek
             return false;
         }
 
-        private static double WaitOf(double seconds) => seconds > SameInstantSeconds ? seconds : 0.0;
+        private static double WaitOf(double seconds) => Math.Abs(seconds) > SameInstantSeconds ? seconds : 0.0;
 
-        private StationsLaunch Make(double leaves, double[] waits)
+        // `places`: where a launch saved earlier waits, by leg; null for the places of today.
+        private StationsLaunch Make(double leaves, double[] waits, double[] places = null)
         {
             var changes = new List<PathChange>();
             var arrives = new double[docks];
@@ -238,8 +263,8 @@ namespace Parsek
                 at += waits[i];
                 if (i < docks)
                     arrives[i] = at;
-                if (waits[i] > 0.0)
-                    changes.Add(new PathChange { AtUT = legs[i].WaitUT, Seconds = waits[i], LapSeconds = legs[i].From.PeriodSeconds });
+                if (waits[i] != 0.0)
+                    changes.Add(new PathChange { AtUT = places?[i] ?? legs[i].WaitUT, Seconds = waits[i], LapSeconds = legs[i].From.PeriodSeconds });
             }
             return new StationsLaunch(this, leaves, arrives, changes.ToArray());
         }
@@ -249,16 +274,23 @@ namespace Parsek
         {
             problem = circling != null ? circling + ": " + StationLadder.WaitPlaceGone : null;
             var waits = new double[legs.Length];
+            double[] places = Array.ConvertAll(legs, l => l.WaitUT);
             for (int i = 0; problem == null && i < (later?.Count ?? 0); i++)
             {
                 LadderWait saved = later[i];
-                int leg = saved.Kind != WaitKind.DockedLaps ? -1 : Array.FindIndex(legs, l => l.WaitUT == saved.AtUT);
+                double seconds = saved.Steps * saved.StepSeconds;
+                // What it leaves out has to end before the undock too.
+                int leg = saved.Kind != WaitKind.DockedLaps ? -1
+                    : Array.FindIndex(legs, l => saved.AtUT > l.StayFromUT && Math.Max(saved.AtUT, saved.AtUT - seconds) < l.StayUntilUT);
                 if (leg < 0)
                     problem = saved + ": " + StationLadder.WaitPlaceGone;
                 else
-                    waits[leg] = saved.Steps * saved.StepSeconds;
+                {
+                    waits[leg] = seconds;
+                    places[leg] = saved.AtUT;
+                }
             }
-            return problem == null ? Make(leavesAfterSeconds, waits) : null;
+            return problem == null ? Make(leavesAfterSeconds, waits, places) : null;
         }
 
         /// <summary>True when a path that left <paramref name="offsetSeconds"/> later than recorded is turned by both as far, within
@@ -279,6 +311,11 @@ namespace Parsek
 
         private double LeftoverAt(int leg, double offsetSeconds) => legs[leg].To.LeftoverOrNaN(offsetSeconds);
 
+        // The player's own interval holds from launch to launch, however short the run.
+        internal override double SpacingAfter(Launch launch, double leastSeconds, double spanSeconds)
+            => !launch.LeavesDockedTimeOut ? base.SpacingAfter(launch, leastSeconds, spanSeconds)
+                : Math.Max(AskedSpacingSeconds, spanSeconds + launch.ExtraSeconds);
+
         internal override double TurnedSecondsAtStation(Launch launch)
             => legs[0].From.Radians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * daySeconds;
 
@@ -288,7 +325,8 @@ namespace Parsek
         public override double LeftoverOrNaN(double offsetSeconds) => LeftoverAt(0, offsetSeconds);
 
         public override string ToString()
-            => string.Join(" then ", Array.ConvertAll(legs, l => "from [" + l.From + "]" + (l.To != null ? " to [" + l.To + "]" : " on")))
+            => string.Join(" then ", Array.ConvertAll(legs, l => "from [" + l.From + "]" + (l.To != null ? " to [" + l.To + "]" : " on")
+                    + (l.MostCutSeconds > 0.0 ? " cut<=" + l.MostCutSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s" : "")))
                 + " flown=" + UsableShare.ToString("F3", CultureInfo.InvariantCulture);
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using System.Threading;
 using UnityEngine;
 using Xunit;
@@ -319,6 +320,111 @@ namespace Parsek.Tests
                 1.0, 2.0, 3.0, 10.0, double.NaN, 0.0, (lat, lon, alt) => Vector3d.zero,
                 out _, out _, out string nanFailure));
             Assert.Equal("historical-rotation-unavailable", nanFailure);
+        }
+
+        // ---------- the seeded orbit, with the world axes turned ----------
+
+        /// <summary>
+        /// Stock's own <c>Orbit</c>, set by the map seed and read back in the world axes, runs through
+        /// the recorded frame whatever <c>Planetarium.InverseRotAngle</c> is: the body-fixed point is
+        /// put into those axes the way <c>CelestialBody.CBUpdate</c> does
+        /// (<c>directRotAngle = rotationAngle - InverseRotAngle</c>, decompiled). Through
+        /// <c>UpdateFromStateVectors</c> it was off by that angle (todo TAIL-SEED-ZUP-TURN-ON-THE-MAP).
+        /// </summary>
+        [Theory]
+        [InlineData(0.0, false)]
+        [InlineData(73.0, false)]
+        [InlineData(-140.0, false)]
+        [InlineData(0.0, true)]
+        [InlineData(73.0, true)]
+        [InlineData(-140.0, true)]
+        public void SeededOrbit_RunsThroughTheRecordedFrame_AtAnyInverseRotAngle(double inverseRotAngle, bool v20)
+        {
+            const double initialRotationDeg = 90.0;
+            const double loopShift = 1.002e9;
+            TrajectoryPoint previous = v20 ? V20TailPrevious : Lab7TailPrevious;
+            TrajectoryPoint tail = v20 ? V20Tail : Lab7Tail;
+            CelestialBody kerbin = LiveKerbin(initialRotationDeg);
+            Planetarium.CelestialFrame savedZup = Planetarium.Zup;
+            try
+            {
+                Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, inverseRotAngle, ref Planetarium.Zup);
+
+                // Both readers: the tail seed (epoch at the tail) and the gap glide (epoch shifted).
+                foreach (double epochUT in new[] { tail.ut, tail.ut + loopShift })
+                {
+                    var orbit = new Orbit();
+                    Assert.True(OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocityWithEpoch(
+                        orbit, kerbin, previous, tail, epochUT, KerbinRotationPeriod, initialRotationDeg,
+                        out OrbitReseed.HistoricalTailPairSeedInputs seed), seed.FailureReason);
+
+                    double rotationAngle = initialRotationDeg + tail.ut * 360.0 / KerbinRotationPeriod;
+                    var bodyFrame = default(Planetarium.CelestialFrame);
+                    Planetarium.CelestialFrame.PlanetaryFrame(
+                        0.0, 90.0, rotationAngle - inverseRotAngle, ref bodyFrame);
+                    Vector3d recordedZup = bodyFrame.LocalToWorld(
+                        Surface(tail.latitude, tail.longitude, tail.altitude).xzy);
+                    Assert.InRange((orbit.getRelativePositionAtUT(epochUT) - recordedZup).magnitude, 0.0, 5.0);
+                    Assert.Equal(epochUT, orbit.epoch, 3);
+                }
+            }
+            finally
+            {
+                Planetarium.Zup = savedZup;
+            }
+        }
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(73.0)]
+        public void MapPresenceTailSeed_HasTheParkedOrbitsNode_AtAnyInverseRotAngle(double inverseRotAngle)
+        {
+            const double initialRotationDeg = 90.0;
+            CelestialBody kerbin = LiveKerbin(initialRotationDeg);
+            OrbitSeedResolver.RotationPeriodForTesting = _ => KerbinRotationPeriod;
+            OrbitSeedResolver.InitialRotationForTesting = _ => initialRotationDeg;
+            var rec = new Recording { RecordingId = "map-tail-zup", ExplicitEndUT = V20Tail.ut };
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = V20TailPrevious.ut,
+                endUT = V20Tail.ut,
+                frames = new List<TrajectoryPoint> { V20TailPrevious, V20Tail }
+            });
+            Planetarium.CelestialFrame savedZup = Planetarium.Zup;
+            try
+            {
+                Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, inverseRotAngle, ref Planetarium.Zup);
+                Assert.True(OrbitSeedResolver.TryDeriveTailOrbitSeed(
+                    rec, kerbin, V20Tail.ut + 5000.0, TailSeedUse.MapPresence, out TailDerivedOrbitSeed map),
+                    map.DeclineReason);
+                // The spawn seed reads no Zup angle at all: the two are the same orbit.
+                Assert.True(OrbitSeedResolver.TryDeriveTailOrbitSeed(
+                    rec, kerbin, V20Tail.ut + 5000.0, TailSeedUse.Spawn, out TailDerivedOrbitSeed spawn),
+                    spawn.DeclineReason);
+                Assert.Equal(spawn.Segment.longitudeOfAscendingNode, map.Segment.longitudeOfAscendingNode, 3);
+                Assert.Equal(spawn.Segment.argumentOfPeriapsis, map.Segment.argumentOfPeriapsis, 3);
+                Assert.Equal(spawn.Segment.inclination, map.Segment.inclination, 4);
+                Assert.Equal(spawn.Segment.semiMajorAxis, map.Segment.semiMajorAxis, 0);
+            }
+            finally
+            {
+                Planetarium.Zup = savedZup;
+            }
+        }
+
+        private static CelestialBody LiveKerbin(double initialRotationDeg)
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", KerbinRadius, KerbinMu);
+            // A Unity null test reads the native pointer.
+            typeof(UnityEngine.Object).GetField("m_CachedPtr", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(kerbin, new IntPtr(1));
+            kerbin.rotates = true;
+            kerbin.rotationPeriod = KerbinRotationPeriod;
+            kerbin.initialRotation = initialRotationDeg;
+            kerbin.inverseRotThresholdAltitude = (float)KerbinInverseRotThreshold;
+            return kerbin;
         }
 
         // ---------- log line ----------

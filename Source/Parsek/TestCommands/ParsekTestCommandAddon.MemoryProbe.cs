@@ -26,6 +26,11 @@ namespace Parsek.TestCommands
         private AsyncOperation memoryProbeUnload;
         private int memoryProbeUnloadDoneFrame = -1;
 
+        // The material names of the probe before, for the growth line. The seam's addon lives as
+        // long as the process, and so does this.
+        private Dictionary<string, int> memoryProbeMaterialsBefore;
+        private string memoryProbeMaterialsLabel;
+
         private void MemoryProbeImpl(ParsedCommand cmd)
         {
             string rawLabel = ArgOrNull(cmd, TestCommandMemoryProbe.LabelArgKey);
@@ -106,7 +111,7 @@ namespace Parsek.TestCommands
             EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
         }
 
-        private static List<KeyValuePair<string, string>> MeasureAndLogMemoryProbe(
+        private List<KeyValuePair<string, string>> MeasureAndLogMemoryProbe(
             string label, bool collect, string elapsedText)
         {
             var metrics = new List<KeyValuePair<string, long>>(64);
@@ -115,7 +120,32 @@ namespace Parsek.TestCommands
             AppendMemoryProbeStoreMetrics(metrics);
             TestCommandMemoryProbe.AppendFootprint(metrics, ReadSaveFootprint());
             ParsekLog.Info(Tag, TestCommandMemoryProbe.FormatLine(label, collect, metrics, elapsedText));
+            LogMemoryProbeMaterialGrowth(label);
             return TestCommandMemoryProbe.BuildPayload(label, metrics);
+        }
+
+        private void LogMemoryProbeMaterialGrowth(string label)
+        {
+            Dictionary<string, int> now;
+            try
+            {
+                Material[] all = Resources.FindObjectsOfTypeAll<Material>();
+                var names = new List<string>(all.Length);
+                for (int i = 0; i < all.Length; i++)
+                    names.Add(all[i] != null ? all[i].name : null);
+                now = TestCommandMemoryProbe.CountByName(names);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"memoryprobe material names failed label={label}: {ex.GetType().Name}: {ex.Message}");
+                return;
+            }
+            string line = TestCommandMemoryProbe.FormatMaterialGrowthLine(
+                label, memoryProbeMaterialsLabel, memoryProbeMaterialsBefore, now);
+            if (line != null)
+                ParsekLog.Info(Tag, line);
+            memoryProbeMaterialsBefore = now;
+            memoryProbeMaterialsLabel = label;
         }
 
         private static void AppendMemoryProbeRuntimeMetrics(List<KeyValuePair<string, long>> m)

@@ -77,6 +77,7 @@ namespace Parsek.Tests.LoopRules
         internal const double YearSeconds = 426 * 21600.0;
         // A part with no sample of its own to see: the recorder's sample gaps are up to a few seconds.
         internal const double PartSeconds = 2.0;
+        internal const double SameMomentSeconds = 1.0;
 
         /// <summary>The situation a flight is in, from its own shape: the widest section of the rules file that speaks of it.
         /// Its waits and its trips have sections of their own, so a flight can be an example of others too.</summary>
@@ -281,11 +282,18 @@ namespace Parsek.Tests.LoopRules
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
                             && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
                             most = MostDocked(f, audit, undock, w.Body) + undock.UT - w.ReplayUT;
+                        // "About one lap; more stays only where a dock needs it": from then on, until the next station comes by.
+                        LoopEvent dock = undock == null ? null : audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Dock && e.UT > undock.UT);
+                        if (dock != null && w.Where == WaitWhere.Docked && TurnsWithItsStations(f))
+                        {
+                            double recorded = undock.UT - audit.Events.Last(e => e.Kind == LoopEventKind.Dock && e.UT < undock.UT).UT, by = ComesByIn(f, undock, dock);
+                            most = double.IsNaN(by) ? Lap(f, w) + ComesByAgainIn(f, undock, dock) : Math.Min(LapOf(f, undock), recorded) + by;
+                        }
                         // "Laps until the landing place has turned under the ship", from a tilted or stretched station.
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is GroundWaitArrivalAim ground
                             && ground.LeaveUT > w.ReplayUT && ground.LeaveUT <= undock.UT + 1.0)
                             most = ground.LongestWaitSeconds + undock.UT - w.ReplayUT;
-                        if (w.Seconds > most + 1.0)
+                        if (w.Seconds > most + SameMomentSeconds)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.Orbit:
@@ -315,6 +323,15 @@ namespace Parsek.Tests.LoopRules
                     // Circling is the route's own wait and goes on until the station is there: its bound is fuel, not time.
                 }
             }
+            // "Leaves when the two stand to each other as flown": the first time after the ship is back.
+            LoopEvent first = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Dock);
+            if (first != null && TurnsWithItsStations(f) && f.Unit.Launches.TryGetStartStation(out uint start, out _, out _))
+                for (int n = 1; n < audit.Launches.Count; n++)
+                {
+                    double idle = audit.Launches[n].LaunchUT - audit.Launches[n - 1].EndUT;
+                    if (idle > ComesByIn(f, new LoopEvent { StationPid = start, Body = first.Body }, first) + SameMomentSeconds)
+                        Break(LoopRule.Wait, idle, string.Format(ic, "{0:F0} s from the end of launch {1} to the next one", idle, audit.Launches[n - 1].Cycle));
+                }
             double years = audit.Events.Any(e => e.Body == "Eeloo" && f.World.ParentOf(e.Body) == f.World.Root) ? 30.0 : 20.0;
             if (audit.LongestSpacing > years * YearSeconds)
                 Break(LoopRule.Rare, audit.LongestSpacing / YearSeconds, string.Format(ic, "{0:F1} years between two launches", audit.LongestSpacing / YearSeconds));
@@ -388,6 +405,29 @@ namespace Parsek.Tests.LoopRules
             return dock.Body == undock.Body ? ComesByAgainIn(f, undock, dock)
                 : OrbitWaitArrivalAim.MostLapsForAPlace * ComesRoundIn(f, audit, body);
         }
+
+        private static bool TurnsWithItsStations(LoopFlight f) => f.Unit.RelaunchSchedule?.LadderGrid is TurnedStationsLaunch;
+
+        // The most time a ship on a path turned with the station it leaves can wait until the other one stands at its end. Two round
+        // orbits in one plane stand so once in every beat, to the second: a ship that waits as long has let one go by, the one
+        // that came the second it was ready. A hardly stretched orbit swings ahead and back by twice its eccentricity. Of any
+        // other pair only some moments can be flown, and the judge does not know which: not a number.
+        private static double ComesByIn(LoopFlight f, LoopEvent leaves, LoopEvent next)
+        {
+            if (!f.World.TryFindStation(leaves.StationPid, leaves.StationGuid, out uint a) || !f.World.TryFindStation(next.StationPid, next.StationGuid, out uint b))
+                return double.NaN;
+            OrbitSegment one = f.World.StationOrbit(a), other = f.World.StationOrbit(b);
+            bool Level(OrbitSegment o) => Math.Min(o.inclination, 180.0 - o.inclination) <= 0.1 && o.eccentricity < 0.01;
+            if (!Level(one) || !Level(other))
+                return double.NaN;
+            double LapsPerSecond(OrbitSegment o, string body) => (o.inclination > 90.0 ? -1.0 : 1.0) / Period(f.World, o.semiMajorAxis, body);
+            double beat = 1.0 / Math.Abs(LapsPerSecond(one, leaves.Body) - LapsPerSecond(other, next.Body));
+            return beat * (1.0 + 2.0 * (one.eccentricity + other.eccentricity) / Math.PI) - 2.0 * SameMomentSeconds;
+        }
+
+        private static double LapOf(LoopFlight f, LoopEvent atStation)
+            => f.World.TryFindStation(atStation.StationPid, atStation.StationGuid, out uint pid)
+                ? Period(f.World, f.World.StationOrbit(pid).semiMajorAxis, atStation.Body) : 0.0;
 
         // "Waits docked until the next station is in place": once in the time one of the two gains a lap on the other. A
         // stretched one swings ahead and back meanwhile, by less than a lap of it; and from a tilted one there is no way on

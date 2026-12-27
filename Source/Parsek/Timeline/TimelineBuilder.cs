@@ -449,6 +449,7 @@ namespace Parsek
                 count += addedFlags;
                 flagRows += addedFlags;
             }
+            rewindSlotClaims.LogFirstSeenSummary();
 
             ParsekLog.Verbose("Timeline",
                 $"Recording collector: {count} entries from {recordings.Count} recordings " +

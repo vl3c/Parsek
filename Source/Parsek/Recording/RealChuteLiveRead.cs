@@ -16,8 +16,9 @@ namespace Parsek
     /// <c>Parachute.cs</c>): the module's public field <c>parachutes</c> is a
     /// <c>List&lt;Parachute&gt;</c>; each <c>Parachute</c> keeps its state in the public string
     /// <c>depState</c> (the <c>DeploymentState</c> setter writes it on every change, and
-    /// <c>Parachute.Save</c> persists it) and its public floats <c>deploymentAlt</c>,
-    /// <c>preDeployedDiameter</c> and <c>deployedDiameter</c>. Only fields are read: no
+    /// <c>Parachute.Save</c> persists it) and its public numbers <c>deploymentAlt</c>,
+    /// <c>preDeployedDiameter</c>, <c>deployedDiameter</c>, <c>preDeploymentSpeed</c>,
+    /// <c>deploymentSpeed</c>, <c>time</c> and <c>currentArea</c>. Only fields are read: no
     /// RealChute method runs. A stock install has no <c>RealChuteModule</c>, so nothing here
     /// runs there. Takes <c>object</c>, so it is headless-testable over a stand-in type.
     /// </summary>
@@ -28,6 +29,9 @@ namespace Parsek
         internal const string CanopyDeployAltFieldName = "deploymentAlt";
         internal const string CanopyPreDeployedDiameterFieldName = "preDeployedDiameter";
         internal const string CanopyDeployedDiameterFieldName = "deployedDiameter";
+        internal const string CanopyPreDeploymentSpeedFieldName = "preDeploymentSpeed";
+        internal const string CanopyDeploymentSpeedFieldName = "deploymentSpeed";
+        internal const string CanopyTimeFieldName = "time";
 
         private const BindingFlags InstanceFields =
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -48,8 +52,9 @@ namespace Parsek
 
         /// <summary>
         /// Reads a live RealChute module into a <c>MODULE</c> node with one <c>PARACHUTE</c>
-        /// child per canopy carrying <c>depState</c>, <c>deploymentAlt</c>,
-        /// <c>preDeployedDiameter</c> and <c>deployedDiameter</c> (a field that cannot be read
+        /// child per canopy carrying <c>depState</c>, <c>deploymentAlt</c>, the two diameters
+        /// and what tells how far it is open (<c>preDeploymentSpeed</c>, <c>deploymentSpeed</c>,
+        /// <c>time</c>, <c>currentArea</c>) (a field that cannot be read
         /// is left out, which the pure reads treat as unread). False, with
         /// <paramref name="failure"/> naming why, when the module or its canopy list cannot be
         /// read (a RealChute version with another shape, or a module not yet started); a
@@ -103,6 +108,10 @@ namespace Parsek
                 AddNumber(c, canopy, CanopyDeployAltFieldName);
                 AddNumber(c, canopy, CanopyPreDeployedDiameterFieldName);
                 AddNumber(c, canopy, CanopyDeployedDiameterFieldName);
+                AddNumber(c, canopy, CanopyPreDeploymentSpeedFieldName);
+                AddNumber(c, canopy, CanopyDeploymentSpeedFieldName);
+                AddNumber(c, canopy, CanopyTimeFieldName);
+                AddNumber(c, canopy, ParachuteProtoModuleRead.RealChuteCurrentAreaKey);
             }
             return true;
         }

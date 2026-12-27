@@ -37,7 +37,7 @@ namespace Parsek
             }
 
             GUILayout.BeginHorizontal(loopCellRowStyle,
-                GUILayout.Width(LoopCellWidth), GUILayout.Height(LoopCellHeight));
+                KeptGUILayout.Size(LoopCellWidth, LoopCellHeight));
             DrawMissionLoopToggle(mission, missionRouteBound, bindingRoute);
             // Periodicity (the Phase-1 / Tier-1 solution) is computed once per mission by
             // the draw loop and passed in; the period cell shows the faithful period P
@@ -91,7 +91,7 @@ namespace Parsek
         private static void BeginLoopCellSlot(float width)
         {
             GUILayout.BeginVertical(GUIStyle.none,
-                GUILayout.Width(width), GUILayout.Height(LoopCellHeight));
+                KeptGUILayout.Size(width, LoopCellHeight));
             GUILayout.FlexibleSpace();
         }
 
@@ -135,8 +135,7 @@ namespace Parsek
             if (missionRouteBound || rewatchLocked)
                 GUI.enabled = false;
             GUILayout.Label(new GUIContent("Loop", MissionPresentation.LoopToggleTooltip),
-                loopCellLabelStyle, GUILayout.Width(LoopRowLabelWidth),
-                GUILayout.Height(LoopCellHeight));
+                loopCellLabelStyle, KeptGUILayout.Size(LoopRowLabelWidth, LoopCellHeight));
             bool missionLoopDrawnEnabled = GUI.enabled;
             // The checkbox is shorter than the line: its slot centres it both ways.
             BeginLoopCellSlot(LoopRowToggleSlotWidth);
@@ -156,8 +155,7 @@ namespace Parsek
             EndLoopCellSlot();
             // "every" reads the row as one sentence: "Loop [x] every [10] [sec]".
             GUILayout.Label(new GUIContent("every", MissionPresentation.LoopToggleTooltip),
-                loopCellWordStyle, GUILayout.Width(LoopRowEveryWidth),
-                GUILayout.Height(LoopCellHeight));
+                loopCellWordStyle, KeptGUILayout.Size(LoopRowEveryWidth, LoopCellHeight));
             GUI.enabled = prevGuiEnabled;
             CommitMissionLoopToggle(mission, loopNow, missionRouteBound, bindingRoute);
         }
@@ -188,7 +186,7 @@ namespace Parsek
         {
             var content = new GUIContent(RouteButtonLabel,
                 RouteBoundTooltip(mode, bindingRoute != null ? bindingRoute.Name : null));
-            if (GUILayout.Button(content, interactButtonStyle, GUILayout.Width(LoopGridColumnCWidth))
+            if (GUILayout.Button(content, interactButtonStyle, KeptGUILayout.Width(LoopGridColumnCWidth))
                 && bindingRoute != null)
             {
                 ParsekLog.Info("UI",
@@ -363,8 +361,7 @@ namespace Parsek
                 // greyness, editability, and tint alone, and none of them says so.
                 GUILayout.Label(
                     new GUIContent(locked, MissionPresentation.BuildLockedPeriodTooltip(lockedFull)),
-                    loopCellLabelStyle, GUILayout.Width(LoopPeriodSlotWidth),
-                    GUILayout.Height(LoopCellHeight));
+                    loopCellLabelStyle, KeptGUILayout.Size(LoopPeriodSlotWidth, LoopCellHeight));
                 GUI.contentColor = prevLocked;
                 GUI.enabled = true;
             }
@@ -411,7 +408,7 @@ namespace Parsek
                 Color prevAuto = GUI.contentColor;
                 if (showEffective) GUI.contentColor = LoopPeriodClampColor;
                 BeginLoopCellSlot(valueW);
-                GUILayout.TextField(autoText, loopCellFieldStyle, GUILayout.Width(valueW));
+                GUILayout.TextField(autoText, loopCellFieldStyle, KeptGUILayout.Width(valueW));
                 EndLoopCellSlot();
                 GUI.contentColor = prevAuto;
                 GUI.enabled = true;
@@ -433,7 +430,7 @@ namespace Parsek
                 Color prevManual = GUI.contentColor;
                 if (showEffective) GUI.contentColor = LoopPeriodClampColor;
                 BeginLoopCellSlot(valueW);
-                GUILayout.TextField(shownText, loopCellFieldStyle, GUILayout.Width(valueW));
+                GUILayout.TextField(shownText, loopCellFieldStyle, KeptGUILayout.Width(valueW));
                 GUI.contentColor = prevManual;
                 DisabledHoverEcho.CarryLastControl(!rewatchLocked, RewatchEditLock.DisabledReason(rewatchLocked));
                 EndLoopCellSlot();
@@ -460,7 +457,7 @@ namespace Parsek
                 GUI.SetNextControlName(controlName);
                 BeginLoopCellSlot(valueW);
                 string newText = GUILayout.TextField(
-                    loopPeriodEditText, loopCellFieldStyle, GUILayout.Width(valueW));
+                    loopPeriodEditText, loopCellFieldStyle, KeptGUILayout.Width(valueW));
                 EditFieldClickAway.CaptureLastControl(ref loopPeriodEditRect);
                 EndLoopCellSlot();
                 if (newText != loopPeriodEditText)
@@ -484,7 +481,7 @@ namespace Parsek
             BeginLoopCellSlot(unitBtnW);
             bool unitButtonClicked = GUILayout.Button(
                     new GUIContent(ParsekUI.UnitLabel(mission.LoopTimeUnit), periodStateTooltip),
-                    loopCellUnitButtonStyle, GUILayout.Width(unitBtnW));
+                    loopCellUnitButtonStyle, KeptGUILayout.Width(unitBtnW));
             DisabledHoverEcho.CarryLastControl(unitButtonEnabled,
                 RewatchEditLock.ReasonFirst(rewatchLocked, periodStateTooltip));
             EndLoopCellSlot();

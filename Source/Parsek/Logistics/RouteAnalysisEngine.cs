@@ -212,6 +212,15 @@ namespace Parsek.Logistics
         public Dictionary<string, double> PlausibleHarvestedManifest;
 
         /// <summary>
+        /// What the harvest windows can miss at their edges per run
+        /// (<see cref="HarvestGainCheckResult.HarvestEdgeSlack"/>), set beside
+        /// <see cref="PlausibleHarvestedManifest"/>. <c>RouteBuilder</c> reads it to drop a
+        /// depot debit that is only such a missed frame
+        /// (ROUTE-REFINED-CARGO-FRAME-RESIDUE); it never enlarges a harvest credit.
+        /// </summary>
+        public Dictionary<string, double> HarvestEdgeSlack;
+
+        /// <summary>
         /// The input the transport's converters turned into route cargo per run
         /// (owner ruling 2026-12-19, "Charge the converted input"; an ISRU refinery's
         /// Ore that became the delivered LiquidFuel), scaled by each window's
@@ -1646,6 +1655,7 @@ namespace Parsek.Logistics
                 InventoryLoadManifest = anchorHasInventoryLoad ? anchor.LoadInventory : null,
                 HarvestedManifest = harvestEngaged ? gainCheck.HarvestedManifest : null,
                 PlausibleHarvestedManifest = harvestEngaged ? gainCheck.PlausibleHarvestedManifest : null,
+                HarvestEdgeSlack = harvestEngaged ? gainCheck.HarvestEdgeSlack : null,
                 ConvertedInputManifest = harvestEngaged ? gainCheck.PlausibleConvertedInputManifest : null,
                 HarvestCaps = harvestCaps,
                 IsHarvestOrigin = isHarvestOrigin,

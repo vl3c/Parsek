@@ -191,7 +191,11 @@ namespace Parsek
                 if (!moves) continue;
                 built++;
                 if (module.row == null && !module.cargoBay)
+                {
                     CaptureStoppedStartPose(clip, prefab, module.animationName, partName, persistentId);
+                    clip.poseClip = module.animationName;
+                    clip.poseClipStop = stop;
+                }
                 if (!clip.startSeedSnaps && !module.cargoBay)
                     StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, stop ?? 1f);
             }

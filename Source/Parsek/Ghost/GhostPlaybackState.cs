@@ -382,8 +382,10 @@ namespace Parsek
         // and reset as spawnedAtChainSeam.
         public bool spawnedAtSeatDismount;
         // The kerbal part this ghost's recording decouples in its last moments (a seat dismount
-        // the recording ends on), kept drawn until the ghost ends; 0 when none. Set at bind.
+        // the recording ends on), kept drawn until his own ghost is or this one ends; 0 when none.
+        // Set at bind, with the recording of his EVA (null when none).
         public uint heldDismountKerbalPartPid;
+        public string heldDismountEvaRecordingId;
 
         /// <summary>The spawn continues a ghost drawn the frame before (a chain seam, a seat
         /// dismount), so the fresh first-appearance settle has nothing to mask.</summary>
@@ -459,6 +461,7 @@ namespace Parsek
             nozzlePoses = null;
             nozzleGlowStartUT = double.NaN;
             heldDismountKerbalPartPid = 0u;
+            heldDismountEvaRecordingId = null;
             lightInfos = null;
             lightPlaybackStates = null;
             waterfallAirLightFxCount = 0;

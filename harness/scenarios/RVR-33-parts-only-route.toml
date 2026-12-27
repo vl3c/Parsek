@@ -1,0 +1,147 @@
+schema = 1
+id = "RVR-33-parts-only-route"
+tier = "operator"
+# WHAT THE PLAYER DOES. His rover picks three stored parts up at B and leaves four at A, and he
+# never opens a fuel transfer. He makes that drive a supply route and sends it twice.
+#
+# WHY A LANE OF ITS OWN. Every recorded supply flight that moved a part moved a resource too, so
+# no lane has flown a stop whose resource list is empty. Paths only such a run takes:
+#   - a stop with no resource must still be a stop, at the create gate, at the dock and in the
+#     delivery (`RouteBuilder`, `RouteOrchestrator.Delivery`, `RouteDeliveryPlanner`);
+#   - the pickup pays through `ApplyInventoryPickupDebit` alone: the resource half answers
+#     "nothing to debit" with no ship, and the row's ship comes from the parts half
+#     (`RouteOrchestrator.Debits`, `endpointPid=90564594`);
+#   - the hold can only name a part: `stored-part:evaChute`. Beside a resource the token always
+#     names the resource (RVR-16 could not reach it).
+#
+# HOST: rover-relay-c-parts-only, PARTLY EDITED, NOT FLOWN: rover-relay-c-recorded (a real drive)
+# with its two fuel transfers edited out of the recorded amounts
+# (`harness/tools/build_rover_relay_c_parts_only.py`). The parts and the ships are as flown.
+# Replace it when a drive that moves only parts has been flown and recorded.
+#
+# THE NUMBERS, all from the host:
+#   * B holds evaChute x1, evaScienceKit x2 (one stack) and DeployedCentralStation x1; the drive
+#     took one of each. C brought one evaScienceKit from the launch, so A gets four units.
+#   * A has three free slots and the delivery needs three (the two kits stack), so RUN 1 FILLS A.
+#   * RUN 2 fits nowhere, and is held at its launch. Stored parts never top up a stack that is
+#     already there (`RouteDeliveryPlanner` places into empty slots; RVR-20 measured it), so A's
+#     two kits of four change nothing. B is asked for nothing and still holds one kit.
+#   * LiquidFuel is 200 of 400 in A and in B before, between and after. A route that kept the
+#     recorded fuel anywhere would move one of the four reads.
+#   * One run is 116.02 s; each jump goes far past its end (RVR-8's jumps).
+#
+# WHAT WOULD RED: a part taken twice or stored twice (the counts below), a part lost between the
+# two rovers (3 taken, 4/4 stored), any fuel line, a second run that flies into a full rover.
+# The parts are read from the write lines; no seam verb reads a container.
+#
+# GUESSES UNTIL THE FLIGHT: that evaChute is the part the hold names (the order is RVR-20's
+# measured one), and nothing else.
+# FAST LANE: RVR-8's steps, two jumps, one boot, no waits. Expected wall about 3 minutes.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0839`, 57 s).
+description = "A route whose stops move stored parts and no resource at all. Run 1 takes three parts from rover B and leaves four at rover A, which fills A's slots; run 2 is held at its launch as DestinationFull naming a stored part, and asks B for nothing. LiquidFuel stays 200 in both rovers throughout."
+instanceProfile = "stock-minimal"
+tags = ["RVR-33", "logistics", "route", "multi-stop", "inventory-delivery", "destination-full",
+        "sandbox", "recorded-fixture", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-parts-only"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "RVR33 Parts" }, expect = "OK", budget = 120 },
+  # RUN 1 delivers and fills A.
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR33 Parts" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1100" },                             expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr33-delivered" },               expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  # RUN 2 finds A full and stays home.
+  { cmd = "RouteCommand", args = { action = "send-once", route = "RVR33 Parts" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "2400" },                             expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr33-held" },                    expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  # THE ROUTE: two stops, neither with a resource (`stop-*` counts the first stop, B).
+  "routecommand create gate tree=88c012a6eed94bf09ff73397a4a31410 treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "Built route id=\\S+ [^\\r\\n]*stops=2 stop-resources=0 stop-inventory=0 stop-pickup=0 stop-inventory-pickup=3 mode=SANDBOX",
+  "Built multi-stop route id=\\S+ stops=2 \\[#0:\\S*,pid=90564594,body=Kerbin,deliver=0,pickup=0 #1:\\S*,body=Kerbin,deliver=0,pickup=0\\]",
+  # RUN 1. B is asked for three parts and no resource, and gives each once.
+  "PickupSourcesHaveCargo: route [0-9a-f]{8} source pid=90564594 name=B resources=0 inventory=3 decision=cover",
+  "(?s)(?:Inventory remove \\(loaded\\): source=B pid=90564594 [^\\r\\n]* removed=1.*?){3}MISSIONMARK label=rvr33-delivered ",
+  "PickupHalf: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ endpointPid=90564594 pickedUpResources=0 requestedResources=0 pickedUpInventory=3 requestedInventory=0 short=0 unresolved=0",
+  # A gets four units in three slots, each kind once.
+  "Delivery endpoint resolved: route=[0-9a-f]{8} cycle=cycle-0 dest=A pid=4280917262 path=loaded [^\\r\\n]*plannedResources=0 plannedInventory=3",
+  "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaChute slot=\\S+ units=1/1 path=loaded",
+  "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaScienceKit slot=\\S+ units=2/2 path=loaded",
+  "Inventory store: route=\\S+ dest=A pid=4280917262 part=DeployedCentralStation slot=\\S+ units=1/1 path=loaded",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=0 inventoryUnits=4/4 inventoryUnitsSkipped=0 partial=0 ",
+  "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause [^\\r\\n]*reason=delivered-then-paused armedBy=send-once ",
+  "(?s)MISSIONMARK label=rvr33-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR33 Parts' status=Paused completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=1 ",
+  # RUN 2 is held at its launch, and what is short is a part.
+  "LaunchCheck: route [0-9a-f]{8} loopCycle=[0-9]+ HELD kind=DestinationFull reason=stored-part:evaChute shortfall=0 launchUT=[0-9.]+ otherShipsUnderWay=0 ",
+  "DestinationHasCapacity: route [0-9a-f]{8} destination FULL stop=1 short=stored-part:evaChute - nothing fits at any stop",
+  "PickupSourcesHaveCargo: route [0-9a-f]{8} nothing asked of a pickup source - eligible",
+  "Route [0-9a-f]{8} hold recorded kind=DestinationFull detail=stored-part:evaChute ",
+  "LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-1 cMin=[0-9]+ BLOCKED kind=DestinationFull reason=stored-part:evaChute ",
+  "ArmedPause: route [0-9a-f]{8} cycle=cycle-1 BLOCKED cycle consumed the armed pause",
+  "(?s)MISSIONMARK label=rvr33-held (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR33 Parts' status=Paused completed=1 skipped=1 [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused)",
+  # NO RESOURCE MOVES.
+  "Origin debit: ",
+  "Delivery write: ",
+  # NO PART MOVES A SECOND TIME, or fails to.
+  "(?s)(?:Inventory remove \\(loaded\\): source=.*?){4}",
+  "(?s)(?:Inventory store: route=.*?){4}",
+  "Inventory remove [^\\r\\n]*removed=0",
+  "Inventory store: fewer units",
+  "InventoryPickupDebit: route [^\\r\\n]*SHORT",
+  "BLOCKED kind=(?!DestinationFull )",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 2, max = 2 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 1, max = 1 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame and TimeJump x2 at 660 each = 1980; 18 other steps at 60-180 = 2100; sum 4080.
+budgetSeconds = 4200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

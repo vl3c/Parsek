@@ -227,7 +227,7 @@ namespace Parsek
         private double LadderSpacingAfter(in LadderLaunch prev)
         {
             if (prev.Meeting != null)
-                return Math.Max(minSpacing, (stayCuts?.PlayedSeconds ?? ladder.SpanSeconds) + Math.Max(0.0, prev.Meeting.ExtraSeconds));
+                return LadderMeeting.SpacingAfter(prev.Meeting, minSpacing, stayCuts?.PlayedSeconds ?? ladder.SpanSeconds);
             double later = LadderLaterSeconds(prev.LaterSteps, prev.CirclingBack, ladder.Later.Length);
             double undocks = LadderUndockSeconds(prev.UndockWaits, double.PositiveInfinity);
             if (prev.Laps <= 0 && prev.Circling == null && later == 0.0 && undocks == 0.0)
@@ -236,6 +236,12 @@ namespace Parsek
             double spacing = later < 0.0 ? minSpacing * ((run + later) / run) : minSpacing;
             return Math.Max(spacing, run + Math.Max(0.0, LadderFirstLegSeconds(prev.Laps, prev.Circling)) + later + undocks);
         }
+
+        /// <summary>The least time from the launch at <paramref name="launchUT"/> to the next one: that of every launch
+        /// (<see cref="MinSpacingSeconds"/>), or less where it leaves docked time out.</summary>
+        internal double SpacingAfterLaunchAt(double launchUT)
+            => LadderMeeting != null && TryGetLadderLaunchAtOrBefore(launchUT + ClockRoundingSeconds, out LadderLaunch launch)
+                && launch.Meeting?.LeavesDockedTimeOut == true ? LadderSpacingAfter(launch) : minSpacing;
 
         // The seconds the first `count` later places add with these changed laps (null = as
         // recorded), and the circling of the leg after them for whatever lies past a later place.

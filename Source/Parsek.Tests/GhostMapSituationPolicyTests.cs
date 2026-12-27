@@ -61,6 +61,20 @@ namespace Parsek.Tests
             Assert.False(GhostMapSituationPolicy.IsSurfaceSituation(s));
         }
 
+        [Theory]
+        // sma, ecc, expected (Jool: radius 6,000 km, air 200 km, SOI 2,455,985 km)
+        [InlineData(-50000000.0, 1.10, Vessel.Situations.ESCAPING)]   // out past Pol, low point under the clouds
+        [InlineData(5000000.0, 0.9, Vessel.Situations.SUB_ORBITAL)]
+        [InlineData(8000000.0, 0.1, Vessel.Situations.ORBITING)]
+        [InlineData(1500000000.0, 0.99, Vessel.Situations.ESCAPING)]
+        public void ResolveOnConic_ReadsTheTwoShapeElements(double sma, double ecc, Vessel.Situations expected)
+        {
+            Assert.Equal(expected, GhostMapSituationPolicy.ResolveOnConic(
+                false, sma, ecc, 2455985200.0, 6000000.0, true, 200000.0));
+            Assert.Equal(Vessel.Situations.FLYING, GhostMapSituationPolicy.ResolveOnConic(
+                true, sma, ecc, 2455985200.0, 6000000.0, true, 200000.0));
+        }
+
         [Fact]
         public void Resolve_NeverAnswersASurfaceSituation_OverAGrid()
         {

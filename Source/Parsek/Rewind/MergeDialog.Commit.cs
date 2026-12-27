@@ -163,6 +163,12 @@ namespace Parsek
             // A RULE 3 union folds the incoming copy into the committed tree object; the
             // optimizer's split tails land only there, so everything below reads that one.
             tree = TreeCommitService.ResolveCommittedTreeAfterCommit(tree, "merge-dialog");
+            // Before the optimizer and the ledger read the committed rows: an attempt that
+            // recorded nothing is no row of the timeline, and its awards are filed untagged
+            // only when it is on no committed surface.
+            if (!object.ReferenceEquals(null, scenarioForAdoption)
+                && DetachEmptyReFlyAttempt(scenarioForAdoption.ActiveReFlySessionMarker))
+                activeReFlyTargetHint = null;
             // Phase C/F: mark recordings fully applied after the tree moves
             // from pending to committed state.
             RecordingStore.MarkTreeAsApplied(tree);
@@ -353,7 +359,8 @@ namespace Parsek
             }
             if (provisional == null)
             {
-                return ConcludeMissingProvisional(marker, provisionalId, lossSwapVariant);
+                return ConcludeMissingProvisional(
+                    marker, provisionalId, playerRequestedSeal, lossSwapVariant);
             }
 
 
@@ -437,12 +444,12 @@ namespace Parsek
         /// zombie sweep on the NEXT load instead.
         ///
         /// <para>
-        /// The established route into that state: any quicksave / quickload between
-        /// the rewind and the conclusion re-hydrates the NotCommitted provisional
-        /// into <c>tree.Recordings</c> ONLY (never back into the flat committed
-        /// list), and the scene-exit leaf prune then removes it from the tree too —
-        /// so both surfaces are empty by merge time. That is a plain player
-        /// sequence, not a fixture artefact.
+        /// Two routes lead here. <see cref="DetachEmptyReFlyAttempt"/> takes an attempt that
+        /// recorded nothing off the committed list right after the tree commit. And any
+        /// quicksave / quickload between the rewind and the conclusion re-hydrates the
+        /// NotCommitted provisional into <c>tree.Recordings</c> ONLY (never back into the flat
+        /// committed list), and the scene-exit leaf prune then removes it from the tree too —
+        /// so both surfaces are empty by merge time.
         /// </para>
         ///
         /// <para>
@@ -454,7 +461,8 @@ namespace Parsek
         /// </para>
         /// </summary>
         private static ReFlyMergeCommitResult ConcludeMissingProvisional(
-            ReFlySessionMarker marker, string provisionalId, LossSwapVariant lossSwapVariant)
+            ReFlySessionMarker marker, string provisionalId, bool playerRequestedSeal,
+            LossSwapVariant lossSwapVariant)
         {
             Recording retired;
             string retireReason;
@@ -477,6 +485,7 @@ namespace Parsek
                     $"TryCommitReFlySupersede: provisional rec={provisionalId} was retired " +
                     $"this session (reason={decision.Reason}); concluded in-session with " +
                     "0 supersede rows — origin stays effective");
+                FinishEmptyReFlyConclusion(marker, retired, playerRequestedSeal);
                 return ReFlyMergeCommitResult.Completed;
             }
 

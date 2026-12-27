@@ -129,6 +129,64 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>
+        /// What the Rewatch buttons' disk check costs a pass (todo LIST-WINDOW-HITCH-EVERY-5-S):
+        /// a save folder of 550 recordings, read whole in one pass as the window did every 5 s,
+        /// and in the steps it takes now. A Windows disk is many times slower for each file.
+        /// </summary>
+        [Fact]
+        [Trait("Category", "Manual")]
+        public void MeasureRewatchDiskCheck()
+        {
+            if (Environment.GetEnvironmentVariable("PARSEK_MISSIONS_FRAME_COST") != "1")
+            {
+                output.WriteLine("PARSEK_MISSIONS_FRAME_COST not set - skipped");
+                return;
+            }
+
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "parsek_diskcost_" + Guid.NewGuid().ToString("N"));
+            string recordings = System.IO.Path.Combine(root, "Parsek", "Recordings");
+            System.IO.Directory.CreateDirectory(recordings);
+            try
+            {
+                for (int i = 0; i < 550; i++)
+                    foreach (string end in new[] { ".prec", "_vessel.craft", "_ghost.craft" })
+                        System.IO.File.WriteAllBytes(
+                            System.IO.Path.Combine(recordings, Guid.NewGuid().ToString("N") + end), new byte[100]);
+                var watch = Stopwatch.StartNew();
+                var facts = new RewatchDiskFacts(f => f);
+                for (int run = 0; run < 3; run++)
+                {
+                    facts.Reset();
+                    watch.Restart();
+                    facts.ReadWhole(root, 0f);
+                    output.WriteLine(string.Format(IC, "one pass, whole folder: {0:F2} ms, {1} bytes",
+                        watch.Elapsed.TotalMilliseconds, facts.FolderBytes));
+                }
+                for (int run = 0; run < 3; run++)
+                {
+                    facts.Reset();
+                    double longest = 0, sum = 0;
+                    int passes = 0, frame = 0;
+                    while (facts.FolderBytes < 550 * 3 * 100)
+                    {
+                        watch.Restart();
+                        facts.Step(root, 0f, ++frame);
+                        double ms = watch.Elapsed.TotalMilliseconds;
+                        longest = Math.Max(longest, ms);
+                        sum += ms;
+                        passes++;
+                    }
+                    output.WriteLine(string.Format(IC, "in steps: longest pass {0:F2} ms, {1} passes, {2:F2} ms in all",
+                        longest, passes, sum));
+                }
+            }
+            finally
+            {
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
         private static void RebuildLikeOneFrame(RecordingTree tree,
             Dictionary<string, string> vesselNames, HashSet<string> partnerLegs)
         {
