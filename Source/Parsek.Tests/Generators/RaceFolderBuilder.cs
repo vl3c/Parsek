@@ -303,6 +303,38 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>
+        /// Shares what is in the model now, with the loops the scene plans, by the real export over the files of that
+        /// save: the caller loaded it and takes it away again.
+        /// </summary>
+        internal RacePlayerBuilder ShareModel(string saveRoot, string stamp)
+        {
+            string rootBefore = RecordingPaths.SaveRootOverrideForTesting;
+            RecordingPaths.SaveRootOverrideForTesting = saveRoot;
+            try
+            {
+                foreach (Recording rec in RecordingStore.CommittedRecordings)
+                {
+                    rec.PrecHash = HashOf(saveRoot, RecordingPaths.BuildTrajectoryRelativePath(rec.RecordingId));
+                    rec.VesselSnapshotHash = HashOf(saveRoot, RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
+                    rec.GhostSnapshotHash = HashOf(saveRoot, RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId));
+                }
+                var source = new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false, race.Content,
+                    race.Manifest.PartSets) { DrawnOn = LoopTails.Kept };
+                // A look a second, as the exchange has it, until every launch is read.
+                do
+                    source.LoopsToken(Newest?.Loops);
+                while (source.Loops() != null && source.Loops().NotRead.Count > 0);
+                Export(source, RaceFolderBuilder.Utc(stamp));
+            }
+            finally
+            {
+                EffectiveState.ResetCachesForTesting();
+                RecordingPaths.SaveRootOverrideForTesting = rootBefore;
+            }
+            return this;
+        }
+
         /// <summary>Puts a mission into the model as a load leaves it, with its files in the save.</summary>
         private void Commit(RecordingBuilder[] mission, string save)
         {

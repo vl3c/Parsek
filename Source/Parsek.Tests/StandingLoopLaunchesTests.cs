@@ -195,6 +195,89 @@ namespace Parsek.Tests
             Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
         }
 
+        private static Action<ConfigNode> WithAStation(string key = null, string value = null, string part = "0 10.25 100.5 0 - 1")
+        {
+            return Listed(change: row =>
+            {
+                ConfigNode ship = row.GetNode("WAY").GetNodes("SHIP")[0], beside = ship.AddNode("BESIDE");
+                beside.AddValue("recordingId", RecId(2));
+                beside.AddValue("orbit", "0");
+                beside.AddValue("comes", "20 40");
+                beside.AddValue("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2 3");
+                beside.AddValue("at", "20 150.5 0 -3 0 0 0 1");
+                beside.AddValue("at", "110.75 5 0.25 0 0 0 1 0");
+                ship.SetValue("part", part, 0);
+                if (value != null)
+                    beside.SetValue(key, value, 0, true);
+                else if (key != null)
+                    beside.RemoveValues(key);
+            });
+        }
+
+        [Fact]
+        public void AShipBesideAStation_IsReadAndWritten()
+        {
+            Standing read = Read(With(WithAStation()));
+            Assert.Empty(read.LoopsPassedOver);
+            StandingLoop loop = Read(StandingCodec.Write(read, 1)).Loops.Single();
+            StandingLoopWayShip ship = loop.LoopWays[0].Ships[0];
+            StandingLoopBeside beside = ship.Besides.Single();
+            Assert.Equal(new[] { 1, 0, 0 }, ship.Parts.Select(p => p.Beside));
+            Assert.Equal((RecId(2), 0, 20.0, 40.0), (beside.RecordingId, beside.Orbit, beside.ComesFromUT.Value, beside.ComesUntilUT.Value));
+            Assert.Null(beside.LeavesFromUT);
+            Assert.Equal((25461697.0, 1.0, -2.0, 3.0), (beside.Then.Value.semiMajorAxis, beside.ThenX, beside.ThenY, beside.ThenZ));
+            Assert.Equal(new[] { (20.0, 150.5, 1f), (110.75, 5.0, 0f) }, beside.Places.Select(p => (p.RecordedUT, p.X, p.RotationW)));
+            Assert.Equal(7, StandingCodec.LoopRows(loop)); // every node in the LOOP, and itself: 1 WAY, 2 SHIPs, 1 BESIDE, 2 LAUNCHes
+            Assert.True(LoopLaunches.IsSameBeside(beside, read.Loops[0].LoopWays[0].Ships[0].Besides[0]));
+        }
+
+        [Theory]
+        [InlineData("orbit", "1", "bad-value:orbit")] // an orbit the launches do not have
+        [InlineData("orbit", "-1", "bad-value:orbit")]
+        [InlineData("orbit", null, "missing:orbit")]
+        [InlineData("comes", "40 20", "bad-value:comes")]
+        [InlineData("comes", "20", "bad-value:comes")]
+        [InlineData("comes", "20 NaN", "bad-number:comes")]
+        [InlineData("leaves", "20 20", "bad-value:leaves")]
+        [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2", "bad-value:orbit")]
+        [InlineData("then", "1 2 3", "bad-value:then")]
+        [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2 1E+19", "bad-number:then")]
+        [InlineData("at", "20 150.5 0 -3 0 0 0", "bad-value:at")]
+        [InlineData("at", "20 NaN 0 -3 0 0 0 1", "bad-number:at")]
+        [InlineData("at", "20 150000 0 -3 0 0 0 1", "bad-value:at")] // farther than any ship is told
+        [InlineData("at", "20 150.5 0 -3 0 0 0 0", "bad-value:at")]
+        [InlineData("at", "120 150.5 0 -3 0 0 0 1", "bad-value:at")] // after the next one
+        [InlineData("recordingId", "../x", "unsafe-id:recordingId")]
+        public void OneWrongValueOfAStation_CostsThatLoopAlone(string key, string value, string why)
+        {
+            Standing read = Read(With(WithAStation(key, value), Listed("90000")));
+            Assert.Equal(why, Assert.Single(read.LoopsPassedOver));
+        }
+
+        /// <summary>A ship with no place beside the station stays on its own path: it must say how that path moves, and that the
+        /// ship does not come over.</summary>
+        [Theory]
+        [InlineData("comes")]
+        [InlineData("then")]
+        public void AShipWithNoPlaceBesideTheStation_NeedsBoth(string missing)
+        {
+            Action<ConfigNode> without(params string[] keys) => loops =>
+            {
+                WithAStation()(loops);
+                foreach (string key in keys)
+                    loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0].GetNode("BESIDE").RemoveValues(key);
+            };
+            Assert.Empty(Read(With(without("at"))).LoopsPassedOver);
+            Assert.Equal("missing:at", Assert.Single(Read(With(without("at", missing))).LoopsPassedOver));
+        }
+
+        [Theory]
+        [InlineData("0 10.25 100.5 0 - 2")]
+        [InlineData("0 10.25 100.5 0 - 0")]
+        [InlineData("0 10.25 100.5 0 - 1 1")]
+        public void APartBesideAStationThatIsNotThere_IsPassedOver(string part)
+            => Assert.Equal("bad-value:part", Assert.Single(Read(With(WithAStation(part: part))).LoopsPassedOver));
+
         [Theory]
         [InlineData("WAY", "missing:LAUNCH")]
         [InlineData("LAUNCH", "missing:LAUNCH")]

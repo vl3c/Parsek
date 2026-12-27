@@ -1,0 +1,195 @@
+schema = 1
+id = "RACE-48-friends-duna-loop"
+tier = "operator"
+# =====================================================================================
+# A FRIEND'S LOOP TO DUNA FLIES IN THIS PLAYER'S GAME, TWO SHIPS UNDER WAY AT ONCE
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-27.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-duna-loop`). Her flight round the Sun to Duna (22617913 s) is
+# looped, a launch at each window, and as a window comes before the ship of the last one is there, two ships fly in turn. Her
+# standing tells two launches of each: at 77904859 and 117195259 s of the first, at 97539259 and 136829659 s of the second.
+# Each flies an arc of its own on its last way to Duna, whose size and node (`lan`) her game worked out:
+#   77904900 s   the first climbs from her pad
+#   78100000 s   it is round the Sun, turned with the launch (node 262.58)
+#   91560000 s   it is on the arc of its own: 18986604163 m, node 210.33 (picture of the map)
+#   97539300 s   the second climbs while the first is on its way
+#   97700000 s   both are round the Sun, the second with node 310.59 (picture of the map)
+#   100402000 s  the first is at Duna, node 205.57
+#   100522800 s  it is over and gone, the second flies on
+#   150478800 s  the last launch is on its arc, not the one of the first: 19159038497 m, node 175.11
+#   159447600 s  it is over, and no ship of the loop is left
+# A wrong arc, node or size turns the lane red. In every reading none is a vessel, has a collider or relays.
+#
+# WHAT IT DOES NOT PROVE. A flown recording: the flight is made up. No committed flight to Duna loops with two ships at once, and a loop
+# to Duna and back is not told launch by launch. How the ships look near: Dan stays on the pad.
+#
+# THE FOLDER. FlownLoopFolders (xUnit) loops the made-up flight `kerbin-duna-burn-round-the-sun` and shares it by the game's own
+# export, so the launches and the arcs are the exporter's.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race48LaneLogTests (xUnit), as RACE-44 has it: the game's own join, exchange,
+# import and places over a copy of the folder; every kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `loopShips` under 4 in the `[RivalStore] built` line: read its `notLooped[reason]`.
+#   - a `map orbit` line with another `lan`: the arc is not turned, or it is another launch's. A product defect.
+#   - no `map orbit` line for a date: the ship was not on the map before it; read `map vessel built` and `removed`.
+#   - one ship at 97700000 s: the second ship of the loop is not told or not drawn. A product defect.
+#   - `launch is shown in part only`: the budget for one launch is too small, a product defect.
+#
+# TIME. One boot, one new game, one launch. `TimeJump` for the long ways, on which nothing is read, and a warp over every change of
+# orbit that is: about 240 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a loop between planets, and RACE-44's own dates are used up
+# before the first launch here; (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each jump so that a ghost and its icon
+# are placed or gone; (6) retry none, nothing in it is random; (7) recordings {0,0}: nothing is recorded; (8) operator, as every
+# race lane; (9) flight_efficiency.py is owed after the first green flight.
+# =====================================================================================
+description = "A friend's loop to Duna in this player's game (multiplayer R7-12): Dan joins Ada's race, and her looped flight leaves, flies the arc of its own launch round the Sun and comes to Duna, two ships under way at once, over warps and jumps, until the last launch her game listed is over."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-48", "career", "new-game", "editor", "rivals", "loop", "interplanetary"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-duna-loop"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race48-joined" },                           expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                               expect = "OK", budget = 180 },
+
+  # ---- the first ship leaves ----
+  { cmd = "TimeJump", args = { ut = "77904895" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "77904900", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-climb" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "78100000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-leaves" }, expect = "OK" },
+
+  # ---- the arc of its own ----
+  { cmd = "TimeJump", args = { ut = "91552000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "91552005", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "91560000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-arc" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MapCamera", args = { focus = "Sun", pitch = "90", heading = "0", distance = "70000000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race48-first-arc" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+
+  # ---- the second leaves while it is on its way ----
+  { cmd = "TimeJump", args = { ut = "97539295" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "97539300", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-two" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "97700000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-two-round-the-sun" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MapCamera", args = { focus = "Sun", pitch = "90", heading = "0", distance = "70000000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race48-two-ships" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+
+  # ---- the first is at Duna, then it is over ----
+  { cmd = "TimeJump", args = { ut = "100401400" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "100401405", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "100402000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-at-duna" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "100522700" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "100522795" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "100522800", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-first-over" }, expect = "OK" },
+
+  # ---- the last launch is on an arc of its own, and then it is over ----
+  { cmd = "TimeJump", args = { ut = "150477000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "150477005", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "150478800" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-last-arc" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "159447500" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "159447595" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "159447600", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race48-over" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "race48-with-loop" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-loops"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+
+  # ---- her flight and the four ships of its loop are there: the climb and the way, two at once ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,2,5/5\\s[\\s\\S]*?MISSIONMARK label=race48-joined ut=",
+  "MISSIONMARK label=race48-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=2 unplayable=0 [^\\n]* loopShips=4\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=2 [^\\n]*loopShips=4\\s[\\s\\S]*?MISSIONMARK label=race48-climb ut=",
+
+  # ---- the first launch climbs, and goes round the Sun turned with its launch ----
+  "MISSIONMARK label=race48-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=4f5f47ef1b8b4090453b885b1fbfa740/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{2,5} [\\s\\S]*?MISSIONMARK label=race48-climb ut=",
+  "MISSIONMARK label=race48-climb ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Sun sma=15428172458 ecc=\\d\\.\\d+ startUT=78033776\\.0 lan=262\\.58\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=133\\d{8} [\\s\\S]*?MISSIONMARK label=race48-leaves ut=",
+
+  # ---- the arc that belongs to this launch ----
+  "MISSIONMARK label=race48-leaves ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Sun sma=18986604163 ecc=\\d\\.\\d+ startUT=91552621\\.1 lan=210\\.33\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=1699\\d{7} [\\s\\S]*?MISSIONMARK label=race48-arc ut=",
+
+  # ---- two at once ----
+  "MISSIONMARK label=race48-arc ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=3\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=4f5f47ef1b8b4090453b885b1fbfa740/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{2,5} [\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=196\\d{8} [\\s\\S]*?MISSIONMARK label=race48-two ut=",
+  "MISSIONMARK label=race48-two ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Sun sma=15428172458 ecc=\\d\\.\\d+ startUT=97668176\\.0 lan=310\\.59\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=197\\d{8} [\\s\\S]*?MISSIONMARK label=race48-two-round-the-sun ut=",
+  "MISSIONMARK label=race48-two ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=133\\d{8} [\\s\\S]*?MISSIONMARK label=race48-two-round-the-sun ut=",
+
+  # ---- the first is at Duna while the second flies; then it is over and gone ----
+  "MISSIONMARK label=race48-two-round-the-sun ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Duna sma=-2296094 ecc=\\d\\.\\d+ startUT=100401490\\.1 lan=205\\.57\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=47\\d{6} [\\s\\S]*?MISSIONMARK label=race48-at-duna ut=",
+  "MISSIONMARK label=race48-two-round-the-sun ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=153\\d{8} [\\s\\S]*?MISSIONMARK label=race48-at-duna ut=",
+  "MISSIONMARK label=race48-at-duna ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=6c21ced517f98a68dfa358468d4bf758 [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=2\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=154\\d{8} [\\s\\S]*?MISSIONMARK label=race48-first-over ut=",
+
+  # ---- the last launch: the second ship again, on another arc than the first launch flew ----
+  "MISSIONMARK label=race48-first-over ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=6c21ced517f98a68dfa358468d4bf758 launch=1 [^\\n]*number=1\\s[\\s\\S]*?MISSIONMARK label=race48-over ut=",
+  "MISSIONMARK label=race48-first-over ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Sun sma=19159038497 ecc=\\d\\.\\d+ startUT=150477421\\.1 lan=175\\.11\\s[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=2\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=6c21ced517f98a68dfa358468d4bf758/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=1699\\d{7} [\\s\\S]*?MISSIONMARK label=race48-last-arc ut=",
+
+  # ---- and after it none ----
+  "MISSIONMARK label=race48-last-arc ut=(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=1\\s(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?MISSIONMARK label=race48-over ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 4700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

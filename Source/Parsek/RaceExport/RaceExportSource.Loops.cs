@@ -148,11 +148,11 @@ namespace Parsek
                 return null;
             ListedRow made;
             if (!listedRows.TryGetValue(list, out made) || made.Version != list.Version)
-                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches, list.Ship) };
+                listedRows[list] = made = new ListedRow { Version = list.Version, Row = RowOf(list.TreeId, list.Launches, list.Ship, LeftByAFlight) };
             return made.Row;
         }
 
-        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches, int number = 0)
+        internal static StandingLoop RowOf(string treeId, IEnumerable<DrawnLaunch> launches, int number = 0, LeftBy leftBy = null)
         {
             var row = new StandingLoop { TreeId = treeId, Number = number };
             foreach (DrawnLaunch drawn in launches)
@@ -163,15 +163,18 @@ namespace Parsek
                 foreach (LaunchShip ship in drawn.Ships)
                 {
                     var of = new StandingLoopWayShip { RecordingId = ship.RecordingId };
+                    var told = new List<LaunchSide>();
                     foreach (LaunchStretch stretch in ship.Stretches)
                     {
-                        double turn = Math.IEEERemainder(stretch.TurnDegrees - launch.TurnDegrees, 360.0);
+                        // A docked ship is turned with its station.
+                        double turn = stretch.AtStation != null && stretch.Stands ? 0.0 : Math.IEEERemainder(stretch.TurnDegrees - launch.TurnDegrees, 360.0);
                         of.Parts.Add(new StandingLoopPart
                         {
                             AfterSeconds = Math.Max(0.0, stretch.GameUT - drawn.LaunchUT), RecordedUT = stretch.RecordedUT, Seconds = stretch.Seconds,
                             // A rounding of the turn is none.
                             TurnDegrees = Math.Abs(turn) < 1e-9 ? 0.0 : turn,
                             Stands = stretch.Stands, InSpace = stretch.InSpace, Orbit = stretch.Orbit.HasValue && (!stretch.Stands || stretch.InSpace) ? OrbitOf(launch, stretch.Orbit.Value) : -1,
+                            Beside = BesideOf(of, launch, told, stretch.AtStation, leftBy ?? ((pid, guid) => null)),
                         });
                     }
                     way.Ships.Add(of);

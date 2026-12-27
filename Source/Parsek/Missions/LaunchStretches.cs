@@ -25,6 +25,9 @@ namespace Parsek
         /// <summary>Flown in place of what was recorded, read at the recorded dates too: more laps than recorded, a coast
         /// aimed anew, or the last orbit after the recording ended. Null for the recording itself.</summary>
         internal OrbitSegment? Orbit;
+        /// <summary>The station it is drawn from in place of its own path; null for none. With <see cref="Stands"/> it is docked
+        /// there.</summary>
+        internal LaunchSide AtStation;
 
         internal double UntilUT => GameUT + Seconds;
 
@@ -68,12 +71,11 @@ namespace Parsek
     /// <summary>
     /// Tells how a launch is drawn (<see cref="DrawnLaunch"/>), or why that cannot be said. It knows no rule of the loop
     /// clock: it asks the clock and the turn-back the map asks, at the dates where something may change, and halves the
-    /// time between two that differ. A loop that needs a live vessel, or draws several ships at once, is refused.
+    /// time between two that differ. A stretch the game draws from a real station is told beside it (<see cref="LaunchSide"/>).
     /// Pure over its arguments, but for the searches a launch list may make when it is asked for a later launch.
     /// </summary>
-    internal sealed class LaunchStretchReader
+    internal sealed partial class LaunchStretchReader
     {
-        internal const string Station = "station";
         internal const string OtherMission = "ship-of-another-mission";
         internal const string FinishesEarlier = "finishes-an-earlier-run";
         internal const string SeveralShips = "several-ships";
@@ -109,6 +111,7 @@ namespace Parsek
         private long launch;
         private string refusal;
         private bool betweenBodies;
+        private BodyFixedTurn anchoredShift;
 
         private LaunchStretchReader(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
             IReadOnlyList<Recording> rows, IBodyInfo bodies)
@@ -122,8 +125,9 @@ namespace Parsek
         /// <param name="units">The set <paramref name="unit"/> is of.</param>
         /// <param name="rows">What the scenes draw (<see cref="PlaybackRows.All"/>): with what is drawn past the end of a
         /// recording.</param>
+        /// <param name="tree">The flight; without it nothing is known to leave a station.</param>
         internal static bool TryRead(Mission mission, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
-            IReadOnlyList<Recording> rows, IBodyInfo bodies, long launch, double nowUT, out DrawnLaunch drawn, out string why)
+            IReadOnlyList<Recording> rows, IBodyInfo bodies, long launch, double nowUT, out DrawnLaunch drawn, out string why, RecordingTree tree = null)
         {
             drawn = null;
             why = WhyNoLaunchIsSaid(mission, unit, rows, nowUT);
@@ -136,7 +140,7 @@ namespace Parsek
                 why = LeftOut;
             if (why != null)
                 return false;
-            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch };
+            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree };
             drawn = reader.Read(from);
             why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);
             if (why != null)
@@ -150,9 +154,9 @@ namespace Parsek
         {
             if (mission.IncludedForeignDockLinkIds.Count > 0)
                 return OtherMission;
-            if (unit.StationApproach != null || unit.StationsAsRecorded?.Length > 0 || unit.LeavesOutBases
-                || unit.Launches.TryGetStartStation(out _, out _, out _))
-                return Station;
+            string station = WhyNoStationIsSaid(unit);
+            if (station != null)
+                return station;
             if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
                 return FinishesEarlier;
             if (unit.Ships != null || unit.Parted.Count > 0)
@@ -189,6 +193,9 @@ namespace Parsek
                 JoinLaps(parts);
                 foreach (ShownPart part in parts)
                     AddTo(ship.Stretches, part);
+                ReadPlaces(index, ship.Stretches);
+                if (refusal != null)
+                    return drawn;
                 if (ship.Stretches.Count > MostStretches)
                 {
                     refusal = TooManyParts;
@@ -278,6 +285,8 @@ namespace Parsek
             internal OrbitSegment? On;
             internal bool OnItsOwn; // of the launch, not of the recording
             internal bool IsBetweenBodies;
+            internal LaunchSide AtStation;
+            internal bool IsDocked;
 
             // From where it was over the ground.
             internal double GroundTurn => TurnDegrees - (UT - RecordedUT) * DegreesPerSecond;
@@ -380,6 +389,13 @@ namespace Parsek
                 return false;
             if (!a.IsDrawn)
                 return true;
+            if (a.AtStation != b.AtStation || a.IsDocked != b.IsDocked)
+                return false;
+            if (a.IsDocked)
+            {
+                how = Going.InSpace;
+                return true;
+            }
             if (a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
                 return false;
             if (Math.Abs((b.UT - b.RecordedUT) - (a.UT - a.RecordedUT)) < SameSeconds)
@@ -410,10 +426,12 @@ namespace Parsek
             var look = new ShownAt { UT = ut };
             Recording rec = rows[index];
             double at;
-            if (refusal != null || !TrySampleUT(index, rec, ut, out at) || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
+            if (refusal != null || TryLookDocked(index, ut, ref look))
+                return look;
+            if (!TrySampleUT(index, rec, ut, out at) || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
                 return look;
             LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
-            if (turn.Circling != null)
+            if (turn.Circling != null && turn.Circling.InSpace)
                 return Refuse(look, Circles, rec, at);
             IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(unit.IsReaim
                 ? OfTheWindow(index, rec) : GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle), at);
@@ -421,7 +439,10 @@ namespace Parsek
             string body;
             BodyFixedTurn shift;
             betweenBodies = false;
-            string why = WhereItIsRead(drawn, at, turn, out look.On, out body, out shift);
+            // The clock stands and the ship goes round an orbit from the place it is held at: one part on that orbit.
+            bool isBeside = false;
+            string why = turn.Circling != null ? ReadOnOrbit(drawn, turn.Circling.Orbit, at, turn, out look.On, out body, out shift)
+                : WhereItIsRead(drawn, at, turn, index, out look.On, out body, out shift, out isBeside);
             if (why != null)
                 return Refuse(look, why, rec, at);
             // Nowhere to put it, so no scene does.
@@ -433,7 +454,7 @@ namespace Parsek
             look.IsDrawn = true;
             look.DegreesPerSecond = day > 0.0 ? 360.0 / day : 0.0;
             look.TurnDegrees = Math.IEEERemainder((ut - at - shift.Seconds) * look.DegreesPerSecond, 360.0);
-            look.RecordedUT = look.On.HasValue ? turn.OrbitUT(at) : at;
+            look.RecordedUT = turn.Circling != null ? turn.Circling.OrbitUT : look.On.HasValue ? turn.OrbitUT(at) : at;
             look.IsBetweenBodies = betweenBodies;
             double further;
             if (look.On.HasValue && TryRecordedTurned(rec, look.On.Value, look.RecordedUT, out OrbitSegment recorded, out further))
@@ -441,6 +462,18 @@ namespace Parsek
                 look.On = recorded;
                 look.TurnDegrees = Math.IEEERemainder(look.TurnDegrees + further, 360.0);
             }
+            if (!look.On.HasValue && TryLookLeaving(index, drawn, ut, at, look, out look.AtStation))
+                isBeside = false;
+            // Without the real station the ship is turned with the recorded one.
+            if (isBeside)
+                look.TurnDegrees = Math.IEEERemainder((ut - at - anchoredShift.Seconds) * look.DegreesPerSecond, 360.0);
+            LaunchSide leaves = look.AtStation;
+            LookAtItsApproach(index, ut, at, ref look);
+            // A place on the way to or from a station is known by samples.
+            if (look.AtStation != null && (look.On.HasValue || (leaves != null && leaves != look.AtStation)))
+                return Refuse(look, BesideAnother, rec, at);
+            if (turn.Circling == null)
+                LookWhereItIsAimed(index, ut, at, ref look);
             look.OnItsOwn = look.On.HasValue && !(ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
                 && !IsRecorded(rec, look.On.Value, look.RecordedUT);
             return look;
@@ -524,9 +557,12 @@ namespace Parsek
         /// Which of a recording's surfaces the scenes read at a recorded date, in their order
         /// (<c>ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition</c>), and how far that surface is turned back.
         /// </summary>
-        private string WhereItIsRead(IPlaybackTrajectory drawn, double at, in LoopTurnBack turn,
-            out OrbitSegment? on, out string body, out BodyFixedTurn shift)
+        /// <param name="isBeside">It is recorded beside another ship. <paramref name="shift"/> is that of its own path then, and
+        /// <see cref="anchoredShift"/> the one it has beside the recorded ship.</param>
+        private string WhereItIsRead(IPlaybackTrajectory drawn, double at, in LoopTurnBack turn, int index,
+            out OrbitSegment? on, out string body, out BodyFixedTurn shift, out bool isBeside)
         {
+            isBeside = false;
             on = null;
             body = null;
             shift = default(BodyFixedTurn);
@@ -541,10 +577,17 @@ namespace Parsek
                 body = samples != null && samples.Count > 0 ? samples[0].bodyName : null;
                 if (section.referenceFrame == ReferenceFrame.Relative)
                 {
-                    // Another ship may be a live vessel there; a dropped stage has the ship it fell from.
-                    if (drawn.ParentAnchorRecordingId == null)
-                        return BesideAnother;
                     shift = turn.AnchoredBodyFixedShiftFor(GhostPlaybackLogic.TurnBackAnchorKey(section), body);
+                    // A dropped stage has the ship it fell from.
+                    if (drawn.ParentAnchorRecordingId != null)
+                        return null;
+                    if (!IsBesideAKnownShip(index, section))
+                        return BesideAnother;
+                    anchoredShift = shift;
+                    if (anchoredShift.Tilts)
+                        return Tilted;
+                    shift = turn.BodyFixedShiftFor(body);
+                    isBeside = true;
                     return null;
                 }
                 if (body != null)
@@ -659,7 +702,7 @@ namespace Parsek
                 GameUT = part.FromUT, Seconds = part.UntilUT - part.FromUT, RecordedUT = RecordedAtStart(part), Stands = part.Stands,
                 InSpace = part.How == Going.InSpace, TurnDegrees = part.How == Going.WithTheGround ? part.From.TurnDegrees - (part.From.UT - part.FromUT) * part.From.DegreesPerSecond : part.From.TurnDegrees,
                 // It hangs where one orbit goes over into the next, and a date there is read on either: which one is said.
-                Orbit = part.From.OnItsOwn || part.How == Going.InSpace ? part.From.On : null,
+                Orbit = part.From.OnItsOwn || part.How == Going.InSpace ? part.From.On : null, AtStation = part.From.AtStation,
             };
             int last = stretches.Count - 1;
             if (last >= 0 && GoesOn(stretches[last], next))
@@ -673,7 +716,7 @@ namespace Parsek
         }
 
         private static bool GoesOn(in LaunchStretch a, in LaunchStretch b)
-            => a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
+            => a.AtStation == b.AtStation && a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
                 && b.GameUT - a.UntilUT < EdgeSeconds && Math.Abs(a.RecordedAt(b.GameUT) - b.RecordedUT) < SameSeconds && IsSameTurn(a.TurnDegrees, b.TurnDegrees)
                 && (a.Orbit.HasValue ? b.Orbit.HasValue && IsSameOrbit(a.Orbit.Value, b.Orbit.Value) : !b.Orbit.HasValue);
     }

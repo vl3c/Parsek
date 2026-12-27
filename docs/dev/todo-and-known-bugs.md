@@ -966,7 +966,7 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 ---
 
-## MP-FRIENDS-LOOPS: a friend's loops and supply routes fly in the other players' games [PART 1 OF 4 BUILT 2026-12-27, branch `mp/r7-12-friends-loops`; multiplayer R7-12, design 4.3, 6.1, 7.7; not seen in game]
+## MP-FRIENDS-LOOPS: a friend's loops and supply routes fly in the other players' games [PARTS 1 TO 3 OF 4 BUILT 2026-12-27, each with open cases, branches `mp/r7-12-*`; multiplayer R7-12, design 4.3, 6.1, 7.7; not seen in game]
 
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
 time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
@@ -977,7 +977,11 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 2, 2026-12-27): loops from one planet to another, each of the ships that are under way at once with its own row.
 - Found in the own game: in `interbody-route-recorded`, looped, nothing was recorded from the edge of one body to the next, and where the clock
   waits there (125,000 s in one launch) the ship is drawn on the line between two samples over two bodies, 8.7 million km from Duna. Not changed; a friend is not told such a launch.
-- Open: loops launched again before they are over round one planet, and tours (part 2), loops with stations (part 3), supply routes (part 4). Until then each shows its
+- Built too (part 3, 2026-12-27): loops from the ground to a station in space round Kerbin, told beside the friend's station (`RaceCore/StandingLoopBeside.cs`,
+  `RaceWorld/RivalFlight.Beside.cs`).
+- Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`). The lane
+  RACE-46 (a ship docks with its friend's station and comes home) is to be flown again, its reading after the dock came too early.
+- Open: loops launched again before they are over round one planet, and tours (part 2), supply routes (part 4). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. Open: its two new pictures, and a green flight of RACE-45 (thirty loops cost
   0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).

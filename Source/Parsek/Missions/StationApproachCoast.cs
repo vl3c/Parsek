@@ -415,6 +415,29 @@ namespace Parsek
                 return result;
             }
 
+            /// <summary>How <see cref="Place"/> moves a sample of recorded time <paramref name="ut"/>: onto an aimed coast, or
+            /// with the station from where it was recorded (<paramref name="stationThen"/> with
+            /// <paramref name="stationThenOffset"/>) to where it is. False for one that stays. Pure.</summary>
+            internal bool TryTellMove(double ut, out OrbitSegment? coast, out OrbitSegment stationThen, out Vector3d stationThenOffset)
+            {
+                coast = null;
+                stationThen = BallisticExtrapolator.CreateSegmentStoredFrame(owner.stationThen, owner.body.BodyName, fromUT, owner.plan.DockUT);
+                stationThenOffset = owner.thenOffset;
+                if (Aimed == null || !TryPlace(ut, Vector3d.zero, out _))
+                    return false;
+                foreach (OrbitSegment aimed in Aimed)
+                    if (!coast.HasValue && ut >= aimed.startUT - TrajectoryMath.EdgeHoleSeconds && ut <= aimed.endUT + TrajectoryMath.EdgeHoleSeconds)
+                        coast = aimed;
+                return true;
+            }
+
+            /// <summary>The approach among what aims a launch, with nothing tilted on the way to it; null for none.</summary>
+            internal static AimedApproach Of(IAimedLaunch aim)
+            {
+                AimedApproach found = aim as AimedApproach ?? (aim as AfterAMoon)?.Then;
+                return found?.tilt == null ? found : null;
+            }
+
             public bool TryGetAimedSegments(
                 string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
                 out List<OrbitSegment> segmentsNow, out List<OrbitSegment> coastsNow)
@@ -484,6 +507,7 @@ namespace Parsek
             private sealed class AfterAMoon : IAimedLaunch
             {
                 internal readonly IAimedLaunch First;
+                internal AimedApproach Then => then;
                 private readonly AimedApproach then;
                 // Of the one recording that docks.
                 private List<OrbitSegment> recordedSegments, segments, coasts;

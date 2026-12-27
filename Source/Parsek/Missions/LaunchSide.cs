@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>A ship's place beside a station, in the station's own axes, as the recorder writes it.</summary>
+    internal struct PlaceBeside
+    {
+        internal double RecordedUT;
+        internal Vector3d Offset;
+        internal Quaternion Rotation;
+    }
+
+    /// <summary>
+    /// What draws a ship for a stretch of a launch in place of its own path: a real station, and where the ship is beside it
+    /// at each recorded date. The ship comes over from its own path between two dates, or goes back to it, so that nothing
+    /// jumps where the stretch begins or ends (<see cref="LoopStationAnchor"/>, <see cref="StationLeaveBlend"/>).
+    /// </summary>
+    internal sealed class LaunchSide
+    {
+        internal uint StationPid;
+        internal string StationGuid;
+        /// <summary>As the station flies now, read at the launch: its epoch is the date of the launch.</summary>
+        internal OrbitSegment StationOrbit;
+        /// <summary>The recorded dates between which the ship comes over to the station; not a number for a ship that is there
+        /// from the start.</summary>
+        internal double ComesFromUT = double.NaN, ComesUntilUT = double.NaN;
+        /// <summary>The recorded dates between which it goes back to its own path; not a number for one that does not.</summary>
+        internal double LeavesFromUT = double.NaN, LeavesUntilUT = double.NaN;
+        /// <summary>For a launch aimed at where the station is now (<see cref="StationApproachCoast"/>): where the station was
+        /// when the ship flew to it, read at the recorded dates, and how far beside that orbit. On its own path the ship is
+        /// moved along with it then: it is as far from the real station as it was from the recorded one, or on
+        /// <see cref="LaunchStretch.Orbit"/>.</summary>
+        internal OrbitSegment? StationThen;
+        internal Vector3d StationThenOffset;
+        internal readonly List<PlaceBeside> Places = new List<PlaceBeside>();
+
+        /// <summary>How far a place left out may be from the line between the two beside it: 1 cm, and more far away, where
+        /// nobody sees both.</summary>
+        internal const double SameMeters = 0.01;
+        internal const double SamePerMeter = 1.0 / 20000.0;
+        internal const float SameDegrees = 0.2f;
+        internal const int MostPlaces = 600;
+        private const double ApartSeconds = 1e-3;
+
+        /// <summary>
+        /// The places at the dates of the samples, without those that lie on the line between
+        /// their neighbours. A date with no place is left out. False for none at all, and for too many. Pure.
+        /// </summary>
+        internal static bool TryThin(IReadOnlyList<double> dates, Func<double, PlaceBeside?> at, List<PlaceBeside> into)
+        {
+            var all = new List<PlaceBeside>();
+            foreach (double ut in dates)
+            {
+                PlaceBeside? place = at(ut);
+                if (place.HasValue && (all.Count == 0 || ut > all[all.Count - 1].RecordedUT + ApartSeconds))
+                    all.Add(place.Value);
+            }
+            into.Clear();
+            for (int from = 0; from < all.Count && into.Count <= MostPlaces;)
+            {
+                into.Add(all[from]);
+                // As far on as a line reaches, twice as far at each step, then halved.
+                int good = from + 1, step = 1;
+                while (good + step < all.Count && IsLine(all, from, good + step))
+                {
+                    good += step;
+                    step *= 2;
+                }
+                for (; step > 0; step /= 2)
+                    if (good + step < all.Count && IsLine(all, from, good + step))
+                        good += step;
+                from = good;
+            }
+            return into.Count > 0 && into.Count <= MostPlaces;
+        }
+
+        private static bool IsLine(List<PlaceBeside> all, int from, int until)
+        {
+            for (int i = from + 1; i < until; i++)
+            {
+                PlaceBeside on = Between(all[from], all[until], all[i].RecordedUT);
+                if ((on.Offset - all[i].Offset).magnitude > SameMeters + SamePerMeter * all[i].Offset.magnitude
+                    || DegreesBetween(on.Rotation, all[i].Rotation) > SameDegrees)
+                    return false;
+            }
+            return true;
+        }
+
+        private static double DegreesBetween(Quaternion a, Quaternion b)
+        {
+            double dot = Math.Abs((double)a.x * b.x + (double)a.y * b.y + (double)a.z * b.z + (double)a.w * b.w);
+            return 2.0 * Math.Acos(Math.Min(1.0, dot)) * (180.0 / Math.PI);
+        }
+
+        private static PlaceBeside Between(in PlaceBeside a, in PlaceBeside b, double ut)
+        {
+            double t = b.RecordedUT > a.RecordedUT ? Math.Max(0.0, Math.Min(1.0, (ut - a.RecordedUT) / (b.RecordedUT - a.RecordedUT))) : 0.0;
+            return new PlaceBeside
+            {
+                RecordedUT = ut, Offset = a.Offset + (b.Offset - a.Offset) * t, Rotation = TrajectoryMath.PureSlerp(a.Rotation, b.Rotation, (float)t),
+            };
+        }
+    }
+}

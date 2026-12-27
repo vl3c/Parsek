@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// A rival's ship beside a station of his (<see cref="StandingLoopBeside"/>). The station is what his own flights left in
+    /// this game's view of him, at the place it is drawn at; one that this game does not show is taken from the row. No vessel
+    /// of the local game is ever asked for, whatever its id: what is written here is a path over the ground like any other,
+    /// with nothing in it that a scene could look up.
+    /// </summary>
+    internal sealed partial class RivalFlight
+    {
+        /// <summary>The rival's own flight with that recording id; null for one that is not here.</summary>
+        internal delegate RivalFlight FlightOf(string playerId, string recordingId);
+
+        // A ship is drawn on the line between two samples, its station on its orbit: so far may the one be from the other.
+        private const double BesideSagMeters = 0.02;
+        private const double LongestBesideStep = 1.0;
+        // As far as the own game takes a ship over to a station from its own path (StationLeaveBlend.MaxGapMeters).
+        internal const double NearMeters = 50000.0;
+        // Half an hour docked in the lowest orbit there is.
+        private const int MostBesideSamples = 16000;
+
+        // The stations this copy was written beside, and whether their files were open then: how one is turned is in the file.
+        private List<KeyValuePair<RivalFlight, bool>> besides;
+
+        /// <summary>Whether a station's files were opened or closed since this copy was written beside it.</summary>
+        internal bool IsBesideAnother
+        {
+            get
+            {
+                for (int i = 0; besides != null && i < besides.Count; i++)
+                    if (besides[i].Key.HasPayload != besides[i].Value)
+                        return true;
+                return false;
+            }
+        }
+
+        private struct BesideStation
+        {
+            /// <summary>Where it is drawn, and where the row has it: the ship's own path was aimed at the second.</summary>
+            internal BallisticExtrapolator.TwoBodyOrbit Orbit, Told;
+            /// <summary>Where it was when the ship was recorded; for a path that moves along with it.</summary>
+            internal BallisticExtrapolator.TwoBodyOrbit? Then;
+            internal Vector3d ThenOffset;
+            /// <summary>What the ship flies on its way there in place of the recording.</summary>
+            internal BallisticExtrapolator.TwoBodyOrbit? Aimed;
+            internal TrajectoryMath.BoundaryFrame.BodyRotation Turns;
+            internal string BodyName;
+            /// <summary>To its path; all 0 for nothing known, and it flies nose first then.</summary>
+            internal Quaternion ToItsPath;
+
+            // In the axes of the body's own transform, y up its axis, at a date.
+            internal void At(double ut, out Vector3d place, out Quaternion attitude)
+            {
+                Vector3d at = Orbit.GetPositionAtUT(ut), speed = Orbit.GetPositionAtUT(ut + 0.5) - Orbit.GetPositionAtUT(ut - 0.5);
+                double turned = TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Turns, ut) * (Math.PI / 180.0), cos = Math.Cos(turned), sin = Math.Sin(turned);
+                place = OverTheGround(at, cos, sin);
+                Vector3 forward = (Vector3)OverTheGround(speed, cos, sin).normalized, up = (Vector3)place.normalized;
+                bool isKnown = ToItsPath.x != 0f || ToItsPath.y != 0f || ToItsPath.z != 0f || ToItsPath.w != 0f;
+                // As the scenes turn a ghost on an orbit (ParsekFlight.ComputeOrbitalRotation).
+                attitude = isKnown ? TrajectoryMath.PureMultiply(TrajectoryMath.PureLookRotation(forward, up), ToItsPath)
+                    : TrajectoryMath.PureLookRotation(forward, Vector3.up);
+            }
+
+            // The same of a place in space that was recorded, turned with the launch.
+            internal Vector3d Turned(Vector3d recorded, double degrees, double ut)
+            {
+                double turned = (TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Turns, ut) - degrees) * (Math.PI / 180.0);
+                return OverTheGround(recorded, Math.Cos(turned), Math.Sin(turned));
+            }
+
+            private static Vector3d OverTheGround(Vector3d v, double cos, double sin) => new Vector3d(v.x * cos + v.y * sin, v.z, v.y * cos - v.x * sin);
+        }
+
+        private bool TryFindStation(StandingLoopBeside beside, OrbitSegment told, double fromUT, double untilUT,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, out BesideStation station)
+        {
+            station = new BesideStation { BodyName = told.bodyName };
+            TrajectoryMath.BoundaryFrame.BodyRotation? body = bodies(told.bodyName)?.Rotation;
+            if (!body.HasValue || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(told, body.Value.GravParameter, out station.Orbit))
+                return false;
+            station.Turns = body.Value;
+            station.Told = station.Orbit;
+            if (beside.Then.HasValue)
+            {
+                if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(beside.Then.Value, body.Value.GravParameter, out BallisticExtrapolator.TwoBodyOrbit then))
+                    return false;
+                station.Then = then;
+                station.ThenOffset = new Vector3d(beside.ThenX, beside.ThenY, beside.ThenZ);
+            }
+            RivalFlight left = beside.RecordingId == null ? null : flights?.Invoke(header.PlayerId, beside.RecordingId);
+            if (left == null)
+                return true;
+            besides = besides ?? new List<KeyValuePair<RivalFlight, bool>>();
+            if (!besides.Exists(b => b.Key == left))
+                besides.Add(new KeyValuePair<RivalFlight, bool>(left, left.HasPayload));
+            RivalFlightHeader of = left.header;
+            if (!of.LeftoverUntilUT.HasValue || fromUT < of.EndUT || untilUT > of.LeftoverUntilUT.Value || RivalLeftover.StandsOnGround(of) || of.TerminalOrbitBody != told.bodyName
+                || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(RivalLeftover.OrbitOf(of, fromUT, untilUT), body.Value.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                return true;
+            // A station that has gone round to another place since is not the one the launch was timed to.
+            double middle = 0.5 * (fromUT + untilUT);
+            if (!((orbit.GetPositionAtUT(middle) - station.Orbit.GetPositionAtUT(middle)).magnitude <= NearMeters))
+                return true;
+            station.Orbit = orbit;
+            if (left.HasPayload && left.orbitSegments.Count > 0)
+                station.ToItsPath = left.orbitSegments[left.orbitSegments.Count - 1].orbitalFrameRotation;
+            return true;
+        }
+
+        private void AddBeside(RivalFlight flown, Turned part, StandingLoopBeside beside, OrbitSegment? on, StandingLoopLaunch launch, bool isDocked,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, ref int samplesLeft)
+        {
+            var dates = new List<double>();
+            BesideStation station;
+            bool isKnown = TryFindStation(beside, launch.Orbits[beside.Orbit], part.FromUT, part.UntilUT, bodies, flights, out station);
+            if (isKnown && on.HasValue)
+            {
+                isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit ship) && on.Value.bodyName == station.BodyName;
+                station.Aimed = ship;
+            }
+            if (!isKnown || !TryFindDates(flown, part, beside, station, isDocked, samplesLeft, dates))
+            {
+                notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
+                return;
+            }
+            samplesLeft -= dates.Count;
+            var frames = new List<TrajectoryPoint>(dates.Count);
+            foreach (double ut in dates)
+            {
+                TrajectoryPoint? sample = Beside(flown, ref part, beside, station, isDocked ? part.RecordedFrom : ut - part.By, ut, isDocked, bodies);
+                if (!sample.HasValue)
+                    continue;
+                frames.Add(sample.Value);
+                AddPoint(sample.Value);
+            }
+            if (frames.Count == 0)
+            {
+                notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
+                return;
+            }
+            trackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = part.FromUT, endUT = part.UntilUT,
+                frames = frames, checkpoints = new List<OrbitSegment>(),
+            });
+        }
+
+        // On its own path the ship has the samples of the recording; beside the station more, so that the two do not shake.
+        private static bool TryFindDates(RivalFlight flown, in Turned part, StandingLoopBeside beside, in BesideStation station, bool isDocked, int most, List<double> dates)
+        {
+            double from = part.FromUT;
+            if (!isDocked && beside.ComesFromUT.HasValue && beside.ComesFromUT.Value > part.RecordedFrom)
+            {
+                from = Math.Min(part.UntilUT, beside.ComesFromUT.Value + part.By);
+                dates.Add(part.FromUT);
+                for (int i = FirstAt(flown.points, part.RecordedFrom); i < flown.points.Count && flown.points[i].ut + part.By < from; i++)
+                    if (flown.points[i].ut + part.By > part.FromUT)
+                        dates.Add(flown.points[i].ut + part.By);
+            }
+            double lasts = part.UntilUT - from;
+            if (lasts > 0.0)
+            {
+                double wide = Math.Min(station.Orbit.GetPositionAtUT(from).magnitude, station.Orbit.GetPositionAtUT(part.UntilUT).magnitude);
+                double steps = Math.Max(1.0, Math.Ceiling(lasts / Math.Min(LongestBesideStep, Math.Sqrt(8.0 * BesideSagMeters * wide * wide / station.Turns.GravParameter))));
+                if (!(steps + dates.Count < most))
+                    return false;
+                for (int i = 0; i < (int)steps; i++)
+                    dates.Add(from + lasts * i / steps);
+            }
+            dates.Add(part.UntilUT);
+            return dates.Count < most;
+        }
+
+        private static TrajectoryPoint? Beside(RivalFlight flown, ref Turned part, StandingLoopBeside beside, in BesideStation station, double recordedUT, double ut,
+            bool isDocked, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            double there = !beside.ComesFromUT.HasValue || isDocked ? 1.0
+                : LoopStationAnchor.Smoothstep((recordedUT - beside.ComesFromUT.Value) / (beside.ComesUntilUT.Value - beside.ComesFromUT.Value));
+            double still = !beside.LeavesFromUT.HasValue || isDocked ? 1.0
+                : 1.0 - LoopStationAnchor.Smoothstep((recordedUT - beside.LeavesFromUT.Value) / (beside.LeavesUntilUT.Value - beside.LeavesFromUT.Value));
+            Vector3d at = Vector3d.zero;
+            Quaternion rotation = Quaternion.identity;
+            bool isOwnKnown = (there < 1.0 || still < 1.0) && TryOwnPath(flown, ref part, station, recordedUT, ut, bodies, out at, out rotation);
+            if (there > 0.0 || !isOwnKnown)
+            {
+                if (beside.Places.Count == 0)
+                    return null;
+                Vector3d ownPlace = at;
+                Quaternion ownAttitude = rotation;
+                station.At(ut, out Vector3d place, out Quaternion attitude);
+                PlaceAt(beside.Places, recordedUT, out Vector3d offset, out Quaternion turned);
+                if (isOwnKnown && still < 1.0)
+                {
+                    // Where the station would be if the ship were on its own path.
+                    Quaternion was = TrajectoryMath.PureMultiply(ownAttitude, TrajectoryMath.PureInverse(turned));
+                    Vector3d from = TrajectoryMath.ResolveRelativePlaybackPosition(ownPlace, was, -offset.x, -offset.y, -offset.z);
+                    if ((from - place).magnitude <= NearMeters)
+                    {
+                        place = LoopStationAnchor.BlendPosition(from, place, still);
+                        attitude = LoopStationAnchor.BlendRotation(was, attitude, still);
+                    }
+                }
+                LoopStationAnchor.ResolveLiveAnchoredPose(place, attitude, offset, turned, out at, out rotation);
+                if (isOwnKnown && there < 1.0)
+                {
+                    at = LoopStationAnchor.BlendPosition(ownPlace, at, there);
+                    rotation = LoopStationAnchor.BlendRotation(ownAttitude, rotation, there);
+                }
+            }
+            double far = at.magnitude;
+            if (!(far > 0.0) || RacePayloadLimits.IsBad(far))
+                return null;
+            return new TrajectoryPoint
+            {
+                ut = ut, bodyName = station.BodyName, latitude = Math.Asin(at.y / far) * (180.0 / Math.PI), longitude = Math.Atan2(at.z, at.x) * (180.0 / Math.PI),
+                altitude = far - station.Turns.Radius, rotation = rotation, velocity = Vector3.zero, recordedGroundClearance = double.NaN,
+            };
+        }
+
+        // As the recording has it, turned, and moved with the station it was aimed at (StationApproachCoast).
+        private static bool TryOwnPath(RivalFlight flown, ref Turned part, in BesideStation station, double recordedUT, double ut,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out Vector3d place, out Quaternion attitude)
+        {
+            place = Vector3d.zero;
+            attitude = Quaternion.identity;
+            TrajectoryPoint? own = PoseAt(flown, recordedUT);
+            if (!own.HasValue || own.Value.bodyName != station.BodyName)
+                return false;
+            TrajectoryPoint moved = part.Moved(own.Value, bodies);
+            attitude = moved.rotation;
+            if (station.Aimed.HasValue)
+            {
+                place = station.Turned(station.Aimed.Value.GetPositionAtUT(recordedUT), part.Turn, ut);
+                return true;
+            }
+            Vector3d z = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(moved.latitude, moved.longitude, moved.altitude, station.Turns.Radius);
+            place = new Vector3d(z.x, z.z, z.y);
+            if (station.Then.HasValue)
+                place += station.Turned(station.Told.GetPositionAtUT(ut), 0.0, ut)
+                    - station.Turned(station.Then.Value.GetPositionAtUT(recordedUT) + station.ThenOffset, part.Turn, ut);
+            return true;
+        }
+
+        private static void PlaceAt(List<StandingLoopPlace> places, double ut, out Vector3d offset, out Quaternion rotation)
+        {
+            int next = 0;
+            while (next < places.Count && places[next].RecordedUT <= ut)
+                next++;
+            StandingLoopPlace a = places[Math.Max(0, next - 1)], b = places[Math.Min(places.Count - 1, next)];
+            double t = b.RecordedUT > a.RecordedUT ? Math.Max(0.0, Math.Min(1.0, (ut - a.RecordedUT) / (b.RecordedUT - a.RecordedUT))) : 0.0;
+            offset = new Vector3d(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+            rotation = TrajectoryMath.PureSlerp(new Quaternion(a.RotationX, a.RotationY, a.RotationZ, a.RotationW),
+                new Quaternion(b.RotationX, b.RotationY, b.RotationZ, b.RotationW), (float)t);
+        }
+    }
+}

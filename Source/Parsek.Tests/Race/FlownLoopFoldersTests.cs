@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests.Race
+{
+    /// <summary>
+    /// The committed folders of <see cref="FlownLoopFolders"/>. The planner's last digits depend on the machine's maths library, so
+    /// the files are not held to the byte: the loops they tell are held to the ones the export tells today.
+    /// </summary>
+    [Collection("Sequential")]
+    public class FlownLoopFoldersTests : IDisposable
+    {
+        private const string WriteEnv = "PARSEK_WRITE_RACE_FIXTURES";
+
+        public FlownLoopFoldersTests()
+        {
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static string Root(string name) => Race1LaneLogTests.Repo("harness", "fixtures", "race", name);
+
+        private static string[] Under(string root) => Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+            .Select(p => p.Substring(root.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+
+        internal static Standing Told(string name)
+        {
+            string file = Directory.GetFiles(Path.Combine(Root(name), "players"), "000001.pstd", SearchOption.AllDirectories).Single();
+            Assert.True(StandingCodec.TryRead(File.ReadAllBytes(file), out Standing standing, out string reason), reason);
+            Assert.Empty(standing.LoopsPassedOver);
+            return standing;
+        }
+
+        [Theory]
+        [InlineData("friend-duna-loop")]
+        [InlineData("friend-station-loop")]
+        public void ACommittedFolder_TellsTheLoopsTheExportTellsToday(string name)
+        {
+            RaceFolderBuilder race = FlownLoopFolders.Build(name);
+            SortedDictionary<string, byte[]> now = race.Files();
+            if (Environment.GetEnvironmentVariable(WriteEnv) == "1")
+            {
+                if (Directory.Exists(Root(name)))
+                    Directory.Delete(Root(name), true);
+                foreach (KeyValuePair<string, byte[]> file in now)
+                {
+                    string path = Path.Combine(Root(name), file.Key);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllBytes(path, file.Value);
+                }
+            }
+            string how = "; run this test with " + WriteEnv + "=1, then the RegenerateManifest fact of TrajectoryCodecFixtureIdentityTests with "
+                + "PARSEK_WRITE_CODEC_MANIFEST=1";
+            // The hash in a file's name is of its bytes.
+            Assert.Equal(now.Keys.Select(WithoutHash).OrderBy(f => f, StringComparer.Ordinal), Under(Root(name)).Select(WithoutHash).OrderBy(f => f, StringComparer.Ordinal));
+            string[] want = Words(StandingCodec.LoopsText(race.Players[0].Newest.Loops)), there = Words(StandingCodec.LoopsText(Told(name).Loops));
+            Assert.NotEmpty(Told(name).Loops);
+            Assert.Equal(want.Length, there.Length);
+            for (int i = 0; i < want.Length; i++)
+                Assert.True(IsSame(want[i], there[i]), name + ": '" + there[i] + "' is '" + want[i] + "' today, after " + string.Join(" ", want.Take(i).Skip(i - 12)) + how);
+        }
+
+        private static string WithoutHash(string path) => System.Text.RegularExpressions.Regex.Replace(path, "\\.[0-9a-f]{16}(?=[._])", "");
+
+        private static string[] Words(string text) => text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+        private static bool IsSame(string a, string b)
+        {
+            return a == b || double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
+                && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out double y) && Math.Abs(x - y) <= 0.05 + 1e-7 * Math.Abs(x);
+        }
+
+        /// <summary>RACE-46 launches that ship, and it stands elsewhere than the station.</summary>
+        [Fact]
+        public void TheStation_HasTheIdOfTheShipThePlayerLaunches()
+        {
+            string id = "persistentId = " + FlownLoopFolders.JumpingFleaPid;
+            Assert.Contains(id, File.ReadLines(Race1LaneLogTests.Repo("harness", "fixtures", "ships", "Jumping Flea.craft")).Take(10));
+            string tree = Encoding.UTF8.GetString(File.ReadAllBytes(Directory.GetFiles(Root("friend-station-loop"), "*.cfg", SearchOption.AllDirectories).Single(f => f.Contains("trees"))));
+            Assert.Contains("vesselPersistentId = " + FlownLoopFolders.JumpingFleaPid, tree);
+        }
+
+        /// <summary>
+        /// The orbit RACE-46 puts the player's ship on: 100 m over the station's, near the place where the two cross. Near enough
+        /// to see both, and too far for one to be taken for the other.
+        /// </summary>
+        [Fact]
+        public void ThePlayersShip_IsNearTheStationWhenTheSixthLaunchDocks()
+        {
+            const double grav = 3.5316e12, sma = 750100.0;
+            string spec = File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-46-friends-station-dock.toml"));
+            string axis = System.Text.RegularExpressions.Regex.Match(spec, "sma = \"750100\", axisUT = \"([0-9.]+)\"").Groups[1].Value;
+            double crosses = double.Parse(axis, CultureInfo.InvariantCulture);
+            StandingLoopLaunch launch = Told("friend-station-loop").Loops.Single().Launches[5];
+            Assert.Equal(157959.98, launch.UT, 1);
+            OrbitSegment station = launch.Orbits[1];
+            foreach (double at in new[] { launch.UT + 5100.0, launch.UT + 5130.1, launch.UT + 5150.0 })
+            {
+                Assert.True(BallisticExtrapolator.TryPropagate(station, grav, at, out Vector3d there, out _));
+                var own = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma, epoch = crosses, startUT = crosses, endUT = crosses + 1e6 };
+                Assert.True(BallisticExtrapolator.TryPropagate(own, grav, at, out Vector3d here, out _));
+                Assert.InRange((there - here).magnitude, 80.0, 250.0);
+            }
+        }
+    }
+}

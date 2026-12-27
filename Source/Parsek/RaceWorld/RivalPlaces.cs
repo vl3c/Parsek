@@ -20,6 +20,7 @@ namespace Parsek
         private readonly List<RivalFlight> shown;
         private readonly int flights;
         private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> bodies;
+        private readonly Dictionary<(string, string), RivalFlight> flightsById = new Dictionary<(string, string), RivalFlight>();
         private int first;
 
         internal RivalPlaces(RivalStore store, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
@@ -28,11 +29,13 @@ namespace Parsek
             loops = store.LoopShips;
             flights = store.Flights.Count;
             shown = new List<RivalFlight>(store.Flights);
+            foreach (RivalFlight flight in store.Flights)
+                flightsById[(flight.Header.PlayerId, flight.Header.RecordingId)] = flight;
             launches = new RivalLaunch[loops.Count];
             for (int i = 0; i < loops.Count; i++)
             {
                 launches[i] = loops[i].At(double.NegativeInfinity);
-                shown.Add(loops[i].AsFlown.MovedCopy(launches[i].Move, bodies, null, loops[i].Number));
+                shown.Add(loops[i].AsFlown.MovedCopy(launches[i].Move, bodies, null, loops[i].Number, FlightOf));
             }
         }
 
@@ -60,7 +63,7 @@ namespace Parsek
                 RivalLaunch next = Choose(now, loops[i].At(ut), ut, leadSeconds);
                 RivalFlight before = shown[flights + i];
                 bool hasFiles = loops[i].AsFlown.HasPayload;
-                if (next.IsSame(now) && before.HasPayload == hasFiles)
+                if (next.IsSame(now) && before.HasPayload == hasFiles && !before.IsBesideAnother)
                     continue;
                 if (hasFiles && made)
                     continue;
@@ -70,12 +73,15 @@ namespace Parsek
                     first = i + 1;
                 }
                 launches[i] = next;
-                shown[flights + i] = loops[i].AsFlown.MovedCopy(next.Move, bodies, before, loops[i].Number);
+                shown[flights + i] = loops[i].AsFlown.MovedCopy(next.Move, bodies, before, loops[i].Number, FlightOf);
                 if (!next.IsSame(now))
                     Say(loops[i], next, ut);
                 replaced(flights + i, before);
             }
         }
+
+        private RivalFlight FlightOf(string playerId, string recordingId)
+            => flightsById.TryGetValue((playerId, recordingId), out RivalFlight flight) ? flight : null;
 
         private static RivalLaunch Choose(RivalLaunch now, RivalLaunch next, double ut, double leadSeconds)
         {

@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    // The ship beside a real station. The game draws three stretches from it: the last part of the way to the dock
+    // (LoopStationAnchor), the docked stay (GhostPlaybackLogic.TryGetStationDockedHold) and the way out of a flight that has
+    // the station in its own tree (ParsekFlightGhostPositioner.SettleBesideLiveStation). Each is told as the places the ship
+    // has beside the station, and everything else as in any other loop. What the clock does for a station, more or less waiting
+    // on the way, is told by the dates like any wait; a ship that flies its way faster or slower is not.
+    internal sealed partial class LaunchStretchReader
+    {
+        internal const string StartStation = "starts-at-a-station";
+        internal const string Base = "station-on-the-ground";
+        internal const string Hurries = "faster-or-slower-to-its-station";
+        internal const string AlongItsOrbit = "led-along-the-station's-orbit";
+        internal const string StaysLong = "stays-long-at-its-station";
+        internal const string PlaceUnknown = "no-place-beside-the-station";
+
+        /// <summary>A docked ship is written out many times a second, so that it does not shake beside its station.</summary>
+        internal const double LongestStaySeconds = 1800.0;
+
+        private IStationGeometrySource Stations => bodies as IStationGeometrySource;
+
+        private RecordingTree tree;
+
+        // A side, and how the game reads the ship's place beside the station and the dates of its samples.
+        private sealed class ReadSide
+        {
+            internal LaunchSide AtStation;
+            internal List<List<TrajectoryPoint>> Frames;
+            internal Func<double, PlaceBeside?> At;
+        }
+
+        private readonly Dictionary<(int, string), ReadSide> sides = new Dictionary<(int, string), ReadSide>();
+        private readonly Dictionary<string, StationLeaveStretch> turnedLeaves = new Dictionary<string, StationLeaveStretch>(StringComparer.Ordinal);
+
+        private static string WhyNoStationIsSaid(in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (unit.Launches.TryGetStartStation(out _, out _, out _))
+                return StartStation;
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.IsStartDock && !plan.AsRecorded)
+                    return StartStation;
+                else if (plan.FramesAlongOrbit)
+                    return AlongItsOrbit;
+            return unit.LeavesOutBases ? Base : null;
+        }
+
+        // ------------------------------------------------------------------ on the way to the dock, and docked
+
+        private sealed class StationsThere : IStationApproachLiveQuery
+        {
+            internal IStationGeometrySource Source;
+
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT)
+                => Source != null && Source.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found;
+        }
+
+        /// <summary>A docked ship, whose recording is over: it stands at its place on the station until it undocks.</summary>
+        private bool TryLookDocked(int index, double ut, ref ShownAt look)
+        {
+            if (unit.StationApproachOf(index) == null || !units.IsMember(index)
+                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out long cycle, out bool waits) || cycle != launch || waits
+                || !GhostPlaybackLogic.TryGetStationDockedHold(unit, index, ut, loopUT, new StationsThere { Source = Stations }, out LoopStationApproachPlan plan))
+                return false;
+            Recording rec = rows[index];
+            if (Math.Abs(GhostPlaybackLogic.DockedHoldUT(unit, index, plan, ut, loopUT) - plan.DockUT) > SameSeconds)
+                look = Refuse(look, Hurries, rec, plan.DockUT);
+            else if (plan.DockedHoldEndUT - plan.DockUT > LongestStaySeconds)
+                look = Refuse(look, StaysLong, rec, plan.DockUT);
+            else
+            {
+                look.AtStation = SideOf(index, plan, plan.DockUT);
+                look.IsDocked = look.AtStation != null;
+                look.IsDrawn = look.AtStation != null;
+                look.RecordedUT = plan.DockUT;
+            }
+            return true;
+        }
+
+        /// <summary>Whether the ship is drawn from the station it flies to at this date.</summary>
+        private void LookAtItsApproach(int index, double ut, double at, ref ShownAt look)
+        {
+            LoopStationApproachPlan plan = unit.StationApproachOf(index);
+            if (plan == null || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out _))
+                return;
+            LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
+            if (!frame.IsActive)
+                return;
+            if (Math.Abs(frame.PositionUT - loopUT) > SameSeconds || Math.Abs(frame.AppliedLeftoverSeconds) > SameSeconds)
+                look = Refuse(look, Hurries, rows[index], at);
+            else if (frame.IsLiveStretch && Stations?.ReadStationOrbit(plan.StationPid, plan.StationGuid).Found == true)
+                look.AtStation = SideOf(index, plan, at);
+        }
+
+        /// <summary>The coasts before a dock are aimed for each launch, and what is flown between them moves with the station. An
+        /// orbit is told as the launch's own; a sample is told to be on it, or to be moved.</summary>
+        private void LookWhereItIsAimed(int index, double ut, double at, ref ShownAt look)
+        {
+            LoopStationApproachPlan plan = unit.StationApproachOf(index);
+            if (plan?.Coast == null || look.On.HasValue || look.AtStation != null || refusal != null
+                || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
+                return;
+            StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim);
+            if (aimed == null)
+            {
+                look = Refuse(look, Tilted, rows[index], at);
+                return;
+            }
+            if (!aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
+                return;
+            LaunchSide side = SideOf(index, plan, at);
+            if (side == null)
+                return;
+            side.StationThen = then;
+            side.StationThenOffset = offset;
+            look.AtStation = side;
+            look.On = coast;
+        }
+
+        private LaunchSide SideOf(int index, LoopStationApproachPlan plan, double at)
+        {
+            (int, string) key = (index, "dock");
+            if (sides.TryGetValue(key, out ReadSide known))
+                return known.AtStation;
+            Recording rec = rows[index];
+            LaunchSide side = MakeSide(plan.StationPid, plan.StationGuid, rec, at);
+            if (side == null)
+                return null;
+            if (plan.HandOverEndUT > plan.MeetingUT)
+            {
+                side.ComesFromUT = plan.MeetingUT;
+                side.ComesUntilUT = plan.HandOverEndUT;
+            }
+            var read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            if (plan.Mode == StationApproachMode.TimingOnly)
+            {
+                // It is never beside the station: it stays on its own path up to the dock.
+                side.ComesFromUT = plan.DockUT;
+                side.ComesUntilUT = plan.DockUT + 1.0;
+            }
+            else if (plan.IsReanchored)
+            {
+                read.Frames.Add(plan.ReanchoredFrames);
+                read.At = date => PlaceAt(LoopStationAnchor.TryInterpolateRelativeOffset(plan.ReanchoredFrames, date, out Vector3d offset, out Quaternion rotation), date, offset, rotation);
+            }
+            else
+            {
+                for (int s = plan.SectionIndex; s >= 0 && s <= plan.RunLastSectionIndex && s < rec.TrackSections.Count; s++)
+                    read.Frames.Add(rec.TrackSections[s].frames);
+                read.At = date => PlaceAt(LoopStationAnchor.TryInterpolateRunOffset(rec.TrackSections, plan.SectionIndex, plan.RunLastSectionIndex, date,
+                    out Vector3d offset, out Quaternion rotation), date, offset, rotation);
+            }
+            sides[key] = read;
+            return side;
+        }
+
+        private static PlaceBeside? PlaceAt(bool known, double date, Vector3d offset, Quaternion rotation)
+            => known ? new PlaceBeside { RecordedUT = date, Offset = offset, Rotation = rotation } : (PlaceBeside?)null;
+
+        private LaunchSide MakeSide(uint pid, string guid, Recording rec, double at)
+        {
+            StationLiveOrbit live = Stations.ReadStationOrbit(pid, guid);
+            if (live.OnSurface)
+            {
+                Refuse(default(ShownAt), Base, rec, at);
+                return null;
+            }
+            OrbitSegment orbit = live.Elements;
+            double from = unit.Launches.LaunchUT(launch), wide = Math.Abs(orbit.semiMajorAxis), mean = orbit.meanAnomalyAtEpoch
+                + (from - orbit.epoch) * Math.Sqrt(bodies.GravParameter(orbit.bodyName) / (wide * wide * wide));
+            orbit.meanAnomalyAtEpoch = orbit.eccentricity < 1.0 ? Math.IEEERemainder(mean, 2.0 * Math.PI) : mean;
+            orbit.epoch = from;
+            return new LaunchSide { StationPid = live.VesselPid, StationGuid = live.LaunchGuid ?? guid, StationOrbit = orbit };
+        }
+
+        // ------------------------------------------------------------------ on the way out
+
+        // The flight's own ships are told by their recordings, and the station of an approach by its plan. Any other may be a
+        // vessel of the game that nobody asked about.
+        private bool IsBesideAKnownShip(int index, in TrackSection section)
+        {
+            if (Stations == null)
+                return false;
+            string anchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
+            if (!string.IsNullOrEmpty(anchor))
+                return tree != null && tree.Recordings.ContainsKey(anchor);
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.CarrierIndex == index && plan.StationPid == section.anchorVesselId)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a stretch recorded beside a vessel of the flight's own tree is drawn beside the real one now, as
+        /// <c>SettleBesideLiveStation</c> has it. False, with nothing said, for one that is drawn on the ship's own path.
+        /// </summary>
+        private bool TryLookLeaving(int index, IPlaybackTrajectory drawn, double ut, double at, in ShownAt look, out LaunchSide side)
+        {
+            side = null;
+            Recording rec = rows[index], station;
+            if (Stations == null || rec.ParentAnchorRecordingId != null || rec.LoopAnchorVesselId != 0u || tree == null
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, ut, at))
+                return false;
+            List<TrackSection> sections = drawn.TrackSections;
+            int s = sections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(drawn, at, false);
+            if (s < 0)
+                return false;
+            if (sections[s].referenceFrame == ReferenceFrame.Relative)
+            {
+                if (!tree.Recordings.TryGetValue(GhostPlaybackLogic.NormalizeTurnBackAnchorId(sections[s].anchorRecordingId) ?? "", out station)
+                    || TurnedLeaveOf(station)?.Station.RecordingId == ShipRowId.Recorded(rec.RecordingId))
+                    return false;
+            }
+            else
+            {
+                StationLeaveStretch leave = sections[s].referenceFrame == ReferenceFrame.Absolute ? TurnedLeaveOf(rec) : null;
+                if (leave == null || !leave.TryFind(at, sections[s].frames, out s))
+                    return false;
+                sections = leave.Sections;
+                station = leave.Station;
+            }
+            if (station.VesselPersistentId == 0u || Array.IndexOf(unit.StationsAsRecorded ?? new uint[0], station.VesselPersistentId) >= 0
+                || !Stations.ReadStationOrbit(station.VesselPersistentId, station.RecordedVesselGuid).Found)
+                return false;
+            double since = StationLeaveBlend.StretchStartUT(sections, s, tree.Recordings);
+            (int, string) key = (index, "leave " + since.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            if (!sides.TryGetValue(key, out ReadSide read))
+            {
+                side = MakeSide(station.VesselPersistentId, station.RecordedVesselGuid, rec, at);
+                if (side == null)
+                    return false;
+                if (StationLeaveBlend.TryFindHandOver(sections, s, tree.Recordings, out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(rec.RecordingId)))
+                {
+                    side.LeavesFromUT = startUT;
+                    side.LeavesUntilUT = endUT;
+                }
+                List<TrackSection> of = sections;
+                read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+                for (int k = 0; k < of.Count; k++)
+                    if (of[k].referenceFrame == ReferenceFrame.Relative && StationLeaveBlend.StretchStartUT(of, k, tree.Recordings) == since)
+                        read.Frames.Add(of[k].frames);
+                read.At = date =>
+                {
+                    int k = StationLeaveBlend.DrawnSectionAt(of, date);
+                    return k < 0 || of[k].referenceFrame != ReferenceFrame.Relative ? null
+                        : PlaceAt(LoopStationAnchor.TryInterpolateRelativeOffset(of[k].frames, date, out Vector3d offset, out Quaternion rotation), date, offset, rotation);
+                };
+                sides[key] = read;
+            }
+            side = read.AtStation;
+            // A station that is elsewhere takes no part, unless the launch brings its ship there.
+            PlaceBeside? place = read.At(at);
+            if (place.HasValue && TryMetersApart(rec, sections, s, at, ut, look, side.StationOrbit, out double meters)
+                && StationLeaveBlend.IsOutOfDockingRange(meters - place.Value.Offset.magnitude)
+                && units.VisitsLiveStation(rec.RecordingId, station.VesselPersistentId, station.RecordedVesselGuid, since, ut, rows) != true)
+            {
+                side = null;
+                return false;
+            }
+            return true;
+        }
+
+        private StationLeaveStretch TurnedLeaveOf(Recording rec)
+        {
+            if (rec == null)
+                return null;
+            string key = ShipRowId.Recorded(rec.RecordingId);
+            if (turnedLeaves.TryGetValue(key, out StationLeaveStretch leave))
+                return leave;
+            return turnedLeaves[key] = StationLeaveInversion.Derive(tree, rec.ShipRowOf ?? rec, out _);
+        }
+
+        // From the ship on its own path to the station, both over the ground of the same date.
+        private bool TryMetersApart(Recording rec, List<TrackSection> sections, int s, double at, double ut, in ShownAt look, in OrbitSegment station, out double meters)
+        {
+            meters = double.NaN;
+            List<TrajectoryPoint> own = StationLeaveBlend.OwnSamplesAt(sections, s, at, new List<TrajectoryPoint>(2));
+            BodyRotation? body = own == null ? null : Stations.BodyRotationOf(own[0].bodyName);
+            if (!body.HasValue || station.bodyName != own[0].bodyName)
+                return false;
+            int next = 1;
+            while (next < own.Count - 1 && own[next].ut < at)
+                next++;
+            TrajectoryPoint a = own[next - 1], b = own[next];
+            double t = b.ut > a.ut ? (at - a.ut) / (b.ut - a.ut) : 0.0;
+            Vector3d ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(a.latitude + (b.latitude - a.latitude) * t,
+                TrajectoryMath.LerpLongitudeDegrees(a.longitude, b.longitude, t) + look.GroundTurn, a.altitude + (b.altitude - a.altitude) * t, body.Value.Radius);
+            OrbitSegment there = station;
+            there.startUT = ut - 1.0;
+            there.endUT = ut + 1.0;
+            if (!TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(new List<OrbitSegment> { there }, ut, name => Stations.BodyRotationOf(name),
+                    out _, out double latitude, out double longitude, out double altitude))
+                return false;
+            meters = (ship - TrajectoryMath.BoundaryFrame.BodyFixedCartesian(latitude, longitude, altitude, body.Value.Radius)).magnitude;
+            return true;
+        }
+
+        // ------------------------------------------------------------------ what is written of it
+
+        // Where the ship is beside each station it is drawn from, for all the time that was recorded beside it: every launch
+        // tells the same then, wherever it begins.
+        private void ReadPlaces(int index, List<LaunchStretch> stretches)
+        {
+            foreach (KeyValuePair<(int, string), ReadSide> of in sides)
+            {
+                if (of.Key.Item1 != index || of.Value.Frames.Count == 0 || !stretches.Exists(s => s.AtStation == of.Value.AtStation))
+                    continue;
+                var dates = new List<double>();
+                foreach (List<TrajectoryPoint> frames in of.Value.Frames)
+                    foreach (TrajectoryPoint sample in frames ?? new List<TrajectoryPoint>())
+                        dates.Add(sample.ut);
+                dates.Sort();
+                if (!LaunchSide.TryThin(dates, of.Value.At, of.Value.AtStation.Places))
+                    Refuse(default(ShownAt), PlaceUnknown, rows[index], rows[index].StartUT);
+            }
+        }
+    }
+}

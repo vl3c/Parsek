@@ -106,7 +106,7 @@ namespace Parsek.Tests.LoopRules
             return dir;
         }
 
-        private static void WriteSidecars(string preset, ForgedFlight f, string dir)
+        internal static void WriteSidecars(string preset, ForgedFlight f, string dir)
         {
             foreach (Recording r in f.Committed)
             {

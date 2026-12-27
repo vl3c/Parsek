@@ -19,6 +19,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>One and a half laps into this orbit the ship undocks a probe of its own, which stays there
         /// (<see cref="LeavesAProbe"/>).</summary>
         internal bool ProbeStays;
+        /// <summary>The persistentId of the station made here; 0 for one of the forge's own.</summary>
+        internal uint StationPid;
 
         internal Stop LeavesAProbe()
         {
@@ -472,7 +474,7 @@ namespace Parsek.Tests.LoopRules
             int k = stations.Count;
             var st = new ForgedStation
             {
-                Name = s.Name, Body = body, Pid = 2710512000u + 1000u * (uint)k,
+                Name = s.Name, Body = body, Pid = s.StationPid != 0 ? s.StationPid : 2710512000u + 1000u * (uint)k,
                 LaunchGuid = new Guid(0x5a7a0000 + k, 0x10, 0x4e, 1, 2, 3, 4, 5, 6, 7, 8).ToString("N"), At = place, Conic = c,
             };
             stations.Add(st);

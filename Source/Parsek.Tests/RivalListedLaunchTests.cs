@@ -312,6 +312,42 @@ namespace Parsek.Tests
             Assert.InRange(Launch(Flown(), loop).Points.Count, 7200, 7200 + 2 * waits.Length);
         }
 
+        /// <summary>No flight of the fixtures leaves a station and goes on, so the way back to the ship's own path is seen here: it
+        /// is on it from the date the row names, and gets there without a jump.</summary>
+        [Fact]
+        public void AShipThatLeavesAStation_IsBackOnItsOwnPath()
+        {
+            Vector3d placeOf(RivalFlight f, double ut)
+            {
+                List<TrajectoryPoint> frames = f.TrackSections.Last(s => s.startUT < ut).frames;
+                int next = Math.Max(1, frames.FindIndex(p => p.ut >= ut));
+                TrajectoryPoint a = frames[next - 1], b = frames[next];
+                double t = (ut - a.ut) / (b.ut - a.ut);
+                return TrajectoryMath.BoundaryFrame.BodyFixedCartesian(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t,
+                    a.altitude + (b.altitude - a.altitude) * t, 600000);
+            }
+            RivalFlight plain = Launch(Flown(), Loop(new[] { 5000.0 }, Part(0, 700, 200)));
+            StandingLoopPart part = Part(0, 700, 160);
+            part.Beside = 1;
+            StandingLoop loop = Loop(new[] { 5000.0 }, part, Part(160, 860, 40));
+            var beside = new StandingLoopBeside { LeavesFromUT = 850, LeavesUntilUT = 860 };
+            beside.Places.Add(new StandingLoopPlace { RecordedUT = 700, Z = 50, RotationW = 1f });
+            loop.LoopWays[0].Ships[0].Besides.Add(beside);
+            // Over the ship's own place at 855.
+            Vector3d over = placeOf(plain, 5155);
+            double above = Math.Atan2(over.y, over.x) + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(RivalFlightFlattenTests.Body("Kerbin").Value.Rotation, 5155) * Math.PI / 180;
+            loop.Launches[0].Orbits.Add(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = over.magnitude + 1000, epoch = 5155, meanAnomalyAtEpoch = above });
+
+            RivalFlight copy = Launch(Flown(), loop);
+            Assert.False(copy.IsNotDrawnAt(5100));
+            Assert.InRange((placeOf(copy, 5150) - placeOf(plain, 5150)).magnitude, 5000, 30000);
+            foreach (double ut in new[] { 5160.0, 5170, 5199 })
+                Assert.True((placeOf(copy, ut) - placeOf(plain, ut)).magnitude < 1.0, ut + ": " + (placeOf(copy, ut) - placeOf(plain, ut)).magnitude);
+            // The station flies 2.4 km a second.
+            for (double ut = 5001; ut < 5199; ut += 0.5)
+                Assert.True((placeOf(copy, ut) - placeOf(copy, ut - 0.5)).magnitude < 3000, "it jumps at " + ut);
+        }
+
         [Fact]
         public void EachShipThatFliesTheLoopAtOnce_HasAnIdOfItsOwn()
         {

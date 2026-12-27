@@ -195,7 +195,7 @@ namespace Parsek.Tests.LoopRules
                 DrawnLaunch drawn;
                 string why;
                 Assert.True(unit.Launches.TryGetActive(launch.UT + 1e-3, out number));
-                Assert.True(LaunchStretchReader.TryRead(flight.Mission, unit, PlannedLoops.Units, PlaybackRows.All, world.Bodies, number, flight.NowUT, out drawn, out why), why);
+                Assert.True(LaunchStretchReader.TryRead(flight.Mission, unit, PlannedLoops.Units, PlaybackRows.All, world.Bodies, number, flight.NowUT, out drawn, out why, flight.Tree), why);
                 Assert.Equal(drawn.LaunchUT, launch.UT, 6);
                 StandingLoopWay way = loop.LoopWays[launch.Way];
                 Assert.Equal(drawn.Ships.Select(s => s.RecordingId).OrderBy(id => id, StringComparer.Ordinal), way.Ships.Select(s => s.RecordingId));
@@ -396,7 +396,8 @@ namespace Parsek.Tests.LoopRules
 
         [Theory]
         [InlineData("jool-fast-trip-recorded", LaunchStretchReader.Tour)] // each launch is searched for
-        [InlineData("minmus-station-recorded", LaunchStretchReader.Station)]
+        [InlineData("ike-station-recorded", LaunchStretchReader.AlongItsOrbit)]
+        [InlineData("station-direct-recorded", LaunchStretchReader.StartStation)]
         [InlineData("tylo-orbit-recorded", LaunchStretchReader.Overlaps)]
         public void ALoopThatCannotBeSaid_IsLeftOut_AndNoLaunchOfItIsAskedFor(string fixture, string why)
         {

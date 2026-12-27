@@ -177,7 +177,7 @@ namespace Parsek
                 if (any)
                 {
                     newest = launch;
-                    said = LaunchStretchReader.TryRead(mission, unit, units, rows, bodies, launch, nowUT, out drawn, out why);
+                    said = LaunchStretchReader.TryRead(mission, unit, units, rows, bodies, launch, nowUT, out drawn, out why, tree);
                 }
             }
             if (any)

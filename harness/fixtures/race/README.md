@@ -12,9 +12,11 @@ shared folder").
 | `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `flown-orbit` | The race campaign after its first turn: Ana has flown to orbit and landed, two missions of seven flights, and holds the first flight to space and the first orbit; Bob has joined and shared nothing | KSP, in the lane `RCA-1-first-orbit` (run `2026-12-24_0054`), by `harness/tools/harvest_bdock_station.py --race-folder` |
+| `friend-duna-loop` | Ada alone, with a looped made-up flight round the Sun to Duna: two ships in turn, two launches of each, from 77904859 s on, two under way at once (`RACE-48`) | `FlownLoopFolders` |
 | `friend-loops` | Ada alone, with two looped missions: a hop that leaves every 600 s from 2000 s on until she turned the loop off at 3500 s, and a ship to an orbit that leaves once a turn of Kerbin from 44098.9 s on (`RACE-43`) | `RaceFixtureFolders.FriendLoops` |
 | `friend-mun-loop` | Ada alone, with a looped flight past the Mun told launch by launch: fifteen, one each 51007.2 s from 73007.2 s on (`RACE-44`) | `RaceFixtureFolders.FriendMunLoop` |
 | `friend-nearby` | A sandbox game in which Bob's ships are where Ana's are: a station on a round orbit 250 km over Kerbin, and a lander with a flag 30 m from the ship of `mun-landing-recorded` (`RACE-36`, `RACE-37`) | `RaceFixtureFolders.FriendNearby` |
+| `friend-station-loop` | Ada alone, with a looped made-up flight from the pad to her station and home again: twelve launches, one each 9660 s from 109660 s on. The station has the persistentId of a stock Jumping Flea (`RACE-46`) | `FlownLoopFolders` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(1)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(2)` |
 | `holder-gen3` | And later still: Bela has landed on the Mun, where nobody was before | `RaceFixtureFolders.Holder(3)` |
@@ -37,6 +39,10 @@ shared folder").
   install.
 - `flown-orbit` is not built: it is what a game wrote in a flight, and stays as it was harvested. The
   tests hold only its recordings to the hashes of `TrajectoryCodecIdentity/manifest.tsv`.
+- `friend-duna-loop` and `friend-station-loop` are made-up flights of `LoopRules/ForgedFlights.cs`, looped and shared by the game's own
+  export (`Source/Parsek.Tests/Race/FlownLoopFolders.cs`). The last digits of a planned launch depend on the machine's
+  maths library, so they are not held to the byte: `FlownLoopFoldersTests` holds the loops they tell to the ones told today, and
+  writes them with `PARSEK_WRITE_RACE_FIXTURES=1`.
 - Never edit a file here by hand. The builders are in
   `Source/Parsek.Tests/Generators/RaceFixtureFolders.cs`, and
   `RaceFolderBuilderTests.ACommittedFolder_IsWhatTheWritersMakeToday` reds when a file is not what

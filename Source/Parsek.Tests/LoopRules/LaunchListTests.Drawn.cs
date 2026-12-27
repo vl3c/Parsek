@@ -24,7 +24,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>The flight as a friend's game holds it, its trajectory through the shared file.</summary>
-        private RivalFlight Friends(Recording rec, string save, string temp)
+        private RivalFlight Friends(Recording rec, string save, string temp, Func<RivalFlightHeader, RivalFlightHeader> left = null)
         {
             string own = Path.Combine(save, "Parsek", "Recordings", rec.RecordingId);
             PublicTrajectoryJob job = PublicPayloadFixtures.Trajectory(rec.RecordingId, SidecarContentHash.ComputeFile(own + ".prec"), rec.ParentAnchorRecordingId != null);
@@ -40,7 +40,7 @@ namespace Parsek.Tests.LoopRules
             header.TerminalStateValue = rec.TerminalStateValue;
             header.TerminalPosition = rec.TerminalPosition;
             header.SurfacePos = rec.SurfacePos;
-            var flown = new RivalFlight(header);
+            var flown = new RivalFlight(left != null ? left(header) : header);
             string reason;
             Assert.True(RivalFlightLoader.TryLoadPayload(flown, paths, world.BridgeBodyOf, part => true, out reason), rec.RecordingId + ": " + reason);
             return flown;
@@ -111,12 +111,15 @@ namespace Parsek.Tests.LoopRules
                     RivalLaunch launch = ship.At(from);
                     dates.AddRange(Enumerable.Range(0, 5).Select(k => launch.StartUT + (k + 0.37) * (launch.EndUT - launch.StartUT) / 5));
                 }
+                if (stationSeen != null)
+                    dates.AddRange(DockedDates(loop, n));
                 foreach (double ut in dates.OrderBy(d => d))
                     for (int i = 0; i < all.Count; i++)
                     {
                         Recording rec = all[i];
                         string id = ShipRowId.Recorded(rec.RecordingId);
                         own.Clear();
+                        TurnTheStation(probe, loop, ut);
                         if (unit.MemberIndices.Contains(i))
                         {
                             probe.Member(i, ut, own);
@@ -139,7 +142,7 @@ namespace Parsek.Tests.LoopRules
                             if (!has || !had.Of.IsSame(launch))
                             {
                                 var watch = Stopwatch.StartNew();
-                                had = (launch, ship.AsFlown.MovedCopy(launch.Move, world.BridgeBodyOf, had.Flight, loop.Number));
+                                had = (launch, ship.AsFlown.MovedCopy(launch.Move, world.BridgeBodyOf, had.Flight, loop.Number, stationsSeen));
                                 double ms = watch.Elapsed.TotalMilliseconds;
                                 if (has)
                                 {
@@ -148,12 +151,16 @@ namespace Parsek.Tests.LoopRules
                                     drawn.LongestMs = Math.Max(drawn.LongestMs, ms);
                                 }
                                 copies[id] = had;
+                                HasNothingToLookUp(had.Flight);
                                 positioner.ClearOrbitPlaybackCaches();
                             }
                             copy = had.Flight;
                         }
                         bool there = copy != null && ut >= copy.StartUT && ut <= copy.EndUT && !copy.IsNotDrawnAt(ut);
                         string what = fixture + " launch " + n + " " + rec.RecordingId + " at " + ut.ToString("R") + " (" + (ut - from).ToString("F1") + " in)";
+                        // The own game takes a ship away at the dock; its recording runs on for less than a tenth of a second.
+                        if (there && own.Count == 0 && copy.EndUT - ut < 0.1)
+                            continue;
                         if (there != own.Count > 0)
                         {
                             // A stretch that the own positioner refuses to place is not there for a friend.
@@ -178,6 +185,7 @@ namespace Parsek.Tests.LoopRules
                         bool placed = positioner.TryResolvePlaybackWorldPosition(i, copy, new GhostPlaybackState(), ut, out at);
                         double off = placed ? (at.xzy + world.BodyPos(own[0].Body, ut) - own[0].Pos).magnitude : double.PositiveInfinity;
                         drawn.Places++;
+                        LookAtTheDock(drawn, ships[id], copy, positioner, at, ut);
                         if (OffsetFades(rec, own[0].ReplayUT))
                         {
                             drawn.WorstFading = Math.Max(drawn.WorstFading, off);
