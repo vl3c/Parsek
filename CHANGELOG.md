@@ -38,8 +38,8 @@ Not released yet.
   recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
 - **Watching a loop that starts at an undock stays with the ship** when the next run begins, not the
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
-- **A supply ship that comes a little late to its last dock now reaches the port** before its run
-  ends. (LOOP-BACK-TO-THE-SAME-STATION)
+- **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
+  in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
 - **A ghost in orbit no longer stops for the last seconds of its recording** and falls behind.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
