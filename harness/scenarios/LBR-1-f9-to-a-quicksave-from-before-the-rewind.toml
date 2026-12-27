@@ -27,6 +27,8 @@ tier = "operator"
 # TIMES. A rolls out at 185800, records 185900 to 185930. The rewind lands 15 s before the start,
 # 185885, so B rolls out 85 s after A, outside the 60 s duplicate-rollout window (RW-4). B
 # records 185900 to 185950. The F9 lands at 185930, before B's end.
+# MONEY. The hire is about 71031 (RW-12) and the runway 75000 (RW-1), so about 8500 funds are left
+# for B's 2932.
 # HOW THE CAREER IS READ. `careerCompare` diffs the F5 against a save made after the F9 and one made
 # after B's dates: money, science, buildings, contracts, milestones, kerbals, ships by name with
 # orbit and crew.
@@ -51,6 +53,10 @@ trackingStationIntroDone = true
 kind = "seam"
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # Stock makes the host's first applicants when the Astronaut Complex opens (RW-12), and the save
+  # the rewind loads needs them for the hire (flight 2026-12-27_0821, INVALID, no-applicant).
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "open" },                 expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "close" },                expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
