@@ -10,6 +10,8 @@ Not released yet.
 
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
+- **A supply route that was running switches itself back on after a Re-Fly** that went back to
+  before you made the route. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
