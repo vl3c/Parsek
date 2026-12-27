@@ -461,7 +461,7 @@ the updates below record how each verb arrived.
 > Update (2026-12-23, reworded 2026-12-24): `MissionConfig` takes an optional `olderClock=<UT|true|false>` (applied only
 > on an enable; anything else is `REJECTED older-clock-arg-invalid`, subkind `driver-arg`). A UT
 > puts the loop where the first load of an older save at that UT puts it
-> (`Mission.LoopTrueWindowsFromUT`): the run under way then is finished on the 1.0.5 clock, and
+> (`Mission.LoopTrueWindowsFromUT`, and `LoopRules107FromUT` with it): the run under way then is finished on the 1.0.5 clock, and
 > today's timing follows. `true` leaves the date out, as a 1.0.5 save holds the loop, so a SaveGame
 > and a LoadGame make the hand-over. The reply reads the unit that flies at the current UT. No
 > player path sets it. Additive.

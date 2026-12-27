@@ -97,7 +97,7 @@ namespace Parsek
 
         /// <summary>
         /// The unit on today's timing (<see cref="TryBuildOnItsClock"/>), and for a loop from station to station that
-        /// already ran when its launches began to leave docked time out (<see cref="Mission.LoopShorterStaysFromUT"/>) also the run
+        /// already ran when its launches began to leave docked time out (<see cref="Mission.LoopRules107FromUT"/>) also the run
         /// it finishes first, as it left. Every launch after that run is a fresh loop's, which may turn its path where
         /// this one waited for its stations at their recorded places. A launch announced for later is not flown:
         /// it would stay docked for all of the recorded time. Both are worked out from saved data alone.
@@ -107,12 +107,12 @@ namespace Parsek
         {
             if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
                 return false;
-            double fromUT = mission.LoopShorterStaysFromUT;
+            double fromUT = mission.LoopRules107FromUT;
             // With one date for both, the run at it was on the clock before 1.0.6, and is finished already.
             if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || !IsTimedByItsStations(unit))
                 return true;
             bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
-                => Build(timing.KeepingDockedStays().AsTrial(), out built, out members);
+                => Build(timing.AsOf106().AsTrial(), out built, out members);
             bool ran;
             GhostPlaybackLogic.LoopUnit before;
             using (ParsekLog.SuppressScope())
@@ -139,20 +139,20 @@ namespace Parsek
                     $"until={untilUT.ToString("F1", ic)} newLaunchesFrom={launchesFromUT.ToString("F1", ic)} " +
                     $"turnedBefore={TurnsWithStations(flying)} turnedNow={TurnsWithStations(unit)}");
             }
-            before.RelaunchSchedule?.AnnounceLoopChain(mission.Id, ChainWithStays);
+            before.RelaunchSchedule?.AnnounceLoopChain(mission.Id, ChainOf106);
             return Build(
                 UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, launchesFromUT)),
                 out unit, out memberArray);
         }
 
         // The launches of a loop as it was before its docked stays were cut are kept apart from its own.
-        private const string ChainWithStays = "stays";
+        private const string ChainOf106 = "1.0.6";
 
-        private static string ChainOf(in LaunchSettings settings) => settings.KeepsDockedStays ? ChainWithStays : null;
+        private static string ChainOf(in LaunchSettings settings) => settings.FollowsTimingOf106 ? ChainOf106 : null;
 
         /// <summary>
         /// Today's timing, and for a loop that already ran when that timing began
-        /// (<see cref="Mission.LoopTrueWindowsFromUT"/>, or <see cref="Mission.LoopFirstPassFromUT"/> for one that leaves laps
+        /// (<see cref="Mission.LoopTrueWindowsFromUT"/>, or <see cref="Mission.LoopRules107FromUT"/> for one that leaves laps
         /// out before it lands, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
         /// Both are worked out from saved data alone, so every scene and the route clock hand over at the
         /// same instant, on every load. When no run is under way the earlier clock's next launch still
@@ -172,11 +172,11 @@ namespace Parsek
             double fromUT = mission.LoopTrueWindowsFromUT;
             UnitTiming before = UnitTiming.Earlier();
             // The laps before a landing are left out since later than the rest of today's timing.
-            if (unit.LapsLeftOutSeconds > 0.0 && !double.IsNaN(mission.LoopFirstPassFromUT)
-                && !(mission.LoopFirstPassFromUT <= fromUT))
+            if (unit.LapsLeftOutSeconds > 0.0 && !double.IsNaN(mission.LoopRules107FromUT)
+                && !(mission.LoopRules107FromUT <= fromUT))
             {
-                fromUT = mission.LoopFirstPassFromUT;
-                before = UnitTiming.WithEveryLap();
+                fromUT = mission.LoopRules107FromUT;
+                before = default(UnitTiming).AsOf106();
             }
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
                 || IsSavedClock(mission, unit))
@@ -559,13 +559,11 @@ namespace Parsek
         // its signature byte-identical.
         private static void AppendTimingStart(StringBuilder sb, Mission m)
         {
-            if (m.LoopFirstPassFromUT > m.LoopAnchorUT)
-                sb.Append("FP:").Append(m.LoopFirstPassFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             var ic = CultureInfo.InvariantCulture;
-            if (m.LoopShorterStaysFromUT > m.LoopAnchorUT)
-                sb.Append("SS:").Append(m.LoopShorterStaysFromUT.ToString("R", ic)).Append('|');
+            if (m.LoopRules107FromUT > m.LoopAnchorUT)
+                sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
             sb.Append("TF:").Append(m.LoopTrueWindowsFromUT.ToString("R", ic));

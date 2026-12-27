@@ -70,23 +70,24 @@ namespace Parsek.Tests
             Assert.Equal(9000.0, later.LoopTrueWindowsFromUT);
         }
 
-        // catches: a loop of a save from before the date whose run is over sooner than it was started with, a date that moves
-        // with every load, and one an older build's switch-on or a rewind leaves behind.
+        // The one date of every timing rule that came with 1.0.7: laps left out before a landing, docked time left out.
+        // catches: a loop of a 1.0.6 save, whose other date is old, breaking off its run at the first load of 1.0.7, a date
+        // that moves with every load, and one an older build's switch-on or a rewind leaves behind.
         [Fact]
-        public void TheDateDockedStaysAreCutFrom_IsKeptLikeTheOther()
+        public void TheDateOfTheRulesOf107_IsKeptLikeTheOther()
         {
             var fresh = new Mission("m", "t", "Station run");
-            Assert.Null(Saved(fresh).GetValue("loopShorterStaysFromUT"));
+            Assert.Null(Saved(fresh).GetValue("loopRules107FromUT"));
             MissionStore.SetLoopEnabled(fresh, true, 5000.25);
-            Assert.Equal(5000.25, fresh.LoopShorterStaysFromUT);
-            Assert.Equal(5000.25, fresh.Clone("copy").LoopShorterStaysFromUT);
+            Assert.Equal(5000.25, fresh.LoopRules107FromUT);
+            Assert.Equal(5000.25, fresh.Clone("copy").LoopRules107FromUT);
             Mission back = Mission.Load(Saved(fresh));
-            Assert.Equal(5000.25, back.LoopShorterStaysFromUT);
+            Assert.Equal(5000.25, back.LoopRules107FromUT);
             Assert.Empty(back.UnknownValues);
-            Assert.Single(Saved(back).GetValues("loopShorterStaysFromUT"));
+            Assert.Single(Saved(back).GetValues("loopRules107FromUT"));
 
             ConfigNode node = Saved(fresh);
-            node.RemoveValue("loopShorterStaysFromUT");
+            node.RemoveValue("loopRules107FromUT");
             Mission ran = Mission.Load(node);
             node = Saved(fresh);
             node.SetValue("loopAnchorUT", "6000");
@@ -95,11 +96,28 @@ namespace Parsek.Tests
             foreach (double clockUT in new[] { 9000.0, 12000.0 })
             {
                 Assert.Equal(0, MissionStore.RestampLoopsAheadOfClock(clockUT, false, "test"));
-                Assert.Equal(new[] { 5000.25, 9000.0, 9000.0 }, new[] { back, ran, again }.Select(m => m.LoopShorterStaysFromUT));
+                Assert.Equal(new[] { 5000.25, 9000.0, 9000.0 }, new[] { back, ran, again }.Select(m => m.LoopRules107FromUT));
                 Assert.Equal(new[] { 5000.25, 5000.25, 9000.0 }, new[] { back, ran, again }.Select(m => m.LoopTrueWindowsFromUT));
             }
             MissionStore.RestampLoopsAheadOfClock(8000.0, false, "test");
-            Assert.Equal(8000.0, ran.LoopShorterStaysFromUT);
+            Assert.Equal(new[] { 5000.25, 8000.0 }, new[] { ran.LoopTrueWindowsFromUT, ran.LoopRules107FromUT });
+        }
+
+        // catches: a rule of 1.0.7 that a build of the 1.0.6 timing follows, or a further build of that timing that forgets it.
+        [Fact]
+        public void TheTimingOf106_TurnsEveryRuleOf107Off_AndIsKept()
+        {
+            UnitTiming today = default;
+            Assert.False(today.IsOf106 || today.FliesEveryLap);
+            foreach (UnitTiming timing in new[]
+            {
+                today.AsOf106(), today.AsOf106().AsTrial(), today.AsTrial().AsOf106(), today.AsOf106().FromTheWindowBefore(100.0),
+                today.AsOf106().BeginningAt(50.0, 40.0), UnitTiming.From(10.0).AsOf106(),
+            })
+                Assert.True(timing.IsOf106 && timing.FliesEveryLap && !timing.EarlierRules);
+            // A loop that begins later in its recording leaves no more laps out, but is no 1.0.6 loop for that.
+            Assert.True(today.BeginningAt(50.0, 40.0).FliesEveryLap);
+            Assert.False(today.BeginningAt(50.0, 40.0).IsOf106);
         }
 
         // An older build carries the key along and writes its own anchor when the loop is switched on again
@@ -139,32 +157,6 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 4700.0, 4700.0, 3000.0, 4700.0 }, all.Select(m => m.LoopTrueWindowsFromUT));
         }
 
-        // The date of the one rule that came with 1.0.7 (Mission.LoopFirstPassFromUT) is kept beside it.
-        // catches: a loop of a 1.0.6 save, whose other date is old, breaking off its run at the first load of 1.0.7.
-        [Fact]
-        public void TheDateOfTheLandingOnTheFirstPass_IsStampedAndKeptAlike()
-        {
-            var m = new Mission("m", "t", "from orbit");
-            Assert.Null(Saved(m).GetValue("loopFirstPassFromUT"));
-            MissionStore.SetLoopEnabled(m, true, 1000.5);
-            Assert.Equal(1000.5, m.LoopFirstPassFromUT);
-            Mission back = Mission.Load(Saved(m));
-            Assert.Equal(1000.5, back.LoopFirstPassFromUT);
-            Assert.Empty(back.UnknownValues);
-            Assert.Equal(1000.5, m.Clone("copy").LoopFirstPassFromUT);
-
-            ConfigNode of106 = Saved(m);
-            of106.RemoveValue("loopFirstPassFromUT");
-            Mission loaded = Mission.Load(of106);
-            Store(loaded);
-            MissionStore.RestampLoopsAheadOfClock(9000.0, false, "test");
-            Assert.Equal(new[] { 1000.5, 1000.5, 9000.0 }, new[] { loaded.LoopAnchorUT, loaded.LoopTrueWindowsFromUT, loaded.LoopFirstPassFromUT });
-            MissionStore.RestampLoopsAheadOfClock(12000.0, false, "test");
-            Assert.Equal(9000.0, loaded.LoopFirstPassFromUT);
-            MissionStore.RestampLoopsAheadOfClock(5000.0, false, "test");
-            Assert.Equal(new[] { 1000.5, 5000.0 }, new[] { loaded.LoopTrueWindowsFromUT, loaded.LoopFirstPassFromUT });
-        }
-
         internal static void Store(params Mission[] all)
             => ((List<Mission>)typeof(MissionStore).GetField("missions",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null)).AddRange(all);
@@ -193,21 +185,17 @@ namespace Parsek.Tests
                 new List<Mission> { m }, new List<RecordingTree>(), new List<Recording>(), 30.0);
             var a = new Mission("m", "t", "x") { LoopPlayback = true, LoopAnchorUT = 1000.0 };
             string before = Signature(a);
-            a.LoopTrueWindowsFromUT = a.LoopFirstPassFromUT = 1000.0;
+            a.LoopTrueWindowsFromUT = a.LoopRules107FromUT = 1000.0;
             Assert.Equal(before, Signature(a));
-            a.LoopFirstPassFromUT = 1500.0;
+            a.LoopRules107FromUT = 1500.0;
             Assert.NotEqual(before, Signature(a));
-            a.LoopFirstPassFromUT = 1000.0;
+            a.LoopRules107FromUT = 1000.0;
             a.LoopTrueWindowsFromUT = 2000.0;
             string handed = Signature(a);
             Assert.NotEqual(before, handed);
             a.EarlierCadenceSeconds = 10.0;
             a.EarlierPhaseAnchorUT = 20.0;
             Assert.NotEqual(handed, Signature(a));
-            var b = new Mission("m", "t", "x") { LoopPlayback = true, LoopAnchorUT = 1000.0, LoopShorterStaysFromUT = 1000.0 };
-            Assert.Equal(before, Signature(b));
-            b.LoopShorterStaysFromUT = 2000.0;
-            Assert.NotEqual(before, Signature(b));
         }
     }
 }

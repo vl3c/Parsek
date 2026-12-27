@@ -61,16 +61,12 @@ namespace Parsek
         // as "loopTrueWindowsFromUT". A route's backing mission takes it from its route, never saved.
         public double LoopTrueWindowsFromUT = double.NaN;
 
-        // The same date for one rule that came later: a loop that begins in orbit leaves out the whole laps before
-        // its landing (MissionLoopUnitBuilder.FirstPassLanding). Stamped and moved as the one above; saved sparse
-        // as "loopFirstPassFromUT". NaN = unset, the rule holds from the start. No route needs it.
-        public double LoopFirstPassFromUT = double.NaN;
-
-        // The UT from which on this loop's launches leave docked time in orbit out (TurnedStationsLaunch), stamped with
-        // and like the one above. Later than LoopAnchorUT means the loop ran before: the run under way then is finished as it
-        // left, and every launch after it is a fresh loop's (MissionLoopUnitBuilder.HandOver). NaN = every launch leaves it out;
-        // saved sparse as "loopShorterStaysFromUT". Loops alone: never set on a route's backing mission.
-        public double LoopShorterStaysFromUT = double.NaN;
+        // The UT from which on the timing rules that came with 1.0.7 hold for this loop: whole laps before a landing are left
+        // out (MissionLoopUnitBuilder.FirstPassLanding), and docked time in orbit is (TurnedStationsLaunch). One date for all of
+        // them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
+        // then is finished by the timing of 1.0.6 (UnitTiming.AsOf106). NaN = unset, the rules hold from the start; saved
+        // sparse as "loopRules107FromUT". Loops alone: never set on a route's backing mission.
+        public double LoopRules107FromUT = double.NaN;
 
         // A route's backing mission only, never saved: the clock its delivery cursors were counted on when
         // it was saved, where the save says. It names the clock a run under way was started with.
@@ -213,7 +209,7 @@ namespace Parsek
         internal static readonly HashSet<string> KnownKeys = new HashSet<string>(StringComparer.Ordinal)
         {
             "id", "treeId", "name", "loopPlayback", "loopIntervalSeconds", "loopTimeUnit", "loopAnchorUT",
-            "loopTrueWindowsFromUT", "loopFirstPassFromUT", "loopShorterStaysFromUT",
+            "loopTrueWindowsFromUT", "loopRules107FromUT",
             "collapsed", "selectionSchemaGeneration", "excludedInterval", "foreignDockLink",
             // Retired 2026-11-06 (todo GUI-D6): the coarse per-through-line exclusion nothing ever
             // wrote. Listed so an old save's value is consumed and dropped on the next save rather
@@ -246,8 +242,7 @@ namespace Parsek
             copy.LoopTimeUnit = LoopTimeUnit;
             copy.LoopAnchorUT = LoopAnchorUT;
             copy.LoopTrueWindowsFromUT = LoopTrueWindowsFromUT;
-            copy.LoopFirstPassFromUT = LoopFirstPassFromUT;
-            copy.LoopShorterStaysFromUT = LoopShorterStaysFromUT;
+            copy.LoopRules107FromUT = LoopRules107FromUT;
             copy.EarlierCadenceSeconds = EarlierCadenceSeconds;
             copy.EarlierPhaseAnchorUT = EarlierPhaseAnchorUT;
             copy.Collapsed = Collapsed;
@@ -325,12 +320,9 @@ namespace Parsek
             if (!double.IsNaN(LoopTrueWindowsFromUT))
                 node.AddValue("loopTrueWindowsFromUT",
                     LoopTrueWindowsFromUT.ToString("R", CultureInfo.InvariantCulture));
-            if (!double.IsNaN(LoopFirstPassFromUT))
-                node.AddValue("loopFirstPassFromUT",
-                    LoopFirstPassFromUT.ToString("R", CultureInfo.InvariantCulture));
-            if (!double.IsNaN(LoopShorterStaysFromUT))
-                node.AddValue("loopShorterStaysFromUT",
-                    LoopShorterStaysFromUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!double.IsNaN(LoopRules107FromUT))
+                node.AddValue("loopRules107FromUT",
+                    LoopRules107FromUT.ToString("R", CultureInfo.InvariantCulture));
             node.AddValue("collapsed", Collapsed);
             node.AddValue("selectionSchemaGeneration",
                 (NewerSelectionSchemaGeneration ?? CurrentSelectionSchemaGeneration).ToString(CultureInfo.InvariantCulture));
@@ -382,12 +374,9 @@ namespace Parsek
             if (double.TryParse(node.GetValue("loopTrueWindowsFromUT"),
                     NumberStyles.Float, CultureInfo.InvariantCulture, out double trueWindowsFrom))
                 m.LoopTrueWindowsFromUT = trueWindowsFrom;
-            if (double.TryParse(node.GetValue("loopFirstPassFromUT"),
-                    NumberStyles.Float, CultureInfo.InvariantCulture, out double firstPassFrom))
-                m.LoopFirstPassFromUT = firstPassFrom;
-            if (double.TryParse(node.GetValue("loopShorterStaysFromUT"),
-                    NumberStyles.Float, CultureInfo.InvariantCulture, out double shorterStaysFrom))
-                m.LoopShorterStaysFromUT = shorterStaysFrom;
+            if (double.TryParse(node.GetValue("loopRules107FromUT"),
+                    NumberStyles.Float, CultureInfo.InvariantCulture, out double rules107From))
+                m.LoopRules107FromUT = rules107From;
             if (bool.TryParse(node.GetValue("collapsed"), out bool collapsed))
                 m.Collapsed = collapsed;
 

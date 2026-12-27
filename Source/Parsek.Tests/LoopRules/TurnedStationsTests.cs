@@ -396,7 +396,7 @@ namespace Parsek.Tests.LoopRules
         // The loop as it ran before the update: no launch leaves docked time out before a date far on.
         private static LoopFlight RanBefore(LoopFlight l)
         {
-            l.Mission.LoopShorterStaysFromUT = l.Mission.LoopAnchorUT + 1e9;
+            l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT + 1e9;
             l.Rebuild();
             Assert.True(l.Refusal == null, l.Refusal);
             return l;
@@ -411,7 +411,7 @@ namespace Parsek.Tests.LoopRules
                 Mission = l.Mission.Clone("fresh"),
             };
             fresh.Mission.LoopPlayback = true;
-            fresh.Mission.LoopAnchorUT = fresh.Mission.LoopTrueWindowsFromUT = fresh.Mission.LoopShorterStaysFromUT = ut;
+            fresh.Mission.LoopAnchorUT = fresh.Mission.LoopTrueWindowsFromUT = fresh.Mission.LoopRules107FromUT = ut;
             fresh.Rebuild();
             Assert.Null(fresh.Unit.EarlierRun);
             List<double> at = LaunchTable.First(fresh.Unit, count).Select(x => x.UT).ToList();
@@ -422,9 +422,9 @@ namespace Parsek.Tests.LoopRules
         // The same loop from the update on: saved and loaded at `now`, where the date is set.
         private static LoopFlight UpdatedAt(LoopFlight l, double now)
         {
-            l.Mission.LoopShorterStaysFromUT = double.NaN;
+            l.Mission.LoopRules107FromUT = double.NaN;
             RestampAt(l.Mission, now);
-            Assert.Equal(now, l.Mission.LoopShorterStaysFromUT);
+            Assert.Equal(now, l.Mission.LoopRules107FromUT);
             return l.Reload(now);
         }
 
@@ -491,7 +491,7 @@ namespace Parsek.Tests.LoopRules
             l = UpdatedAt(l, updated);
 
             RestampAt(l.Mission, back);
-            Assert.Equal(back, l.Mission.LoopShorterStaysFromUT);
+            Assert.Equal(back, l.Mission.LoopRules107FromUT);
             l = l.Reload(back);
             Assert.True((PlaceAt(l, back) - was).magnitude < 1.0);
             Assert.Equal(old[1].UT, GhostPlaybackLogic.LastLoopLaunchUT(l.Unit, back), 3);
@@ -500,7 +500,7 @@ namespace Parsek.Tests.LoopRules
 
             // On from there, and back to a time after the date: the same launches.
             RestampAt(l.Mission, next + 500.0);
-            Assert.Equal(back, l.Mission.LoopShorterStaysFromUT);
+            Assert.Equal(back, l.Mission.LoopRules107FromUT);
             l = l.Reload(next + 500.0);
             Assert.Equal(next, GhostPlaybackLogic.LastLoopLaunchUT(l.Unit, next + 500.0), 3);
         }

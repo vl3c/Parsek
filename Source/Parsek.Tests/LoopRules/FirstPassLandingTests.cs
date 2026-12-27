@@ -169,7 +169,7 @@ namespace Parsek.Tests.LoopRules
             double loadUT = launchUT + 0.5 * (old.SpanEndUT - old.SpanStartUT);
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(old, loadUT, out _, out double endUT));
 
-            l.Mission.LoopFirstPassFromUT = loadUT;
+            l.Mission.LoopRules107FromUT = loadUT;
             l.Mission.LoopTrueWindowsFromUT = since106 ? l.Mission.LoopAnchorUT : loadUT;
             l.Build();
             Assert.NotNull(l.Unit.EarlierRun);
@@ -182,7 +182,7 @@ namespace Parsek.Tests.LoopRules
             // Loaded again later it says the same, and one switched on today finishes nothing.
             LoopFlight again = l.Reload(loadUT + 60.0);
             Assert.Equal(endUT, again.Unit.EarlierRun.UntilUT, 2);
-            l.Mission.LoopTrueWindowsFromUT = l.Mission.LoopFirstPassFromUT = l.Mission.LoopAnchorUT;
+            l.Mission.LoopTrueWindowsFromUT = l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
             l.Build();
             Assert.Null(l.Unit.EarlierRun);
         }
@@ -242,14 +242,14 @@ namespace Parsek.Tests.LoopRules
             double turn = old.OverlapCadenceSeconds, span = old.SpanEndUT - old.SpanStartUT;
             double lastLaunchUT = old.PhaseAnchorUT + 5 * turn, loadUT = lastLaunchUT + share * turn;
 
-            l.Mission.LoopFirstPassFromUT = rewound ? loadUT + 9.5 * turn : loadUT;
-            l.Mission.LoopTrueWindowsFromUT = since106 ? l.Mission.LoopAnchorUT : l.Mission.LoopFirstPassFromUT;
+            l.Mission.LoopRules107FromUT = rewound ? loadUT + 9.5 * turn : loadUT;
+            l.Mission.LoopTrueWindowsFromUT = since106 ? l.Mission.LoopAnchorUT : l.Mission.LoopRules107FromUT;
             if (rewound)
             {
                 MissionStore.ResetForTesting();
                 MissionTrueWindowsTests.Store(l.Mission);
                 MissionStore.RestampLoopsAheadOfClock(loadUT, false, "test");
-                Assert.Equal(loadUT, l.Mission.LoopFirstPassFromUT);
+                Assert.Equal(loadUT, l.Mission.LoopRules107FromUT);
             }
             l = l.Reload(loadUT);
 
@@ -301,7 +301,7 @@ namespace Parsek.Tests.LoopRules
             double step = old.OverlapCadenceSeconds, span = old.SpanEndUT - old.SpanStartUT;
             Assert.True(step > 1.4 * GhostPlaybackLogic.UnitLaunchCadenceSeconds(today));
             double loadUT = old.PhaseAnchorUT + 25.3 * step;
-            l.Mission.LoopFirstPassFromUT = loadUT;
+            l.Mission.LoopRules107FromUT = loadUT;
             l = l.Reload(loadUT);
             Assert.Equal(handsOver, l.Unit.LapsLeftOutSeconds > 0.0);
             Assert.Contains(log, x => x.Contains("timing hand-over") && x.Contains(handsOver ? "finishes=runs-under-way" : "finishes=never"));
