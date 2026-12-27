@@ -10,6 +10,8 @@ Not released yet.
 
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
+- **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
+  long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -36,6 +38,8 @@ Not released yet.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
+  begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
