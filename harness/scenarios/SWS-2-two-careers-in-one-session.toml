@@ -35,14 +35,14 @@ id = "SWS-2-two-careers-in-one-session"
 # FAST-LANE CHECKLIST: 1 SWS-1 has one career. 2 two short WarpToUT waits. 3-5 n/a. 6 `none`:
 # deterministic. 7 above. 8-9 owed. Verifiers read A only: the lane ends in it.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0526`, 139 s).
 # =====================================================================================
 tier = "operator"
 description = "Two played careers in one session: cs-career-mun4, with 34 recordings, a looping mission and a Re-Fly slot open on a fresh pad split, is left for the main menu; a second career with recordings of its own is loaded, holds nothing of the first, flies and commits a mission, is quit and read back unchanged; then the first is loaded again: the career save, the rewind point, the loop's anchor and cadence are what they were, no id of the other career appears, the slot still opens a Re-Fly (discarded), and LedgerGroundTruth closes it."
 instanceProfile = "stock-tree"
 tags = ["SWS-2", "career", "ledger", "save-switch", "main-menu", "refly", "refly-discard", "stash",
         "unfinished-flights", "mission-loop", "save-compare", "editor", "ground-truth",
-        "ingame-batch", "timeline-ops", "pending-flight"]
+        "ingame-batch", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

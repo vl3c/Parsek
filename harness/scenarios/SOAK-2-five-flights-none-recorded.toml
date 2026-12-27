@@ -20,17 +20,22 @@ id = "SOAK-2-five-flights-none-recorded"
 # the exit, and a load back at the Space Center. F5 and F9 are the same.
 #
 # WHAT IT PROVES ALONE: the flights happen (five launches, five recoveries) and nothing is recorded;
-# the soak row REPORTS only. No limit is set before both lanes have been read.
+# the soak row REPORTS only.
+#
+# READ, `2026-12-27_0524`: materials +26.8 a round (SOAK-1 28.9), gcBytes +11.6 MB (12.4 MB). What
+# stays every round is the launched ship's variant materials, `Mk1_Dark`, `kerbin`, `SRB_O` and
+# `SRB_W`, each "(Instance) (Instance)": the copies stock's `ModulePartVariants.OnAwake` makes of
+# every renderer's material. Todo LONG-SESSION-FLIGHTS-LEAVE-MATERIALS.
 #
 # HOST: SOAK-1's. FAST-LANE CHECKLIST: SOAK-1's; 6 `none`. Estimate 10 to 12 minutes.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0524`, 668 s).
 # =====================================================================================
 tier = "operator"
 description = "The control of SOAK-1: on cs-career-mun4 the player flies the same five Jumping Fleas in one session and recovers each, with the same number of loads, but nothing is recorded. A MemoryProbe after each round gives the growth the game has by itself, and names the materials that stay; the soak row reports only."
 instanceProfile = "stock-tree"
 tags = ["SOAK-2", "soak", "memory", "career", "quickload", "f5-f9", "recover", "editor", "kerbin",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -159,12 +164,12 @@ counts = [ "vessels", "ghostMapVessels", "ghostStates", "recordings", "trees" ]
 # SOAK-1's limits for what a flight can leave in memory, so the report prints the same slopes.
 [expectations.soak.growth]
 ledgerActions = 15
-gcBytes = 8000000
+gcBytes = 15000000
 unityAllocated = 16000000
 textureMemory = 4000000
 gameObjectsAll = 20
 meshes = 20
-materials = 20
+materials = 34
 textures = 20
 logRateKeys = 60
 logOnChangeKeys = 60

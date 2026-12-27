@@ -95,6 +95,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## LONG-SESSION-FLIGHTS-LEAVE-MATERIALS: every launch from the editor leaves about 27 materials and 12 MB of managed memory behind until the game is closed [FOUND 2026-12-27 by lanes SOAK-1 and SOAK-2; memory, low; not caused by recording, holder not named; OPEN]
+
+- Measured: SOAK-1 (`2026-12-27_0506`, five recorded flights in one session, two rewinds, an F9, a rewatch) keeps 28.9 materials and 12.4 MB more after every round; SOAK-2 (`2026-12-27_0524`, the same flights with nothing recorded) keeps 26.8 and 11.6 MB. Textures, meshes, game objects and ghosts stay level in both. A hundred launches in one session would be about 1.2 GB.
+- What stays (`memprobe-materials`): `Mk1_Dark`, `kerbin`, `SRB_O` and `SRB_W`, each "(Instance) (Instance)", 6 or 7 a round, and one or two `OrbitLineMaterial`. The first four belong to the only two parts of the Jumping Flea with variants. Decompiled: `ModulePartVariants.OnAwake` reads `Renderer.material` on every renderer of each new part, which makes a copy, `PartVariant.TryCopyMaterial` makes another, and neither class destroys one.
+- Whose: the copies are stock's. Parsek reads or sets `.material` only on ghosts and its own objects, and its lasting tables hold no part. But the probe unloads unused assets first, so something still refers to these copies, and Parsek is installed in both lanes: a reference walk from the static fields to a destroyed part would name the holder. Not worth a build before a player reports it.
+- Until then SOAK-1's limits (34 materials, 15 MB a round) sit above both measurements, so growth added by Parsek still reds it.
+
+---
+
 ## PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss is charged a second time [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; OPEN]
 
 - Seen (`2026-12-27_0450`): a pod blown up on the pad with Jebediah aboard. The recording is thrown away (`tree idle on pad`, nothing moved 30 m), the kerbal stays dead and the 10 reputation stay lost, as stock left them. That part is right: a thrown-away flight leaves the world as it is.

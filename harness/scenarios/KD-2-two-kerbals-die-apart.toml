@@ -34,14 +34,14 @@ id = "KD-2-two-kerbals-die-apart"
 # between the deaths, to tell them apart after the rewind. 4-5 n/a. 6 `none`: deterministic. 7 above.
 # 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0530`, 170 s).
 # =====================================================================================
 tier = "operator"
 description = "Two kerbals die at different moments of one flight: on cs-career-mun4 a craft with two capsules drops one on the pad, the kerbal in it dies while the player flies the other, and the flown one dies half a minute later. The commit files one reputation loss per death, each on the ship its kerbal died on; after a Rewind to Launch the first loss lands at the first death, the second at the second, the reputation ends where it was before the rewind, and LedgerGroundTruth closes the career against KSP's own save."
 instanceProfile = "stock-tree"
 tags = ["KD-2", "career", "ledger", "reputation", "kerbal-death", "crew-loss", "background",
         "controlled-child", "rewind", "rewind-to-launch", "editor", "ground-truth", "ingame-batch",
-        "timeline-ops", "pending-flight"]
+        "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

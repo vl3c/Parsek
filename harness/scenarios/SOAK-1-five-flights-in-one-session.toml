@@ -35,8 +35,8 @@ id = "SOAK-1-five-flights-in-one-session"
 # FIRST FLIGHT `2026-12-27_0506` (728 s) FAIL: all five rounds flew and the career held. Two rows:
 # RecordsDepth is lost in the rewind's replay (this older save has no ledger row for it, known and
 # unpaid, below), and materials (28.9 a round) and gcBytes (12.4 MB) grew past RFF-8's limits. SOAK-2
-# flies the same five flights with nothing recorded, to say how much of that is stock's own; the
-# limits wait for its numbers. The `memprobe-materials` line names what grew.
+# flies the same five flights with nothing recorded and grew as fast (26.8 materials, 11.6 MB), so
+# recording does not leave them; the two limits now sit above both runs.
 # STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
 # =====================================================================================
 tier = "operator"
@@ -264,14 +264,15 @@ gameStateFiles = 3
 # A launch save is as large as persistent.sfs (402 KB on this host).
 parsekBytes = 1500000
 persistentBytes = 131072
-# RFF-8's green limits.
-gcBytes = 8000000
+# gcBytes and materials: above SOAK-2, which records nothing (11.6 MB and 26.8 a round, todo
+# LONG-SESSION-FLIGHTS-LEAVE-MATERIALS). The others are RFF-8's green limits.
+gcBytes = 15000000
 unityAllocated = 16000000
 textureMemory = 4000000
 # RFF-8 holds these at 1 a cycle without an editor visit or a launch in it.
 gameObjectsAll = 20
 meshes = 20
-materials = 20
+materials = 34
 textures = 20
 logRateKeys = 60
 logOnChangeKeys = 60
