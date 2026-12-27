@@ -14,7 +14,7 @@ tier = "operator"
 #   - the hold can only name a part: `stored-part:evaChute`. Beside a resource the token always
 #     names the resource (RVR-16 could not reach it).
 #
-# HOST: rover-relay-c-parts-only, PARTLY EDITED, NOT FLOWN: rover-relay-c-recorded (a real drive)
+# HOST: rover-relay-c-parts-only, PARTLY EDITED: rover-relay-c-recorded (a real drive)
 # with its two fuel transfers edited out of the recorded amounts
 # (`harness/tools/build_rover_relay_c_parts_only.py`). The parts and the ships are as flown.
 # Replace it when a drive that moves only parts has been flown and recorded.
@@ -37,11 +37,11 @@ tier = "operator"
 # GUESSES UNTIL THE FLIGHT: that evaChute is the part the hold names (the order is RVR-20's
 # measured one), and nothing else.
 # FAST LANE: RVR-8's steps, two jumps, one boot, no waits. Expected wall about 3 minutes.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
-description = "A route whose stops move stored parts and no resource at all. Run 1 takes three parts from rover B and leaves four at rover A, which fills A's slots; run 2 is held at its launch as DestinationFull naming a stored part, and asks B for nothing. LiquidFuel stays 200 in both rovers throughout. NOT FLOWN YET."
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0839`, 57 s).
+description = "A route whose stops move stored parts and no resource at all. Run 1 takes three parts from rover B and leaves four at rover A, which fills A's slots; run 2 is held at its launch as DestinationFull naming a stored part, and asks B for nothing. LiquidFuel stays 200 in both rovers throughout."
 instanceProfile = "stock-minimal"
 tags = ["RVR-33", "logistics", "route", "multi-stop", "inventory-delivery", "destination-full",
-        "sandbox", "recorded-fixture", "pending-flight"]
+        "sandbox", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-parts-only"

@@ -9,8 +9,9 @@ id = "TSD-2-no-terminate-before-a-later-flight"
 # and he terminates it.
 #
 # THE RULE, READ FROM THE CODE. A plain rewind takes every ship a committed later flight uses out
-# of the world (ParsekScenario.ApplyRewindVesselHolds, `Rewind held vessel for its committed
-# future`), so the Tracking Station has no such ship to select: the terminate is refused with
+# of the world: here the spawn strip does it (RewindSpawnScope, `superseding-continuation-replays`,
+# read in flight 2026-12-27_0835), where it does not the vessel hold does
+# (ParsekScenario.ApplyRewindVesselHolds). So the Tracking Station has no such ship to select: the terminate is refused with
 # `tsterminate-vessel-not-found`. A held ship that is still in the world has its Delete button
 # greyed (Patches/ClaimedVesselDisposalPatches.cs), which answers `tsterminate-button-locked`; LS-2
 # plays that hold on the Fly button. Both are the rule, so the lane takes either.
@@ -146,14 +147,14 @@ committedTrees = { min = 7, max = 7 }
 [expectations.logContracts]
 required = [
   # ---- the ship leaves the world at the rewind, for its second flight ----
-  "MISSIONMARK label=tsd2-before-rewind ut=(?:(?!MISSIONMARK label=tsd2-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='Jumping Flea' ",
+  "MISSIONMARK label=tsd2-before-rewind ut=(?:(?!MISSIONMARK label=tsd2-rewound )[\\s\\S])*?Rewind strip scope: strip spawned pid=[0-9]+ of 'Jumping Flea' \\(id=[0-9a-f]{32}\\) via superseding-continuation-replays:[0-9a-f-]{32,36}\\s",
   # ---- so the Tracking Station has nothing to terminate (or a greyed button) ----
-  "Rewind held vessel for its committed future: pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?tsterminate rejected reason=tsterminate-(?:vessel-not-found|button-locked) pid=\\1 ",
+  "Rewind strip scope: strip spawned pid=([0-9]+) of 'Jumping Flea' [\\s\\S]*?MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?tsterminate rejected reason=tsterminate-(?:vessel-not-found|button-locked) pid=\\1 ",
   "MISSIONMARK label=tsd2-rewound ut=(?:(?!MISSIONMARK label=tsd2-refused )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
 
   # ---- once, real, after its second flight; and then it may be terminated ----
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-crossed ut=",
-  "MISSIONMARK label=tsd2-crossed ut=(?:(?!MISSIONMARK label=tsd2-terminated )[\\s\\S])*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?tsterminate complete pid=\\1 vessel=Jumping Flea ",
+  "MISSIONMARK label=tsd2-crossed ut=(?:(?!MISSIONMARK label=tsd2-terminated )[\\s\\S])*?readvesselresources vessel index=0 rec=[0-9a-f-]{32,36} found=true pid=([0-9]+) name='Jumping Flea' [\\s\\S]*?tsterminate complete pid=\\1 vessel=Jumping Flea ",
   "MISSIONMARK label=tsd2-crossed ut=(?:(?!MISSIONMARK label=tsd2-terminated )[\\s\\S])*?Vessel terminated recorded: vessel='Jumping Flea' pid=[0-9]+ ",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-crossed ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd2-terminated ut=",
   "MISSIONMARK label=tsd2-terminated ut=(?:(?!MISSIONMARK label=tsd2-gone )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",

@@ -6,7 +6,7 @@ tier = "operator"
 # recording, at once lets a small ship go, and commits both. He re-flies the small one from the
 # split and merges, then re-flies the big one and merges, then presses Rewind to Launch. After
 # each step the ship he did not fly must come back once, and in the end both, once each.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0835`, 223 s).
 #
 # WHAT COULD BREAK. (a) The rewind point is written about half a second after the split, so it
 # is about 1.7 s after the lab's start: the lab is under way when the Re-Fly lands, on the edge
@@ -31,7 +31,7 @@ description = "A tender is undocked about a second after the recording of its la
 instanceProfile = "stock-minimal"
 tags = ["ESP-2", "early-separation", "undock", "refly", "rewind-to-separation", "rewind",
         "rewind-to-launch", "stash-slot", "end-spawn", "tracking-station", "leaf-placement",
-        "kerbin", "science-mode", "pending-flight"]
+        "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"

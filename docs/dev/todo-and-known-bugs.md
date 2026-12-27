@@ -21,13 +21,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; read from the log and the code, not looked at in a flight; OPEN]
+
+- A ship is flown to orbit and left there, another mission is flown, then the ship is taken up again from the Tracking Station. Rewind to Launch of the mission in between lands while the ship should be waiting in orbit. It is taken out of the world, which is right (its second flight is ahead), but no ghost stands in for it until that flight starts. A player who flies near it in between sees nothing there. Evidence on the PC: `automation\results-archive\2026-12-27_0835_TSD-2-no-terminate-before-a-later-flight`.
+- Cause: the ship is removed by the rewind's spawn strip (`Rewind strip scope: strip spawned pid=... via superseding-continuation-replays`), one step before `ApplyRewindVesselHolds`, and only a held ship gets the waiting ghost. Its first recording is over and reads `historical-not-replayed`. REWIND-HOLD-MISSES-CROSS-TREE-ADOPTED-VESSEL (todo v10) closed the same gap for ships adopted by an inventory transfer only.
+- Not harmed: the ship comes back once at the end of its second flight, and nothing can use it before that. Outside flight a waiting ship is hidden anyway (owner, 2026-10-22).
+- Idea: keep the vessel for the hold when its own recording is over at the landing time and the continuation starts after it, as the adopted case does. A rewind to before the first flight must still strip it.
+
+---
+
 ## ~~REFLOWN-SHIP-LOST-AFTER-A-REWIND: a ship you re-flew for a shorter time than its old flight never comes back after a rewind~~ [FOUND 2026-12-27 by lane ESP-2's first flight; older than 1.0.7; Re-Fly and rewind, high; FIXED 2026-12-27]
 
 - Seen: a lab flies until UT 500, its flight is re-flown from the separation, ends at UT 378 and is merged. A Rewind to Launch then replays both ships, and only the other one becomes a real ship again. The lab, with its kerbals, is in no later world. Evidence on the PC: `automation\results-archive\2026-12-27_0809_ESP-2-split-in-first-two-seconds-then-reflies`.
 - Cause: a rewind first marks each recording whose ship a later recording flies on, so only the last one puts the ship back (`MarkSupersededTerminalSpawnsForContinuedSources`). The old flight stays in the save as a replaced one, has the same ship and ended later, so it was taken for the continuation of the Re-Fly. A replaced flight does not play and puts nothing back. It needs a ship that stood in the world before the rewind, and a Re-Fly that ended before the old flight did.
 - Fix: a recording a Re-Fly replaced never marks another one; the flight that replaced it does. A mark a save already holds is cleared at the load and at the next commit or rewind when it names the old version of the marked recording's own flight (`ClearImpossibleTerminalSpawnSupersedeMarks`, `WasReplacedByOwnLine`), also on a later piece of the new flight. The ship then comes back at the next rewind to before its end.
 - Mirror case, kept: an earlier mission's ship that the replaced flight had flown on stays marked, and the Re-Fly marks it from then on, so no second ship appears.
-- Tests: `TreeCommitServiceUnitTests` (`ContinuationAReFlyReplaced_IsRefused`, `ShipCarriedOnByAReplacedFlight_IsMarkedByTheReFly`, `ClearsTheMarkOfAReplacedOldFlight`). Lane ESP-2 flies it again.
+- Tests: `TreeCommitServiceUnitTests` (`ContinuationAReFlyReplaced_IsRefused`, `ShipCarriedOnByAReplacedFlight_IsMarkedByTheReFly`, `ClearsTheMarkOfAReplacedOldFlight`). Lane ESP-2 flew green on the fix, run `2026-12-27_0835`.
 
 ---
 
