@@ -139,7 +139,7 @@ namespace Parsek
                 Element = LineElement(line),
                 Location = LineLocation(line),
                 Duration = ctx.Duration(plan.EndUT - plan.StartUT),
-                Result = ProfileLabels.Outcome(plan.Terminal, plan.EndBody),
+                Result = ProfileLabels.Outcome(plan),
                 IsReflown = line.Reflown,
                 IsClipped = line.ExcludedSpans.Count > 0,
             };
@@ -493,7 +493,7 @@ namespace Parsek
         {
             string body = plan.EndBody;
             if (placedIn != null && string.Equals(body, placedIn.Body, StringComparison.Ordinal)) body = null;
-            return ProfileLabels.Outcome(plan.Terminal, body);
+            return ProfileLabels.Outcome(plan.Terminal, body, plan.EndsEscaping);
         }
 
         /// <summary>
@@ -679,10 +679,11 @@ namespace Parsek
                         ? "own ship absorbed into the partner" : "partner absorbed";
                 case ProfilePhaseKind.SuborbitalHop:
                 case ProfilePhaseKind.Flight:
-                case ProfilePhaseKind.Flyby:
                 case ProfilePhaseKind.AtmosphericFlyby:
                 case ProfilePhaseKind.JetpackFlight:
                     return double.IsNaN(p.MaxAltitude) ? "" : "reached " + ProfileLabels.Distance(p.MaxAltitude);
+                case ProfilePhaseKind.Flyby:
+                    return double.IsNaN(p.ClosestAltitude) ? "" : "closest " + ProfileLabels.Distance(p.ClosestAltitude);
                 case ProfilePhaseKind.Drive:
                     return double.IsNaN(p.DriveDistance) ? "" : ProfileLabels.Distance(p.DriveDistance) + " driven";
                 case ProfilePhaseKind.Unclassified:

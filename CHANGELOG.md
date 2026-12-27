@@ -18,6 +18,8 @@ Not released yet.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
   (LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP)
+- **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
+  "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -82,6 +84,8 @@ Not released yet.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
+- **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
+  and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 
 ## 1.0.6
 

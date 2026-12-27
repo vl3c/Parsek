@@ -258,10 +258,13 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- A ship that was left on the ground stands there for the rest of the launch, in flight and on the map: near a planet that no
+  piece of the flight is at then, a ground-fixed sample is not turned at all (`LaunchCutClock.IsLeftBehind`).
 - What was recorded relative to another ship of the flight, such as the last minutes of a lander that comes back to its waiting
   mother ship, is drawn from the ship's own ground-fixed samples (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), which take the
   turn. The other ship's recorded pose does not when that ship was recorded as an orbit: the lander was drawn up to hundreds
-  of km away. A station the launch is timed to is the real one and stands where it is (`MissionRelaunchSchedule.StationsMet`).
+  of km away. Past its last sample there it goes on along its own path for up to 3 s, then beside the other ship's turned
+  orbit (`ParsekFlightGhostPositioner.TurnOrbitAnchorWithTheShip`). A station the launch is timed to is the real one and stands where it is (`MissionRelaunchSchedule.StationsMet`).
 - A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
   that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
 - The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them
@@ -270,6 +273,10 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   elements cannot tell: a small bend beside the cut gives the halves other numbers and is joined all the same.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
   shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- A stage the ship drops on an arc falls from the ship there, on an orbit of its own (`StageOnAnArc`): off the same side and as
+  fast as recorded, and only where something was recorded or predicted for it: a hole stays a hole. It ends with the
+  arc: where the clock waits or leaves something out, and at the next planet's edge. Where something of it was recorded or
+  predicted at that planet it is drawn on there, turned with that part. One dropped in a weak pass is not drawn.
 - A launch holds orbits and no samples. Wherever it has no orbit, or a predicted one, a ghost is placed on a view of the
   same launch that has the recording's samples and sections in it (`ReaimedTrajectory.DrawnSourceAt`), so a climb, a
   landing and a stay are drawn, a part dropped beside its ship is not taken for one with nothing recorded, and a stage

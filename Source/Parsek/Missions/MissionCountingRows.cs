@@ -123,7 +123,7 @@ namespace Parsek
                 MissionLeg last = null;
                 if (lastKeptId != null)
                     flight.RawStructure.LegsById.TryGetValue(lastKeptId, out last);
-                lastShown.EndEvent = MissionCompositionBuilder.TerminalName(last?.TerminalStateValue);
+                lastShown.EndEvent = MissionCompositionBuilder.TerminalName(last?.TerminalStateValue, last?.EndsEscaping == true);
             }
             Chain(shown);
             if (keptAfter.Count > 0)

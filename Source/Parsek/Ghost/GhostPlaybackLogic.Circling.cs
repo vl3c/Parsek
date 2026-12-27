@@ -274,15 +274,16 @@ namespace Parsek
 
         // A launch of a tour turns every part of the flight by a turn of its own, and one turned to its moon the whole path. The
         // pose of another ship of it, such as the mother ship a lander comes back to, is its recorded one where that ship was
-        // recorded as an orbit, which no launch flies; the ship's own samples take the turn. A real station stands where it is:
-        // off a tour only a vessel known to have come with the flight counts.
+        // recorded as an orbit, which no launch flies; the ship's own samples take the turn, and so does the moment between two
+        // such stretches that the second of them would draw. A real station stands where it is: off a tour only a vessel known
+        // to have come with the flight counts.
         private static bool IsBesideAShipOfItsTour(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
         {
             bool tour = unit.DrawsEachLaunch;
             if (!tour && (unit.OwnShips == null || (unit.Launches.PathTurn == null && !AimsEachLaunch(unit))))
                 return false;
             List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
-            int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
+            int s = StationLeaveBlend.DrawnSectionAt(sections, loopUT);
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
                 && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
                 && (tour ? !unit.MeetsTheStationOf(sections[s].anchorRecordingId)

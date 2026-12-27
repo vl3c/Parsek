@@ -64,6 +64,10 @@ namespace Parsek
     {
         internal const string SnapshotSituationEscaping = "ESCAPING";
 
+        /// <summary>The ending word of a flight on its way out (EscapingEnding), next to
+        /// "Orbiting" and "Suborbital".</summary>
+        internal const string EndingWord = "Escaping";
+
         private const string LogTag = "Extrapolator";
 
         /// <summary>Spawn UTs this close to the terminal orbit's own UT need no propagation.</summary>
