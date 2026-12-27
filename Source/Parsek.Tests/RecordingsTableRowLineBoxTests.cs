@@ -84,14 +84,15 @@ namespace Parsek.Tests
             Assert.Matches(@"rowNameLabel\s*=\s*NewRowTextStyle\(bold:\s*false", code);
             Assert.Matches(@"rowBlockHeaderLabel\s*=\s*NewRowTextStyle\(bold:\s*false", code);
             Assert.DoesNotContain("GUI.skin.label, GUILayout.ExpandWidth(true)", code);
+            Assert.DoesNotContain("GUI.skin.label, KeptGUILayout.Fill", code);
             Assert.DoesNotMatch(@"GUILayout\.Label\(""""\s*,\s*GUILayout\.Width\(ColW_Index\)\)", code);
 
             string groupTree = File.ReadAllText(Path.Combine(UiDir(), RecordingsTableUISourceFiles.GroupTree));
-            Assert.Contains("rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)", groupTree);
+            Assert.Contains("rowFolderHeaderLabel, KeptGUILayout.Fill)", groupTree);
             string stash = File.ReadAllText(Path.Combine(UiDir(), RecordingsTableUISourceFiles.UnfinishedFlights));
             Assert.Contains("rowFolderHeaderLabel,", stash);
             // The rename arrow in its 15 px box draws with no cell inset.
-            Assert.Contains("GUILayout.Label(arrow, rowRenameArrowLabel, GUILayout.Width(15))", groupTree);
+            Assert.Contains("GUILayout.Label(arrow, rowRenameArrowLabel, KeptGUILayout.Width(15))", groupTree);
         }
 
         // catches: a body row control left with the skin's own vertical margins, which add a gap

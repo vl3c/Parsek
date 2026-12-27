@@ -13,6 +13,11 @@ namespace Parsek
         private readonly VisibleRowList rowList =
             new VisibleRowList("missions-tab-draw", "Missions tab");
 
+        // The texts of the drawn rows, kept between passes.
+        private readonly KeptRowTexts figures = new KeptRowTexts();
+        private readonly KeptLabels vesselLabels = new KeptLabels();
+        private readonly KeptLabels summaryLabels = new KeptLabels();
+
         // The IMGUI name of the open edit field, null when none is open.
         private string OpenEditFieldName()
         {

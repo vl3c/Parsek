@@ -155,12 +155,12 @@ namespace Parsek
             List<MissionEventRow> digest, bool included, bool isLast)
         {
             bool loopAuthoring = ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode);
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Enable));
             if (!loopAuthoring)
             {
                 // Same single blank cell the roster-atom rows draw, so the column stays aligned.
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Index));
             }
             else
             {
@@ -168,7 +168,7 @@ namespace Parsek
                 // linked mission (the spanned tree set widens), so it needs to say what it does.
                 bool toggled = RewatchEditLock.Toggle("mission-partner-include", included,
                     PartnerJourneyCheckboxContent,
-                    GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
+                    KeptGUILayout.FullHeight(ColW_Index));
                 if (toggled != included)
                 {
                     if (toggled) mission.IncludedForeignDockLinkIds.Add(link.LinkId);
@@ -227,11 +227,11 @@ namespace Parsek
                         + FormatLinkLoiterGap(tree, link)),
                     MissionPresentation.PartnerJourneyTooltip),
                 1, false);
-            GUILayout.Label(KSPUtil.PrintDateCompact(link.DockUT, true),
-                compositionCellLabel, GUILayout.Width(ColW_StartTime));
+            GUILayout.Label(figures.Date(link.DockUT),
+                compositionCellLabel, KeptGUILayout.Width(ColW_StartTime));
             DrawEventCell(eventWord, null, compositionCellLabel, ColW_StartEvent);
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndEvent));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndTime));
             GUI.color = prevColor;
             DrawInteractGoTo(mission, goToRecordingId, partnerMission,
                 link.ForeignVesselName, link.LinkId);
@@ -248,11 +248,11 @@ namespace Parsek
             if (!BeginRow(RowKindDockPartner, mission, row.SourceBranchPointId))
                 return 1;
 
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Enable));
             // No include toggle: the dock is this tree's own, so there is no foreign journey
             // to pull in. The same single blank cell the roster-atom rows draw.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Index));
             float indent = RecordingsTableUI.SelfConnectorIndent(1);
             if (indent > 0f)
                 GUILayout.Space(indent);
@@ -263,12 +263,12 @@ namespace Parsek
                     + MissionPresentation.EscapeRichText(
                         MissionPresentation.BuildRecordedDockPartnerLabel(row.PartnerText))),
                 1, false);
-            GUILayout.Label(KSPUtil.PrintDateCompact(row.UT, true),
-                compositionCellLabel, GUILayout.Width(ColW_StartTime));
+            GUILayout.Label(figures.Date(row.UT),
+                compositionCellLabel, KeptGUILayout.Width(ColW_StartTime));
             DrawEventCell(MissionPresentation.RecordedDockEventWord(row.Verb), null,
                 compositionCellLabel, ColW_StartEvent);
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndEvent));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndTime));
             DrawInteractGoTo(mission, row.GoToRecordingId, null, row.PartnerText,
                 row.SourceBranchPointId);
             GUILayout.EndHorizontal();

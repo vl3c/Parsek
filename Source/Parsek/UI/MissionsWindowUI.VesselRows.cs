@@ -101,11 +101,11 @@ namespace Parsek
             // since the selection it reports only means something to a loop Basic cannot see.
             bool greyed = loopAuthoring && inclusion == MissionVesselInclusion.None;
 
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
 
             // Blank enable slot (see DrawCompositionRow): first column totals the recordings
             // tab's [enable+index] width so vessel names line up with the recordings "Name".
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Enable));
 
             // Per-vessel include checkbox (Advanced): writes the vessel's own EXPLICIT interval
             // keys. Click on a fully-included vessel excludes everything; click on a None OR
@@ -117,7 +117,7 @@ namespace Parsek
             {
                 bool shownChecked = inclusion != MissionVesselInclusion.None;
                 bool toggled = RewatchEditLock.Toggle("mission-vessel-include", shownChecked, VesselIncludeCheckboxContent,
-                    GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
+                    KeptGUILayout.FullHeight(ColW_Index));
                 if (toggled != shownChecked)
                 {
                     bool include = inclusion != MissionVesselInclusion.All;
@@ -131,7 +131,7 @@ namespace Parsek
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Index));
             }
 
             Color prevColor = GUI.color;
@@ -148,8 +148,6 @@ namespace Parsek
             string partial = loopAuthoring && inclusion == MissionVesselInclusion.Partial
                 ? " (partial)" : "";
             string phrase = row.EventPhrase ?? "";
-            string wide = connector + caret + MissionPresentation.EscapeRichText(row.VesselName) + partial
-                + (phrase.Length > 0 ? "   " + MissionPresentation.EscapeRichText(phrase) : "");
             // The event chain can outrun the cell, so the full chain rides the tooltip - along
             // with the vessel's final composition ("pod x1, crew x2"), which the flattened row
             // no longer prints inline and which Basic (no interval expansion) could otherwise
@@ -160,11 +158,8 @@ namespace Parsek
                 : null;
             string renameRefusal = MissionPresentation.VesselRowRenameRefusalByRow(row);
             bool renameLocked = RewatchEditLock.IsLocked;
-            string tooltip = MissionPresentation.VesselRowTooltip(phrase, aboard,
-                renameRefusal == null && !renameLocked);
-            if (renameRefusal == null && renameLocked)
-                tooltip = RewatchEditLock.AppendRenameLockedHover(tooltip);
-            var wideContent = new GUIContent(wide, tooltip);
+            GUIContent wideContent = VesselRowContent(vesselLabels.Next(), connector, caret,
+                row.VesselName, partial, phrase, aboard, renameRefusal == null, renameLocked);
 
             if (renaming)
                 DrawVesselRowRenameField();
@@ -174,12 +169,12 @@ namespace Parsek
 
             // The vessel's whole span + bounding events. The start-event cell reuses the T1.4
             // dock-partner naming (relevant when a vessel's line BEGINS at a dock/board).
-            GUILayout.Label(KSPUtil.PrintDateCompact(row.StartUT, true), compositionCellLabel,
-                GUILayout.Width(ColW_StartTime));
+            GUILayout.Label(figures.Date(row.StartUT), compositionCellLabel,
+                KeptGUILayout.Width(ColW_StartTime));
             DrawStartEventCell(row.Intervals[0], ctx);
             DrawEventCell(row.EndEvent, null, compositionCellLabel, ColW_EndEvent);
-            GUILayout.Label(KSPUtil.PrintDateCompact(row.EndUT, true), compositionCellLabel,
-                GUILayout.Width(ColW_EndTime));
+            GUILayout.Label(figures.Date(row.EndUT), compositionCellLabel,
+                KeptGUILayout.Width(ColW_EndTime));
 
             GUI.color = prevColor;
 
@@ -249,12 +244,12 @@ namespace Parsek
 
             // MinHeight floors the row at the recordings-table row stride so the rows do not pack
             // too tightly (label-only cells alone measure shorter than a recordings row).
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
 
             // Blank enable slot (no per-row enable in missions) so the first column totals the
             // recordings tab's [enable+index] width and the vessel name lines up with the
             // recordings "Name" column. The include checkbox then sits in the index slot, under "#".
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Enable));
 
             // Include checkbox on every interval / branch (no cascade - unchecking drops just this
             // segment); a blank cell on roster atoms - and on every row in Basic, which hides the
@@ -270,13 +265,13 @@ namespace Parsek
                 // The tooltip is the F2 fix (T1.5): this checkbox is LOOP-UNIT membership, not ghost
                 // visibility - the effect no player would guess from an unlabelled tick box.
                 bool toggled = RewatchEditLock.Toggle("mission-interval-include", shownChecked, IntervalIncludeCheckboxContent,
-                    GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
+                    KeptGUILayout.FullHeight(ColW_Index));
                 if (toggled != shownChecked)
                     ApplyIntervalInclusion(mission, node.HeadLegId, toggled);
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Index));
             }
 
             Color prevColor = GUI.color;
@@ -321,17 +316,17 @@ namespace Parsek
             // parent's span, so their time columns stay blank.
             if (!node.IsAtom)
             {
-                GUILayout.Label(KSPUtil.PrintDateCompact(node.StartUT, true), compositionCellLabel, GUILayout.Width(ColW_StartTime));
+                GUILayout.Label(figures.Date(node.StartUT), compositionCellLabel, KeptGUILayout.Width(ColW_StartTime));
                 DrawStartEventCell(node, ctx);
                 DrawEventCell(node.EndEvent, null, compositionCellLabel, ColW_EndEvent);
-                GUILayout.Label(KSPUtil.PrintDateCompact(node.EndUT, true), compositionCellLabel, GUILayout.Width(ColW_EndTime));
+                GUILayout.Label(figures.Date(node.EndUT), compositionCellLabel, KeptGUILayout.Width(ColW_EndTime));
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_StartTime));
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_StartEvent));
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_StartTime));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_StartEvent));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndEvent));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndTime));
             }
 
             GUI.color = prevColor;
@@ -504,8 +499,8 @@ namespace Parsek
             ChapterSelectionState state = MissionChapters.ClassifyChapterState(
                 chapter.IntervalKeys, mission.ExcludedIntervalKeys);
 
-            GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Enable));
+            GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Enable));
 
             // Tri-state as ONE always-drawn Toggle plus a text marker, rather than swapping in a
             // different control for Mixed: swapping would change the control count mid-frame the
@@ -526,7 +521,7 @@ namespace Parsek
             {
                 bool shownChecked = state != ChapterSelectionState.AllExcluded;
                 bool toggled = RewatchEditLock.Toggle("mission-chapter-include", shownChecked, ChapterIncludeCheckboxContent,
-                    GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
+                    KeptGUILayout.FullHeight(ColW_Index));
                 if (toggled != shownChecked)
                 {
                     int changed = MissionChapters.ApplyChapterToggle(
@@ -539,7 +534,7 @@ namespace Parsek
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Index));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Index));
             }
 
             // The dimming and the "[~]" marker report the loop selection, so they go with the
@@ -624,7 +619,32 @@ namespace Parsek
             string tip = MissionPresentation.BuildEventCellTooltip(text, full, clips);
             if (tip != null)
                 content.tooltip = tip;
-            GUILayout.Label(content, style, GUILayout.Width(width));
+            GUILayout.Label(content, style, KeptGUILayout.Width(width));
+        }
+
+        /// <summary>A vessel row's wide cell. Every argument goes into the label's inputs.</summary>
+        internal static GUIContent VesselRowContent(KeptLabels.Label label, string connector, string caret,
+            string vesselName, string partial, string phrase, string aboard, bool renameable, bool renameLocked)
+        {
+            label.Inputs.Text(connector);
+            label.Inputs.Text(caret);
+            label.Inputs.Text(vesselName);
+            label.Inputs.Text(partial);
+            label.Inputs.Text(phrase);
+            label.Inputs.Text(aboard);
+            label.Inputs.Flag(renameable);
+            label.Inputs.Flag(renameLocked);
+            if (label.Inputs.End())
+            {
+                string wide = connector + caret + MissionPresentation.EscapeRichText(vesselName) + partial
+                    + (phrase.Length > 0 ? "   " + MissionPresentation.EscapeRichText(phrase) : "");
+                string tooltip = MissionPresentation.VesselRowTooltip(phrase, aboard,
+                    renameable && !renameLocked);
+                if (renameable && renameLocked)
+                    tooltip = RewatchEditLock.AppendRenameLockedHover(tooltip);
+                label.Content = new GUIContent(wide, tooltip);
+            }
+            return label.Content;
         }
 
         // ----- the ship-row rename (owner ruling 2026-12-04) -----
@@ -833,10 +853,10 @@ namespace Parsek
         // name column), plus a blank Interact cell.
         private void DrawBlankDataCells()
         {
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_StartTime));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_StartEvent));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndEvent));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_EndTime));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_StartTime));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_StartEvent));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndEvent));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_EndTime));
             DrawInteractBlank();
         }
     }

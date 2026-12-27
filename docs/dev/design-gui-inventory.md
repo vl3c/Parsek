@@ -1330,7 +1330,7 @@ then in Career the Funds and Science cells (headers `Funds` / `Sci`; Science mod
 right-aligned in the row's colour: what is spendable at the row's UT
 (`SpendableCurve.SpendableAt`, the ledger's curve installed by every walk), in the short floored
 format of `TimelineResourceColumns.FormatCompact` (`950`, `12.5k`, `1.52m`), blank while it
-repeats the drawn row above except on the first row in view and the first row after the now
+repeats the drawn row above except on the first row that can be read and the first row after the now
 divider (`TimelineResourceColumns.ShouldPrint`; always one Label either way, so Layout and
 Repaint emit the same controls; texts recomputed only when the cached timeline or a curve
 object changes, `RefreshResourceCellsIfStale`), a

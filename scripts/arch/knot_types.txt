@@ -414,6 +414,7 @@ RewindPointAuthor                       core
 RewindPointAuthorContext                core
 RewindPointDiskUsage                    core
 RewindPointReaper                       core
+RewindSlotClaims                        core
 RewindSpawnScope                        core
 RewindVesselHold                        core
 RosterRow                               core

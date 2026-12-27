@@ -392,8 +392,8 @@ namespace Parsek
                     compositionWideCellLabel.CalcHeight(content, w));
                 clicked = asButton
                     ? GUILayout.Button(content, compositionWideCellLabel,
-                        GUILayout.ExpandWidth(true), GUILayout.Height(h))
-                    : Label(content, GUILayout.ExpandWidth(true), GUILayout.Height(h));
+                        KeptGUILayout.ExpandWidth(h))
+                    : Label(content, KeptGUILayout.ExpandWidth(h));
             }
             else
             {
@@ -551,8 +551,8 @@ namespace Parsek
         /// <c>RecordingsTableUI.SortColumnIndexForTesting</c> is one, and an out-of-range
         /// write is ignored.
         ///
-        /// <para>No cache to invalidate here, unlike the Recordings tab's: this tab sorts its
-        /// row list live in the draw pass, and the header click's own callback only
+        /// <para>No cache to invalidate here, unlike the Recordings tab's: the kept row order
+        /// compares the sort column on every pass, and the header click's own callback only
         /// logs.</para>
         /// </summary>
         internal int SortColumnIndexForTesting
@@ -1244,6 +1244,9 @@ namespace Parsek
         {
             EnsureStyles();
             rowList.BeginTiming();
+            figures.BeginPass();
+            vesselLabels.BeginPass();
+            summaryLabels.BeginPass();
 
             // No per-pass mode latch here: every gate in this tab reads
             // ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode) at its own draw
@@ -1389,13 +1392,9 @@ namespace Parsek
             rowList.BeginRows(scrollPos.y, (int)ParsekUI.AppliedUiComplexityMode,
                 pendingRevealMissionId != null, OpenEditFieldName());
 
-            // Per-tree index numbers (1-based, in committed-tree order); renaming a mission
-            // never changes it.
-            Dictionary<string, int> treeIndex = BuildTreeIndexMap(trees);
-
             // Snapshot + sort for display, so a store change made from inside the draw loop
             // takes effect next frame.
-            var ordered = BuildSortedMissionRows(missions, trees, treeIndex);
+            List<(Mission mission, int index)> ordered = GetSortedMissionRows(missions, trees);
             int missionCount = 0;
             int rowCount = 0;
             for (int i = 0; i < ordered.Count; i++)

@@ -57,7 +57,8 @@ namespace Parsek
         /// <summary>True when the last Layout left no row out, so every row's rect is real.</summary>
         internal bool DrewEveryRow => window.DrewEveryRow;
 
-        /// <summary>The row the last <see cref="BeginRow"/> asked about is the topmost one in view.</summary>
+        /// <summary>The row the last <see cref="BeginRow"/> asked about is the topmost one whose
+        /// first line of text can be read.</summary>
         internal bool AtFirstRowInView => window.AtFirstRowInView;
 
         /// <summary>Right after BeginScrollView (and the list's own box), on every event.</summary>

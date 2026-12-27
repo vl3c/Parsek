@@ -34,6 +34,12 @@ Not released yet.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 - **The first load after starting KSP is faster** in a career with many save files.
   (LOAD-SLOW-MANY-SAVES)
+- **The Recordings tab opens faster in a long career,** and opens all its folders without a long
+  stop. (RECORDINGS-TAB-SLOW-FIRST-FRAME)
+- **Fewer short stops with the Recordings or Missions window open** in a long career.
+  (LIST-WINDOW-HITCH-EVERY-5-S)
+- **The Timeline's first readable row always shows Funds and Science,** also when the row above it
+  is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
 
 ---
 

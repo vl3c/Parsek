@@ -729,6 +729,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether Verbose lines are being written and
+        /// <see cref="VerboseOnChange(string,string,string,string)"/> was never called for this
+        /// identity, so the next call prints.
+        /// </summary>
+        internal static bool IsFirstState(string subsystem, string identity)
+            => IsKeyedVerboseOn && !string.IsNullOrEmpty(identity)
+                && !onChangeStateByIdentity.ContainsKey(new StateKey(subsystem, identity));
+
+        /// <summary>
+        /// Stores the state of an <see cref="IsFirstState"/> identity and prints nothing: for a
+        /// pass that meets hundreds of identities at once and says so in one line. A later
+        /// change still prints.
+        /// </summary>
+        internal static void NoteState(string subsystem, string identity, string stateKey)
+            => StoreFirstChange(new StateKey(subsystem, identity), stateKey ?? string.Empty);
+
+        /// <summary>
         /// The state of an identity composed by <see cref="ComposeKey"/>, or null when nothing was
         /// printed under it. For a caller that repeats the same state for many identities every
         /// frame: it holds this and counts the repeat with <see cref="CountOnChangeRepeat"/>, which
