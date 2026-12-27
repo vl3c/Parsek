@@ -53,6 +53,7 @@ namespace Parsek
             // KerbalsModule's static constructor alone would not run until something first
             // touched that type - which a save load can reach only after stamping.
             KerbalsModule.EnsureTerminalStampObserverInstalled();
+            EscapingEnding.LiveBodies = RecordingOptimizer.ResolveBodyFacts;
 
             var assembly = typeof(ParsekHarmony).Assembly;
             var harmony = new Harmony(HarmonyId);

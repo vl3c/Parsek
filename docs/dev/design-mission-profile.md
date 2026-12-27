@@ -315,7 +315,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
 | Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
 | Transfer | `Transfer to <Body>` / `Return to <launch body>` / `<Body> free return` / `Escape from <Body>` (4.8.4) | start of the departure maneuver out of an orbit (the LAST one when the orbit was raised over several revolutions, owner ruling 2026-12-03, 4.8.3) or end of an injection | the end of the capture maneuver (burn or aerocapture), a direct entry, on an airless body the braking maneuver of a straight-down arrival or else the low band, or, after an SOI exit into a bound clear orbit, the point where that orbit becomes a stay (4.8.3 ii) |
-| Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit, however low the pass went (the low band and the air are part of it) | the exit from that body's SOI, moons included: a moon passed on the way is a flyby of its own INSIDE the planet's, and so is an `Atmospheric flyby` inside its body's. `reached` counts heights over the fly-by's own body only. A body the line never left again (it fell in, was captured, or the recording stopped) has no flyby |
+| Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit, however low the pass went (the low band and the air are part of it) | the exit from that body's SOI, moons included: a moon passed on the way is a flyby of its own INSIDE the planet's, and so is an `Atmospheric flyby` inside its body's. Its result is how low it went over its own body (`closest 10 km`; below, 4.6). A body the line never left again (it fell in, was captured, or the recording stopped) has no flyby |
 | Rendezvous | `Rendezvous with <partner>` | the first burn of the earliest maneuver the walk back from the dock reaches, never before the partner is in the SOI (section 4.5) | the dock |
 | Docked | `Docked to <partner>` / `Docked: <partner> aboard` | dock | undock, or the line's end |
 | Deorbit | `Deorbit` (atmosphere body) | start of the maneuver that drops Pe into the atmosphere from an orbit the ship was staying in (4.8.3) | first atmosphere entry |
@@ -353,7 +353,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Touchdown / Splashdown | `Touchdown` / `Splashdown` | surface boundary at the end of a descent / reentry (splashdown when the terminal or the boundary point says splashed) |
 | Re-flown | `Flown again from here` | the rewind UT of a supersede bridge (section 5) |
 | Recovery | `Recovered` | terminal Recovered |
-| End | `End: Orbiting Kerbin`, `End: Landed`, `End: Destroyed` | terminal state (the Log's `FormatEndLabel` words); none for a leg that ends Docked / Boarded into a line that continues |
+| End | `End: Orbiting Kerbin`, `End: Escaping Sun`, `End: Landed`, `End: Destroyed` | terminal state (the Log's `FormatEndLabel` words; a SubOrbital ending whose last orbit ahead leaves its body reads `Escaping`, `EscapingEnding`, owner report 2026-12-27); none for a leg that ends Docked / Boarded into a line that continues |
 
 Fairing jettison, landing gear, lights, solar panels, antennas, RCS, throttle and robotics are Log
 material, never profile rows (Q10, Q14).
@@ -672,8 +672,12 @@ side after the undock is named, never expanded, when it belongs to another missi
 - Mission summary: the Summary block of section 3 (bodies and landing sites, crew and EVA time,
   career results, craft facts) plus the total duration in the root row. Maximum altitude appears only
   as the result of a phase that shows no orbit: a suborbital flight, an aircraft flight, an aborted
-  ascent, a flyby (`reached 85 km`; owner decision 2026-11-22), from the frame points at the
-  per-section maximum.
+  ascent, an atmospheric flyby (`reached 85 km`; owner decision 2026-11-22), from the frame points
+  at the per-section maximum. A flyby of a body shows its closest approach instead
+  (`closest 10 km`, `ProfilePhase.ClosestAltitude`; owner report 2026-12-27: its maximum altitude is
+  only where the sphere of influence begins): the lowest recorded point over that body, and the low
+  point of each orbit it flew on rails or has predicted ahead when that stretch passes through it.
+  The Summary's bodies include the ones passed in a flyby.
 
 ### 4.7 Data gaps
 

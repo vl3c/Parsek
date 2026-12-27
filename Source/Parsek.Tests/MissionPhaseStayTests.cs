@@ -464,10 +464,10 @@ namespace Parsek.Tests
             Assert.Equal("Transfer to Jool[Jool flyby[Entered Jool SOI, Bop flyby[Entered Bop SOI, Left Bop SOI], Left Jool SOI]]",
                 Tree(plan.Phases[1]));
             Assert.Equal("Sun orbit[]", Tree(plan.Phases[2]));
-            // The only height recorded in physics is over Bop: Jool's fly-by claims none.
+            // Bop's low point is Bop's fly-by's figure: Jool's reads Jool's own path.
             ProfilePhase jool = plan.Phases[1].SubPhases[0];
-            Assert.True(double.IsNaN(jool.MaxAltitude), Trace(plan));
-            Assert.Equal(low ? 33000 : double.NaN, jool.SubPhases[0].MaxAltitude);
+            Assert.InRange(jool.ClosestAltitude, 33999999, 34000001);
+            Assert.InRange(jool.SubPhases[0].ClosestAltitude, low ? 23999 : 24109, low ? 24001 : 24111);
         }
 
         // catches: `Jool flyby` on a probe that passed Pol and then fell into Jool (V's Poll 1):

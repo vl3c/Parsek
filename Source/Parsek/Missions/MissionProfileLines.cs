@@ -431,7 +431,11 @@ namespace Parsek
         {
             var parts = new List<string>();
             if (!string.IsNullOrEmpty(existing)) parts.Add(existing);
-            foreach (Recording d in debris) parts.Add(DebrisEnding(DebrisLineTerminal(d, treeRecordings)));
+            foreach (Recording d in debris)
+            {
+                Recording tip = DebrisLineTip(d, treeRecordings);
+                parts.Add(EscapingEnding.Is(tip) ? "escaping" : DebrisEnding(tip?.TerminalStateValue));
+            }
             return string.Join(", ", parts.ToArray());
         }
 
@@ -441,16 +445,18 @@ namespace Parsek
         /// there the last piece of its chain in the tree ends the piece. Pure.
         /// </summary>
         internal static TerminalState? DebrisLineTerminal(Recording d, Dictionary<string, Recording> treeRecordings)
+            => DebrisLineTip(d, treeRecordings)?.TerminalStateValue;
+
+        private static Recording DebrisLineTip(Recording d, Dictionary<string, Recording> treeRecordings)
         {
-            if (d == null) return null;
-            if (treeRecordings == null || !LinkedOldTip.Is(d, treeRecordings.Values))
-                return d.TerminalStateValue;
+            if (d == null || treeRecordings == null || !LinkedOldTip.Is(d, treeRecordings.Values))
+                return d;
             Recording tip = d;
             foreach (Recording r in treeRecordings.Values)
                 if (r != null && r.ChainBranch == d.ChainBranch && r.ChainIndex > tip.ChainIndex
                     && string.Equals(r.ChainId, d.ChainId, StringComparison.Ordinal))
                     tip = r;
-            return tip.TerminalStateValue;
+            return tip;
         }
 
         internal static string DebrisEnding(TerminalState? t)
@@ -659,7 +665,8 @@ namespace Parsek
                 return;
             }
             if (t == TerminalState.Docked || !t.HasValue) return;
-            line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = ut, Terminal = t, Biome = last.EndBiome });
+            line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = ut, Terminal = t, Biome = last.EndBiome,
+                Escaping = EscapingEnding.Is(last) });
         }
 
         private static BranchPoint FindBranchPoint(RecordingTree tree, string id)

@@ -43,6 +43,8 @@ namespace Parsek
         public bool Collapsed;
         // End: the terminal state of the line's last piece.
         public TerminalState? Terminal;
+        // End: that ending is suborbital and its path ahead leaves the body.
+        public bool Escaping;
         public string Biome;
         // FlagPlanted: the body the flag stands on (null: read from the line) and the kerbal
         // who planted it.
@@ -212,6 +214,8 @@ namespace Parsek
         public ProfileOrbit FirstOrbit;
         public ProfileOrbit LastOrbit;
         public double MaxAltitude = double.NaN;
+        // Flyby: how low the ship came over the body it passed.
+        public double ClosestAltitude = double.NaN;
         public double ExitAltitude = double.NaN;
         public double DriveDistance = double.NaN;
         public string Biome;
@@ -251,6 +255,8 @@ namespace Parsek
         public readonly List<ProfilePhase> Phases = new List<ProfilePhase>();
         public readonly List<ProfileDataGap> Gaps = new List<ProfileDataGap>();
         public TerminalState? Terminal;
+        // A SubOrbital Terminal whose path ahead leaves EndBody (EscapingEnding).
+        public bool EndsEscaping;
         public string EndBody;
         // The end of the flown data when the finalizer's prediction carries the line on from
         // there (4.9 conclusion 5); NaN when the line has no predicted tail.

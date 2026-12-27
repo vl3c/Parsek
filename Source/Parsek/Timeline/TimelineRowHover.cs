@@ -237,6 +237,7 @@ namespace Parsek
                 case TerminalState.Orbiting:
                     return string.IsNullOrEmpty(body) ? "Ends in orbit." : "Ends orbiting " + body + ".";
                 case TerminalState.SubOrbital:
+                    if (EscapingEnding.Is(end)) return "Ends escaping " + end.TerminalOrbitBody + ".";
                     return string.IsNullOrEmpty(body) ? "Ends sub-orbital." : "Ends sub-orbital over " + body + ".";
                 case TerminalState.Destroyed: return "Ends destroyed.";
                 case TerminalState.Recovered: return "Ends recovered.";

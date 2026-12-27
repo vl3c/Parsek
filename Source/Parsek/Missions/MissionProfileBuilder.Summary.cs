@@ -42,7 +42,7 @@ namespace Parsek
                 int phases = CountPhases(plan.Phases);
                 sb.Append("; ").Append(phases.ToString(Ic)).Append(phases == 1 ? " phase" : " phases");
             }
-            string outcome = ProfileLabels.Outcome(plan.Terminal, plan.EndBody);
+            string outcome = ProfileLabels.Outcome(plan);
             if (!string.IsNullOrEmpty(outcome)) sb.Append("; ends ").Append(outcome);
             sb.Append('.');
             string aboard = FinalComposition(ctx.Profile, line);
@@ -331,12 +331,19 @@ namespace Parsek
         {
             var bodies = new List<string>();
             foreach (MissionProfileLine l in drawn)
-                foreach (ProfilePhase p in l.Plan.Phases)
-                {
-                    AddDistinct(bodies, p.Body);
-                    AddDistinct(bodies, p.TargetBody);
-                }
+                AddBodies(bodies, l.Plan.Phases);
             return bodies.Count == 0 ? null : "Bodies: " + string.Join(", ", bodies.ToArray());
+        }
+
+        // A phase's body, the ones passed inside it (a flyby is a sub-phase), then its target.
+        private static void AddBodies(List<string> bodies, List<ProfilePhase> phases)
+        {
+            foreach (ProfilePhase p in phases)
+            {
+                AddDistinct(bodies, p.Body);
+                AddBodies(bodies, p.SubPhases);
+                AddDistinct(bodies, p.TargetBody);
+            }
         }
 
         private static void AddDistinct(List<string> list, string s)
@@ -475,7 +482,7 @@ namespace Parsek
             var parts = new List<string>();
             foreach (MissionProfileLine l in drawn)
             {
-                string outcome = ProfileLabels.Outcome(l.Plan.Terminal, l.Plan.EndBody);
+                string outcome = ProfileLabels.Outcome(l.Plan);
                 parts.Add((l.IsPerson ? "EVA: " + l.Name : l.Name) + (string.IsNullOrEmpty(outcome) ? "" : " (" + outcome + ")"));
             }
             return parts.Count == 0 ? null : "Vessels: " + string.Join("; ", parts.ToArray());

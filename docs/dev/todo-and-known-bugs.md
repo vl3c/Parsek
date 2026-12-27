@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FLYBY-ENDS-SUBORBITAL: a fly-by that leaves its last body is shown as ended suborbital~~ [FOUND 2026-12-27 by the owner on an Eeloo fly-by; Missions, Recordings, Timeline and Profile words, medium; FIXED 2026-12-27]
+
+- Seen: a probe passed Eeloo 10 km up and leaves the Sun for good. The Missions row, its summary line, the Mission Log and the Profile all said Suborbital. The Profile also gave `reached 115,056 km` for the pass (the edge of Eeloo's sphere), and the Summary's bodies left Eeloo out.
+- Cause: the path was read right. The finalizer had followed it past Eeloo's sphere and stored the open orbit round the Sun. But KSP's ESCAPING is stored as `SubOrbital`, and every screen printed that.
+- Fix: the stored ending stays (spawn, Re-Fly and the map read it). The screens ask `EscapingEnding` instead: the last orbit ahead is open, or reaches past the body's sphere, and its low point is clear of the ground and the air or already passed. Then the word is `Escaping`, with the body where one is shown (`End: Escaping Sun`). A hop, and an open path into the ground, stay suborbital. Old recordings read right too.
+- Also: a fly-by's result is `closest 10 km` (`ProfilePhase.ClosestAltitude`: the recorded points, and the low point of each orbit flown on rails or still ahead), the Summary counts bodies passed in a fly-by, and the Missions summary line goes on to the body of the last orbit (`Kerbin, Sun, Eeloo, Sun`).
+- Tests: `EscapingEndingTests`.
+
+---
+
 ## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
 - Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.

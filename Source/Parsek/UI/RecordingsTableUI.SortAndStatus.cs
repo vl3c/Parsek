@@ -91,10 +91,15 @@ namespace Parsek
             if (rec.TerminalStateValue.HasValue)
             {
                 statusTextIsTerminalState = true;
-                return rec.TerminalStateValue.Value.ToString();
+                return TerminalStatusWord(rec);
             }
             return "past";
         }
+
+        /// <summary>The ending word of a finished recording's Status cell and of its folder's.</summary>
+        private static string TerminalStatusWord(Recording rec)
+            => EscapingEnding.Is(rec)
+                ? EscapeTrajectoryTerminal.EndingWord : rec.TerminalStateValue.Value.ToString();
 
         /// <summary>
         /// The place half of a recording row's Status hover: an EVA's "EVA from vessel" (the
