@@ -1,0 +1,137 @@
+schema = 1
+id = "RACE-45-thirty-loops"
+tier = "operator"
+# =====================================================================================
+# THREE FRIENDS WITH TEN LOOPS EACH: WHAT THIRTY LOOPS COST A FRAME
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.7, 15.6). AUTHORED 2026-12-27, never flown.
+#
+# WHAT IT PROVES. Dan joins a race in which Ada, Bela and Cora loop ten missions each (`fixtures/race/thirty-loops`): twelve
+# hops that leave every 600 s, twelve ships to an orbit that leave once a turn of Kerbin, and six flights past the Mun
+# told launch by launch. At 99900 s a ship of each is under way and on the map, and all rivals together take under 5 ms
+# of a frame, as thirty flights do in RACE-38. A warp of 900000 s flies some 19000 launches past, up to thirty of them new in a frame;
+# at 999900 s the thirty are there again at the same cost, and in the Tracking Station too.
+#
+# WHAT IT DOES NOT PROVE. Where each ship is (RACE-43, RACE-44, the tests). The cost of real recordings, which are larger than the
+# generator's. The cost of ships close by: these are all far away, so none is built.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race45LaneLogTests (xUnit), as RACE-43 has it; the `lane cost:` lines are typed.
+#
+# PRE-REGISTERED READINGS:
+#   - `loopShips` under 30 in the `[RivalStore] built` line: read its `notLooped[reason]`.
+#   - `meanMs=` of 5 or more: thirty loops cost a third of a frame. A finding for the frame budget (design 15.6): the lines on
+#     the map go first (the plan's third question). The `lane cost:` lines DURING the warp are not gated; read them as well.
+#   - `onMap=` under 48: thirty ships of loops, and eighteen that are where a flight left them; some have no icon.
+#   - `[RivalLane] stopped for this scene`: the lane threw, a product defect.
+#
+# TIME. One boot, one new game, one launch, warps of 1000000 s at the fastest rate the ground allows, one visit of the
+# Tracking Station: about 200 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has more than two loops; (2) explicit UTs; (3)-(5) no burns, and
+# 40 s at normal speed twice because the cost is written each ten seconds; (6) retry none, nothing in it is random;
+# (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the
+# first green flight.
+# =====================================================================================
+description = "Three friends with ten loops each (multiplayer R7-12): a ship of all thirty loops is on the map in flight, before and after a warp over thousands of launches, and in the Tracking Station, for under 5 ms of a frame."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-45", "career", "new-game", "editor", "tracking-station", "rivals", "loop"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/thirty-loops"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" },expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" },expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race45-joined" },                           expect = "OK" },
+
+  # ---- on the runway while a ship of each loop is under way: the cost of three times ten seconds ----
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "99860" },                                      expect = "OK", budget = 300 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race45-under-way" },                        expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "99900", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "EnterMapView",                                                                   expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin" },                                  expect = "OK" },
+  { cmd = "CaptureScreenshot",args = { label = "race45-map" },                              expect = "OK" },
+  { cmd = "ExitMapView",                                                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race45-steady" },                           expect = "OK" },
+  # ---- and after a warp over thousands of launches ----
+  { cmd = "WarpToUT",         args = { ut = "999860" },                                     expect = "OK", budget = 300 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race45-warped" },                           expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "999900", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race45-steady-again" },                     expect = "OK" },
+
+  # ---- the Tracking Station ----
+  { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1000500", maxRate = "50" },                    expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot",args = { label = "race45-station" },                          expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race45-station" },                          expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["join", "rival-loops"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- thirty loops, and each has its ship ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},1,10,30/30 rival2=p_2{32},1,10,30/30 rival3=p_3{32},1,10,30/30\\s[\\s\\S]*?MISSIONMARK label=race45-joined ut=",
+  "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=3 flights=30 unplayable=0 [^\\n]* loopShips=30\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=30 [^\\n]*loopShips=30\\s[\\s\\S]*?MISSIONMARK label=race45-under-way ut=",
+
+  # ---- all on the map, for under 5 ms a frame, before and after the warp ----
+  "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-9 [\\s\\S]*?MISSIONMARK label=race45-steady ut=",
+  "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_2{32} rec=bela-9 [\\s\\S]*?MISSIONMARK label=race45-steady ut=",
+  "MISSIONMARK label=race45-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_3{32} rec=cora-9 [\\s\\S]*?MISSIONMARK label=race45-steady ut=",
+  "MISSIONMARK label=race45-under-way ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=\\d+ ghosts=\\d+ onMap=48 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on ghosts=48\\s[\\s\\S]*?MISSIONMARK label=race45-steady ut=",
+  "MISSIONMARK label=race45-warped ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=\\d+ ghosts=\\d+ onMap=48 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on ghosts=48\\s[\\s\\S]*?MISSIONMARK label=race45-steady-again ut=",
+
+  # ---- in the Tracking Station too: thirty, and the eighteen that are where a flight left them. Each step of the count
+  # stops at the next line of its kind, or a red lane would be searched for hours ----
+  "MISSIONMARK label=race45-steady-again ut=[\\s\\S]*?\\[RivalLane\\] station lane built flights=30 loopShips=30\\s(?:(?:(?!map vessel built )[\\s\\S])*map vessel built player=p_[123]{32} rec=(?:ada|bela|cora)-\\d ){48}[\\s\\S]*?MISSIONMARK label=race45-station ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

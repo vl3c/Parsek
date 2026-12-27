@@ -2424,6 +2424,8 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 318 s, green 2026-12-27 | The end date passes in a flight: the later orbit does not count, and is told once |
 | RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | 98 s, green 2026-12-27 | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
 | RACE-43-friends-loop | R7-12 | operator | no (launch) | 229 s, green 2026-12-27 | A friend's looped hop leaves three times and is gone when the loop was turned off; a looped ship to an orbit is right after a warp over ten launches |
+| RACE-44-friends-mun-loop | R7-12 | operator | no (launch) | 240 s expected | A friend's loop to the Mun, told launch by launch: climb, coast and Mun over three launches, after a warp over ten, and in the Tracking Station until the last is over |
+| RACE-45-thirty-loops | R7-12 | operator | no (launch) | 200 s expected | Three friends with ten loops each: all on the map for under 5 ms of a frame, before and after a warp over thousands of launches |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

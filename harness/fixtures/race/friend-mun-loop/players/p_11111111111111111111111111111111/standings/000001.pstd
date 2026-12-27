@@ -1,0 +1,196 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 50000
+	LOOK
+	{
+		displayName = Ada
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-mun
+			tree = tree-ada-mun
+			startUT = 22000
+			endUT = 50000
+			prec = b03406bb7ca7f85a
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-mun
+			hash = 16e70fa3a74a4acf
+			proof = 0ce29e0de8c645ffde55931d8a0829a006af9a557e2a857e70f36e9c5a3252c4
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Mun/Flyby
+			ut = 38513
+			recordingId = ada-mun
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-mun
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+	}
+	LOOPS
+	{
+		LOOP
+		{
+			kind = listed
+			tree = tree-ada-mun
+			fromUT = 73007.2
+			untilUT = 
+			WAY
+			{
+				SHIP
+				{
+					recordingId = ada-mun
+					part = 0 22000 200 0 -
+					part = 200 22200 16313 0 0
+					part = 16513 38513 11487 0 -
+				}
+			}
+			LAUNCH
+			{
+				ut = 73007.2
+				turn = 132.1152
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 124014.4
+				turn = 264.2303
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 175021.6
+				turn = 36.3455
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 226028.8
+				turn = 168.4607
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 277036
+				turn = 300.5758
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 328043.2
+				turn = 72.691
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 379050.4
+				turn = 204.8062
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 430057.6
+				turn = 336.9213
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 481064.8
+				turn = 109.0365
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 532072
+				turn = 241.1517
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 583079.2
+				turn = 13.2668
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 634086.4
+				turn = 145.382
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 685093.6
+				turn = 277.4971
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 736100.8
+				turn = 49.6123
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+			LAUNCH
+			{
+				ut = 787108
+				turn = 181.7275
+				way = 0
+				orbit = Kerbin 5600000 0.875 0 0 31.2284 0 22200
+			}
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-mun
+			name = Ada Scout
+		}
+		MISSION
+		{
+			id = tree-ada-mun
+			name = Ada Scout
+		}
+	}
+}
+// parsek-proof 3003 2ac2db392a8ae841eb2d6815dc69c711ef6edaade83610f486dd78c62766334e

@@ -1,0 +1,510 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_33333333333333333333333333333333
+	exportedRealTime = 2026-12-22T18:33:00Z
+	frontierUT = 12600
+	LOOK
+	{
+		displayName = Cora
+		look = 2
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = cora-0
+			tree = tree-cora-0
+			startUT = 300
+			endUT = 700
+			prec = bc64da3cc6a4ecb6
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-1
+			tree = tree-cora-1
+			startUT = 1000
+			endUT = 7000
+			prec = 8d4a246a71c96cfb
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-2
+			tree = tree-cora-2
+			startUT = 1700
+			endUT = 2100
+			prec = acf8dff8e5452e8b
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-3
+			tree = tree-cora-3
+			startUT = 2400
+			endUT = 8400
+			prec = e2178a13c79d5287
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-4
+			tree = tree-cora-4
+			startUT = 3100
+			endUT = 3500
+			prec = df10a56ee4e9d87d
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-5
+			tree = tree-cora-5
+			startUT = 3800
+			endUT = 9800
+			prec = aaf251e058e0d1f1
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-6
+			tree = tree-cora-6
+			startUT = 4500
+			endUT = 4900
+			prec = 2773fd140fe242c1
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-7
+			tree = tree-cora-7
+			startUT = 5200
+			endUT = 11200
+			prec = 44b591f854b04b32
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-8
+			tree = tree-cora-8
+			startUT = 5900
+			endUT = 6300
+			prec = 47688365d5abe97f
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-9
+			tree = tree-cora-9
+			startUT = 6600
+			endUT = 12600
+			prec = 2edb840c1eeb6ad1
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-cora-0
+			hash = eb4731127f691e81
+			proof = ba16c837cd5c5c1f18dde975e908ed0b238b03cc2a909649b7d3f8cc61c54ee8
+		}
+		TREE
+		{
+			id = tree-cora-1
+			hash = 596be888402d458a
+			proof = 9afa2773a93a45cd7aaae98fe3ea2486ce7b5d026f3aaa58a6bcbf68653b190b
+		}
+		TREE
+		{
+			id = tree-cora-2
+			hash = b8bef16b36b10104
+			proof = c54ea653fed4ec98400aac2bc5cd749c8094807cb7c5c07a3a359f4a31aef3f4
+		}
+		TREE
+		{
+			id = tree-cora-3
+			hash = a6010d8f559336b2
+			proof = 1f8a79bfb3800d8b1e3ffdf6b7b601647a307346b2e33965dd6a4d5472f44bbe
+		}
+		TREE
+		{
+			id = tree-cora-4
+			hash = 179afee1e9a71cb8
+			proof = c04e1402919c8526561ba6f9cdbdbe589f83e2c58e4f332086baa3b1cf54f32c
+		}
+		TREE
+		{
+			id = tree-cora-5
+			hash = c0ef09834c7f480d
+			proof = 4adede497a7baeb4bfc596d3d392734d0dc85da5ee54095f25eccdbf45bb7c3a
+		}
+		TREE
+		{
+			id = tree-cora-6
+			hash = ee40a436a633b4ab
+			proof = 995e8471ce291355892fcc5ae10e8c9fe341e97192cd185fa4ebeeb43b6a3886
+		}
+		TREE
+		{
+			id = tree-cora-7
+			hash = b4ce2d343f95153e
+			proof = d730e07b2f0d57ffb08d6ec716b5e598c9de56d78be6e9d670a1df8a4e7fd857
+		}
+		TREE
+		{
+			id = tree-cora-8
+			hash = d1a5ca15088db9ab
+			proof = 4b4c381c3b3b22c7de2d4c95e8f988b28e0c7f8f1dd115517188dfe5fc8e39f2
+		}
+		TREE
+		{
+			id = tree-cora-9
+			hash = ee2779970505c831
+			proof = b41f0b1baa1e8e1a1d92543aa8f58dfc30e342f40cef3cff6f407feacc1d5aeb
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 460
+			recordingId = cora-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = cora-1
+			fromUT = 7000
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = cora-3
+			fromUT = 8400
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = cora-5
+			fromUT = 9800
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = cora-7
+			fromUT = 11200
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = cora-9
+			fromUT = 12600
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	LOOPS
+	{
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-0
+			firstUT = 60140
+			everyS = 600
+			startUT = 300
+			fromUT = 60140
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-0
+				startUT = 300
+				endUT = 700
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-1
+			firstUT = 44098.850366179649
+			everyS = 21549.425183089825
+			startUT = 1000
+			fromUT = 44098.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-1
+				startUT = 1000
+				endUT = 7000
+				drawnUntilUT = 22549.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-2
+			firstUT = 60160
+			everyS = 600
+			startUT = 1700
+			fromUT = 60160
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-2
+				startUT = 1700
+				endUT = 2100
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-3
+			firstUT = 45498.850366179649
+			everyS = 21549.425183089825
+			startUT = 2400
+			fromUT = 45498.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-3
+				startUT = 2400
+				endUT = 8400
+				drawnUntilUT = 23949.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-4
+			firstUT = 60180
+			everyS = 600
+			startUT = 3100
+			fromUT = 60180
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-4
+				startUT = 3100
+				endUT = 3500
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-5
+			firstUT = 46898.850366179649
+			everyS = 21549.425183089825
+			startUT = 3800
+			fromUT = 46898.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-5
+				startUT = 3800
+				endUT = 9800
+				drawnUntilUT = 25349.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-6
+			firstUT = 60200
+			everyS = 600
+			startUT = 4500
+			fromUT = 60200
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-6
+				startUT = 4500
+				endUT = 4900
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-7
+			firstUT = 48298.850366179649
+			everyS = 21549.425183089825
+			startUT = 5200
+			fromUT = 48298.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-7
+				startUT = 5200
+				endUT = 11200
+				drawnUntilUT = 26749.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-8
+			firstUT = 60220
+			everyS = 600
+			startUT = 5900
+			fromUT = 60220
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-8
+				startUT = 5900
+				endUT = 6300
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-cora-9
+			firstUT = 49698.850366179649
+			everyS = 21549.425183089825
+			startUT = 6600
+			fromUT = 49698.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = cora-9
+				startUT = 6600
+				endUT = 12600
+				drawnUntilUT = 28149.425183089825
+			}
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = cora-0
+			name = Cora Hopper 0
+		}
+		VESSEL
+		{
+			id = cora-1
+			name = Cora Orbiter 1
+		}
+		VESSEL
+		{
+			id = cora-2
+			name = Cora Hopper 2
+		}
+		VESSEL
+		{
+			id = cora-3
+			name = Cora Orbiter 3
+		}
+		VESSEL
+		{
+			id = cora-4
+			name = Cora Hopper 4
+		}
+		VESSEL
+		{
+			id = cora-5
+			name = Cora Orbiter 5
+		}
+		VESSEL
+		{
+			id = cora-6
+			name = Cora Hopper 6
+		}
+		VESSEL
+		{
+			id = cora-7
+			name = Cora Orbiter 7
+		}
+		VESSEL
+		{
+			id = cora-8
+			name = Cora Hopper 8
+		}
+		VESSEL
+		{
+			id = cora-9
+			name = Cora Orbiter 9
+		}
+		MISSION
+		{
+			id = tree-cora-0
+			name = Cora Hopper 0
+		}
+		MISSION
+		{
+			id = tree-cora-1
+			name = Cora Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-cora-2
+			name = Cora Hopper 2
+		}
+		MISSION
+		{
+			id = tree-cora-3
+			name = Cora Orbiter 3
+		}
+		MISSION
+		{
+			id = tree-cora-4
+			name = Cora Hopper 4
+		}
+		MISSION
+		{
+			id = tree-cora-5
+			name = Cora Orbiter 5
+		}
+		MISSION
+		{
+			id = tree-cora-6
+			name = Cora Hopper 6
+		}
+		MISSION
+		{
+			id = tree-cora-7
+			name = Cora Orbiter 7
+		}
+		MISSION
+		{
+			id = tree-cora-8
+			name = Cora Hopper 8
+		}
+		MISSION
+		{
+			id = tree-cora-9
+			name = Cora Orbiter 9
+		}
+	}
+}
+// parsek-proof 7955 d207e5db7da5bfc21d73760ea5d7a583ed090931e41a6a19c487bdf75bd2c98c

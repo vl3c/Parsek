@@ -371,6 +371,7 @@ namespace Parsek.Tests.Race
                 Load();
             inFlight = flight;
             onMap.Clear();
+            orbitOnMap.Clear();
             ghostAltitudes.Clear();
             session = RaceSession.Open(link, RaceFolder.ForSave(SaveDirectory));
             boot.StartSync(session, save, flight, loadedSave);
@@ -517,12 +518,19 @@ namespace Parsek.Tests.Race
             session.Sync.Stop();
             session.Runtime.SceneExit();
             onMap.Clear();
+            orbitOnMap.Clear();
             ghostAltitudes.Clear();
             session.Runtime.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
             RivalStore store = session.Runtime.Rivals;
             places = new RivalPlaces(store, RivalFlightFlattenTests.Body);
             ParsekLog.Info(RivalFlight.LogTag, "station lane built flights=" + store.Flights.Count
                 + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count : ""));
+            StationAt(ut);
+        }
+
+        /// <summary>The same visit of the Tracking Station at a later date.</summary>
+        protected void StationAt(double ut)
+        {
             foreach (RivalFlight flight in DrawnAt(ut))
                 TryPlace(flight, ut, out _, out _);
         }
@@ -555,6 +563,7 @@ namespace Parsek.Tests.Race
         protected readonly Dictionary<string, double> FromShip = new Dictionary<string, double>();
 
         private readonly HashSet<string> onMap = new HashSet<string>();
+        private readonly Dictionary<string, double> orbitOnMap = new Dictionary<string, double>();
         private readonly Dictionary<string, double> ghostAltitudes = new Dictionary<string, double>();
 
         /// <summary>Where the flight's own data puts it, over the stock bodies.</summary>
@@ -579,6 +588,11 @@ namespace Parsek.Tests.Race
             else
                 return false;
             body = place.BodyName;
+            double orbitStart = place.PlaceKind == RivalMapKind.Orbit ? place.Segment.startUT : double.NaN;
+            if (orbitOnMap.TryGetValue(flight.RecordingId, out double before) && place.PlaceKind == RivalMapKind.Orbit && orbitStart != before)
+                ParsekLog.Verbose(RivalFlight.LogTag, string.Format("map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1} lan={5:F2}",
+                    1001, body, place.Segment.semiMajorAxis, place.Segment.eccentricity, orbitStart, place.Segment.longitudeOfAscendingNode));
+            orbitOnMap[flight.RecordingId] = orbitStart;
             if (onMap.Add(flight.RecordingId))
                 ParsekLog.Info(RivalFlight.LogTag, string.Format("map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}",
                     flight.Header.PlayerId, flight.Header.RecordingId, 1000 + onMap.Count, place.PlaceKind, body, ut));

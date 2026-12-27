@@ -449,10 +449,25 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing is searched for: the loops whose launches are (`tour`) are refused before one is
   asked for, and a launch that took over 100 ms is the last until the next one has left. The row then has fewer ahead.
 - *One launch that cannot be said* is left out alone (`launch left out:`), and the loop only when none can. The rest is refused as in "As built, the reader".
-- *An older build* drops the row by its kind and shows the flight once; so does this one until part B (`notLooped[listed]`).
+- *An older build* drops the row by its kind and shows the flight once.
 - *For the viewer:* draw a ship from `StandingLoop.Launches` and `LoopWays` between `FromUT` and `UntilUT`; the turn is about the axis of the body the ship is at, in space, not over the
   ground (`LaunchStretch` says it in full); `stands` goes round with the ground; own orbits are read at the recorded dates; parts and launches may touch by 2 ms.
 - *Proof:* `StandingLoopLaunchesTests`, `LoopLaunchesTests` (1,000 days three times against a plain list), `LoopRules/LaunchListTests` (17 loops through the file), `RaceSyncExportTests`.
+
+**As built, the launches drawn** (2026-12-27; pull request 2, part B; design 7.7)
+
+- *One copy a launch,* as for a plain loop. `RivalFlight.Launch.cs` writes it part by part when the launch comes up; the engine, the map and the Tracking Station then read it as
+  any flight and know nothing of loops. `RivalLoopShip` finds the launch of a date by halving.
+- *The turn* is made in one place (`Turned`): dates go on by the launch, longitudes by the turn less what the ground has turned meanwhile, the attitude with them, an orbit's node by the
+  turn. An orbit of the launch's own keeps the attitude to its path that the recorded one had.
+- *The rest:* a gap between two parts is not drawn; an event in a wait that is left out happens as the next part begins; a ship told past the end of its recording stands
+  where it was left; an explosion plays only when the last part gets to the end. A flight's flags are planted once, by the flight itself, not again by each launch.
+- *Limits:* a launch that tells a flight more than about three times over is shown in part and logged; a loop with an orbit round a body this install has not is `notLooped[orbit]`.
+- *How exact:* all 19 committed loops, three launches, 50 dates each, through the written file and the loader, against the owner's own ghost: 3.3 mm at most (a ship round the Sun),
+  0.2 mm for the others; in the 10 s after a dropped stage's last sample up to 132 m, the difference the reader found. A turn the wrong way is about 20,000 km off.
+- *Cost of a copy* (mono, in the tests): 0.03 to 0.5 ms, 0.57 ms the longest, for 1,442 samples; one a frame at most.
+- *Lanes:* `RACE-44-friends-mun-loop`, `RACE-45-thirty-loops`, neither flown. *Not proven yet:* how it looks, and what thirty loops cost in the game.
+- *Proof:* `LoopRules/LaunchListTests.Drawn`, `RivalListedLaunchTests`, `RivalStoreBuildTests`, `Race44LaneLogTests`, `Race45LaneLogTests`.
 
 ## 5. Two copies in place of a second person
 

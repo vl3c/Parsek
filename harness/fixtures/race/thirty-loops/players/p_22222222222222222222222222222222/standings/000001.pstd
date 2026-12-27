@@ -1,0 +1,510 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T18:32:00Z
+	frontierUT = 12600
+	LOOK
+	{
+		displayName = Bela
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bela-0
+			tree = tree-bela-0
+			startUT = 300
+			endUT = 700
+			prec = fdfe4c0c9ea10c40
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-1
+			tree = tree-bela-1
+			startUT = 1000
+			endUT = 7000
+			prec = 73dd762e0158d121
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-2
+			tree = tree-bela-2
+			startUT = 1700
+			endUT = 2100
+			prec = 3888cfce2c1f5fcd
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-3
+			tree = tree-bela-3
+			startUT = 2400
+			endUT = 8400
+			prec = 54d76e7e01ce44f2
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-4
+			tree = tree-bela-4
+			startUT = 3100
+			endUT = 3500
+			prec = e844a00d92cd38fd
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-5
+			tree = tree-bela-5
+			startUT = 3800
+			endUT = 9800
+			prec = 72ffcd1edfb24ec9
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-6
+			tree = tree-bela-6
+			startUT = 4500
+			endUT = 4900
+			prec = 6893f60dcb68edfb
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-7
+			tree = tree-bela-7
+			startUT = 5200
+			endUT = 11200
+			prec = 1781f8cebce0ad6f
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-8
+			tree = tree-bela-8
+			startUT = 5900
+			endUT = 6300
+			prec = b6f2bd8e6ed04025
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-9
+			tree = tree-bela-9
+			startUT = 6600
+			endUT = 12600
+			prec = fbc5306cc1f7128a
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bela-0
+			hash = a58fa2d6202571b2
+			proof = 99732518e3dd106d2d1107d999ea0565e3d95b55e65b21ae5e50a2af9abbced5
+		}
+		TREE
+		{
+			id = tree-bela-1
+			hash = 15b53b0216133d36
+			proof = 4ac18239bda5a9072817c14faf73c450a5dcb9eb54733882023a1462fe24a204
+		}
+		TREE
+		{
+			id = tree-bela-2
+			hash = a6efdae5723fc200
+			proof = 2edcc2e29d0b3bdcfb0dda7f782ea5c6f90291183c0c42ed5b1b90f3f8f6de16
+		}
+		TREE
+		{
+			id = tree-bela-3
+			hash = 4e0fa1c22645f45c
+			proof = 5e2d5f1b40547373c44c694777109cbc6f6afcb92f570ae7490e746bab3abcfc
+		}
+		TREE
+		{
+			id = tree-bela-4
+			hash = 12ee3455cdfaa93e
+			proof = 7969df549750a60c6352f90d058e909efe987c02e09132b1bc79b4ebe0e43b39
+		}
+		TREE
+		{
+			id = tree-bela-5
+			hash = 25aa38a874e1e386
+			proof = 7479245b88cc5ae516e662c099913c7ea18bb272d09d9dab0478f1525a102774
+		}
+		TREE
+		{
+			id = tree-bela-6
+			hash = ca44c41bec4fbb4b
+			proof = e3ebaf390640149a3f3eb4eb9003fd166796dad98c1f7dfb9ab47cae8c68e08d
+		}
+		TREE
+		{
+			id = tree-bela-7
+			hash = 8e76c276ac05fd62
+			proof = cc65e40c93ef6dd293b41ce0b8f1b00567905e23c2987f85f685164057a4a67d
+		}
+		TREE
+		{
+			id = tree-bela-8
+			hash = b4bca9502532a20c
+			proof = 17550d9aac0cdacc98e6f68862d170ec212d7a9692577b7e62abe1591f1d501d
+		}
+		TREE
+		{
+			id = tree-bela-9
+			hash = 458863a9c99007d2
+			proof = 8c042df63b3fd3658e50dbdd7b4781f80c8af9301bc2a3605bb245edeeded973
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 460
+			recordingId = bela-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bela-1
+			fromUT = 7000
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = bela-3
+			fromUT = 8400
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = bela-5
+			fromUT = 9800
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = bela-7
+			fromUT = 11200
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = bela-9
+			fromUT = 12600
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	LOOPS
+	{
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-0
+			firstUT = 60040
+			everyS = 600
+			startUT = 300
+			fromUT = 60040
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-0
+				startUT = 300
+				endUT = 700
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-1
+			firstUT = 44098.850366179649
+			everyS = 21549.425183089825
+			startUT = 1000
+			fromUT = 44098.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-1
+				startUT = 1000
+				endUT = 7000
+				drawnUntilUT = 22549.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-2
+			firstUT = 60060
+			everyS = 600
+			startUT = 1700
+			fromUT = 60060
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-2
+				startUT = 1700
+				endUT = 2100
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-3
+			firstUT = 45498.850366179649
+			everyS = 21549.425183089825
+			startUT = 2400
+			fromUT = 45498.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-3
+				startUT = 2400
+				endUT = 8400
+				drawnUntilUT = 23949.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-4
+			firstUT = 60080
+			everyS = 600
+			startUT = 3100
+			fromUT = 60080
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-4
+				startUT = 3100
+				endUT = 3500
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-5
+			firstUT = 46898.850366179649
+			everyS = 21549.425183089825
+			startUT = 3800
+			fromUT = 46898.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-5
+				startUT = 3800
+				endUT = 9800
+				drawnUntilUT = 25349.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-6
+			firstUT = 60100
+			everyS = 600
+			startUT = 4500
+			fromUT = 60100
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-6
+				startUT = 4500
+				endUT = 4900
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-7
+			firstUT = 48298.850366179649
+			everyS = 21549.425183089825
+			startUT = 5200
+			fromUT = 48298.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-7
+				startUT = 5200
+				endUT = 11200
+				drawnUntilUT = 26749.425183089825
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-8
+			firstUT = 60120
+			everyS = 600
+			startUT = 5900
+			fromUT = 60120
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-8
+				startUT = 5900
+				endUT = 6300
+			}
+		}
+		LOOP
+		{
+			kind = even
+			tree = tree-bela-9
+			firstUT = 49698.850366179649
+			everyS = 21549.425183089825
+			startUT = 6600
+			fromUT = 49698.850366179649
+			untilUT = 
+			SHIP
+			{
+				recordingId = bela-9
+				startUT = 6600
+				endUT = 12600
+				drawnUntilUT = 28149.425183089825
+			}
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bela-0
+			name = Bela Hopper 0
+		}
+		VESSEL
+		{
+			id = bela-1
+			name = Bela Orbiter 1
+		}
+		VESSEL
+		{
+			id = bela-2
+			name = Bela Hopper 2
+		}
+		VESSEL
+		{
+			id = bela-3
+			name = Bela Orbiter 3
+		}
+		VESSEL
+		{
+			id = bela-4
+			name = Bela Hopper 4
+		}
+		VESSEL
+		{
+			id = bela-5
+			name = Bela Orbiter 5
+		}
+		VESSEL
+		{
+			id = bela-6
+			name = Bela Hopper 6
+		}
+		VESSEL
+		{
+			id = bela-7
+			name = Bela Orbiter 7
+		}
+		VESSEL
+		{
+			id = bela-8
+			name = Bela Hopper 8
+		}
+		VESSEL
+		{
+			id = bela-9
+			name = Bela Orbiter 9
+		}
+		MISSION
+		{
+			id = tree-bela-0
+			name = Bela Hopper 0
+		}
+		MISSION
+		{
+			id = tree-bela-1
+			name = Bela Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-bela-2
+			name = Bela Hopper 2
+		}
+		MISSION
+		{
+			id = tree-bela-3
+			name = Bela Orbiter 3
+		}
+		MISSION
+		{
+			id = tree-bela-4
+			name = Bela Hopper 4
+		}
+		MISSION
+		{
+			id = tree-bela-5
+			name = Bela Orbiter 5
+		}
+		MISSION
+		{
+			id = tree-bela-6
+			name = Bela Hopper 6
+		}
+		MISSION
+		{
+			id = tree-bela-7
+			name = Bela Orbiter 7
+		}
+		MISSION
+		{
+			id = tree-bela-8
+			name = Bela Hopper 8
+		}
+		MISSION
+		{
+			id = tree-bela-9
+			name = Bela Orbiter 9
+		}
+	}
+}
+// parsek-proof 7955 ad49eeba1fb5793e86f7e739dbc3b4f8c239c43e20a4af0c879f12fb72f13708
