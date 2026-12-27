@@ -81,6 +81,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES: the map icon is up to half a km beside the ghost on a fast low pass [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; map, every replay, cosmetic; OPEN]
+
+- Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
+- Cause: between two samples the flight view draws a straight line and the map goes evenly in latitude, longitude and height (`GhostMapPlacementResolver.PlanFromSamples`). The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon. Recomputed from the samples: 208.07 and 475.21 m between the two readings, to the centimetre what the sweep says. The flight view is 0.4 and 2.0 m from a smooth curve through the samples, the map 208 and 475 m.
+- It has nothing to do with loops: a plain replay reads the same. A fix would place the icon on the line between the two samples, and moves every map icon by a little, so it is left for a change of its own. Not visible at the size of the map.
+
+---
+
 ## LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT: a looped flight to Minmus steps by 931 km at its edge [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low; OPEN]
 
 - Mission 25, 0.41 of its sphere, going in and coming out. `MoonTurn` refuses to turn the flight: the moon's orbit is too tilted or stretched. The rules allow no step at a moon.
