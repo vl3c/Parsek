@@ -30,8 +30,7 @@ id = "MRW-30-probe-carrier-rewatched"
 # through the gap at 10x onto its second recording and stops 12 s before that ends.
 #
 # READING A RED: a probe that ] never reaches with `flying=` too small means a line ended
-# early: read the four `TrimBoringTail` lines first. READ ON THE FIRST FLIGHT: the recording
-# count and those ends.
+# early: read the four `TrimBoringTail` lines first.
 #
 # FAST-LANE CHECKLIST: SAT-1's host, no launch and no mission; explicit-UT waits; about 100 s
 # of 1x flown and 25 s watched; retry `none`, seam only; operator until flown. Expected wall:
@@ -43,7 +42,7 @@ tier = "operator"
 description = "A probe carrier in a Mission Rewatch on a committed save: satellite-carrier-lko releases four probes, the first is flown again from the Tracking Station after a gap; the rewatch crosses the first release under warp, steps with ] and [ through all four probes, the first one while it coasts between its two recordings, rides it onto the second and leaves; the save is put back, careerCompare clean, all five ships once."
 instanceProfile = "stock-minimal"
 tags = ["MRW-30", "rewatch", "far-watch", "watch-mode", "probes", "decouple", "continuation",
-        "switch-segment", "warp", "kerbin", "sandbox", "save-compare", "pending-flight"]
+        "switch-segment", "warp", "kerbin", "sandbox", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/satellite-carrier-lko"
@@ -157,8 +156,8 @@ pairs = [ { reference = "mrw30-ref", candidate = "mrw30-after" } ]
 minCompared = { kerbals = 1, vessels = 5 }
 
 [expectations.recordings]
-# The carrier, four probes and the first probe's later flight. 7 if a recorder CommitTree
-# re-takes got two frames in before the stop (ASR-9).
+# The carrier, four probes and the first probe's later flight. 7 would mean that a recorder CommitTree
+# re-takes got two frames in before the stop (ASR-9); 6 on the green flight.
 count = { min = 6, max = 7 }
 
 [expectations.logContracts]
