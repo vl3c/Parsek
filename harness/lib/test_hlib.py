@@ -8252,6 +8252,13 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "InfernalRobotics": 1,
             "KasLinks": 4,
         }),
+        # 2026-12-27: LadderGhost and ForeignAnchor had no lane; the host has the second
+        # ship in orbit within 2.3 km that the second one needs.
+        "PRB-1-probes-released-one-by-one": ("FLIGHT", {
+            "LeafVesselPlacement": 1,
+            "LadderGhost": 1,
+            "ForeignAnchor": 1,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8268,7 +8275,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # PRB-1 ENTERED on 2026-12-27, authored and not flown yet.
+    INTERIM_PIN_IDS: set = {"PRB-1-probes-released-one-by-one"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned

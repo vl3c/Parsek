@@ -1,0 +1,194 @@
+# =====================================================================================
+# PRB-1: FOUR PROBES LET GO ONE AT A TIME, VISITED TWICE ROUND, ONE MOVED, SAVED AND LOADED.
+#
+# WHAT THE PLAYER DOES. A carrier in low orbit releases four probes, five seconds apart, while it
+# records. He goes round them twice with the map's Switch To, returns to the carrier, one probe
+# changes orbit while he is not on it, then he commits, saves, loads, and visits two more.
+#
+# WHAT COULD BREAK (archived todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT, save 46): a tree took
+# its own live probe for a vessel of another mission's future: the ghost chain removed it at a
+# switch and a later commit put a copy back on an old orbit. GhostChainWalker's root lineage,
+# ParsekFlightSpawnHost.SpawnTreeLeaves (adopts a live leaf, never spawns a second one), and the
+# end of a background recording after an orbit change (terminal orbit).
+# SAT-1 lets all four go in one frame and never visits one; S0.17 has one probe; TCO-1 reads the
+# chains of a finished launch. These probes have no engine, so the engine-event trigger of the
+# old claim stays TCO-1's and xUnit's; here the claim, the respawn and the orbit are read live.
+#
+# HOST: `satellite-carrier-lko` (UT 416.91, sandbox, no recordings), carrier pid 3620499050 with
+# decouplers partPid 1700000000 / 100 / 200 / 300. Its asteroid is removed as in SAT-1.
+#
+# NUMBERS. The probes' pids are KSP's at the release and are carried in a mark. 6 recordings:
+# carrier, four probes, and the carrier's last visit; the eight visits before it changed nothing
+# and are discarded (S0.17). 5 if the commit drops the last one too: read on the first flight.
+#
+# IN-GAME CELLS: LeafVesselPlacement, and LadderGhost and ForeignAnchor, which no lane has run (a
+# probe must be within 2.3 km of the carrier: about 2 minutes at a few m/s).
+# TIMELINE: the last visit is no Separation row (todo TIMELINE-SEPARATION-ROW-AT-SWITCH).
+#
+# FAST-LANE CHECKLIST: 1 no host with two probes and a switch; 2 explicit UTs; 3 five-second waits;
+# 6 retry none, seam only; 7 count within one; 8 operator by the calibration discipline, 5 minutes.
+# =====================================================================================
+
+schema = 1
+id = "PRB-1-probes-released-one-by-one"
+tier = "operator"
+description = "On satellite-carrier-lko the carrier releases four probes one at a time; the player switches round them twice, one unfocused probe is moved to a higher orbit, the tree is committed, saved and loaded, two probes are visited again: all five ships keep their pids and orbits, none is claimed or ghosted by its own tree."
+instanceProfile = "stock-minimal"
+tags = ["PRB-1", "probes", "decouple", "switch-segment", "ghost-chain", "background-recording", "commit", "in-game-tests", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/satellite-carrier-lko"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "420", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                    expect = "OK", budget = 60 },
+  # 1: one probe every five seconds.
+  { cmd = "PartAction", args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000000" }, label = "d1", expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "426", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000100" }, label = "d2", expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "431", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000200" }, label = "d3", expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "436", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000300" }, label = "d4", expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "441", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",              args = { label = "prb1-pids-${d1.newPid}-${d2.newPid}-${d3.newPid}-${d4.newPid}-end" }, expect = "OK" },
+  # 2: twice round. A pid that changed answers vessel-not-found here.
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d1.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "446", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d2.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "451", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d3.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "456", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d4.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "461", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d1.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "466", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d2.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "471", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d3.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "476", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d4.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "481", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                           expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "486", maxRate = "1" },                    expect = "OK", budget = 60 },
+  # 3: the second probe 20 km higher while the player is on the carrier.
+  { cmd = "MissionMark",              args = { label = "prb1-shift" },                         expect = "OK" },
+  { cmd = "SetVesselOrbit",           args = { pid = "${d2.newPid}", op = "shift", dSma = "20000" }, expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "494", maxRate = "1" },                    expect = "OK", budget = 60 },
+  # 4: commit, save, load.
+  { cmd = "MissionMark",              args = { label = "prb1-commit" },                        expect = "OK" },
+  { cmd = "StopRecording",                                                                     expect = "OK" },
+  { cmd = "CommitTree",                                                                        expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                                       expect = "OK" },
+  { cmd = "SaveGame",                 args = { name = "prb1-live" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",              args = { label = "prb1-reload" },                        expect = "OK" },
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "prb1-live" },      expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                                       expect = "OK" },
+  { cmd = "ListHandles",              args = { kind = "chains" }, label = "ch1",               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",              args = { label = "prb1-chains-${ch1.count}-${ch1.evaluated}-end" }, expect = "OK" },
+  # 5: to two probes of the committed flight and back.
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d1.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "525", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${d3.newPid}" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "535", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                           expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",                 args = { ut = "545", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "StopRecording",                                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                                       expect = "OK" },
+  { cmd = "SaveGame",                                                                          expect = "OK", budget = 120 },
+  # 6: the Timeline over the committed flight.
+  { cmd = "MissionMark",              args = { label = "prb1-timeline" },                      expect = "OK" },
+  { cmd = "UiAction",                 args = { op = "open", window = "main" },                 expect = "OK" },
+  { cmd = "UiAction",                 args = { op = "open", window = "timeline" },             expect = "OK" },
+  { cmd = "RecordingState",                                                                    expect = "OK" },
+  { cmd = "MissionMark",              args = { label = "prb1-tests" },                         expect = "OK" },
+  { cmd = "RunTests",                 args = { category = "LeafVesselPlacement,LadderGhost,ForeignAnchor" }, expect = "OK", budget = 540 },
+  # 7: reads the moved probe's orbit off the loaded game (`smaBefore=`); not saved.
+  { cmd = "MissionMark",              args = { label = "prb1-moved" },                         expect = "OK" },
+  { cmd = "SetVesselOrbit",           args = { pid = "${d2.newPid}", op = "shift", dSma = "1000" }, expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                      expect = "OK" },
+]
+
+# CLAIM-IS-NOT-GATE: the boot's facts only, until the first green flight.
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 5, max = 6 }
+
+[expectations.recordings.structure]
+gating         = false
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Orbiting = { min = 5, max = 6 } }
+
+[expectations.logContracts]
+required = [
+  # 1. Four releases, each its own controlled child.
+  "(?s)(?:ProcessBreakupEvent: controlled child created: pid=[0-9]+, .*?){4}MISSIONMARK label=prb1-pids-[1-9][0-9]*-[1-9][0-9]*-[1-9][0-9]*-[1-9][0-9]*-end ",
+  # 2. Each visit but the last changed nothing and is taken back.
+  "(?s)MISSIONMARK label=prb1-pids-.*?(?:pre-switch auto-resolve: resolution=Discard case=A-session [^\\r\\n]*reason=no-op .*?switchclick complete site=map .*?){8}MISSIONMARK label=prb1-shift ",
+  # 3. The move.
+  "(?s)MISSIONMARK label=prb1-shift (?:(?!MISSIONMARK label=prb1-commit ).)*?setvesselorbit applied: op=shift pid=[0-9]+ [^\\r\\n]*dSma=20000\\.0 ",
+  # 4. The commit, and no chain over any of them after the load.
+  "(?s)MISSIONMARK label=prb1-commit .*?committree committed=true.*?MISSIONMARK label=prb1-reload ",
+  "MISSIONMARK label=prb1-chains-0-true-end ",
+  # 6. The carrier's last visit is no Separation row; the four releases still are.
+  "(?s)MISSIONMARK label=prb1-timeline (?:(?!MISSIONMARK label=prb1-tests ).)*?Recording collector: [^\\r\\n]*notSplitSeparation=[1-9]",
+  # 7. All five live, once each, on the orbit their recording ends on, by the pids of step 1.
+  "(?s)MISSIONMARK label=prb1-tests .*?LeafPlacement summary: scene=FLIGHT compared=5 ok=5 bad=0 absent=0 duplicate=0 unsupported=0 ",
+  "(?s)MISSIONMARK label=prb1-pids-([0-9]+)-.*?MISSIONMARK label=prb1-tests .*?LeafPlacement: rec=[^\\r\\n]* pid=\\1 kind=orbit [^\\r\\n]*verdict=ok",
+  "(?s)MISSIONMARK label=prb1-pids-[0-9]+-([0-9]+)-.*?MISSIONMARK label=prb1-tests .*?LeafPlacement: rec=[^\\r\\n]* pid=\\1 kind=orbit [^\\r\\n]*verdict=ok",
+  "(?s)MISSIONMARK label=prb1-pids-[0-9]+-[0-9]+-([0-9]+)-.*?MISSIONMARK label=prb1-tests .*?LeafPlacement: rec=[^\\r\\n]* pid=\\1 kind=orbit [^\\r\\n]*verdict=ok",
+  "(?s)MISSIONMARK label=prb1-pids-[0-9]+-[0-9]+-[0-9]+-([0-9]+)-end .*?MISSIONMARK label=prb1-tests .*?LeafPlacement: rec=[^\\r\\n]* pid=\\1 kind=orbit [^\\r\\n]*verdict=ok",
+  # The second probe is still 20 km higher after the load, not back on the orbit it left.
+  "(?s)MISSIONMARK label=prb1-shift .*?setvesselorbit applied: op=shift [^\\r\\n]*smaAfter=([0-9]+)\\..*?MISSIONMARK label=prb1-moved .*?setvesselorbit applied: op=shift [^\\r\\n]*smaBefore=\\1\\.",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
+  # Neither has flown: the split is read on the first flight. A skip reds.
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=LadderGhost scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ForeignAnchor scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startrecording start-refused",
+  "partaction (?:rejected|error|failed)",
+  "switchclick (?:rejected|refused|failed)",
+  "pre-switch-dialog opening",
+  "setvesselorbit rejected",
+  "warptout refused",
+  # Its own ship claimed, ghosted, or put back as a second copy.
+  "claimed by tree=[^\\r\\n]* via BACKGROUND_EVENT",
+  "Ghosting vessel: pid=",
+  "SpawnTreeLeaves: (?:spawned|abandoned|failed to spawn|exception spawning) ",
+  "Orbital vessel spawn for #[0-9]+ \\(Kerbal X",
+  "Spawn (?:ABANDONED|RETIRED)",
+  "Vessel spawn failed",
+  "Spawn-death detected",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+[runtime]
+# Two loads, about 100 s at 1x, a commit, three in-game cells with their restore.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

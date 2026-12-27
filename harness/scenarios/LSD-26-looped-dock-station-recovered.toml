@@ -1,0 +1,148 @@
+# =====================================================================================
+# LSD-26: THE STATION OF A LOOPED DOCK IS RECOVERED WHILE THE LOOP FLIES.
+#
+# WHAT THE PLAYER DOES. Loops a mission that docks with his real station, and recovers that station
+# 20 s into a launch. He goes to the Space Center, back into flight, and watches the loop dock.
+#
+# THE RULE (owner, 2026-12-24, route-and-loop-rules.md): the loop docks with the real station while
+# it is there; when it is gone it goes on with a ghost of it, at the same launch, without a message
+# and without ever stopping. LSD-3 moves the station and puts it back; no lane took it away.
+#
+# WHAT COULD BREAK. Missions/StationsAsFlown.cs must read `class=Gone` and time the loop by the
+# recorded orbit; Missions/StationReadHold.cs keeps a reading between scenes and must not keep a
+# station the game no longer has; the after-dock hide must let the recorded pair be drawn; and
+# Parsek must not put the recovered station back (then `inPlace=true` comes back and the lane reds).
+#
+# HOW IT IS RECOVERED. Stock recovers only a landed or splashed vessel from the Tracking Station
+# (Vessel.IsRecoverable), and this station orbits. The seam's CleanVessel fires stock's own recovery
+# event and removes the vessel, in flight, for an UNLOADED one. So the lane flies the spent stage
+# `Kerbal X Probe` (pid 192103843, over 70 km from the station all along by the saved orbits), not
+# the ship docked a second ago. First live use of CleanVessel.
+#
+# HOST: LSD-1's `bdock-relative-recorded` (UT 8855.67, sandbox, 22 recordings): chaser tree
+# 55111233, recorded station 3620499050, live as 3221171894, launch guid 85ee72cc.
+#
+# NUMBERS: launch 9203.5, dock +8461.49, undock +8464.65, end +8465.6 (the save, LSD-1, LSD-3).
+# That the launches stay with the station gone: xUnit AfterALoad_WithEveryStationGone_*. The next
+# launch is later than this run's end (17669); read it on the first flight.
+#
+# FAST-LANE CHECKLIST: 1 LSD-1 / LSD-3 need the station; 2 waits at an explicit UT; 3 no dwell; the
+# 3 s dock is the only 1x stretch (26 s); 6 retry none; 7 exact count; 8 operator by the
+# calibration discipline, about 9 minutes.
+# =====================================================================================
+
+schema = 1
+id = "LSD-26-looped-dock-station-recovered"
+tier = "operator"
+description = "On bdock-relative-recorded the chaser's mission loops; 20 s into a launch its real station is recovered; the loop goes on at the same launch, timed by the recorded orbit, through the Space Center and a reload into flight, draws the recorded docked pair at the dock, and has a next launch."
+instanceProfile = "stock-minimal"
+tags = ["LSD26", "missions", "loop", "docking", "station", "station-hold", "recover", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-relative-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "192103843" }, expect = "OK", budget = 300 },
+  # The stage ends a recording of the looped tree: the scene entry may take a copy to record on.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+
+  # 1: the loop on the real station, 20 s into a launch.
+  { cmd = "MissionMark", args = { label = "lsd26-loop" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "55111233ca554938af70def7a82db7a5", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+20}", maxRate = "1" }, expect = "OK", budget = 120 },
+
+  # 2: the station recovered; 5 s for the next build.
+  { cmd = "MissionMark", args = { label = "lsd26-recover" }, expect = "OK" },
+  { cmd = "CleanVessel", args = { pid = "3221171894", guid = "85ee72ccb9e04e6cb39113fd6f1b5bac" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25}", maxRate = "1" }, expect = "OK", budget = 120 },
+
+  # 3: the Space Center and back into the flight, the run going on.
+  { cmd = "MissionMark", args = { label = "lsd26-ksc" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+60}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "lsd26-gone" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lsd26-reload" }, expect = "OK" },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "lsd26-gone", focusPid = "192103843" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+
+  # 4: through the recorded approach and the dock.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8060}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8450}", maxRate = "10" }, expect = "OK", budget = 120 },
+  # LOAD-BEARING: the flight ghost census writes only under this setting.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsd26-dock" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8475}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+
+  # 5: it has a next launch.
+  { cmd = "MissionMark", args = { label = "lsd26-next" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lsd26-end" }, expect = "OK" },
+
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+# CLAIM-IS-NOT-GATE: the boot's facts only, until the first green flight.
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# LSD-1's: the loop, the recovery and the reload add and drop no recording.
+[expectations.recordings]
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+required = [
+  # 1. On the real station, from the launch LSD-1 flies.
+  "(?s)MISSIONMARK label=lsd26-loop (?:(?!MISSIONMARK label=lsd26-recover ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=true class=Match [^\\r\\n]*-> the loop flies to the real one",
+  "(?s)MISSIONMARK label=lsd26-loop (?:(?!MISSIONMARK label=lsd26-recover ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach ",
+  "(?s)MISSIONMARK label=lsd26-loop (?:(?!MISSIONMARK label=lsd26-recover ).)*?startloopplayback complete: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 relaunchUt=9203\\.5[0-9]* ",
+  # 2. Recovered, read as gone, the recorded orbit and plan.
+  "(?s)MISSIONMARK label=lsd26-recover (?:(?!MISSIONMARK label=lsd26-ksc ).)*?cleanvessel complete pid=3221171894 guid=85ee72ccb9e04e6cb39113fd6f1b5bac ",
+  "(?s)MISSIONMARK label=lsd26-recover (?:(?!MISSIONMARK label=lsd26-ksc ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=false class=Gone [^\\r\\n]*-> the loop flies to the recorded one \\(from=recording sma=[0-9]{6}\\.[0-9] epoch=[0-9.]+\\)",
+  "(?s)MISSIONMARK label=lsd26-recover (?:(?!MISSIONMARK label=lsd26-ksc ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=Recorded ",
+  # 3. The same run is under way at the Space Center and after the reload.
+  "(?s)MISSIONMARK label=lsd26-ksc (?:(?!MISSIONMARK label=lsd26-reload ).)*?Loop units live at UT=92[0-9]{2}\\.[0-9]{2} scene=KSC: live=1 beforeFirstInstance=0",
+  "(?s)MISSIONMARK label=lsd26-reload (?:(?!MISSIONMARK label=lsd26-dock ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=false class=Gone [^\\r\\n]*-> the loop flies to the recorded one ",
+  # 4. The recorded docked pair (9e845284) is up during its 3 s; `distance` when the stage flown is
+  #    too far off for a mesh. With a live station the after-dock hide leaves it no row at all.
+  "(?s)MISSIONMARK label=lsd26-dock (?:(?!MISSIONMARK label=lsd26-next ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:9e845284:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  # 5. A later launch.
+  "(?s)MISSIONMARK label=lsd26-next (?:(?!MISSIONMARK label=lsd26-end ).)*?startloopplayback complete: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 relaunchUt=(?!9[0-9]{3}[. ])[0-9]{5,}",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig rejected", "missionconfig error",
+  "startloopplayback rejected", "startloopplayback error",
+  "cleanvessel (?:rejected|error)",
+  "warptout refused",
+  # Losing the station changes no launch, and stops nothing.
+  "its launches changed with its stations",
+  "StationApproach\\] station lost mid-cycle",
+  # Once it is gone: never read as there, never held, nothing drawn against it or hidden for it.
+  "(?s)MISSIONMARK label=lsd26-ksc .*?Station of a loop: [^\\r\\n]* inPlace=true",
+  "(?s)MISSIONMARK label=lsd26-ksc .*?Station reading held: [^\\r\\n]*pid=3620499050 ",
+  "(?s)MISSIONMARK label=lsd26-ksc .*?(?:stretch None->Lead|dock reached:|after-dock hide:|scene station hide:)",
+]
+
+[runtime]
+# Two loads, two loop jumps, one exit, 8450 s warped, about 90 s at 1x.
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
