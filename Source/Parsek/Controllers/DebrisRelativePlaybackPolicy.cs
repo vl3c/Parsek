@@ -409,7 +409,8 @@ namespace Parsek
         /// the same bound or, on a coast sampled further apart, one of its own sample intervals
         /// (<see cref="CarryOnMaxSeconds"/> at most). A section with one sample and nothing
         /// after it to draw towards goes on along the last stretch of the section before it, for that many
-        /// seconds at most: the recorder closes a section on the first sample of the next coast. One sample
+        /// seconds at most: the recorder closes a section on the first sample of the next coast. Before a
+        /// recorded coast both end where that orbit starts (<see cref="OntoTheCoast"/>). One sample
         /// draws nothing by itself otherwise, except the place kept from a split at the recording's own start (<see cref="IsLoneSplitSample"/>): it
         /// is drawn towards the next section's first sample, from its own instant on. Pure.
         /// </summary>
@@ -449,9 +450,14 @@ namespace Parsek
                 neighbourIndex = sectionIndex + 1;
                 List<TrajectoryPoint> next = SurfaceSamples(sections, neighbourIndex);
                 if (ledBy != null)
-                    return (next == null || next.Count == 0)
+                {
+                    bool leads = (next == null || next.Count == 0)
                         && CarryOn(ledBy, ledBy.Count, before, Math.Max(section.endUT, playbackUT), out after, out _)
                         && after.ut - before.ut <= CarryOnMaxSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon;
+                    if (leads)
+                        after = OntoTheCoast(sections, sectionIndex, before, after);
+                    return leads;
+                }
                 neighbourCovers = next != null && next.Count > 0 && next[0].ut <= playbackUT;
                 for (int i = 0; next != null && i < next.Count && !found; i++)
                 {
@@ -465,8 +471,9 @@ namespace Parsek
                         before = next[i];
                     }
                 }
-                if ((next == null || next.Count == 0) && !loneSplitSample)
-                    found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after, out maxGapSeconds);
+                if ((next == null || next.Count == 0) && !loneSplitSample
+                    && (found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after, out maxGapSeconds)))
+                    after = OntoTheCoast(sections, sectionIndex, before, after);
             }
             else if (playbackUT < own[0].ut)
             {
@@ -509,6 +516,36 @@ namespace Parsek
             return sectionIndex == 0
                 && section.bodyFixedFrames != null && section.bodyFixedFrames.Count == 1
                 && Math.Abs(section.bodyFixedFrames[0].ut - section.startUT) <= DebrisRelativeCoveragePrimitives.UtEpsilon;
+        }
+
+        /// <summary>How far a sample may be from the orbit it goes over to and still be a sample of it: one read a
+        /// physics tick or two early is up to 90 m behind in a low orbit round Kerbin.</summary>
+        internal const double SampleOnOrbitMeters = 100.0;
+
+        // Where a stretch flown on from the last sample ends, when a recorded coast follows the section: the way that orbit goes
+        // meanwhile, and on it. The speed between two samples 0.1 s apart may be a physics tick wrong, a step of up to some
+        // hundred metres onto the coast. The place itself is read off the orbit only when the sample is on it: the samples of a
+        // piece turned with its planet are longitudes of their own.
+        private static TrajectoryPoint OntoTheCoast(
+            IList<TrackSection> sections, int sectionIndex, TrajectoryPoint last, TrajectoryPoint carried)
+        {
+            if (sectionIndex + 1 >= sections.Count || sections[sectionIndex + 1].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                || sections[sectionIndex].environment == SegmentEnvironment.SurfaceMobile
+                || sections[sectionIndex].environment == SegmentEnvironment.SurfaceStationary)
+                return carried;
+            TrackSection coast = sections[sectionIndex + 1];
+            List<OrbitSegment> orbits = coast.recordedCheckpoints ?? coast.checkpoints;
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = LoopTails.BridgeBodiesForTesting ?? CoastBridgePlayback.LiveBodies;
+            TrajectoryMath.BoundaryFrame.BodyRotation? Rotation(string name) => bodies(name)?.Rotation;
+            if (!ParsekFlightGhostPositioner.TryGoOnAlongOrbit(orbits, carried.ut, last, Rotation, out TrajectoryPoint along)
+                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, carried.ut, Rotation,
+                    out string bodyName, out double lat, out double lon, out double alt))
+                return carried;
+            double radius = Rotation(bodyName).Value.Radius;
+            if ((TrajectoryMath.BoundaryFrame.BodyFixedCartesian(lat, lon, alt, radius)
+                    - TrajectoryMath.BoundaryFrame.BodyFixedCartesian(along.latitude, along.longitude, along.altitude, radius)).magnitude <= SampleOnOrbitMeters)
+                (along.latitude, along.longitude, along.altitude) = (lat, lon, alt);
+            return along;
         }
 
         // The samples of the section that ends where this one begins, or null: the last stretch of the way to its

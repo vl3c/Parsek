@@ -148,7 +148,7 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((pose.WorldPos - kerbin.position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, Fading(ut) - 0.05, Fading(ut) + 0.05);
         }
 
-        public enum Launch { InSpace, Tilted, ToTheGround }
+        public enum Launch { InSpace, Tilted, ToTheGround, TurnedWithoutItsParent }
 
         // What fades is what was recorded, 3 m, whatever turn a launch draws the path with: none, one about an axis that is not
         // the pole (from Minmus, or a tour), or the planet's own for a fall that ends on the ground.
@@ -161,6 +161,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData(Launch.Tilted, true)]
         [InlineData(Launch.ToTheGround, false)]
         [InlineData(Launch.ToTheGround, true)]
+        [InlineData(Launch.TurnedWithoutItsParent, true)]
         public void HoweverALaunchIsTurned_OnlyTheRecordedStepFades(Launch how, bool besideItsParent)
         {
             const double Later = 11234.5;
@@ -168,12 +169,14 @@ namespace Parsek.Tests.LoopRules
             OrbitSegment tail = rec.OrbitSegments[0], drawn = tail;
             var bodies = new LoopTurnBackBodies(how == Launch.ToTheGround ? new HashSet<string> { "Kerbin" } : new HashSet<string>(), new[] { "stage", "ship" }, null)
                 { DrawnInSpace = how == Launch.Tilted };
-            bodies.SetDrawnWith(new Dictionary<string, LoopTurnBackBodies> { ["stage"] = bodies, ["ship"] = bodies });
+            // A parent unticked in the mission is not drawn, and the stage goes by its own samples (DrawsFromOwnSamples).
+            bool alone = how == Launch.TurnedWithoutItsParent;
+            bodies.SetDrawnWith(new Dictionary<string, LoopTurnBackBodies> { ["stage"] = bodies, ["ship"] = alone ? null : bodies });
             LaunchCutClock clock = null;
             CelestialBody kerbin = world["Kerbin"];
             if (how == Launch.ToTheGround)
                 rec.TerminalStateValue = TerminalState.Destroyed;
-            if (how == Launch.Tilted)
+            if (how == Launch.Tilted || alone)
             {
                 TrajectoryMath.AxisTurn tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.6, 0.8), 75.0);
                 clock = LaunchCutClock.OfTour(new[]
@@ -195,10 +198,11 @@ namespace Parsek.Tests.LoopRules
                 var state = new GhostPlaybackState { loopCycleIndex = 1 };
                 GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + Later);
                 state.launchCut = clock;
+                state.shadowSections = alone;
                 Assert.True(positioner.TryResolvePlaybackWorldPosition(0, rec, state, ut, out Vector3d at));
                 Assert.InRange((at - on).magnitude, Fading(ut) - 0.05, Fading(ut) + 0.05);
                 Assert.True(ParsekKSC.TryResolveKscTailPose(rec, tail, ut, Ground, Body, out ParsekKSC.KscPoseResolution pose, Turn, -Later,
-                    new LoopTurnBack(Later, bodies, ut).WithLaunchTurn(clock, ut)));
+                    new LoopTurnBack(Later, bodies, ut) { ShadowSections = alone }.WithLaunchTurn(clock, ut)));
                 Assert.InRange((pose.WorldPos - on).magnitude, Fading(ut) - 0.05, Fading(ut) + 0.05);
             }
         }

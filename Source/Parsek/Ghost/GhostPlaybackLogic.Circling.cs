@@ -284,6 +284,9 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
             int s = StationLeaveBlend.DrawnSectionAt(sections, loopUT);
+            // The predicted orbit after the last section starts with a fade from its last sample, which takes the turn it was drawn with.
+            if (s < 0 && sections?.Count > 0 && loopUT >= sections[sections.Count - 1].endUT)
+                s = sections.Count - 1;
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
                 && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
                 && (tour ? !unit.MeetsTheStationOf(sections[s].anchorRecordingId)

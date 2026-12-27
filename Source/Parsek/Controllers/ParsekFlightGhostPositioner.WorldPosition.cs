@@ -569,7 +569,7 @@ namespace Parsek
                 TrackSection section = trackSections[i];
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
                 {
-                    if (coasts && TryGoOnAlongOrbit(section, endUT, last, out point))
+                    if (coasts && TryGoOnAlongOrbit(section.recordedCheckpoints ?? section.checkpoints, endUT, last, PlaybackBodyRotation, out point))
                         return true;
                     break;
                 }
@@ -592,20 +592,21 @@ namespace Parsek
 
         private static bool TryGoOnAlongNextOrbit(
             TrackSection checkpoint, double sectionEndUT, TrajectoryPoint last, out TrajectoryPoint point)
-            => TryGoOnAlongOrbit(checkpoint, Math.Max(sectionEndUT, checkpoint.startUT), last, out point);
+            => TryGoOnAlongOrbit(checkpoint.recordedCheckpoints ?? checkpoint.checkpoints, Math.Max(sectionEndUT, checkpoint.startUT), last,
+                PlaybackBodyRotation, out point);
 
         // The last sample moved over the ground as the recorded orbit moves from the sample's time to the given instant.
         // Only the way it goes is read from the orbit: the samples of a piece turned with its
         // planet are longitudes of their own, so a place read off the orbit can be thousands of km from them.
-        private static bool TryGoOnAlongOrbit(
-            TrackSection checkpoint, double ut, TrajectoryPoint last, out TrajectoryPoint point)
+        internal static bool TryGoOnAlongOrbit(
+            List<OrbitSegment> orbits, double ut, TrajectoryPoint last, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> bodies,
+            out TrajectoryPoint point)
         {
             point = last;
-            List<OrbitSegment> orbits = checkpoint.recordedCheckpoints ?? checkpoint.checkpoints;
             if (!(ut > last.ut + 1e-6) || ut - last.ut >= UnrecordedCoastBridge.MinHoleSeconds
-                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, last.ut, PlaybackBodyRotation,
+                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, last.ut, bodies,
                     out string fromBody, out double fromLat, out double fromLon, out double fromAlt)
-                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, ut, PlaybackBodyRotation,
+                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, ut, bodies,
                     out string toBody, out double toLat, out double toLon, out double toAlt)
                 || !string.Equals(fromBody, last.bodyName, StringComparison.Ordinal)
                 || !string.Equals(toBody, last.bodyName, StringComparison.Ordinal))
