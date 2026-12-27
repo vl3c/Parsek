@@ -91,7 +91,7 @@ namespace Parsek.Tests.Race
                     + Ada + "@80000:" + TestCommandBoardReadback.CannotWatchMark + "'", "race14-board" },
                 new[] { "RaceSync", string.Format(Outcome, Bela, RivalStandingOutcome.KeptPrevious, 2, 2), "race14-board" },
                 new[] { "RaceSync", Withdrawn, "race14-board" },
-                new[] { "RaceSync", Posted + "The race is over: Ada and Cora are joint winners", "race14-window" });
+                new[] { "RaceSync", Posted + "The game has ended: Ada and Cora are joint winners", "race14-window" });
         }
 
         /// <summary>On a busy PC the first pass ends before Cora's share is in, and says so.</summary>

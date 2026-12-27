@@ -10,7 +10,7 @@ tier = "operator"
 #   python tools/parallel_runner.py run --name race-31 --ids RACE-31a-same-first-retaken --slots 2
 #
 # WHAT IT PROVES. Both ships are really flown, and both games are open all the time:
-#   taken     Ana flies to orbit on day 3 and holds First to Space and Kerbin Orbit.
+#   taken     Ana flies to orbit on day 3 and holds "Reach space" and "Kerbin orbit".
 #   retaken   Bob, who made a short flight on day 2, takes hers in, goes past its date, rewinds to his own
 #             launch and flies to orbit on day 2. Both firsts are his.
 #   told      Ana sits at her Space Center and presses nothing. The look that the game takes each minute brings

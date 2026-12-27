@@ -30,12 +30,12 @@ namespace Parsek.Tests.Race
         {
             int column = ranking.Columns.FindIndex(c => view.Players[c.Player].PlayerId == player);
             return string.Join("; ", ranking.Lines[column].Select(l => l.Date == null ? l.World + (l.IsOpen ? "" : " shut") + " " + l.Points.ToShort()
-                : SpaceRaceText.Step(l.Date.Row.LadderRow.Id) + " " + l.Date.PlaceTaken + (l.IsAhead ? " ahead" : "")));
+                : MilestoneWords.Step(l.Date.Row.LadderRow.Id) + " " + l.Date.PlaceTaken + (l.IsAhead ? " ahead" : "")));
         }
 
         private static string Gains(IEnumerable<RaceGain> gains)
         {
-            return string.Join("; ", gains.Select(g => SpaceRaceText.ShortMilestone(g.Row.LadderRow.Id) + " " + SpaceRaceText.GainPoints(g) + " as " + g.PlaceTaken));
+            return string.Join("; ", gains.Select(g => MilestoneWords.WithWorld(g.Row.LadderRow.Id) + " " + SpaceRaceText.GainPoints(g) + " as " + g.PlaceTaken));
         }
 
         private static RaceGain Gain(IEnumerable<RaceGain> gains, string milestone)
@@ -256,7 +256,7 @@ namespace Parsek.Tests.Race
         [InlineData("Mun/ReturnFromSurface", "Home from Mun surface")]
         public void AwayFromItsHeading_AMilestoneNamesItsWorld(string id, string says)
         {
-            Assert.Equal(says, SpaceRaceText.ShortMilestone(id));
+            Assert.Equal(says, MilestoneWords.WithWorld(id));
         }
 
         [Fact]
@@ -264,7 +264,7 @@ namespace Parsek.Tests.Race
         {
             RaceLadder ladder;
             Assert.True(RaceLadder.TryGet(RaceFormat.LadderStandard1, out ladder));
-            List<string> words = ladder.Rows.Select(r => SpaceRaceText.ShortMilestone(r.Id)).ToList();
+            List<string> words = ladder.Rows.Select(r => MilestoneWords.WithWorld(r.Id)).ToList();
             Assert.Equal(words.Count, words.Distinct().Count());
             Assert.All(words, w => Assert.InRange(w.Length, 4, 26));
         }

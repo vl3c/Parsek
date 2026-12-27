@@ -38,19 +38,6 @@ namespace Parsek
         private const string WarpHover = "Click to warp your own game to that day.";
         private const string UnnamedShip = "a ship";
 
-        /// <summary>Away from a heading: <c>Mun landing</c>, <c>Home from Mun orbit</c>, and of the home world <c>Kerbin orbit</c>, <c>Docking</c>.</summary>
-        internal static string ShortMilestone(string milestoneId)
-        {
-            string step = Step(milestoneId), world = RaceLadder.BodyOf(milestoneId);
-            const string home = "Home from ";
-            if (world == null || (world == HomeWorld && step != "Orbit"))
-                return step;
-            return step.StartsWith(home, StringComparison.Ordinal) ? home + world + " " + step.Substring(home.Length)
-                : world + " " + char.ToLowerInvariant(step[0]) + step.Substring(1);
-        }
-
-        private const string HomeWorld = "Kerbin";
-
         /// <summary><c>1. Bob</c>; no number before the first point.</summary>
         internal static string ColumnName(RacePlayerBlock player, int rank)
         {
@@ -187,7 +174,7 @@ namespace Parsek
 
         internal static string GainHover(SpaceRaceView view, RaceGain gain, bool isBack)
         {
-            string name = ShortMilestone(gain.Row.LadderRow.Id) + ". ", all = RacePoints.FromWhole(gain.Row.LadderRow.Points).ToShort();
+            string name = MilestoneWords.WithWorld(gain.Row.LadderRow.Id) + ". ", all = RacePoints.FromWhole(gain.Row.LadderRow.Points).ToShort();
             if (gain.Other == null)
                 return name + "The first to score it gets " + all + " points.";
             if (gain.PlaceTaken > 1)

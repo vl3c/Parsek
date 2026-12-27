@@ -252,7 +252,7 @@ namespace Parsek
 
         private static Recording LoopTailOf(Recording rec, double untilUT, Recording next)
         {
-            return LoopTails.Of(rec, untilUT, next, out _);
+            return LoopTails.Kept(rec, untilUT, next);
         }
 
         internal void StartSync(RaceSession session, string saveFolder, bool inFlight, bool loadedSave)

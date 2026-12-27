@@ -297,6 +297,21 @@ namespace Parsek.Tests
             Assert.Equal(altitude, first.altitude, 3);
         }
 
+        /// <summary>However a row spreads its waits in space, with an orbit named or none, one launch has no more samples than the most.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ManyWaitsInSpace_ShareTheSamplesOfOneLaunch(bool namesOrbit)
+        {
+            StandingLoopPart[] waits = Enumerable.Range(0, 200).Select(i => Part(i * Period, 300, Period, 0, false, namesOrbit ? 0 : -1)).ToArray();
+            for (int i = 0; i < waits.Length; i++)
+                waits[i].InSpace = true;
+            StandingLoop loop = Loop(new[] { 5000.0 }, waits);
+            if (namesOrbit)
+                loop.Launches[0].Orbits.Add(Orbit(0, 0));
+            Assert.InRange(Launch(Flown(), loop).Points.Count, 7200, 7200 + 2 * waits.Length);
+        }
+
         [Fact]
         public void EachShipThatFliesTheLoopAtOnce_HasAnIdOfItsOwn()
         {

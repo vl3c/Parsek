@@ -486,7 +486,7 @@ namespace Parsek
                         Fill(at, AheadColor);
                     at.x += StepIndent / 2f;
                     at.width -= StepIndent / 2f;
-                    DrawReached(at, line.Date, SpaceRaceText.Step(line.Date.Row.LadderRow.Id), line.IsAhead, seats.HasDay);
+                    DrawReached(at, line.Date, MilestoneWords.Step(line.Date.Row.LadderRow.Id), line.IsAhead, seats.HasDay);
                     continue;
                 }
                 Word(at, Arrow(line.IsOpen) + line.World, bold);
@@ -566,7 +566,7 @@ namespace Parsek
             SpaceRaceText.GainPlace(gain, out before, out after);
             return lineTexts[gain] = new LineTexts
             {
-                Name = new GUIContent(Shortened(SpaceRaceText.ShortMilestone(gain.Row.LadderRow.Id), room, cell), SpaceRaceText.GainHover(view, gain, isBack)),
+                Name = new GUIContent(Shortened(MilestoneWords.WithWorld(gain.Row.LadderRow.Id), room, cell), SpaceRaceText.GainHover(view, gain, isBack)),
                 PlaceWord = before, Day = after, Points = SpaceRaceText.GainPoints(gain),
             };
         }
@@ -671,7 +671,7 @@ namespace Parsek
                 foreach (TimelineItem item in mine.Items)
                 {
                     if (item.Date != null)
-                        DrawReached(line, item.Date, SpaceRaceText.ShortMilestone(item.Date.Row.LadderRow.Id), row.IsAhead, false);
+                        DrawReached(line, item.Date, MilestoneWords.WithWorld(item.Date.Row.LadderRow.Id), row.IsAhead, false);
                     else
                         DrawLaunch(line, item, player);
                     line.y += RowHeight;

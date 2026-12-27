@@ -100,6 +100,8 @@ namespace Parsek
         /// <summary>How closely the date of a change is found.</summary>
         private const double EdgeSeconds = 1e-3;
         private const int MostParts = 4000;
+        /// <summary>The most stretches of one ship that another game reads.</summary>
+        internal const int MostStretches = 200;
 
         private readonly GhostPlaybackLogic.LoopUnit unit;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
@@ -194,6 +196,11 @@ namespace Parsek
                 ReadPlaces(index, ship.Stretches);
                 if (refusal != null)
                     return drawn;
+                if (ship.Stretches.Count > MostStretches)
+                {
+                    refusal = TooManyParts;
+                    return drawn;
+                }
                 if (ship.Stretches.Count == 0)
                     continue;
                 drawn.EndUT = Math.Max(drawn.EndUT, ship.Stretches[ship.Stretches.Count - 1].UntilUT);

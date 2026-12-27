@@ -30,9 +30,7 @@ namespace Parsek
         internal const int MaxLoopLaunches = 100;
         /// <summary>The most parts of one ship, and the most orbits of one launch.</summary>
         internal const int MaxLoopParts = 200;
-        /// <summary>How far two parts of a ship, or two launches, may reach into each other, in seconds: the reader of the own
-        /// game finds the date of a change to a thousandth (<c>LaunchStretchReader</c>).</summary>
-        internal const double LoopPartSlack = 2e-3;
+        internal const double LoopPartSlack = LoopLaunches.PartSlack;
 
         private static void AddLaunches(ConfigNode row, StandingLoop loop)
         {
@@ -95,14 +93,14 @@ namespace Parsek
                 loop.LoopWays.Add(way);
                 orbits.Add(needs);
             }
-            double free = double.NegativeInfinity;
+            StandingLoopLaunch before = null;
             foreach (ConfigNode node in Rows(row, NodeLoopLaunch))
             {
                 var launch = new StandingLoopLaunch();
                 if (!TryReadNumber(node, KeyUT, out launch.UT, out reason) || !TryReadNumber(node, KeyTurn, out launch.TurnDegrees, out reason)
                     || !RaceLinkCodec.TryReadInt(node, KeyWay, out launch.Way, out reason))
                     return false;
-                if (launch.UT < free - LoopPartSlack || loop.Launches.Count == MaxLoopLaunches)
+                if (before != null && LoopLaunches.LeavesTooSoon(loop, before, launch.UT) || loop.Launches.Count == MaxLoopLaunches)
                     return Bad(KeyUT, out reason);
                 if (Math.Abs(launch.TurnDegrees) > 360.0)
                     return Bad(KeyTurn, out reason);
@@ -117,7 +115,7 @@ namespace Parsek
                 }
                 if (launch.Orbits.Count != orbits[launch.Way])
                     return Bad(KeyOrbit, out reason);
-                free = launch.UT + loop.LoopWays[launch.Way].Seconds;
+                before = launch;
                 loop.Launches.Add(launch);
             }
             return loop.Launches.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + NodeLoopLaunch, out reason);

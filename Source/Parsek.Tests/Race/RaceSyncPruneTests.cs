@@ -299,7 +299,7 @@ namespace Parsek.Tests.Race
             Scene();
             Scene();
             Assert.Contains("Mun/Landing", memory.Final.Board.HoldersText());
-            Assert.Single(said, l => l.Contains("The race is over: "));
+            Assert.Single(said, l => l.Contains("The game has ended: "));
             Assert.DoesNotContain(said, l => l.Contains("A late share"));
         }
 
@@ -329,7 +329,7 @@ namespace Parsek.Tests.Race
             Scene();
             Scene();
             Scene();
-            Assert.Single(said, l => l.Contains("The race is over: "));
+            Assert.Single(said, l => l.Contains("The game has ended: "));
         }
 
         /// <summary>Its flights were all shared once, so it is a look, though no standing is left that has them.</summary>

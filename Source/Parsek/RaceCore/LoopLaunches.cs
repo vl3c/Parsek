@@ -15,6 +15,8 @@ namespace Parsek
         internal const int MostAhead = 12;
         internal const int FewAhead = 4;
         internal const int MostPast = 40;
+        /// <summary>In all: after some rewinds nearly every launch lies ahead of the clock.</summary>
+        internal const int Most = MostPast + MostAhead;
 
         /// <summary>
         /// A launch planned again is the one that was written when no date of it moved by more than this, in seconds, and no
@@ -37,7 +39,8 @@ namespace Parsek
 
         /// <summary>
         /// The row as the next standing has it when the player still flies the same loop: <paramref name="row"/> itself while
-        /// enough launches are ahead. Null when the plan is another loop.
+        /// enough launches are ahead. Null when the plan is another loop, also when its next launch leaves before the row's last
+        /// one is over, which is only so when that one is no longer in the plan.
         /// </summary>
         /// <param name="plan">The launches that are known now, one after the other with none left out between them.</param>
         internal static StandingLoop GoOn(StandingLoop row, StandingLoop plan, double nowUT)
@@ -59,8 +62,29 @@ namespace Parsek
             if (next.Launches.Count == row.Launches.Count)
                 return row;
             next.Launches.Sort((a, b) => a.UT.CompareTo(b.UT));
-            return KeepPast(next, nowUT, MostPast);
+            for (int i = 1; i < next.Launches.Count; i++)
+            {
+                if (LeavesTooSoon(next, next.Launches[i - 1], next.Launches[i].UT))
+                    return null;
+            }
+            next = KeepPast(next, nowUT, MostPast);
+            // Those furthest ahead come back when they are wanted.
+            return next.Launches.Count <= Most ? next : CopyWithout(next, l => l.UT >= next.Launches[Most].UT);
         }
+
+        /// <summary>How far two parts of a ship may reach into each other, in seconds: the reader of the own
+        /// game finds the date of a change to a thousandth (<c>LaunchStretchReader</c>).</summary>
+        internal const double PartSlack = 2e-3;
+
+        /// <summary>
+        /// How far two launches may reach into each other, in seconds: the date a launch leaves at and the one it is over at
+        /// were both written as an earlier plan had them, up to <see cref="NoiseSeconds"/> beside the plan the next one is of.
+        /// </summary>
+        internal const double LaunchSlack = 2.0 * NoiseSeconds + PartSlack;
+
+        /// <summary>Whether a launch after <paramref name="before"/> leaves before that one is over, for a writer and a reader alike.</summary>
+        internal static bool LeavesTooSoon(StandingLoop loop, StandingLoopLaunch before, double launchUT)
+            => launchUT < before.UT + loop.LoopWays[before.Way].Seconds - LaunchSlack;
 
         /// <summary>The row with no more than <paramref name="most"/> launches that have left.</summary>
         internal static StandingLoop KeepPast(StandingLoop row, double nowUT, int most)

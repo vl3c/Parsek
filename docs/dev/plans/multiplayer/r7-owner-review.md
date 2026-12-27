@@ -274,7 +274,23 @@ Owner: "we need notification messages in the color of the player when they do so
   - The color is rich text round the message; the log has it behind the words, `Message posted: .. color=#4FA83A`, and
     `[RaceBoard] First reached: milestone=.. player=.. ut=.. place=..` for each first date.
   - RACE-7 goes on to a third folder, `holder-gen3`, for a first date that nobody had before.
+  - Since R7-14 the milestone has the window's words in every message: "Ana: Mun landing, day 31 (2nd)".
 - **Size:** S-M. **Depends on:** R7-04. **PC:** lanes.
+
+### R7-14 Small things left over from the review
+
+- **As built** (2026-12-27, branch `mp/r7-14-leftovers`):
+  - *One wording for a milestone:* `RaceCore/MilestoneWords.cs`, for the window and the messages. "Bogdan took Mun landing", "Ana: Home from
+    Mun orbit, day 31 (2nd)". Space is "Reach space" in the window and "Space" in a message ("Bogdan took Space"). The end is told as "The game has ended: Ana wins", because players read "game". Flags and the messages of the end name no milestone. RACE-7 has the new words.
+  - *A docking found to have been in orbit* is a change of its own. The date alone was compared, so such a share could be
+    dated by an older change that went out with it (`StandingCodec.MilestoneText`, for the proof of a fly-by too). It was shared before as well,
+    and it keeps the number it was first shared under.
+  - *Two ships that dock while a third is flown* scored nothing in orbit: stock gives the milestone, but the recording of the docked
+    ship has no start situation. The exporter reads the snapshot that recording begins with. No save gets anything new, and dockings
+    flown before this build count at the next sync.
+    Left as it is: the game's own snapshot says "orbiting" for a ship whose low point is in the upper air, so two such ships would score.
+  - *Parked ships* open from 80 km and are drawn from 50 km (design 7.7). That was decided on 2026-12-23 (a84f56900), only the design was not changed then.
+  - *The index* names the pull requests of R7-06 to R7-13.
 
 ### R7-11 A multiplayer save opens only with Parsek
 
@@ -444,14 +460,18 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Size:* 91 to 94 bytes a launch flown as recorded, 241 to 248 with an orbit of its own, about 395 with two; the way once, 0.3 to 2.7 KB. Twelve launches: 1.4 to 6.5 KB.
 - *Rows* (`RaceCore/LoopLaunches.cs`): 12 ahead, filled up when 4 are left, the newest 40 past ones, so a standing for every eighth launch and none between. A launch planned
   again is the same up to 0.1 s and 0.01 degrees (an orbit: a millionth of its size); a plan made twice comes out the same to the last digit in all 17. More is a changed
-  loop: the old row ends there and a new one begins. Too many rows for a standing cost the launches that have left first.
+  loop: the old row ends there and a new one begins. Too many rows for a standing cost the launches that have left first. A row has 52 at most:
+  rewinds over less than it holds would leave ever more ahead of the clock, and a reader takes 100.
 - *When they are read:* 12 launches take 9 to 80 ms in all, one at most 7 ms (25 ms for the very first, on mono in the tests). `Missions/LaunchList.cs` reads them one by one, for 5 ms at each
   look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing is searched for: the loops whose launches are (`tour`) are refused before one is
   asked for, and a launch that took over 100 ms is the last until the next one has left. The row then has fewer ahead.
 - *One launch that cannot be said* is left out alone (`launch left out:`), and the loop only when none can. The rest is refused as in "As built, the reader".
 - *An older build* drops the row by its kind and shows the flight once.
 - *For the viewer:* draw a ship from `StandingLoop.Launches` and `LoopWays` between `FromUT` and `UntilUT`; the turn is about the axis of the body the ship is at, in space, not over the
-  ground (`LaunchStretch` says it in full); `stands` goes round with the ground; own orbits are read at the recorded dates; parts and launches may touch by 2 ms.
+  ground (`LaunchStretch` says it in full); `stands` goes round with the ground; own orbits are read at the recorded dates; parts may touch by 2 ms and launches by 0.202 s
+  (`LoopLaunches.LaunchSlack`: twice the 0.1 s of a plan made again, one rule for writer and reader). A plan whose next launch leaves before that is another loop.
+- *Ships that stay in orbit* after their recording has ended are read as the loop draws them once it flies (`LaunchList.DrawnRows`, from the built loop), not as the scene has them now:
+  the scenes draw them on from the first launch on, so the same loop was told in two ways, or refused before it (`no-body:`).
 - *Proof:* `StandingLoopLaunchesTests`, `LoopLaunchesTests` (1,000 days three times against a plain list), `LoopRules/LaunchListTests` (17 loops through the file), `RaceSyncExportTests`.
 
 **As built, the launches drawn** (2026-12-27; pull request 2, part B; design 7.7)
@@ -463,10 +483,15 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *The rest:* a gap between two parts is not drawn; an event in a wait that is left out happens as the next part begins; a ship told past the end of its recording stands
   where it was left; an explosion plays only when the last part gets to the end. A flight's flags are planted once, by the flight itself, not again by each launch.
 - *Limits:* a launch that tells a flight more than about three times over is shown in part and logged; a loop with an orbit round a body this install has not is `notLooped[orbit]`.
+  Of one player's loops 50,000 parts and orbits are looked at in a scene load, the rest is `notLooped[too-many]`: a made-up standing took 5 s before that.
 - *How exact:* all 19 committed loops, three launches, 50 dates each, through the written file and the loader, against the owner's own ghost: 3.3 mm at most (a ship round the Sun),
   0.2 mm for the others; in the 10 s after a dropped stage's last sample up to 132 m, the difference the reader found. A turn the wrong way is about 20,000 km off.
 - *Cost of a copy* (mono, in the tests): 0.03 to 0.5 ms, 0.57 ms the longest, for 1,442 samples; one a frame at most.
-- *Lanes:* `RACE-44-friends-mun-loop`, `RACE-45-thirty-loops`, neither flown. *Not proven yet:* how it looks, and what thirty loops cost in the game.
+- *What a flight left beside its loop:* two vessels on the map with one recording id; the loop's lines say `loop=true`. A craft that a flight left on its way out of a moon's reach is gone
+  at its edge (design 7.7), so the store's `leftovers=` is more than the map has later on.
+- *Lanes:* `RACE-44-friends-mun-loop` LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run 2026-12-27_0850), its two pictures of the map changed since and not flown.
+  `RACE-45-thirty-loops` flown once on the same build: 0.18 to 0.53 ms a frame, 93.5 ms the longest while the first 16 ships were built; red by counts the lane had wrong, put right,
+  not flown again. *Not proven yet:* how it looks.
 - *Proof:* `LoopRules/LaunchListTests.Drawn`, `RivalListedLaunchTests`, `RivalStoreBuildTests`, `Race44LaneLogTests`, `Race45LaneLogTests`.
 
 **As built, between planets** (2026-12-27; pull request 2, part C; design 6.1 `LOOPS`, 7.7)
@@ -480,7 +505,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Waiting in space:* where a clock waits while the ship hangs at one place, the part says `hangs` and the orbit it hangs on. The viewer writes it as samples that go back over the ground, one
   for each 0.05 degrees, at most 7,200 a launch: 111 m off at most, at the edge of the pull of Duna.
 - *An older build* (pull request 2, parts A and B) reads the first ship's row and passes over the others (`loops-overlap`); a row with `hangs` it passes over and shows the flight once.
-- *How many ahead:* two of each ship, one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once (mono, in the tests; Jool with its moons the longest). One that
+- *How many ahead:* two of each ship, one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once, 128 and 275 ms for two tours of Jool's moons (mono, in the tests; Jool with its moons the longest). One that
   took over 100 ms is the last until the next has left. 1.2 to 7.2 KB a launch.
 - *How exact:* 3 launches, 50 dates each and 5 of each stage, through the written file and the loader, against the owner's own ghost: 6 mm at most, half way too, and 0.11 m on one
   (`eve-gilly`, on its way round the Sun). The arcs of another launch, an orbit a thousandth too wide, a turn or a hanging place one degree off are 800 km to 15 million km off.

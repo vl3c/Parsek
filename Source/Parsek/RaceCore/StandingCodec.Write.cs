@@ -169,6 +169,14 @@ namespace Parsek
             WriteOrbit(reached, milestone.Coast.Reached);
         }
 
+        /// <summary>All that a standing says of a date but the number it was first shared under.</summary>
+        internal static string MilestoneText(StandingMilestone milestone)
+        {
+            var row = new ConfigNode(NodeMilestone);
+            WriteMilestone(row, milestone, false);
+            return RaceCfgText.Text(row, "\n");
+        }
+
         private static void WriteOrbit(ConfigNode row, OrbitSegment orbit)
         {
             row.AddValue(KeyBody, orbit.bodyName);

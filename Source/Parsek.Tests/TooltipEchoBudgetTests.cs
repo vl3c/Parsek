@@ -266,7 +266,7 @@ namespace Parsek.Tests
             };
             Assert.Equal(budget, SpaceRaceText.HoverMost);
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
-            LadderMilestone longest = LadderStandard1.Rows.OrderByDescending(r => SpaceRaceText.ShortMilestone(r.Id).Length).First();
+            LadderMilestone longest = LadderStandard1.Rows.OrderByDescending(r => MilestoneWords.WithWorld(r.Id).Length).First();
             var other = new RaceDateView { Player = 0, When = late };
             foreach (int place in new[] { 1, 4 })
                 texts.Add(SpaceRaceText.GainHover(view, new RaceGain { Row = new BoardRow(longest, 4), PlaceTaken = place, Other = other }, true));

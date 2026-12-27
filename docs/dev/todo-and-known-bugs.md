@@ -982,7 +982,8 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`); the lane RACE-46.
 - Open: loops launched again before they are over round one planet, and tours (part 2), supply routes (part 4). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
-- Open: the first flights of RACE-44 (a loop to the Mun) and RACE-45 (the cost of thirty loops).
+- RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. Open: its two new pictures, and a green flight of RACE-45 (thirty loops cost
+  0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.
 
 ---
@@ -2203,7 +2204,7 @@ Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclos
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
 What: the window shows the real time left. After the end it opens on the final board, with the winner or the joint
-winners above it, and `Now` shows the present one. "The race is over: Ana wins" is said once per
+winners above it, and `Now` shows the present one. "The game has ended: Ana wins" is said once per
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
 what. A first that changes hands after the end sends no message.
 

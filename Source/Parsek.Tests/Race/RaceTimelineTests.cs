@@ -53,7 +53,7 @@ namespace Parsek.Tests.Race
 
         private static string Item(TimelineItem item)
         {
-            return item.Date != null ? SpaceRaceText.ShortMilestone(item.Date.Row.LadderRow.Id) + " " + item.Date.PlaceTaken
+            return item.Date != null ? MilestoneWords.WithWorld(item.Date.Row.LadderRow.Id) + " " + item.Date.PlaceTaken
                 : (SpaceRaceText.ShipLine(item) + " " + SpaceRaceText.LaunchWord(item)).Trim();
         }
 

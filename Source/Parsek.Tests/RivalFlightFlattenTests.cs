@@ -51,7 +51,7 @@ namespace Parsek.Tests
                     BodyName = name, Radius = facts.Radius, GravParameter = facts.GravParameter,
                     RotationPeriod = facts.RotationPeriod, InitialRotationDeg = 0.0, Rotates = true,
                 },
-                InverseRotThresholdAltitude = name == "Kerbin" ? 100000.0 : 60000.0,
+                InverseRotThresholdAltitude = name == "Kerbin" ? 100000.0 : 60000.0, SphereOfInfluence = facts.SoiRadius,
             };
         }
 
