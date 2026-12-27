@@ -5,7 +5,7 @@ namespace Parsek
 {
     /// <summary>
     /// The house rule "no retakes" (design 7.11): a player cannot take a first with a flight that was first
-    /// shared after their game had seen a rival's real, clean one; its place is behind every date seen by then.
+    /// shared after their game had seen a rival's real, clean one; its place is behind every rival whose date was seen by then.
     /// It goes by what the standings say was seen, never by a clock, so every PC comes to the same answer.
     /// </summary>
     internal static class NoRetakes
@@ -53,7 +53,7 @@ namespace Parsek
                 BoardEntry known = row.Cells[rival].Entries.Find(e => e.Scores && e.Reached.Since <= seen);
                 if (known == null)
                     continue;
-                entry.SeenUT = Math.Max(entry.SeenUT, known.Reached.UT);
+                entry.Behind.Add(rival);
                 if (entry.SeenFirst != null)
                     continue;
                 entry.SeenFirst = known;

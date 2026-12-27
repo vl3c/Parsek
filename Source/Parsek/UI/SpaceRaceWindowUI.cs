@@ -515,7 +515,7 @@ namespace Parsek
             float at = SpaceRaceColumns.DateWidth + SpaceRaceColumns.NameWidth;
             Text(new Rect(line.x + at, line.y, Mathf.Max(0f, columns.PointsX - at), line.height),
                 SpaceRaceText.Milestone(date.Row.LadderRow.Id), cell);
-            if (date.Place > 0)
+            if (date.PlaceTaken > 0)
                 Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
                     date.Points.ToDisplay(), right);
         }

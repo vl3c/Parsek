@@ -67,7 +67,7 @@ namespace Parsek
                 {
                     BoardCell cell = row.Cells[player];
                     news.Reached.Add(string.Format(Ic, "First reached: milestone={0} player={1} ut={2} place={3}", id,
-                        board.Players[player].PlayerId, cell.Counting.Reached.UT.ToString("R", Ic), cell.Place));
+                        board.Players[player].PlayerId, cell.Counting.Reached.UT.ToString("R", Ic), cell.PlaceTaken));
                     // Every text about a change names all of the row's holders who are new in it.
                     if (change == null || !row.Holders.Contains(player))
                         said.Add(new Item { By = player, Text = FirstDate(board, row, player, calendar) });
@@ -121,7 +121,7 @@ namespace Parsek
         {
             string id = row.LadderRow.Id;
             return Name(board, player) + ": " + (id == ReachedSpace ? "Reached Space" : NameOf(id)) + ", "
-                + RaceText.Day(RaceDate.Of(row.Cells[player].Counting.Reached.UT, calendar)) + " (" + RaceText.PlaceName(row.Cells[player].Place) + ")";
+                + RaceText.Day(RaceDate.Of(row.Cells[player].Counting.Reached.UT, calendar)) + " (" + RaceText.PlaceName(row.Cells[player].PlaceTaken) + ")";
         }
 
         /// <summary>A few are said as they are. Of more, each player's become one with their number.</summary>
@@ -158,8 +158,7 @@ namespace Parsek
             RaceToldEnd before = now.End;
             string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
             string[] winners = final.Winners.Select(p => players[p]).ToArray();
-            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.HoldersText()
-                + " " + string.Join(" ", final.Board.Scores.Select(s => s.ToDisplay()))));
+            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.StateText()));
             // A player whose counting standing cannot be read now has not lost what it held.
             if (before != null && (before.Held == held || before.Players.Except(players).Any()))
                 return null;
@@ -191,7 +190,7 @@ namespace Parsek
             if (!isMine)
             {
                 item.By = has.Count == 1 ? has[0] : -1;
-                BoardEntry mine = row.Cells[me].Counting;
+                BoardEntry mine = Rivalling(row, me);
                 if (mine == null)
                     return Names(board, has) + (has.Count == 1 ? " now holds " : " now hold ") + first + ": " + RaceText.Day(held);
                 item.IsTaken = true;
@@ -213,12 +212,19 @@ namespace Parsek
             if (wasMine && row.HeldUT >= Math.Floor(before.UT))
                 return Names(board, gone) + (gone.Count == 1 ? " no longer shares " : " no longer share ") + first + " with you";
             // The earliest of those who held it is the one to beat.
-            int beaten = gone.OrderBy(p => row.Cells[p].Counting?.Reached.UT ?? double.PositiveInfinity).First();
-            BoardEntry theirs = row.Cells[beaten].Counting;
+            int beaten = gone.OrderBy(p => Rivalling(row, p)?.Reached.UT ?? double.PositiveInfinity).First();
+            BoardEntry theirs = Rivalling(row, beaten);
             if (theirs == null)
                 return first + " is yours now: " + RaceText.Day(held);
             RaceDate later = RaceDate.Of(theirs.Reached.UT, calendar);
             return first + " is yours: " + Of(held, later) + " beats " + Name(board, beaten) + "'s " + Of(later, held);
+        }
+
+        /// <summary>The date that competes for the first; null when "no retakes" keeps it out, since it can be the earlier one then.</summary>
+        private static BoardEntry Rivalling(BoardRow row, int player)
+        {
+            BoardEntry counting = row.Cells[player].Counting;
+            return counting != null && counting.CanBeFirst ? counting : null;
         }
 
         /// <summary>A date in a sentence with another one; both have the time of day when it takes that to tell them apart.</summary>

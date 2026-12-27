@@ -2742,8 +2742,8 @@ milestone entry records the standing in which that date first appeared (`since`)
 date for a milestone is **blocked by a rival** when a scoring entry of that rival for that
 milestone (any of them, if the rival lists two, 7.8) had already been seen by the player's game
 when the player's date first appeared. Under this rule the holder is the earliest date that is
-not blocked. A blocked date still earns a later place (7.8): it stands behind every date its player had already seen, however
-early it is, so flying a milestone after the others is worth 2nd, 3rd or 4th place here too. With nobody else left who may be
+not blocked. A blocked date still earns a later place (7.8): it stands behind every rival whose scoring date its player's game had seen,
+however early it is, also behind one who is blocked too, so flying a milestone after the others is worth 2nd, 3rd or 4th place here too. With nobody else left who may be
 1st, the places begin at 2nd. Two players who each reached the Mun before seeing the other's claim compare by
 game date as usual, to the second; once a player's game has seen a rival's Mun landing,
 flying an earlier one no longer takes it.
