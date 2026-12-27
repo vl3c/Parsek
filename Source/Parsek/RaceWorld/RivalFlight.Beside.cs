@@ -45,6 +45,7 @@ namespace Parsek
             /// <summary>Where it was when the ship was recorded; for a path that moves along with it.</summary>
             internal BallisticExtrapolator.TwoBodyOrbit? Then;
             internal Vector3d ThenOffset;
+            internal TrajectoryMath.AxisTurn? Tilt;
             /// <summary>What the ship flies on its way there in place of the recording.</summary>
             internal BallisticExtrapolator.TwoBodyOrbit? Aimed;
             internal TrajectoryMath.BoundaryFrame.BodyRotation Turns;
@@ -75,7 +76,7 @@ namespace Parsek
             private static Vector3d OverTheGround(Vector3d v, double cos, double sin) => new Vector3d(v.x * cos + v.y * sin, v.z, v.y * cos - v.x * sin);
         }
 
-        private bool TryFindStation(StandingLoopBeside beside, OrbitSegment told, double fromUT, double untilUT,
+        private bool TryFindStation(StandingLoopBeside beside, OrbitSegment told, List<StandingLoopTilt> tilts, double fromUT, double untilUT,
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, out BesideStation station)
         {
             station = new BesideStation { BodyName = told.bodyName };
@@ -84,6 +85,7 @@ namespace Parsek
                 return false;
             station.Turns = body.Value;
             station.Told = station.Orbit;
+            station.Tilt = TiltAt(tilts, told.bodyName);
             if (beside.Then.HasValue)
             {
                 if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(beside.Then.Value, body.Value.GravParameter, out BallisticExtrapolator.TwoBodyOrbit then))
@@ -116,7 +118,7 @@ namespace Parsek
         {
             var dates = new List<double>();
             BesideStation station;
-            bool isKnown = TryFindStation(beside, launch.Orbits[beside.Orbit], part.FromUT, part.UntilUT, bodies, flights, out station);
+            bool isKnown = TryFindStation(beside, launch.Orbits[beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out station);
             if (isKnown && on.HasValue)
             {
                 isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit ship) && on.Value.bodyName == station.BodyName;
@@ -240,8 +242,10 @@ namespace Parsek
             Vector3d z = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(moved.latitude, moved.longitude, moved.altitude, station.Turns.Radius);
             place = new Vector3d(z.x, z.z, z.y);
             if (station.Then.HasValue)
-                place += station.Turned(station.Told.GetPositionAtUT(ut), 0.0, ut)
-                    - station.Turned(station.Then.Value.GetPositionAtUT(recordedUT) + station.ThenOffset, part.Turn, ut);
+            {
+                Vector3d then = station.Then.Value.GetPositionAtUT(recordedUT) + station.ThenOffset;
+                place += station.Turned(station.Told.GetPositionAtUT(ut), 0.0, ut) - station.Turned(station.Tilt?.Rotate(then) ?? then, part.Turn, ut);
+            }
             return true;
         }
 

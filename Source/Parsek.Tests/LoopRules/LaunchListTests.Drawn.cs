@@ -92,7 +92,8 @@ namespace Parsek.Tests.LoopRules
                 Directory.Delete(temp, true);
             }
 
-            List<Recording> all = PlaybackRows.All.ToList();
+            // The probe draws them on past their recordings itself.
+            List<Recording> all = PlaybackRows.WithoutTails.ToList();
             GhostPlaybackLogic.LoopUnit unit = UnitOf(loop.Number);
             var probe = new ReplayProbe(world, PlannedLoops.Units, all, unit);
             var positioner = new ParsekFlightGhostPositioner(

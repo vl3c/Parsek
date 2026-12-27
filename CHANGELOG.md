@@ -35,7 +35,7 @@ Not released yet.
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
 - **A friend's looped missions and supply routes keep flying in your game too,** to moons, planets
-  and that friend's station round Kerbin. Hide the friend to hide them. (MP-FRIENDS-LOOPS)
+  and that friend's stations. Hide the friend to hide them. (MP-FRIENDS-LOOPS)
 - **Your rivals' flags stand where they were planted, and a click opens the plaque,** which also
   says who planted the flag, for which player and exactly when. (MP-RIVAL-FLAGS)
 - **If two friends join at the same moment and get the same space center, the later one moves** to

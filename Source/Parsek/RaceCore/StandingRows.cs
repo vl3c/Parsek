@@ -202,6 +202,17 @@ namespace Parsek
         /// <summary>Orbits this launch flies in place of recorded ones, which the parts of the way name by their place here.
         /// They are read at the recorded dates too; their first and last dates are not told.</summary>
         internal readonly List<OrbitSegment> Orbits = new List<OrbitSegment>();
+        /// <summary>How what was recorded at a body is turned before that, into the tilted orbit of a station there; at most
+        /// one for a body. Not for <see cref="Orbits"/>, which are flown as they are.</summary>
+        internal readonly List<StandingLoopTilt> Tilts = new List<StandingLoopTilt>();
+    }
+
+    /// <summary>A turn by <see cref="Degrees"/> about an axis through the middle of a body, right-handed, in the frame of the
+    /// orbits (<c>tilt</c> of a <c>LAUNCH</c>).</summary>
+    internal struct StandingLoopTilt
+    {
+        internal string BodyName;
+        internal double AxisLatitude, AxisLongitude, Degrees;
     }
 
     /// <summary>How launches fly (<c>WAY</c>): which recordings, and which part of each when. Many launches share one.</summary>

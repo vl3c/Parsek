@@ -109,13 +109,14 @@ namespace Parsek
                 || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
                 return;
             StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim);
-            if (aimed == null)
+            if (aimed == null || !aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
+                return;
+            // The way there is as far from the station as it was from the recorded one with both turned alike.
+            if (!IsSameTilt(look.Tilt, aimed.Tilt))
             {
                 look = Refuse(look, Tilted, rows[index], at);
                 return;
             }
-            if (!aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
-                return;
             LaunchSide side = SideOf(index, plan, at);
             if (side == null)
                 return;
@@ -237,7 +238,9 @@ namespace Parsek
                 side = MakeSide(station.VesselPersistentId, station.RecordedVesselGuid, rec, at);
                 if (side == null)
                     return false;
-                if (StationLeaveBlend.TryFindHandOver(sections, s, tree.Recordings, out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(rec.RecordingId)))
+                // As the scenes will ask of the rows they draw by then: before the first launch those are not drawn on yet.
+                bool fliesOn = rec.Tail != null && rec.Tail.FliesOn;
+                if (StationLeaveBlend.TryFindHandOver(sections, s, tree.Recordings, out double startUT, out double endUT, fliesOn))
                 {
                     side.LeavesFromUT = startUT;
                     side.LeavesUntilUT = endUT;
@@ -291,8 +294,12 @@ namespace Parsek
                 next++;
             TrajectoryPoint a = own[next - 1], b = own[next];
             double t = b.ut > a.ut ? (at - a.ut) / (b.ut - a.ut) : 0.0;
-            Vector3d ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(a.latitude + (b.latitude - a.latitude) * t,
-                TrajectoryMath.LerpLongitudeDegrees(a.longitude, b.longitude, t) + look.GroundTurn, a.altitude + (b.altitude - a.altitude) * t, body.Value.Radius);
+            double shipLatitude = a.latitude + (b.latitude - a.latitude) * t, shipLongitude = TrajectoryMath.LerpLongitudeDegrees(a.longitude, b.longitude, t);
+            // Turned into the station's orbit as the ship is, unless the launch hands its samples out turned.
+            List<TrajectoryPoint> frames = sections[s].bodyFixedFrames;
+            if (look.Tilt.HasValue && ReferenceEquals(TiltedSamples.RecordedOf(frames), frames))
+                look.Tilt.Value.InFrameAt(TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body.Value, at)).TurnPlace(ref shipLatitude, ref shipLongitude);
+            Vector3d ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(shipLatitude, shipLongitude + look.GroundTurn, a.altitude + (b.altitude - a.altitude) * t, body.Value.Radius);
             OrbitSegment there = station;
             there.startUT = ut - 1.0;
             there.endUT = ut + 1.0;

@@ -17,6 +17,10 @@ namespace Parsek
         internal double RecordedUT;
         internal double Seconds;
         internal double TurnDegrees;
+        /// <summary>The body it is at, and how what was recorded there is turned before that, in the frame of the orbits: into
+        /// the tilted orbit of a station (<c>MoonTurn.TiltsOf</c>). Null for none; <see cref="Orbit"/> has it already.</summary>
+        internal string Body;
+        internal TrajectoryMath.AxisTurn? Tilt;
         /// <summary>It stays at <see cref="RecordedUT"/> and goes round with the ground, from the turn it has at
         /// <see cref="GameUT"/> on: the launch waits there for longer than was recorded.</summary>
         internal bool Stands;
@@ -209,7 +213,25 @@ namespace Parsek
                 drawn.EndUT = Math.Max(drawn.EndUT, ship.Stretches[ship.Stretches.Count - 1].UntilUT);
                 drawn.Ships.Add(ship);
             }
+            CheckTilts(drawn);
             return drawn;
+        }
+
+        // A launch turns all that was recorded at a body alike, and no ship there stands on the ground, which turns about the pole.
+        private void CheckTilts(DrawnLaunch drawn)
+        {
+            var at = new Dictionary<string, TrajectoryMath.AxisTurn?>(StringComparer.Ordinal);
+            foreach (LaunchShip ship in drawn.Ships)
+                foreach (LaunchStretch stretch in ship.Stretches)
+                {
+                    // An orbit has its turn already, but the station's side of an aimed coast goes with the launch's.
+                    if (stretch.Body == null || (stretch.Orbit.HasValue && stretch.AtStation == null))
+                        continue;
+                    if (!at.TryGetValue(stretch.Body, out TrajectoryMath.AxisTurn? tilt))
+                        at[stretch.Body] = tilt = stretch.Tilt;
+                    if (!IsSameTilt(tilt, stretch.Tilt) || (stretch.Tilt.HasValue && stretch.Stands && !stretch.InSpace))
+                        refusal = refusal ?? Tilted + ":" + ship.RecordingId + "@" + stretch.RecordedUT.ToString("F1", CultureInfo.InvariantCulture);
+                }
         }
 
         // The members, and the dropped stages that fall with them.
@@ -285,6 +307,8 @@ namespace Parsek
             internal double RecordedUT;
             internal double TurnDegrees;
             internal double DegreesPerSecond; // of the body
+            internal string Body;
+            internal TrajectoryMath.AxisTurn? Tilt; // of what was recorded, in space
             internal OrbitSegment? On;
             internal bool OnItsOwn; // of the launch, not of the recording
             internal bool IsBetweenBodies;
@@ -399,7 +423,7 @@ namespace Parsek
                 how = Going.InSpace;
                 return true;
             }
-            if (a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
+            if (a.Body != b.Body || !IsSameTilt(a.Tilt, b.Tilt) || a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
                 return false;
             if (Math.Abs((b.UT - b.RecordedUT) - (a.UT - a.RecordedUT)) < SameSeconds)
                 return IsSameTurn(a.TurnDegrees, b.TurnDegrees);
@@ -416,6 +440,14 @@ namespace Parsek
         }
 
         private static bool IsSameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360.0)) < SameDegrees;
+
+        internal static bool IsSameTilt(in TrajectoryMath.AxisTurn? a, in TrajectoryMath.AxisTurn? b)
+        {
+            if (!a.HasValue || !b.HasValue)
+                return a.HasValue == b.HasValue;
+            a.Value.Inverse().After(b.Value).ToAxisPlace(out _, out _, out double degrees);
+            return Math.Abs(degrees) < SameDegrees;
+        }
 
         private static bool IsSameOrbit(in OrbitSegment a, in OrbitSegment b)
             => a.bodyName == b.bodyName && a.semiMajorAxis == b.semiMajorAxis && a.eccentricity == b.eccentricity && a.inclination == b.inclination
@@ -451,8 +483,14 @@ namespace Parsek
             // Nowhere to put it, so no scene does.
             if (body == null)
                 return look;
-            if (shift.Tilts)
+            look.Body = body;
+            if (!TryReadTilt(turn, shift, body, at, look.On.HasValue, out look.Tilt))
                 return Refuse(look, Tilted, rec, at);
+            if (look.On.HasValue && look.Tilt.HasValue)
+            {
+                look.On = look.Tilt.Value.Turn(look.On.Value);
+                look.Tilt = null;
+            }
             double day = bodies.RotationPeriod(body);
             look.IsDrawn = true;
             look.DegreesPerSecond = day > 0.0 ? 360.0 / day : 0.0;
@@ -469,7 +507,11 @@ namespace Parsek
                 isBeside = false;
             // Without the real station the ship is turned with the recorded one.
             if (isBeside)
+            {
                 look.TurnDegrees = Math.IEEERemainder((ut - at - anchoredShift.Seconds) * look.DegreesPerSecond, 360.0);
+                if (!TryReadTilt(turn, anchoredShift, body, at, false, out look.Tilt))
+                    return Refuse(look, Tilted, rec, at);
+            }
             LaunchSide leaves = look.AtStation;
             LookAtItsApproach(index, ut, at, ref look);
             // A place on the way to or from a station is known by samples.
@@ -481,6 +523,22 @@ namespace Parsek
             look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
                 && !IsRecorded(rec, look.On.Value, look.RecordedUT);
             return look;
+        }
+
+        /// <summary>How the recording is turned before it is turned about the pole: by the trajectory of the launch, which hands
+        /// its orbits out turned, or as it is placed. False where the ground a turn is said over is not known.</summary>
+        private bool TryReadTilt(in LoopTurnBack turn, in BodyFixedTurn shift, string body, double at, bool isOnOrbit, out TrajectoryMath.AxisTurn? tilt)
+        {
+            tilt = !isOnOrbit && turn.TurnedConicBodies.Tilts != null && turn.TurnedConicBodies.Tilts.TryGetValue(body, out ITiltedTurn handedOut) ? handedOut.Whole : (TrajectoryMath.AxisTurn?)null;
+            if (!shift.Tilts)
+                return true;
+            // Said over the ground as it stands at that date: said in space it is the same at every date.
+            TrajectoryMath.BoundaryFrame.BodyRotation? ground = Stations?.BodyRotationOf(body);
+            if (!ground.HasValue || !shift.At(at).TryGetTilt(out TrajectoryMath.AxisTurn overGround))
+                return false;
+            TrajectoryMath.AxisTurn placed = overGround.InFrameAt(-TrajectoryMath.BoundaryFrame.RotationAngleDegAt(ground.Value, at));
+            tilt = tilt.HasValue ? placed.After(tilt.Value) : placed;
+            return true;
         }
 
         private ShownAt Refuse(ShownAt look, string why, Recording rec, double at)
@@ -588,8 +646,6 @@ namespace Parsek
                     if (!IsBesideAKnownShip(index, section))
                         return BesideAnother;
                     anchoredShift = shift;
-                    if (anchoredShift.Tilts)
-                        return Tilted;
                     shift = turn.BodyFixedShiftFor(body);
                     isBeside = true;
                     return null;
@@ -706,6 +762,7 @@ namespace Parsek
                 GameUT = part.FromUT, Seconds = part.UntilUT - part.FromUT, RecordedUT = RecordedAtStart(part), Stands = part.Stands,
                 InSpace = part.How == Going.InSpace, TurnDegrees = part.How == Going.WithTheGround ? part.From.TurnDegrees - (part.From.UT - part.FromUT) * part.From.DegreesPerSecond : part.From.TurnDegrees,
                 // It hangs where one orbit goes over into the next, and a date there is read on either: which one is said.
+                Body = part.From.Body, Tilt = part.From.Tilt,
                 Orbit = part.From.OnItsOwn || part.How == Going.InSpace ? part.From.On : null, AtStation = part.From.AtStation,
             };
             int last = stretches.Count - 1;
@@ -720,7 +777,7 @@ namespace Parsek
         }
 
         private static bool GoesOn(in LaunchStretch a, in LaunchStretch b)
-            => a.AtStation == b.AtStation && a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
+            => a.AtStation == b.AtStation && a.Body == b.Body && IsSameTilt(a.Tilt, b.Tilt) && a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
                 && b.GameUT - a.UntilUT < EdgeSeconds && Math.Abs(a.RecordedAt(b.GameUT) - b.RecordedUT) < SameSeconds && IsSameTurn(a.TurnDegrees, b.TurnDegrees)
                 && (a.Orbit.HasValue ? b.Orbit.HasValue && IsSameOrbit(a.Orbit.Value, b.Orbit.Value) : !b.Orbit.HasValue);
     }

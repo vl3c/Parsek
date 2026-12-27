@@ -16,10 +16,10 @@ namespace Parsek.Tests.LoopRules
         // The save folder of a forged flight, which has none of its own; null for a committed one.
         private string forgedSave;
 
-        /// <summary>The routes that are told, of the 163 that the committed and the forged flights offer.</summary>
+        /// <summary>The routes that are told, of the 167 that the committed and the forged flights offer.</summary>
         public static readonly string[] ToldRoutes =
         {
-            "bdock-recorded", "bdock-relative-recorded", "miner-launch-recorded", "rover-route-recorded",
+            "bdock-recorded", "bdock-relative-recorded", "bdock-second-dock-recorded", "depot-route-recorded", "minmus-station-recorded", "miner-launch-recorded", "rover-route-recorded",
             "kerbin-ground-station", "kerbin-ground-orbit-station", "kerbin-ground-station-tilted", "kerbin-ground-station-polar",
             "kerbin-ground-station-stretched", "kerbin-ground-synchronous-station", "kerbin-ground-station-100-500", "kerbin-ground-orbit-station-landing",
             "kerbin-station-ground-station", "kerbin-ground-mun-station", "kerbin-tilted-orbit-mun-station", "kerbin-mun-station-landing",
@@ -32,6 +32,13 @@ namespace Parsek.Tests.LoopRules
             "kerbin-duna-base-and-back", "mun-station-ground-station", "mun-station-ground-station-one-lap", "mun-station-ground-station-straight-up",
             "mun-high-station-ground-station", "duna-station-ground-station", "mun-station-ground-tilted-station", "kerbin-ike-tilted-station-and-back",
             "kerbin-past-tylo-jool-station", "kerbin-ground-orbit-tilted-station", "minmus-station-ground-station",
+            // Turned into the tilted orbit of a station.
+            "kerbin-ground-minmus-station", "kerbin-oval-orbit-minmus-station", "minmus-refinery-run-and-back", "minmus-station-mun-station",
+            "mun-station-minmus-station", "kerbin-probe-duna-station", "kerbin-duna-tilted-station-landing", "kerbin-ground-duna-station",
+            "kerbin-ground-jool-station", "kerbin-duna-airbrake-station", "kerbin-station-duna-station", "kerbin-station-jool-station",
+            "mun-station-duna-station", "kerbin-duna-station-and-back", "minmus-station-duna-station", "ike-station-kerbin-station",
+            "ike-tilted-station-kerbin-station", "mun-tilted-station-duna-station", "gilly-station-kerbin-station",
+            "bop-station-three-laps-kerbin-station", "pol-station-duna-station", "bop-station-duna-station", "mun-station-ground-duna-station",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -81,8 +88,8 @@ namespace Parsek.Tests.LoopRules
                 SaysNothingOfTheRoute(StandingCodec.LoopsText(rows));
                 Assert.All(rows, r => Assert.True(r.IsListed));
                 Assert.True(drawn.Places >= rows.Sum(r => Math.Min(DrawnLaunches, r.Launches.Count)) * DrawnDates / 2, "only " + drawn.Places + " places compared");
-                Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
-                Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map");
+                Assert.True(drawn.Worst <= Within(name), drawn.Worst + " m: " + drawn.Where);
+                Assert.True(drawn.WorstOnMap <= WithinOnMap(name), drawn.WorstOnMap + " m on the map");
                 Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
                 Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
                 // Told once, it is no news: also where only some of the launches can be told.
@@ -97,13 +104,15 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Which dates a ship reaches its station at goes by the date the route is switched on. No rounding of them
         /// takes a ship from the friend.</summary>
         [Theory]
-        [InlineData(5000.0)]
-        [InlineData(33000.0)]
-        [InlineData(60000.0)]
-        public void EveryShipOfARoute_IsTold_WheneverTheRouteIsSwitchedOn(double laterSeconds)
-            => InASave("kerbin-ground-orbit-station-landing", () =>
+        [InlineData("kerbin-ground-orbit-station-landing", 5000.0)]
+        [InlineData("kerbin-ground-orbit-station-landing", 33000.0)]
+        [InlineData("kerbin-ground-orbit-station-landing", 60000.0)]
+        [InlineData("kerbin-ground-mun-station", 0.0)]
+        [InlineData("kerbin-mun-station-landing", 34010.0)]
+        public void EveryShipOfARoute_IsTold_WheneverTheRouteIsSwitchedOn(string name, double laterSeconds)
+            => InASave(name, () =>
             {
-                FlyRoute("kerbin-ground-orbit-station-landing", laterSeconds);
+                FlyRoute(name, laterSeconds);
                 Share(flight.NowUT);
                 for (int more = 0; more < 3; more++)
                     Share(rows[0].Launches.Max(l => l.UT) + 1.0);
@@ -141,8 +150,6 @@ namespace Parsek.Tests.LoopRules
         [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
         [InlineData("rover-relay-recorded", PlainLoops.HidesParts)]
         [InlineData("mun-base-mun-station", "station-on-the-ground")]
-        [InlineData("kerbin-ground-duna-station", "tilted-turn")]
-        [InlineData("kerbin-ground-minmus-station", "tilted-turn")]
         [InlineData("kerbin-past-eve-duna-station", LaunchStretchReader.Tour)]
         public void ARouteThatCannotBeSaid_IsLeftOut_AndLogged(string name, string why)
         {

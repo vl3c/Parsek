@@ -951,7 +951,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
           LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ...
                   { BESIDE recordingId orbit comes leaves then at at ... } ... } ...
-            LAUNCH ut turn way orbit orbit ... } ... }
+            LAUNCH ut turn way orbit orbit ... tilt ... } ... }
                             - the missions the player flies again and again (7.7,
                               R7-12): launch n leaves at firstUT + n x everyS and is
                               the flight from startUT on, moved in time and nothing
@@ -966,7 +966,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               Sun, to planets): its date, how far the whole flight is turned
                               about the axis of its body (degrees), the WAY it flies
                               (from 0), and its own orbits (body sma ecc inc lan
-                              argPe mna epoch). A WAY is written once for all
+                              argPe mna epoch). "tilt" (body, latitude and
+                              longitude of an axis, degrees) is how what was
+                              recorded at that body is turned into the orbit of a
+                              station there before it is turned about the body's
+                              own axis; one for each body at most, and the launch's own
+                              orbits have it already. A WAY is written once for all
                               launches that fly alike; a part is seconds after the
                               launch, the recorded date, its length, degrees beside
                               the launch's turn, and "-" for the recording, "stands"
@@ -2405,7 +2410,7 @@ Rival ghosts play at the game dates they were recorded, against the local player
     that is not shown there, or stands over 50 km from where the row has it, is taken from the row, so the ship docks where its owner sees it. A
     vessel of the local game is never asked, whatever its id: the stretch is written out as samples over the ground when the copy is made
     (`RivalFlight.Beside.cs`), at most 2 cm off the station's orbit between two. A station that moved changes the plan of its owner's game, and the row at his next sync.
-    Shown once: a loop that starts at a station, one led along the station's orbit (the stations of Duna and Ike), one whose moon part is tilted.
+    Shown once: a loop that starts at a station, and one led along the station's orbit (the stations of Duna and Ike).
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its

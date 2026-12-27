@@ -26,13 +26,18 @@ namespace Parsek
             /// <summary>Of the recording; they are the same for a ship that stands.</summary>
             internal double RecordedFrom, RecordedUntil;
             internal double By, Turn;
+            /// <summary>How what was recorded at a body is turned first (<see cref="StandingLoopLaunch.Tilts"/>); null for a part
+            /// on an orbit of the launch's own.</summary>
+            internal List<StandingLoopTilt> Tilts;
             private string body;
             private double groundTurn;
             private Quaternion attitude;
+            private TrajectoryMath.AxisTurn? tilt;
+            private TrajectoryMath.BoundaryFrame.BodyRotation rotates;
 
             /// <summary>The same place shown at <paramref name="ut"/>, for a ship that stays at a recorded date.</summary>
             internal Turned Until(double ut)
-                => new Turned { By = ut - RecordedFrom, Turn = Turn, FromUT = FromUT, UntilUT = UntilUT, RecordedFrom = RecordedFrom, RecordedUntil = RecordedUntil };
+                => new Turned { By = ut - RecordedFrom, Turn = Turn, Tilts = Tilts, FromUT = FromUT, UntilUT = UntilUT, RecordedFrom = RecordedFrom, RecordedUntil = RecordedUntil };
 
             internal double Longitude(double longitude, string bodyName, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
             {
@@ -52,6 +57,8 @@ namespace Parsek
                     return;
                 body = bodyName ?? "";
                 var rotation = bodies(body)?.Rotation;
+                rotates = rotation ?? default(TrajectoryMath.BoundaryFrame.BodyRotation);
+                tilt = rotation.HasValue ? TiltAt(Tilts, body) : null;
                 double own = rotation.HasValue && rotation.Value.Rotates && rotation.Value.RotationPeriod != 0.0
                     ? 360.0 * (By / rotation.Value.RotationPeriod % 1.0) : 0.0;
                 groundTurn = Math.IEEERemainder(Turn - own, 360.0);
@@ -61,6 +68,13 @@ namespace Parsek
 
             internal TrajectoryPoint Moved(TrajectoryPoint point, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
             {
+                Know(point.bodyName, bodies);
+                if (tilt.HasValue)
+                {
+                    TrajectoryMath.AxisTurn overGround = tilt.Value.InFrameAt(TrajectoryMath.BoundaryFrame.RotationAngleDegAt(rotates, point.ut) % 360.0);
+                    overGround.TurnPlace(ref point.latitude, ref point.longitude);
+                    point.rotation = TrajectoryMath.PureMultiply(overGround.BodyLocalRotation(), point.rotation);
+                }
                 point.ut += By;
                 point.longitude = Longitude(point.longitude, point.bodyName, bodies);
                 point.rotation = Attitude(point.rotation, point.bodyName, bodies);
@@ -72,6 +86,9 @@ namespace Parsek
                 orbit.startUT = Math.Max(orbit.startUT + By, FromUT);
                 orbit.endUT = Math.Min(orbit.endUT + By, UntilUT);
                 orbit.epoch += By;
+                TrajectoryMath.AxisTurn? first = TiltAt(Tilts, orbit.bodyName);
+                if (first.HasValue)
+                    orbit = first.Value.Turn(orbit);
                 orbit.longitudeOfAscendingNode = PositiveDegrees(orbit.longitudeOfAscendingNode + Turn);
                 return orbit;
             }
@@ -88,6 +105,17 @@ namespace Parsek
             }
         }
 
+        internal static TrajectoryMath.AxisTurn? TiltAt(List<StandingLoopTilt> tilts, string bodyName)
+        {
+            for (int i = 0; tilts != null && i < tilts.Count; i++)
+                if (tilts[i].BodyName == bodyName)
+                {
+                    double latitude = tilts[i].AxisLatitude * (Math.PI / 180.0), longitude = tilts[i].AxisLongitude * (Math.PI / 180.0), wide = Math.Cos(latitude);
+                    return TrajectoryMath.AxisTurn.About(new Vector3d(wide * Math.Cos(longitude), wide * Math.Sin(longitude), Math.Sin(latitude)), tilts[i].Degrees);
+                }
+            return null;
+        }
+
         private static double PositiveDegrees(double degrees)
         {
             degrees %= 360.0;
@@ -100,7 +128,7 @@ namespace Parsek
             double from = launch.UT + part.AfterSeconds;
             return new Turned
             {
-                By = from - part.RecordedUT, Turn = launch.TurnDegrees + part.TurnDegrees, FromUT = Math.Max(from, notBefore),
+                By = from - part.RecordedUT, Turn = launch.TurnDegrees + part.TurnDegrees, Tilts = part.Orbit >= 0 && part.Beside == 0 ? null : launch.Tilts, FromUT = Math.Max(from, notBefore),
                 UntilUT = Math.Max(from + part.Seconds, notBefore), RecordedFrom = part.RecordedUT,
                 RecordedUntil = part.Stands ? part.RecordedUT : part.RecordedUT + part.Seconds,
             };
@@ -114,6 +142,7 @@ namespace Parsek
             flown.StartUT = move.Told.UT + parts[0].AfterSeconds;
             flown.EndUT = last.UntilUT;
             flown.TerminalOrbitEpoch += last.By;
+            TiltAt(last.Tilts, flown.TerminalOrbitBody)?.TurnElements(ref flown.TerminalOrbitInclination, ref flown.TerminalOrbitLAN, ref flown.TerminalOrbitArgumentOfPeriapsis);
             flown.TerminalOrbitLAN = PositiveDegrees(flown.TerminalOrbitLAN + last.Turn);
             flown.TerminalPosition = last.Moved(flown.TerminalPosition, bodies);
             flown.SurfacePos = last.Moved(flown.SurfacePos, bodies);
@@ -330,7 +359,10 @@ namespace Parsek
                     out body, out latitude, out longitude, out altitude))
                 return left;
             TrajectoryPoint foot = left ?? new TrajectoryPoint { rotation = Quaternion.identity };
+            // Where that orbit ends it has all its turns, so what is said of it here has none but the one the part gives it.
             var back = part;
+            if (TiltAt(part.Tilts, body).HasValue)
+                return left;
             foot.bodyName = body;
             foot.latitude = latitude;
             foot.longitude = longitude - back.Longitude(0.0, body, bodies);

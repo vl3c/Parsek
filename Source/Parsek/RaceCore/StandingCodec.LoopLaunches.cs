@@ -11,6 +11,9 @@ namespace Parsek
     // space where it is recorded, else the place of one of the launch's own orbits, from 0, or "hangs" and that place for one
     // that waits there:
     //   orbit = <body> <sma> <ecc> <inc> <lan> <argPe> <mna> <epoch>
+    // What was recorded at a body where the launch is turned into the tilted orbit of a station takes that turn first, about an
+    // axis in the frame of the orbits:
+    //   tilt = <body> <latitude of the axis> <longitude of it> <degrees>
     // A build that does not know "hangs" leaves out the row. The ships that fly one loop at the same time have a row each; a
     // build that does not know their "number" reads the first of them and passes over the others as overlapping it.
     internal static partial class StandingCodec
@@ -21,6 +24,7 @@ namespace Parsek
         internal const string KeyTurn = "turn";
         internal const string KeyPart = "part";
         internal const string KeyOrbit = "orbit";
+        internal const string KeyTilt = "tilt";
         private const string PartAsRecorded = "-", PartStands = "stands", PartHangs = "hangs";
         internal const string KeyLoopNumber = "number";
         /// <summary>One for each transfer window that passes on the way: more than the game sends.</summary>
@@ -30,6 +34,8 @@ namespace Parsek
         internal const int MaxLoopLaunches = 100;
         /// <summary>The most parts of one ship, and the most orbits of one launch.</summary>
         internal const int MaxLoopParts = 200;
+        /// <summary>A flight goes to a station round a few moons at most.</summary>
+        internal const int MaxLoopTilts = 10;
         internal const double LoopPartSlack = LoopLaunches.PartSlack;
 
         private static void AddLaunches(ConfigNode row, StandingLoop loop)
@@ -56,6 +62,8 @@ namespace Parsek
                 node.AddValue(KeyWay, Number(launch.Way));
                 foreach (OrbitSegment o in launch.Orbits)
                     node.AddValue(KeyOrbit, TextOf(o));
+                foreach (StandingLoopTilt t in launch.Tilts)
+                    node.AddValue(KeyTilt, string.Join(" ", t.BodyName, Number(t.AxisLatitude), Number(t.AxisLongitude), Number(t.Degrees)));
             }
         }
 
@@ -115,6 +123,15 @@ namespace Parsek
                 }
                 if (launch.Orbits.Count != orbits[launch.Way])
                     return Bad(KeyOrbit, out reason);
+                foreach (string text in node.GetValues(KeyTilt))
+                {
+                    StandingLoopTilt tilt;
+                    if (!TryReadTilt(text, out tilt, out reason))
+                        return false;
+                    if (launch.Tilts.Exists(t => t.BodyName == tilt.BodyName) || launch.Tilts.Count == MaxLoopTilts)
+                        return Bad(KeyTilt, out reason);
+                    launch.Tilts.Add(tilt);
+                }
                 before = launch;
                 loop.Launches.Add(launch);
             }
@@ -185,6 +202,22 @@ namespace Parsek
             // A closed orbit is wide, an open one is less than nothing wide: no other can be flown.
             return orbit.bodyName.Length > 0 && orbit.eccentricity >= 0.0 && (orbit.eccentricity < 1.0 ? orbit.semiMajorAxis > 0.0 : orbit.semiMajorAxis < 0.0)
                 || Bad(KeyOrbit, out reason);
+        }
+
+        private static bool TryReadTilt(string text, out StandingLoopTilt tilt, out string reason)
+        {
+            tilt = new StandingLoopTilt();
+            string[] words = text.Split(' ');
+            int first = words.Length - 3;
+            if (first < 1)
+                return Bad(KeyTilt, out reason);
+            if (!TryReadNumbers(KeyTilt, words, first, 3, out double[] n, out reason))
+                return false;
+            tilt.BodyName = string.Join(" ", words, 0, first);
+            tilt.AxisLatitude = n[0];
+            tilt.AxisLongitude = n[1];
+            tilt.Degrees = n[2];
+            return tilt.BodyName.Length > 0 && Math.Abs(n[0]) <= 90.0 && Math.Abs(n[1]) <= 360.0 && Math.Abs(n[2]) <= 180.0 || Bad(KeyTilt, out reason);
         }
 
         private static bool TryReadNumbers(string key, string[] words, int from, int count, out double[] values, out string reason)
