@@ -652,5 +652,7 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
+WayDown                                 with WayDown
+WayDownCoast                            with WayDown
 WindowPathLaunches                      cut 1
 Work                                    cut 3

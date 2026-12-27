@@ -788,6 +788,7 @@ namespace Parsek
                 launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
+            AimWaysDown(launch.RelaunchSchedule, memberIndices, committed, tree, bodyInfo, mission);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the

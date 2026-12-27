@@ -607,9 +607,10 @@ namespace Parsek
         {
             carry = default(LoopCirclingCarry);
             double at = s.Circling.HoldUT;
-            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Circling.Orbit, s.Rotation.GravParameter, out TwoBodyOrbit orbit))
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Circling.Orbit, s.Rotation.GravParameter, out TwoBodyOrbit orbit)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Circling.DrawnFrom, s.Rotation.GravParameter, out TwoBodyOrbit drawn))
                 return false;
-            orbit.GetStateAtUT(at, out Vector3d from, out Vector3d along);
+            drawn.GetStateAtUT(at, out Vector3d from, out Vector3d along);
             orbit.GetStateAtUT(orbitUT, out Vector3d to, out Vector3d velocity);
             BodyFixedTurn turn = s.OwnTurn.At(at);
             return TryLower(from, at, s, turn, out from) && TryLower(along, at, s, turn, out along)

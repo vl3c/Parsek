@@ -34,6 +34,8 @@ Not released yet.
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
+- **A looped or supply ship no longer jumps up to 14 km** when it starts down to land after a wait
+  in orbit, and the map shows it there. (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP)
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
   planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
 - **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long

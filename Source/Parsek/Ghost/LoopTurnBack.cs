@@ -311,6 +311,16 @@ namespace Parsek
             return seams;
         }
 
+        /// <summary>
+        /// True for a leg from <paramref name="legStartUT"/> on that is not flown from where the orbit before it (from
+        /// <paramref name="beforeStartUT"/>) is drawn: the path turns otherwise from the wait between the two on. The ship
+        /// leaves that orbit at another place than the recorded one, or beside it (<see cref="WayDownCoast"/>), so only
+        /// the orbit after the leg says where it is. Pure.
+        /// </summary>
+        internal bool LeavesTheOrbitBefore(double legStartUT, double beforeStartUT)
+            => (legStartUT >= ConicsTurnFromUT && beforeStartUT < ConicsTurnFromUT)
+                || (PathTurn != null && PathTurn.IndexAt(beforeStartUT) != PathTurn.IndexAt(legStartUT));
+
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
 
