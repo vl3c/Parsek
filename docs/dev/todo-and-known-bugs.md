@@ -27,7 +27,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: the path was read right. The finalizer had followed it past Eeloo's sphere and stored the open orbit round the Sun. But KSP's ESCAPING is stored as `SubOrbital`, and every screen printed that.
 - Fix: the stored ending stays (spawn, Re-Fly and the map read it). The screens ask `EscapingEnding` instead: the last orbit ahead is open, or reaches past the body's sphere, and its low point is clear of the ground and the air or already passed. Then the word is `Escaping`, with the body where one is shown (`End: Escaping Sun`). A hop, and an open path into the ground, stay suborbital. Old recordings read right too.
 - Also: a fly-by's result is `closest 10 km` (`ProfilePhase.ClosestAltitude`: the recorded points, and the low point of each orbit flown on rails or still ahead), the Summary counts bodies passed in a fly-by, and the Missions summary line goes on to the body of the last orbit (`Kerbin, Sun, Eeloo, Sun`).
-- Tests: `EscapingEndingTests`.
+- Tests: `EscapingEndingTests`; lane ASR-9 `2026-12-27_1553` reads the windows for a ship left on an escape. The fly-by row (`closest`) is covered by unit tests only.
 
 ---
 
