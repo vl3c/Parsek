@@ -51,6 +51,16 @@ namespace Parsek.Tests
             Assert.Equal("t1 50000..90000 x1; t1 120000.. x1", Share(110000, Plan(first: 120000)));
         }
 
+        /// <summary>A loop can stop being one that is shared, for a trim say, and be one again with its old first launch.</summary>
+        [Fact]
+        public void SharedAgainWithItsOldLaunch_ItFliesFromThen()
+        {
+            Share(60000, Plan());
+            Share(90000);
+            Assert.Equal("t1 50000..90000 x1; t1 500000.. x1", Share(500000, Plan()));
+            Assert.Equal("t1 50000..90000 x1; t1 500000.. x1", Share(510000, Plan()));
+        }
+
         [Fact]
         public void TurnedOffBeforeItsFirstLaunch_NothingFlew()
         {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -208,7 +209,8 @@ namespace Parsek
                 if (flight.Header.PlayerId == playerId)
                     flown[flight.Header.RecordingId] = flight;
             var ships = new Dictionary<string, RivalLoopShip>(StringComparer.Ordinal);
-            foreach (StandingLoop loop in standing.Loops)
+            // At the limit a loop that has ended gives way to one that flies.
+            foreach (StandingLoop loop in standing.Loops.OrderByDescending(l => l.UntilUT ?? double.PositiveInfinity))
                 foreach (StandingLoopShip row in loop.Ships)
                 {
                     if (!ships.TryGetValue(row.RecordingId, out RivalLoopShip ship))

@@ -59,8 +59,9 @@ namespace Parsek
                     double from = plan.FirstUT;
                     foreach (StandingLoop row in rows)
                     {
+                        // It had ended after this launch, and what may have flown since is not known: it flies from now on.
                         if (row.TreeId == plan.TreeId && row.UntilUT > from)
-                            from = row.UntilUT.Value;
+                            from = now.NowUT;
                     }
                     rows.Add(With(plan, from, null));
                 }

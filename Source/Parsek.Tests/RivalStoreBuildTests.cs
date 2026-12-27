@@ -154,6 +154,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AtTheLimit_ALoopThatHasEndedGivesWay()
+        {
+            string[] ids = Enumerable.Range(0, RivalStore.MaxLoopShipsPerRival).Select(i => "c" + i).ToArray();
+            RacePlayerBuilder cora = race.Player("Cora").Fly(ids.Select(id => RaceFolderBuilder.Flight(id, 100, 150)).ToArray())
+                .Fly(RaceFolderBuilder.Flight("flies", 100, 150)).Share("2026-12-22T19:00:00Z").Says(s =>
+                {
+                    s.Loops.Add(Loop(s, "c0", 1000, 3000, ids));
+                    s.Loops.Add(Loop(s, "flies", 1000, null, "flies"));
+                });
+            new RivalCacheBuilder(cora).WriteTo(folder);
+
+            Assert.Contains(Build().LoopShips, s => s.AsFlown.RecordingId == "flies/" + cora.Id);
+            Assert.EndsWith(" loopShips=300 notLooped[too-many]=1", BuiltLine());
+        }
+
+        [Fact]
         public void AFlightTakenBack_IsGone()
         {
             ana.TakeBack("late").Share("2026-12-22T19:10:00Z");
