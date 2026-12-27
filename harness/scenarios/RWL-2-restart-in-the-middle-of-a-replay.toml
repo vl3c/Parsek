@@ -153,7 +153,8 @@ required = [
   # --- A's ghost is drawn when he leaves ---
   "(?s)MISSIONMARK label=rwl2-a ut=.*?startrecording recordingId=([0-9a-f]{8})[0-9a-f]{24} .*?MISSIONMARK label=rwl2-rewound (?:(?!MISSIONMARK label=rwl2-left-).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
   # --- THE SUBJECT: a new process, a cold load on his own ship, the recordings all there ---
-  "(?s)MISSIONMARK label=rwl2-left-([1-9][0-9]*) ut=1859[23][0-9]\\..*?exittomainmenu complete scene=MAINMENU .*?\\[harness\\] ---- relaunch: boot 2 .*?loadgame focus pid=[1-9][0-9]* [^\\r\\n]*name='Jumping Flea' .*?Load classified: early=Cold refined=Cold .*?MISSIONMARK label=rwl2-back-\\1 ut=1859[23][0-9]\\.",
+  # KSP is stopped right after the menu step answers, and its last log lines go with it.
+  "(?s)MISSIONMARK label=rwl2-left-([1-9][0-9]*) ut=1859[12][0-9]\\..*?exittomainmenu driving scene-exit dest=MAINMENU .*?\\[harness\\] ---- relaunch: boot 2 .*?loadgame focus pid=[1-9][0-9]* [^\\r\\n]*name='Jumping Flea' .*?Load classified: early=Cold refined=Cold .*?MISSIONMARK label=rwl2-back-\\1 ut=1859[23][0-9]\\.",
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?Replay scope installed from the save \\(load Cold\\): inScope=[1-9][0-9]* [^\\r\\n]*node=present.*?MISSIONMARK label=rwl2-back-",
   # --- A's ghost flies on, and its ship is not real yet ---
   "(?s)MISSIONMARK label=rwl2-a ut=.*?startrecording recordingId=([0-9a-f]{8})[0-9a-f]{24} .*?MISSIONMARK label=rwl2-back-(?:(?!MISSIONMARK label=rwl2-still-flying ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
