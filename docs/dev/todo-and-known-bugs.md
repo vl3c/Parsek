@@ -21,12 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; read from the log and the code, not looked at in a flight; OPEN]
+## ~~REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits~~ [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; FIXED 2026-12-27, not seen in a flight yet, lane RW-30 is owed]
 
-- A ship is flown to orbit and left there, another mission is flown, then the ship is taken up again from the Tracking Station. Rewind to Launch of the mission in between lands while the ship should be waiting in orbit. It is taken out of the world, which is right (its second flight is ahead), but no ghost stands in for it until that flight starts. A player who flies near it in between sees nothing there. Evidence on the PC: `automation\results-archive\2026-12-27_0835_TSD-2-no-terminate-before-a-later-flight`.
-- Cause: the ship is removed by the rewind's spawn strip (`Rewind strip scope: strip spawned pid=... via superseding-continuation-replays`), one step before `ApplyRewindVesselHolds`, and only a held ship gets the waiting ghost. Its first recording is over and reads `historical-not-replayed`. REWIND-HOLD-MISSES-CROSS-TREE-ADOPTED-VESSEL (todo v10) closed the same gap for ships adopted by an inventory transfer only.
-- Not harmed: the ship comes back once at the end of its second flight, and nothing can use it before that. Outside flight a waiting ship is hidden anyway (owner, 2026-10-22).
-- Idea: keep the vessel for the hold when its own recording is over at the landing time and the continuation starts after it, as the adopted case does. A rewind to before the first flight must still strip it.
+- A ship is flown to orbit and left there, another mission is flown, then the ship is taken up again from the Tracking Station. Rewind to Launch of the mission in between lands while the ship should be waiting in orbit. It was taken out of the world, which is right (its second flight is ahead), but no ghost stood in for it until that flight started. Evidence on the PC: `automation\results-archive\2026-12-27_0835_TSD-2-no-terminate-before-a-later-flight`.
+- Cause: the rewind's spawn strip removed the ship (`Rewind strip scope: strip spawned pid=... via superseding-continuation-replays`) one step before `ApplyRewindVesselHolds`, and only a held ship gets the waiting ghost.
+- Fix: before the strip takes a ship it asks whether the ship waits between two flights (`RewindSpawnScope.TryFindShipWaitingForLaterFlight`): one flight of it is over on the save's own clock and another starts after the landing, by the hold's own identity test (pid and a known, equal launch guid). Such a ship stays in the rewind save, and the hold takes it out of the world (`evidence=flies`) and draws it. All else is as after the strip: crew, spawn state, ledger, routes and the end spawn. If the hold ever missed one, the load removes it with a Warn (`RemoveWaitingShipsTheHoldMissed`), so none is left live.
+- Still stripped, as before: a rewind to before the first flight or into a flight; an early copy whose spawning flight is itself ahead; a ship of an unknown launch; a first flight that ends in the last 15 seconds before the save and replays, whose own ghost flies on. A flight a Re-Fly replaced counts for neither side.
+- Tests: `RewindWaitingShipTests` (13 of its cases fail without the fix). Lane RW-30 flies a probe near the waiting ship; TSD-2 now reads the hold line.
+- Not covered: a ship first flown without a recording and recorded only on its later flight is still stripped (via `holder-replays`), so nothing is drawn for it. Outside flight a waiting ship is hidden (owner, 2026-10-22).
 
 ---
 
@@ -66,6 +68,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `RouteConverterInputChargeTests` (one stop, two stops, a refinery between a depot and a stop; the two missed-frame cases fail without the fix). Lane MINE-18 plays it with a depot that has no fuel at all.
 - Not covered: a route that starts at one of its own stops. Its result carries no slack, and ore both mined and refined after that start could leave the same sliver of Ore on the start depot. No recording has that shape.
 - An existing route keeps the charge it was created with: delete it and create it again.
+
+---
+
+## TOURIST-LEFT-AFTER-REWOUND-TOUR: after a rewind, a tourist whose tour ends again stays in the save for good [FILED 2026-12-27 while writing lane TOUR-2; crew and contracts, low: nothing on screen shows him; read from the code, not seen in a flight; the owner's choice, OPEN]
+
+- The first time: when the tour's ship is recovered, stock completes the contract and removes the tourist from the roster (`TourismContract.OnFinished` -> `ClearKerbalsSoft`, then `ScenarioContractEvents.TouristDepartures`, decompiled 1.12.5).
+- After a rewind to before the recovery he is held as a passenger, a Tourist marked Assigned, which is right (owner answer 2026-10-25, REWIND-LEAVES-A-STRIPPED-TOURIST-ASSIGNED). When the clock passes the recovery, `KspStatePatcher.ContractRemoval` files the contract as Completed without stock's end-of-contract code, and `ReturnExperimentalPartOfClosedContract` (the one thing done in its place) leaves tourists alone on purpose. No other Parsek code sets `hasToured` for him or removes him: only `VesselSpawner.CrewRoster` sets it, for a tourist it creates.
+- What it does to the player: nothing seen. He can not be seated, since the crew list shows Available kerbals only. The save keeps one roster entry for each such tour.
+- To decide: remove him when the timeline passes the recovery, as stock did; or leave it. The 2026-10-25 answer is about a tourist whose flight is still to come, not one whose tour is over.
+- Lane TOUR-2 pins the two halves that hold either way (held before, not to be seated after); its saves `tour2-03-crossed` and `persistent` show the roster entry.
 
 ---
 

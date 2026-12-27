@@ -26,6 +26,9 @@ the respawn time, not dead. After a rewind the ship is never real again, not eve
 the date it was terminated; its ghost stays on the map until that date. What the kerbals do after such
 a rewind is an open question (todo TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND).
 
+TSD-2 flew on 2026-12-27 (`2026-12-27_0835`) before a waiting ship was handed to the vessel hold; its
+two patterns on the rewind now read the hold line, so it is owed a flight on that build.
+
 Not covered: the greyed Delete button of a held ship still in the world. A plain rewind takes such a ship
 out of the world, so TSD-2 meets the other half of the rule; LS-2 presses the greyed Fly of the same hold.
 

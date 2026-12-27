@@ -1,0 +1,170 @@
+schema = 1
+id = "SDM-2-take-everything-from-the-pod"
+tier = "operator"
+# =====================================================================================
+# SDM-2: A KERBAL TAKES EVERYTHING OUT OF THE POD IN ONE PRESS, CARRIES IT BACK, THE SHIP IS
+# RECOVERED AND THE PLAYER REWINDS. On the launch pad Jeb writes an EVA report from the ladder and
+# boards (the pod stores it), a crew report is run in the pod, and Jeb goes out again and presses
+# "Take Data (2)" on the pod: both results move to him at once. He boards, the flight is saved, the
+# ship recovered, and the player rewinds to the launch and lets the clock pass the recovery.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+#
+# WHY. Grepped over every spec: SDM-1 takes ONE experiment's data in orbit and never recovers it.
+# No lane takes data out of a pod or a container, and none recovers and rewinds science a kerbal
+# carried. The science rewind lanes (RW-16, RW-21, SCI-1) recover the pod's own untouched report.
+#
+# WHAT COULD BREAK. Each EVA and each board splits the flight, so the same two results are held in
+# turn by the pod, the kerbal and the pod again, over seven recordings. (1) `ScienceHoldingsTracker`
+# must see two results leave one part in one press. (2) The recovery is one ledger row for each
+# subject: a second row from another recording of the flight walks as `Earning (cap hit)`
+# (`ScienceModule.ProcessEarning`). (3) The rewind takes both away and the crossing gives both back
+# once (`ledger walk at the clock`), with stock's own subjects patched to the same amounts.
+#
+# HOST: `cs-career-mun4` (career, 34 recordings, UT 185734, science 20.1666718, R&D level 0, so no
+# surface sample). Neither subject is earned there. THE SHIP: the stock Jumping Flea, never lit.
+# THE NUMBERS. The crew report on the pad is 1.5 (RW-16 measured: base 5 x Kerbin's landed 0.3), the
+# EVA report 2.4 (base 8 x 0.3; the base is CS-6c's, 16 in high Mun space at x2). So 24.07 after the
+# recovery and 20.17 after the rewind. Stock takes both in one press: `ModuleScienceContainer.
+# CollectDataExternalEvent` hands over every data module of the part (KSP 1.12.5 decompiled), and the
+# ladder counts as the pod for the situation and the biome (`Vessel.EVALadderVessel`).
+# THE VERB: `PartAction button=takeall`, added with this lane.
+# TIMES. The recording starts at the rollout, so the rewind, 15 s before, lands at ~185785.
+# RECORDINGS: the host's 34, and 1 + 3 + 3 (each EVA and board: the ship, the kerbal, the ship
+# again; SDM-1 measured 4 for one).
+# FAST-LANE CHECKLIST (harness/README.md): (1) RW-21's commit, recovery and rewind; (2) explicit-UT
+# waits, 1x, 3 to 7 s (the holdings check is once a real second); (3) no other dwell; (4)(5) no burn,
+# no coast; (6) no retry; (7) derived; (8) operator until flown; (9) owed.
+# =====================================================================================
+description = "On cs-career-mun4 a kerbal writes an EVA report on the pad and boards, runs the crew report, goes out again and takes both results out of the pod in one press, boards with them, and the ship is saved and recovered; after a Rewind to Launch the science is gone, and once the clock passes the recovery each result counts exactly once and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["SDM-2", "career", "ledger", "science", "science-data", "eva", "recovery", "rewind",
+        "rewind-to-launch", "ground-truth", "ingame-batch", "editor", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "f",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  # ---- the EVA report from the ladder, stored in the pod by boarding ----
+  { cmd = "WarpToUT",       args = { ut = "185810", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "EvaExit",                                                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185817", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "experiment", part = "kerbalEVA" },          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185820", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "EvaBoard",       args = { targetPid = "${f.pid}" },                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185826", maxRate = "1" },                       expect = "OK", budget = 120 },
+  # ---- the crew report beside it, then both taken out in one press ----
+  { cmd = "PartAction",     args = { button = "experiment", part = "mk1pod.v2" },          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185829", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "EvaExit",                                                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185836", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm2-pre-take" },                            expect = "OK" },
+  { cmd = "PartAction",     args = { button = "takeall", pid = "${f.pid}", part = "mk1pod.v2" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185841", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm2-taken" },                               expect = "OK" },
+  { cmd = "EvaBoard",       args = { targetPid = "${f.pid}" },                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185848", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm2-boarded" },                             expect = "OK" },
+  # ---- saved, recovered ----
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "Recover",        args = { pid = "${f.pid}" },                                   expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "sdm2-01-recovered" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm2-before-rewind" },                       expect = "OK" },
+  # ---- Rewind to Launch, and forward past the recovery ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sdm2-rewound" },                             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm2-crossed" },                             expect = "OK" },
+  # ---- the check: an unrecorded launch, and the ledger against KSP's own save ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186030" },                                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D5  = ["eva-branch"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED (header): 34 + 7. The floor allows the optimizer to join quiet halves on the pad; the
+# first flight pins it.
+count = { min = 38, max = 41 }
+
+[expectations.logContracts]
+required = [
+  # --- one press on the pod gives both results ---
+  "partaction applied button=experiment pid=[0-9]+ part='kerbalEVA' [^\\r\\n]*event=DeployExperiment ",
+  "partaction applied button=experiment pid=[0-9]+ part='mk1pod\\.v2' [^\\r\\n]*event=DeployExperiment ",
+  "(?s)MISSIONMARK label=sdm2-pre-take .*?partaction applied button=takeall pid=[0-9]+ part='mk1pod\\.v2' [^\\r\\n]*event=CollectDataExternalEvent [^\\r\\n]* dataBefore=0 dataAfter=2.*?MISSIONMARK label=sdm2-taken ",
+  # --- the flight saw both leave the pod with the kerbal, and both come back ---
+  "(?s)MISSIONMARK label=sdm2-pre-take (?:(?!MISSIONMARK label=sdm2-taken ).)*?\\[ScienceData\\] Data move: rec=[0-9a-f]{32} side=Left cause=Moved subject='crewReport@KerbinSrfLandedLaunchPad' part='mk1pod\\.v2' [^\\r\\n]*otherKerbal='Jebediah Kerman'",
+  "(?s)MISSIONMARK label=sdm2-pre-take (?:(?!MISSIONMARK label=sdm2-taken ).)*?\\[ScienceData\\] Data move: rec=[0-9a-f]{32} side=Left cause=Moved subject='evaReport@KerbinSrfLandedLaunchPad' part='mk1pod\\.v2' [^\\r\\n]*otherKerbal='Jebediah Kerman'",
+  "(?s)MISSIONMARK label=sdm2-taken (?:(?!MISSIONMARK label=sdm2-boarded ).)*?\\[ScienceData\\] Data move: rec=[0-9a-f]{32} side=Arrived cause=Moved subject='crewReport@KerbinSrfLandedLaunchPad' part='mk1pod\\.v2' [^\\r\\n]*otherKerbal='Jebediah Kerman'",
+  "(?s)MISSIONMARK label=sdm2-taken (?:(?!MISSIONMARK label=sdm2-boarded ).)*?\\[ScienceData\\] Data move: rec=[0-9a-f]{32} side=Arrived cause=Moved subject='evaReport@KerbinSrfLandedLaunchPad' part='mk1pod\\.v2' [^\\r\\n]*otherKerbal='Jebediah Kerman'",
+  # --- recovered: each result earned its full value ---
+  "(?s)MISSIONMARK label=sdm2-boarded .*?\\[ScienceModule\\] Earning: subject=crewReport@KerbinSrfLandedLaunchPad, awarded=1\\.5, effective=1\\.5, .*?MISSIONMARK label=sdm2-before-rewind ",
+  "(?s)MISSIONMARK label=sdm2-boarded .*?\\[ScienceModule\\] Earning: subject=evaReport@KerbinSrfLandedLaunchPad, awarded=2\\.(?:4|39)[0-9]*, effective=2\\.(?:4|39)[0-9]*, .*?MISSIONMARK label=sdm2-before-rewind ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=24\\.07 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sdm2-before-rewind ",
+  # --- the rewind takes both away, and the crossing gives both back once ---
+  "(?s)MISSIONMARK label=sdm2-before-rewind .*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=20\\.17 .*?MISSIONMARK label=sdm2-crossed ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sdm2-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sdm2-crossed ut=",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error)",
+  "evaexit refused",
+  "evaboard refused",
+  "warptout refused",
+  "invokerewindtolaunch refused",
+  # A second row for one of the results: the same data counted from two holders.
+  "Earning \\(cap hit\\): subject=(?:crew|eva)Report@KerbinSrfLandedLaunchPad",
+  # An EVA never gets a rewind point (owner ruling 2026-09-27).
+  "RewindPoint begin: rp=",
+  "\\[ScienceData\\] (?:Move cap reached|Science data check failed|Data move not written)",
+  "\\[TakeBack\\] Took back ",
+  "take-back shortfall",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "result: hardFailures=[1-9]",
+]
+
+[runtime]
+# The load and the rewind 300 each, the start and two launches 180, two editor visits, two EVAs, two
+# boards, the commit, the recovery, twelve waits and two saves 120 each, the batch 540.
+budgetSeconds = 4900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,173 @@
+schema = 1
+id = "TSW-1-tracking-station-warp-to-spawn"
+tier = "operator"
+# =====================================================================================
+# TSW-1: THE TRACKING STATION'S WARP TO SPAWN BUTTON.
+# Two ships of a committed mission are replayed after a Rewind to Launch. In the Tracking Station
+# the player clicks the ghost of the lab and presses Warp to Spawn in the popup. The clock has to
+# stand at the end of its recording, and the lab has to be there once, picked, and ready to fly.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+#
+# THE CODE. `ParsekTrackingStation.OpenGhostActionPopup` draws the popup; its button calls
+# `MaterializeSelectedGhost`, which jumps the clock (`TimeJumpManager.ExecuteForwardJump`), forces the
+# spawn pass (`GhostMapPresence.TrackingStationLifecycle`) and gives the new ship stock's selection.
+# WHAT COULD BREAK. The jump and the station's own tick both reach the spawn pass, so one recording
+# can put its ship there twice; the ghost picked by the player is destroyed in the same frame, so
+# stock's selection can stay empty or on the dead ghost; the jump passes the end of a SECOND
+# recording, whose ship must come back too, and in the same place.
+# WHY NOT THE OTHERS. H23 opens the popup and reads the greyed button of a looped replay, never a
+# live one. DKN-11, ESP-1 and others wait for the spawn in the Tracking Station; nobody
+# presses the button.
+# THE VERB. `TrackingStationWarpToSpawn` clicks the ghost through stock's own
+# `SpaceTracking.onVesselIconClick` and presses the popup button through its own handler behind its
+# own enabled condition. It never calls the jump or the spawn.
+#
+# HOST: `lab-lko-tender-rcs` (ESP-1's), UT 355.83, science mode.
+# NUMBERS. Split at 364, coast at 10x to 490: ESP-2's shape, whose lab, with an end at 500, was not
+# shortened at the commit. The Goo canister is opened at 490, 6 s before the end, so
+# the commit has nothing quiet to cut there (it keeps 10 s after the last event): the lab ends at
+# 496, give or take 1 s. The tender may be cut shorter; when it is back is not pinned, only that
+# it is, once. The press comes at 405, on the coast. promisedUT is read from the recording before the
+# press, landedUT from the clock right after it.
+# The Fly click at the end comes after the save, so the recording it takes up is not in the
+# count.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) ESP-1 has both ships back in the Tracking Station, but
+# its two replays already count spawns by mark; (2) explicit-UT waits; (3) 5 s before the press, 9 s
+# after it; (4)(5) no burn, the coast at 10x as ESP-2 flew it; (6) no retry; (7) two recordings;
+# (8) operator until flown; (9) owed.
+# READ ON THE FIRST FLIGHT: the lab's ghost has a map vessel at 405 (else `tswarp rejected`), and
+# its promisedUT.
+# =====================================================================================
+description = "After a Rewind to Launch the player clicks the ghost of the lab in the Tracking Station and presses Warp to Spawn: the clock stands at the end of its recording, the lab is there once, selected and flyable, and the tender whose end the jump also passed is back once too, both on their recorded orbits."
+instanceProfile = "stock-minimal"
+tags = ["TSW-1", "tracking-station", "warp-to-spawn", "ghost-popup", "forward-jump", "end-spawn", "rewind", "rewind-to-launch", "undock", "leaf-placement", "tracking-station-fly", "kerbin", "science-mode", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the mission: the split, a coast on rails, and the Goo opened at the end ----
+  { cmd = "WarpToUT", args = { ut = "359.2", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "364", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "undock" }, label = "und", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "372", maxRate = "1" }, expect = "OK", budget = 120 },
+  # activeRec = the lab, bg0rec = the tender.
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "490", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "experiment", part = "GooExperiment" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "496", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsw1-rewound" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2200110055", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "MissionMark", args = { label = "tsw1-gone" }, expect = "OK" },
+  # ---- the Tracking Station while both recordings play ----
+  { cmd = "WarpToUT", args = { ut = "400", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "405", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsw1-press" }, expect = "OK" },
+  # The ghost's icon clicked, Warp to Spawn pressed in the popup.
+  { cmd = "TrackingStationWarpToSpawn", args = { rec = "${a.activeRec}" }, label = "w", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsw1-pressed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "505", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tsw1-back" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsw1-read" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "LeafVesselPlacement" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  # The ship is a real one: stock's Fly takes it. Nothing is saved after this.
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${w.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the lab's and the tender's; a switch resumes a recording, it never starts one.
+count = { min = 2, max = 2 }
+
+# Report-only until the first green flight.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+spawnedVessels = { min = 2, max = 2 }
+vesselNames    = { "LABX Orbital Lab" = { min = 1, max = 1 }, "LABX Orbital Lab Probe" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 ",
+  # the launch is given back and neither ship is in the world.
+  "(?s)Rewind-to-Launch initiated to UT .*?MISSIONMARK label=tsw1-rewound ut=34[3-9]\\.",
+  "(?s)MISSIONMARK label=tsw1-rewound (?:(?!MISSIONMARK label=tsw1-gone ).)*?readvesselresources complete vessels=2 missing=2 ",
+  # the popup is open on the lab's ghost with the button live.
+  "(?s)MISSIONMARK label=tsw1-press (?:(?!MISSIONMARK label=tsw1-pressed ).)*?Tracking Station ghost popup opened: key=[^\\r\\n]* recId=[0-9a-f]{32} warpToSpawn=True loopReplay=False",
+  "(?s)MISSIONMARK label=tsw1-press (?:(?!MISSIONMARK label=tsw1-pressed ).)*?tswarp pressed rec=([0-9a-f]{32}) ghostPid=[1-9][0-9]* label='Warp to Spawn[^'\\r\\n]*' ut=40[4-9]\\.[0-9]{2} promisedUT=49[4-7]\\.[0-9]{2}(?:(?!MISSIONMARK label=tsw1-pressed ).)*?Warp to Spawn fast-forward requested: recId=\\1 fromUT=40[4-9]\\.[0-9] endpointUT=49[4-7]\\.[0-9] ",
+  # THE SUBJECT: the clock at the promised second, the lab there, picked, its Fly button live.
+  "(?s)MISSIONMARK label=tsw1-press (?:(?!MISSIONMARK label=tsw1-pressed ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=[1-9]",
+  "tswarp complete rec=[0-9a-f]{32} ghostPid=[1-9][0-9]* promisedUT=(49[4-7]\\.[0-9]{2}) landedUT=\\1 onTime=true pid=[1-9][0-9]* vessel=LABX Orbital Lab selected=true fly=true",
+  "(?s)MISSIONMARK label=tsw1-press (?:(?!MISSIONMARK label=tsw1-pressed ).)*?Focused spawned Tracking Station vessel 'LABX Orbital Lab' pid=[1-9][0-9]* [^\\r\\n]*stockSelected=True",
+  # the tender, whose end the jump also passed, is back too.
+  "(?s)MISSIONMARK label=tsw1-gone (?:(?!MISSIONMARK label=tsw1-back ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=[1-9]",
+  "(?s)MISSIONMARK label=tsw1-back (?:(?!MISSIONMARK label=tsw1-read ).)*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 ",
+  "LeafPlacement summary: scene=TRACKSTATION compared=2 ok=2 bad=0 absent=[0-9]+ duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=TRACKSTATION",
+  "savegame name=persistent folder=\\S+ saved=true",
+  # and stock flies the lab.
+  "switchclick complete site=ts targetPid=([1-9][0-9]*) targetName=LABX Orbital Lab [^\\r\\n]*activeVesselPid=\\1 switched=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error)",
+  "warptout refused",
+  "tswarp (?:rejected|error)",
+  "switchclick (?:refused|rejected|failed)",
+  "Warp to Spawn (?:fast-forward )?refused:",
+  "Warp to Spawn selected ghost failed:",
+  # the lab back before the button was pressed.
+  "(?s)MISSIONMARK label=tsw1-rewound (?:(?!MISSIONMARK label=tsw1-press ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=",
+  # a ship put back a second time.
+  "(?s)MISSIONMARK label=tsw1-gone (?:.*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=){2}",
+  "(?s)MISSIONMARK label=tsw1-gone (?:.*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=){2}",
+  "Tracking-station handoff skipped duplicate spawn for #[0-9]+ \"LABX ",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# The load, the rewind, the batch and the Fly 300 each, the start and two rails waits 180, the
+# other waits, the commit, the scene changes and the save 120 each.
+budgetSeconds = 3900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

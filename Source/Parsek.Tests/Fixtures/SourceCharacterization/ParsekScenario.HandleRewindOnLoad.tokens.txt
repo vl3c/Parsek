@@ -49,6 +49,7 @@ S:"Rewind"
 S:$"Stripped {prelaunchStripped} future vessel(s) not in quicksave whitelist"
 C:RewindContext.SetQuicksaveVesselPids
 C:ApplyRewindVesselHolds
+C:RemoveWaitingShipsTheHoldMissed
 C:ApplyRestoredWorldStaleVessels
 C:ApplyUnrecordedWorldVessels
 C:ApplyRestoredWorldCarry

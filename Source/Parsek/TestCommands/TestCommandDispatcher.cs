@@ -367,6 +367,9 @@ namespace Parsek.TestCommands
         void TrackingStationTerminate(ParsedCommand cmd);
         // ----- DifficultySettings (the career's sliders through stock's own dialog, or read) -----
         void DifficultySettings(ParsedCommand cmd);
+        // ----- TrackingStationWarpToSpawn (a ghost's icon click in the Tracking Station and
+        // the popup's Warp to Spawn button) -----
+        void TrackingStationWarpToSpawn(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -870,6 +873,10 @@ namespace Parsek.TestCommands
                 // DifficultySettings: FLIGHT or the Space Center, refused typed elsewhere
                 // (difficultysettings-wrong-scene). Default 60 s budget (a few frames of dialog).
                 ["DifficultySettings"] = VerbSceneRequirement.RequiresGameLoaded,
+                // TrackingStationWarpToSpawn: valid in the Tracking Station only, refused typed
+                // elsewhere (tswarp-wrong-scene). Default 60 s budget: the button jumps the
+                // clock in one step and changes no scene.
+                ["TrackingStationWarpToSpawn"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1164,6 +1171,8 @@ namespace Parsek.TestCommands
                 case "KscMarkerRecover":
                 // TrackingStationTerminate removes a vessel and saves persistent: the same pair.
                 case "TrackingStationTerminate":
+                // TrackingStationWarpToSpawn moves the clock and spawns a vessel: the same pair.
+                case "TrackingStationWarpToSpawn":
                 // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
                 // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
                 case "CleanVessel":

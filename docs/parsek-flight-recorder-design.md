@@ -745,6 +745,11 @@ the vessel between the save and the recovery. Both passes read that row
 re-producing its vessel, though a superseding continuation, a chain member or another recording
 flying the vessel still can.
 
+A ship the strip would take but that waits between two of its committed flights at the landing (one
+is over, the next is still ahead) stays in the save for the vessel hold, which removes it from the
+world and draws it until the next flight (`Rewind strip scope: leave spawned pid=...`, counted as
+`leftForHoldPids=`; rewind design 10.13, todo REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING).
+
 The strip scope's keep set assumes the rewind save holds the kept vessel. A save written before a
 flight in real time does not, when the player went back and flew it at an earlier game time; nor
 does a rewind point's quicksave, written once at its split. The restored-world reconcile

@@ -1,0 +1,194 @@
+schema = 1
+id = "RWL-2-restart-in-the-middle-of-a-replay"
+tier = "operator"
+# =====================================================================================
+# RWL-2: THE GAME IS CLOSED AND STARTED AGAIN IN THE MIDDLE OF A REPLAY. The player flies mission A
+# into orbit and rewinds to its launch. In the past he hires a kerbal and flies a second ship up beside
+# A's ghost. With the ghost in view he quits to the main menu and closes the game. He starts KSP again and
+# loads the save on his ship: A's ghost must fly on in front of him, and at its end A's ship is real
+# again, once.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+#
+# WHY. Read over every spec's steps: no lane restarts the game after a Rewind to Launch. QL-23, the nearest,
+# restarts BEFORE its rewind (a killed process, then the rewind in the new one); RF-29 restarts after a
+# Re-Fly. RWL-1 leaves for the main menu and
+# comes back in one process, so a static that nothing clears would hide a missing save there; here the
+# memory is a new process's.
+#
+# HOW THE RESTART IS DONE. `relaunchAfter = "kill"` on `ExitToMainMenu` (harness/README.md, "Two-boot lanes"):
+# stock saves the game on its way to the menu, and run.py ends the process at the menu, where
+# closing KSP writes nothing more. The logs of both processes are read as one.
+#
+# WHAT COULD BREAK. All of the rewound state has to be in the save: the replay scope
+# (`PlaybackScopeTracker`), the marks that let A's ship come back, the ledger's split at the clock, the
+# reserved crew, and the ship he launched in the past, which is on no recording. A's ghost is built again
+# in the middle of its flight, not from its start. His ship has the same persistent id as A's recording
+# (one craft), so A's end must not take it for A's ship (`VesselLaunchIdentity`, launch guid).
+#
+# HOST: `cs-career-mun4` (career, UT 185734, 157546 funds), LBR-1's, and its mission: a stock Jumping Flea
+# from the pad (2932 funds) set into a circular 150 km orbit before its recording starts.
+# TIMES. A rolls out at 185800, is set into orbit at 185898 and records 185900 to 185995 at 1x, so that no
+# orbit is recorded on rails and the commit cannot cut its quiet end. The rewind lands 15 s before the
+# start, 185885. The second ship is set into the same orbit about 185905, 7 s behind A: at 2170 m/s that is
+# about 15 km. He leaves about 185921 and comes back at the same clock.
+# MONEY. A 2932, the hire about 71031 (RW-12), the second ship 2932: about 80650 funds are left.
+# HOW THE CAREER IS READ. `careerCompare` diffs a save made just before he leaves against one made by the
+# new process: money, science, buildings, contracts, milestones, kerbals, ships.
+# GUESSES until the flight: that A's quiet orbit is not cut at the commit (if it is, A is back before he
+# leaves and the first `missing=1` fails), and the 15 km.
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane restarts after a rewind; (2) explicit-UT waits;
+# (3) A's 95 s at 1x are the replay he leaves in; (4)(5) no burn, no coast; (6) no retry; (7) the
+# recordings are derived; (8) operator until flown; (9) owed.
+# =====================================================================================
+description = "Mission A is put into orbit, committed and rewound to its launch; the player hires a kerbal, flies a second ship up beside A's ghost, quits to the main menu and closes the game; a new KSP process loads the save on that ship: money, kerbals and ships are as he left them, A's ghost is drawn again in the middle of its flight, and at its end A's ship is real once beside his own."
+instanceProfile = "stock-tree"
+tags = ["RWL-2", "career", "ledger", "rewind", "rewind-to-launch", "main-menu", "relaunch", "cold-load", "ghost-census", "same-craft-pid", "end-spawn", "ground-truth", "ingame-batch", "editor", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+# As LBR-1: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot, and stock's first applicants (they come when the Astronaut Complex opens, RW-12) ----
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "StockScreen",      args = { screen = "astronaut", act = "open" }, expect = "OK" },
+  { cmd = "StockScreen",      args = { screen = "astronaut", act = "close" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  # ---- mission A: launched, put into orbit, recorded, committed ----
+  { cmd = "MissionMark",      args = { label = "rwl2-a" }, expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "va", expect = "OK", budget = 180 },
+  # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit.
+  { cmd = "WarpToUT",         args = { ut = "185815", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",         args = { ut = "185898", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185900", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles",      args = { kind = "active" }, label = "a", expect = "OK" },
+  # At 1x: an orbit recorded on rails would be cut to its first ten seconds at the commit.
+  { cmd = "WarpToUT",         args = { ut = "185995", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- the rewind, a hire, and a second ship flown beside A's ghost, not recorded ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",      args = { label = "rwl2-rewound" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # LOAD-BEARING: the ghost census writes only while this is on.
+  { cmd = "SetSetting",       args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "KscAction",        args = { action = "hire-kerbal", kerbal = "applicant-first" }, expect = "OK", budget = 60 },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "vc", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "185905", maxRate = "1" }, expect = "OK", budget = 240 },
+  # The same orbit as A's, about 7 s behind: 15 km, inside the 120 km a ghost is drawn at.
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185920", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "rwl2-before" }, expect = "OK", budget = 120 },
+  # ---- THE SUBJECT: out to the main menu, and the game itself closed, A's ghost in view ----
+  { cmd = "MissionMark",      args = { label = "rwl2-left-${c1.count}" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120, relaunchAfter = "kill" },
+  # ---- a new KSP process: the save loaded again on the ship he was flying ----
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", focusPid = "${vc.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c2", expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "rwl2-back-${c2.count}" }, expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "rwl2-after" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "185940", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl2-still-flying" }, expect = "OK" },
+  # ---- past A's end: its ship is real again, beside the player's ----
+  { cmd = "WarpToUT",         args = { ut = "185985", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "186010", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "rwl2-put-back" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${vc.pid}", resources = "ElectricCharge" }, expect = "OK" },
+  # ---- the ledger against KSP's own save ----
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the host's 34 (RF-28) and A's. The second ship is not recorded.
+count = { min = 35, max = 35 }
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rwl2-before", candidate = "rwl2-after" } ]
+# The host's 5 kerbals and the hire, 3 Mun debris and the second ship, 21 milestones (SOAK-1).
+minCompared = { kerbals = 6, vessels = 4, milestones = 21 }
+
+[expectations.logContracts]
+required = [
+  # --- A committed, the rewind to 15 s before its start, a hire, a second ship with A's id ---
+  "(?s)MISSIONMARK label=rwl2-a ut=.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=([0-9]+) .*?committree committed=true.*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rwl2-rewound ut=1858[89][0-9]\\..*?kscaction action=hire-kerbal target=[^\\r\\n]+ applied=true.*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=\\1 .*?readvesselresources complete vessels=1 missing=1 .*?MISSIONMARK label=rwl2-left-",
+  # --- A's ghost is drawn when he leaves ---
+  "(?s)MISSIONMARK label=rwl2-a ut=.*?startrecording recordingId=([0-9a-f]{8})[0-9a-f]{24} .*?MISSIONMARK label=rwl2-rewound (?:(?!MISSIONMARK label=rwl2-left-).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
+  # --- THE SUBJECT: a new process, a cold load on his own ship, the recordings all there ---
+  "(?s)MISSIONMARK label=rwl2-left-([1-9][0-9]*) ut=1859[23][0-9]\\..*?exittomainmenu complete scene=MAINMENU .*?\\[harness\\] ---- relaunch: boot 2 .*?loadgame focus pid=[1-9][0-9]* [^\\r\\n]*name='Jumping Flea' .*?Load classified: early=Cold refined=Cold .*?MISSIONMARK label=rwl2-back-\\1 ut=1859[23][0-9]\\.",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?Replay scope installed from the save \\(load Cold\\): inScope=[1-9][0-9]* [^\\r\\n]*node=present.*?MISSIONMARK label=rwl2-back-",
+  # --- A's ghost flies on, and its ship is not real yet ---
+  "(?s)MISSIONMARK label=rwl2-a ut=.*?startrecording recordingId=([0-9a-f]{8})[0-9a-f]{24} .*?MISSIONMARK label=rwl2-back-(?:(?!MISSIONMARK label=rwl2-still-flying ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:[1-9]",
+  "(?s)MISSIONMARK label=rwl2-back-(?:(?!MISSIONMARK label=rwl2-still-flying ).)*?readvesselresources complete vessels=1 missing=1 ",
+  # --- at its end A's ship is real again, and his own is still there ---
+  "(?s)MISSIONMARK label=rwl2-still-flying (?:(?!MISSIONMARK label=rwl2-put-back ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  "(?s)MISSIONMARK label=rwl2-put-back (?:.*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 ){2}",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "warptout refused",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "result: hardFailures=[1-9]",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+  "exittomainmenu refused",
+  # A back before its time, or twice.
+  "(?s)MISSIONMARK label=rwl2-rewound (?:(?!MISSIONMARK label=rwl2-still-flying ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
+  "(?s)MISSIONMARK label=rwl2-still-flying (?:.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]){2}",
+  # The ghost due in the new process and not drawn, with no reason given.
+  "(?s)MISSIONMARK label=rwl2-a ut=.*?startrecording recordingId=([0-9a-f]{8})[0-9a-f]{24} .*?MISSIONMARK label=rwl2-back-(?:(?!MISSIONMARK label=rwl2-still-flying ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:missing:",
+]
+
+[runtime]
+# Two boots, two loads and a rewind 300 each, two editor visits 120 and launches 180, a start 180, a
+# commit, the waits, the scene changes and the saves 120 each, the batch 540. About 8 minutes expected.
+budgetSeconds = 5400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

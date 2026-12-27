@@ -57,6 +57,27 @@ namespace Parsek
             internal bool HasParsekScenario;
 
             /// <summary>
+            /// The save's own clock as written, before the lead-time wind-back: the moment its world
+            /// stands at. NaN when unknown (a rewind point's world, whose landing is its own clock).
+            /// </summary>
+            internal double ClockUT = double.NaN;
+
+            /// <summary>
+            /// The ships the strip left in the save for the vessel hold (pid to launch guid,
+            /// <see cref="RewindSpawnStripScope.WaitingShips"/>). The load removes any of them the
+            /// hold did not take, so none is ever left live.
+            /// </summary>
+            internal readonly Dictionary<uint, string> LeftForHold = new Dictionary<uint, string>();
+
+            /// <summary>Replaces <see cref="LeftForHold"/> with <paramref name="ships"/>.</summary>
+            internal void NoteLeftForHold(IEnumerable<WaitingShip> ships)
+            {
+                LeftForHold.Clear();
+                foreach (WaitingShip ship in ships)
+                    LeftForHold[ship.Pid] = ship.LaunchGuid;
+            }
+
+            /// <summary>
             /// True when the save holds a vessel with <paramref name="pid"/>; gives its launch
             /// guid (null when unknown).
             /// </summary>

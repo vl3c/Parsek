@@ -159,6 +159,38 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The other half of the strip's hand-over of a ship that waits between two flights
+        /// (<see cref="RewindSpawnScope.TryFindShipWaitingForLaterFlight"/>): the hold must have taken
+        /// every ship the strip left in the save. One still in the world would stand live while its
+        /// later flight plays and spawns it a second time, so it is removed here as the strip would
+        /// have removed it. Not expected to find any (both halves read the same recordings); a Warn
+        /// names one. Returns how many were removed.
+        /// </summary>
+        internal static int RemoveWaitingShipsTheHoldMissed(
+            List<ProtoVessel> protoVessels, RewindSpawnScope.RewindSaveInventory inventory)
+        {
+            if (inventory == null || inventory.LeftForHold.Count == 0)
+                return 0;
+            int removed = 0;
+            foreach (var left in inventory.LeftForHold)
+            {
+                int index = FindHeldProtoVesselIndex(protoVessels, left.Key, left.Value);
+                if (index < 0)
+                    continue;
+                string name = protoVessels[index].vesselName;
+                protoVessels.RemoveAt(index);
+                removed++;
+                ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Ship left in the rewind save for the hold was not held, removed: pid={0} name='{1}' guid={2}",
+                    left.Key, name ?? "(unnamed)", left.Value ?? "(none)"));
+            }
+            ParsekLog.Verbose(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Ships the strip left for the hold: left={0} removedUnheld={1}",
+                inventory.LeftForHold.Count, removed));
+            return removed;
+        }
+
+        /// <summary>
         /// What <see cref="ScanCommittedFutureUses"/> found: the chain holds (empty when the
         /// chain arm was not asked for), the flies / recovery / changes / rescue uses, and the
         /// inputs and counts the callers log or reuse. The change claims themselves go out

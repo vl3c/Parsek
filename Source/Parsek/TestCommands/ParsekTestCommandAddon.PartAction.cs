@@ -138,6 +138,7 @@ namespace Parsek.TestCommands
             int containerModules = 0;
             bool breakKind = TestCommandPartAction.IsBreakKind(kind);
             bool collectKind = kind == PartActionKind.CollectAll;
+            bool takeAllKind = kind == PartActionKind.TakeAll;
             bool transferKind = TestCommandPartAction.IsTransferKind(kind);
             bool servoKind = TestCommandPartAction.IsServoKind(kind);
             bool rotorKind = TestCommandPartAction.IsRotorKind(kind);
@@ -221,6 +222,24 @@ namespace Parsek.TestCommands
                             {
                                 Part = p, Container = container, Action = collect,
                                 EventName = TestCommandPartAction.CollectAllActionName,
+                            });
+                        continue;
+                    }
+                    if (takeAllKind)
+                    {
+                        // Only a science container's own EVA "Take Data", refreshed as opening
+                        // its part menu refreshes it (an experiment on the part that gained or
+                        // lost data does not); unfocused-only, so guiActive is not read.
+                        if (!(module is ModuleScienceContainer source)) continue;
+                        containerModules++;
+                        RefreshScienceContainerMenu(source);
+                        BaseEvent takeAll = module.Events != null
+                            ? module.Events[TestCommandPartAction.TakeDataEventName] : null;
+                        if (takeAll != null && takeAll.active)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Container = source, Event = takeAll,
+                                EventName = TestCommandPartAction.TakeDataEventName,
                             });
                         continue;
                     }
@@ -349,7 +368,7 @@ namespace Parsek.TestCommands
                 foreach (int k in TestCommandPartAction.FoldUndockPairs(ports)) candidates.Add(found[k]);
             }
 
-            int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind ? containerModules : -1;
+            int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind || takeAllKind ? containerModules : -1;
             reason = TestCommandPartAction.DecideCandidates(kind, partName, namedParts, converterName,
                 matchingConverters, experimentModules, typedModules,
                 candidates.Count, all);
@@ -383,15 +402,17 @@ namespace Parsek.TestCommands
                 }
             }
 
-            // The science buttons: the receiving container (the EVA kerbal's own for takedata,
-            // the pressed one for collectall) is counted around the press.
+            // The science buttons: the receiving container (the EVA kerbal's own for takedata and
+            // takeall, the pressed one for collectall) is counted around the press.
             ModuleScienceContainer receiver = null;
             int receiverBefore = 0;
-            if (kind == PartActionKind.TakeData)
+            if (kind == PartActionKind.TakeData || takeAllKind)
             {
                 Vessel activeNow = FlightGlobals.ActiveVessel;
                 bool activeIsEva = activeNow != null && activeNow.isEVA;
-                reason = TestCommandPartAction.DecideTakeData(activeIsEva, first.Experiment.rerunnable,
+                // A container hands its data over with no confirm dialog, whatever it holds.
+                bool rerunnable = takeAllKind || first.Experiment.rerunnable;
+                reason = TestCommandPartAction.DecideTakeData(activeIsEva, rerunnable,
                     GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING);
                 receiver = activeIsEva ? activeNow.FindPartModuleImplementing<ModuleScienceContainer>() : null;
                 if (reason == null && receiver == null) reason = TestCommandPartAction.TakeDataNotEvaReason;
@@ -399,7 +420,7 @@ namespace Parsek.TestCommands
                 {
                     RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
                         $"activePid={(activeNow != null ? activeNow.persistentId : 0u)} " +
-                        $"activeIsEva={activeIsEva} rerunnable={first.Experiment.rerunnable} " +
+                        $"activeIsEva={activeIsEva} rerunnable={rerunnable} " +
                         $"receiver={(receiver != null)}");
                     return;
                 }
@@ -824,6 +845,22 @@ namespace Parsek.TestCommands
                     readings.Add(PartActionModuleReading.WheelDamage(wdm.isDamaged));
             }
             return readings;
+        }
+
+        /// <summary>The container's own menu refresh (<c>ModuleScienceContainer.updateModuleUI</c>,
+        /// private; stock runs it from <c>onPartActionUICreate</c>, when the player opens the part
+        /// menu), which sets "Take Data" live from everything the part holds. A missing method
+        /// leaves the flag as it is and says so.</summary>
+        private static void RefreshScienceContainerMenu(ModuleScienceContainer container)
+        {
+            MethodInfo refresh = typeof(ModuleScienceContainer).GetMethod("updateModuleUI",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            if (refresh == null)
+            {
+                ParsekLog.Warn(Tag, "partaction container menu not refreshed: no updateModuleUI");
+                return;
+            }
+            refresh.Invoke(container, null);
         }
 
         /// <summary>The rotor's <c>servoMotorLimit</c> (percent), or NaN when the field is

@@ -1,0 +1,177 @@
+schema = 1
+id = "SWK-1-switch-keys-between-a-separated-pair"
+tier = "operator"
+# =====================================================================================
+# SWK-1: THE SWITCH KEYS, TO AND FRO BETWEEN TWO SHIPS OF ONE MISSION.
+# A lab in orbit is recorded and lets its tender go. The player presses ] and [ five times, turns
+# each ship a little, saves on the way, and leaves for the Space Center. Then he presses Rewind to
+# Launch and lets the clock run.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+#
+# WHAT STOCK DOES (1.12.5, decompiled). `VesselSwitching.Update` is the only reader of the two keys
+# (`GameSettings.FOCUS_PREV_VESSEL` / `FOCUS_NEXT_VESSEL`); it takes the next loaded ship and calls
+# `FlightGlobals.ForceSetActiveVessel`. `CycleVessel key=true` answers that one key read and calls
+# that Update, so Parsek's Prefix (`VesselCycleReFlySwitchPatch`) and stock's body run as for a key.
+# WHAT PARSEK DOES. `ParsekFlight.OnVesselSwitchComplete` moves the running recorder to the
+# background and arms the watch on the new ship (`ParsekFlightPostSwitchAutoRecord`); the first turn
+# over 3 degrees promotes that ship's own recording again.
+#
+# WHAT COULD BREAK. A press that starts a second recording for a ship that has one; the background
+# half and the flown half of a recording ending up as two rows, so two ships come back; the
+# launch save lost from the root recording, which changed hands four times.
+# WHY NOT THE OTHERS. PSW-1 promotes one kerbal once and commits there. CI-1 goes back once from an
+# EVA. SWC-2 is a ] press onto a ship of an EARLIER mission (Parsek commits first), so that half of
+# the gap is played there. GC-4 only shows that ghosts are skipped. None presses the key itself,
+# goes back and forth, or rewinds after it.
+#
+# HOST: `lab-lko-tender-rcs` (ESP-1's), UT 355.83, science mode: LABX Orbital Lab (pid 2200110055)
+# with a tender on its nose port, about 95 km up. The only two loaded ships after the split, so next
+# and previous are both "the other one". The tender sits on the nose axis and SpinVessel rolls
+# about that axis, so the spinning lab cannot touch it.
+# NUMBERS. ESP-1's start at 359.2. 4 s for each stay: at 0.1 rad/s 3 degrees take 0.5 s and the
+# debounce 0.2 s. The rewind lands 15 s before the start (343.x to 344.x). 400 is past both ends
+# (about 392); ESP-2 read the same two ships back at 400 to 415.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no committed lane has a pair switched to and fro;
+# (2) explicit-UT waits; (3) five stays of 4 s, 15 s in the Tracking Station; (4)(5) no burn, no
+# coast; (6) no retry; (7) two recordings; (8) operator until flown; (9) owed.
+# READ ON THE FIRST FLIGHT: `cyclevessel result` says key-read and switched=true on press 1.
+# =====================================================================================
+description = "A lab and the tender it dropped, one mission, are switched between five times with stock's own [ and ] keys while recording, each ship turned a little and the game saved on the way; each press takes up that ship's own recording, the mission commits as two recordings, and after a Rewind to Launch both ships come back exactly once, on their recorded orbits."
+instanceProfile = "stock-minimal"
+tags = ["SWK-1", "vessel-switch", "switch-keys", "cycle-vessel", "post-switch", "bg-member", "undock", "rewind", "rewind-to-launch", "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the mission: the recording starts, the tender lets go 5 s later ----
+  { cmd = "WarpToUT", args = { ut = "359.2", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "364", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "undock" }, label = "und", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "372", maxRate = "1" }, expect = "OK", budget = 120 },
+  # activeRec = the lab, bg0rec = the tender.
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a", expect = "OK" },
+  # ---- ] and [ in turn, the ship left spinning each time ----
+  { cmd = "MissionMark", args = { label = "swk1-press1" }, expect = "OK" },
+  { cmd = "CycleVessel", args = { direction = "next", key = "true" }, expect = "OK" },
+  { cmd = "SpinVessel", args = { rate = "0.1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "376", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "swk1-press2" }, expect = "OK" },
+  { cmd = "CycleVessel", args = { direction = "prev", key = "true" }, expect = "OK" },
+  { cmd = "SpinVessel", args = { rate = "0.1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "380", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Both ships spin from here on: a ship that is flown again is recorded again by itself.
+  { cmd = "MissionMark", args = { label = "swk1-press3" }, expect = "OK" },
+  { cmd = "CycleVessel", args = { direction = "next", key = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "384", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "swk1-press4" }, expect = "OK" },
+  { cmd = "CycleVessel", args = { direction = "prev", key = "true" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "swk1-mid" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "388", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "swk1-press5" }, expect = "OK" },
+  { cmd = "CycleVessel", args = { direction = "next", key = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "392", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "swk1-leave" }, expect = "OK" },
+  # autoMerge: leaving commits.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- Rewind to Launch, and both ships back ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "swk1-rewound" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2200110055", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "MissionMark", args = { label = "swk1-gone" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "400", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "415", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "swk1-back" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "swk1-read" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "LeafVesselPlacement" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the lab's and the tender's; a switch resumes a recording, it never starts one.
+count = { min = 2, max = 2 }
+
+# Report-only until the first green flight.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+spawnedVessels = { min = 2, max = 2 }
+vesselNames    = { "LABX Orbital Lab" = { min = 1, max = 1 }, "LABX Orbital Lab Probe" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 ",
+  # the lab's own recording is taken up again, twice, under the id it started with.
+  "(?s)startrecording recordingId=([0-9a-f]{32}) .*?MISSIONMARK label=swk1-press2 (?:(?!MISSIONMARK label=swk1-press3 ).)*?cyclevessel result direction=prev outcome=key-press detail=key-read before=[1-9][0-9]* after=2200110055 switched=true (?:(?!MISSIONMARK label=swk1-press3 ).)*?Post-switch trigger accepted: vessel='LABX Orbital Lab' pid=2200110055 trigger=[A-Za-z]+ decision=PromoteTrackedRecording(?:(?!MISSIONMARK label=swk1-press3 ).)*?Promoted recording '\\1' from background \\(pid=2200110055\\).*?MISSIONMARK label=swk1-press4 (?:(?!MISSIONMARK label=swk1-press5 ).)*?cyclevessel result direction=prev outcome=key-press detail=key-read before=[1-9][0-9]* after=2200110055 switched=true (?:(?!MISSIONMARK label=swk1-press5 ).)*?Post-switch trigger accepted: vessel='LABX Orbital Lab' pid=2200110055 trigger=[A-Za-z]+ decision=PromoteTrackedRecording(?:(?!MISSIONMARK label=swk1-press5 ).)*?Promoted recording '\\1' from background \\(pid=2200110055\\)",
+  # the tender's likewise, three times: one id, one ship.
+  "(?s)MISSIONMARK label=swk1-press1 (?:(?!MISSIONMARK label=swk1-press2 ).)*?cyclevessel result direction=next outcome=key-press detail=key-read before=2200110055 after=([1-9][0-9]*) switched=true (?:(?!MISSIONMARK label=swk1-press2 ).)*?Promoted recording '([0-9a-f]{32})' from background \\(pid=\\1\\).*?MISSIONMARK label=swk1-press3 (?:(?!MISSIONMARK label=swk1-press4 ).)*?cyclevessel result direction=next outcome=key-press detail=key-read before=2200110055 after=\\1 switched=true (?:(?!MISSIONMARK label=swk1-press4 ).)*?Post-switch trigger accepted: vessel='LABX Orbital Lab Probe' pid=\\1 trigger=[A-Za-z]+ decision=PromoteTrackedRecording(?:(?!MISSIONMARK label=swk1-press4 ).)*?Promoted recording '\\2' from background \\(pid=\\1\\).*?MISSIONMARK label=swk1-press5 (?:(?!MISSIONMARK label=swk1-leave ).)*?cyclevessel result direction=next outcome=key-press detail=key-read before=2200110055 after=\\1 switched=true (?:(?!MISSIONMARK label=swk1-leave ).)*?Post-switch trigger accepted: vessel='LABX Orbital Lab Probe' pid=\\1 trigger=[A-Za-z]+ decision=PromoteTrackedRecording(?:(?!MISSIONMARK label=swk1-leave ).)*?Promoted recording '\\2' from background \\(pid=\\1\\)",
+  "(?s)MISSIONMARK label=swk1-press4 (?:(?!MISSIONMARK label=swk1-press5 ).)*?savegame name=swk1-mid folder=\\S+ saved=true",
+  # the launch is given back and neither ship is in the world.
+  "(?s)Rewind-to-Launch initiated to UT .*?MISSIONMARK label=swk1-rewound ut=34[3-9]\\.",
+  "(?s)MISSIONMARK label=swk1-rewound (?:(?!MISSIONMARK label=swk1-gone ).)*?readvesselresources complete vessels=2 missing=2 ",
+  # THE SUBJECT: both ships come back, on their recorded orbits.
+  "(?s)MISSIONMARK label=swk1-gone (?:(?!MISSIONMARK label=swk1-back ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=[1-9]",
+  "(?s)MISSIONMARK label=swk1-gone (?:(?!MISSIONMARK label=swk1-back ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=[1-9]",
+  "(?s)MISSIONMARK label=swk1-back (?:(?!MISSIONMARK label=swk1-read ).)*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 ",
+  "LeafPlacement summary: scene=TRACKSTATION compared=2 ok=2 bad=0 absent=[0-9]+ duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=TRACKSTATION",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error)",
+  "warptout refused",
+  "cyclevessel (?:rejected|error)",
+  "cyclevessel result [^\\r\\n]*switched=false",
+  "detail=key-not-read",
+  # the way back lost: a new recording for a ship that has one, or a ship taken for a stranger.
+  "Auto-record started \\(post-switch",
+  "reason=vessel switch to outsider while idle",
+  # a separated pair of one mission is no other mission's ship: no Merge / Discard.
+  "Vessel cycle handed to pre-switch handling",
+  # a ship put back a second time.
+  "(?s)MISSIONMARK label=swk1-gone (?:.*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=){2}",
+  "(?s)MISSIONMARK label=swk1-gone (?:.*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=){2}",
+  "Tracking-station handoff skipped duplicate spawn for #[0-9]+ \"LABX ",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# The load, the rewind and the batch 300 each, the start and the rails wait 180, the other waits,
+# the scene changes and the saves 120 each.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
