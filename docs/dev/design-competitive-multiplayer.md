@@ -2404,19 +2404,20 @@ Rival ghosts play at the game dates they were recorded, against the local player
     planet or with no orbit in it. Loops to moons and from an orbit round the Sun fly launch by launch, as many as the rival's game listed
     (up to 12 ahead); after the last one there is none until he plays on. Loops between planets do too, each launch on its own arc, the next two of
     each ship; of a trip that takes longer than the time to the next window all ships are seen that are under way. The rival's game works these arcs out
-    outside its flights only and beside its own, so nothing it draws changes. Loops that dock with a station in space, reached from the ground, do too (below). Every other loop shows its flight once. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
+    outside its flights only and beside its own, so nothing it draws changes. Loops that dock with a station in space, from the ground or from another station, do too (below). Every other loop shows its flight once. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
     is longer than the flight; at the shortest interval the rival's own game flies several of it at once.
   - *At a station:* the ship docks with the rival's station as the viewer's own game draws it: the leftover of the flight that the row names. One
     that is not shown there, or stands over 50 km from where the row has it, is taken from the row, so the ship docks where its owner sees it. A
     vessel of the local game is never asked, whatever its id: the stretch is written out as samples over the ground when the copy is made
     (`RivalFlight.Beside.cs`), at most 2 cm off the station's orbit between two. A station that moved changes the plan of its owner's game, and the row at his next sync.
-    Shown once: a loop that starts at a station, and one led along the station's orbit (the stations of Duna and Ike).
+    A ship that starts at a station leaves the rival's station in the same way. Docked, it is written out for a lap at most, up to 1,300 km over Kerbin; a launch that stays longer is
+    left out. Shown once: a loop led along the station's orbit (the stations of Duna and Ike), and one whose ship flies faster or slower to its station at every launch.
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its
     row at the date the rival's game noticed it, and a ship under way is gone then, as in that game. What it carries, what a station holds,
     what it costs and why it waits are not in the file, nor that it is a route. A route that cannot be told, by the
-    same reasons as a loop (most of those start at a station or have one on the ground), shows its recorded flight once and nothing after it. A flight has a loop or a route, never both.
+    same reasons as a loop (most of those have a station on the ground or hide parts), shows its recorded flight once and nothing after it. A flight has a loop or a route, never both.
   - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own
     (`RivalPlaces`), so everything that draws a flight draws it. The files are opened once per scene. Near the
     player its ship takes the places left over after the flights that are under way (`RivalGhostRoom`), and in a fast warp one

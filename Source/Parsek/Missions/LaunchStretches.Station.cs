@@ -19,9 +19,6 @@ namespace Parsek
         internal const string StaysLong = "stays-long-at-its-station";
         internal const string PlaceUnknown = "no-place-beside-the-station";
 
-        /// <summary>A docked ship is written out many times a second, so that it does not shake beside its station.</summary>
-        internal const double LongestStaySeconds = 1800.0;
-
         private IStationGeometrySource Stations => bodies as IStationGeometrySource;
 
         private RecordingTree tree;
@@ -65,8 +62,6 @@ namespace Parsek
             Recording rec = rows[index];
             if (Math.Abs(GhostPlaybackLogic.DockedHoldUT(unit, index, plan, ut, loopUT) - plan.DockUT) > SameSeconds)
                 look = Refuse(look, Hurries, rec, plan.DockUT);
-            else if (plan.DockedHoldEndUT - plan.DockUT > LongestStaySeconds)
-                look = Refuse(look, StaysLong, rec, plan.DockUT);
             else
             {
                 look.AtStation = SideOf(index, plan, plan.DockUT);
@@ -330,6 +325,23 @@ namespace Parsek
                 if (!LaunchSide.TryThin(dates, of.Value.At, of.Value.AtStation.Places))
                     Refuse(default(ShownAt), PlaceUnknown, rows[index], rows[index].StartUT);
             }
+            // How long a ship stays docked goes by the launch.
+            if (BesideSamples(stretches, bodies.GravParameter) > 0.9 * StationLeaveBlend.MostBesideSamples)
+                Refuse(default(ShownAt), StaysLong, rows[index], stretches.FindLast(s => s.AtStation != null).RecordedUT);
+        }
+
+        /// <summary>How many samples a friend's game writes the ship out with where it is beside a station: many a second, so that
+        /// the two do not shake.</summary>
+        internal static double BesideSamples(List<LaunchStretch> stretches, Func<string, double> gravParameter)
+        {
+            double samples = 0.0;
+            foreach (LaunchStretch stretch in stretches)
+                if (stretch.AtStation != null)
+                {
+                    OrbitSegment orbit = stretch.AtStation.StationOrbit;
+                    samples += stretch.Seconds / StationLeaveBlend.BesideStepSeconds(orbit.semiMajorAxis * (1.0 - orbit.eccentricity), gravParameter(orbit.bodyName));
+                }
+            return samples;
         }
     }
 }

@@ -15,13 +15,8 @@ namespace Parsek
         /// <summary>The rival's own flight with that recording id; null for one that is not here.</summary>
         internal delegate RivalFlight FlightOf(string playerId, string recordingId);
 
-        // A ship is drawn on the line between two samples, its station on its orbit: so far may the one be from the other.
-        private const double BesideSagMeters = 0.02;
-        private const double LongestBesideStep = 1.0;
         // As far as the own game takes a ship over to a station from its own path (StationLeaveBlend.MaxGapMeters).
         internal const double NearMeters = 50000.0;
-        // Half an hour docked in the lowest orbit there is.
-        private const int MostBesideSamples = 16000;
 
         // The stations this copy was written beside, and whether their files were open then: how one is turned is in the file.
         private List<KeyValuePair<RivalFlight, bool>> besides;
@@ -167,7 +162,7 @@ namespace Parsek
             if (lasts > 0.0)
             {
                 double wide = Math.Min(station.Orbit.GetPositionAtUT(from).magnitude, station.Orbit.GetPositionAtUT(part.UntilUT).magnitude);
-                double steps = Math.Max(1.0, Math.Ceiling(lasts / Math.Min(LongestBesideStep, Math.Sqrt(8.0 * BesideSagMeters * wide * wide / station.Turns.GravParameter))));
+                double steps = Math.Max(1.0, Math.Ceiling(lasts / StationLeaveBlend.BesideStepSeconds(wide, station.Turns.GravParameter)));
                 if (!(steps + dates.Count < most))
                     return false;
                 for (int i = 0; i < (int)steps; i++)

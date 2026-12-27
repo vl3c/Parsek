@@ -20,6 +20,17 @@ namespace Parsek
         /// orbit, not beside its recorded self: a hand-over would send the ship across the sky.</summary>
         internal const double MaxGapMeters = 50000.0;
 
+        // A friend's ship is drawn on the line between two samples, its station on its orbit: so far may the one be from the other.
+        private const double BesideSagMeters = 0.02;
+        private const double LongestBesideStep = 1.0;
+        /// <summary>The most samples a friend's ship is written with beside its stations in one launch: a lap docked, up to about
+        /// 1,300 km over Kerbin.</summary>
+        internal const int MostBesideSamples = 24000;
+
+        /// <summary>How many seconds a sample beside a station lasts, so far from its body.</summary>
+        internal static double BesideStepSeconds(double radiusMeters, double gravParameter)
+            => Math.Min(LongestBesideStep, Math.Sqrt(8.0 * BesideSagMeters * radiusMeters * radiusMeters / gravParameter));
+
         /// <summary>The farthest a launch is timed to leave a station from its recorded place: the gap still grows a little up to
         /// the hand-over.</summary>
         internal const double MaxGapAtLeaveMeters = 0.9 * MaxGapMeters;

@@ -585,6 +585,20 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Lane:* `RACE-49-friends-mun-station`, green on its third flight (2026-12-27_1622): a looped made-up flight to a station round the Mun, beside the player's ship. Its fourth launch is turned by 0.86 degrees; without that turn
   the ship would be 3000 m from the player instead of 1200 m on its way over. A tilt of many degrees (Minmus, Duna, Jool) no lane sees: the teleport makes level orbits only.
 
+**As built, a start at a station** (2026-12-27; pull request 6; design 7.7)
+
+- *What was missing:* nothing but the leave to tell it. The reader refused each launch that starts at a station, because the own game may read that station further along its orbit than it stands
+  (`StartStationPhase.LeadSeconds`), where no friend sees it. In every loop and route measured that lead is 0: the launches leave on whole laps of the station. A launch with a lead of a
+  millisecond or more is still left out (`led-along-the-station's-orbit`); no flight has one.
+- *A ship recorded beside a station that another ship of the flight docks with* is told too, not only beside its own.
+- *Told now:* 90 of the 167 routes (15 new) and 51 of the 76 loops (`station-direct`, `station-phasing` new). Left out: `station-on-the-ground` 39, `hides-parts` 27, `led-along-the-station's-orbit` 6,
+  `faster-or-slower-to-its-station` 3, `tour` 2. Many of the 41 that started at a station have another reason too, which is now the one that is given. Five loops that start at a station fly faster or slower to the next one.
+- *A mistake found on the way,* there for every loop that docks: how long a ship stays docked goes by the launch, and the limit of half an hour was held against the plan. With the first station 60 degrees
+  further on, a launch stays docked for 31 minutes, and the friend's ship vanished for the whole stay: its copy has a limit of samples of its own. Both limits are one now
+  (`StationLeaveBlend.MostBesideSamples`), asked for each launch: a lap docked, up to 1,300 km over Kerbin. Such a copy takes 60 ms once (mono, in the tests).
+- *How exact:* three launches, 50 dates: 0.4 m at most, at the dock within 0.1 m of where the ship was beside its station; the same with the first station moved by 0.6 and 20 degrees, and by 60 for a loop.
+- *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`.
+
 ## 5. Two copies in place of a second person
 
 The owner has nobody to play with yet (2026-12-26). Until he has, two copies of KSP on one PC play the second

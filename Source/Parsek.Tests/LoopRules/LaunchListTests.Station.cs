@@ -187,12 +187,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>The station the ship starts at stands elsewhere on its orbit than the recording left it: its owner's game plans the
-        /// launches anew, and they are told as they are flown now.</summary>
+        /// launches anew, and they are told as they are flown now. At 60 degrees one of them stays docked for 31 minutes.</summary>
         [Theory]
         [InlineData(false, 0.6)]
         [InlineData(false, 60.0)]
         [InlineData(true, 0.6)]
-        [InlineData(true, 60.0)]
+        [InlineData(true, 20.0)]
         public void AStartStationThatMoved_SendsTheShipOnFromWhereItIsNow(bool route, double degreesOn)
         {
             asRoute = route;
@@ -200,6 +200,24 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(LaunchList.MostAhead, rows.Single().Launches.Count);
             Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.True(drawn.Worst <= 1.0 && drawn.WorstOnMap <= 1.0, drawn.Worst + " m: " + drawn.Where);
+        }
+
+        /// <summary>A lap docked is told up to 1,300 km over Kerbin, and no launch that a friend's game would draw only in part.</summary>
+        [Theory]
+        [InlineData(100e3, 1.0, true)]
+        [InlineData(1250e3, 1.0, true)]
+        [InlineData(1350e3, 1.0, false)]
+        [InlineData(100e3, 2.5, false)]
+        public void AStayThatTakesTooManySamples_IsNotTold(double altitude, double laps, bool isTold)
+        {
+            double wide = 600e3 + altitude, mu = world.Bodies.GravParameter("Kerbin");
+            var side = new LaunchSide { StationOrbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = wide } };
+            var stretches = new List<LaunchStretch>
+            {
+                new LaunchStretch { Seconds = 1e9 },
+                new LaunchStretch { AtStation = side, Stands = true, Seconds = laps * 2.0 * Math.PI * Math.Sqrt(wide * wide * wide / mu) },
+            };
+            Assert.Equal(isTold, LaunchStretchReader.BesideSamples(stretches, world.Bodies.GravParameter) <= 0.9 * StationLeaveBlend.MostBesideSamples);
         }
 
         [Fact]
