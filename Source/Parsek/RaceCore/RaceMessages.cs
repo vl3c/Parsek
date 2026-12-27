@@ -51,7 +51,7 @@ namespace Parsek
                 bool waits = before != null && Array.Exists(before.Holders, h => !HasStanding(board, h));
                 // Without them nobody's place in the row is right either.
                 List<int> came = waits && knowsReached ? new List<int>() : Enumerable.Range(0, row.Cells.Length)
-                    .Where(p => p != me && row.Cells[p].Place > 0 && now.NoteReached(board.Players[p].PlayerId, id)).ToList();
+                    .Where(p => p != me && row.Cells[p].PlaceTaken > 0 && now.NoteReached(board.Players[p].PlayerId, id)).ToList();
                 isNoted &= came.Count == 0;
                 if (waits)
                 {
