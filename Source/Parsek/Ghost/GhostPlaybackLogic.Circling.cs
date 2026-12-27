@@ -239,7 +239,8 @@ namespace Parsek
         /// True where a stretch recorded relative to a station is drawn from the ship's own body-fixed samples, turned
         /// like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>): the ship circled away from that
         /// station (<see cref="HasCircledAwayFromStation"/>), came to it on an arrival timed to another one, or flies to or
-        /// from one that was moved or lost, so the real one stands somewhere else; or it is beside another ship of a tour.
+        /// from one that was moved or lost, so the real one stands somewhere else; or it is beside another ship of a tour
+        /// or of a flight turned to its moon.
         /// Pure over the unit.
         /// </summary>
         internal static bool DrawsFromOwnSamples(
@@ -271,19 +272,22 @@ namespace Parsek
                         && unit.ArrivalTurnSource?.SecondWait?.MissesTheNextStation(launch) == true));
         }
 
-        // A launch of a tour turns every part of the flight by a turn of its own. The pose of another ship of it, such as the
-        // mother ship a lander comes back to, is its recorded one where that ship was recorded as an orbit, which no launch
-        // flies; the ship's own samples take the turn, and so does the moment between two such stretches that the second of
-        // them would draw. A real station stands where it is.
+        // A launch of a tour turns every part of the flight by a turn of its own, and one turned to its moon the whole path. The
+        // pose of another ship of it, such as the mother ship a lander comes back to, is its recorded one where that ship was
+        // recorded as an orbit, which no launch flies; the ship's own samples take the turn, and so does the moment between two
+        // such stretches that the second of them would draw. A real station stands where it is: off a tour only a vessel known
+        // to have come with the flight counts.
         private static bool IsBesideAShipOfItsTour(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
         {
-            if (!unit.DrawsEachLaunch)
+            bool tour = unit.DrawsEachLaunch;
+            if (!tour && (unit.OwnShips == null || (unit.Launches.PathTurn == null && !AimsEachLaunch(unit))))
                 return false;
             List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
             int s = StationLeaveBlend.DrawnSectionAt(sections, loopUT);
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
                 && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
-                && !unit.MeetsTheStationOf(sections[s].anchorRecordingId);
+                && (tour ? !unit.MeetsTheStationOf(sections[s].anchorRecordingId)
+                    : unit.OwnShips.Has(sections[s].anchorRecordingId, 0u, null));
         }
 
         /// <summary>

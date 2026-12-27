@@ -1,6 +1,11 @@
 schema = 1
 id = "V16T-laythe-ts-arrival"
 # =====================================================================================
+# RE-TIMED 2026-12-27, NOT FLOWN: one ship at a time, turned to where Laythe is now (V16M's
+# header has the numbers). The jump is V16M's third of cycle 1, UT 29844339; the three planner lines
+# required below are what a headless build of the fixture writes. Every anchor and UT in the
+# text below is the timing before that.
+# =====================================================================================
 # LIVE-PROVEN AND ARMED 2026-08-19. READING RUN `2026-08-19_2115`: **PARSEK-FAIL(anomaly)
 # attempt 1 with ALL SIXTEEN STEPS GREEN** - the CORRECT catch this spec pre-registered by
 # shipping `allowedAnomalies = []` on purpose, not a lane defect. The TS session was clean,
@@ -353,7 +358,7 @@ steps = [
   # into the MEASURED 2,566.191 s recorded Laythe phase - against V15T's
   # equivalent at 37% into a 381.490 s one. Measured, not seeded: the UT did not
   # move at arming, and all of this lane's TimeJumps answered OK.
-  { cmd = "TimeJump", args = { ut = "29874214" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29844339" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's
@@ -562,7 +567,9 @@ required  = [
   "startloopplayback initiated:",
   "Orbital\\(Laythe\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "Launch plan: mission=[^\\r\\n]* method=turned-to-moon ",
+  "MissionLoopUnit: [^\\r\\n]*overlaps=no [^\\r\\n]*scheduled=yes",
+  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=yes",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",

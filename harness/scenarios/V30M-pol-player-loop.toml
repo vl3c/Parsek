@@ -30,6 +30,19 @@ id = "V30M-pol-player-loop"
 #   seam bracket -180 / -60 / +140  -> 32806915 / 32807035 / 32807235
 #   park epoch   anchor + seam offset + (last segment end - seam) + 0.707 * tail
 #                -> 32809894  (74.7 s clear of the recording's end)
+# RE-TIMED 2026-12-27, NOT FLOWN: since that day a loop whose interval nobody set flies one
+#   ship at a time (todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), and this flight is turned to
+#   where Pol is now instead of waiting whole laps of it. A headless build of this fixture at
+#   the arm UT writes the three planner lines required below and gives: first launch 30,302,626.864,
+#   next ones 32,620,015.567 and 34,937,404.269; seam crossed at 32,616,693.509, so the
+#   jumps are 32616514 / 32616634 / 32616834 and the park epoch 32619492.
+#   Pol's orbit is tilted, so each launch is aimed at it on its last leg: the map draws
+#   orbits of that launch's own and the factory line reads `reaimed=True` (read from the
+#   list the map asks for at each of these jumps; the line itself needs the game).
+#   With one ship in the air no copy waits on an earlier leg any more, so the token
+#   `skip.orbit-changes-before-seam` is no longer asked for.
+#   The anchor and the jumps in the table above and the numbers of the runs below are the
+#   timing before that.
 # THE RE-PIN RECIPE: read `phaseAnchorUt=` off `missionconfig applied:` and
 # `relaunchUt=` off `startloopplayback initiated:`; every jump is anchor-relative.
 # ARMED off reading run `2026-09-26_0013`: PASS attempt 1. The product
@@ -65,15 +78,15 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "05d66e3b02ff4e16872defbee8da1a54", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "05d66e3b02ff4e16872defbee8da1a54" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "32806915" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "32807035" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32616514" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32616634" }, expect = "OK", budget = 300 },
   # 6 s at 1x: the copy is drawn about ten frames after a jump, and the seam check needs it on its last leg.
-  { cmd = "WarpToUT", args = { ut = "32807041", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "32807235" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "32809894" }, expect = "OK", budget = 300 },
-  # 1x FLIGHT time to UT 32809900: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
+  { cmd = "WarpToUT", args = { ut = "32616640", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "32616834" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32619492" }, expect = "OK", budget = 300 },
+  # 1x FLIGHT time to UT 32619498: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "32809900", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "32619498", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -95,14 +108,15 @@ required  = [
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Pol\\) same-parent",
   "support=Supported constraints=1",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
-  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "Launch plan: mission=[^\\r\\n]* method=turned-to-moon ",
+  "MissionLoopUnit: [^\\r\\n]*overlaps=no [^\\r\\n]*scheduled=yes",
+  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=yes",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   "Split summary: rec=[\\w-]+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Pol",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
-  # Only the copy on the leg that leads in is measured; the others have a burn ahead.
+  # The one ship in the air is on the leg that leads in at every jump.
   "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
-  "seam-endpoint summary [^\\r\\n]*skip\\.orbit-changes-before-seam=[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

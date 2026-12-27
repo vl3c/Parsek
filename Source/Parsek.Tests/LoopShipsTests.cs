@@ -331,8 +331,11 @@ namespace Parsek.Tests
                 if (!flight.SequenceEqual(unit.MemberIndices.Select(m => ShipRowId.Recorded(all[m].RecordingId)).OrderBy(s => s)))
                     bad.Add(row + " ship " + ship + " has other members");
 
+                // Which vessels came with the flight is told to a unit when the set is built (WithVesselsAsRecorded).
+                Assert.True(unit.OwnShips != null, row + " ship " + ship + " does not know the ships of the flight");
                 GhostPlaybackLogic.LoopUnit alone = Alone(
-                    world, Loop(tree, unit.PhaseAnchorUT - 0.3 * window, unit.PhaseAnchorUT - 0.3 * window));
+                    world, Loop(tree, unit.PhaseAnchorUT - 0.3 * window, unit.PhaseAnchorUT - 0.3 * window))
+                    .WithVesselsAsRecorded(ships[0].StationsAsRecorded, ships[0].OwnShips);
                 // A launch works its turn out when it is first asked: both have been asked the same ones here.
                 for (long cycle = 0; cycle < 6; cycle++)
                     if (Math.Abs(unit.Launches.LaunchUT(cycle) - alone.Launches.LaunchUT(cycle)) > 1e-3)
