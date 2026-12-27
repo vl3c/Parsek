@@ -18,7 +18,7 @@ namespace Parsek
                     continue;
                 var of = new LoopDepartures(RouteDepartures.SendsOn(route, nowUT));
                 foreach (LaunchAtHome held in RouteDepartures.StayedHome(route, nowUT))
-                    of.Add(held.LaunchUT, held.WithinSeconds);
+                    of.Add(held.LaunchUT, Math.Min(held.LastLaunchUT, nowUT), held.WithinSeconds);
                 home[route.BackingMissionTreeId] = of;
             }
             foreach (LaunchList list in loopReader.Lists)

@@ -541,8 +541,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 
 - *The same rows.* The scenes hand the missions they planned to the reader, those that the routes fly among them (`PlannedLoops.Missions`). A route is always told launch
   by launch, also one whose loop would be "even", because each launch may stay home. Nothing in the file says that a row is a route.
-- *How it is known what stays home:* the route's own launch check. `RouteDepartures.StayedHome` gives the launches that did not leave: those held now, and the newest 100
-  in `Route.LaunchesAtHome`, not saved and read by nobody else, because in fast warp several are checked between two looks of the exchange. `RouteDepartures.SendsOn` says whether
+- *How it is known what stays home:* the route's own launch check. `RouteDepartures.StayedHome` gives the launches that did not leave: those held now, and those
+  in `Route.LaunchesAtHome` (one entry for all that stayed home in a row, so a jump over months forgets none that was told ahead; the newest 100 entries), not saved and read by nobody else, because in fast warp several are checked between two looks of the exchange. `RouteDepartures.SendsOn` says whether
   more are to come: the route is switched on, its newest launch left, and no pause waits for a run to end. `RaceCore/LoopDepartures.cs` takes both out of
   the plan and out of the row that is there. A route that waits keeps its row open with the launches that flew, so a launch that leaves again goes on in it.
 - *Pause, "Send once", delete:* a paused or deleted route has no unit in the scenes, so its row closes at the next look, a second later at most outside the editor; the ship under

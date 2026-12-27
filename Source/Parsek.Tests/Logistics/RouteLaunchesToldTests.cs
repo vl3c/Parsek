@@ -87,7 +87,7 @@ namespace Parsek.Tests.Logistics
             {
                 LoopDepartures of = home["tree-1"] = new LoopDepartures(RouteDepartures.SendsOn(route, now));
                 foreach (LaunchAtHome held in RouteDepartures.StayedHome(route, now))
-                    of.Add(held.LaunchUT, held.WithinSeconds);
+                    of.Add(held.LaunchUT, Math.Min(held.LastLaunchUT, now), held.WithinSeconds);
                 if (RouteStatusPolicy.GhostDriving(route.Status))
                 {
                     var plan = new StandingLoop { TreeId = "tree-1" };
@@ -308,15 +308,72 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(RouteDepartures.StayedHome(route, now));
         }
 
+        /// <summary>A jump over months at a full station: all launches that were told ahead stayed home, however many followed.</summary>
+        [Theory]
+        [InlineData(50)]
+        [InlineData(130)]
+        [InlineData(1000)]
+        public void ALongJump_TakesBackEveryLaunchThatWasToldAhead(int launches)
+        {
+            Create();
+            Tick(1000.0);
+            Share();
+            Assert.Equal(12, Ahead);
+            world[B] = 1000.0;
+            RouteOrchestrator.NoteTimeJump("test", now, 1000.0 + launches * Every);
+            // A few ticks at one date, as many as the catch-up needs.
+            for (int tick = 0; tick < 20; tick++)
+                Tick(1000.0 + launches * Every);
+            Share();
+            Assert.Equal(new[] { 1000.0 }, rows.Single().Launches.Select(l => l.UT));
+            Assert.Single(route.LaunchesAtHome);
+        }
+
+        /// <summary>Rewound into the middle of the launches that stayed home: the ones before it still did.</summary>
+        [Fact]
+        public void ARewindIntoLaunchesThatStayedHome_KeepsTheEarlierOnes()
+        {
+            Create();
+            Tick(1000.0);
+            Tick(1350.0);
+            world[B] = 1000.0;
+            Tick(4000.0);
+            Assert.Equal((1500.0, 4000.0), (route.LaunchesAtHome.Single().LaunchUT, route.LaunchesAtHome.Single().LastLaunchUT));
+            route.ClearLaunchChecks(2600.0);
+            world[B] = 0.0;
+            Tick(3000.0);
+            LaunchAtHome before = route.LaunchesAtHome.Single();
+            Assert.Equal(1500.0, before.LaunchUT);
+            Assert.InRange(before.LastLaunchUT + before.WithinSeconds, 2500.0, 2999.0);
+        }
+
+        /// <summary>The flight was a loop before a route took it over: the loop is over, though the route's first ship stays home.</summary>
+        [Fact]
+        public void ALoopThatBecameARoute_EndsThere()
+        {
+            var loop = new StandingLoop { TreeId = "tree-1", FirstUT = 100.0, EverySeconds = 400.0, StartUT = 1000.0, FromUT = 100.0 };
+            loop.Ships.Add(new StandingLoopShip { RecordingId = "rec-1", StartUT = 1000.0, EndUT = 1300.0 });
+            rows.Add(loop);
+            world[B] = 1000.0;
+            Create();
+            Tick(1000.0);
+            Share();
+            Assert.Equal(1000.0, rows.Single().UntilUT);
+        }
+
         [Fact]
         public void OfThoseThatStayedHome_TheNewestAreKept()
         {
             Create();
-            world[B] = 1000.0;
-            for (int n = 0; n < Route.MostLaunchesAtHome + 20; n++)
+            Tick(1000.0);
+            // Every second one stays home.
+            for (int n = 1; n < 2 * Route.MostLaunchesAtHome + 40; n++)
+            {
+                world[B] = n % 2 == 0 ? 0.0 : 1000.0;
                 Tick(1000.0 + n * Every);
+            }
             Assert.Equal(Route.MostLaunchesAtHome, route.LaunchesAtHome.Count);
-            Assert.Equal(1000.0 + (Route.MostLaunchesAtHome + 19) * Every, route.LaunchesAtHome.Last().LaunchUT);
+            Assert.Equal(1000.0 + (2 * Route.MostLaunchesAtHome + 39) * Every, route.LaunchesAtHome.Last().LaunchUT);
         }
     }
 }

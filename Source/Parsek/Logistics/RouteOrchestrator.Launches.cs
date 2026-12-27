@@ -242,7 +242,7 @@ namespace Parsek.Logistics
             route.LaunchesCheckedUT = launchUT;
             route.NextLaunchUT = double.NaN;
             // Launches are checked in order: a later one that stayed home did so in a time that was rewound.
-            route.LaunchesAtHome?.RemoveAll(h => h.LaunchUT >= launchUT - h.WithinSeconds);
+            bool lastStayedHome = EndLaunchesAtHome(route.LaunchesAtHome, launchUT);
             bool lastWasHeld = route.HeldLaunches != null
                 && (run.Unit.Ships == null || !route.HeldLaunches[route.HeldLaunches.Count - 1].Passed);
             PassHeldLaunches(run, cycle);
@@ -253,7 +253,7 @@ namespace Parsek.Logistics
             ForgetHeldLaunch(run, cycle);
             if (missesAStation || KeepsForTheLastRun(run, cycle, launchUT))
             {
-                HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true });
+                HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true }, lastStayedHome);
                 ParsekLog.Info(Tag, $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} not sent: " +
                     (missesAStation ? "it would miss a station round one of the moons" : "the route pauses after a run on its way") +
                     $" launchUT={launchUT.ToString("R", IC)} " +
@@ -300,7 +300,7 @@ namespace Parsek.Logistics
                 }
                 return;
             }
-            HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), Hold = hold });
+            HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), Hold = hold }, lastStayedHome);
             route.RecordHold(told.Kind, told.Reason, told.Shortfall, currentUT);
         }
 
@@ -313,12 +313,35 @@ namespace Parsek.Logistics
                 run.Route.HeldLaunches = null;
         }
 
-        private static void HoldLaunch(LoopRouteRun run, HeldLaunch held)
+        // Nothing from launchUT on has stayed home yet. True when the launch before it did.
+        private static bool EndLaunchesAtHome(List<LaunchAtHome> home, double launchUT)
+        {
+            home?.RemoveAll(h => h.LaunchUT >= launchUT - h.WithinSeconds);
+            if (home == null || home.Count == 0)
+                return false;
+            LaunchAtHome last = home[home.Count - 1];
+            bool goesOn = last.GoesOn;
+            last.GoesOn = false;
+            if (last.LastLaunchUT >= launchUT - last.WithinSeconds)
+                // Rewound into the middle of them.
+                last.LastLaunchUT = Math.Max(last.LaunchUT, launchUT - 3.0 * last.WithinSeconds);
+            home[home.Count - 1] = last;
+            return goesOn;
+        }
+
+        private static void HoldLaunch(LoopRouteRun run, HeldLaunch held, bool lastStayedHome)
         {
             Route route = run.Route;
             (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(held);
             List<LaunchAtHome> home = route.LaunchesAtHome = route.LaunchesAtHome ?? new List<LaunchAtHome>();
-            home.Add(new LaunchAtHome { LaunchUT = held.LaunchUT, WithinSeconds = HeldLaunchTolerance(run.Unit) });
+            var stays = new LaunchAtHome { LaunchUT = held.LaunchUT, LastLaunchUT = held.LaunchUT, WithinSeconds = HeldLaunchTolerance(run.Unit), GoesOn = true };
+            if (lastStayedHome)
+            {
+                // One entry for all: after a long jump the oldest of hundreds is still one that was told ahead.
+                stays.LaunchUT = home[home.Count - 1].LaunchUT;
+                home.RemoveAt(home.Count - 1);
+            }
+            home.Add(stays);
             if (home.Count > Route.MostLaunchesAtHome)
                 home.RemoveAt(0);
         }

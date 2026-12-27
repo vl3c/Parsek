@@ -11,14 +11,15 @@ namespace Parsek
     /// </summary>
     internal sealed class LoopDepartures
     {
-        private readonly List<KeyValuePair<double, double>> home = new List<KeyValuePair<double, double>>();
+        private readonly List<KeyValuePair<double, double>> home = new List<KeyValuePair<double, double>>(); // from, until
 
         internal LoopDepartures(bool sendsOn) { SendsOn = sendsOn; }
 
         internal bool SendsOn { get; }
 
+        /// <summary>No ship left from <paramref name="firstUT"/> to <paramref name="lastUT"/>.</summary>
         /// <param name="withinSeconds">How far from it another plan may have the same launch.</param>
-        internal void Add(double launchUT, double withinSeconds) => home.Add(new KeyValuePair<double, double>(launchUT, withinSeconds));
+        internal void Add(double firstUT, double lastUT, double withinSeconds) => home.Add(new KeyValuePair<double, double>(firstUT - withinSeconds, lastUT + withinSeconds));
 
         /// <summary>The row with the launches that left or may leave; the same one when that is all of them, null for none.</summary>
         internal StandingLoop Without(StandingLoop row, double nowUT)
@@ -29,7 +30,7 @@ namespace Parsek
             return left.IsListed ? left : null;
 
             bool StaysHome(StandingLoopLaunch launch)
-                => !SendsOn && launch.UT > nowUT || home.Exists(h => Math.Abs(h.Key - launch.UT) <= h.Value);
+                => !SendsOn && launch.UT > nowUT || home.Exists(h => launch.UT >= h.Key && launch.UT <= h.Value);
         }
     }
 }

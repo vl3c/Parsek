@@ -57,7 +57,7 @@ namespace Parsek
                 for (int i = 0; i < rows.Count; i++)
                 {
                     StandingLoop row = rows[i], plan;
-                    if (row.UntilUT.HasValue || stays(row.TreeId) || now.NothingLeft.Contains(row.Key))
+                    if (row.UntilUT.HasValue || stays(row.TreeId) || (row.IsListed && now.NothingLeft.Contains(row.Key)))
                         continue;
                     StandingLoop next = plans.TryGetValue(row.Key, out plan) ? GoOn(row, plan, now.NowUT) : null;
                     if (next != null)

@@ -716,7 +716,8 @@ namespace Parsek.Logistics
         internal bool NextLaunchHeld;
 
         /// <summary>The newest launches that stayed home, also those that <see cref="HeldLaunches"/> has forgotten: in fast
-        /// warp several are checked between two looks of the exchange of a multiplayer game. Nothing else reads it. Never saved.</summary>
+        /// warp several are checked between two looks of the exchange of a multiplayer game. Those in a row are one entry. Nothing
+        /// else reads it. Never saved.</summary>
         internal List<LaunchAtHome> LaunchesAtHome;
         internal const int MostLaunchesAtHome = 100;
 
