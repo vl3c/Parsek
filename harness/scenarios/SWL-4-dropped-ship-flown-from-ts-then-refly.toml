@@ -106,8 +106,11 @@ steps = [
   { cmd = "DiscardTree",                                                             expect = "OK" },
   { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r3",          expect = "OK" },
   { cmd = "MissionMark",    args = { label = "swl4-points-${r3.count}-end" },        expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "490", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "405", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "swl4-before-end" },                    expect = "OK" },
+  # The lab comes back at ~411: its second recording is trimmed there, nothing happened after.
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "510", maxRate = "10" },                   expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "520", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "swl4-place" },                         expect = "OK" },
   { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
@@ -152,11 +155,11 @@ required = [
   "(?s)MISSIONMARK label=swl4-merge .*?Added 2 supersede relations for subtree rooted at \\S+ .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=swl4-merged ",
   "(?s)MISSIONMARK label=swl4-merge .*?provisional=rec_[0-9a-f]{32} mergeState=Immutable terminalKind=\\S+ [^\\r\\n]*slot=1 rp=rp_",
   "MISSIONMARK label=swl4-points-0-end ",
-  # --- D: the lab comes back once, after its recording ended, and both ships stand right ---
+  # --- D: the lab comes back once, after its recording ended, on the right orbit. The cell only
+  # compares ships Parsek spawned, so the tender the player flew on is not in it. ---
   "(?s)MISSIONMARK label=swl4-before-end .*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9].*?MISSIONMARK label=swl4-place ",
   "LeafPlacement: rec=\\S+ vessel='LABX Orbital Lab' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
-  "LeafPlacement: rec=rec_\\S+ vessel='LABX Orbital Lab Probe' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
-  "LeafPlacement summary: scene=FLIGHT compared=2 ok=2 bad=0 absent=[0-9]+ duplicate=0 ",
+  "LeafPlacement summary: scene=FLIGHT compared=1 ok=1 bad=0 absent=[0-9]+ duplicate=0 ",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
 ]
 forbidden = [

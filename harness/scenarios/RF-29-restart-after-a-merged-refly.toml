@@ -137,8 +137,8 @@ required = [
   # --- the world after the restart: the lab comes back at the end of its recording ---
   "(?s)MISSIONMARK label=rf29-before-end .*?(?:[Vv]essel spawn for #[0-9]+ \\(LABX Orbital Lab\\)|Chain tip spawn complete: #[0-9]+ \"LABX Orbital Lab\") pid=[1-9].*?MISSIONMARK label=rf29-place ",
   "LeafPlacement: rec=\\S+ vessel='LABX Orbital Lab' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
-  "LeafPlacement: rec=rec_[0-9a-f]{32} vessel='LABX Orbital Lab Probe' pid=[1-9][0-9]* kind=orbit body=Kerbin liveBody=Kerbin [^\\r\\n]*verdict=ok",
-  "LeafPlacement summary: scene=FLIGHT compared=2 ok=2 bad=0 absent=[0-9]+ duplicate=0 ",
+  # The cell only compares ships Parsek spawned, so the tender the player flew on may be left out.
+  "LeafPlacement summary: scene=FLIGHT compared=([12]) ok=\\1 bad=0 absent=[0-9]+ duplicate=0 ",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
   # --- the second Re-Fly from the point's stored save, the merged attempt's ghost beside it ---
   "(?s)MISSIONMARK label=rf29-refly2 .*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[1-9][0-9]*.*?recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly reFlyMarker=true.*?MISSIONMARK label=rf29-live2 ",
