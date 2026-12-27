@@ -73,6 +73,8 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "163040", maxRate = "1" },                      expect = "OK", budget = 120 },
   { cmd = "RunTests",          args = { category = "RaceRivalDock" },                        expect = "OK", budget = 240 },
   { cmd = "MissionMark",       args = { label = "race47-dock" },                             expect = "OK" },
+  # The runner loads its save from before the cell again, 50 s before the dock.
+  { cmd = "WarpToUT",          args = { ut = "163098", maxRate = "1" },                      expect = "OK", budget = 180 },
   { cmd = "ListHandles",       args = { kind = "rivals" },                                   expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race47-docked" },                           expect = "OK" },
 
