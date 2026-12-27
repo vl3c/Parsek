@@ -18,7 +18,7 @@ namespace Parsek
         {
             if (rec == null)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
                 return;
             }
 
@@ -38,7 +38,7 @@ namespace Parsek
                     ffShownAbove, $"Forward #{ri} \"{rec.VesselName}\"");
                 if (ffShownAbove)
                 {
-                    GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                    GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
                     return;
                 }
 
@@ -83,7 +83,7 @@ namespace Parsek
                     rewindShownAbove, $"Rewind #{ri} \"{rec.VesselName}\"");
                 if (rewindShownAbove)
                 {
-                    GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                    GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
                     return;
                 }
 
@@ -131,7 +131,7 @@ namespace Parsek
                         ? $"Rewind #{ri} \"{rec.VesselName}\": suppressed \u2014 tree branch, use root recording's Rewind button"
                         : $"Rewind #{ri} \"{rec.VesselName}\": no longer suppressed");
             }
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
         }
 
         // Missions-tab header-bar variant of the legacy rewind/forward control: a plain fixed-width
@@ -146,7 +146,7 @@ namespace Parsek
         {
             if (rec == null)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(width));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(width));
                 return;
             }
             GUIStyle style = buttonStyle ?? GUI.skin.button;
@@ -159,7 +159,7 @@ namespace Parsek
                 GUI.enabled = canFF;
                 if (GUILayout.Button(
                         new GUIContent("Forward", canFF ? "Fast-forward to this launch" : ffReason),
-                        style, GUILayout.Width(width)))
+                        style, KeptGUILayout.Width(width)))
                 {
                     ParsekLog.Info("UI", $"Mission Forward button clicked: #{ri} \"{rec.VesselName}\"");
                     ShowFastForwardConfirmation(rec);
@@ -175,7 +175,7 @@ namespace Parsek
                 GUI.enabled = canRewind;
                 if (GUILayout.Button(
                         new GUIContent("Rewind", canRewind ? "Rewind to this launch" : rewindReason),
-                        style, GUILayout.Width(width)))
+                        style, KeptGUILayout.Width(width)))
                 {
                     ParsekLog.Info("UI", $"Mission Rewind button clicked: #{ri} \"{rec.VesselName}\"");
                     ShowRewindConfirmation(rec);
@@ -184,7 +184,7 @@ namespace Parsek
                 return;
             }
 
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(width));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(width));
         }
 
         /// <summary>
@@ -218,7 +218,7 @@ namespace Parsek
                 && DrawSafeEndingFlySealButtons(rec, ri))
                 return;
 
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(reFlyCellWidth));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(reFlyCellWidth));
         }
 
         /// <summary>

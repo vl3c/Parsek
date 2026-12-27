@@ -75,6 +75,31 @@ namespace Parsek.Tests
             Assert.True(AssertPassEqualsSingle() > 0);
         }
 
+        // catches: a pass that reuses the storage of the last one reading an answer from before a change.
+        [Fact]
+        public void Forget_DropsEveryAnswer()
+        {
+            Crashed("open", "tree_a").ChainId = "chain";
+            RealCareerShape.InstallScenario(new List<RecordingSupersedeRelation>(),
+                new List<RewindPoint> { PointFor("tree_a", "open") });
+            var kept = new EffectiveState.RewindSlotClaims();
+            List<bool> Answers(EffectiveState.RewindSlotClaims claims) => RecordingStore.CommittedRecordings
+                .SelectMany(r => new[]
+                {
+                    EffectiveState.IsUnfinishedFlight(r, claims),
+                    EffectiveState.IsChainMemberOfUnfinishedFlight(r, claims),
+                }).ToList();
+
+            List<bool> before = Answers(kept);
+            Assert.Contains(true, before);
+            // Its rewind point goes, so nothing is unfinished any more.
+            ParsekScenario.Instance.RewindPoints.Clear();
+            kept.Forget();
+            List<bool> after = Answers(kept);
+            Assert.Equal(Answers(new EffectiveState.RewindSlotClaims()), after);
+            Assert.DoesNotContain(true, after);
+        }
+
         /// <summary>Compares every recording x rewind point answer and every folder's list;
         /// returns how many slot answers named a slot.</summary>
         private static int AssertPassEqualsSingle()

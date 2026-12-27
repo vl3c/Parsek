@@ -309,12 +309,12 @@ namespace Parsek
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
             // The Enable cell's footprint without the checkbox: the row toggle's own rect, so
             // the header's Name text lines up with the rows'.
-            GUILayoutUtility.GetRect(GUIContent.none, rowToggle, GUILayout.Width(ColW_Enable));
-            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
+            GUILayoutUtility.GetRect(GUIContent.none, rowToggle, KeptGUILayout.Width(ColW_Enable));
+            GUILayout.Label("", indexRowStyle, KeptGUILayout.Width(ColW_Index));
             GUILayout.Space(NameColumnLeadGap);
             if (indentPx > 0f) GUILayout.Space(indentPx);
             GUILayout.Label(TreeCaret.InlineEmptySlot + MissionPresentation.EscapeRichText(header),
-                rowSectionHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                rowSectionHeaderLabel, KeptGUILayout.Fill);
             GUILayout.EndHorizontal();
             rowList.EndRow();
         }

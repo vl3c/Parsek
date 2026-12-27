@@ -17,7 +17,7 @@ namespace Parsek
 
         private void BeginInteractCell()
         {
-            GUILayout.BeginHorizontal(GUILayout.Width(ColW_Interact));
+            GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Interact));
             GUILayout.Space(InteractCellInset);
         }
 
@@ -56,7 +56,7 @@ namespace Parsek
                 && GUILayout.Button(
                     new GUIContent("Go to",
                         MissionPresentation.BuildPartnerGoToTooltip(partnerMission, partnerText)),
-                    interactButtonStyle, GUILayout.Width(InteractButtonWidth)))
+                    interactButtonStyle, KeptGUILayout.Width(InteractButtonWidth)))
             {
                 ParsekLog.Info("UI",
                     $"Mission partner GoTo: mission='{mission?.Name}' " +
@@ -96,7 +96,7 @@ namespace Parsek
                     InteractButtonWidth, interactButtonStyle);
             else
                 GUILayoutUtility.GetRect(InteractReservedSlotContent, interactButtonStyle,
-                    GUILayout.Width(InteractButtonWidth));
+                    KeptGUILayout.Width(InteractButtonWidth));
             EndInteractCell();
         }
 
@@ -137,7 +137,7 @@ namespace Parsek
                 }
                 // Keep the column width stable elsewhere (greyed placeholder).
                 GUI.enabled = false;
-                GUILayout.Button("Watch", style, GUILayout.Width(width));
+                GUILayout.Button("Watch", style, KeptGUILayout.Width(width));
                 DisabledHoverEcho.CarryLastControl(false, MissionWatchDisabledReason(false, false));
                 GUI.enabled = true;
                 return;
@@ -164,7 +164,7 @@ namespace Parsek
             bool canWatch = watchTarget >= 0 || isWatchingThisMission;
             GUI.enabled = canWatch;
             string label = isWatchingThisMission ? "W*" : "Watch";
-            bool missionWatchClicked = GUILayout.Button(label, style, GUILayout.Width(width));
+            bool missionWatchClicked = GUILayout.Button(label, style, KeptGUILayout.Width(width));
             DisabledHoverEcho.CarryLastControl(canWatch, MissionWatchDisabledReason(true, canWatch, farRefusal));
             if (missionWatchClicked)
                 PressMissionWatch(mission, watchTarget, isWatchingThisMission, flight, rewatchedMission);
@@ -181,7 +181,7 @@ namespace Parsek
         {
             RewatchEntryVerdict verdict = RewatchHooks.CallEvaluateEntry(mission?.TreeId);
             GUI.enabled = verdict.Allowed;
-            bool clicked = GUILayout.Button("Rewatch", style, GUILayout.Width(width));
+            bool clicked = GUILayout.Button("Rewatch", style, KeptGUILayout.Width(width));
             DisabledHoverEcho.CarryLastControl(verdict.Allowed, verdict.Hover ?? string.Empty);
             if (clicked && verdict.Allowed)
                 ShowMissionRewatchConfirmation(mission);
@@ -512,7 +512,7 @@ namespace Parsek
             GUI.enabled = actionable;
             bool warpToClicked = GUILayout.Button(
                 new GUIContent("Warp to...", MissionPresentation.WarpToButtonTooltip),
-                loopGridButtonStyle, GUILayout.Width(LoopGridColumnBWidth));
+                loopGridButtonStyle, KeptGUILayout.Width(LoopGridColumnBWidth));
             // WarpToButtonTooltip is the generic what-it-does sentence and stays attached
             // while the button is greyed, so the carrier resolves which gate actually closed.
             DisabledHoverEcho.CarryLastControl(actionable, disabledReason);

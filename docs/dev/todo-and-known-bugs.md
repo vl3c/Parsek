@@ -71,11 +71,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; cause not proven; OPEN]
+## ~~LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open~~ [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; FIXED 2026-12-27, not flown yet: LLS-1 and MWS-1, `passKbAvg` / `passGcs`]
 
 - MWS-1 on the fix: `passMsMax` 128 to 130 in each of three 5 s windows, `frameMsMax` 139 in 600 frames, everything else at 17 ms.
 - Likely the game's memory clean-up: `gcGen0=1` in that reading and in main's (120 frames, longest 81.5 ms), none with the window closed, on a heap of about 2.4 GB. Unity's own GUI calls take memory for every control on every pass.
-- The `Missions tab:` line and its three siblings now say the memory a pass takes (`passKbAvg`) and how many clean-ups ran inside one (`passGcs`). Read them in the LLS-1 flight before changing anything.
+- Read in LLS-1 (551 recordings): the Recordings tab takes about 970 KB a pass, the Timeline 33 KB, the Kerbals window 5 KB; two clean-ups ran inside Recordings passes. A clean-up costs what the whole heap costs to look through, which no window can change, so what is left is to ask for one less often.
+- What took the memory, headless on 550 recordings: the folder tree, the display blocks and the sorted order were built again on every pass (about 720 KB), then the Re-Fly answers of the pass (150 KB), a new `GUILayout.Width` option for every cell (about 100 bytes each) and every row's name, place and date text.
+- Fixed: the tab keeps its tree (`RecordingsTableUI.TreeModel`) and both windows keep their row texts, each beside the exact values it was made of (`InputSnapshot`). The values are read again on every pass and compared one by one, so a rename, a moved clock or another calendar shows on the next pass. Cell options are made once (`KeptGUILayout`), and the dock graph's 10 KB signature is written only when one of its parts moved. A steady tree now takes 40 bytes a pass, the Re-Fly answers 27 KB, all 550 rows' texts 80 bytes (`RecordingsTreeModelTests`, `RecordingRowTextsTests`).
+- Left: Unity's own memory for each control, about 470 bytes for each drawn row's Re-Fly cell, and one clean-up of the same length whenever the game does run it.
 
 ---
 

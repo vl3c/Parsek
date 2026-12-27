@@ -809,6 +809,37 @@ namespace Parsek
             return System.Math.Max(0.0, max - min);
         }
 
+        private readonly InputSnapshot missionOrderInputs = new InputSnapshot();
+        private List<(Mission mission, int index)> missionOrder;
+
+        // BuildSortedMissionRows, kept until a mission, a tree, a start time or the sort changes.
+        // The draw loop walks the list it got; a change made from inside the loop shows next pass.
+        internal List<(Mission mission, int index)> GetSortedMissionRows(
+            IReadOnlyList<Mission> missions, List<RecordingTree> trees)
+        {
+            InputSnapshot inputs = missionOrderInputs;
+            inputs.Begin();
+            inputs.Number((long)sortColumn);
+            inputs.Flag(sortAscending);
+            for (int i = 0; i < trees.Count; i++)
+                inputs.Text(trees[i]?.Id);
+            for (int i = 0; i < missions.Count; i++)
+            {
+                Mission m = missions[i];
+                inputs.Same(m);
+                inputs.Text(m?.Name);
+                inputs.Text(m?.TreeId);
+                RecordingTree tree = m != null ? FindTree(trees, m.TreeId) : null;
+                inputs.Number(tree != null ? MissionSpanStartUT(GetMissionView(tree).view) : double.NaN);
+            }
+            if (inputs.End() || missionOrder == null)
+            {
+                missionOrder = null;
+                missionOrder = BuildSortedMissionRows(missions, trees, BuildTreeIndexMap(trees));
+            }
+            return missionOrder;
+        }
+
         // Builds the display-ordered (mission, index) list for the current sort column/direction.
         // Tiebreakers fall back to the tree index then the original list position so a tree's
         // clones stay grouped together (the clone was inserted right after its source).

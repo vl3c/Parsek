@@ -8,10 +8,11 @@ Kerbals window and on the Recordings tab for it.
 
 Readings, average ms a frame (longest), 551 recordings:
 
-| Run | Build | No window | Timeline top / middle / end | Recordings top / middle / end | Kerbals, 37 rows |
-| --- | --- | --- | --- | --- | --- |
-| `2026-12-26_2251`, PASS | 1d086da74e | 16.8 | 17.0 (61.6) / 16.8 / 16.8 | 17.3 (63.8) / 17.5 (57.4) / 16.8 | 16.9 |
-| `2026-12-26_2256` | main 67dcf0f, before the change | - | 49.1 (297.1) | 58.1 (131.1) | - |
+- `2026-12-26_2251`, PASS, build 1d086da74e: no window 16.8; Timeline top 17.0 (61.6), middle 16.8, end 16.8; Recordings top
+  17.3 (63.8), middle 17.5 (57.4), end 16.8; Kerbals (37 rows) 16.9.
+- `2026-12-26_2256`, main 67dcf0f, before the change: Timeline top 49.1 (297.1), Recordings top 58.1 (131.1).
+- Memory a pass, from `passKbAvg` of the first run: Recordings about 970 KB with 2 clean-ups inside its passes, Timeline 33 KB,
+  Kerbals 5 KB. The kept tree and row texts of 2026-12-27 are to be read on the next flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

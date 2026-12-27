@@ -431,9 +431,9 @@ namespace Parsek
         }
 
         // Root-level draw item for unified sorting of groups, chains, and standalone recordings
-        private enum RootItemType { Group, Chain, Recording, VirtualGroup }
+        internal enum RootItemType { Group, Chain, Recording, VirtualGroup }
 
-        private struct RootDrawItem
+        internal struct RootDrawItem
         {
             public double SortKey;
             public string SortName;
@@ -551,6 +551,19 @@ namespace Parsek
         // Re-Fly cells do not walk the career again; null outside one (the Missions tab draws
         // the same cells).
         private EffectiveState.RewindSlotClaims rewindPass;
+        // The texts of the drawn rows, kept between passes.
+        private readonly KeptRowTexts rowFigures = new KeptRowTexts();
+        private readonly Dictionary<Recording, RecordingRowTexts> rowTexts =
+            new Dictionary<Recording, RecordingRowTexts>();
+
+        private RecordingRowTexts GetRowTexts(Recording rec)
+        {
+            if (!rowTexts.TryGetValue(rec, out RecordingRowTexts texts))
+                rowTexts[rec] = texts = new RecordingRowTexts();
+            return texts;
+        }
+
+        private readonly EffectiveState.RewindSlotClaims rewindPassStorage = new EffectiveState.RewindSlotClaims();
 
         // What the first draw of a row, a folder or a block writes once, by kind: opening the
         // tab draws every row of the career in one frame.

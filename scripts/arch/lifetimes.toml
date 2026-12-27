@@ -662,6 +662,11 @@ default = "process"
 reason = "graph cache keyed on a topology signature (StateVersion, SupersedeStateVersion, per-tree counts)"
 
 [[type]]
+name = "Parsek.KeptGUILayout"
+default = "process"
+reason = "table cell layout options, kept by the width and height they are made of; an option depends on nothing else"
+
+[[type]]
 name = "Parsek.DisplayNames"
 default = "process"
 reason = "name change counter and its change event"

@@ -440,7 +440,7 @@ namespace Parsek.Tests
             // One more: the tab's own EndRow hands on to the list's.
             Assert.Equal(begins + 1, Count(src, "EndRow();"));
             // The rows themselves: the bar's two lines are one row.
-            int openers = Count(src, "GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight))");
+            int openers = Count(src, "GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight))");
             Assert.Equal(begins + 1, openers);
         }
 

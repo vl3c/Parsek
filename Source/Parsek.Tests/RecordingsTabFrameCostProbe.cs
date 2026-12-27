@@ -84,19 +84,28 @@ namespace Parsek.Tests
             Dictionary<string, List<int>> folders = null, chains = null;
             output.WriteLine("recordings=" + committed.Count + " points=" + committed.Sum(r => r.Points.Count));
 
+            var storage = new EffectiveState.RewindSlotClaims();
             Measure("unfinished flights", () =>
             {
-                pass = new EffectiveState.RewindSlotClaims();
+                storage.Forget();
+                pass = storage;
                 UnfinishedFlightsGroup.ComputeMembers(pass);
             });
             Measure("sort", () => sorted = RecordingsTableUI.BuildSortedIndices(
                 committed, RecordingsTableUI.SortColumn.LaunchTime, true, now));
-            Measure("folder tree", () => RecordingsTableUI.BuildGroupTreeData(
+            Measure("folder tree, built", () => RecordingsTableUI.BuildGroupTreeData(
                 committed, sorted, out folders, out chains, out _, out _, out _));
-            Measure("folder display blocks", () =>
+            Measure("folder blocks, built", () =>
             {
                 foreach (string f in folders.Keys)
                     ui.ResolveFolderDisplayBlocks(f, committed, folders, chains, out _);
+            });
+            var tree = new RecordingsTableUI.TreeModel();
+            Measure("folder tree, kept", () =>
+            {
+                RecordingsTableUI.RefreshTree(tree, committed, sorted, RecordingsTableUI.SortColumn.LaunchTime, true, now,
+                    null, null, null, null);
+                foreach (string f in folders.Keys) ui.GetFolder(tree, f, committed);
             });
             Measure("section maps, every tree", () =>
             {
@@ -111,6 +120,31 @@ namespace Parsek.Tests
             Measure("row visual kind", () =>
             {
                 foreach (Recording r in committed) RecordingVisualClassifier.Classify(r, committed);
+            });
+            var texts = new Dictionary<Recording, RecordingsTableUI.RecordingRowTexts>();
+            foreach (Recording r in committed) texts[r] = new RecordingsTableUI.RecordingRowTexts();
+            var figures = new KeptRowTexts(ut => "Y1, D1");
+            Measure("row texts", () =>
+            {
+                foreach (Recording r in committed)
+                {
+                    RecordingsTableUI.RecordingRowTexts t = texts[r];
+                    RecordingsTableUI.RowName(t, r);
+                    RecordingsTableUI.RowPhaseLabel(t, r);
+                    RecordingsTableUI.RowStatus(t, r, null, "Landed", r.CachedStats ?? default(RecordingStats), null, null, "", null);
+                    figures.Number(1);
+                    figures.Date(r.StartUT);
+                    figures.Duration(r.EndUT - r.StartUT);
+                }
+            });
+            Measure("row status word", () =>
+            {
+                foreach (Recording r in committed)
+                    RecordingsTableUI.ResolveRecordingStatusText(r, now, out _, out _);
+            });
+            Measure("row EVA parent", () =>
+            {
+                foreach (Recording r in committed) RecordingsTableUI.ResolveParentVesselName(r, committed);
             });
             Measure("row Rewind cell", () =>
             {

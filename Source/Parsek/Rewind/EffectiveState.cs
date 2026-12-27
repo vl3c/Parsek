@@ -425,19 +425,18 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pass 5 review M2: builds the id → recording index used by the
+        /// Pass 5 review M2: fills the id → recording index used by the
         /// walker / forward-trail dict overloads. Equivalent to
         /// <see cref="SupersedeCommit"/>'s internal builder but lives here
         /// so a <see cref="RewindSlotClaims"/> pass doesn't need
         /// to cross-reference another file's private helper. Building it costs
         /// a walk of the whole committed list, so build it once per pass, never
-        /// per recording. Returns an empty dictionary on null store.
+        /// per recording. Adds nothing on a null store.
         /// </summary>
-        internal static Dictionary<string, Recording> BuildRecordingIdIndex()
+        internal static void FillRecordingIdIndex(Dictionary<string, Recording> index)
         {
-            var index = new Dictionary<string, Recording>(StringComparer.Ordinal);
             var source = RecordingStore.CommittedRecordings;
-            if (source == null) return index;
+            if (source == null) return;
             for (int i = 0; i < source.Count; i++)
             {
                 var rec = source[i];
@@ -445,7 +444,6 @@ namespace Parsek
                 if (!index.ContainsKey(rec.RecordingId))
                     index.Add(rec.RecordingId, rec);
             }
-            return index;
         }
 
         /// <summary>
@@ -563,6 +561,8 @@ namespace Parsek
         /// synchronous pass that asks about many recordings (the Unfinished Flights member list, the
         /// timeline build). Made at the start of the pass and dropped with it, never kept: the walks
         /// read chain links, branch points and supersede rows, and no version moves with all of them.
+        /// A window that passes over every recording twice a frame keeps the object for its storage
+        /// and calls <see cref="Forget"/> at both ends of the pass.
         /// A pass uses one supersede list throughout. The pass also remembers each recording's
         /// unfinished-flight answer: a table row asks up to four times, and one of the questions
         /// (<see cref="IsChainMemberOfUnfinishedFlight(Recording, RewindSlotClaims)"/>) is about
@@ -582,9 +582,24 @@ namespace Parsek
             internal const int FirstSeenLinesPerPass = 20;
 
             private readonly Dictionary<Recording, Verdict> verdicts = new Dictionary<Recording, Verdict>();
-            private HashSet<(string chainId, int branch)> unfinishedChains;
+            private readonly HashSet<(string chainId, int branch)> unfinishedChains =
+                new HashSet<(string chainId, int branch)>();
+            private bool unfinishedChainsKnown;
             private int firstSeenLines;
             private int firstSeenCounted;
+
+            /// <summary>Drops every answer and count, so the next pass works them out anew.</summary>
+            internal void Forget()
+            {
+                verdicts.Clear();
+                unfinishedChains.Clear();
+                unfinishedChainsKnown = false;
+                claimedByOrigin.Clear();
+                recordingsById.Clear();
+                recordingsByIdKnown = false;
+                firstSeenLines = 0;
+                firstSeenCounted = 0;
+            }
 
             /// <summary><see cref="TryResolveUnfinishedFlight"/>, worked out once a pass.</summary>
             internal bool Resolve(Recording rec, out RewindPoint rp, out int slotListIndex)
@@ -610,9 +625,9 @@ namespace Parsek
             /// unfinished flight.</summary>
             internal bool IsUnfinishedChain(string chainId, int branch)
             {
-                if (unfinishedChains == null)
+                if (!unfinishedChainsKnown)
                 {
-                    unfinishedChains = new HashSet<(string, int)>();
+                    unfinishedChainsKnown = true;
                     IReadOnlyList<Recording> ers = ComputeERS();
                     for (int i = 0; ers != null && i < ers.Count; i++)
                         if (ers[i] != null && !string.IsNullOrEmpty(ers[i].ChainId)
@@ -648,7 +663,9 @@ namespace Parsek
 
             private readonly Dictionary<string, HashSet<string>> claimedByOrigin =
                 new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            private Dictionary<string, Recording> recordingsById;
+            private readonly Dictionary<string, Recording> recordingsById =
+                new Dictionary<string, Recording>(StringComparer.Ordinal);
+            private bool recordingsByIdKnown;
 
             /// <summary>What <see cref="CollectSlotClaimedIds"/> returns for this origin.</summary>
             internal HashSet<string> ClaimedBy(
@@ -657,8 +674,11 @@ namespace Parsek
                 string key = origin ?? string.Empty;
                 if (claimedByOrigin.TryGetValue(key, out HashSet<string> claimed))
                     return claimed;
-                if (recordingsById == null)
-                    recordingsById = BuildRecordingIdIndex();
+                if (!recordingsByIdKnown)
+                {
+                    FillRecordingIdIndex(recordingsById);
+                    recordingsByIdKnown = true;
+                }
                 claimed = CollectSlotClaimedIds(origin, supersedes, recordingsById);
                 claimedByOrigin[key] = claimed;
                 return claimed;

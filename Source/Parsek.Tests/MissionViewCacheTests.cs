@@ -248,6 +248,58 @@ namespace Parsek.Tests
             return ui;
         }
 
+        // catches: the kept mission order standing still while one of its inputs moves.
+        [Fact]
+        public void Window_MissionOrder_FollowsEachInput()
+        {
+            Recording early = Rec("r1", "Early", 3), late = Rec("r2", "Late", 3);
+            for (int i = 0; i < 3; i++)
+                late.Points[i] = new TrajectoryPoint { ut = 900 + i, bodyName = "Kerbin" };
+            var trees = new List<RecordingTree> { Tree("T1", early), Tree("T2", late) };
+            foreach (RecordingTree t in trees) RecordingStore.AddCommittedTreeForTesting(t);
+            var missions = new List<Mission>
+            {
+                new Mission { Id = "m1", TreeId = "T1", Name = "Beta" },
+                new Mission { Id = "m2", TreeId = "T2", Name = "Alpha" },
+            };
+            MissionsWindowUI ui = Window();
+            int frame = 1;
+            List<(Mission mission, int index)> Order()
+            {
+                ui.FrameCountOverrideForTesting = ++frame;
+                List<(Mission mission, int index)> order = ui.GetSortedMissionRows(missions, trees);
+                // A window that never drew has nothing kept, so its answer is the new one.
+                MissionsWindowUI fresh = Window();
+                fresh.SortColumnIndexForTesting = ui.SortColumnIndexForTesting;
+                fresh.SortAscendingForTesting = ui.SortAscendingForTesting;
+                Assert.Equal(fresh.GetSortedMissionRows(missions, trees), order);
+                return order;
+            }
+
+            List<(Mission mission, int index)> first = Order();
+            Assert.Equal(2, first.Count);
+            Assert.Same(first, Order());
+
+            foreach (Action change in new Action[]
+                     {
+                         () => ui.SortAscendingForTesting = !ui.SortAscendingForTesting,
+                         () => ui.SortColumnIndexForTesting = (int)MissionsWindowUI.MissionSortColumn.Name,
+                         () => missions[0].Name = "Aaron",
+                         () => ui.SortColumnIndexForTesting = (int)MissionsWindowUI.MissionSortColumn.StartTime,
+                         () => { early.Points.Clear(); early.Points.Add(new TrajectoryPoint { ut = 5000 }); },
+                         () => missions.Add(new Mission { Id = "m3", TreeId = "T1", Name = "Clone" }),
+                         () => missions[2].TreeId = "T2",
+                         () => missions[2].TreeId = "gone",
+                         () => trees.Reverse(),
+                         () => trees.RemoveAt(0),
+                     })
+            {
+                List<(Mission mission, int index)> before = Order();
+                change();
+                Assert.NotSame(before, Order());
+            }
+        }
+
         // catches: the window still rebuilding a steady mission every frame.
         [Fact]
         public void Window_SteadyTree_KeepsItsViewAcrossFrames()

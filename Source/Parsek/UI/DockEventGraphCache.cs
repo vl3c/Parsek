@@ -33,6 +33,9 @@ namespace Parsek
     {
         private static readonly object syncRoot = new object();
         private static DockEventGraph cached;
+        // The signature's parts as they stood at the last ask: every window asks once a frame, and
+        // the signature of a long career is a 10 KB string.
+        private static readonly InputSnapshot topology = new InputSnapshot();
 
         /// <summary>
         /// Returns the cached graph, rebuilding only when the committed topology signature
@@ -41,13 +44,22 @@ namespace Parsek
         internal static DockEventGraph GetOrBuild()
         {
             List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            string signature = ComputeSignature(trees);
+            lock (syncRoot)
+            {
+                bool moved = TopologyMoved(trees);
+                if (cached != null && !moved)
+                    return cached;
+            }
 
+            string signature = ComputeSignature(trees);
             lock (syncRoot)
             {
                 if (cached != null
                     && string.Equals(cached.BuildSignature, signature, StringComparison.Ordinal))
                     return cached;
+                // A build that throws must not leave the old graph for the next ask, whose
+                // inputs read as unmoved.
+                cached = null;
             }
 
             // Visibility: the ERS id set. A re-fly-superseded merged child leaves its branch
@@ -81,6 +93,26 @@ namespace Parsek
         {
             InvalidateForTesting();
             DockEventGraph.SuppressLogging = false;
+        }
+
+        // Reads what ComputeSignature writes: a part added there is added here too
+        // (DockEventGraphTests changes each one).
+        private static bool TopologyMoved(List<RecordingTree> trees)
+        {
+            topology.Begin();
+            topology.Number((long)RecordingStore.StateVersion);
+            topology.Number((long)EffectiveState.CurrentSupersedeStateVersion());
+            topology.Number((long)DisplayNames.Version);
+            int count = trees?.Count ?? 0;
+            topology.Number((long)count);
+            for (int i = 0; i < count; i++)
+            {
+                RecordingTree tree = trees[i];
+                topology.Text(tree?.Id);
+                topology.Number((long)(tree?.BranchPoints?.Count ?? -1));
+                topology.Number((long)(tree?.Recordings?.Count ?? -1));
+            }
+            return topology.End();
         }
 
         // Topology signature: any change that could move a node, a resolution or a visibility

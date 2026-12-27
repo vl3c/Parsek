@@ -47,14 +47,14 @@ namespace Parsek
 
         private bool DrawBodyCenteredButton(GUIContent content, float cellWidth, GUIStyle buttonStyle)
         {
-            GUILayout.BeginHorizontal(bodyCellWrapStyle, GUILayout.Width(cellWidth));
+            GUILayout.BeginHorizontal(bodyCellWrapStyle, KeptGUILayout.Width(cellWidth));
             GUILayout.Space(BodyCellButtonLeftInset);
             // Read GUI.enabled BEFORE the draw: the Watch / Forward / Rewind call sites all
             // restore it to true immediately after this returns, so reading it afterwards
             // would report every button as enabled.
             bool enabledWhenDrawn = GUI.enabled;
             bool clicked = GUILayout.Button(content, buttonStyle ?? RowButtonFlush,
-                GUILayout.Width(cellWidth - BodyCellButtonLeftInset));
+                KeptGUILayout.Width(cellWidth - BodyCellButtonLeftInset));
             // Every greyed-out button routed through this helper already carries its own
             // reason in content.tooltip (ffReason / rewindReason / GetWatchButtonTooltip).
             // This is what actually gets that text to the window's help strip.
@@ -85,12 +85,12 @@ namespace Parsek
             bool priorEnabled = GUI.enabled;
             float innerW = cellWidth - leftInset;
             float halfInner = (innerW - 4f) * 0.5f;
-            GUILayout.BeginHorizontal(bodyCellWrapStyle, GUILayout.Width(cellWidth));
+            GUILayout.BeginHorizontal(bodyCellWrapStyle, KeptGUILayout.Width(cellWidth));
             if (leftInset > 0f)
                 GUILayout.Space(leftInset);
             bool firstDrawnEnabled = priorEnabled && firstEnabled;
             GUI.enabled = firstDrawnEnabled;
-            firstClicked = GUILayout.Button(firstContent, RowButtonCompact, GUILayout.Width(halfInner));
+            firstClicked = GUILayout.Button(firstContent, RowButtonCompact, KeptGUILayout.Width(halfInner));
             // Per-half carriers: the Re-Fly cell greys Fly and Seal independently and gives
             // each its own reason, so one carrier for the whole cell would attribute the
             // wrong half's reason to whichever the pointer is actually over.
@@ -99,7 +99,7 @@ namespace Parsek
             GUILayout.Space(4f);
             bool secondDrawnEnabled = priorEnabled && secondEnabled;
             GUI.enabled = secondDrawnEnabled;
-            secondClicked = GUILayout.Button(secondContent, RowButtonCompact, GUILayout.Width(halfInner));
+            secondClicked = GUILayout.Button(secondContent, RowButtonCompact, KeptGUILayout.Width(halfInner));
             DisabledHoverEcho.CarryLastControl(
                 secondDrawnEnabled, secondContent != null ? secondContent.tooltip : null);
             GUI.enabled = priorEnabled;
@@ -135,7 +135,7 @@ namespace Parsek
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording at once - including ones "
                     + "hidden by the current filters."),
-                GUILayout.Width(ColW_Enable));
+                KeptGUILayout.Width(ColW_Enable));
             if (newAllEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-enable-all"))
             {
                 for (int i = 0; i < committed.Count; i++)
@@ -149,7 +149,7 @@ namespace Parsek
             if (GUILayout.Button(
                     new GUIContent("#" + hashArrow,
                         "Sort by recording number - the order the recordings were captured in. Click again to reverse."),
-                    boldHeaderInnerLabel, GUILayout.Width(ColW_Index)))
+                    boldHeaderInnerLabel, KeptGUILayout.Width(ColW_Index)))
             {
                 if (sortColumn == SortColumn.Index) sortAscending = !sortAscending;
                 else { sortColumn = SortColumn.Index; sortAscending = true; }
@@ -303,6 +303,7 @@ namespace Parsek
                 return false;
 
             RecordingVisualKind visualKind = RecordingVisualClassifier.Classify(rec, committed);
+            RecordingRowTexts texts = GetRowTexts(rec);
 
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
             bool captureThisRow = alignmentDebugArmed && !alignmentDebugRowCaptured;
@@ -311,7 +312,7 @@ namespace Parsek
             bool enabled = RewatchEditLock.Toggle("recording-enable", rec.PlaybackEnabled,
                 new GUIContent("",
                     "Play this recording back as a ghost. Unticked, the flight stays recorded but no ghost appears anywhere - world, map or Tracking Station."),
-                rowToggle, GUILayout.Width(ColW_Enable));
+                rowToggle, KeptGUILayout.Width(ColW_Enable));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowToggle");
             if (enabled != rec.PlaybackEnabled)
             {
@@ -319,7 +320,7 @@ namespace Parsek
             }
 
             // #
-            GUILayout.Label((ri + 1).ToString(), indexRowStyle, GUILayout.Width(ColW_Index));
+            GUILayout.Label(rowFigures.Number(ri + 1), indexRowStyle, KeptGUILayout.Width(ColW_Index));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowIdx");
 
             // Lead-gap before Name column: shifts body text right to sit under the header
@@ -328,11 +329,11 @@ namespace Parsek
             GUILayout.Space(NameColumnLeadGap);
 
             // Name (double-click to rename, deferred to next frame)
-            DrawRecordingNameCell(ri, rec, committed, indentPx);
+            DrawRecordingNameCell(texts, ri, rec, committed, indentPx);
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowName");
 
             // Phase label
-            string phaseLabel = RecordingSegmentLabels.GetSegmentPhaseLabel(rec);
+            string phaseLabel = RowPhaseLabel(texts, rec);
             if (!string.IsNullOrEmpty(phaseLabel))
             {
                 GUIStyle phaseStyle;
@@ -342,26 +343,26 @@ namespace Parsek
                 else if (phaseStyleKey == "approach") phaseStyle = phaseStyleApproach;
                 else if (phaseStyleKey == "space") phaseStyle = phaseStyleSpace;
                 else phaseStyle = phaseStyleExo;
-                GUILayout.Label(phaseLabel, phaseStyle, GUILayout.Width(ColW_Phase));
+                GUILayout.Label(phaseLabel, phaseStyle, KeptGUILayout.Width(ColW_Phase));
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Phase));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Phase));
             }
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowPhase");
 
-            GUILayout.Label(rec.LaunchSiteName ?? "", bodyCellLabel, GUILayout.Width(ColW_Site));
+            GUILayout.Label(rec.LaunchSiteName ?? "", bodyCellLabel, KeptGUILayout.Width(ColW_Site));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowSite");
 
             // Launch Time
             string launchTime = rec.Points.Count > 0
-                ? KSPUtil.PrintDateCompact(rec.StartUT, true)
+                ? rowFigures.Date(rec.StartUT)
                 : "-";
-            GUILayout.Label(launchTime, bodyCellLabel, GUILayout.Width(ColW_Launch));
+            GUILayout.Label(launchTime, bodyCellLabel, KeptGUILayout.Width(ColW_Launch));
 
             // Duration
             double dur = rec.EndUT - rec.StartUT;
-            GUILayout.Label(FormatDuration(dur), bodyCellLabel, GUILayout.Width(ColW_Dur));
+            GUILayout.Label(rowFigures.Duration(dur), bodyCellLabel, KeptGUILayout.Width(ColW_Dur));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowDur");
 
             // Status (#98: merged countdown into status column). Debris shows its ending word
@@ -391,20 +392,10 @@ namespace Parsek
             // and fast it went lead the hover: they were the old Start / End / MaxAlt /
             // MaxSpd columns, which are gone. The stats are cached per recording.
             string parentVesselName = ResolveParentVesselName(rec, committed);
-            string statusPlaceTooltip = BuildStatusPlaceTooltip(
-                FormatStartPosition(rec, parentVesselName),
-                FormatEndPosition(rec, parentVesselName),
-                statusText);
-            var stats = GetOrComputeStats(rec);
-            string statusStatsTooltip = BuildStatusStatsTooltip(
-                stats.maxAltitude, stats.maxSpeed, stats.pointCount);
-            string manifestSummary = GetOrComputeManifestSummary(rec);
-            string visualStatusTooltip = GetRecordingVisualStatusTooltip(visualKind);
-            string dockPartnerTooltip = ResolveDockPartnerTooltip(rec);
-            string statusTooltip = ComposeRecordingStatusTooltip(statusPlaceTooltip, statusStatsTooltip,
-                manifestSummary, visualStatusTooltip, chainStatusTooltip, dockPartnerTooltip);
-            var statusContent = new GUIContent(statusText, statusTooltip);
-            GUILayout.Label(statusContent, statusStyle, GUILayout.Width(ColW_Status));
+            GUIContent statusContent = RowStatus(texts, rec, parentVesselName, statusText, GetOrComputeStats(rec),
+                GetOrComputeManifestSummary(rec), GetRecordingVisualStatusTooltip(visualKind),
+                chainStatusTooltip, ResolveDockPartnerTooltip(rec));
+            GUILayout.Label(statusContent, statusStyle, KeptGUILayout.Width(ColW_Status));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowStatus");
 
             // No row carries a delete: recordings are never player-deletable (a deletion
@@ -419,7 +410,7 @@ namespace Parsek
             bool suppressRowLoop = ShouldSuppressRowLoopUi(rec, unfinishedFlightRowDepth > 0);
             if (suppressRowLoop)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Loop));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Loop));
             }
             else
             {
@@ -428,7 +419,7 @@ namespace Parsek
                 // toggle writes Recording.LoopPlayback directly, bypassing MissionStore, so the
                 // commit guard is the ONLY thing preventing a per-recording loop on a route tree).
                 bool rowRouteBound = IsRecordingRouteBound(rec);
-                GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
+                GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevRowLoopEnabled = GUI.enabled;
                 bool rowRewatchLocked = RewatchEditLock.IsLocked;
@@ -461,7 +452,7 @@ namespace Parsek
             RowPeriodCell periodCell = ResolveRowPeriodCell(suppressRowLoop, rec.LoopPlayback);
             if (periodCell == RowPeriodCell.Blank)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Period));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Period));
             }
             else if (periodCell == RowPeriodCell.BlankWithHover)
             {
@@ -471,11 +462,11 @@ namespace Parsek
                 // carried.
                 GUILayout.Label(
                     new GUIContent("", LoopPeriodBlankCellTooltip(rec)),
-                    bodyCellLabel, GUILayout.Width(ColW_Period));
+                    bodyCellLabel, KeptGUILayout.Width(ColW_Period));
             }
             else
             {
-                GUILayout.BeginHorizontal(bodyCellWrapStyle, GUILayout.Width(ColW_Period));
+                GUILayout.BeginHorizontal(bodyCellWrapStyle, KeptGUILayout.Width(ColW_Period));
                 GUILayout.Space(BodyCellButtonLeftInset);
                 DrawLoopPeriodCell(rec, ri);
                 GUILayout.EndHorizontal();
@@ -539,7 +530,7 @@ namespace Parsek
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowReFly");
 
             // Hide checkbox
-            GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
+            GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Hide));
             GUILayout.FlexibleSpace();
             bool hidden = RewatchEditLock.Toggle("recording-archive", rec.Hidden,
                 new GUIContent("",
@@ -774,12 +765,11 @@ namespace Parsek
         /// Draws the Name column cell for a recording row, handling indent,
         /// inline rename text field, double-click-to-rename, and auto-focus.
         /// </summary>
-        private void DrawRecordingNameCell(int ri, Recording rec,
+        private void DrawRecordingNameCell(RecordingRowTexts texts, int ri, Recording rec,
             IReadOnlyList<Recording> committed, float indentPx)
         {
             // Indent inside Name column for grouped/chained subitems.
             if (indentPx > 0f) GUILayout.Space(indentPx);
-            string name = string.IsNullOrEmpty(rec.VesselName) ? "Untitled" : rec.VesselName;
             if (renamingRecordingId != null && renamingRecordingId == rec.RecordingId)
             {
                 bool submitRec = Event.current.type == EventType.KeyDown &&
@@ -789,7 +779,7 @@ namespace Parsek
 
                 GUI.SetNextControlName("RecRename");
                 renamingRecordingText = GUILayout.TextField(renamingRecordingText, rowTextField,
-                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                    KeptGUILayout.Fill);
                 EditFieldClickAway.CaptureLastControl(ref activeRenameRect);
 
                 // Auto-focus once on first frame
@@ -816,13 +806,10 @@ namespace Parsek
                 // The invisible caret slot, so the name starts where a sibling folder's or
                 // block's name starts after its caret (TreeCaret). MinWidth(0): a name that
                 // does not wrap would otherwise demand its full width and push the columns.
-                string nameLabel = TreeCaret.InlineEmptySlot
-                    + MissionPresentation.EscapeRichText(name);
                 bool renameLocked = RewatchEditLock.IsLocked;
                 bool nameClicked = GUILayout.Button(
-                        new GUIContent(nameLabel,
-                            "Double-click to rename this recording."),
-                        rowNameLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                        RowName(texts, rec),
+                        rowNameLabel, KeptGUILayout.Fill);
                 // The name stays live; while a rewatch runs its hover says the
                 // rename is refused, published over the button's own.
                 DisabledHoverEcho.CarryLastControl(!renameLocked, RewatchEditLock.RenameLockedHover);
@@ -1011,7 +998,7 @@ namespace Parsek
             bool blockNewEnabled = RewatchEditLock.Toggle("recordings-block-enable", blockAllEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every segment of this flight."),
-                rowToggle, GUILayout.Width(ColW_Enable));
+                rowToggle, KeptGUILayout.Width(ColW_Enable));
             if (blockNewEnabled != blockAllEnabled && !RewatchEditLock.RefuseEdit("recordings-block-enable"))
             {
                 for (int m = 0; m < members.Count; m++)
@@ -1022,7 +1009,7 @@ namespace Parsek
             // Use the same empty-label spacer as DrawGroupTree (the # cell's style, which is
             // also what subitem rows use) so the triangle's X position in this chain/block
             // header matches sibling group headers and subitems in the column below.
-            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
+            GUILayout.Label("", indexRowStyle, KeptGUILayout.Width(ColW_Index));
 
             // Lead-gap before Name column (see DrawRecordingRow for rationale).
             GUILayout.Space(NameColumnLeadGap);
@@ -1042,7 +1029,7 @@ namespace Parsek
             if (GUILayout.Button(
                 new GUIContent($"{arrow} {blockName} ({members.Count})",
                     "Click to expand or collapse the individual segments of this flight."),
-                rowBlockHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
+                rowBlockHeaderLabel, KeptGUILayout.Fill))
             {
                 if (expanded) expandedChains.Remove(blockId);
                 else expandedChains.Add(blockId);
@@ -1050,16 +1037,16 @@ namespace Parsek
                     $"{logKind} '{blockName}' {(expanded ? "collapsed" : "expanded")} ({members.Count} recordings)");
             }
 
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Phase));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Phase));
 
             string blockSite = committed[members[0]].LaunchSiteName;
-            GUILayout.Label(blockSite ?? "", bodyCellLabel, GUILayout.Width(ColW_Site));
+            GUILayout.Label(blockSite ?? "", bodyCellLabel, KeptGUILayout.Width(ColW_Site));
 
             GUILayout.Label(blockStart < double.MaxValue
-                ? KSPUtil.PrintDateCompact(blockStart, true) : "-",
-                bodyCellLabel, GUILayout.Width(ColW_Launch));
+                ? rowFigures.Date(blockStart) : "-",
+                bodyCellLabel, KeptGUILayout.Width(ColW_Launch));
 
-            GUILayout.Label(FormatDuration(blockEnd - blockStart), bodyCellLabel, GUILayout.Width(ColW_Dur));
+            GUILayout.Label(rowFigures.Duration(blockEnd - blockStart), bodyCellLabel, KeptGUILayout.Width(ColW_Dur));
 
             string blockStatusText;
             int blockStatusOrder;
@@ -1067,7 +1054,7 @@ namespace Parsek
             GUIStyle blockStatusStyle = blockStatusOrder == 0 ? statusStyleFuture
                 : blockStatusOrder == 1 ? statusStyleActive
                 : statusStylePast;
-            GUILayout.Label(blockStatusText, blockStatusStyle, GUILayout.Width(ColW_Status));
+            GUILayout.Label(blockStatusText, blockStatusStyle, KeptGUILayout.Width(ColW_Status));
 
             // Aggregate Loop toggle. Chain/block writes call ApplyAutoLoopRange
             // (auto-narrow on enable, clear on disable), matching the per-row
@@ -1079,11 +1066,11 @@ namespace Parsek
             var blockLoopAgg = ComputeLoopAggregate(committed, members);
             if (blockLoopAgg.SuppressToggle)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Loop));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Loop));
             }
             else
             {
-                GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
+                GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevBlockLoopEnabled = GUI.enabled;
                 bool blockRewatchLocked = RewatchEditLock.IsLocked;
@@ -1117,8 +1104,8 @@ namespace Parsek
                     }
                 }
             }
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Period));
-            if (parentUI.InFlightMode) GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Watch));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Period));
+            if (parentUI.InFlightMode) GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Watch));
 
             // Rewind / Forward button for chain and grouped recording blocks.
             // These rows aggregate recordings, so surface the same temporal
@@ -1126,7 +1113,7 @@ namespace Parsek
             bool isRecording = parentUI.InFlightMode && parentUI.Flight.IsRecording;
             if (blockTimeSuppressed)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
             }
             else if (forwardIdx >= 0)
             {
@@ -1162,10 +1149,10 @@ namespace Parsek
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
             }
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_ReFly));
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Hide));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_ReFly));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Hide));
 
             GUILayout.EndHorizontal();
         }
