@@ -117,11 +117,11 @@ namespace Parsek.Tests.Race
         {
             RaceDisclosure many = Of(Mods(Enumerable.Range(1000, 9000).Select(i => new string('m', 50) + i + " 1").ToArray()), null);
             string start = "Synced just now. Tick to see WWWWWWWW's flights after the next loading screen.";
-            Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added and 9000 more.",
+            Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added, " + new string('m', 50) + "1002 added and 8999 more.",
                 Hover(many, false, new string('W', 8)));
             // The mods are always said, by their number when the settings leave no room for a name.
             many.Settings.AddRange(RaceDifficulty.Keys);
-            Assert.Equal(start + " Other difficulty settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities and 33 more. Other mods: 9002.", Hover(many, false, new string('W', 8)));
+            Assert.Equal(start + " Other difficulty settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities, resource abundance, reentry heat and 31 more. Other mods: 9002.", Hover(many, false, new string('W', 8)));
         }
 
         [Fact]
