@@ -160,7 +160,7 @@ These are binding. Quotes are the owner's words.
   twice, then stops putting them back and says so on screen (Q-12; 7.15).
 - A first is announced on screen only when a rival is involved (beaten, lost to, or tied with
   in the very same second); a first no rival had reached shows only on the board (Q-14; 7.8).
-- After the end date only final results are announced: one "the race is over" message, and a
+- After the end date only final results are announced: one "The game has ended" message, and a
   message when a late file changes the final board (Q-16; 7.8, 7.10).
 - If the stock plaque window cannot show a rival flag's text (spike S7), one small Parsek popup
   may show it: a fourth new-window exception, below (Q-21; 7.7).
@@ -442,7 +442,7 @@ most points wins.
 | A rival left a vehicle parked on a runway, a pad or an alternate launch site | Nobody else sees it. Launch areas always look empty of rivals' leftovers |
 | Player flies through a rival's ghost | Nothing happens. Ghosts have no collision and cannot be docked to, boarded, grabbed or recovered |
 | Player opens the Space Race window | A table of milestones by player, each cell the game date that player reached it, the holder marked in their color; points, each player's progress and the time left on top |
-| A rival takes a first the player held | One on-screen message at the next sync: "Bogdan took Mun Landing: day 30 beats your day 42". If it happened while the game was closed, the message comes when the player next enters the Space Center |
+| A rival takes a first the player held | One on-screen message at the next sync: "Bogdan took Mun landing: day 30 beats your day 42". If it happened while the game was closed, the message comes when the player next enters the Space Center |
 | Player rewinds and lands earlier | At the next sync the board on every machine gives the first back |
 | Player presses F9 in a flight that is not merged yet | It goes back to the quicksave, as in single player. Nobody else has seen the flight |
 | Player loads a save from before a merged flight, or one made at the Space Center | Not loaded; one message says why. To fly at an earlier date they rewind (7.16) |
@@ -470,7 +470,7 @@ Sync          Every machine reads both standings. Board: Kerbin orbit is
               Bogdan's (day 2 beats day 3). Ana sees one message, and from
               now on a slim-suit ghost rocket lifts off from the far side of
               Kerbin on day 2 of HER clock whenever she rewinds past it.
-Real day 5    Carol lands on the Mun on game day 40. She holds Mun Landing.
+Real day 5    Carol lands on the Mun on game day 40. She holds the Mun landing.
 Real day 9    Ana is at game day 55. The board shows Carol's day 40. Ana
               rewinds to day 20, where her tech is thinner, builds a lighter
               lander, and lands on game day 31. She commits; her standing 6
@@ -2432,8 +2432,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   How it is built (R3W-11, R3W-12), as rules for the player:
   - The map and the Tracking Station show every leftover from the moment its flight is over, wherever it is.
     Nothing is loaded for that: the mission's file says the last orbit or the last place on the ground.
-  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 150 km on, and a
-    ghost is drawn from 120 km on.
+  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 80 km on, and a
+    ghost is drawn from 50 km on.
   - A craft on its way out of a planet's or moon's reach is shown until it crosses the edge of that reach
     (the sphere of influence) and is gone from there: no shared file says where it goes next. A moon it
     would meet on its orbit is not seen either; its owner's game shows both.
@@ -2668,9 +2668,9 @@ sees every date before flying anything; that is the ruling's intent, and the hou
 7.11 is the answer for groups that do not want it.
 
 **Messages.** When a sync brings another player's first date for a milestone, one on-screen message says so, with the day and
-the place: "Bogdan: Mun Landing, day 31 (2nd)" (owner, 2026-12-26; R7-10, built). When a sync changes the holder of a milestone
-the local player held or now holds, one message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
-"Mun Landing is yours now: day 42"). One date is told once: if it does both, only the second message comes. A message about what
+the place: "Bogdan: Mun landing, day 31 (2nd)" (owner, 2026-12-26; R7-10, built). When a sync changes the holder of a milestone
+the local player held or now holds, one message says so ("Bogdan took Mun landing: day 30 beats your day 42",
+"Mun landing is yours now: day 42"). One date is told once: if it does both, only the second message comes. A message about what
 one player did is in that player's color (7.4); the others keep stock's. A date that gets no points is told when it gets some. More than two things at once become
 one message for each player: "Bogdan: 5 milestones, 2 taken from you"; the
 window has the detail. These are events that changed something, which is what a screen message
@@ -2681,14 +2681,14 @@ gives the time of day to the second ("day 31, 2:14:05 beats your day 31, 3:01:44
 **Beaten while you were away.** What a rival took while the game was closed is told too. The save's
 local race file remembers who held each first when the player was last told (`TOLD`, 6.1), the
 first sync after a load is compared with that, and what changed is posted when the player enters
-the Space Center or the Tracking Station: "Bogdan took Mun Landing: ...", or, for more than two,
+the Space Center or the Tracking Station: "Bogdan took Mun landing: ...", or, for more than two,
 "Bogdan: 5 milestones while you were away, 2 taken from you". It is said once, and a date that is taken back and flown again is
 no first time. The
 load itself posts nothing, and neither does the very first sync of a newcomer. A first the
 local player takes is announced only when a rival is involved (beaten, lost to, or tied
 with in the very same second); one that no rival had reached posts nothing, and the window
 shows it (owner, 2026-11-15; KSP itself says what the player reached). After the end date only final results are posted: the one
-"the race is over" message, and a message when a late standing changes the final board.
+"The game has ended" message, and a message when a late standing changes the final board.
 Changes to the board of the present after the end show in the window and are not announced
 (owner, 2026-11-15).
 
@@ -2732,7 +2732,8 @@ It keeps the id `standard-1`: no player has a game with the points of before. Fr
 new id beside the old table.
 
 A docking's proof is a key of its own in the standing, `inOrbit` on its milestone (6.1): the docked ship starts a new
-piece of the recording at that second, and the exporter writes the key when that piece began in orbit. A date without it, on
+piece of the recording at that second, and the exporter writes the key when that piece began in orbit. The piece of two ships that docked while the player flew a third one has no start
+situation of its own; there the snapshot it begins with says it (R7-14). A date without it, on
 the ground or on a path that ends in the air, is on the board at 0 points and the hover says why. Stock completes the
 node once in a career, so a player whose first docking was on the ground gets the row only by going back to before it.
 
@@ -2791,7 +2792,7 @@ the final board.
   before the end. A machine that joined later, or that lost its copy, says nothing about what it saw then.
   A late share still counts, so a final board can still change after the end date, when such a file arrives. Among friends a wrong clock is visible and talked about; a
   group that wants more gets it from the hardening steps of 7.15.
-- **Said once.** "The race is over" is posted once for the end date, not once per session: a
+- **Said once.** "The game has ended" is posted once for the end date, not once per session: a
   game started a week later says nothing again, because the local race file remembers the
   result that was told. Every player sees the end date in their own local
   time; the file holds UTC.

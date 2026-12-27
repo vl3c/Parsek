@@ -274,7 +274,23 @@ Owner: "we need notification messages in the color of the player when they do so
   - The color is rich text round the message; the log has it behind the words, `Message posted: .. color=#4FA83A`, and
     `[RaceBoard] First reached: milestone=.. player=.. ut=.. place=..` for each first date.
   - RACE-7 goes on to a third folder, `holder-gen3`, for a first date that nobody had before.
+  - Since R7-14 the milestone has the window's words in every message: "Ana: Mun landing, day 31 (2nd)".
 - **Size:** S-M. **Depends on:** R7-04. **PC:** lanes.
+
+### R7-14 Small things left over from the review
+
+- **As built** (2026-12-27, branch `mp/r7-14-leftovers`):
+  - *One wording for a milestone:* `RaceCore/MilestoneWords.cs`, for the window and the messages. "Bogdan took Mun landing", "Ana: Home from
+    Mun orbit, day 31 (2nd)". Space is "Reach space" in the window and "Space" in a message ("Bogdan took Space"). The end is told as "The game has ended: Ana wins", because players read "game". Flags and the messages of the end name no milestone. RACE-7 has the new words.
+  - *A docking found to have been in orbit* is a change of its own. The date alone was compared, so such a share could be
+    dated by an older change that went out with it (`StandingCodec.MilestoneText`, for the proof of a fly-by too). It was shared before as well,
+    and it keeps the number it was first shared under.
+  - *Two ships that dock while a third is flown* scored nothing in orbit: stock gives the milestone, but the recording of the docked
+    ship has no start situation. The exporter reads the snapshot that recording begins with. No save gets anything new, and dockings
+    flown before this build count at the next sync.
+    Left as it is: the game's own snapshot says "orbiting" for a ship whose low point is in the upper air, so two such ships would score.
+  - *Parked ships* open from 80 km and are drawn from 50 km (design 7.7). That was decided on 2026-12-23 (a84f56900), only the design was not changed then.
+  - *The index* names the pull requests of R7-06 to R7-13.
 
 ### R7-11 A multiplayer save opens only with Parsek
 

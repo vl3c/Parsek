@@ -56,8 +56,8 @@ namespace Parsek.Tests.Race
         [InlineData("her late orbit takes the first", "(race41-in-orbit[\\s\\S]*?id=Kerbin/Orbit holders=)p_2{32} names='Bob' ut=1200", "$1p_1 names='Ana' ut=269")]
         [InlineData("the end is not noticed", ".*Final board: [^\n]*\n", "")]
         [InlineData("another one wins", "winners=p_2{32}", "winners=p_1")]
-        [InlineData("she is not told", ".* is over: [^\n]*\n", "")]
-        [InlineData("she is told at every visit", "(.* is over: [^\n]*\n)", "$1$1")]
+        [InlineData("she is not told", ".* has ended: [^\n]*\n", "")]
+        [InlineData("she is told at every visit", "(.* has ended: [^\n]*\n)", "$1$1")]
         [InlineData("he is accused", "(MISSIONMARK label=race41-after)", "[RaceSync] rival's standing withdrawn: player=p_2\n$1")]
         public void ADefect_TurnsTheLaneRed(string defect, string from, string to)
         {

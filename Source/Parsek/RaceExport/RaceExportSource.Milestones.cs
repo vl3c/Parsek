@@ -49,13 +49,23 @@ namespace Parsek
                     foreach (string child in point.ChildRecordingIds)
                     {
                         Recording docked;
-                        if (tree.Recordings.TryGetValue(child, out docked)
-                            && docked.StartSituation == LiveVesselSnapshot.HumanizeSituation(Vessel.Situations.ORBITING))
+                        if (tree.Recordings.TryGetValue(child, out docked) && BeganInOrbit(docked))
                             return true;
                     }
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Two ships that dock while the player flies a third one get a recording without a start situation, and a save is not
+        /// given one for this. Its ghost snapshot is the ship at that second, with stock's own word for where it is.
+        /// </summary>
+        private static bool BeganInOrbit(Recording docked)
+        {
+            return string.IsNullOrEmpty(docked.StartSituation)
+                ? docked.GhostVisualSnapshot?.GetValue("sit") == nameof(Vessel.Situations.ORBITING)
+                : docked.StartSituation == LiveVesselSnapshot.HumanizeSituation(Vessel.Situations.ORBITING);
         }
     }
 }

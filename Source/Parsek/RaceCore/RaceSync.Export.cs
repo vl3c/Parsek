@@ -379,7 +379,7 @@ namespace Parsek
                 {
                     string tree;
                     if (!treeOf.TryGetValue(row.RecordingId, out tree) || !apart.Contains(tree))
-                        some.Add(MilestoneTable.KeyOf(row));
+                        some.Add(StandingCodec.MilestoneText(row));
                 }
                 differ.SymmetricExceptWith(some);
             }
