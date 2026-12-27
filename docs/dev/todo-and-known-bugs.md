@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING: the row of a ship that flew on says Destroyed~~ [FOUND 2026-12-27 in the owner's station route playtest; Recordings tab, watch of a loop, low; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a depot's row said Destroyed in the Recordings tab while the depot flew on. The row had been committed with a predicted crash, and a later flight went on from its end (a linked old tip, `design-split-rule-v4.md` 5.4).
+- Cause: the row keeps the ending of its commit on purpose, and these readers took it at face value.
+- Fix: the row's Status word, its hover and its sort order ask `RecordingChainQueries.EndingWasFlownPast` (a predicted ending or Destroyed, on a linked old tip) and show the row like any earlier piece. An ending that was flown, such as Orbiting, still shows.
+- Same reading, wrong too, fixed: the camera at the end of a loop copy held for an explosion that is not played instead of going on with the ship (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`); `SeamCarry.BuildLinks` said such a ship does not go on, so the far watch camera held at the seam; `GhostPlaybackLogic.ComesDownBy` refused the arrival shift of a cut parking orbit as if the ship had come down.
+- Left: the Tracking Station ghost popup's `End state` still prints the row's own ending.
+- Tests: `OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast`, `Watch_CrashThatWasFlownPast_GoesOnToTheNextRow`, `GoesOn_AfterAPredictedCrashThatWasFlownPast`, `TheDecisionAtTheTarget_NamesWhyItDeclines`, each with the unchanged version-3 row or a real crash beside it.
+
+---
+
 ## ~~PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF: the Mission Profile says a ship has 0 m/s left when its engine was off at the end~~ [FOUND 2026-12-27 in the owner's station route playtest; Mission Profile, medium; FIXED 2026-12-27, unit tests, no flight]
 
 - Seen: a transporter with 858 m/s after its last burn showed `Left` 0 at its dock and at the end of its flight.

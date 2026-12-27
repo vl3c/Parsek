@@ -303,6 +303,32 @@ namespace Parsek.Tests
             Assert.Equal("Orbiting", text3);
         }
 
+        // Design 5.4 audit, the Recordings table row (ResolveRecordingStatusText, GetStatusOrder,
+        // FormatEndPosition): a predicted crash or touchdown the ship flew on from is no ending of
+        // the row; one that was flown (in orbit) still is; a version-3 row is unchanged.
+        // catches: a depot's older row reading "Destroyed, Kerbin" while the depot flies on.
+        [Theory]
+        [InlineData(TerminalState.Destroyed, true, false)]
+        [InlineData(TerminalState.Landed, true, false)]
+        [InlineData(TerminalState.Orbiting, false, true)]
+        public void OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast(TerminalState end, bool predicted, bool shown)
+        {
+            Recording old = OldTipShape(3, end, predicted).Recordings["ot1"];
+            string endPlace = RecordingsTableUI.FormatEndPosition(old);
+            Assert.Equal(end.ToString(), RecordingsTableUI.ResolveRecordingStatusText(old, 5000, out _, out bool isEnding));
+            Assert.True(isEnding);
+            Assert.Equal(2, RecordingsTableUI.GetStatusOrder(old, 500));
+
+            ResetStore();
+            old = OldTipShape(SplitRuleV4.Version, end, predicted).Recordings["ot1"];
+            Assert.Equal(shown ? end.ToString() : "past",
+                RecordingsTableUI.ResolveRecordingStatusText(old, 5000, out int order, out isEnding));
+            Assert.Equal(2, order);
+            Assert.Equal(shown, isEnding);
+            Assert.Equal(shown, endPlace == RecordingsTableUI.FormatEndPosition(old));
+            Assert.Equal(shown ? 2 : 1, RecordingsTableUI.GetStatusOrder(old, 500));
+        }
+
         // Design 5.4 audit, ParsekScenario.IsTerminalEventTarget (the pending-tree recovery /
         // destruction stamp, the in-flight Recover request and the recovery owner pick): a linked
         // old tip is no target, its chain's later piece is; at version 3 the row is a target.

@@ -79,6 +79,24 @@ namespace Parsek.Tests
             Assert.False(SeamCarryTable.GoesOn(99));
         }
 
+        // A predicted crash that a later flight flew past: the ship goes on. The same row of an older
+        // split rule version is no such row, and a piece with nothing after it was lost.
+        [Theory]
+        [InlineData(4, true, true)]
+        [InlineData(3, true, false)]
+        [InlineData(4, false, false)]
+        public void GoesOn_AfterAPredictedCrashThatWasFlownPast(int version, bool hasNext, bool goesOn)
+        {
+            Recording old = Piece("old", 100, 200, 0);
+            old.TerminalStateValue = TerminalState.Destroyed;
+            old.TerminalPredicted = true;
+            old.SplitRuleVersion = version;
+            RecordingStore.AddRecordingWithTreeForTesting(old);
+            if (hasNext)
+                RecordingStore.AddRecordingWithTreeForTesting(Piece("next", 200, 300, 1));
+            Assert.Equal(goesOn, SeamCarryTable.GoesOn(0));
+        }
+
         [Fact]
         public void GoesOn_WhereTheOptimizerCutOneFlight_WithNothingToCarry()
         {

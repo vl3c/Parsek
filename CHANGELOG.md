@@ -78,6 +78,8 @@ Not released yet.
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 - **The Mission Profile no longer says a ship has no delta-v left** because its engine was switched
   off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
+- **The Recordings tab no longer says "Destroyed" for a ship you later flew on,** and a watched loop
+  of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 
 ## 1.0.6
 
