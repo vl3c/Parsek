@@ -1,0 +1,144 @@
+# =====================================================================================
+# CX-7: A KERBAL STANDS STILL A MINUTE, BOARDS, THE PLAYER LOADS THE QUICKSAVE, THEN RECOVERS.
+#
+# WHAT THE PLAYER DOES. Career, pod on the pad. Jebediah climbs out, plants a flag and picks it up,
+# stands still for more than a minute, boards; F5; 20 s later F9; then the pod is recovered.
+#
+# WHAT COULD BREAK (archived todo BOARD-POINT-AT-STALE-SAMPLE). The recorder skips samples of a
+# kerbal who does not move. The Board point once took his last sample as its time, so both rows
+# before it (the pod's, his own) outlived it and he stayed reserved, with a stand-in, after the
+# ship was recovered. The fix is ParsekFlight.ResolveMergeBranchUT (the recorder's stop time) and
+# the handoff in KerbalsModule.Walk.cs. No lane read its line (`Merge branch UT (Board)`), and
+# none loads a quicksave taken after such a board.
+#
+# THE HOST is WF-1's: `gloops-airshow-career` (UT 21.16, no recordings, the Mk1 pod pid 2871960053
+# with Jebediah on the pad). The flag keeps the pad flight from the idle-on-pad discard, as there.
+#
+# GATES: the Board point is at the recorder's stop, not at a sample; after the recovery, the save
+# and a cold load of it, both rows before the board end by the handoff at their own points without
+# its merge exception, and Jebediah is held by nobody: no open-ended row, no stand-in ever.
+#
+# NUMBERS: 4 recordings (WF-1's 8 over two such flights). The sample gap at the board is logged
+# (`lastSampleLag=`) and not pinned: the recorder's longest gap is a few seconds, so any run
+# reads something between 0 and that. Read it on the first flight; at 0.0 the lane guards the F9
+# and the recovery only.
+#
+# RISKS ON THE FIRST FLIGHT: the kerbal must still be within 10 m of the pod after the minute;
+# the recovered flight's crew row at the merge child may be written another way than CX-5 shows.
+#
+# FAST-LANE CHECKLIST: 1 WF-1 / FLG-1 board at once, CX-1 loads a save from before its boards;
+# 2 / 3 one 65 s wait, the subject; 4 / 5 none; 6 retry none, seam only; 7 exact count; 8 operator
+# by the calibration discipline.
+# =====================================================================================
+
+schema = 1
+id = "CX-7-kerbal-stands-still-boards-then-f9"
+tier = "operator"
+description = "On gloops-airshow-career Jebediah leaves the pad pod, stands still for over a minute, boards, the player quicksaves, flies on, loads the quicksave and recovers the pod: the Board point sits at the board and not at the kerbal's last sample, and after a cold load he is free, with no open-ended hold and no stand-in."
+instanceProfile = "stock-minimal"
+tags = ["CX-7", "career", "crew", "reservation", "eva", "board", "quickload", "recover", "scene-exit", "recorded-fixture", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow-career"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnEva", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",       args = { label = "cx7-out" },                               expect = "OK" },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
+  { cmd = "PickUpFlag",                                                                    expect = "OK" },
+  # He stands still: about 65 s after the flag (planted some 10 s after the exit, FLG-1).
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+80}", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "MissionMark",       args = { label = "cx7-stood" },                             expect = "OK" },
+  { cmd = "EvaBoard",                                                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "cx7-boarded" },                           expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "quicksave" },                              expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+110}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "cx7-f9" },                                expect = "OK" },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "quicksave", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "cx7-resumed" },                           expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+100}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "Recover",           args = { pid = "2871960053" },                              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "cx7-recovered" },                         expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "cx7-after" },                              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "cx7-before-reload" },                     expect = "OK" },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "cx7-after", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "cx7-reloaded" },                          expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# CLAIM-IS-NOT-GATE: the boot's facts only, until the first green flight.
+[dimensionsCovered]
+D14 = ["career", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The pod, the pod while he is out, the kerbal, the pod after the board (WF-1: 8 over two flights).
+[expectations.recordings]
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "(?s)MISSIONMARK label=cx7-out (?:(?!MISSIONMARK label=cx7-stood ).)*Tree branch created: type=EVA, bp=[0-9a-f]+, [^\\r\\n]*evaCrew=Jebediah Kerman",
+  # The Board point is where the recorder stopped, and the merge that follows is the board.
+  "(?s)MISSIONMARK label=cx7-stood (?:(?!MISSIONMARK label=cx7-boarded ).)*Merge branch UT \\(Board\\): ut=([0-9.]+) source=stop stopUT=\\1 lastSampleUT=[0-9.]+ liveUT=[0-9.]+ lastSampleLag=[0-9.]+s(?:(?!MISSIONMARK label=cx7-boarded ).)*Tree merge created: type=Board, bp=[0-9a-f]+, parents=\\[[0-9a-f]+,[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2871960053\\)",
+  # The player's F9 takes the flight back to after the board.
+  "(?s)MISSIONMARK label=cx7-f9 (?:(?!MISSIONMARK label=cx7-resumed ).)*Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "(?s)MISSIONMARK label=cx7-f9 (?:(?!MISSIONMARK label=cx7-resumed ).)*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=[0-9.]+ ",
+  "(?s)MISSIONMARK label=cx7-resumed (?:(?!MISSIONMARK label=cx7-recovered ).)*full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='[^']+' recordings=[1-9][0-9]* ",
+  "recover complete pid=2871960053 vessel=[^\\r\\n]* scene=SPACECENTER ",
+  "(?s)MISSIONMARK label=cx7-resumed .*?InferCrewEndState: crew='Jebediah Kerman' terminalState=Recovered -> Recovered",
+  # Both rows before the board end at their own points, on the career read from the save: the
+  # pod's at the exit, his own at the board, without the read side's exception for old recordings.
+  "(?s)Tree branch created: type=EVA, bp=([0-9a-f]+), .*?MISSIONMARK label=cx7-before-reload .*?Reservation bounded by split handoff: 'Jebediah Kerman' recording '[0-9a-f]+' \\((?:Aboard|Unknown)\\) endUT=[0-9.]+ bp='\\1' child='[0-9a-f]+'.*?MISSIONMARK label=cx7-reloaded ",
+  "(?s)Tree merge created: type=Board, bp=([0-9a-f]+), .*?MISSIONMARK label=cx7-before-reload .*?Reservation bounded by split handoff: 'Jebediah Kerman' recording '[0-9a-f]+' \\((?:Aboard|Unknown)\\) endUT=[0-9.]+ bp='\\1' child='[0-9a-f]+'.*?MISSIONMARK label=cx7-reloaded ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startrecording start-refused",
+  "evaexit (?:refused|timeout)",
+  "plantflag (?:refused|failed)",
+  "pickupflag (?:rejected|error)",
+  "evaboard refused",
+  "warptout refused",
+  "recover (?:rejected|error)",
+  "Quickload resume prep skipped",
+  "Idle on pad (?:at scene exit|detected)",
+  "Recording discarded - ",
+  # The board at a sample, or a row that outlived it.
+  "Merge branch UT \\(Board\\): ut=[0-9.]+ source=(?!stop)",
+  "accepted at a Dock / Board point",
+  # The hold, a stand-in for him.
+  "(?s)MISSIONMARK label=cx7-recovered .*Reservation: 'Jebediah Kerman' endUT=(?![0-9])",
+  "Stand-in generated: ",
+  "Recreated stand-in '",
+  "Death hold: 'Jebediah Kerman'",
+  "InferCrewEndState: crew='Jebediah Kerman'[^\\r\\n]*-> Dead",
+]
+
+# 300 load + 180 record + 120 exit + 180 flag + 180 + 120 waits + 120 board + 300 F9 + 120 recover
+# + 300 load + saves; about 4 minutes expected (WF-1's first half plus the wait and two loads).
+[runtime]
+budgetSeconds = 2700
+
+# Seam only, no flying: the same steps every time.
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
