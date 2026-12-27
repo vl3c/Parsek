@@ -192,15 +192,17 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 34, two kerbals beside their ship: 1.37 m off for about 0.04 s at two section starts (recorded 28019233.68, 28019163.64). The sweep's limits there are 1.255 m and 0.553 m.
 - Cause, read from the samples: a new section begins with two samples of one time whose places over the ground differ by one physics tick of ground motion (0.02 s at 137 m/s, 2.74 m). The first one's place is a tick old (`FlightRecorder.SeedBoundaryPoint`, `SeedRelativeBoundaryPoint`). The short gap to the section before is drawn towards that one, so the ship is half a tick behind; a kerbal drawn from its own samples is right.
 - Main has it too: the first of the two is there with the same 1.36987 m, also at today's launch dates. At the second one main draws the kerbal from its ship, so both are behind together.
+- Mission 51 has it at a separation round the Sun (recorded 150135113.87, sweep 233 to 246 m off, limit 5 m): the probe's first sample, 0.54 s later, stands 237 m behind and 17 m under its place beside the ship, one tick of the ship's way round the Sun. The next sample, 0.16 s later, is within 2 m. That one is the background recorder's.
 - Direction: the recorder takes the place and the time of a section's first sample from one tick. Flights recorded already stay as they are.
 
 ---
 
 ## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
 
-- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground and a rover show the same for 16 to 270 s.
+- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
-- Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14). Main's own sweep has it where a mission flies one ship: mission 40, a lander on the ground, 273.8 s.
+- Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14).
+- Missions 38 and 40 were named here at first and do not belong here: LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK.
 - Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
 
 ---
@@ -231,6 +233,38 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
 - Cause: between two samples the flight view draws a straight line and the map goes evenly in latitude, longitude and height (`GhostMapPlacementResolver.PlanFromSamples`). The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon. Recomputed from the samples: 208.07 and 475.21 m between the two readings, to the centimetre what the sweep says. The flight view is 0.4 and 2.0 m from a smooth curve through the samples, the map 208 and 475 m.
 - It has nothing to do with loops: a plain replay reads the same. A fix would place the icon on the line between the two samples, and moves every map icon by a little, so it is left for a change of its own. Not visible at the size of the map.
+
+---
+
+## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 20, a flight past Eve that waited 75 days round Kerbin: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
+- Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
+- Direction: count the laps with the orbit the ship was on for most of the wait. With it the jump is 3 cm. It moves the times of such a loop by a fraction of a second, so it needs the rule for loops that run already.
+
+---
+
+## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot of another mission a few seconds after it undocks from it, and draws it again later [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN, one case for the owner]
+
+- Missions 38 and 40, fuel moved between vehicles on the ground. A vehicle that belongs to another mission is drawn for the 11 s recorded after the undock, then not: for 46.0 s and 509.9 s up to the end of the flight, and a depot for 273.8 s.
+- The first two are as ruled: "Of another mission's station the few seconds recorded at an undock are played, and nothing after them" (rules file, The ship is always drawn). `MissionLoopUnitBuilder.WithDrawnTails` leaves them out as stations of other missions; the undock gave them a new id, and the save's links say they are the same vehicle. That vehicle stands there in the save. The sweep does not know the rule (`LoopCheck.StandsThereItself`) and should accept them.
+- For the owner: the depot. The flight switches to it 273.8 s later and recovers it, so it is gone from the world and the loop draws it again from there. In between nothing stands there. Drawing it through would fit "the ghost rendered all through the flight, with no gaps".
+
+---
+
+## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 1.3 km beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 51, two separations far out round the Sun: 101 to 129 m (recorded 150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
+- A third separation there is 1.2 m off (150423689.79), as recorded.
+
+---
+
+## LOOP-CHECK-MAP-MISSES-THE-BRIDGED-COAST: the loop sweep says the map is 464 km off where it asks the wrong list [FOUND 2026-12-27 by the career loop sweep; test tooling, low; OPEN]
+
+- Mission 32, a ship round the Mun, 161 moments between recorded 3399384.7 and 3402683.6. For those 55 minutes, 1.2 laps, nothing was recorded, and the flight view draws the ship on the coast that bridges the hole (`CoastBridgePlayback`).
+- The sweep's map (`ReplayProbe.Map`) asks only for the recorded orbits (`rec.OrbitSegments`), finds none and goes the short way between the two samples, which in the middle is the other side of the Mun: twice the orbit's radius, 464 km. The game's map takes the bridge (`GhostMapPresence.FlightMapLifecycle`, `CoastBridgePlayback.TryGetBridgeAtUT`).
+- Read from the code and the samples, not run. Direction: the probe asks for the bridge as the game does; if the fault stays then, it is the game's.
 
 ---
 
