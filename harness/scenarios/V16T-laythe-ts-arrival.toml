@@ -1,7 +1,7 @@
 schema = 1
 id = "V16T-laythe-ts-arrival"
 # =====================================================================================
-# RE-TIMED 2026-12-27, NOT FLOWN: one ship at a time, turned to where Laythe is now (V16M's
+# RE-TIMED 2026-12-27, FLOWN GREEN 2026-12-27 (2026-12-27_2305): one ship at a time, turned to where Laythe is now (V16M's
 # header has the numbers). The jump is V16M's third of cycle 1, UT 29844339; the three planner lines
 # required below are what a headless build of the fixture writes. Every anchor and UT in the
 # text below is the timing before that.
