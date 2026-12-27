@@ -1,0 +1,194 @@
+schema = 1
+id = "DIF-1-sliders-over-a-rewind-and-f9"
+# =============================================================================
+# DIF-1: THE CAREER'S DIFFICULTY SLIDERS OVER A REWIND TO LAUNCH AND OVER F9.
+#
+# THE STORY. The player recovers a crew report, then halves the money and science multipliers,
+# doubles the reputation loss and turns crew respawn off in stock's difficulty dialog. He tries to
+# allow negative funds: the switch is greyed. He earns a world-first at 50%, rewinds to the first
+# flight, brings the same report back earlier, sets the multipliers to 200% and flies on past
+# everything he had done. At the end he quicksaves, moves the sliders again and presses F9.
+#
+# THE RULING (owner, 4 November): Parsek's own rewinds, a Re-Fly and a Discard keep the CURRENT
+# difficulty sliders; F9 and Load restore the save's; "allow negative funds / science" is locked at
+# career start; value already earned is never reduced.
+#
+# WHAT COULD BREAK. The rewind loads a save made at 100%, so stock would bring the old sliders back
+# (GameActions/DifficultySettingsCarry.cs, called by RewindLauncher). A walk that reads the live
+# slider instead of the row's own would pay the world-first again at 200%, or cut the report's
+# second half (ScienceModule.ProcessEarning, "topped up"). A carry that also ran on F9 would undo
+# the load. The lock is CareerSettingsLock.cs and Patches/AllowNegativeCurrencyLockPatch.cs.
+# RW-21 plays the same report with untouched sliders; no lane changed a slider before this one.
+#
+# HOST: `cs-career-mun4` (career, preset Normal: every multiplier 1, crew respawn on after 7200 s,
+# allow negative funds / science off), the host of the RW lanes.
+#
+# NUMBERS. The report is 1.5 science and unearned (RW-21 measured). Kerbin/SurfaceEVA pays 3200
+# funds and 1 reputation at 100% (RW-3 measured), so 1600 at 50%. The rewound clock is about
+# 185785 (RW-21). PREDICTED FROM THE CODE, read them on the first flight: 0.75 credited to the
+# earlier recovery and a 0.75 top-up for the later one; the pools after the crossing equal the
+# ones before the rewind.
+#
+# FAST-LANE CHECKLIST: (1) no committed lane sets a slider; the rewind and F9 share one flight.
+# (2) explicit-UT waits. (3) 20 s of 1x. (4)(5) no burn, no coast. (6) seam steps, each budgeted,
+# retry once. (7) 35 recordings: the host's 34 and F. (8) operator. (9) owed.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =============================================================================
+tier = "operator"
+description = "The difficulty sliders over a rewind and F9: on cs-career-mun4 the player halves the funds and science multipliers, doubles the reputation loss and turns crew respawn off in stock's dialog (allow negative stays locked); a Rewind to Launch keeps the new values, everything earned before and after keeps the value it was earned at, an F9 brings back the sliders of its save, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["DIF-1", "career", "difficulty-settings", "ledger", "rewind", "rewind-to-launch", "quickload", "science", "milestone", "ground-truth", "ingame-batch", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif1-boot" }, expect = "OK" },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif1-read" }, expect = "OK" },
+  # ---- F, at 100%: the pod's pad crew report, recovered ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "f", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "fa", expect = "OK" },
+  { cmd = "PartAction", args = { button = "experiment", part = "mk1pod.v2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185900" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "inspect", part = "mk1pod.v2" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "Recover", args = { pid = "${f.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif1-f-recovered" }, expect = "OK" },
+  # ---- the player moves the sliders; the locked switch refuses ----
+  { cmd = "DifficultySettings", args = { fundsGain = "0.5", scienceGain = "0.5", repLoss = "2", crewRespawn = "false" }, expect = "OK" },
+  { cmd = "DifficultySettings", args = { allowNegative = "true" }, expect = "REJECTED" },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif1-changed" }, expect = "OK" },
+  # ---- an unrecorded Flea earns a world-first at 50% ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "e", expect = "OK", budget = 180 },
+  { cmd = "EvaExit", expect = "OK", budget = 120 },
+  { cmd = "EvaBoard", expect = "OK", budget = 240 },
+  { cmd = "Recover", args = { pid = "${e.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "dif1-01-before-rewind" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif1-before-rewind" }, expect = "OK" },
+  # ---- the rewind to F's launch, a save made with the old sliders ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${fa.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif1-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "dif1-02-rewound" }, expect = "OK", budget = 120 },
+  # ---- the same report brought back earlier, at 50% ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "g", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "experiment", part = "mk1pod.v2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185805", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "inspect", part = "mk1pod.v2" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${g.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "dif1-g-recovered" }, expect = "OK" },
+  # ---- the sliders moved again, then past every row of the old timeline ----
+  { cmd = "DifficultySettings", args = { fundsGain = "2", scienceGain = "2" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif1-before-crossing" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186200", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif1-crossed" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "dif1-03-crossed" }, expect = "OK", budget = 120 },
+  # ---- F9: a quicksave, the sliders moved after it, the quicksave loaded ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "gt", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186230" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif1-quicksaved" }, expect = "OK" },
+  { cmd = "DifficultySettings", args = { fundsGain = "0.3", repLoss = "1", crewRespawn = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif1-f9" }, expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif1-loaded" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "science", "milestones", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 35, max = 35 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  # ---- the settings at the start, the change, and the locked switch ----
+  "MISSIONMARK label=dif1-boot ut=(?:(?!MISSIONMARK label=dif1-read )[\\s\\S])*?difficultysettings op=read fundsGain=1\\.0 scienceGain=1\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=1\\.0 crewRespawn=true allowNegative=false allowNegativeLock=off preset=Normal",
+  "MISSIONMARK label=dif1-f-recovered ut=(?:(?!MISSIONMARK label=dif1-changed )[\\s\\S])*?difficultysettings op=set fundsGain=0\\.5 scienceGain=0\\.5 repGain=1\\.0 fundsLoss=1\\.0 repLoss=2\\.0 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+  "MISSIONMARK label=dif1-f-recovered ut=(?:(?!MISSIONMARK label=dif1-changed )[\\s\\S])*?Difficulty dialog opened mid-career: allow negative currency switch greyed \\(locked off",
+  "MISSIONMARK label=dif1-f-recovered ut=(?:(?!MISSIONMARK label=dif1-changed )[\\s\\S])*?difficultysettings rejected reason=difficultysettings-allow-negative-locked ",
+  "MISSIONMARK label=dif1-f-recovered ut=(?:(?!MISSIONMARK label=dif1-changed )[\\s\\S])*?difficultysettings op=read fundsGain=0\\.5 scienceGain=0\\.5 repGain=1\\.0 fundsLoss=1\\.0 repLoss=2\\.0 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+
+  # ---- earned before the change at 100%, after it at 50% ----
+  "MISSIONMARK label=dif1-read ut=(?:(?!MISSIONMARK label=dif1-f-recovered )[\\s\\S])*?\\[ScienceModule\\] Earning: subject=crewReport@KerbinSrfLandedLaunchPad, awarded=1\\.5, effective=1\\.5,",
+  "MISSIONMARK label=dif1-changed ut=(?:(?!MISSIONMARK label=dif1-before-rewind )[\\s\\S])*?Milestone enriched: 'Kerbin/SurfaceEVA' funds=1600 rep=1\\.0 ",
+
+  # ---- the rewind keeps the sliders ----
+  "MISSIONMARK label=dif1-before-rewind ut=(?:(?!MISSIONMARK label=dif1-rewound )[\\s\\S])*?\\[CareerSettings\\] Rewind: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*DIFFICULTY\\.MissingCrewsRespawn: True -> False",
+  "MISSIONMARK label=dif1-before-rewind ut=(?:(?!MISSIONMARK label=dif1-rewound )[\\s\\S])*?\\[CareerSettings\\] Rewind: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*CAREER\\.FundsGainMultiplier: 1 -> 0\\.5",
+  "MISSIONMARK label=dif1-before-rewind ut=(?:(?!MISSIONMARK label=dif1-rewound )[\\s\\S])*?\\[CareerSettings\\] Rewind: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*CAREER\\.RepLossMultiplier: 1 -> 2",
+  "MISSIONMARK label=dif1-before-rewind ut=(?:(?!MISSIONMARK label=dif1-rewound )[\\s\\S])*?difficultysettings op=read fundsGain=0\\.5 scienceGain=0\\.5 repGain=1\\.0 fundsLoss=1\\.0 repLoss=2\\.0 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+
+  # ---- forward again at 200%: every row keeps the value it was earned at ----
+  "MISSIONMARK label=dif1-g-recovered ut=(?:(?!MISSIONMARK label=dif1-before-crossing )[\\s\\S])*?difficultysettings op=set fundsGain=2\\.0 scienceGain=2\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=2\\.0 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+  "MISSIONMARK label=dif1-before-crossing ut=(?:(?!MISSIONMARK label=dif1-crossed )[\\s\\S])*?\\[Milestones\\] Credited milestone 'Kerbin/SurfaceEVA' at UT=[0-9.]+ \\(recording=null, funds=1600, rep=1, ",
+  "MISSIONMARK label=dif1-before-crossing ut=(?:(?!MISSIONMARK label=dif1-crossed )[\\s\\S])*?\\[ScienceModule\\] Earning: subject=crewReport@KerbinSrfLandedLaunchPad, awarded=1\\.5, effective=0\\.75, [^\\r\\n]*creditedTotal=1\\.5, maxValue=1\\.5,",
+  "MISSIONMARK label=dif1-before-crossing ut=(?:(?!MISSIONMARK label=dif1-crossed )[\\s\\S])*?\\[ScienceModule\\] Earning topped up: subject=crewReport@KerbinSrfLandedLaunchPad [^\\r\\n]*topUp=0\\.75 effective=0\\.75 creditedPool=1\\.5 ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif1-crossed ut=",
+
+  # ---- F9 restores the save's sliders ----
+  "MISSIONMARK label=dif1-quicksaved ut=(?:(?!MISSIONMARK label=dif1-f9 )[\\s\\S])*?difficultysettings op=set fundsGain=0\\.3 scienceGain=2\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=1\\.0 crewRespawn=true allowNegative=false allowNegativeLock=off preset=Custom",
+  "MISSIONMARK label=dif1-f9 ut=(?:(?!MISSIONMARK label=dif1-loaded )[\\s\\S])*?difficultysettings op=read fundsGain=2\\.0 scienceGain=2\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=2\\.0 crewRespawn=false allowNegative=false allowNegativeLock=off preset=Custom",
+
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "invokerewindtolaunch refused",
+  # ---- F9 keeps nothing of the live sliders ----
+  "MISSIONMARK label=dif1-f9 ut=(?:(?!MISSIONMARK label=dif1-loaded )[\\s\\S])*?kept the current difficulty settings across the load",
+  "Allow negative currency is locked ",
+  "Credited milestone 'Kerbin/SurfaceEVA' at UT=[0-9.]+ \\(recording=null, funds=(?!1600,)",
+  "take-back shortfall",
+]
+
+[runtime]
+budgetSeconds = 6200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
