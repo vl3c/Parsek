@@ -783,14 +783,18 @@ class OldSweepPictureTests(unittest.TestCase):
                       c("red--b--3", "Red", "fail"), c("warn--a--4", "Warn", "warn"),
                       c("noted--a--5", "Noted", "pass", ["x"]), c("paged--a--6", "Paged"),
                       c("owner--a--7", "Owner"), c("recomp--a--8", "Recomp"),
-                      c("other--a--9", "Other")],
+                      c("other--a--9", "Other"), c("drift--a--10", "Drift")],
+            "gate": {"reds": [{"kind": "drift", "caseId": "drift--a--10"},
+                              {"kind": "label", "caseId": None}], "unmeasured": []},
             "pageStates": {"paged--a--6": {}}, "ownerFlagged": {"owner--a--7": ["y"]},
             "recompute": {"cases": ["green.0--a--1"], "mismatches": ["recomp--a--8 maxShapeBlobPx"]}})
         names = ["green.0--a--1.png", "green.0--a--1.fx.PNG", "green.0--a--1.part.json",
                  "unknown--a--0.png", "manifest.json"] + [
                      n + ".png" for n in ("red--a--2", "red--b--3", "warn--a--4", "noted--a--5",
                                           "paged--a--6", "owner--a--7", "recomp--a--8",
-                                          "other--a--9")]
+                                          "other--a--9", "drift--a--10")]
+        control = pp.CONTROL_IDS[0] + ".png"
+        self.assertEqual([control], pp.select_green_pictures([control], sweep))
         self.assertEqual(["green.0--a--1.fx.PNG", "green.0--a--1.png"],
                          pp.select_green_pictures(names, sweep, {"Other"}))
 

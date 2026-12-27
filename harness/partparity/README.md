@@ -105,7 +105,8 @@ Why some lanes stay report-only (2026-12-11):
 - `python tools/parity_regen.py view [--all-worktrees] [--pinned]` - rebuilds one viewer
   site per profile from the newest complete harvested sweep of each label and runs
   `tools/part_parity_baseline.py check` on each armed label. run.py keeps only the newest
-  few `_partparity` dirs (6, at most 8 GiB), so a long regen can prune an earlier
+  few `_partparity` dirs whole (6, at most 8 GiB; an older one keeps only the pictures of
+  red and yellow parts, and `view` does not use it), so a long regen can prune an earlier
   profile's sweep; a site records its labels in `parity-labels.json`, and `view` leaves a
   site as it is when a rebuild would drop one of them (`--rebuild` forces it).
 - `python tools/parity_regen.py media [--verbose]` - read-only inventory: bytes per

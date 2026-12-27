@@ -9143,7 +9143,11 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
         def sweep(day, verdicts, invalid=None):
             root = os.path.join(run.RESULTS_DIR, "2026-01-%02d_0000_X_partparity" % day)
             os.makedirs(os.path.join(root, "pp1"))
-            for part in verdicts or {"A": None}:
+            for part in list(verdicts or {"A": None}) + ["ctl"] * (verdicts is not None):
+                if part == "ctl":
+                    with open(os.path.join(root, "pp1", _pp.CONTROL_IDS[0] + ".png"), "w") as fh:
+                        fh.write("x")
+                    continue
                 for tail in (".png", ".thumb.png", ".part.json"):
                     with open(os.path.join(root, "pp1", part + "--1" + tail), "w") as fh:
                         fh.write("x")
@@ -9156,7 +9160,8 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
             return root
 
         def pictures(root):
-            return sorted(n for n in os.listdir(os.path.join(root, "pp1")) if n.endswith(".png"))
+            return sorted(n for n in os.listdir(os.path.join(root, "pp1")) 
+                          if n.endswith(".png") and n != _pp.CONTROL_IDS[0] + ".png")
 
         mixed = sweep(1, {"A": "pass", "B": "fail", "C": "warn", "D": "pass"})
         green = sweep(2, {"A": "pass"})
@@ -9169,6 +9174,7 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
             self.assertEqual(["B--1.png", "B--1.thumb.png", "C--1.png", "C--1.thumb.png",
                               "D--1.png", "D--1.thumb.png"], pictures(mixed))
             self.assertTrue(os.path.isfile(os.path.join(mixed, "pp1", "A--1.part.json")))
+            self.assertTrue(os.path.isfile(os.path.join(mixed, "pp1", _pp.THINNED_MARKER)))
             self.assertFalse(os.path.isdir(green))
             self.assertEqual(2, len(pictures(unread)))
             self.assertEqual(2, len(pictures(invalid)))

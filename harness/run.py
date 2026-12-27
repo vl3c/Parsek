@@ -6901,24 +6901,32 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
     whole, thinned, removed = [], [], 0
     for name in prune:
         path = os.path.join(RESULTS_DIR, name)
-        green: List[str] = []
+        green: List[Tuple[str, List[str]]] = []
         keeps = False
         for label_dir, pics in sweeps[name]:
             pictures = [n for n in os.listdir(label_dir)
                         if n.lower().endswith(partparity.PICTURE_SUFFIXES)]
             go = [] if pics is None else partparity.select_green_pictures(pictures, pics, flagged)
             keeps = keeps or len(go) < len(pictures)
-            green += [os.path.join(label_dir, n) for n in go]
+            if go:
+                green.append((label_dir, go))
         if not keeps:
             shutil.rmtree(path, ignore_errors=True)
             whole.append(name)
             continue
-        for picture in green:
+        for label_dir, go in green:
             try:
-                os.remove(picture)
-                removed += 1
+                with open(os.path.join(label_dir, partparity.THINNED_MARKER), "w",
+                          encoding="utf-8") as fh:
+                    fh.write("The pictures of green parts were removed by run.py's retention.\n")
             except OSError:
-                pass
+                continue
+            for picture in go:
+                try:
+                    os.remove(os.path.join(label_dir, picture))
+                    removed += 1
+                except OSError:
+                    pass
         if green:
             thinned.append(name)
     if whole or thinned:
