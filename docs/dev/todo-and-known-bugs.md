@@ -452,7 +452,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight results in the `Parsek-req-*` worktrees and 17 GB of logs and saved results. The retention passes bound each worktree by count, not by age and not over all worktrees.
 
-**Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay. `run.py` calls it for its own worktree only while the owner's switch file is on.
+**Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay, and so does every flight on a save that is not a committed fixture. It refuses a results folder outside the umbrella or behind a link. `run.py` calls it for its own worktree only while the owner's switch file is on.
 
 **Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
 

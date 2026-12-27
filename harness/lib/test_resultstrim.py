@@ -4,6 +4,7 @@ Every cell works in a temp dir; none reads the real umbrella, archive or results
 """
 
 import contextlib
+import gzip
 import io
 import json
 import os
@@ -100,6 +101,22 @@ def _case(cid, part, verdict="pass", reasons=()):
     return {"caseId": cid, "part": part, "verdict": verdict, "reasons": list(reasons)}
 
 
+class _Cites:
+    """``tr.Citations`` with canned answers."""
+
+    def __init__(self, stamps=(), saves=("mun-recorded",)):
+        self._stamps, self._saves = set(stamps), set(saves)
+
+    def __call__(self):
+        return self._stamps
+
+    def saves(self):
+        return self._saves
+
+
+STAGED = "[Harness][Info][Stage] stage save=x template=%s inject=none craft=0\n"
+
+
 class _Box(unittest.TestCase):
     """A temp umbrella with one results dir and an archive."""
 
@@ -109,6 +126,7 @@ class _Box(unittest.TestCase):
         self.results = os.path.join(self.box, "wt", "harness", "results")
         self.archive = os.path.join(self.box, *hlib.RESULTS_ARCHIVE_RELPATH)
         os.makedirs(self.results)
+        self.specs = os.path.join(self.box, "wt", "harness", "scenarios")
         self._run(OLD, "PASS")
         self._run(OLD_FAIL, "PARSEK-FAIL")
         self._run(NEW, "PASS", when=NOW - 3600)
@@ -129,10 +147,15 @@ class _Box(unittest.TestCase):
         a = os.path.join(self.archive, rid)
         self._write(os.path.join(a, rid + ".json"),
                     json.dumps({"runId": rid, "verdict": verdict}).encode())
+        self._log(rid, STAGED % "fixtures/saves/mun-recorded")
         self._write(os.path.join(a, "KSP.log.gz"), b"gz")
         self._write(os.path.join(a, "manifest.json"), json.dumps(
             {"files": [{"name": "KSP.log.gz", "bytes": 2, "sourceBytes": 8}]}).encode())
         self._age_dirs()
+
+    def _log(self, rid, text):
+        self._write(os.path.join(self.archive, rid, "2026-12-20_101500_harness.log.gz"),
+                    gzip.compress(text.encode()))
 
     def _age_dirs(self):
         for d, _s, fs in os.walk(self.results, topdown=False):
@@ -147,7 +170,7 @@ class _Box(unittest.TestCase):
         self._write(os.path.join(self.box, *rt.SWITCH_RELPATH), text.encode())
 
     def _plan(self, cited=()):
-        return tr.build_plan(self.results, self.archive, lambda: set(cited), NOW)
+        return tr.build_plan(self.results, self.box, _Cites(cited), NOW)
 
 
 class PlanAndDeleteTests(_Box):
@@ -172,10 +195,12 @@ class PlanAndDeleteTests(_Box):
         self.assertNotIn("KSP.log", [os.path.basename(i.path) for i in self._plan().items])
 
     def test_citations_are_not_read_when_every_run_is_recent(self):
-        def boom():
-            raise AssertionError("read")
+        class Boom:
+            def __call__(self):
+                raise AssertionError("read")
+            saves = __call__
         shutil.rmtree(os.path.join(self.archive, OLD))
-        self.assertEqual(tr.build_plan(self.results, self.archive, boom, NOW).items, [])
+        self.assertEqual(tr.build_plan(self.results, self.box, Boom(), NOW).items, [])
 
     def test_an_item_written_after_the_plan_stays(self):
         plan = self._plan()
@@ -189,9 +214,74 @@ class PlanAndDeleteTests(_Box):
     def test_an_item_outside_the_results_dir_is_refused(self):
         other = os.path.join(self.box, "saves", "mine")
         self._write(os.path.join(other, "persistent.sfs"))
-        plan = tr.Plan(self.results, [tr.Item(OLD, other, 1, True)])
+        plan = tr.Plan(self.results, self.box, [tr.Item(OLD, other, 1, True)])
         self.assertEqual(tr.apply_plan(plan, NOW), (0, 0, 1))
         self.assertTrue(os.path.isdir(other))
+
+    def _link(self, link, target):
+        if os.name != "nt":
+            os.symlink(target, link)
+        elif subprocess.run(["cmd", "/c", "mklink", "/J", link, target],
+                            capture_output=True).returncode:
+            self.skipTest("no junction")
+
+    def test_a_results_dir_behind_a_link_or_outside_the_umbrella_is_refused(self):
+        away = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, away, True)
+        plan = self._plan()
+        real = os.path.join(away, "harness", "results")
+        shutil.copytree(self.results, real)
+        moved = self.results + "-moved"
+        os.rename(self.results, moved)
+        self._link(self.results, real)
+        self.addCleanup(lambda: os.path.lexists(self.results) and (
+            os.rmdir if os.name == "nt" else os.unlink)(self.results))
+        count = sum(len(fs) for _d, _s, fs in os.walk(away))
+        for path in (self.results, real, moved):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                tr.build_plan(path, self.box, _Cites(), NOW)
+        self.assertEqual(tr.apply_plan(plan, NOW), (0, 0, len(plan.items)))
+        self._switch("on")
+        log = _MemLogger()
+        self.assertIsNone(tr.auto_trim(self.results, self.box, log, now=NOW))
+        self.assertTrue(any("refused" in l for l in log.lines), log.lines)
+        self.assertEqual(sum(len(fs) for _d, _s, fs in os.walk(away)), count)
+
+    def test_a_link_inside_the_umbrella_is_refused_too(self):
+        self._link(os.path.join(self.box, "wt2"), os.path.join(self.box, "wt"))
+        self.addCleanup(os.rmdir if os.name == "nt" else os.unlink, os.path.join(self.box, "wt2"))
+        path = os.path.join(self.box, "wt2", "harness", "results")
+        self.assertEqual(tr.results_dir_problem(path, self.box), "reached through a link")
+        self.assertIsNone(tr.results_dir_problem(self.results, self.box))
+
+    def test_a_link_inside_a_save_is_removed_not_followed(self):
+        other = os.path.join(self.box, "saves", "mine")
+        self._write(os.path.join(other, "persistent.sfs"))
+        link = os.path.join(self.results, OLD + "_save", "lnk")
+        self._link(link, other)
+        later = time.time() + 30 * 86400
+        tr.apply_plan(tr.build_plan(self.results, self.box, _Cites(), later), later)
+        self.assertFalse(os.path.exists(os.path.join(self.results, OLD + "_save")))
+        self.assertTrue(os.path.isfile(os.path.join(other, "persistent.sfs")))
+
+    def test_a_flight_on_a_save_that_is_not_committed_stays(self):
+        good = STAGED % "fixtures/saves/mun-recorded"
+        for name, log in (("local", STAGED % "fixtures/local-saves/mine"),
+                          ("uncommitted", STAGED % "fixtures/saves/PRIVATE-mine"),
+                          ("elsewhere", STAGED % "C:/saves/mun-recorded"),
+                          ("second save", good + good.replace("stage save", "stage second save")
+                           .replace("fixtures/saves", "fixtures/local-saves")),
+                          ("no template", STAGED % ""), ("no stage line", "text\n")):
+            with self.subTest(name):
+                self._log(OLD, log)
+                plan = self._plan()
+                self.assertEqual((plan.items, rt.REASON_PRIVATE in plan.kept), ([], True))
+        os.remove(os.path.join(self.archive, OLD, "2026-12-20_101500_harness.log.gz"))
+        self.assertEqual(self._plan().items, [])
+        self._log(OLD, good + good.replace("stage save", "stage second save"))
+        self.assertEqual(len(self._plan().items), 3)
+        self._write(os.path.join(self.specs, OLD[16:] + ".toml"), b'x = "fixtures/local-saves/m"')
+        self.assertEqual(self._plan().items, [])
 
     def test_a_linked_save_dir_is_never_followed(self):
         other = os.path.join(self.box, "saves", "mine")
@@ -216,6 +306,7 @@ class PlanAndDeleteTests(_Box):
             self._write(os.path.join(d, "b--1.png"))
         self._write(os.path.join(self.archive, OLD_PP, OLD_PP + ".json"),
                     json.dumps({"runId": OLD_PP, "verdict": "PASS"}).encode())
+        self._log(OLD_PP, STAGED % "fixtures/saves/mun-recorded")
         self._age_dirs()
         return [os.path.basename(i.path) for i in self._plan().items if "_partparity" in i.path]
 
@@ -241,11 +332,44 @@ class PlanAndDeleteTests(_Box):
         self.assertEqual(self._part_pictures(OLD_PP + "_a2", None), [])
 
 
+class SourcesTests(unittest.TestCase):
+    def test_notes_of_every_worktree_and_the_committed_saves_are_read(self):
+        box = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, box, True)
+        a, b = os.path.join(box, "a"), os.path.join(box, "b")
+
+        def git(cwd, *args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", cwd, *args],
+                           check=True, capture_output=True)
+
+        def write(root, rel, text):
+            path = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        os.makedirs(a)
+        git(a, "init", "-q")
+        write(a, "docs/one.md", "2026-12-01_0101_X-1")
+        write(a, "harness/fixtures/saves/kept/persistent.sfs", "x")
+        git(a, "add", "-A")
+        git(a, "commit", "-qm", "x")
+        git(a, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(a, "worktree", "add", "-q", "-b", "other", b)
+        write(b, "docs/new note.md", "2026-12-01_0202")
+        write(b, "docs/one.md", "2026-12-01_0303")
+        write(b, "harness/fixtures/saves/mine/persistent.sfs", "x")
+        write(box, "docs/handoff/s.md", "2026-12-01 04:04")
+        self.assertEqual(tr.collect_citations(a, box),
+                         {"2026-12-01_0%d0%d" % (n, n) for n in (1, 2, 3, 4)})
+        self.assertEqual(tr.committed_saves(b), {"kept"})
+
+
 class AutoTests(_Box):
     def _auto(self, cites=None):
         log = _MemLogger()
         with mock.patch.object(tr, "collect_citations",
-                               cites or (lambda *_a: set())):
+                               cites or (lambda *_a: set())), \
+                mock.patch.object(tr, "committed_saves", lambda *_a: {"mun-recorded"}):
             return tr.auto_trim(self.results, self.box, log, now=NOW), log.lines
 
     def test_off_without_the_switch_file(self):
@@ -290,6 +414,7 @@ class CommandLineTests(_Box):
     def _main(self, *args, answer=""):
         out = io.StringIO()
         with mock.patch.object(tr, "collect_citations", lambda *_a: set()), \
+                mock.patch.object(tr, "committed_saves", lambda *_a: {"mun-recorded"}), \
                 mock.patch.object(tr.time, "time", lambda: NOW), \
                 mock.patch("builtins.input", lambda *_a: answer), \
                 contextlib.redirect_stdout(out):

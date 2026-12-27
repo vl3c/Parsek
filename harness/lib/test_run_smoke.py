@@ -9206,6 +9206,34 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
             self.assertEqual(2, len(pictures(invalid)))
             self.assertTrue(all(len(pictures(n)) == 4 for n in newest))
 
+    @unittest.skipUnless(os.name == "nt", "junctions")
+    def test_retention_never_goes_behind_a_link(self):
+        away = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, away, True)
+        for sub in ("sweep/pp1", "label"):
+            d = os.path.join(away, *sub.split("/"))
+            os.makedirs(d)
+            with open(os.path.join(d, "A--1.png"), "w") as fh:
+                fh.write("x")
+            with open(os.path.join(d, _pp.VERDICTS_FILE), "w") as fh:
+                json.dump({"cases": [{"caseId": "A--1", "part": "A", "verdict": "pass"}]}, fh)
+        os.makedirs(run.RESULTS_DIR, exist_ok=True)
+        for i in range(hlib.PARTPARITY_KEEP_DIRS):
+            os.makedirs(os.path.join(run.RESULTS_DIR, "2026-01-1%d_0000_X_partparity" % i, "pp1"))
+        old = os.path.join(run.RESULTS_DIR, "2026-01-01_0000_X_partparity")
+        os.makedirs(old)
+        links = {os.path.join(run.RESULTS_DIR, "2026-01-02_0000_X_partparity"): "sweep",
+                 os.path.join(old, "pp1"): "label"}
+        for link, target in links.items():
+            subprocess.run(["cmd", "/c", "mklink", "/J", link, os.path.join(away, target)],
+                           check=True, capture_output=True)
+            self.addCleanup(lambda p=link: os.path.lexists(p) and os.rmdir(p))
+        os.utime(old, (1000, 1000))
+        run._prune_partparity_dirs("", self.logger)
+        for sub in ("sweep/pp1", "label"):
+            self.assertEqual(sorted(os.listdir(os.path.join(away, *sub.split("/")))),
+                             sorted(["A--1.png", _pp.VERDICTS_FILE]))
+
     def test_a_lane_with_no_sweep_has_no_row_and_no_dir(self):
         result = self._run(_make_spec(self.template, 30, 600), source=False)
         self.assertNotIn("partParity", result["verifiers"])

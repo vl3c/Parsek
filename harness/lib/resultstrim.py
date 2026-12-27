@@ -11,7 +11,9 @@ A run is touched only when EVERY one of these holds; anything unknown keeps it:
 * it is older than ``KEEP_DAYS`` by its run id AND by the newest write to its files
   (``KEEP_DAYS_NOT_PASS`` when its verdict is not PASS);
 * its result JSON is readable in the machine-wide results archive;
-* no document cites it (``citation_stamps``) and no ``<runId>.keep`` file marks it.
+* no document cites it (``citation_stamps``) and no ``<runId>.keep`` file marks it;
+* its archived log shows that it flew committed fixture saves only, never a copy of the
+  owner's own save (``flew_committed_saves``).
 
 Result files, logs, contact sheets and sidecars are never touched. Of the part comparison
 pictures only those of green parts go, by the rule run.py's own retention uses
@@ -40,9 +42,12 @@ KEEP_MARKER_SUFFIX = ".keep"
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 # hlib.format_run_id: ``<stamp>_<scenario>[_run<N>][_a<N>]``.
-_RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})_[A-Za-z0-9.-]+(?:_run\d+)?(?:_a\d+)?$")
+_RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})_([A-Za-z0-9.-]+)(?:_run\d+)?(?:_a\d+)?$")
 _DIR_RE = re.compile(r"^(?P<run>.+?)_(?P<kind>save(?:-[a-z0-9]+)?|shots|partparity)$")
 _CITATION_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[_ T](\d{2}):?(\d{2})")
+# run.py's stage lines: ``stage [second ]save=<leaf> template=<harness-relative path>``.
+_STAGE_RE = re.compile(r"\[Stage\] stage (?:second )?save=\S* template=(\S*)")
+_FIXTURE_RE = re.compile(r"^fixtures/saves/([^/\\]+)$")
 # The same shape for ``git grep -E``.
 CITATION_GREP = "20[0-9]{2}-[0-9]{2}-[0-9]{2}[_ T][0-9]{2}:?[0-9]{2}"
 # Part comparison lanes: their loose pictures stay, no verdict says which part they show.
@@ -52,6 +57,7 @@ REASON_RECENT = "recent"
 REASON_CITED = "cited"
 REASON_MARKED = "marked keep"
 REASON_NOT_ARCHIVED = "not archived"
+REASON_PRIVATE = "flew a save that is not committed"
 REASON_OK = "ok"
 
 
@@ -63,6 +69,20 @@ def run_stamp(run_id: str) -> Optional[str]:
     """``YYYY-MM-DD_HHMM`` of a run id, None for any other name."""
     m = _RUN_ID_RE.match(run_id or "")
     return m.group(1) if m else None
+
+
+def run_scenario(run_id: str) -> Optional[str]:
+    m = _RUN_ID_RE.match(run_id or "")
+    return m.group(2) if m else None
+
+
+def flew_committed_saves(harness_log: Optional[str], spec_text: Optional[str],
+                         committed: Iterable[str]) -> bool:
+    """True when every save the run's log says it staged is one of the ``committed`` fixture
+    names. False with no stage line, and when the spec names the operator-local saves."""
+    templates = _STAGE_RE.findall(harness_log or "")
+    names = [m.group(1) if m else None for m in (_FIXTURE_RE.match(t) for t in templates)]
+    return bool(names) and set(names) <= set(committed) and "local-saves" not in (spec_text or "")
 
 
 def split_bulky_dir(name: str) -> Optional[Tuple[str, str]]:
