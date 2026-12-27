@@ -132,7 +132,7 @@ namespace Parsek
                 return FinishesEarlier;
             if (unit.Ships != null || unit.Parted.Count > 0)
                 return SeveralShips;
-            if (!(unit.Launches is EvenLaunches) || unit.RelaunchSchedule != null || unit.IsReaim || unit.MoonLaunch != null || unit.PathClock != null
+            if (!(unit.Launches is EvenLaunches) || unit.IsReaim || unit.MoonLaunch != null || unit.PathClock != null
                 || unit.LaunchCutVariesByCycle || unit.LaunchHoldEngaged || unit.ArrivalTurnSource != null || unit.ArrivalHoldSeconds != 0.0)
                 return Timed;
             if (unit.LoiterCuts?.Count > 0 || unit.LaunchCut != null)
