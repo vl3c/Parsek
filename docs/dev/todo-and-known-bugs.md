@@ -255,11 +255,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOOP-RELEASED-SATELLITES-LEAVE-EARLY: in a loop, satellites released from one carrier leave the map long before the carrier [FILED 2026-12-25 from lane SAT-1; loops, question for the owner, after 1.0.6]
+## ~~LOOP-RELEASED-SATELLITES-LEAVE-EARLY: in a loop, satellites released from one carrier leave the map long before the carrier~~ [FILED 2026-12-25 from lane SAT-1; FIXED 2026-12-27 (built 2026-12-26 with LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS), not flown yet: SAT-1's map dump late in a run; loops]
 
-- What happens: SAT-1 lets go of four satellites at UT 420.8 and commits at UT 900. The commit cuts each satellite's quiet coast 10 s after its last event (`TrimBoringTail: trimmed 'Kerbal X Probe' ... from endUT=900.0 to 430.9`, run `2026-12-25_1413`). The carrier keeps its whole recording to UT 900.
-- What the player sees: in each run of the loop the satellites are drawn from 2.8 s to 12.9 s after its start; the carrier flies on alone to the end, 8 minutes. After a rewind all five become real ships in the right place, so nothing is lost there.
-- Question: should a released ship stay on the map in a loop for as long as the mission's run lasts?
+- What happened: SAT-1 lets go of four satellites at UT 420.8 and commits at UT 900. The commit cuts each satellite's quiet coast 10 s after its last event (`TrimBoringTail`, `endUT=900.0` to `430.9`), and in each run of the loop the four left the map there, 8 minutes before the carrier.
+- The owner answered the question on 2026-12-26: a loop always draws its ship (`route-and-loop-rules.md`, "The ship is always drawn"). `MissionLoopUnitBuilder.WithDrawnTails` draws a ship that was still flying at its last recorded moment on along its last orbit to the end of the flight, and it counts from the recording's end as committed, so the cut coast is drawn too.
+- Checked on a flight of SAT-1's shape with the real cut: `LoopTailsTests.SatellitesWhoseCoastTheCommitCut_AreDrawnToTheEndOfTheFlight` (fails with the drawn tail of a last recording switched off).
 
 ---
 
