@@ -8,7 +8,8 @@ namespace Parsek
     /// The loop rows of a player's next standing (design 7.7), from those of the newest one and what flies now. A row
     /// says since when a loop flies and, once it does no more, until when: the game itself keeps neither. A loop
     /// that is off, changed or deleted gets the date of the first share that finds it so, and its row stays, so the
-    /// others go on seeing at an old date what flew then. Nothing depends on the date while nothing changes. Pure.
+    /// others go on seeing at an old date what flew then. Nothing depends on the date while nothing changes, but for the
+    /// launches of a listed loop, which are filled up when they run low (<see cref="LoopLaunches"/>). Pure.
     /// </summary>
     internal static class LoopRows
     {
@@ -33,6 +34,7 @@ namespace Parsek
             }
             if (now != null)
                 CutAt(rows, now.NowUT);
+            Func<string, bool> stays = tree => waiting.Contains(tree) || now.NotRead.Contains(tree);
             if (now?.Planned != null)
             {
                 var plans = new Dictionary<string, StandingLoop>(StringComparer.Ordinal);
@@ -41,22 +43,22 @@ namespace Parsek
                     if (IsShared(plan, treeOf))
                         plans[plan.TreeId] = plan;
                 }
-                foreach (StandingLoop row in rows)
+                for (int i = 0; i < rows.Count; i++)
                 {
-                    StandingLoop plan;
-                    if (row.UntilUT.HasValue || waiting.Contains(row.TreeId))
+                    StandingLoop row = rows[i], plan;
+                    if (row.UntilUT.HasValue || stays(row.TreeId))
                         continue;
-                    if (plans.TryGetValue(row.TreeId, out plan) && IsSame(row, plan))
+                    StandingLoop next = plans.TryGetValue(row.TreeId, out plan) ? GoOn(row, plan, now.NowUT) : null;
+                    if (next != null)
                         plans.Remove(row.TreeId);
-                    else
-                        row.UntilUT = now.NowUT;
+                    rows[i] = next ?? With(row, row.FromUT, now.NowUT);
                 }
                 rows.RemoveAll(NeverFlew);
                 foreach (StandingLoop plan in plans.Values)
                 {
-                    if (waiting.Contains(plan.TreeId))
+                    if (stays(plan.TreeId))
                         continue;
-                    double from = plan.FirstUT;
+                    double from = plan.FirstLaunchUT;
                     foreach (StandingLoop row in rows)
                     {
                         // It had ended after this launch, and what may have flown since is not known: it flies from now on.
@@ -67,8 +69,15 @@ namespace Parsek
                 }
             }
             rows.Sort(StandingLoop.Compare);
-            DropMost(rows);
+            DropMost(rows, now?.NowUT);
             return rows;
+        }
+
+        /// <summary>The open row <paramref name="row"/> when <paramref name="plan"/> is the same loop, with more launches where
+        /// it needs them; null when it is another one.</summary>
+        internal static StandingLoop GoOn(StandingLoop row, StandingLoop plan, double nowUT)
+        {
+            return row.IsListed || plan.IsListed ? LoopLaunches.GoOn(row, plan, nowUT) : IsSame(row, plan) ? row : null;
         }
 
         /// <summary>
@@ -77,23 +86,31 @@ namespace Parsek
         /// </summary>
         private static void CutAt(List<StandingLoop> rows, double nowUT)
         {
-            foreach (StandingLoop row in rows)
+            for (int i = 0; i < rows.Count; i++)
             {
-                if (row.UntilUT > nowUT)
-                    row.UntilUT = nowUT;
+                if (rows[i].UntilUT > nowUT)
+                    rows[i] = With(rows[i], rows[i].FromUT, nowUT);
             }
             rows.RemoveAll(NeverFlew);
         }
 
         private static bool NeverFlew(StandingLoop row)
         {
-            return row.UntilUT <= Math.Max(row.FromUT, row.FirstUT);
+            return row.UntilUT <= Math.Max(row.FromUT, row.FirstLaunchUT);
         }
 
-        /// <summary>The oldest ended loops go first when there are more rows than a reader takes.</summary>
-        private static void DropMost(List<StandingLoop> rows)
+        /// <summary>Where there are more rows than a reader takes, first the launches go that have left, then the oldest ended
+        /// loops.</summary>
+        private static void DropMost(List<StandingLoop> rows, double? nowUT)
         {
             int count = rows.Sum(StandingCodec.LoopRows), dropped = 0;
+            for (int i = 0; count > StandingCodec.MaxLoopRows && nowUT.HasValue && i < rows.Count; i++)
+            {
+                count -= StandingCodec.LoopRows(rows[i]);
+                // The newest may be under way.
+                rows[i] = LoopLaunches.KeepPast(rows[i], nowUT.Value, 1);
+                count += StandingCodec.LoopRows(rows[i]);
+            }
             while (count > StandingCodec.MaxLoopRows)
             {
                 StandingLoop oldest = rows[0];
@@ -113,16 +130,15 @@ namespace Parsek
 
         private static bool IsShared(StandingLoop row, Dictionary<string, string> treeOf)
         {
-            return row.Ships.All(s => treeOf.TryGetValue(s.RecordingId, out string tree) && tree == row.TreeId);
+            return row.RecordingIds().All(id => treeOf.TryGetValue(id, out string tree) && tree == row.TreeId);
         }
 
+        // A launch after the end will not fly.
         private static StandingLoop With(StandingLoop row, double fromUT, double? untilUT)
         {
-            var copy = new StandingLoop
-            {
-                TreeId = row.TreeId, FirstUT = row.FirstUT, EverySeconds = row.EverySeconds, StartUT = row.StartUT, FromUT = fromUT, UntilUT = untilUT,
-            };
-            copy.Ships.AddRange(row.Ships);
+            StandingLoop copy = LoopLaunches.CopyWithout(row, l => l.UT >= untilUT && row.Launches[0].UT < untilUT);
+            copy.FromUT = fromUT;
+            copy.UntilUT = untilUT;
             return copy;
         }
 

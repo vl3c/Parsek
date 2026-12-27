@@ -107,10 +107,14 @@ namespace Parsek
         /// </summary>
         internal readonly IReadOnlyList<StandingLoop> Planned;
 
-        internal PublicLoops(double nowUT, IReadOnlyList<StandingLoop> planned)
+        /// <summary>Missions whose loop flies and is not worked out yet: nothing is known of them.</summary>
+        internal readonly ICollection<string> NotRead;
+
+        internal PublicLoops(double nowUT, IReadOnlyList<StandingLoop> planned, ICollection<string> notRead = null)
         {
             NowUT = nowUT;
             Planned = planned;
+            NotRead = notRead ?? new string[0];
         }
     }
 

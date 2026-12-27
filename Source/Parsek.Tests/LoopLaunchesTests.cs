@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>Which launches a loop's row lists from share to share (multiplayer R7-12; design 7.7): 12 ahead, filled up when 4 are
+    /// left, the newest 40 past ones, and none that was written ever changes.</summary>
+    public class LoopLaunchesTests
+    {
+        private const double Gap = 25503.765;
+        private readonly Dictionary<string, string> treeOf = new Dictionary<string, string> { { "a", "t1" }, { "a2", "t1" }, { "b", "t2" } };
+        private readonly HashSet<string> waiting = new HashSet<string>();
+        private List<StandingLoop> rows = new List<StandingLoop>();
+
+        /// <summary>A loop that leaves at first + n x gap, as its game knows it at a date: from the launch under way on, so many ahead.</summary>
+        internal static StandingLoop Plan(double now, double first = 50000, double gap = Gap, string rec = "a", string tree = "t1", int ahead = 12, double noise = 0.0,
+            double orbit = 0.0)
+        {
+            long from = Math.Max(0, (long)Math.Floor((now - first) / gap));
+            int count = ahead + (now >= first ? 1 : 0);
+            return List(tree, rec, Enumerable.Range(0, count).Select(i => first + (from + i) * gap + noise), noise, orbit);
+        }
+
+        private static StandingLoop List(string tree, string rec, IEnumerable<double> dates, double noise = 0.0, double orbit = 0.0)
+        {
+            var loop = new StandingLoop { TreeId = tree };
+            foreach (double ut in dates)
+            {
+                var way = new StandingLoopWay();
+                var ship = new StandingLoopWayShip { RecordingId = rec };
+                ship.Parts.Add(new StandingLoopPart { RecordedUT = 100 + noise, Seconds = 5000, Orbit = -1 });
+                ship.Parts.Add(new StandingLoopPart { AfterSeconds = 5000, RecordedUT = 5100 + noise, Seconds = 4000, Orbit = 0 });
+                way.Ships.Add(ship);
+                var launch = new StandingLoopLaunch { UT = ut, TurnDegrees = Math.IEEERemainder((ut - noise) / 60.0, 360.0) + noise / 50.0 };
+                launch.Orbits.Add(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 2.5e7 + orbit, eccentricity = 0.95, inclination = (ut - noise) % 30.0, epoch = 4000 });
+                LoopLaunches.Add(loop, way, launch);
+            }
+            return loop;
+        }
+
+        private string Share(double now, params StandingLoop[] plans)
+        {
+            string before = StandingCodec.LoopsText(rows);
+            List<StandingLoop> was = rows;
+            rows = LoopRows.Next(rows, new PublicLoops(now, plans), treeOf, waiting);
+            // They are the newest standing's own.
+            Assert.Equal(before, StandingCodec.LoopsText(was));
+            return Text(now);
+        }
+
+        private string Text(double now) => string.Join("; ", rows.Select(r => FormattableString.Invariant($"{r.TreeId} {r.FromUT}..{r.UntilUT} ")
+            + (r.IsListed ? r.Launches.Count - LoopLaunches.Ahead(r, now) + "+" + LoopLaunches.Ahead(r, now) : "even")));
+
+        [Fact]
+        public void TwelveAhead_AreFilledUpWhenFourAreLeft_AndTheNewestFortyArePast()
+        {
+            Assert.Equal("t1 50000.. 0+12", Share(40000, Plan(40000)));
+            Assert.Single(rows[0].Ways);
+            int texts = 0;
+            string text = StandingCodec.LoopsText(rows);
+            for (int launch = 0; launch < 200; launch++)
+                foreach (double into in new[] { 1.0, 0.3 * Gap, Gap - 1.0 })
+                {
+                    double now = 50000 + launch * Gap + into;
+                    Share(now, Plan(now));
+                    string next = StandingCodec.LoopsText(rows);
+                    if (next != text)
+                    {
+                        texts++;
+                        Assert.Equal(12, LoopLaunches.Ahead(rows[0], now));
+                    }
+                    text = next;
+                    int ahead = LoopLaunches.Ahead(rows[0], now), past = rows[0].Launches.Count - ahead;
+                    Assert.InRange(ahead, 5, 12);
+                    Assert.Equal(Math.Min(launch + 1, 40), Math.Min(past, 40));
+                    Assert.True(past <= 48);
+                }
+            // Every eighth launch.
+            Assert.Equal(25, texts);
+            Assert.Single(rows);
+            Assert.Equal(50000, rows[0].FromUT);
+        }
+
+        [Fact]
+        public void ALaunchWritten_StaysAsItWasWritten_WhenAnotherSceneCountsALittleDifferently()
+        {
+            Share(60000, Plan(60000));
+            string text = StandingCodec.LoopsText(rows);
+            Share(60000, Plan(60000, noise: 0.05, orbit: 10));
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            // The new ones are as the plan has them now, the old ones stay.
+            double now = 50000 + 8.5 * Gap;
+            List<double> before = rows[0].Launches.Select(l => l.UT).ToList();
+            Assert.Equal("t1 50000.. 9+12", Share(now, Plan(now, noise: 0.05)));
+            Assert.Equal(before, rows[0].Launches.Take(13).Select(l => l.UT));
+            Assert.Equal(50000 + 13 * Gap + 0.05, rows[0].Launches[13].UT);
+            // More than that is another loop, by its date or by its orbit.
+            Assert.Equal("t1 50000.." + FormattableString.Invariant($"{now}") + " 9+0; t1 " + FormattableString.Invariant($"{50000 + 8 * Gap + 0.2}") + ".. 1+12",
+                Share(now, Plan(now, noise: 0.2)).Replace(FormattableString.Invariant($"t1 {now}.."), "t1 " + FormattableString.Invariant($"{50000 + 8 * Gap + 0.2}") + ".."));
+        }
+
+        [Fact]
+        public void AnotherOrbitOrAnotherShip_IsAnotherLoop()
+        {
+            Share(60000, Plan(60000));
+            Share(60001, Plan(60001, orbit: 1000));
+            Assert.Equal("t1 50000..60001 1+0; t1 60001.. 1+12", Text(60001));
+            Share(60002, Plan(60002, orbit: 1000, rec: "a2"));
+            Assert.Equal("t1 50000..60001 1+0; t1 60001..60002 1+0; t1 60002.. 1+12", Text(60002));
+        }
+
+        [Fact]
+        public void TurnedOff_ItKeepsItsPastLaunches_AndNoneAfterTheDate()
+        {
+            Share(60000, Plan(60000));
+            Assert.Equal("t1 50000..160000 5+0", Share(160000));
+            Assert.Equal("t1 50000..160000 5+0", Share(170000));
+            Assert.Equal("t1 50000..160000 5+0; t1 300000.. 0+12", Share(171000, Plan(171000, first: 300000)));
+        }
+
+        [Fact]
+        public void TurnedOffBeforeItsFirstLaunch_NothingFlew()
+        {
+            Share(40000, Plan(40000));
+            Assert.Equal("", Share(45000));
+        }
+
+        [Fact]
+        public void APlainLoopThatIsNoneAnyMore_AndBack()
+        {
+            Share(60000, LoopRowsTests.Plan());
+            Assert.Equal("t1 50000..90000 even; t1 90000.. 1+12", Share(90000, Plan(90000, first: 70000)));
+            Assert.Equal("t1 50000..90000 even; t1 90000..95000 1+0; t1 95000.. even", Share(95000, LoopRowsTests.Plan()));
+        }
+
+        [Fact]
+        public void WithNoPlanKnown_OrNotReadYet_OrWaiting_EveryRowStays()
+        {
+            Share(60000, Plan(60000), Plan(60000, rec: "b", tree: "t2"));
+            string text = StandingCodec.LoopsText(rows);
+            foreach (PublicLoops now in new[] { null, new PublicLoops(900000, null), new PublicLoops(900000, new StandingLoop[0], new[] { "t1", "t2" }) })
+            {
+                rows = LoopRows.Next(rows, now, treeOf, waiting);
+                Assert.Equal(text, StandingCodec.LoopsText(rows));
+            }
+            waiting.Add("t1");
+            double later = 50000 + 9 * Gap + 1;
+            Assert.Equal("t1 50000.. 10+3; t2 50000.. 10+12", Share(later, Plan(later, gap: 2 * Gap), Plan(later, rec: "b", tree: "t2")));
+        }
+
+        [Fact]
+        public void FewerKnownAhead_AreTakenAsTheyCome()
+        {
+            Assert.Equal("t1 50000.. 1+2", Share(60000, Plan(60000, ahead: 2)));
+            Assert.Equal("t1 50000.. 1+2", Share(60001, Plan(60001, ahead: 2)));
+            Assert.Equal("t1 50000.. 1+12", Share(60002, Plan(60002)));
+        }
+
+        /// <summary>Whoever warps on for longer than the list reaches has a gap in it, and no second row.</summary>
+        [Fact]
+        public void AfterAGap_TheListGoesOn()
+        {
+            Share(60000, Plan(60000));
+            double later = 50000 + 100 * Gap + 1;
+            Assert.Equal("t1 50000.. 14+12", Share(later, Plan(later)));
+        }
+
+        // ------------------------------------------------------------------ rewinds
+
+        [Fact]
+        public void AfterARewind_ALoopThatStillFlies_KeepsEveryLaunch()
+        {
+            double later = 50000 + 20 * Gap + 1, back = 50000 + 12 * Gap + 1;
+            for (int i = 0; i <= 20; i++)
+                Share(50000 + i * Gap + 1, Plan(50000 + i * Gap + 1));
+            string text = StandingCodec.LoopsText(rows);
+            Share(back, Plan(back));
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            Assert.Equal("t1 50000.. 13+16", Text(back));
+            // Over more than is kept: those of the date come back.
+            for (int i = 21; i <= 90; i++)
+                Share(50000 + i * Gap + 1, Plan(50000 + i * Gap + 1));
+            Assert.True(rows[0].Launches[0].UT > back);
+            double before = rows[0].Launches[0].UT - 5 * Gap + 1;
+            Share(before, Plan(before));
+            Assert.Equal(before - 1, rows.Single().Launches[0].UT, 3);
+            Assert.True(rows[0].Launches.Zip(rows[0].Launches.Skip(1), (a, b) => b.UT - a.UT).All(g => Math.Abs(g - Gap) < 1e-3));
+            Share(60000, Plan(60000));
+            Assert.Equal("t1 50000.. 1+12", Text(60000));
+        }
+
+        [Fact]
+        public void AfterARewind_AnEndAheadOfTheClock_IsCut_WithItsLaunches()
+        {
+            Share(60000, Plan(60000));
+            Share(50000 + 7.5 * Gap);
+            Assert.Equal("t1 50000..80000 2+0", Share(80000));
+            Assert.Equal("", Share(40000));
+        }
+
+        [Fact]
+        public void MoreRowsThanAStandingTakes_LoseLaunchesThatHaveLeft_BeforeALoopThatFlies()
+        {
+            double now = 50000 + 60 * Gap + 1;
+            var plans = new List<StandingLoop>();
+            for (int i = 0; i < 50; i++)
+            {
+                treeOf["r" + i] = "m" + i.ToString("00");
+                plans.Add(List("m" + i.ToString("00"), "r" + i, Enumerable.Range(20, 53).Select(n => 50000 + n * Gap)));
+            }
+            Share(now, plans.ToArray());
+            Assert.Equal(50, rows.Count);
+            Assert.True(rows.Sum(StandingCodec.LoopRows) <= StandingCodec.MaxLoopRows);
+            Assert.All(rows, r => Assert.Equal(12, LoopLaunches.Ahead(r, now)));
+        }
+
+        // ------------------------------------------------------------------ against a brute-force answer
+
+        /// <summary>
+        /// 1,000 days of a player who switches a loop on and off, changes it, rewinds and works in the editor. Beside the rows a
+        /// plain list is kept of every launch the game would have shown, a rewind taking back what comes after it, and at every
+        /// date the rows show just those, as far back as they are kept.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void OverAThousandDaysOfPlay_TheRowsShowWhatFlew(int seed)
+        {
+            var random = new Random(seed);
+            const double day = 21549.425;
+            // The game reads its launches on from where it was, so it knows those passed since the last share.
+            double now = 100000, first = 0, gap = 0, orbit = 0, read = 0;
+            bool on = false;
+            // From when on which loop flew: null for none.
+            var flew = new List<(double From, double First, double Gap, double Orbit, bool On)>();
+            int written = 0;
+            for (int d = 0; d < 1000; d++)
+            {
+                now += day * random.NextDouble() * (random.Next(20) == 0 ? 10 : 2);
+                int what = random.Next(40);
+                bool changed = true;
+                if (what == 0 || (!on && what < 8))
+                {
+                    on = true;
+                    first = now + random.NextDouble() * day;
+                    gap = day * (0.8 + 3 * random.NextDouble());
+                    orbit = 1000 * d;
+                }
+                else if (what == 1)
+                    on = false;
+                else if (what == 2 && now > 200000)
+                {
+                    now -= random.NextDouble() * Math.Min(now - 100000, 8 * day);
+                    flew.RemoveAll(f => f.From > now);
+                    // A loop that began later is stamped back to the clock, as MissionStore.RestampLoopsAheadOfClock does.
+                    if (on && first > now)
+                    {
+                        first = now + 100;
+                        orbit = 1000 * d + 500;
+                    }
+                }
+                else
+                    changed = false;
+                if (changed)
+                {
+                    flew.Add((now, first, gap, orbit, on));
+                    read = now;
+                }
+                bool editor = what == 3 && !changed;
+                StandingLoop plan = on ? Plan(read, first, gap, orbit: orbit, ahead: 12 + (int)(Math.Floor((now - first) / gap) - Math.Max(-1, Math.Floor((read - first) / gap)))) : null;
+                Func<string> state = () => string.Join(" ", rows.Select(r => FormattableString.Invariant($"{r.FromUT:R} {r.UntilUT:R} {r.Launches.Count} {r.Launches[r.Launches.Count - 1].UT:R}")));
+                string text = state();
+                rows = LoopRows.Next(rows, new PublicLoops(now, editor ? null : on ? new[] { plan } : new StandingLoop[0]), treeOf, waiting);
+                if (!editor)
+                    read = now;
+                if (state() != text)
+                    written++;
+                foreach (double back in new[] { 0.0, 0.5 * day, 3 * day, 9 * day, 20 * day * random.NextDouble() })
+                {
+                    double ut = now - back;
+                    int at = flew.FindLastIndex(f => f.From <= ut);
+                    double? wants = at < 0 || !flew[at].On || ut < flew[at].First ? (double?)null
+                        : flew[at].First + Math.Floor((ut - flew[at].First) / flew[at].Gap) * flew[at].Gap;
+                    StandingLoop row = rows.Find(r => r.FromUT <= ut && ut < (r.UntilUT ?? double.PositiveInfinity) || (r.FromUT <= ut && ut == now && !r.UntilUT.HasValue));
+                    double? shows = row?.Launches.Where(l => l.UT <= ut).Select(l => (double?)l.UT).LastOrDefault();
+                    Assert.True(wants.HasValue == shows.HasValue && (!wants.HasValue || Math.Abs(wants.Value - shows.Value) < 1e-3),
+                        FormattableString.Invariant($"day {d} now {now} at {ut}: flew {wants}, shown {shows} of {Text(now)}"));
+                }
+            }
+            Assert.InRange(written, 50, 500);
+        }
+    }
+}
