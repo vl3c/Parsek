@@ -573,11 +573,13 @@ namespace Parsek
                 return;
             }
 
-            if (tryAddRecoveryFundsAction(ut, identity, quick))
-                return;
-
+            // Stock pays this debris later in the same dispatch, so a payout already recorded at
+            // this moment is another vessel's (dropped debris of the same name): never pair it here.
             bool deferredInDispatch = IsDebrisDeferredInsideDispatch(
                 vesselType, payoutContext, dispatchPersistentId != 0);
+            if (!deferredInDispatch && tryAddRecoveryFundsAction(ut, identity, quick))
+                return;
+
             if (ShouldSkipDeferredRecoveryFunds(
                     vesselType, payoutContext, dispatchPersistentId != 0, out skipReason))
             {

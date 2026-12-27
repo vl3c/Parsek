@@ -327,7 +327,8 @@ namespace Parsek
                     quick,
                     pv.vesselType,
                     payoutContext,
-                    dispatchPid);
+                    dispatchPid,
+                    RecoveryDispatchScope.CurrentIsOutsideTheFlight);
 
             // KERBAL-ABOARD-RESERVATION-OUTLIVES-THE-REAL-VESSEL: the committed flight this
             // vessel continues may hold its crew open-ended (a Tracking Station recovery of an

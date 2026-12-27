@@ -1063,7 +1063,8 @@ namespace Parsek
                 LedgerOrchestrator.OnVesselRolloutSpending(ut, -delta);
 
             if (reason == TransactionReasons.VesselRecovery && !IsReplayingActions)
-                LedgerOrchestrator.OnRecoveryFundsEventRecorded(fundsEvt);
+                LedgerOrchestrator.OnRecoveryFundsEventRecorded(
+                    fundsEvt, RecoveryDispatchScope.CurrentIsOutsideTheFlight);
 
             // Bail-Out Grant (stock CurrencyExchanger) credits funds directly under
             // TransactionReasons.StrategyOutput with no recording owner and no other

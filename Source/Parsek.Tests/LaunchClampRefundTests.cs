@@ -71,7 +71,8 @@ namespace Parsek.Tests
             if (ParsekScenario.ShouldBookRecoveryFundsInFlight(pid, RecoveryDispatchScope.CurrentIsOutsideTheFlight))
                 LedgerOrchestrator.OnVesselRecoveryFunds(
                     UT, Clamp(pid), quick: true, vesselType: VesselType.Debris,
-                    payoutContext: null, dispatchPersistentId: pid);
+                    payoutContext: null, dispatchPersistentId: pid,
+                    outsideTheFlight: RecoveryDispatchScope.CurrentIsOutsideTheFlight);
             var evt = new GameStateEvent
             {
                 ut = UT,
@@ -81,7 +82,8 @@ namespace Parsek.Tests
                 valueAfter = before + 200.0
             };
             GameStateRecorder.Emit(ref evt, "FundsChanged");
-            LedgerOrchestrator.OnRecoveryFundsEventRecorded(evt);
+            LedgerOrchestrator.OnRecoveryFundsEventRecorded(
+                evt, RecoveryDispatchScope.CurrentIsOutsideTheFlight);
             RecoveryDispatchScope.Close(Route);
             return evt;
         }
@@ -198,6 +200,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("already has its own row"));
         }
 
+        // MUTATION NOTE: pairing before stock has paid the clamp books the namesake's 650 to it.
         [Fact]
         public void ACommitOfARecoveredNamesake_StillTakesItsOwnPayout_BesideABookedClamp()
         {
@@ -211,6 +214,7 @@ namespace Parsek.Tests
             };
             GameStateRecorder.Emit(ref own, "FundsChanged");
             CleanOneClamp(100, 5000.0, outsideTheFlight: true);
+            Assert.Equal(200f, Assert.Single(RecoveryRows()).FundsAwarded);
             Assert.Equal(650f, Assert.Single(CommitRecoveredNamesake()).FundsAwarded);
         }
 

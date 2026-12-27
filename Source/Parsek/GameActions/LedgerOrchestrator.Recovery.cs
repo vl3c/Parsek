@@ -637,7 +637,9 @@ namespace Parsek
         internal static int PendingRecoveryFundsCountForTesting =>
             LedgerRecoveryFundsPairing.PendingRecoveryFundsCountForTesting;
 
-        internal static void OnRecoveryFundsEventRecorded(GameStateEvent evt)
+        /// <param name="outsideTheFlight">The open recovery scope's
+        /// <c>CurrentIsOutsideTheFlight</c>, passed in so the ledger does not call up into the scope.</param>
+        internal static void OnRecoveryFundsEventRecorded(GameStateEvent evt, bool outsideTheFlight = false)
         {
             if (evt.eventType != GameStateEventType.FundsChanged)
                 return;
@@ -650,7 +652,7 @@ namespace Parsek
 
             LedgerRecoveryFundsPairing.OnRecoveryFundsEventRecorded(
                 evt,
-                TryAddVesselRecoveryFundsAction);
+                (ut, identity, quick) => TryAddVesselRecoveryFundsAction(ut, identity, quick, outsideTheFlight));
         }
 
         /// <summary>
@@ -760,7 +762,8 @@ namespace Parsek
             bool quick,
             VesselType vesselType = VesselType.Unknown,
             RecoveryPayoutContext payoutContext = null,
-            uint dispatchPersistentId = 0)
+            uint dispatchPersistentId = 0,
+            bool outsideTheFlight = false)
         {
             Initialize();
 
@@ -772,20 +775,21 @@ namespace Parsek
                 vesselType,
                 payoutContext,
                 fundsTracked,
-                TryAddVesselRecoveryFundsAction,
+                (actionUt, vessel, isQuick) =>
+                    TryAddVesselRecoveryFundsAction(actionUt, vessel, isQuick, outsideTheFlight),
                 dispatchPersistentId);
         }
 
         private static bool TryAddVesselRecoveryFundsAction(
             double ut,
             RecoveredVesselIdentity identity,
-            bool quick)
+            bool quick,
+            bool outsideTheFlight)
         {
             // Inside stock's recovery of a vessel the flight does not record (its launch clamps),
             // the row goes to a recording only on a positive identity: clamps are named
             // "<ship> Debris", so the name fallback could hand them to an older flight. Stock
             // cleans the clamps up one call each, all in one frame: the deferred walk serves them all.
-            bool outsideTheFlight = RecoveryDispatchScope.CurrentIsOutsideTheFlight;
             return LedgerRecoveryFundsPairing.TryAddVesselRecoveryFundsAction(
                 ut,
                 identity,
