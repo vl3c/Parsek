@@ -112,7 +112,7 @@ namespace Parsek.Tests.Race
         {
             StandingMark[] many = Enumerable.Range(1000, 5000).Select(i => Mark(i % 2 == 0 ? "outside" : "changed", "some.long.part.name." + i, 1)).ToArray();
             string says = Says(View(Race(many)), Bogdan);
-            Assert.Contains("list: some.long.part.name.1000, some.long.part.name.1002, some.long.part.name.1004, some.long.part.name.1006 and 2496 or more.", says);
+            Assert.Contains("list: some.long.part.name.1000, some.long.part.name.1002, some.long.part.name.1004, some.long.part.name.1006, some.long.part.name.1008 and 2495 or more.", says);
             Assert.Contains("values: 2500 or more.", says);
         }
 
