@@ -121,6 +121,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ReFlyThatFailsAfterItsLoad_KeepsTheMissionsOtherShips()
+        {
+            // The loaded save lacks the separation's other ships and no session is left to replay
+            // them (todo REFLY-MERGE-LOSES-A-SHIP).
+            WatchTheFailureExit();
+            var lab = new Recording
+            {
+                RecordingId = "rec_failed_lab", VesselName = "Lab", TreeId = "tree_failed", VesselPersistentId = 10u,
+            };
+            lab.Points.Add(new TrajectoryPoint { ut = 10.0 });
+            lab.Points.Add(new TrajectoryPoint { ut = 400.0 });
+            RecordingStore.AddRecordingWithTreeForTesting(lab, "tree_failed");
+            ParsekScenario.SessionEndWorldForTesting = () => new List<(uint pid, string guid)>();
+            RewindInvokeContext.Pending = true;
+            RewindInvokeContext.SelectedOriginChildRecordingId = "rec_failed_lab";
+            RewindInvokeContext.RewindPoint = new RewindPoint { RewindPointId = "rp_failed", UT = 100.0 };
+            RewindInvoker.FlightReadyProbeOverrideForTesting = () => true;
+            try
+            {
+                RunWait(() => throw new InvalidOperationException("injected"), 1.0 / 60);
+                Assert.True(PlaybackScopeTracker.IsInReplayScope("rec_failed_lab"));
+            }
+            finally
+            {
+                PlaybackScopeTracker.ResetForTesting();
+                ParsekScenario.SessionEndWorldForTesting = null;
+            }
+        }
+
+        [Fact]
         public void ReFlyWhoseFlightBecomesReady_ReportsNothing()
         {
             WatchTheFailureExit();

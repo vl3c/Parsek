@@ -243,6 +243,7 @@ namespace Parsek
             freshLaunchEntryPending = false;
             lastLoadDroppedRecordingIds = null;
             pendingFreshRecordingAfterDiscard = null;
+            SessionEndWorldForTesting = null;
         }
 
         internal static Func<double> CurrentTimelineUTProviderForTesting;

@@ -47,6 +47,8 @@ namespace Parsek
                     + (scenario.ActiveReFlySessionMarker.SessionId ?? "<no-id>") + " rp="
                     + (scenario.ActiveReFlySessionMarker.RewindPointId ?? "<no-rp>") + ") for takeover " + armed.Id
                     + ": the load-time sweep discards its attempt, no pool is written down");
+                KeepSessionTreeReplaying(
+                    scenario.ActiveReFlySessionMarker, null, duringLoad: true, sessionEnd: "uninstall-gap");
                 scenario.ClearActiveReFlySessionMarker("uninstall-gap");
             }
             if (armed != null && scenario.ActiveMergeJournal != null)

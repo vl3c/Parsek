@@ -8,7 +8,7 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Merging a Re-Fly no longer makes another ship of the same mission disappear,** crew included.
+- **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
 - **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
   part of it. (REFLY-FIRST-PIECE-STAYS)
