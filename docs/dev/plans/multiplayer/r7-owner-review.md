@@ -467,6 +467,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *The rest:* a gap between two parts is not drawn; an event in a wait that is left out happens as the next part begins; a ship told past the end of its recording stands
   where it was left; an explosion plays only when the last part gets to the end. A flight's flags are planted once, by the flight itself, not again by each launch.
 - *Limits:* a launch that tells a flight more than about three times over is shown in part and logged; a loop with an orbit round a body this install has not is `notLooped[orbit]`.
+  Of one player's loops 50,000 parts and orbits are looked at in a scene load, the rest is `notLooped[too-many]`: a made-up standing took 5 s before that.
 - *How exact:* all 19 committed loops, three launches, 50 dates each, through the written file and the loader, against the owner's own ghost: 3.3 mm at most (a ship round the Sun),
   0.2 mm for the others; in the 10 s after a dropped stage's last sample up to 132 m, the difference the reader found. A turn the wrong way is about 20,000 km off.
 - *Cost of a copy* (mono, in the tests): 0.03 to 0.5 ms, 0.57 ms the longest, for 1,442 samples; one a frame at most.

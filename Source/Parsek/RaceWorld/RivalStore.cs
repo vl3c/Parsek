@@ -47,6 +47,11 @@ namespace Parsek
         /// scene, whatever the date.
         /// </summary>
         internal const int MaxLoopShipsPerRival = 300;
+        /// <summary>
+        /// The most parts and orbits of one rival's listed loops that are looked at in a scene load. The largest committed loop has some
+        /// hundreds; a made-up standing has room for hundreds of thousands.
+        /// </summary>
+        internal const int MaxLoopWorkPerRival = 50000;
         internal const string NotLoopedNoFlight = "no-flight";
         /// <summary>A launch flies an orbit this install cannot: round a body it lacks, or past what stock computes with.</summary>
         internal const string NotLoopedOrbit = "orbit";
@@ -211,14 +216,16 @@ namespace Parsek
                 if (flight.Header.PlayerId == playerId)
                     flown[flight.Header.RecordingId] = flight;
             var ships = new Dictionary<string, RivalLoopShip>(StringComparer.Ordinal);
+            int workLeft = MaxLoopWorkPerRival;
             // At the limit a loop that has ended gives way to one that flies.
             foreach (StandingLoop loop in standing.Loops.OrderByDescending(l => l.UntilUT ?? double.PositiveInfinity))
             {
                 if (loop.IsListed)
                 {
-                    if (!CanFly(loop, bodies))
+                    string whyNot = WhyNotFlown(loop, bodies, ref workLeft);
+                    if (whyNot != null)
                     {
-                        Count(notLooped, NotLoopedOrbit, 1);
+                        Count(notLooped, whyNot, 1);
                         continue;
                     }
                     foreach (string id in loop.LoopWays.SelectMany(w => w.Ships).Select(s => s.RecordingId).Distinct())
@@ -251,23 +258,56 @@ namespace Parsek
             }
         }
 
-        // The orbits of the recordings are looked at when their files are opened; these come with the standing.
-        private static bool CanFly(StandingLoop loop, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        // The orbits of the recordings are looked at when their files are opened; these come with the standing. Null when all can
+        // be flown, else why not. Each part is looked at once and each orbit once: the parts of an orbit ask it for a stretch of
+        // time together, whose ends decide (StockOrbitLimits).
+        private static string WhyNotFlown(StandingLoop loop, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, ref int workLeft)
         {
+            var asked = new List<RivalUtWindow>[loop.LoopWays.Count];
             foreach (StandingLoopLaunch launch in loop.Launches)
-                foreach (StandingLoopWayShip ship in loop.LoopWays[launch.Way].Ships)
-                    foreach (StandingLoopPart part in ship.Parts)
-                    {
-                        if (part.Orbit < 0)
-                            continue;
-                        OrbitSegment orbit = launch.Orbits[part.Orbit];
-                        orbit.startUT = part.RecordedUT;
-                        orbit.endUT = part.RecordedUT + part.Seconds;
-                        UnrecordedCoastBridge.BridgeBody? body = bodies(orbit.bodyName);
-                        if (!body.HasValue || !StockOrbitLimits.CanSolve(orbit, body.Value.Rotation.GravParameter))
-                            return false;
-                    }
-            return true;
+            {
+                List<RivalUtWindow> dates = asked[launch.Way];
+                if (dates == null)
+                {
+                    workLeft -= loop.LoopWays[launch.Way].Ships.Sum(s => s.Parts.Count);
+                    if (workLeft < 0)
+                        return NotLeftTooMany;
+                    asked[launch.Way] = dates = DatesOfOrbits(loop.LoopWays[launch.Way]);
+                }
+                workLeft -= dates.Count;
+                if (workLeft < 0)
+                    return NotLeftTooMany;
+                for (int i = 0; i < dates.Count; i++)
+                {
+                    // Named by no part.
+                    if (dates[i].EndUT < dates[i].StartUT)
+                        continue;
+                    OrbitSegment orbit = launch.Orbits[i];
+                    orbit.startUT = dates[i].StartUT;
+                    orbit.endUT = dates[i].EndUT;
+                    UnrecordedCoastBridge.BridgeBody? body = bodies(orbit.bodyName);
+                    if (!body.HasValue || !StockOrbitLimits.CanSolve(orbit, body.Value.Rotation.GravParameter))
+                        return NotLoopedOrbit;
+                }
+            }
+            return null;
+        }
+
+        private static List<RivalUtWindow> DatesOfOrbits(StandingLoopWay way)
+        {
+            var dates = new List<RivalUtWindow>();
+            foreach (StandingLoopWayShip ship in way.Ships)
+                foreach (StandingLoopPart part in ship.Parts)
+                {
+                    while (dates.Count <= part.Orbit)
+                        dates.Add(new RivalUtWindow { StartUT = double.PositiveInfinity, EndUT = double.NegativeInfinity });
+                    if (part.Orbit >= 0)
+                        dates[part.Orbit] = new RivalUtWindow
+                        {
+                            StartUT = Math.Min(dates[part.Orbit].StartUT, part.RecordedUT), EndUT = Math.Max(dates[part.Orbit].EndUT, part.RecordedUT + part.Seconds),
+                        };
+                }
+            return dates;
         }
 
         private void Add(RivalFlightHeader header, StandingRecording row, string cacheDir, RivalPayloadFiles here, IRaceFolder folder)
