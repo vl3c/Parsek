@@ -11,7 +11,7 @@
   Orbit and has 18 points, not 0.
 - **RACE-14 and RACE-26**: `op=tab tab=milestones` before the header is read and the marks are photographed; RACE-14 also photographs the Ranking.
 - **RACE-30a / 30b**: one more picture, `race30-timeline`.
-- **GUI-4**: sixteen Space Race pictures, ten of them of the new tabs, two in the narrowest window; `mock-spacerace-dates-mid-race` is gone.
+- **GUI-4**: seventeen Space Race pictures, ten of them of the new tabs, two in the narrowest window; `mock-spacerace-dates-mid-race` is gone. GREEN 2026-12-27 on 079550dac2 (sixteen of them). Since then the Milestones tab has the words of the two other tabs ("Home from surface", not "Return from the surface") and a picture of the same race, `mock-spacerace-board-season`, and a name in Ranking uses the room its day leaves; owed: one more run, and RACE-9 (red on the old, cut label) and RACE-10.
 
 Seam: `UiAction op=tab window=spacerace tab=ranking|timeline|milestones` (`dates` is gone) and the reading `ListHandles kind=racetimeline`
 (`TestCommandRaceTimelineReadbackTests`; hlib `LISTHANDLES_RACETIMELINE_*`, `ListHandlesSourceSyncTests`). `kind=board` is unchanged.

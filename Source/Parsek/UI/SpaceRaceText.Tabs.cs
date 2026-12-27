@@ -38,25 +38,10 @@ namespace Parsek
         private const string WarpHover = "Click to warp your own game to that day.";
         private const string UnnamedShip = "a ship";
 
-        /// <summary>A milestone under its world's heading: <c>Home from orbit</c>.</summary>
-        internal static string ShortStep(string milestoneId)
-        {
-            string step = milestoneId.Substring(milestoneId.IndexOf('/') + 1);
-            switch (step)
-            {
-                case "ReachedSpace": return "Reach space";
-                case "Flyby": return "Fly-by";
-                case "SurfaceEVA": return "Surface walk";
-                case "ReturnFromOrbit": return "Home from orbit";
-                case "ReturnFromSurface": return "Home from surface";
-                default: return step;
-            }
-        }
-
         /// <summary>Away from a heading: <c>Mun landing</c>, <c>Home from Mun orbit</c>, and of the home world <c>Kerbin orbit</c>, <c>Docking</c>.</summary>
         internal static string ShortMilestone(string milestoneId)
         {
-            string step = ShortStep(milestoneId), world = RaceLadder.BodyOf(milestoneId);
+            string step = Step(milestoneId), world = RaceLadder.BodyOf(milestoneId);
             const string home = "Home from ";
             if (world == null || (world == HomeWorld && step != "Orbit"))
                 return step;

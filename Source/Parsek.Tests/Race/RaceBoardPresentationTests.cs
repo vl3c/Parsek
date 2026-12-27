@@ -284,9 +284,9 @@ namespace Parsek.Tests.Race
             string[] words = Ladder().Select(r => SpaceRaceText.Milestone(r.Id)).ToArray();
             Assert.Equal(words.Distinct(), words);
             Assert.All(words, w => Assert.DoesNotContain("/", w));
-            Assert.Contains("Mun: Land or splash down", words);
+            Assert.Contains("Mun: Landing", words);
             Assert.Contains("Reach space", words);
-            Assert.Contains("Kerbin: Dock in orbit", words);
+            Assert.Contains("Kerbin: Docking", words);
         }
 
         [Fact]

@@ -30,7 +30,7 @@ namespace Parsek.Tests.Race
         {
             int column = ranking.Columns.FindIndex(c => view.Players[c.Player].PlayerId == player);
             return string.Join("; ", ranking.Lines[column].Select(l => l.Date == null ? l.World + (l.IsOpen ? "" : " shut") + " " + l.Points.ToShort()
-                : SpaceRaceText.ShortStep(l.Date.Row.LadderRow.Id) + " " + l.Date.PlaceTaken + (l.IsAhead ? " ahead" : "")));
+                : SpaceRaceText.Step(l.Date.Row.LadderRow.Id) + " " + l.Date.PlaceTaken + (l.IsAhead ? " ahead" : "")));
         }
 
         private static string Gains(IEnumerable<RaceGain> gains)

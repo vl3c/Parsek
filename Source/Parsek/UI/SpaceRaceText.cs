@@ -41,22 +41,36 @@ namespace Parsek
 
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
-        /// <summary>A milestone without its body: <c>Orbit</c>.</summary>
+        /// <summary>A milestone under its world's heading, the same in every tab: <c>Home from orbit</c>.</summary>
         internal static string Step(string milestoneId)
         {
-            string step = milestoneId.Substring(milestoneId.IndexOf('/') + 1);
+            string step = StepOf(milestoneId);
             switch (step)
             {
                 case "ReachedSpace": return "Reach space";
-                case "Flyby": return "Fly by";
-                case "Orbit": return "Orbit";
-                case "Landing": return "Land or splash down";
-                case "SurfaceEVA": return "Step out or plant a flag";
-                case "Docking": return "Dock in orbit";
-                case "ReturnFromOrbit": return "Return from orbit";
-                case "ReturnFromSurface": return "Return from the surface";
+                case "Flyby": return "Fly-by";
+                case "SurfaceEVA": return "Surface walk";
+                case "ReturnFromOrbit": return "Home from orbit";
+                case "ReturnFromSurface": return "Home from surface";
                 default: return step;
             }
+        }
+
+        /// <summary>What else counts for it; null when its name says it all.</summary>
+        internal static string StepHover(string milestoneId)
+        {
+            switch (StepOf(milestoneId))
+            {
+                case "Landing": return "Land or splash down.";
+                case "SurfaceEVA": return "Step out or plant a flag.";
+                case "Docking": return "Dock in orbit.";
+                default: return null;
+            }
+        }
+
+        private static string StepOf(string milestoneId)
+        {
+            return milestoneId.Substring(milestoneId.IndexOf('/') + 1);
         }
 
         /// <summary>With its body: <c>Mun: Orbit</c>.</summary>

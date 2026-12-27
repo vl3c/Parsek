@@ -555,7 +555,7 @@ namespace Parsek
                 return;
             }
             Text(new Rect(line.x + StepIndent, line.y, SpaceRaceColumns.MilestoneWidth - StepIndent, line.height),
-                SpaceRaceText.Step(row.Row.LadderRow.Id), cell);
+                new GUIContent(SpaceRaceText.Step(row.Row.LadderRow.Id), SpaceRaceText.StepHover(row.Row.LadderRow.Id)), cell);
             for (int i = 0; i < row.Cells.Length; i++)
             {
                 if (row.Cells[i].Date != null)

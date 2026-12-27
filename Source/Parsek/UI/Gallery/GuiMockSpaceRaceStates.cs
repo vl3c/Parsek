@@ -39,6 +39,8 @@ namespace Parsek.UI.Gallery
                 new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere",
                     "ClaimStatus.ToolMarked", "ClaimStatus.UncountedParts", "ClaimStatus.AfterSaveMark", "ClaimStatus.NotInOrbit" },
                 MidRace));
+            into.Add(New("spacerace.board.season", Milestones, "The race of the pictures of the two other tabs.",
+                new string[0], Season));
             into.Add(New("spacerace.board.after-the-end", Milestones,
                 "A race with no retakes after its end: a retake, one that cannot be checked, dates that came late, and one first shared after the end.",
                 new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd", "ClaimStatus.ArrivedLate" }, AfterTheEnd));
