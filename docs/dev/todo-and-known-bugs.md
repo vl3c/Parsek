@@ -45,11 +45,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT: a flight that goes on from a committed one logs an error about missing science that is not missing [FILED 2026-12-26 from the owner's Duna flight; career log only, no value changes, low; OPEN]
+## ~~FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT~~: a flight that goes on from a committed one logs an error about missing science that is not missing [FIXED 2026-12-27, not flown yet: unit tests only; a career lane that goes on from a committed flight with sent science would show it; FILED 2026-12-26 from the owner's Duna flight; career log only, no value changes, low; OPEN]
 
-- Seen (`logs/flights/steam-2026-12-26_1644/KSP.log` on the owner's PC, 16:30:14): `Earnings reconciliation (sci): store delta=104.1 vs ledger emitted delta=0.0` and an ERROR dump, for the recording 97621382 of "Duna 6 - RL Probe". The check after the ledger walk in the same frame found no mismatch, and the science total stood right.
-- Cause: the flight went on from the committed recording, so its tree was committed a second time. The recording's three transmissions (32.9, 21.9 and 49.3) were already in the ledger, so this commit added no row for them. `ReconcileEarningsWindow` still counts their events on the one side and only the rows of this commit on the other.
-- Way out: count an event whose row is already in the ledger for the same recording on both sides, or skip a recording that this commit kept whole.
+- What was wrong: a flight that goes on from a committed recording commits it a second time. The recording's three transmissions were already in the ledger, so this commit filed no row for them, while `ReconcileEarningsWindow` still counted their events. The log then said 104.1 science was missing. The values were right all along.
+- Fix (`FoldAlreadyFiledScienceRows`): the check also counts the science rows an earlier commit of the SAME recording filed, each only beside its own event (same recording, same reason, same moment), and with the amount the row credits. An event with no row, a row of another recording and a row with another amount still log the error.
+- Left as it is: the money and reputation half of the check. A second commit whose recording completed a contract or a milestone could log the same kind of false line; no log shows one.
 
 ---
 
