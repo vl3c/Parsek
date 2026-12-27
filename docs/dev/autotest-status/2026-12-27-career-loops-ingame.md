@@ -16,11 +16,11 @@ of the launch, so there is no rewatch to compare the drawn parts with; places, t
 calculated flight. The lanes gate that the watches ran and were sampled; the ghosts are judged offline. Before a flight,
 `compare_ghost_samples.py --dry 3` compares the samples of the calculated flight itself: ok for CLG-2, planned for CLG-3
 (what it turns and aims). For CLG-4 one recording has no ghost snapshot and its parts were held to nothing; they are counted from its
-vessel snapshot now, as the game does; the flown runs are not compared with it yet. A stretch the game bends by over 40 m between two points counts
-only when the speeds recorded at its two points bear the bend out; the main ship of CLG-2 has one of 46 m in its flown samples (the flown runs are not compared with this check yet either). The part counts of every flight, and where the game bends the way between two recorded points,
+vessel snapshot now, as the game does. A stretch the game bends by over 40 m between two points counts
+only when the speeds recorded at its two points bear the bend out; the main ship of CLG-2 has one of 46 m in its flown samples, which is borne out. The part counts of every flight, and where the game bends the way between two recorded points,
 are in the expectations since the second round.
 
-The calculated check was wrong in two places (corrected 2026-12-28, not built yet). In missions 38 and 40 it called a rover of
+The calculated check was wrong in two places (corrected 2026-12-28). In missions 38 and 40 it called a rover of
 another mission missing after the seconds recorded at its undock; the rules say that nothing is drawn of it after its last
 recording, and that it is left out between two recordings while the real one is there. In mission 32 its map took the straight way over 55 minutes that nobody recorded; it takes the coast that
 bridges them now, as the game's map does.
@@ -37,8 +37,24 @@ The second time CLG-4 passed: both runs of the route were followed through their
 focus stands on the Mun, and after a watch the game put it back 1.7 m into the ground, which threw it up (a fault of the game, fixed on
 its own branch), so the next watch was refused (`NOT_WHILE_ABOUT_TO_CRASH`). CLG-3 followed launch 1 to its end, but there the watch ended
 by itself (`GhostNearShip`): the ship in focus stands where the loop lands, and a watch ends within 150 km of it. Both lanes now put
-that ship on an orbit round the Sun first, and the career lanes have a relay in focus that is there already. The samples of this round are not
-compared yet.
+that ship on an orbit round the Sun first, and the career lanes have a relay in focus that is there already.
+
+All eight flown runs were compared on 2026-12-28 with the part counts and the bend check. No main ship has a fault.
+
+- **Docks.** CLG-4, both runs of the route: 3 s before the dock, where the lane ends its watch, the ship is held beside the real station with
+  28 of 28 parts, 3.7 m from it. The hold moves it 5 m from the calculated place, as planned.
+- **Landings.** CLG-3, launch 1: on its place within a millimetre 0.5 s before and at the touchdown on Duna, 14 of 14 parts. The landing of
+  CLG-2 is not measured: its samples end 6 and 9 s before it, on their place.
+- **Dropped stages.** CLG-2 has two that stand 400 and 418 m aside in its first run, one of them 29 m in the second. The game that flew them did
+  not have the fix of GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT: the turn of Kerbin in the 2.8, 3.0 and 9.2 s since their last point gives
+  these distances. The four faults of the CLG-1 rewatches are the same. The same two stages also rush ahead at 600 m/s there, as calculated:
+  GHOST-STAGE-RUSHES-TO-ITS-PREDICTED-PATH.
+- **The comparison was wrong once.** It called a burn of CLG-3 another shape than recorded, because the samples on both sides were less than 0.2 s
+  away; it takes the next ones now.
+
+Of the calculated flights compared with the recording (`--dry 3`), missions 11, 21 and 44 have no fault; mission 47 has three:
+GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP (3.4 km), and two stages that stand still for a moment before a stored orbit and
+jump 24 and 307 m. All three are fixed on branch `ghost-joint-steps-2`, not yet in this one.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
