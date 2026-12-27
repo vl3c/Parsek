@@ -136,7 +136,7 @@ namespace Parsek
             trackSections = new List<TrackSection>(flown.trackSections.Count);
 
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
-            double hangStep = HangStep(move, bodies);
+            double hangStep = HangStep(flown, move, bodies);
             double drawnUntil = double.NaN;
             for (int i = 0; i < parts.Count; i++)
             {
@@ -362,18 +362,18 @@ namespace Parsek
         private const double HangStepDegrees = 0.05;
         private const int MostHangSamples = 7200;
 
-        private static double HangStep(RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        private static double HangStep(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             double degrees = 0.0;
             foreach (StandingLoopPart part in move.Flies.Parts)
-                if (part.InSpace && part.Orbit >= 0)
-                    degrees += part.Seconds * DegreesPerSecond(move.Told.Orbits[part.Orbit].bodyName, bodies);
+                if (part.InSpace)
+                    degrees += part.Seconds * DegreesPerSecond(part.Orbit >= 0 ? move.Told.Orbits[part.Orbit].bodyName : PoseAt(flown, part.RecordedUT)?.bodyName, bodies);
             return Math.Max(HangStepDegrees, degrees / MostHangSamples);
         }
 
         private static double DegreesPerSecond(string body, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
-            double day = Math.Abs(bodies(body)?.Rotation.RotationPeriod ?? 0.0);
+            double day = body == null ? 0.0 : Math.Abs(bodies(body)?.Rotation.RotationPeriod ?? 0.0);
             return day > 0.0 ? 360.0 / day : 0.0;
         }
 
@@ -407,7 +407,6 @@ namespace Parsek
             at.ut = part.RecordedFrom;
             at.velocity = Vector3.zero;
             double lasts = part.UntilUT - part.FromUT;
-            // Without an orbit it is not counted in the step.
             int steps = (int)Math.Max(1.0, Math.Min(MostHangSamples, Math.Ceiling(lasts * DegreesPerSecond(at.bodyName, bodies) / step)));
             var frames = new List<TrajectoryPoint>(steps + 1);
             for (int i = 0; i <= steps; i++)
