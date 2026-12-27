@@ -50,17 +50,21 @@ namespace Parsek
         /// <summary>The place and the points; without points the words stand there.</summary>
         internal bool HasPlace, HasBox;
 
+        /// <param name="dayWidth">Of the day's text, which stands right in its place, so a name can use what is left of it; 0 for no day.</param>
+        /// <param name="placeWidth">Of the place's text, the same way.</param>
         /// <param name="wordWidth">0 for a date without words.</param>
-        internal static SpaceRaceLinePlaces For(float width, bool hasDay, bool scores, float wordWidth)
+        internal static SpaceRaceLinePlaces For(float width, float dayWidth, bool scores, float placeWidth, float wordWidth)
         {
             const float tail = SpaceRaceSeats.PlaceWidth + SpaceRaceSeats.BoxWidth;
             float beside = width - SpaceRaceSeats.BoxWidth - wordWidth;
             if (scores && wordWidth > 0f && beside >= LeastNameWidth)
                 return new SpaceRaceLinePlaces { NameWidth = beside, WordX = beside, WordEnd = width - SpaceRaceSeats.BoxWidth, HasBox = true };
-            float end = width - (scores ? tail : Mathf.Max(wordWidth, tail)), dayX = hasDay ? end - SpaceRaceSeats.DayWidth : 0f;
+            float end = width - (scores ? tail : Mathf.Max(wordWidth, tail)), dayX = dayWidth > 0f ? end - SpaceRaceSeats.DayWidth : 0f;
             return new SpaceRaceLinePlaces
             {
-                NameWidth = hasDay ? dayX : end, DayX = dayX, WordX = scores ? 0f : end, WordEnd = width, HasPlace = scores, HasBox = scores,
+                NameWidth = dayWidth > 0f ? end - Mathf.Min(dayWidth, SpaceRaceSeats.DayWidth)
+                    : scores ? width - SpaceRaceSeats.BoxWidth - Mathf.Min(placeWidth, SpaceRaceSeats.PlaceWidth) : end,
+                DayX = dayX, WordX = scores ? 0f : end, WordEnd = width, HasPlace = scores, HasBox = scores,
             };
         }
     }
@@ -320,6 +324,11 @@ namespace Parsek
                 warps.AskForWarp((date.When.Day - 1) * (double)view.Calendar.Day);
         }
 
+        private static float WidthOf(string text, GUIStyle style)
+        {
+            return text.Length == 0 ? 0f : style.CalcSize(new GUIContent(text)).x;
+        }
+
         private LineTexts TextsOf(RaceDateView date, string name, float width, bool isAhead, bool hasDay)
         {
             LineTexts line;
@@ -327,13 +336,14 @@ namespace Parsek
                 return line;
             bool canWarp = isAhead && galleryView == null && warps.CanAskForWarp;
             string word = SpaceRaceText.DateWord(date.Entry);
-            SpaceRaceLinePlaces places = SpaceRaceLinePlaces.For(width, hasDay, date.Entry.Scores,
-                word.Length == 0 ? 0f : mutedRight.CalcSize(new GUIContent(word)).x);
+            string day = RaceText.Day(date.When), place = date.PlaceTaken > 0 ? RaceText.PlaceName(date.PlaceTaken) : "";
+            SpaceRaceLinePlaces places = SpaceRaceLinePlaces.For(width, hasDay ? WidthOf(day, mutedRight) : 0f, date.Entry.Scores,
+                WidthOf(place, date.PlaceTaken == 1 ? boldRight : mutedRight), WidthOf(word, mutedRight));
             return lineTexts[date] = new LineTexts
             {
                 Name = new GUIContent(Shortened(name, places.NameWidth, cell), SpaceRaceText.DateHover(view, date, SightOf(date), canWarp)),
                 DateWord = word, Places = places,
-                Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? RaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToBox(), CanWarp = canWarp,
+                Day = day, PlaceWord = place, Points = date.Points.ToBox(), CanWarp = canWarp,
             };
         }
 
@@ -476,7 +486,7 @@ namespace Parsek
                         Fill(at, AheadColor);
                     at.x += StepIndent / 2f;
                     at.width -= StepIndent / 2f;
-                    DrawReached(at, line.Date, SpaceRaceText.ShortStep(line.Date.Row.LadderRow.Id), line.IsAhead, seats.HasDay);
+                    DrawReached(at, line.Date, SpaceRaceText.Step(line.Date.Row.LadderRow.Id), line.IsAhead, seats.HasDay);
                     continue;
                 }
                 Word(at, Arrow(line.IsOpen) + line.World, bold);

@@ -112,17 +112,18 @@ namespace Parsek.Tests.Race
         // --- the line of a milestone in the columns ---
 
         [Theory]
-        [InlineData(238f, true, true, 0f, 100f, 100f, 0f, true, true)] // name, day, place, points
-        [InlineData(145f, false, true, 0f, 75f, 0f, 0f, true, true)]
-        [InlineData(238f, true, false, 60f, 100f, 100f, 168f, false, false)] // the words in the place of both
-        [InlineData(145f, false, false, 60f, 75f, 0f, 75f, false, false)]
-        [InlineData(145f, false, false, 76f, 69f, 0f, 69f, false, false)]
-        [InlineData(238f, true, true, 90f, 114f, 0f, 114f, false, true)] // after the end: in the place of the day and the 1st
-        [InlineData(214f, false, true, 90f, 90f, 0f, 90f, false, true)]
-        [InlineData(145f, false, true, 90f, 75f, 0f, 0f, true, true)] // no room beside the name
-        public void WhereThePartsOfALineStand(float width, bool hasDay, bool scores, float word, float name, float dayX, float wordX, bool place, bool box)
+        [InlineData(238f, 44f, true, 26f, 0f, 124f, 100f, 0f, true, true)] // name, day, place, points
+        [InlineData(238f, 90f, true, 26f, 0f, 100f, 100f, 0f, true, true)] // a day wider than its place
+        [InlineData(145f, 0f, true, 26f, 0f, 85f, 0f, 0f, true, true)]
+        [InlineData(238f, 44f, false, 0f, 60f, 124f, 100f, 168f, false, false)] // the words in the place of both
+        [InlineData(145f, 0f, false, 0f, 60f, 75f, 0f, 75f, false, false)]
+        [InlineData(145f, 0f, false, 0f, 76f, 69f, 0f, 69f, false, false)]
+        [InlineData(238f, 44f, true, 26f, 90f, 114f, 0f, 114f, false, true)] // after the end: in the place of the day and the 1st
+        [InlineData(214f, 0f, true, 26f, 90f, 90f, 0f, 90f, false, true)]
+        [InlineData(145f, 0f, true, 26f, 90f, 85f, 0f, 0f, true, true)] // no room beside the name
+        public void WhereThePartsOfALineStand(float width, float dayText, bool scores, float placeText, float word, float name, float dayX, float wordX, bool place, bool box)
         {
-            SpaceRaceLinePlaces at = SpaceRaceLinePlaces.For(width, hasDay, scores, word);
+            SpaceRaceLinePlaces at = SpaceRaceLinePlaces.For(width, dayText, scores, placeText, word);
             Assert.Equal(new object[] { name, dayX, wordX, place, box }, new object[] { at.NameWidth, at.DayX, at.WordX, at.HasPlace, at.HasBox });
         }
 

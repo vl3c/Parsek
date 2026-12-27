@@ -464,8 +464,13 @@ namespace Parsek.UI.Gallery
             else if (tab == TimelineTab)
                 AppendTimeline(mock.View, into);
             else
+            {
+                // A name can be cut in a narrow column.
+                if (!mock.IsNarrow)
+                    Add(into, SpaceRaceText.Name(mock.View.Players[mock.View.Players.Count - 1]));
                 foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock))
                     Add(into, date.Value);
+            }
         }
 
         // The names over the columns, the last first, which tells the races apart. In the narrowest window a wide
