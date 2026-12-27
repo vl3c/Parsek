@@ -1638,6 +1638,13 @@ game's own delta-v readout (the stock Delta-V app, `Vessel.VesselDeltaV`) as sna
   engine spent nothing: its cell stays empty and it never makes the total unknown (RCS alone counts
   as no engine, because the game's figures leave RCS out). The stock Delta-V app can be switched off in
   the game settings; then no figures exist and the Profile falls back to the estimate of 4.6.
+  The game reads 0 for a ship whose current-stage engine is switched off, tanks full or not
+  (`DeltaVStageInfo` skips an engine that is not ignited). The Profile puts such readings right when
+  it is built and never in the recording (`DeltaVSnapshotList.WithoutEngineOffZeros`): a 0 with no
+  burn, staging, separation, dock, undock, EVA, board or moved part since the last reading takes that
+  reading's figures; a 0 that starts a new stretch and is followed by a higher reading with no such
+  event between them is unknown. A 0 read after a burn stays 0 (empty tanks). Known limit: a ship
+  flown only with its engine off since its last dock or undock still shows 0.
   Known limit: an engine with two modes (the RAPIER) changes the game's vacuum figure when it
   switches mode, with no fuel used and no reading taken at the switch, so the change counts as Spent.
 - Storage: an optional `DELTAV` child node of each recording's metadata node, one `SNAPSHOT` value

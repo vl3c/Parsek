@@ -66,6 +66,7 @@ namespace Parsek
             inputs.Text(rec.EndBiome);
             inputs.Text(rec.TerminalOrbitBody);
             inputs.Number(rec.TerminalStateValue.HasValue ? (long)rec.TerminalStateValue.Value : -1L);
+            inputs.Flag(RecordingChainQueries.EndingWasFlownPast(rec));
             ReadPhase(inputs, rec);
             if (inputs.End())
             {

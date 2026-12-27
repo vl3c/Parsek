@@ -620,6 +620,7 @@ namespace Parsek
                         GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: !endTooOld);
 
                 bool explosionDue = !loopEndpointRetired
+                && !flags.endIsLinkedOldTip
                 && !state.explosionFired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                     traj, ResolveLoopPlaybackEndpointUT(traj));
@@ -1219,6 +1220,7 @@ namespace Parsek
                 {
                     double endUT = GhostPlaybackLogic.ResolveOverlapCopyEndUT(ends, traj);
                     bool explodesAtEnd = !ovState.explosionFired
+                        && !flags.endIsLinkedOldTip
                         && GhostPlaybackLogic.OverlapCopyExplodes(ends, traj);
                     GhostPlaybackLogic.WatchedCopyEnd watchedEnd =
                         GhostPlaybackLogic.DecideWatchedCopyEnd(ends, cycle, explodesAtEnd);
