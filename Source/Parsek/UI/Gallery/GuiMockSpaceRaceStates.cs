@@ -46,7 +46,7 @@ namespace Parsek.UI.Gallery
                 "After the end, the board of now: dates with 0 points and after the end, and a player each with other settings, changed files and not scoring.",
                 new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words));
             into.Add(New("spacerace.board.narrow", Milestones, "The same in the narrowest window: the time of day goes, the words stay.",
-                new[] { "ClaimStatus.ToolMarked" }, Words, SpaceRaceWindowUI.MinWindowWidth, 520));
+                new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words, SpaceRaceWindowUI.MinWindowWidth, 520));
             into.Add(New("spacerace.board.final", Milestones, "The final board of a race with two winners.",
                 new string[0], FinalBoard));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
