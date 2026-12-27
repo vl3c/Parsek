@@ -39,7 +39,7 @@ id = "IR-19-timeline-warp-back-with-a-route-on"
 tier = "operator"
 description = "The Timeline's Warp to with a supply route running: on rover-route-recorded the date goes forward across four docks, back to before them, across them again (one at 10x, three by the button), and back to just after the first. At each date the route's runs and the endpoint's tank are what that date should have, each run made once. The four GuiMock in-game cells ride at the end."
 instanceProfile = "stock-minimal"
-tags = ["IR-19", "logistics", "route", "timeline", "warp-to-time", "rewind-to-launch", "timeline-ops", "ui-action", "ingame-batch", "recorded-fixture", "pending-flight"]
+tags = ["IR-19", "logistics", "route", "timeline", "warp-to-time", "rewind-to-launch", "timeline-ops", "ui-action", "ingame-batch", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-route-recorded"

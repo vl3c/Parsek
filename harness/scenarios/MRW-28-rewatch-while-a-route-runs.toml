@@ -37,7 +37,7 @@ id = "MRW-28-rewatch-while-a-route-runs"
 tier = "operator"
 description = "Mission Rewatch with a supply route running: on rover-route-recorded the rover route delivers once while a Jumping Flea flies; the Flea's flight is rewatched from before that delivery, the delivery is repeated inside the visit, and after the return the route stands at one delivery again and makes the next one exactly once."
 instanceProfile = "stock-minimal"
-tags = ["MRW-28", "rewatch", "far-watch", "logistics", "route", "timeline-ops", "recorded-fixture", "save-compare", "pending-flight"]
+tags = ["MRW-28", "rewatch", "far-watch", "logistics", "route", "timeline-ops", "recorded-fixture", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-route-recorded"
