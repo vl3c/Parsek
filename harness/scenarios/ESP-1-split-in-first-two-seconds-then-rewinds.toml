@@ -42,8 +42,6 @@ tags = ["ESP-1", "early-separation", "undock", "rewind", "rewind-to-launch", "ti
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
 injectedRecordings = "none"
 craft              = []
-# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
-trackingStationIntroDone = true
 
 [driver]
 kind = "seam"
