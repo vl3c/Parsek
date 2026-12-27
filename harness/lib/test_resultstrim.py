@@ -23,6 +23,7 @@ for _p in (HARNESS_ROOT, HERE, os.path.join(HARNESS_ROOT, "tools")):
         sys.path.insert(0, _p)
 
 import hlib  # noqa: E402
+import partparity as pp  # noqa: E402
 import resultstrim as rt  # noqa: E402
 import run  # noqa: E402
 import trim_results as tr  # noqa: E402
@@ -97,31 +98,6 @@ class DecideTests(unittest.TestCase):
 
 def _case(cid, part, verdict="pass", reasons=()):
     return {"caseId": cid, "part": part, "verdict": verdict, "reasons": list(reasons)}
-
-
-class PartPictureTests(unittest.TestCase):
-    def test_only_pictures_of_green_parts_go(self):
-        v = rt.read_sweep_verdicts({"invalidSubkind": None, "cases": [
-            _case("green.0--a--1", "Green.0"), _case("red--a--2", "Red"),
-            _case("red--b--3", "Red", "fail"), _case("yellow--a--4", "Yellow", "warn"),
-            _case("noted--a--5", "Noted", "pass", ["owner-flagged:x"]),
-            _case("paged--a--6", "Paged"), _case("other--a--7", "Other")],
-            "pageStates": {"paged--a--6": {"state": "amber"}}})
-        names = ["green.0--a--1.png", "green.0--a--1.thumb.png", "green.0--a--1.part.json",
-                 "red--a--2.png", "red--b--3.png", "yellow--a--4.png", "noted--a--5.png",
-                 "paged--a--6.png", "other--a--7.png", "unknown--a--8.png", "manifest.json"]
-        self.assertEqual(rt.select_green_pictures(names, v, {"Other"}),
-                         ["green.0--a--1.png", "green.0--a--1.thumb.png"])
-
-    def test_untrusted_verdicts_read_as_none(self):
-        for doc in (None, [], {}, {"cases": [{"caseId": "x"}]}):
-            self.assertIsNone(rt.read_sweep_verdicts(doc), doc)
-
-    def test_an_invalid_sweep_keeps_its_pictures_and_its_flags(self):
-        v = rt.read_sweep_verdicts({"invalidSubkind": "parity-controls", "cases": [
-            _case("a--1", "A"), _case("b--1", "B", "fail")]})
-        self.assertEqual(v.flagged_parts, {"B"})
-        self.assertEqual(rt.select_green_pictures(["a--1.png"], v, ()), [])
 
 
 class _Box(unittest.TestCase):
@@ -235,7 +211,7 @@ class PlanAndDeleteTests(_Box):
         for rid, doc in ((OLD_PP, green), (other_run, other_doc)):
             d = os.path.join(self.results, rid + "_partparity", "pp1")
             if doc is not None:
-                self._write(os.path.join(d, tr.VERDICTS_FILE), json.dumps(doc).encode())
+                self._write(os.path.join(d, pp.VERDICTS_FILE), json.dumps(doc).encode())
             self._write(os.path.join(d, "a--1.png"))
             self._write(os.path.join(d, "b--1.png"))
         self._write(os.path.join(self.archive, OLD_PP, OLD_PP + ".json"),
@@ -251,6 +227,15 @@ class PlanAndDeleteTests(_Box):
             with self.subTest(rid=rid):
                 self.assertEqual(self._part_pictures(rid, doc), ["b--1.png"])
                 shutil.rmtree(os.path.join(self.results, rid + "_partparity"))
+
+    def test_a_thinned_sweep_is_marked_for_the_viewer(self):
+        self._part_pictures("odd name", {"cases": [_case("a--1", "A", "fail")]})
+        plan = self._plan()
+        plan.items = [i for i in plan.items if "_partparity" in i.path]
+        self.assertEqual(tr.apply_plan(plan, NOW)[0], 1)
+        d = os.path.join(self.results, OLD_PP + "_partparity", "pp1")
+        self.assertEqual(sorted(os.listdir(d)),
+                         sorted(["a--1.png", pp.THINNED_MARKER, pp.VERDICTS_FILE]))
 
     def test_a_sweep_without_readable_verdicts_keeps_every_part_picture(self):
         self.assertEqual(self._part_pictures(OLD_PP + "_a2", None), [])

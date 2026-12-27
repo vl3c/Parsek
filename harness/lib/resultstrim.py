@@ -14,9 +14,9 @@ A run is touched only when EVERY one of these holds; anything unknown keeps it:
 * no document cites it (``citation_stamps``) and no ``<runId>.keep`` file marks it.
 
 Result files, logs, contact sheets and sidecars are never touched. Of the part comparison
-pictures only those of parts that passed go: every picture of a part that failed, warned or
-was flagged in ANY sweep still in the results dir stays, and while one of those sweeps has no
-readable verdicts no part picture goes at all.
+pictures only those of green parts go, by the rule run.py's own retention uses
+(``partparity.read_sweep_pictures`` / ``select_green_pictures``) over every sweep still in the
+results dir; while one of those has no readable verdicts no part picture goes at all.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Iterable, List, Optional, Sequence, Set, Tuple
 
 KEEP_DAYS = 3
 KEEP_DAYS_NOT_PASS = 14
@@ -120,61 +120,6 @@ def select_shots_files(run_id: str, names: Sequence[str], ksp_log_archived: bool
         n for n in names if n.lower().endswith(PICTURE_SUFFIXES)]
     if ksp_log_archived and "KSP.log" in names:
         out.append("KSP.log")
-    return sorted(out)
-
-
-def _non_empty_keys(value: Any) -> Set[str]:
-    if isinstance(value, dict):
-        return {str(k) for k in value}
-    return {str(v) for v in value} if isinstance(value, (list, tuple)) else set()
-
-
-@dataclass(frozen=True)
-class SweepVerdicts:
-    """One ``partparity-verdicts.json``: every case's part, and the parts not to touch."""
-    part_of: Dict[str, str]
-    flagged_parts: FrozenSet[str]
-    # False for an invalid sweep: its flags count, its own pictures stay.
-    trusted: bool = True
-
-
-def read_sweep_verdicts(doc: Any) -> Optional[SweepVerdicts]:
-    """None when the document cannot name every red and yellow part of its sweep."""
-    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
-        return None
-    special = (_non_empty_keys(doc.get("pageStates")) | _non_empty_keys(doc.get("ownerFlagged"))
-               | _non_empty_keys((doc.get("recompute") or {}).get("mismatches")))
-    part_of: Dict[str, str] = {}
-    flagged: Set[str] = set()
-    for case in doc["cases"]:
-        if not isinstance(case, dict) or not case.get("caseId") or not case.get("part"):
-            return None
-        cid, part = str(case["caseId"]), str(case["part"])
-        part_of[cid] = part
-        if case.get("verdict") != "pass" or case.get("reasons") or cid in special:
-            flagged.add(part)
-    return SweepVerdicts(part_of, frozenset(flagged), doc.get("invalidSubkind") is None)
-
-
-def select_green_pictures(names: Sequence[str], verdicts: SweepVerdicts,
-                          flagged_anywhere: Iterable[str]) -> List[str]:
-    """The pictures of one sweep dir that go: ``<caseId>.<...>.png`` of a part flagged in no
-    sweep. A picture of no known case stays."""
-    if not verdicts.trusted:
-        return []
-    flagged = set(flagged_anywhere) | set(verdicts.flagged_parts)
-    out = []
-    for name in names:
-        if not name.lower().endswith(PICTURE_SUFFIXES):
-            continue
-        # A case id may hold dots (``decoupler.0--basic--0106ee70``): longest prefix first.
-        stem = name
-        while "." in stem:
-            stem = stem.rsplit(".", 1)[0]
-            if stem in verdicts.part_of:
-                if verdicts.part_of[stem] not in flagged:
-                    out.append(name)
-                break
     return sorted(out)
 
 

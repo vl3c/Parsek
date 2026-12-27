@@ -27,7 +27,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 **Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay. `run.py` calls it for its own worktree only while the owner's switch file is on.
 
-**Open, the owner's call:** the older count-based passes in `run.py` do not know these limits: `_prune_partparity_dirs` removes whole sweeps past the newest 6, red and yellow pictures included, and all of them remove cited flights.
+**Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
 
 ---
 

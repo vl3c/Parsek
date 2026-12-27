@@ -35,9 +35,9 @@ if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
 import hlib  # noqa: E402
+import partparity as pp  # noqa: E402
 import resultstrim as rt  # noqa: E402
 
-VERDICTS_FILE = "partparity-verdicts.json"
 LAST_FILE = ".trim-last"
 LOG_FILE = "trim-log.jsonl"
 # Tracked text that can cite a run. harness/coverage is left out: duration.json lists the
@@ -205,7 +205,7 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
         if parts and os.path.isdir(path) and not _is_link(path):
             runs.setdefault(parts[0], []).append((name, parts[1]))
 
-    sweeps: Dict[str, Optional[rt.SweepVerdicts]] = {}
+    sweeps: Dict[str, Optional[pp.SweepPictures]] = {}
     flagged: Set[str] = set()
     # Every sweep dir counts here, whatever its name: a flag nobody read is a red part lost.
     for name in sorted(names):
@@ -215,7 +215,7 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
         for label in sorted(os.listdir(sweep_dir)):
             label_dir = os.path.join(sweep_dir, label)
             if os.path.isdir(label_dir):
-                v = rt.read_sweep_verdicts(_read_json(os.path.join(label_dir, VERDICTS_FILE)))
+                v = pp.read_sweep_pictures(_read_json(os.path.join(label_dir, pp.VERDICTS_FILE)))
                 sweeps[label_dir] = v
                 if v is not None:
                     flagged |= v.flagged_parts
@@ -250,7 +250,7 @@ def build_plan(results_dir: str, archive_root: str, citations: Callable[[], Set[
                 else:
                     chosen = [(d, f) for d, v in sweeps.items()
                               if flags_known and os.path.dirname(d) == path
-                              for f in rt.select_green_pictures(os.listdir(d), v, flagged)]
+                              for f in pp.select_green_pictures(os.listdir(d), v, flagged)]
                 for d, f in chosen:
                     p = os.path.join(d, f)
                     plan.items.append(Item(run_id, p, os.path.getsize(p), False))
@@ -282,6 +282,11 @@ def apply_plan(plan: Plan, now: float, keep_days: float = rt.KEEP_DAYS) -> Tuple
                             (os.path.getsize(item.path), os.path.getmtime(item.path)))
             if size != item.bytes or newest > cutoff:
                 raise OSError("changed since the plan")
+            if top[1] == "partparity":
+                # First, so no viewer site is built from a half-thinned sweep.
+                with open(os.path.join(os.path.dirname(item.path), pp.THINNED_MARKER), "w",
+                          encoding="utf-8") as fh:
+                    fh.write("The pictures of green parts were removed by tools/trim_results.py.\n")
             if item.is_dir:
                 shutil.rmtree(item.path)
             else:
