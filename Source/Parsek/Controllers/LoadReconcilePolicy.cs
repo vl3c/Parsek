@@ -331,6 +331,12 @@ namespace Parsek
                     new KnownLoadInitiator(2, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
                         "in-game quickload helpers; Cold after PrepareForIsolatedBatchFlightBaselineRestore (batch baseline restore)")
                 },
+                {
+                    "InGameTests/RaceSaveLockInGameTests.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "reads a locked race save to check that stock opens or refuses it; the loaded game is never "
+                        + "started, so no OnLoad runs (InSession is what a start of it would be)")
+                },
             };
 
         /// <summary>

@@ -182,6 +182,8 @@ namespace Parsek.Tests.Race
             Assert.Equal("You are on day 4. What is below has already been flown.", SpaceRaceText.YourDay(race.Build(4)));
             // Hidden launches are not below.
             Assert.Equal("You are on day 6.", SpaceRaceText.YourDay(race.Build(6, launches: false)));
+            // Launches that are not shown were flown all the same.
+            Assert.Equal("You are on day 6.", SpaceRaceText.YourDay(new Flown(Ana).Launch(Ana, "Flea", 2).Build(6, launches: false)));
         }
 
         [Fact]

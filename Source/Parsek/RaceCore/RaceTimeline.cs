@@ -98,7 +98,7 @@ namespace Parsek
             var timeline = new RaceTimeline { view = view, Columns = RaceColumn.Of(view), Today = Math.Max(1, RaceDate.Of(nowUT, view.Calendar).Day) };
             for (int column = 0; column < timeline.Columns.Count; column++)
                 timeline.Place(column, launches);
-            timeline.IsEmpty = timeline.days.Count == 0;
+            timeline.IsEmpty = timeline.days.Count == 0 && view.Launches.Count == 0 && !view.Players.Exists(p => p.HasFlown && !p.IsLocal);
             timeline.Ahead = timeline.WhoIsAhead();
             timeline.MakeRows(turned, foldAbove);
             return timeline;
