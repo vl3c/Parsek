@@ -112,8 +112,8 @@ namespace Parsek.TestCommands
 
         private static string Later(RaceBoard board, BoardRow row)
         {
-            string later = string.Join(",", Enumerable.Range(0, row.Cells.Length).Where(p => row.Cells[p].Place > 1)
-                .Select(p => board.Players[p].PlayerId + ":" + Int(row.Cells[p].Place) + ":" + row.Cells[p].Points.ToDisplay()));
+            string later = string.Join(",", Enumerable.Range(0, row.Cells.Length).Where(p => row.Cells[p].PlaceTaken > 1)
+                .Select(p => board.Players[p].PlayerId + ":" + Int(row.Cells[p].PlaceTaken) + ":" + row.Cells[p].Points.ToDisplay()));
             return later.Length > 0 ? later : NoneValue;
         }
 

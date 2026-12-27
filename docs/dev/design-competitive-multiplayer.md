@@ -364,7 +364,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - Words replace the one-letter marks, only where needed (decision card; 7.13, R7-09).
 - "we need notification messages in the color of the player when they do something for the first time (when that event gets
   synced basically)". This replaces, for what the others do, the ruling of 2026-11-15 that a first is announced only
-  when a rival is involved (Q-14; 7.8, R7-10).
+  when a rival is involved (Q-14; 7.8, R7-10; built 2026-12-26).
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
 - A friend's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
   replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12).
@@ -1005,9 +1005,10 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
   MOVED { playerId siteSlot } - the site this player moved to as the later of two who
                               joined at the same moment (7.3); it goes before the
                               siteSlot of the race mark in every save of this folder
-  TOLD { ROW id ut holders ... } - who held each first when the player was last told,
-                              so that a change made while the game was closed is
-                              still announced, once (7.8)
+  TOLD { ROW id ut holders ... REACHED { PLAYER id rows } } - who held each first
+                              when the player was last told, and which milestones of
+                              each other player they know of, so that what happened
+                              while the game was closed is still announced, once (7.8)
   END_SHOWN { end winners } - the final result the player was told (7.10)
   SHOW { RIVAL { playerId show } ... } - the show-ghosts toggles; no row means shown
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
@@ -2595,9 +2596,12 @@ You always know what you have to beat. Together with joining later this means a 
 sees every date before flying anything; that is the ruling's intent, and the house rule of
 7.11 is the answer for groups that do not want it.
 
-**Messages.** When a sync changes the holder of a milestone the local player held or now
-holds, one on-screen message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
-"Mun Landing is yours now: day 42"). A sync that brings many changes sends one summary message; the
+**Messages.** When a sync brings another player's first date for a milestone, one on-screen message says so, with the day and
+the place: "Bogdan: Mun Landing, day 31 (2nd)" (owner, 2026-12-26; R7-10, built). When a sync changes the holder of a milestone
+the local player held or now holds, one message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
+"Mun Landing is yours now: day 42"). One date is told once: if it does both, only the second message comes. A message about what
+one player did is in that player's color (7.4); the others keep stock's. A date that gets no points is told when it gets some. More than two things at once become
+one message for each player: "Bogdan: 5 milestones, 2 taken from you"; the
 window has the detail. These are events that changed something, which is what a screen message
 is for. Messages name a player in words; names are unique within a race (7.2), so a name
 cannot be confused with another player's. When both dates fall on one game day, the message
@@ -2607,12 +2611,12 @@ gives the time of day to the second ("day 31, 2:14:05 beats your day 31, 3:01:44
 local race file remembers who held each first when the player was last told (`TOLD`, 6.1), the
 first sync after a load is compared with that, and what changed is posted when the player enters
 the Space Center or the Tracking Station: "Bogdan took Mun Landing: ...", or, for more than two,
-"While you were away 5 firsts changed hands - see the Space Race window". It is said once. The
+"Bogdan: 5 milestones while you were away, 2 taken from you". It is said once, and a date that is taken back and flown again is
+no first time. The
 load itself posts nothing, and neither does the very first sync of a newcomer. A first the
 local player takes is announced only when a rival is involved (beaten, lost to, or tied
 with in the very same second); one that no rival had reached posts nothing, and the window
-shows it (owner, 2026-11-15). Since 2026-12-26 a rival's first is to be told in every case: when a sync brings a
-player's first date for a milestone, one message in that player's color says so (owner; R7-10, not built yet). After the end date only final results are posted: the one
+shows it (owner, 2026-11-15; KSP itself says what the player reached). After the end date only final results are posted: the one
 "the race is over" message, and a message when a late standing changes the final board.
 Changes to the board of the present after the end show in the window and are not announced
 (owner, 2026-11-15).
@@ -2738,8 +2742,8 @@ milestone entry records the standing in which that date first appeared (`since`)
 date for a milestone is **blocked by a rival** when a scoring entry of that rival for that
 milestone (any of them, if the rival lists two, 7.8) had already been seen by the player's game
 when the player's date first appeared. Under this rule the holder is the earliest date that is
-not blocked. A blocked date still earns a later place (7.8): it stands behind every date its player had already seen, however
-early it is, so flying a milestone after the others is worth 2nd, 3rd or 4th place here too. With nobody else left who may be
+not blocked. A blocked date still earns a later place (7.8): it stands behind every rival whose scoring date its player's game had seen,
+however early it is, also behind one who is blocked too, so flying a milestone after the others is worth 2nd, 3rd or 4th place here too. With nobody else left who may be
 1st, the places begin at 2nd. Two players who each reached the Mun before seeing the other's claim compare by
 game date as usual, to the second; once a player's game has seen a rival's Mun landing,
 flying an earlier one no longer takes it.
@@ -3842,7 +3846,7 @@ owner's one normal-game flight (the owner's list, below) proves scoring in a nor
 - A tries F9 and both Load windows with a save from before a merged flight: refused, and nothing
   changes (7.16; lane RACE-28).
 - A save of the game is locked on the disk; stock refuses it with Parsek's readers off, and it opens from the Load
-  window, with F9 and from the main menu with them (case 22; lane RACE-36).
+  window, with F9 and from the main menu with them (case 22; lane RACE-42).
 - A's save from before a shared flight comes back by hand (the test seam's own load, which meets no
   rule); B syncs; the ghost and the row are gone.
 - A rewinds to before a rival's flight: the rival's ghosts are still there (edge case 8).

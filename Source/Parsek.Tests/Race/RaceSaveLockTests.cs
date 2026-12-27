@@ -9,7 +9,7 @@ namespace Parsek.Tests.Race
 {
     /// <summary>
     /// The lock of a multiplayer save (multiplayer R7-11): its rules over save files, and the patches' bodies in
-    /// the order stock runs them. What stock itself makes of a locked file needs the game: lane RACE-36.
+    /// the order stock runs them. What stock itself makes of a locked file needs the game: lane RACE-42.
     /// </summary>
     [Collection("Sequential")]
     public class RaceSaveLockTests : IDisposable

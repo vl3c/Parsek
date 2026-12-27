@@ -1,5 +1,5 @@
 schema = 1
-id = "RACE-36-saves-need-parsek"
+id = "RACE-42-saves-need-parsek"
 tier = "operator"
 # =====================================================================================
 # A MULTIPLAYER SAVE OPENS ONLY WITH PARSEK (multiplayer R7-11, docs/dev/plans/multiplayer/r7-owner-review.md;
@@ -18,7 +18,7 @@ tier = "operator"
 # WHAT IT DOES NOT SHOW: a KSP that has no Parsek at all. No instance the provisioner makes is without its
 # DLL, and the harness drives the game through it. One look by hand: copy the save to such a KSP, Resume Saved.
 #
-# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race36LaneLogTests (xUnit) matches them, required and
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race42LaneLogTests (xUnit) matches them, required and
 # forbidden, against the lines the lock, the load rule, the seam and the runner write.
 #
 # PRE-REGISTERED READINGS:
@@ -37,7 +37,7 @@ tier = "operator"
 # =====================================================================================
 description = "A multiplayer save opens only with Parsek (multiplayer R7-11): the lock is on the disk, stock without Parsek's readers refuses the save and leaves it alone, and with them it opens from the Load window, from LoadGame, with F9 and from the main menu."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-36", "ingame-batch", "career", "new-game", "editor", "main-menu", "load", "pending-flight"]
+tags = ["race", "RACE-42", "ingame-batch", "career", "new-game", "editor", "main-menu", "load", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
@@ -59,13 +59,13 @@ steps = [
 
   # ---- at the Space Center: on the disk, without Parsek's readers, saved again, the Load window ----
   { cmd = "RunTests",    args = { category = "RaceSaveLock" },                               expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "race36-center" },                                 expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race42-center" },                                 expect = "OK" },
 
   # ---- on the pad: F5 and F9 ----
   { cmd = "GoToEditor",  args = { facility = "VAB", craft = "Jumping Flea" },                expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
   { cmd = "RunTests",    args = { category = "RaceSaveLock" },                               expect = "OK", budget = 300 },
-  { cmd = "MissionMark", args = { label = "race36-flight" },                                 expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race42-flight" },                                 expect = "OK" },
 
   # ---- the main menu: Continue a game, which is stock's Resume Saved ----
   { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
@@ -77,7 +77,7 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "You play as Locke." }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Load", setupThen = "Game" }, expect = "OK", budget = 300 },
   { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
-  { cmd = "MissionMark", args = { label = "race36-done" },                                   expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race42-done" },                                   expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
 ]
 
@@ -96,14 +96,14 @@ batchVacuityOptOut = true
 batchVacuityOptOutReason = "one category batched twice in one boot, its four Space Center cells and its flight cell; each pattern below pins one tally whole, after lines its cells write; the cells of the other scene count as skipped"
 required = [
   # ---- at the Space Center ----
-  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} [\\s\\S]*?ARaceSave_IsLockedOnTheDisk_AndParsekOpensIt: locked on disk, opened with version=1\\.12\\.5\\s[\\s\\S]*?BATCH_COMPLETE v1 total=5 passed=4 failed=0 skipped=1 category=RaceSaveLock scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=race36-center ut=",
-  "WithoutParseksReaders_StockRefusesIt_AndLeavesTheFile: refused with \\w+Exception, by hand and with Parsek opened\\s[\\s\\S]*?MISSIONMARK label=race36-center ut=",
-  "SaveLoadSave_ChangesNothingThatStockDoesNotChange: same files, stock itself changes lines=\\d+\\s[\\s\\S]*?MISSIONMARK label=race36-center ut=",
-  "Save lock: opened file=fresh-career-a/parsek-save-lock-window at=file version=1\\.12\\.5\\s[\\s\\S]*?Load rule: save refused from=space-center reason=not-in-flight [\\s\\S]*?TheSpaceCentersLoadWindow_ReadsALockedSave: read\\s[\\s\\S]*?MISSIONMARK label=race36-center ut=",
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} [\\s\\S]*?ARaceSave_IsLockedOnTheDisk_AndParsekOpensIt: locked on disk, opened with version=1\\.12\\.5\\s[\\s\\S]*?BATCH_COMPLETE v1 total=5 passed=4 failed=0 skipped=1 category=RaceSaveLock scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=race42-center ut=",
+  "WithoutParseksReaders_StockRefusesIt_AndLeavesTheFile: refused with \\w+Exception, by hand and with Parsek opened\\s[\\s\\S]*?MISSIONMARK label=race42-center ut=",
+  "SaveLoadSave_ChangesNothingThatStockDoesNotChange: same files, stock itself changes lines=\\d+\\s[\\s\\S]*?MISSIONMARK label=race42-center ut=",
+  "Save lock: opened file=fresh-career-a/parsek-save-lock-window at=file version=1\\.12\\.5\\s[\\s\\S]*?Load rule: save refused from=space-center reason=not-in-flight [\\s\\S]*?TheSpaceCentersLoadWindow_ReadsALockedSave: read\\s[\\s\\S]*?MISSIONMARK label=race42-center ut=",
   # ---- F5 and F9 ----
-  "MISSIONMARK label=race36-center ut=[\\s\\S]*?runtests start category=RaceSaveLock isolated=false[\\s\\S]*?Save lock: set file=fresh-career-a/parsek-save-lock-f9\\s[\\s\\S]*?Save lock: opened file=fresh-career-a/parsek-save-lock-f9 at=file version=1\\.12\\.5\\s[\\s\\S]*?Load rule: save let in from=flight\\s[\\s\\S]*?F9_OpensTheLockedQuicksaveOfThisFlight: back in the flight\\s[\\s\\S]*?BATCH_COMPLETE v1 total=5 passed=1 failed=0 skipped=4 category=RaceSaveLock scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race36-flight ut=",
+  "MISSIONMARK label=race42-center ut=[\\s\\S]*?runtests start category=RaceSaveLock isolated=false[\\s\\S]*?Save lock: set file=fresh-career-a/parsek-save-lock-f9\\s[\\s\\S]*?Save lock: opened file=fresh-career-a/parsek-save-lock-f9 at=file version=1\\.12\\.5\\s[\\s\\S]*?Load rule: save let in from=flight\\s[\\s\\S]*?F9_OpensTheLockedQuicksaveOfThisFlight: back in the flight\\s[\\s\\S]*?BATCH_COMPLETE v1 total=5 passed=1 failed=0 skipped=4 category=RaceSaveLock scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race42-flight ut=",
   # ---- the main menu: the same race runs on ----
-  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race36-flight ut=[\\s\\S]*?Save lock: set file=fresh-career-a/persistent\\s[\\s\\S]*?\\[Race\\] Continue: save=fresh-career-a raceId=\\1\\s[\\s\\S]*?Save lock: opened file=fresh-career-a/persistent at=file version=1\\.12\\.5\\s[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 [\\s\\S]*?MISSIONMARK label=race36-done ut=",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race42-flight ut=[\\s\\S]*?Save lock: set file=fresh-career-a/persistent\\s[\\s\\S]*?\\[Race\\] Continue: save=fresh-career-a raceId=\\1\\s[\\s\\S]*?Save lock: opened file=fresh-career-a/persistent at=file version=1\\.12\\.5\\s[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 [\\s\\S]*?MISSIONMARK label=race42-done ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

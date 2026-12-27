@@ -79,13 +79,16 @@ namespace Parsek
                 inputs.Memory.Told == null, result.Final);
             result.Told = news.Told;
             result.Messages.AddRange(news.Messages);
-            for (int i = 0; i < Math.Min(news.Changes.Count, MostChangesLogged); i++)
-                ParsekLog.Info("RaceBoard", news.Changes[i]);
-            if (news.Changes.Count > MostChangesLogged)
-            {
-                ParsekLog.Info("RaceBoard", "Holder changed: " + (news.Changes.Count - MostChangesLogged).ToString(CultureInfo.InvariantCulture)
-                    + " more");
-            }
+            LogSome(news.Changes, "Holder changed: ");
+            LogSome(news.Reached, "First reached: ");
+        }
+
+        private static void LogSome(List<string> lines, string what)
+        {
+            for (int i = 0; i < Math.Min(lines.Count, MostChangesLogged); i++)
+                ParsekLog.Info("RaceBoard", lines[i]);
+            if (lines.Count > MostChangesLogged)
+                ParsekLog.Info("RaceBoard", what + (lines.Count - MostChangesLogged).ToString(CultureInfo.InvariantCulture) + " more");
         }
     }
 }

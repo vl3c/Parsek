@@ -16,7 +16,7 @@ namespace Parsek.InGameTests
     /// Live proof of the lock of a multiplayer save (multiplayer R7-11): stock's own code writes, lists and loads
     /// saves of the running game, with Parsek's readers and, in one cell, without them, which is all that a KSP
     /// without Parsek lacks. The xUnit suite proves the rules. Every cell works on save slots of its own. Hosted by
-    /// RACE-36-saves-need-parsek; self-skips outside a race.
+    /// RACE-42-saves-need-parsek; self-skips outside a race.
     /// </summary>
     public class RaceSaveLockInGameTests
     {

@@ -233,6 +233,16 @@ Owner: "we need notification messages in the color of the player when they do so
 - **Replaces:** Q-14 of 2026-11-15 (only firsts with a rival involved), for what the others do. The player's own firsts post nothing new: KSP says
   them itself. After the end date the old rule holds.
 - **Proof:** `RaceMessagesTests`; RACE-7 (its log line and its count of messages).
+- **As built** (2026-12-26, branch `mp/r7-10-first-messages`): the words are "Ana: Mun Landing, day 31 (2nd)", because every place
+  earns points since R7-13. `RaceMessages.Since` tells it for a date that has a place on the board, so one without points says nothing
+  until it counts. A date that also takes a first from this player, or shares one with them, is told only as that. Over two things at once each player's become one line,
+  the changes of hands too: "Ana: 5 milestones while you were away, 2 taken from you". What only this player did keeps the old
+  summary. The old change-of-hands messages have the color of the one who did it as well.
+  - `TOLD` has a `REACHED` node: per player the rows this player knows of. A row stays when the date is taken back. A `TOLD` of an older
+    build has none, and then what is there counts as told; an older build ignores the node and drops it at its next change.
+  - The color is rich text round the message; the log has it behind the words, `Message posted: .. color=#4FA83A`, and
+    `[RaceBoard] First reached: milestone=.. player=.. ut=.. place=..` for each first date.
+  - RACE-7 goes on to a third folder, `holder-gen3`, for a first date that nobody had before.
 - **Size:** S-M. **Depends on:** R7-04. **PC:** lanes.
 
 ### R7-11 A multiplayer save opens only with Parsek
@@ -258,7 +268,7 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
   - A lock Parsek cannot open would lose the save, because the Space Center writes a new `persistent.sfs` when it cannot load one. So nothing is locked
     unless both patches that open a locked save applied.
   - The switch is `RaceSaveLockIo.Writes`. Off, no more locked files are written, and the ones there are still open.
-  - Lane `RACE-36-saves-need-parsek` (category `RaceSaveLock`), not flown yet. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
+  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), not flown yet. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
     the DLL, and the harness drives KSP through it. A cell turns Parsek's readers off instead. One look by hand on such a copy would still be good.
 
 ### R7-12 Friends' loops and supply routes are drawn

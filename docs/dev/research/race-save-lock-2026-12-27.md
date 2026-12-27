@@ -1,7 +1,7 @@
 # Can a multiplayer save be made to open only with Parsek? (R7-11, 2026-12-27)
 
 Read in the decompiled KSP 1.12.5 (`Assembly-CSharp.dll`) and in the source of KSPCommunityFixes (51b2d2c). Nothing here
-was flown; lane RACE-36 is to prove it in the game. The idea: the save file names a KSP version that KSP refuses, and
+was flown; lane RACE-42 is to prove it in the game. The idea: the save file names a KSP version that KSP refuses, and
 Parsek puts the real one back before stock reads it.
 
 **Answer:** yes, with `0.0.0.Parsek` as the version. A plain version below 0.21.0 is refused too, but it is not safe (see below).
@@ -44,5 +44,5 @@ table and the player is back at the menu.
 | A failed write, a crash, Parsek removed | The version is one line; the user guide says what to put there |
 
 Craft files and the flight state have versions of their own, which stay as they are. The harness reads no save's version.
-What a KSP without Parsek does with a race save is not flown: no instance of the harness is without the DLL. RACE-36
+What a KSP without Parsek does with a race save is not flown: no instance of the harness is without the DLL. RACE-42
 runs stock's code with Parsek's readers off, which is the same code on the same file.

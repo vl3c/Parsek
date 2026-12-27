@@ -9,13 +9,13 @@ using Xunit;
 namespace Parsek.Tests.Race
 {
     /// <summary>
-    /// The lane RACE-36-saves-need-parsek (multiplayer R7-11) before it flies: the lines of the save lock, of the
+    /// The lane RACE-42-saves-need-parsek (multiplayer R7-11) before it flies: the lines of the save lock, of the
     /// load rule, of the test commands and of the runner are written here by the code that writes them in the
     /// game, the cells' closing lines from the text in their source, and every pattern of the lane is matched
     /// against them.
     /// </summary>
     [Collection("Sequential")]
-    public class Race36LaneLogTests : IDisposable
+    public class Race42LaneLogTests : IDisposable
     {
         private const string Folder = "fresh-career-a";
         private readonly Race1LaneLogTests lane = new Race1LaneLogTests();
@@ -62,13 +62,13 @@ namespace Parsek.Tests.Race
             WriteAndRead("parsek-save-lock-window", true, "space-center", made(GameScenes.SPACECENTER));
             Cell("TheSpaceCentersLoadWindow_ReadsALockedSave: read");
             Batch(4, "SPACECENTER");
-            lane.Label("race36-center");
+            lane.Label("race42-center");
 
             Race9LaneLogTests.Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", "RaceSaveLock", " isolated=", "false");
             WriteAndRead("parsek-save-lock-f9", true, "flight", made(GameScenes.FLIGHT));
             Cell("F9_OpensTheLockedQuicksaveOfThisFlight: back in the flight");
             Batch(1, "FLIGHT");
-            lane.Label("race36-flight");
+            lane.Label("race42-flight");
 
             WriteAndRead("persistent", false);
             lane.MainMenu();
@@ -76,12 +76,12 @@ namespace Parsek.Tests.Race
             WriteAndRead("persistent");
             lane.Enter(Folder, player.Plan.Link);
             lane.Status(player);
-            lane.Label("race36-done");
+            lane.Label("race42-done");
             return string.Join("\n", lane.log) + "\n";
         }
 
         private static string[] Patterns(string key) => SinglePlayerInertnessTests.Patterns(
-            File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-36-saves-need-parsek.toml")), key);
+            File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-42-saves-need-parsek.toml")), key);
 
         [Fact]
         public void EveryPattern_ReadsTheLinesTheGameWrites()

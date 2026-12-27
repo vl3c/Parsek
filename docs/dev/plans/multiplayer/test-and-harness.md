@@ -723,8 +723,8 @@ Dropped: replaced by R1-06 (OV-11).
   (`PARSEK_WRITE_RACE_FIXTURES=1`) from T-16: `three-rivals` (complete), `three-rivals-faults`
   (incomplete newest, conflict copy, tampered standing, newer format), `rival-station`
   (an orbiting station, a lander with a leftover, a planted flag, an SOI crossing), and
-  `holder-gen1` / `holder-gen2` (one race at two moments at `Kerbin/Orbit`; gen2 adds an
-  earlier date by a second rival). This writer also writes the folders R6-11's headless
+  `holder-gen1` / `holder-gen2` / `holder-gen3` (one race at three moments; gen2 adds an
+  earlier date at `Kerbin/Orbit` by a second rival, gen3 that rival's landing on the Mun, R7-10). This writer also writes the folders R6-11's headless
   tests read (OV-08): `noretakes-seen-first` (`noRetakes = true`, A's `Kerbin/Orbit` in A3,
   B4 listing `Seen` A3 and an earlier date) and `enddate-between` (an end date between two
   of B's standings), so they are committed and kept current like the others. A
@@ -2416,7 +2416,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
 | RACE-29-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | 100 s | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
 | RACE-33-flyby-outside-flight | R7-05 | operator | no (kRPC) | unmeasured, 7 to 9 min | A ship left on its way passes the Mun with the player in the Tracking Station, and the first counts for it |
-| RACE-36-saves-need-parsek | R7-11 | operator | no (launch) | unmeasured, about 2 min | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
+| RACE-42-saves-need-parsek | R7-11 | operator | no (launch) | unmeasured, about 2 min | A save is locked on the disk, stock refuses it without Parsek's readers, and it opens from the Load window, with F9 and from the main menu |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

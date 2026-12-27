@@ -863,7 +863,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # closed to an install with others, and counts their parts.
 # `load-rule` (multiplayer R1-29, claimed by RACE-28-older-saves-refused): F9 and the Load windows open only a
 # save made in a flight that still has every merged flight of the game.
-# `save-lock` (multiplayer R7-11, claimed by RACE-36-saves-need-parsek): a save of the game opens only in a KSP
+# `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",

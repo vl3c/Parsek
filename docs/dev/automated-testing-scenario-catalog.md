@@ -160,7 +160,7 @@ report; headline values only here.
   counts their parts; RACE-17's and SITES-2's games have mods too.
   RACE-28 (R1-29) claims `load-rule`: F9 and the Load windows open only a save made in a flight that still
   has every merged flight of the game.
-  RACE-36 (R7-11) claims `save-lock`: a save of the game opens only in a KSP with Parsek, from the Load
+  RACE-42 (R7-11) claims `save-lock`: a save of the game opens only in a KSP with Parsek, from the Load
   windows, with F9 and from the main menu.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave

@@ -60,7 +60,7 @@ namespace Parsek.Tests.Race
             RaceBoard board = new BoardFixture().Reached(Carol, milestone, Day(9)).Reached(Ana, milestone, Day(40))
                 .Reached(Dan, milestone, Day(12)).Reached(Bogdan, milestone, Day(12) + 1).Board();
             string[] order = { Carol, Dan, Bogdan, Ana };
-            Assert.Equal(new[] { 1, 2, 3, 4 }, order.Select(p => Cell(board, milestone, p).Place));
+            Assert.Equal(new[] { 1, 2, 3, 4 }, order.Select(p => Cell(board, milestone, p).PlaceTaken));
             Assert.Equal(points, order.Select(p => Cell(board, milestone, p).Points.ToDisplay()));
             Assert.Equal(points, order.Select(p => board.Scores[Enumerable.Range(0, 4).Single(i => board.Players[i].PlayerId == p)].ToDisplay()));
             Assert.Equal(1, board.HeldCounts.Sum());
@@ -72,7 +72,7 @@ namespace Parsek.Tests.Race
         {
             RaceBoard board = new BoardFixture().Reached(Ana, "Kerbin/Orbit", 500).Reached(Bogdan, "Kerbin/Orbit", 700.2)
                 .Reached(Carol, "Kerbin/Orbit", 700.8).Reached(Dan, "Kerbin/Orbit", 701).Board();
-            Assert.Equal(new[] { 1, 2, 2, 4 }, new[] { Ana, Bogdan, Carol, Dan }.Select(p => Cell(board, "Kerbin/Orbit", p).Place));
+            Assert.Equal(new[] { 1, 2, 2, 4 }, new[] { Ana, Bogdan, Carol, Dan }.Select(p => Cell(board, "Kerbin/Orbit", p).PlaceTaken));
             Assert.Equal(new[] { "24.00", "15.00", "15.00", "6.00" },
                 new[] { Ana, Bogdan, Carol, Dan }.Select(p => Cell(board, "Kerbin/Orbit", p).Points.ToDisplay()));
         }

@@ -24,9 +24,9 @@ namespace Parsek
     }
 
     /// <summary>
-    /// Who held each first when this player last heard of it (<c>local.cfg</c>, <c>TOLD</c>): what
-    /// changes while the game is closed is told against this, once. It is a note of one PC, so a row that
-    /// does not read is left out and costs a message, not the file.
+    /// Who held each first when this player last heard of it, and which milestones of the others they have heard of
+    /// (<c>local.cfg</c>, <c>TOLD</c>): what changes while the game is closed is told against this, once. It is a
+    /// note of one PC, so a row that does not read is left out and costs a message, not the file.
     /// </summary>
     internal sealed class RaceTold
     {
@@ -38,12 +38,39 @@ namespace Parsek
         private const string KeyWinners = "winners";
         private const string KeyPlayers = "players";
         private const string KeyHeld = "held";
+        private const string NodeReached = "REACHED";
+        private const string NodePlayer = "PLAYER";
+        private const string KeyRows = "rows";
 
         /// <summary>By the ladder row's id. Only the held rows.</summary>
         internal readonly Dictionary<string, RaceToldRow> Rows = new Dictionary<string, RaceToldRow>(StringComparer.Ordinal);
 
         /// <summary>Null before the player was told that the race is over.</summary>
         internal RaceToldEnd End;
+
+        /// <summary>
+        /// By player id: the ladder rows in which this player knows the other one's date. A row stays when the date
+        /// is taken back, so that each is told once. Null in a note of a build that did not keep it.
+        /// </summary>
+        internal Dictionary<string, HashSet<string>> Reached;
+
+        /// <summary>False when it was noted before.</summary>
+        internal bool NoteReached(string playerId, string milestoneId)
+        {
+            HashSet<string> rows;
+            if (!Reached.TryGetValue(playerId, out rows))
+                Reached[playerId] = rows = new HashSet<string>(StringComparer.Ordinal);
+            return rows.Add(milestoneId);
+        }
+
+        /// <summary>A copy to add to; empty when there is none.</summary>
+        internal static Dictionary<string, HashSet<string>> CopyOf(Dictionary<string, HashSet<string>> reached)
+        {
+            var copy = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, HashSet<string>> player in reached ?? copy)
+                copy[player.Key] = new HashSet<string>(player.Value, StringComparer.Ordinal);
+            return copy;
+        }
 
         internal RaceToldRow Of(string milestoneId)
         {
@@ -69,6 +96,16 @@ namespace Parsek
             ConfigNode end = node.GetNode(NodeEnd);
             if (end != null)
                 told.End = new RaceToldEnd { Winners = List(end, KeyWinners), Players = List(end, KeyPlayers), Held = end.GetValue(KeyHeld) };
+            ConfigNode reached = node.GetNode(NodeReached);
+            if (reached == null)
+                return told;
+            told.Reached = CopyOf(null);
+            foreach (ConfigNode player in reached.GetNodes(NodePlayer))
+            {
+                string id = player.GetValue(KeyId);
+                foreach (string row in string.IsNullOrEmpty(id) ? new string[0] : List(player, KeyRows))
+                    told.NoteReached(id, row);
+            }
             return told;
         }
 
@@ -88,6 +125,16 @@ namespace Parsek
                 end.AddValue(KeyWinners, string.Join(",", End.Winners));
                 end.AddValue(KeyPlayers, string.Join(",", End.Players));
                 end.AddValue(KeyHeld, End.Held);
+            }
+            if (Reached != null)
+            {
+                ConfigNode reached = node.AddNode(NodeReached);
+                foreach (KeyValuePair<string, HashSet<string>> known in Reached)
+                {
+                    ConfigNode player = reached.AddNode(NodePlayer);
+                    player.AddValue(KeyId, known.Key);
+                    player.AddValue(KeyRows, string.Join(",", known.Value));
+                }
             }
             return node;
         }

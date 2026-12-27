@@ -590,11 +590,12 @@ namespace Parsek.Tests
             var told = new RaceTold();
             told.Rows["Mun/Landing"] = new RaceToldRow { UT = 3600.5, Holders = new[] { Me } };
             var result = new SyncResult { Told = told };
-            result.Messages.AddRange(new[] { "One thing", "Another thing" });
+            result.Messages.Add("One thing");
+            result.Messages.Add(new RaceMessage("Another thing", 1));
             driver.Post(result);
-            Assert.Equal(new[] { "One thing", "Another thing" }, screen);
+            Assert.Equal(new[] { "One thing", "<color=#4FA83A>Another thing</color>" }, screen);
             Assert.True(Said("Message posted: One thing"));
-            Assert.True(Said("Message posted: Another thing"));
+            Assert.True(Said("Message posted: Another thing color=#4FA83A"));
             RaceToldRow noted = RaceTold.Read(Local().GetNode("TOLD")).Of("Mun/Landing");
             Assert.Equal(3600.5, noted.UT);
             Assert.Equal(new[] { Me }, noted.Holders);
