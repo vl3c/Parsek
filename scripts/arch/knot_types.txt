@@ -607,8 +607,10 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 TourAimer                               cut 1
+TourArc                                 cut 1
 TourBurns                               cut 1
 TourGrid                                cut 1
+TourKeptBurn                            cut 1
 TourLaunch                              cut 1
 TourLaunches                            cut 1
 TourLeadOut                             cut 1

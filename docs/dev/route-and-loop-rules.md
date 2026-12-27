@@ -640,7 +640,7 @@ in the low orbit before the landing. 2. A flight that starts at a station round 
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. | Same. |
+| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. On a flight past other planets (section 14) a burn of 700 m/s or more far from any planet stays too, wherever round the Sun it was made (2026-12-27): between two aimed arcs, where and when it suits the launch, as strong as flown; what its size differs by counts in the 1,000 m/s of "Rare alignments", line 4. One burn for each way between two planets; smaller ones are corrections and go. A loop that ran at the update finishes its run without the burn. | Same, but on a flight past other planets the burn is still left out. |
 | **Decided** | The burn stays, once, between the same two arcs; its place, time and size are worked out anew for every launch (12-24 11:11: "yes, placement of recordings on on-rails trajectories can be dynamic to generate the correct loop / route"). A burn kept at its recorded place costs 300 to 2,700 m/s more in the median window. | The same. |
 
 ## 14. `fits-no-rule`: gravity assists, or the way back in the same recording

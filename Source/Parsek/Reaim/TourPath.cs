@@ -16,6 +16,8 @@ namespace Parsek.Reaim
         private readonly MissionTour tour;
         private readonly TourPlan plan;
         private readonly TourLaunch launch;
+        // When the kept burns ended as recorded, and how the ship is turned in them.
+        private readonly KeyValuePair<double, UnityEngine.Quaternion>[] burns;
         // By piece, null for one whose coasts are not aimed at a moon.
         private readonly IMoonWindowAim[] coasts;
 
@@ -40,6 +42,12 @@ namespace Parsek.Reaim
                 turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg,
                     part.Moon, part.AtTheMoon));
             Clock = LaunchCutClock.OfTour(turns.ToArray(), name => TourPlan.PlanetOf(name, plan.Root, tour.Bodies));
+            var kept = new List<KeyValuePair<double, UnityEngine.Quaternion>>();
+            for (int a = 0; a < plan.Arcs.Count; a++)
+                if (plan.Arcs[a].Burn is TourKeptBurn burn)
+                    kept.Add(new KeyValuePair<double, UnityEngine.Quaternion>(burn.UT,
+                        burn.ThrustTurn(launch.Aim.Bend[a].HingePos, launch.Aim.Bend[a].HingeVelIn, launch.Aim.Bend[a].HingeVelOut)));
+            burns = kept.Count > 0 ? kept.ToArray() : null;
         }
 
         /// <summary>True when it is made of the same rows of the committed list as <paramref name="other"/>. Pure.</summary>
@@ -129,7 +137,7 @@ namespace Parsek.Reaim
             IPlaybackTrajectory flown = recorded;
             for (int i = 0; i < coasts.Length; i++)
                 flown = coasts[i]?.TrajectoryOf(flown, launch.Aim.TurnDeg[i]) ?? flown;
-            return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until);
+            return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until, burns);
         }
 
         // A stage has to be gone before the clock waits: the ship flies on along its arc then, and the stage would stand.
@@ -244,9 +252,9 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// The recorded events without the burns of the arcs: an arc is a coast, so nothing lights or is throttled on
-        /// it. What goes out or comes off there still does. A burn begun on an arc and still on at the next planet's
-        /// edge is lit there. Pure.
+        /// The recorded events without the burns of the arcs, but for a big one that every launch makes
+        /// (<see cref="TourKeptBurn"/>): the rest of an arc is a coast, so nothing lights or is throttled on it. What goes out
+        /// or comes off there still does. A burn begun on an arc and still on at the next planet's edge is lit there. Pure.
         /// </summary>
         internal List<PartEvent> EventsOf(IReadOnlyList<PartEvent> recorded)
         {
@@ -256,10 +264,11 @@ namespace Parsek.Reaim
                 return events;
             foreach (PartEvent e in recorded)
             {
-                bool near = IsNearAPlanet(e.ut);
+                TourKeptBurn burn = plan.BurnAt(e.ut);
+                bool near = burn != null || IsNearAPlanet(e.ut);
                 if (near && held.Count > 0)
                 {
-                    double edgeUT = plan.ArrivesUT(plan.PieceAt(e.ut));
+                    double edgeUT = burn != null ? burn.FromUT : plan.ArrivesUT(plan.PieceAt(e.ut));
                     foreach (PartEvent h in held)
                     {
                         PartEvent lit = h;

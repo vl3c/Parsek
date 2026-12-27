@@ -215,6 +215,9 @@ namespace Parsek.Tests.LoopRules
             Add("sun-orbit-duna-orbit-sun-orbit", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 5), Stop.Orbit("Sun", 25e9, 0.2)));
             Add("sun-orbit-duna", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 2)));
             Add("kerbin-past-eve-moho", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Low("Moho", 50e3, 2)));
+            // A big burn on the way round the Sun, far from any planet, after a pass.
+            Add("kerbin-past-eve-burn-moho", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.BurnOnTheWay("Sun", 1100.0, 0.5), Low("Moho", 50e3, 2)));
+            Add("kerbin-past-eve-burn-duna", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.BurnOnTheWay("Sun", 840.0, 0.4), Low("Duna", 80e3, 2)));
             Add("kerbin-past-eve-duna-airbrake-ike", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.AirBrake("Duna", 15e3, 2000e3), Low("Ike", 30e3, 2)));
             Add("kerbin-past-ike-duna-landing", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Down("Duna")));
             Add("kerbin-past-ike-duna-base", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna")));

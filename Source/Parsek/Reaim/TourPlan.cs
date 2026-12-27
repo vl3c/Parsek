@@ -287,12 +287,15 @@ namespace Parsek.Reaim
         internal double StartUT, EndUT;
         /// <summary>How long it took less the whole turns in it, which no launch flies: what its own time is measured by.</summary>
         internal double PartTurnSeconds;
-        /// <summary>The middle of the longest stretch coasted on one orbit: where a launch's cut or wait goes.</summary>
+        /// <summary>The middle of the longest stretch coasted on one orbit: where a launch's cut or wait goes. Not used on an arc
+        /// with a <see cref="Burn"/>, whose two sides have one each.</summary>
         internal double CoastMiddleUT;
         /// <summary>The way round.</summary>
         internal bool Prograde;
         /// <summary>True when the ship flew some of it faster than any orbit round the parent.</summary>
         internal bool Open;
+        /// <summary>The big burn on it that every launch makes; null for none.</summary>
+        internal TourKeptBurn Burn;
 
         internal double Seconds => EndUT - StartUT;
     }
@@ -476,7 +479,7 @@ namespace Parsek.Reaim
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
             Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null, bool parted = false,
-            TourPartings partings = null)
+            TourPartings partings = null, bool keepsFarBurns = true)
         {
             partings = partings ?? new TourPartings();
             var segments = new List<OrbitSegment>();
@@ -556,7 +559,9 @@ namespace Parsek.Reaim
                     }
                     else if (parted && pieces.Count == 1)
                         TourParting.TakeTheBurn(left, run, OneOrbitEach(run), plan.RootMu);
-                    arcs.Add(ReadArc(run, segments[end].startUT, plan.RootMu));
+                    TourArc arc = ReadArc(run, segments[end].startUT, plan.RootMu);
+                    KeepTheBurn(ref arc, OneOrbitEach(run), plan, keepsFarBurns);
+                    arcs.Add(arc);
                 }
                 else
                 {
@@ -805,6 +810,33 @@ namespace Parsek.Reaim
                 orbits[orbits.Count - 1] = longer;
             }
             return orbits;
+        }
+
+        private static void KeepTheBurn(ref TourArc arc, List<OrbitSegment> orbits, TourPlan plan, bool keepsFarBurns)
+        {
+            TourKeptBurn burn = TourKeptBurn.Read(orbits, arc.EndUT, plan.RootMu, (some, until) => ReadArc(some, until, plan.RootMu), plan.BurnsNotKept);
+            if (burn != null && !keepsFarBurns)
+                plan.BurnsNotKept.Add(burn + ": the launches keep the timing they had");
+            else if (burn != null)
+            {
+                arc.Burn = burn;
+                plan.FarBurns.Add(burn);
+                arc.PartTurnSeconds = burn.PartTurnSeconds;
+            }
+        }
+
+        /// <summary>The big burns far from any planet that every launch makes.</summary>
+        internal readonly List<TourKeptBurn> FarBurns = new List<TourKeptBurn>();
+        /// <summary>The big burns far from any planet that no launch makes, each with the reason, for the log.</summary>
+        internal readonly List<string> BurnsNotKept = new List<string>();
+
+        /// <summary>The kept burn that is flown at <paramref name="recordedUT"/>; null for none. Pure.</summary>
+        internal TourKeptBurn BurnAt(double recordedUT)
+        {
+            foreach (TourKeptBurn burn in FarBurns)
+                if (recordedUT >= burn.FromUT && recordedUT <= burn.UT)
+                    return burn;
+            return null;
         }
 
         private static TourArc ReadArc(List<OrbitSegment> run, double endUT, double mu)

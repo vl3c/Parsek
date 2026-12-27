@@ -62,8 +62,8 @@ namespace Parsek
         public double LoopTrueWindowsFromUT = double.NaN;
 
         // The UT from which on the timing rules that came with 1.0.7 hold for this loop: whole laps before a landing are left
-        // out (MissionLoopUnitBuilder.FirstPassLanding), and docked time in orbit is (TurnedStationsLaunch). One date for all of
-        // them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
+        // out (MissionLoopUnitBuilder.FirstPassLanding), docked time in orbit is (TurnedStationsLaunch), and a big burn far from
+        // any planet is flown (Reaim.TourKeptBurn). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
         // then is finished by the timing of 1.0.6 (UnitTiming.AsOf106). NaN = unset, the rules hold from the start; saved
         // sparse as "loopRules107FromUT". Loops alone: never set on a route's backing mission.
         public double LoopRules107FromUT = double.NaN;

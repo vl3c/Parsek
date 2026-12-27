@@ -514,7 +514,7 @@ namespace Parsek
                 if (FollowsTheClock(rulesFromUT))
                 {
                     ParsekLog.Info("Mission",
-                        $"the 1.0.7 timing rules (laps before a landing and docked stays left out) hold for '{m.Name}' (tree={m.TreeId}) from " +
+                        $"the 1.0.7 timing rules (laps before a landing and docked stays left out, big burns round the Sun kept) hold for '{m.Name}' (tree={m.TreeId}) from " +
                         $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} on " +
                         $"(was {rulesFromUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) reason={reason}");
                     m.LoopRules107FromUT = clockUT;

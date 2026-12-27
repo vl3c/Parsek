@@ -23,6 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
+            KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -76,6 +77,11 @@ namespace Parsek
         /// <summary>The launches of 1.0.6, for a run that was under way when the rules of 1.0.7 came
         /// (<see cref="UnitTiming.AsOf106"/>): a loop from station to station stays docked at least as long as recorded.</summary>
         internal readonly bool FollowsTimingOf106;
+
+        /// <summary>A flight past other planets makes a big burn it made far from all of them (<see cref="Reaim.TourKeptBurn"/>).
+        /// Off for the launches of 1.0.6, and for a supply route: its deliveries are counted by launches it has no
+        /// date to change from.</summary>
+        internal readonly bool KeepsFarBurns;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;
