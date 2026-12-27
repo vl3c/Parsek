@@ -43,7 +43,7 @@ namespace Parsek.Tests
             "GhostCommNetManager", "DriveGhostCommNet", "CheckPendingMapVessels", "CoastLineEndGhost", "SetLoopUnits", "Reaim",
             "DriveMissionLoopUnits", "DriveMapPresence", "ParsekFlightMapMarkers", "DrawGhostLabels",
             // A rival's loop is a few numbers of his standing; the code that plans and draws the player's own knows nothing of it.
-            "LoopUnit", "LoopTails", "PlainLoop", "PlannedLoops", "PlaybackRows",
+            "LoopUnit", "LoopTails", "PlainLoop", "PlannedLoops", "PlaybackRows", "LaunchList", "LaunchStretch", "DrawnLaunch",
             // The player's own recordings, career and replay state.
             "PlaybackScopeTracker", "RemovedReplayFlags", "Ledger", "GameStateRecorder", "CommittedRecording", "RecordingStore",
             // Static caches keyed by the bare recording id (playback plan 9.6).

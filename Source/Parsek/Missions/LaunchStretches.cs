@@ -140,7 +140,7 @@ namespace Parsek
         }
 
         /// <summary>What holds for every launch of the loop.</summary>
-        private static string WhyNoLaunchIsSaid(
+        internal static string WhyNoLaunchIsSaid(
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, double nowUT)
         {
             if (mission.IncludedForeignDockLinkIds.Count > 0)

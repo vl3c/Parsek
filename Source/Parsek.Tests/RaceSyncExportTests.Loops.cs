@@ -30,6 +30,27 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>One that lists its launches is shared again when they run low: every eighth launch.</summary>
+        [Fact]
+        public void AListedLoop_IsSharedAgain_AtEveryEighthLaunch()
+        {
+            int written = 0;
+            for (int launch = 0; launch < 40; launch++)
+            {
+                double now = 50001 + launch * 25503.765;
+                Loop(now, LoopLaunchesTests.Plan(now));
+                int before = folder.Writes.Count;
+                Session();
+                if (folder.Writes.Count > before)
+                    written++;
+                Assert.InRange(LoopLaunches.Ahead(Newest().Loops.Single(), now), 5, 12);
+                Session();
+                AssertNothingWritten("nothing new: digest=");
+            }
+            Assert.Equal(5, written);
+            Assert.Equal(33 + 12, Newest().Loops.Single().Launches.Count);
+        }
+
         [Fact]
         public void ALoopTurnedOff_IsAStandingOfItsOwn_AndAnEditorChangesNothing()
         {

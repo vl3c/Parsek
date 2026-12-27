@@ -242,29 +242,31 @@ namespace Parsek.Tests
             var source = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false) { DrawnOn = DrawnOn };
 
             // The editor plans nothing: nothing is known, which is not that nothing flies.
-            Assert.Null(source.LoopsToken());
+            Assert.Null(source.LoopsToken(null));
 
             var set = MissionLoopUnitBuilder.Build(new[] { mission, toMun }, RecordingStore.CommittedTrees.ToList(), rows, 10.0, world.Bodies);
+            // Else it is told launch by launch (LaunchListTests).
+            toMun.IncludedForeignDockLinkIds.Add("another");
             PlannedLoops.Note(set, world.Bodies, 50000);
-            string token = source.LoopsToken();
+            string token = source.LoopsToken(null);
             Assert.Contains(tree.Id, token);
             Assert.DoesNotContain(flyby.Id, token);
             for (int launch = 0; launch < 1000; launch++)
             {
                 PlannedLoops.Note(set, world.Bodies, 50000 + launch * 21549.4);
-                Assert.Equal(token, source.LoopsToken());
+                Assert.Equal(token, source.LoopsToken(null));
             }
             Assert.Single(log, l => l.Contains("[INFO][RaceExport] loop shared: tree=" + tree.Id));
-            Assert.Single(log, l => l.Contains("[INFO][RaceExport] loop not shared: tree=" + flyby.Id + " reason=launches-not-even"));
+            Assert.Single(log, l => l.Contains("[INFO][RaceExport] loop not shared: tree=" + flyby.Id + " reason=ship-of-another-mission"));
             // A rewind ends rows though the plan is the same.
             PlannedLoops.Note(set, world.Bodies, 60000);
-            Assert.NotEqual(token, source.LoopsToken());
+            Assert.NotEqual(token, source.LoopsToken(null));
 
             mission.LoopPlayback = false;
             PlannedLoops.Note(MissionLoopUnitBuilder.Build(new[] { toMun }, RecordingStore.CommittedTrees.ToList(), rows, 10.0, world.Bodies), world.Bodies, 60001);
-            Assert.DoesNotContain(tree.Id, source.LoopsToken());
+            Assert.DoesNotContain(tree.Id, source.LoopsToken(null));
             PlannedLoops.Clear();
-            Assert.Null(source.LoopsToken());
+            Assert.Null(source.LoopsToken(null));
         }
     }
 }
