@@ -32,14 +32,14 @@ id = "CS-8-science-after-the-landing-rest"
 # take this. 2 explicit-UT WarpToUT only. 3 the 45 s rest is the case. 4-5 n/a. 6 `none`:
 # deterministic. 7 above. 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0452`, 331 s).
 # =====================================================================================
 tier = "operator"
 description = "Science sent from a ship long at rest: on cs-career-mun4 a crewed Flea takes a crew report on the pad, leaves a probe stand there, hops, lands and stands still for 45 s before it transmits, while the stand is still being recorded. The scene-exit commit trims the landed wait, so the transmission lies after the recording's end and inside the stand's: it stays with the ship that made it. After a Rewind to Launch and past the transmission the science pool is back, and a second Flea that recovers the same report is paid nothing; LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["CS-8", "career", "ledger", "science", "transmit", "tail-trim", "controlled-child", "rewind",
         "rewind-to-launch", "recovery", "editor", "ground-truth", "ingame-batch", "timeline-ops",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

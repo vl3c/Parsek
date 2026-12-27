@@ -30,7 +30,7 @@ id = "SWS-2-two-careers-in-one-session"
 # first mission, a Kerbin hop. The stand is blown up before the commit: stock may drop a ship that
 # reads FLYING on the pad deck (RW-11) on the way through the menu.
 #
-# NUMBERS READ ON THE FIRST FLIGHT: A's recordings count.
+# NUMBERS READ ON THE FIRST FLIGHT (2026-12-27_0458): 36 recordings in A.
 #
 # FAST-LANE CHECKLIST: 1 SWS-1 has one career. 2 two short WarpToUT waits. 3-5 n/a. 6 `none`:
 # deterministic. 7 above. 8-9 owed. Verifiers read A only: the lane ends in it.
@@ -53,8 +53,8 @@ craft = []
 [driver]
 kind = "seam"
 # Budget arithmetic: 5 x 300 LoadGame + 3 x (120 GoToEditor + 180 LaunchFromEditor) + 2 x 180
-# StartRecording + 2 x 120 CommitTree + 4 x 120 warps + 3 x 120 main menu + 60 marker recover + 4 x
-# 120 SaveGame + 540 RunTests + 300 InvokeRewind + 300 discard = 5520.
+# StartRecording + 2 x 120 CommitTree + 4 x 120 warps + 3 x 120 main menu + 4 x 30 stop and discard + 60 marker recover + 4 x
+# 120 SaveGame + 540 RunTests + 300 InvokeRewind + 300 discard = 5640.
 steps = [
   # ---- career A: a pad split with an open slot, a mission set to loop ----
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -126,7 +126,13 @@ steps = [
 
   # ---- A in flight, on its own ship: the ground truth, then the slot opens and is let go ----
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "sws2-a-after", focusPid = "${a.pid}" }, expect = "OK", budget = 300 },
+  # The load puts the player in a ship he recorded, and Parsek goes on recording it: the checks and
+  # the Re-Fly both need that let go. The batch reloads the save, so once more after it.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
   { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "sws2-refly" },                               expect = "OK" },
   { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
   # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
@@ -150,8 +156,8 @@ D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's 34, the ship and the stand; the discarded attempt leaves none. READ ON THE FIRST FLIGHT.
-count = { min = 36, max = 37 }
+# The host's 34, the ship and the stand; the discarded attempt leaves none. 36 on the first flight.
+count = { min = 36, max = 36 }
 
 [expectations.recordings.structure]
 # Report-only until the first green flight: the host's 5 trees plus the split's, none of B's.

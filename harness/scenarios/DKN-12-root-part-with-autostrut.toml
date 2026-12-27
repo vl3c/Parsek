@@ -28,7 +28,7 @@ tier = "operator"
 description = "A ship whose root pod carries an autostrut goes on and off rails twice and drops its lower stage while recording; stock's strut breaks on the root are skipped, only the real decoupler is recorded, and after a rewind the ghost is drawn with all 41 parts before the drop and 28 after it."
 instanceProfile = "stock-minimal"
 tags = ["DKN-12", "recording", "decouple", "autostrut", "root-part", "ghost-parts", "ghost-census",
-        "rewind-to-launch", "crewed", "kerbin", "sandbox", "pending-flight"]
+        "rewind-to-launch", "crewed", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/root-autostrut-stack"

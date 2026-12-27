@@ -39,7 +39,7 @@ tier = "operator"
 description = "Rewatch of a mission that docks: a station is flown and committed, a tug's own mission docks with it, undocks and is committed by the Space Center exit; the Mission Rewatch of the tug's mission holds the real station back, follows the tug into the joined ship and out of it again, steps to the station's half, and its return leaves the station once with its three parts, careerCompare clean."
 instanceProfile = "stock-minimal"
 tags = ["MRW-31", "rewatch", "far-watch", "watch-mode", "dock", "undock", "station", "cross-tree",
-        "rewind-hold", "kerbin", "sandbox", "save-compare", "pending-flight"]
+        "rewind-hold", "kerbin", "sandbox", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
