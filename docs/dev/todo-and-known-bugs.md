@@ -451,11 +451,12 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## SEAM-CENSUS-LATE-FRAME-ON-A-LONGER-WINDOW: the log can call a clean start from Moho a jump under warp [FILED 2026-12-24 from FFL-27's dry flight; log only, low; OPEN]
+## ~~SEAM-CENSUS-LATE-FRAME-ON-A-LONGER-WINDOW: the log can call a clean start from Moho a jump under warp~~ [FILED 2026-12-24 from FFL-27's dry flight; log only, low; FIXED 2026-12-27 (the change went in on 2026-12-25 with PR #3717, this entry was left open), unit tests only]
 
-- What happens: nothing the player sees. The `seam-crossing` line reads the gap on the frame after the edge. The ship turns a corner there (14 to 63 degrees from Moho), so the gap grows by up to 2.8 km a second; read 180 s late it is 0.03 to 0.05 of the sphere and the line says `verdict=jump`.
-- Cause: `SeamCrossingTracker.MeasureReaimed` goes back to the instant of the edge only on a launch that does not arrive later than its even step (`ArrivesLater`). That guard is meant for the target's edge, where the clock stands; it also holds at the start.
-- Fix: ask it only at the edge of the target. FFL-27 crosses the edge at 1x and is not affected.
+- What happened: the `seam-crossing` line read the gap on the frame after the edge. The ship turns a corner there, so 180 s late the gap was 0.03 to 0.05 of the sphere and the line said `verdict=jump`. Nothing the player sees.
+- Cause: `SeamCrossingTracker.MeasureReaimed` went back to the instant of the edge only for a launch that arrives on its even step. That guard (`ArrivesLater`) was meant for the target's edge, where the clock stands, and held at the start too.
+- Fixed: it now asks whether the clock stood between the two frames (the lead of either frame over 1 s) and no longer whether the launch arrives later.
+- Test: `SeamCrossingTrackerTests.AReaimedChangeWithAStepInSpeed_IsReadWhereTheOrbitsMeet`, the case with a lead of 1.5e-8 s on a launch that arrives later (fails with the old guard put back).
 
 ---
 
