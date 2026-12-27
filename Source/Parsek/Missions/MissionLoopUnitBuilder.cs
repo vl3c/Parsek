@@ -404,6 +404,8 @@ namespace Parsek
                     return cmp;
                 return a.CompareTo(b);
             });
+            if (!timing.EarlierRules)
+                PutTheLeavingShipFirst(memberIndices, memberWindowByIndex, tree, committed, mission.Name);
 
             // 5. Span = [min trimmed start, max trimmed RECORDED end] over the members (owner ruling
             //    2026-11-24): every timing below reads it. A predicted tail is drawn but not timed, so

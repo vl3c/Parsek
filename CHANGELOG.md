@@ -36,6 +36,8 @@ Not released yet.
   really lost explode. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **The far watch camera no longer stops for a moment while a fast ship flies on** where one of its
   recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
+- **Watching a loop that starts at an undock stays with the ship** when the next run begins, not the
+  station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
