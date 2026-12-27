@@ -33,6 +33,30 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-OFFERED-TWICE-WHILE-IT-SLEEPS: after a Re-Fly to before a route was made, its flight is offered as a route again~~ [FOUND 2026-12-27 by a review of the merged code, not seen in the game; supply routes, medium; FIXED 2026-12-27, unit tests only]
+
+- A Re-Fly of the part after the last undock goes back to before the route was made, so the route sleeps (Dormant Routes) and comes back by itself (ROUTE-PAUSED-AFTER-A-REFLY). Meanwhile its flight stood in the Candidates list again, with the "This flight qualifies" message if it had never been announced. A route made of it was a second one, paused and with the default cargo, and at the first route's date `RouteStore.MaterializeDueDormantRoutes` dropped the first, with its name and cargo list.
+- Cause: `RouteRunPrompt.NotifyTreeCommittedCore` and the window's `RouteCandidateFinder.DeriveCandidatesAndNearMisses` asked the committed routes alone which flights have a route.
+- Fix: both ask `RouteStore.CommittedAndDormantRoutes`. Who wants another route of that flight at once deletes the sleeping one in the Dormant Routes section, and the flight is offered again. A sleeping route is still dropped for a route made of its flight before this fix. The same holds after a plain rewind, where a sleeping route comes back paused.
+- Tests: `RouteRunPromptTests.ASleepingRoute_*`.
+
+---
+
+## REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; OPEN]
+
+- A predicted path stored as two orbits lives in `Recording.OrbitSegments` alone. The first piece is joined to the last recorded point and stays moved by the whole offset; for the second `OrbitPointJoin.TryFindPoint` walks `TrackSections` only, finds the last point more than 5 s away and moves nothing.
+- Shown on the fixture `refly-autopilot-recorded`, recording a76c3839: 11.75 m from UT 174.88 to 340.20, then 0. Of 173 fixture recordings with a predicted end 4 (two flights) have such a path. Before REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT the offset faded within 10 s, so there was no step at that place.
+- Fix idea: looking back from a predicted orbit, also walk back through touching predicted orbits of the same body in `OrbitSegments`.
+
+---
+
+## PROGRESS-SCOPE-LOG-BURST: about 270 log lines in one frame when another, unloaded ship changes its situation [FILED 2026-12-27 by the same review; log only, low; OPEN]
+
+- `ProgressVesselScope.TryEnter` (`Patches/ClockCauseScopePatches.cs`, from OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT) logs its opening and closing around each progress handler, before stock asks whether the body is its own: 8 handlers on every body but the home one. Only while a flight records and the other ship is not part of it. Nothing is booked wrongly; some 6 ms by the 22 us a line of LEDGER-WALK-LINES-STALL-THE-MERGE, not measured.
+- Fix idea: open the scope quietly and write a line only when an event is filed inside it.
+
+---
+
 ## ~~ROUTE-PAUSED-AFTER-A-REFLY: a running supply route comes back paused after a Re-Fly~~ [FOUND 2026-12-27, FIXED]
 
 - Seen: a route made after the flight, then a Re-Fly of the part after its last undock. The clock goes back to before the route was made, the route sleeps, and when the clock is there again it came back paused, so deliveries stopped until the player noticed.
