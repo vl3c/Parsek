@@ -596,7 +596,8 @@ namespace Parsek.Tests.LoopRules
                     l.Mission, l.Trees, l.Committed, 30.0, world.Bodies, l.Mode, false, out first));
             double flown = GhostPlaybackLogic.NextLoopLaunchUT(first, l.Mission.LoopAnchorUT + LongStay), before = flown + 0.1 * LongStay;
             l.Mission.LoopTrueWindowsFromUT = before;
-            GhostPlaybackLogic.LoopUnit then = RanBefore(l).Unit.At(0.0);
+            // At(0) is the first run of the chain, that of 1.0.5.
+            GhostPlaybackLogic.LoopUnit then = RanBefore(l).Unit.EarlierRun.Unit;
             Assert.NotNull(then.EarlierRun);
             // By the clock of 1.0.6: the older run until it is over, then its own.
             double launch = flown;
