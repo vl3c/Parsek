@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
+
+- Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.
+- Cause: `SupersedeCommit.PickNamedSealingRow` passes over a milestone with no award, but the rows added later for a milestone's crew kind and for an unpaid record reach were not in that test. Which slots are refused did not change, and the player reads the same sentence either way.
+- Fix: `IsZeroAwardMilestone` covers both types (`ReFlyValueGateTests.PickNamedSealingRow_PassesOverProgressRowsThatPayNothing`). LAB-10 and RF-L1 accept only `ScienceLabEarning` now.
+
+---
+
 ## ~~REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING: after a rewind to between two flights of one ship, nothing is drawn where it waits~~ [FOUND 2026-12-27 in the log of lane TSD-2; rewind, visual, low to medium; FIXED 2026-12-27, seen in lane RW-30, run `2026-12-27_1029`]
 
 - A ship is flown to orbit and left there, another mission is flown, then the ship is taken up again from the Tracking Station. Rewind to Launch of the mission in between lands while the ship should be waiting in orbit. It was taken out of the world, which is right (its second flight is ahead), but no ghost stood in for it until that flight started. Evidence on the PC: `automation\results-archive\2026-12-27_0835_TSD-2-no-terminate-before-a-later-flight`.
