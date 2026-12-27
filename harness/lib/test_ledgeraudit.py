@@ -285,6 +285,11 @@ def current_full(ready=True, t=36000.0):
              "currentUT=150000 currentUtReady=%s" % _b(ready), t)
 
 
+def rows_off(rows=1809, t=36000.0):
+    return P("VERBOSE", "LedgerOrchestrator",
+             "Ledger walk row lines off (ledgerTracing=False): rows=%d" % rows, t)
+
+
 def input_summary(cutoff="null", total=10, t=36000.0):
     # LedgerOrchestrator.LogRecalculationInputSummary
     return P("VERBOSE", "LedgerOrchestrator",
@@ -564,6 +569,34 @@ class PaidTwiceTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # 4
 # ---------------------------------------------------------------------------
+
+class RowLinesOffTests(unittest.TestCase):
+    """A walk with ledgerTracing off prints no row lines, so the checks that read them
+    must not claim they looked."""
+
+    def test_all_walks_quiet_skips_the_row_checks(self):
+        res = run_audit([rows_off(), rows_off()])
+        for check in ("paid-twice", "subject-over-cap", "debt"):
+            self.assertEqual("SKIP", by_check(res, check)["status"], check)
+            self.assertIn("2 walk(s) printed no rows", by_check(res, check)["summary"])
+        self.assertIn("printed no rows", by_check(res, "leak-shape")["summary"])
+
+    def test_a_visible_walk_is_still_judged_and_the_quiet_one_named(self):
+        res = run_audit([rows_off(), ms_reset(), credited("FirstLaunch"), credited("FirstLaunch")])
+        self.assertEqual("FAIL", by_check(res, "paid-twice")["status"])
+        self.assertIn("1 walk(s) printed no rows", by_check(res, "paid-twice")["summary"])
+        self.assertEqual("PASS", by_check(res, "debt")["status"])
+
+    def test_a_quiet_walk_drops_the_zeroed_rows_of_the_walk_before(self):
+        lines = [ms_reset(), ms_funds_skipped(amount=800.0), filed(amount=800.0)]
+        self.assertEqual("FAIL", by_check(run_audit(lines), "leak-shape")["status"])
+        lines.insert(2, rows_off())
+        self.assertEqual("PASS", by_check(run_audit(lines), "leak-shape")["status"])
+
+    def test_no_note_without_a_quiet_walk(self):
+        self.assertNotIn("printed no rows",
+                         by_check(run_audit([ms_reset()]), "paid-twice")["summary"])
+
 
 class SubjectCapTests(unittest.TestCase):
     def test_within_cap_passes_both_shapes(self):

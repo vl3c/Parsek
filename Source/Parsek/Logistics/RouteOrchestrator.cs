@@ -239,9 +239,10 @@ namespace Parsek.Logistics
         /// to <paramref name="currentUT"/> so a freshly-activated route dispatches
         /// promptly instead of immediately firing a backlog of missed cycles.
         /// Returns false (Info-logged) for a null route or a route that is not
-        /// currently <see cref="RouteStatus.Paused"/>.
+        /// currently <see cref="RouteStatus.Paused"/>. <paramref name="reason"/> is written to the
+        /// resume marker: the player's press, or a route that switches itself back on after a Re-Fly.
         /// </summary>
-        internal static bool TryActivate(Route route, double currentUT)
+        internal static bool TryActivate(Route route, double currentUT, string reason = PlayerActivateReason)
         {
             if (route == null)
             {
@@ -282,13 +283,13 @@ namespace Parsek.Logistics
             // M6 hold reasons: activation resets loop observation, so a
             // prior-session hold must not present as current. (Pause keeps the
             // hold - it answers "why wasn't this delivering".)
-            route.ClearHold(PlayerActivateReason);
+            route.ClearHold(reason);
 
-            route.TransitionTo(RouteStatus.Active, PlayerActivateReason);
+            route.TransitionTo(RouteStatus.Active, reason);
             // Route-timeline events: the durable resume marker. Recorded explicitly
             // because the next RouteDispatched row can be arbitrarily far away (or
             // never come, on a route that blocks on eligibility after resume).
-            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, PlayerActivateReason);
+            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, reason);
             ParsekLog.Info(Tag,
                 $"TryActivate: route={ShortIdForLog(route)} now Active " +
                 $"nextDispatchUT={route.NextDispatchUT.ToString("R", IC)} " +
@@ -558,6 +559,10 @@ namespace Parsek.Logistics
 
         /// <summary>Reason of an activation the player pressed, on the transition and its history row.</summary>
         internal const string PlayerActivateReason = "player-activate";
+
+        /// <summary>Resume reason of a route that was running when a Re-Fly went back to before
+        /// its creation and switches itself on when the clock is there again.</summary>
+        internal const string RunningBeforeReFlyReason = "running-before-refly";
 
         /// <summary>Transition reason of a Send arm taken back before its run launched.</summary>
         internal const string SendOnceCancelledReason = "send-once-cancelled";

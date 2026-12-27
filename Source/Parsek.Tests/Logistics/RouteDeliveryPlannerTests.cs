@@ -17,17 +17,17 @@ namespace Parsek.Tests.Logistics
         /// <summary>
         /// Hand-rolled probe fake. Resource capacity is read from a settable
         /// dictionary; inventory slots are pulled from a scripted queue and the
-        /// planner is expected to call <see cref="ConsumeInventorySlot"/> for
+        /// planner is expected to call <see cref="StoredPartsProbe.ConsumeInventorySlot"/> for
         /// each accepted slot so the next probe call returns a fresh one.
         /// </summary>
-        private sealed class FakeDeliveryCapacityProbe : IDeliveryCapacityProbe
+        private sealed class FakeDeliveryCapacityProbe : StoredPartsProbe, IDeliveryCapacityProbe
         {
             public Dictionary<string, double> ResourceCapacity = new Dictionary<string, double>();
 
             /// <summary>
             /// Scripted slot queue. Each <see cref="ProbeFirstEmptyInventorySlot"/>
             /// returns the next entry without dequeuing — the planner's
-            /// <see cref="ConsumeInventorySlot"/> call dequeues the head. An
+            /// <see cref="StoredPartsProbe.ConsumeInventorySlot"/> call dequeues the head. An
             /// empty queue means "no empty slot" (probe returns None and
             /// doesn't dequeue).
             /// </summary>
@@ -49,7 +49,7 @@ namespace Parsek.Tests.Logistics
                 return SlotQueue[0];
             }
 
-            public void ConsumeInventorySlot(InventorySlotAddress address)
+            protected override void OnSlotTaken(InventorySlotAddress address)
             {
                 ConsumedSlots.Add(address);
                 if (SlotQueue.Count > 0 && SlotQueue[0].Equals(address))
@@ -585,6 +585,7 @@ namespace Parsek.Tests.Logistics
                         snapshot: MakeStoredPartSnapshot("partA", stackCapacity: 4)),
                 },
             };
+            RouteCargoSettings.SetSpaces(stop, "partA", 99);
             var route = MakeRouteWithStop(stop);
             var probe = new FakeDeliveryCapacityProbe
             {
@@ -619,6 +620,7 @@ namespace Parsek.Tests.Logistics
             {
                 InventoryDeliveryManifest = new List<InventoryPayloadItem> { item },
             };
+            RouteCargoSettings.SetSpaces(stop, "partA", 99);
             var route = MakeRouteWithStop(stop);
             var probe = new FakeDeliveryCapacityProbe
             {
@@ -647,6 +649,7 @@ namespace Parsek.Tests.Logistics
                         snapshot: MakeStoredPartSnapshot("partA", stackCapacity: 4)),
                 },
             };
+            RouteCargoSettings.SetSpaces(stop, "partA", 99);
             var route = MakeRouteWithStop(stop);
             var probe = new FakeDeliveryCapacityProbe
             {
@@ -708,6 +711,7 @@ namespace Parsek.Tests.Logistics
                         snapshot: MakeStoredPartSnapshot("partA", stackCapacity: 4)),
                 },
             };
+            RouteCargoSettings.SetSpaces(stop, "partA", 99);
             var route = MakeRouteWithStop(stop);
             int admissionCalls = 0;
             var probe = new FakeDeliveryCapacityProbe

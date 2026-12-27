@@ -35,6 +35,8 @@ namespace Parsek.Tests
 
         public NotifyLedgerTreeCommittedCharacterizationTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             // ParsekSettings' static constructor logs once per process when the walk first
             // touches it; run it here, before the sink, so the transcript does not depend on
             // which test class ran first.
@@ -46,13 +48,18 @@ namespace Parsek.Tests
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            // The tracer's own lines are not part of what the golden describes.
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (!line.Contains("[LedgerTrace]")) logLines.Add(line);
+            };
             ParsekLog.VerboseOverrideForTesting = true;
             ResetAll();
         }
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             ResetAll();
             KspStatePatcher.ResetForTesting();
             RecordingStore.SuppressLogging = false;

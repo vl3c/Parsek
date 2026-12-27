@@ -164,7 +164,7 @@ namespace Parsek.Tests
             RouteDestinationCapacityCheck.HasRoom(route, i => Probe(route, i), out fullResource, out _);
         public bool RouteHasValidSourcesInErs(Route route) => true;
 
-        private sealed class TankProbe : IDeliveryCapacityProbe
+        private sealed class TankProbe : Logistics.StoredPartsProbe, IDeliveryCapacityProbe
         {
             private readonly RouteLaneCargo cargo;
             private readonly uint pid;
@@ -174,7 +174,7 @@ namespace Parsek.Tests
             public InventorySlotAddress ProbeFirstEmptyInventorySlot() =>
                 cargo.FreeSlots.TryGetValue(pid, out int free) && (free -= slotsPlanned) > 0
                     ? new InventorySlotAddress(0, 0, free) : InventorySlotAddress.None;
-            public void ConsumeInventorySlot(InventorySlotAddress address) { slotsPlanned++; }
+            protected override void OnSlotTaken(InventorySlotAddress address) { slotsPlanned++; }
             public int ProbeInventoryStackableQuantity(InventoryPayloadItem item) => 1;
             public int ProbeInventoryUnitsThatFit(InventoryPayloadItem item, int requestedUnits) => requestedUnits;
             public void ConsumeInventoryCapacity(InventoryPayloadItem item, int units) { }

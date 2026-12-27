@@ -772,7 +772,10 @@ it); it does not fail. Every literal the checks key on is listed in
 `ledgeraudit.SOURCE_ANCHORS` with its C# file, and `test_ledgeraudit.SourceSyncTests`
 reads those files comment-stripped, so a rewording reds `harness/lib` instead of a
 check silently reading 0. Most of the input is `Verbose` (on by default);
-`ledgerTracing` (off by default) gates the two `[LedgerTrace]` checks.
+`ledgerTracing` (off by default) gates the two `[LedgerTrace]` checks and the row lines of
+every walk: `paid-twice`, `subject-over-cap`, `debt`, `stock-pool-adjustment` and the
+zeroed-row half of `leak-shape` name how many walks printed no rows, and the first three read
+SKIP when none did.
 
 ## Contact sheets (V3): what a run leaves for the human eye
 
@@ -1354,6 +1357,18 @@ instance does not carry, without re-provisioning it for everyone:
   window-size override below only warns, because a cropped frame is still a frame.
 - Consumer: `VB-1-ghost-vessel-budget` (ghost map vessels vs a binding stock budget).
 
+### Ledger walk row lines (`[runtime] ledgerTracing`)
+
+A ledger walk prints a line for each row of the career (`Earning: subject=`,
+`Credited milestone '`, `Reservation bounded by`, `Complete: contractId=` and the like) only
+while the `ledgerTracing` setting is on; off, it prints one
+`Ledger walk row lines off (ledgerTracing=False): rows=N` line. With it off a `required`
+pattern on a row line never matches and a `forbidden` one never fires. A lane that reads one
+declares `ledgerTracing = true` under `[runtime]` (the settings sidecar is staged with it on,
+so the first load's walks print too; teardown puts it back off) or turns it on with a
+`SetSetting` step. `hlib.LEDGER_WALK_ROW_LITERALS` lists the line heads and
+`LedgerWalkRowReaderTests` holds every lane to it.
+
 ### The census frame (`[runtime] screenResolution`)
 
 Every GUI census lane (`gui-census` tag) declares `screenResolution = "1920x1080"` under
@@ -1425,6 +1440,11 @@ authoring summary.
 | `dismiss` | `op=dismiss popup=<same> [press=<OK\|Cancel>]` | takes it down. NO `press=` is the DEFAULT and means `PopupDialog.DismissPopup`, because most of these confirms mutate the save; the seam REFUSES every mutating confirm (`press-not-allowed`), so the only pressable labels across the whole table are the informational `OK` and the confirms' `Cancel` |
 | `mock` | `op=mock window=<kerbals\|structure\|profile> mockState=<catalogue id\|none>` or `op=mock describe=true` | THE GUI STATE GALLERY primitive: hands ONE window a synthetic VIEW MODEL from a catalogue compiled into `Parsek.dll` while the real IMGUI draw code computes every rect and every string, so a census can photograph states no save reaches (43 states in P1: lost / retired / stand-in chains on Kerbals, the divergence banner and the Flow column on Career State, six unphotographed terminal statuses and the route pickup forms on Structure List). A PAIRED op - `mockState=none` is the clear (and a clear naming another window is refused rather than tearing down whatever was live), and every exit path clears unconditionally. SPELLED `mockState=` AND NOT `state=` because that key is ONE closed true/false vocabulary across three other ops, the same rule that made `op=find`'s filter `ctrl=` rather than `kind=`. ITS READ-BACK IS DRAW-PRODUCED AND THREE-PHASE, which is the whole point: phase 1 applies the window's chrome and captures it WITHOUT the mock, phase 2 installs the data and captures again, and every WITNESS string - derived from the payload through the real per-column formatters, the row carrying the state's declared branch first - must be present in the second capture over THAT WINDOW's own subtree and absent from the first. Reading back the field just written is the vacuous read-back `op=rect` had to be fixed for; a witness the unmocked window already draws witnesses nothing, which is what the baseline catches. NOTHING IT INJECTS CAN REACH A SAVE: every member is a UI-layer field no writer reads, enforced by `scripts/grep-audit-gui-mock-writeset.ps1`, and `SaveGame` refuses `save-refused-gui-mock` while a scope is live. A mocked capture announces itself forever through a `mock` block in its `.gui.json`. Ten typed refusals (`mock-arg-missing`, `mock-state-unknown`, `mock-window-unsupported`, `mock-state-window-mismatch`, `mock-refused-scene`, `mock-refused-session-live`, `mock-refused-mode` - the current complexity mode hides that window's launcher, so no player can have it on screen - `mock-not-applied`, `mock-restore-failed`, and `mock-scope-broken`, which means the model was there and WENT AWAY and sends an author to a missing suppression site). `SaveGame`, `LoadGame` and `RunTests` each refuse `save-refused-gui-mock` while a scope is live. NEVER FLOWN. The hlib gate that refused a committed spec driving it lifted when `tools/gui_mirror.py` learned the dump's `mock` block (a mocked capture files under the `mock` dataset, so it cannot pair against a real one in Compare); the first committed use is `GUI-4-census-missions-docked`'s two Mission Profile states, unflown. Design: `docs/dev/design-gui-state-gallery.md` |
 | `warp` | `op=warp window=spawncontrol` | presses the Real Spawn Control table's FIRST row "Warp" button (to the spawn on a `Ready` row, to just before the departure on a `Leaves` row) through the button's own click body `SpawnControlUI.ExecuteRowWarp`, so the `Real Spawn Control: warp to '<vessel>' recording #N` line and the time jump it triggers are the ones a player's click produces. `op=sort` picks which row is first. ONE-PHASE (the jump runs inside the call; the spawn at recording end belongs to the playback loop, so assert it with log contracts). Refuses, pressing nothing: `window-not-open` (the window is shut - it auto-closes with zero candidates), `warp-no-candidate-row`, `warp-button-disabled` (the row is `Too fast`, `Leaving` or `Passed` - a greyed button is not clicked; the refusal carries the button's own disabled-hover text), and `warp-unsupported-window` for any other window. First consumer: `RSC-1-real-spawn-control-warp` |
+
+`RouteCommand action=cargo route=<sel> item=<resource or part name> [stop=<n>] [deliver=true|false]
+[spaces=1..99]` (2026-12-27) presses a cargo row of the route's details; RVR-35 is its lane. A route
+stores each part type in one inventory space unless a lane raises it, so a spec whose later runs are to
+store the same part again sets `spaces=` first (RVR-2, RVR-16).
 
 `RouteCommand` GREW THREE ACTIONS in the same wave, and they are not `UiAction` ops - the
 verb is its own. `action=link route=<sel> [partner=<sel>]` calls `RouteStore.LinkRoutes`;
@@ -2618,6 +2638,15 @@ This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_res
   only while `<umbrella>/automation/results-trim.txt` holds the word `on`. That file is the
   owner's switch and does not exist by default; an agent never creates it. A `--slot` child
   never trims. Each trimmed run leaves a line in `results/trim-log.jsonl`.
+
+### Compressed text (`scripts/compress_text.py`)
+
+After a selection `run.py` compresses the text files (saves, logs, dumps over 8 KB) of the last
+day's results in place with Windows' own lossless compression, and `collect-logs.py` does the
+same with its folder. Every program reads them as before: name, date, length and content stay,
+only the space on disk shrinks, to about a seventh. So a folder's size on disk is below the sum
+of its file lengths. Verdict-neutral, below normal priority, not in a `--slot` child, nothing on
+Linux.
 
 ### The run index and lane health (`tools/run_index.py`)
 

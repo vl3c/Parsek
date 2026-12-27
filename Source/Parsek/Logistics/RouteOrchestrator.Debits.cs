@@ -515,14 +515,14 @@ namespace Parsek.Logistics
         /// <summary>
         /// The origin's payment when a test seam stands in for the live delivery at
         /// <paramref name="stopIndex"/>: there is no vessel to read, so the stop takes its
-        /// recorded amounts.
+        /// recorded amounts of what the player does not leave out.
         /// </summary>
         internal static void PayForRecordedDelivery(
             Route route, double currentUT, IRouteRuntimeEnvironment env, string cycleId, int stopIndex)
         {
             PayOriginShare(route, currentUT, env, cycleId, stopIndex,
                 RouteRunCargo.FromRows(route, cycleId, RouteEventLog.RowsForCycle(route.Id, cycleId)),
-                line => line.Delivery[stopIndex]);
+                line => line.LeftOut[stopIndex] ? 0.0 : line.Delivery[stopIndex]);
         }
 
         private static OriginDebitOutcome ApplyOriginDebit(

@@ -193,7 +193,7 @@ namespace Parsek.InGameTests
         // ==================================================================
 
         [InGameTest(Category = Category,
-            Description = "ReconciliationBundle.Capture -> Restore(cutoff) classifies a post-cutoff-created route to the dormant list, a pre-CreatedUT RouteOrchestrator.Tick leaves it dormant, and the first due Tick re-materializes it Paused with fresh cycle state through the real materialize drain")]
+            Description = "ReconciliationBundle.Capture -> Restore(cutoff) classifies a post-cutoff-created route to the dormant list, a pre-CreatedUT RouteOrchestrator.Tick leaves it dormant, and the first due Tick re-materializes it with fresh cycle state, running again as it was before the Re-Fly, through the real materialize drain")]
         public void BundleRestoreCutoff_PostCutoffRouteGoesDormant_TickMaterializes()
         {
             double liveUT = RequireLiveContext(requireScenario: true);
@@ -216,7 +216,7 @@ namespace Parsek.InGameTests
 
                 // Committed source tree + recordings so the materialize-time
                 // RevalidateSources sees healthy sources (the route must come back
-                // Paused, not MissingSourceRecording).
+                // running, as it was, not MissingSourceRecording).
                 RecordingTree tree = BuildTwoLegTree(treeId, routeId);
                 RecordingStore.AddCommittedTreeForTesting(tree);
                 treeAdded = true;
@@ -257,15 +257,18 @@ namespace Parsek.InGameTests
                     "Route did not re-materialize on the first due Tick");
                 InGameAssert.IsFalse(DormantContains(routeId),
                     "Materialized route still present in the dormant list");
-                InGameAssert.AreEqual(RouteStatus.Paused, materialized.Status,
-                    $"Materialized route must come back Paused (fresh-creation state), got {materialized.Status} " +
+                // The same tick already runs it, and the synthetic depot does not exist: a switched-on
+                // route reads EndpointLost here, a paused one would stay Paused.
+                InGameAssert.IsTrue(
+                    materialized.Status == RouteStatus.Active || materialized.Status == RouteStatus.EndpointLost,
+                    $"A route that was running before the Re-Fly must come back running, got {materialized.Status} " +
                     "(MissingSourceRecording here means the committed source tree was not visible to ERS)");
                 InGameAssert.AreEqual(0, materialized.CompletedCycles,
                     "Materialized route CompletedCycles not reset");
                 InGameAssert.AreEqual(-1L, materialized.LastObservedLoopCycleIndex,
                     "Materialized route loop cursor not reset");
-                InGameAssert.IsTrue(AnyLine(lines, "Materialize:", "dormant route(s) materialized"),
-                    "No 'Materialize: ... dormant route(s) materialized' log line observed");
+                InGameAssert.IsTrue(AnyLine(lines, "Materialize:", "dormant route(s) materialized", "1 switched back on"),
+                    "No 'Materialize: ... dormant route(s) materialized ... 1 switched back on' log line observed");
 
                 ParsekLog.Info("TestRunner",
                     $"RouteRewindTimeline dormant-materialize: PASS routeId={routeId} " +

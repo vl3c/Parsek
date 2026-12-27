@@ -376,6 +376,56 @@ namespace Parsek.Tests.Logistics
             Assert.NotNull(jetpacks.StoredPartSnapshot);
         }
 
+        // catches: a stop whose parts the cargo settings keep out reading as an older build's row, which
+        // counts them as delivered; the parts told as fallen short; or the player's settings not told in
+        // the log.
+        [Fact]
+        public void StoredPartsHeldBack_TheRowSaysTheyWereCounted_AndSurvivesASave()
+        {
+            var route = BuildInTransitKscRoute();
+            route.Stops[0].InventoryDeliveryManifest = new List<InventoryPayloadItem>
+            {
+                new InventoryPayloadItem { IdentityHash = "hash-jet", PartName = "evaJetpack", Quantity = 2 },
+            };
+            InventoryPayloadItem jetpacks = route.Stops[0].InventoryDeliveryManifest[0];
+            var plan = new DeliveryPlan(
+                new[] { new ResourceDeliveryLine("LiquidFuel", 100.0, 100.0) },
+                Array.Empty<InventoryDeliveryLine>(), isPartial: false, isZero: false,
+                heldBack: new[]
+                {
+                    new HeldBackCargo("Oxidizer", null, 120.0, leftOut: true),
+                    new HeldBackCargo("evaJetpack", jetpacks, 2.0, leftOut: false),
+                });
+            var writers = new CapturingWriters();
+
+            RouteOrchestrator.ApplyDeliveryFromPlan(route, plan, BuildContext(writers));
+
+            RouteEvent row = Assert.Single(writers.EmittedActions);
+            RouteEventLog.ResetForTesting();
+            RouteEventLog.Add(row);
+            var saved = new ConfigNode("PARSEK");
+            RouteEventLog.SaveInto(saved);
+            RouteEventLog.ResetForTesting();
+            RouteEventLog.LoadFrom(saved);
+            RouteEvent loaded = Assert.Single(RouteEventLog.Events);
+            RouteEventLog.ResetForTesting();
+            foreach (RouteEvent r in new[] { row, loaded })
+            {
+                Assert.True(r.RoutePartsCounted);
+                Assert.Null(r.RouteInventoryManifest);
+                Assert.Null(r.RouteRequestedInventoryManifest);
+                Assert.Null(r.RouteRequestedResourceManifest);
+                RouteRunCargo cargo = RouteRunCargo.FromRows(route, r.RouteCycleId, new List<RouteEvent> { r });
+                Assert.Equal(0.0, cargo.Lines.Single(l => l.IsPart).Delivered[0]);
+                r.RoutePartsCounted = false;
+                cargo = RouteRunCargo.FromRows(route, r.RouteCycleId, new List<RouteEvent> { r });
+                Assert.Equal(2.0, cargo.Lines.Single(l => l.IsPart).Delivered[0]);
+            }
+            Assert.Contains(logLines, l => l.Contains("[INFO]")
+                && l.Contains("held back by the cargo settings: leftOut=[Oxidizer=120] atNumber=[evaJetpack=2]"));
+            Assert.DoesNotContain(logLines, l => l.Contains("delivered-partial"));
+        }
+
         // catches: zero-fill silently treated as no-op (cycle never completes,
         // infinite-pending).
         [Fact]

@@ -85,6 +85,19 @@ When a route ship leaves (routes only; a loop delivers nothing):
 | **Decided** | "make sure that sending stops when the destination is full of delivered resources; the point of supply routes is to keep it topped up" (12-24 11:02). |
 | **Today** | A ship leaves only when some stop has room that the ships already on the way will not fill, of this route or of others. Nor does it leave when the start station has less than the stops have room for, or needs it for a ship that left earlier. Otherwise that run is held, no ship is drawn for it, and the next one is checked again. On arrival the station takes what fits then, and the depot pays only for that. |
 
+**What a run brings** (12-27 19:56 to 19:59; routes only). For each station of a route the player has a list of the cargo, to "select what we
+leave out of delivery", and for each stored part "a number of inventory spaces that specific part can occupy". Decided:
+
+1. "A route should start with a part type occupying only one inventory slot"; the player raises the number for a part that is needed more often, and the route
+   fills them "if there's room". A route that exists already starts at one too, and what is on the station stays there.
+2. The number counts every part of that type on the station, whoever brought it. When one is there the route brings no more; when a kerbal uses it up,
+   the next run brings a new one.
+3. Stacks such as repair kits are topped up first, so one space stays full.
+4. When nothing on the list is needed, the ship stays home.
+5. With several stations, each has its own list.
+
+Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The timing of the ships does not change.
+
 **What a supply run is** (12-27 19:45; routes only): "there's the part from launch to undock which is the supply run which should be offered as a
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply
 route, its not part of it". With several stops the run ends at the last undock the route uses. The flight is offered when it is saved, without Seal.

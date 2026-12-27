@@ -919,7 +919,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     RouteCreationService funnel) plus the three row operations, dispatched by an
     #     `action=` arg the way KscAction dispatches its sub-actions:
     #     create / send-once / pause / activate / link / unlink / set-cadence / rescan /
-    #     delete / trim / sections / goto / watch / cancel (create also takes the optional
+    #     delete / trim / sections / goto / watch / cancel / cargo (create also takes the optional
     #     trim args `start=` / `end=`)
     #     (ROUTECOMMAND_ACTIONS is the mirrored tuple, pinned against the C# KnownActions).
     # Both SINGLE-PHASE (synchronous state mutation, read-back is a final answer), so
@@ -3797,7 +3797,7 @@ LISTHANDLES_ROUTE_LOG_KEYS: Tuple[str, ...] = (
     "segment", "pendingStop", "cycleStartUT", "pendingDeliveryUT", "sendOnce", "pauseAfter",
     "origin", "stops", "stopPids", "stopFired", "dispatched", "debited", "pickedUp",
     "delivered", "paused", "resumed", "held", "sources", "sourceIds", "sourceEpochs",
-    "sourceDrift",
+    "sourceDrift", "cargo",
 )
 
 # `ListHandles kind=timeline` (TL-1) writes one summary Info line, `listhandles timeline
@@ -4151,13 +4151,13 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the fourteen the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the fifteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections", "goto", "watch", "cancel")
+    "delete", "trim", "sections", "goto", "watch", "cancel", "cargo")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
@@ -12268,7 +12268,8 @@ def admit_instance(
 # THE FIX. run.py writes this deterministic baseline (the three diagnostic
 # tracers pinned OFF) into the sidecar at STAGE, before launch, and again at
 # TEARDOWN in the per-attempt finally. A scenario that wants a tracer declares it
-# with its own SetSetting step, which is honoured for that run and reverted after
+# with its own SetSetting step (or, for ledgerTracing from the first load on, with
+# `[runtime] ledgerTracing = true`), which is honoured for that run and reverted after
 # it. Idempotent and self-healing: a run killed hard enough to skip teardown is
 # cleaned by the next run's stage.
 #
@@ -12301,15 +12302,16 @@ TRACER_SETTING_KEYS: Tuple[str, ...] = (
 PINNED_ON_SETTING_KEYS: Tuple[str, ...] = ("writeReadableSidecarMirrors",)
 
 
-def render_settings_sidecar_baseline() -> str:
+def render_settings_sidecar_baseline(tracers_on: Sequence[str] = ()) -> str:
     """The exact settings.cfg body the harness stages: the four tracer flags
-    pinned False and the readable-mirror flag pinned True, nothing else.
+    pinned False (True for one named in ``tracers_on``, see
+    ``spec_staged_tracers``) and the readable-mirror flag pinned True, nothing else.
 
     The file format is ConfigNode CONTENTS ONLY (no node-name wrapper) - that is
     what ConfigNode.Save writes and what ConfigNode.Load expects back, and it is
     the shape the live instance's leaked file had.
     """
-    return ("".join("%s = False\n" % key for key in TRACER_SETTING_KEYS)
+    return ("".join("%s = %s\n" % (key, key in tracers_on) for key in TRACER_SETTING_KEYS)
             + "".join("%s = True\n" % key for key in PINNED_ON_SETTING_KEYS))
 
 
@@ -12387,9 +12389,43 @@ KSP_SETTINGS_SPEC_KEY = "kspSettings"
 # `exclusive = true`: the lane moves the OS cursor or takes the foreground, so the
 # parallel runner (tools/parallel_runner.py, lib/parallel.py) flies it alone, last.
 EXCLUSIVE_SPEC_KEY = "exclusive"
+# `ledgerTracing = true`: the settings sidecar is staged with ledgerTracing on, so the
+# ledger walk prints its row lines from the very first load on (a SetSetting step comes
+# after that load's walks). A lane that reads a walk row line needs one of the two.
+LEDGER_TRACING_SPEC_KEY = "ledgerTracing"
 RUNTIME_SPEC_KEYS: Tuple[str, ...] = (
     "budgetSeconds", SCREEN_RESOLUTION_SPEC_KEY, KSP_SETTINGS_SPEC_KEY,
-    EXCLUSIVE_SPEC_KEY)
+    EXCLUSIVE_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
+
+# The heads of the lines a ledger walk prints for each row (C# RunWalkWithRowLinesGated:
+# Verbose, and off unless ledgerTracing is on). With tracing off a `required` pattern on one
+# never matches and a `forbidden` one never fires, so LedgerWalkRowReaderTests holds every
+# lane that reads one to have tracing on.
+LEDGER_WALK_ROW_LITERALS: Tuple[str, ...] = (
+    "Earning: subject=", "Earning (cap hit): subject=", "LabEarning: ", "FundsEarning: +",
+    "FundsSpending: -", "Milestone funds: ", "FacilityUpgrade: -", "FacilityRepair: -",
+    "KerbalHire: -", "StrategyActivate: -", "RepEarning ", "RepPenalty ", "Milestone rep at",
+    "Contract complete rep", "Credited milestone '", "Duplicate milestone '", "Record row '",
+    "StockPoolAdjustment: ", "Floor settle: ", "Floor walk: ", "Debt charge: ", "Zero clamp: ",
+    "Stock shadow: ", "] Accept: contractId='", "\"Accept: contractId='",
+    "Complete: contractId='", "Activate: strategyId='", "Reserved floor plans built",
+    "Reservation: '", "Reservation bounded by", "Reservation extended: '", "Death hold: '",
+    "Tourist hold: '", "Rescued kerbal hold: '", "Stand-in hold: '", "Not hired yet: '",
+    "Created slot for '")
+
+
+def ledger_walk_row_literals_in(line: str) -> List[str]:
+    """The walk row line heads a spec pattern names, read with its regex and TOML
+    backslashes taken out."""
+    plain = re.sub(r"\\+(.)", r"\1", line or "")
+    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain]
+
+
+def spec_staged_tracers(spec: Dict) -> Tuple[str, ...]:
+    """The tracer flags the stage writes on for this spec (`[runtime] ledgerTracing`)."""
+    runtime = (spec or {}).get("runtime") or {}
+    return ((LEDGER_TRACING_SPEC_KEY,)
+            if runtime.get(LEDGER_TRACING_SPEC_KEY) is True else ())
 
 # The sizes a spec may ask for. 1280x720 is the provisioned default (declaring it
 # is a no-op); 1920x1080 is the GUI census frame. A closed set, so a lane cannot
@@ -12434,6 +12470,10 @@ def validate_screen_resolution(runtime: Dict) -> List[str]:
     if EXCLUSIVE_SPEC_KEY in runtime and not isinstance(runtime[EXCLUSIVE_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (EXCLUSIVE_SPEC_KEY, runtime[EXCLUSIVE_SPEC_KEY]))
+    if LEDGER_TRACING_SPEC_KEY in runtime and not isinstance(
+            runtime[LEDGER_TRACING_SPEC_KEY], bool):
+        errors.append("runtime.%s: %r must be true or false"
+                      % (LEDGER_TRACING_SPEC_KEY, runtime[LEDGER_TRACING_SPEC_KEY]))
     errors.extend(validate_ksp_gameplay_settings(runtime))
     return errors
 
@@ -16561,6 +16601,12 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "trim-route-dormant": "driver-gate",
     "trim-source-missing": "driver-gate",
     "trim-breaks-link": "driver-gate",
+    # The cargo settings (`action=cargo`). Arg half: `item=` / `deliver=` / `spaces=` / `stop=`
+    # missing or misspelled, or an item no stop of the route delivers. Gate half: the item
+    # already has the values asked for.
+    "cargo-arg-invalid": "driver-arg",
+    "cargo-item-unknown": "driver-arg",
+    "cargo-unchanged": "driver-gate",
     # The editor scene route. Arg half: the spec named something wrong (a facility, a
     # craft that is not in either Ships folder or the stock craft, a site this editor does
     # not offer). Gate half: the run is in a state the click does not drive - the wrong
@@ -17158,7 +17204,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
     "load-fault-arg-invalid", "load-fault-not-from-main-menu", "refly-fault-arg-invalid",
-    "cadence-arg-invalid", "cadence-arg-missing",
+    "cadence-arg-invalid", "cadence-arg-missing", "cargo-arg-invalid",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",
     "drivevessel-settle-arg-conflict", "drivevessel-settle-arg-invalid",

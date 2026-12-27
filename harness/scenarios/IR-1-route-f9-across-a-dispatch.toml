@@ -33,21 +33,27 @@ tier = "nightly"
 # tree 73e50f1e... is the transport rover's sealed committed tree, the route's one stop is
 # `rover fuel 0` (pid 2123618197, about 566 m from the focused rover, so LOADED and
 # `path=loaded`), one run carries 97.6 LiquidFuel and three stored parts, and the endpoint
-# holds 297.6 / 400 with three free slots.
+# holds 297.6 / 400 with three free slots and one space of each of the three parts.
 # `activate` (not RVR-2's send-once) so the route stays Active after its cycle and no
 # armed one-shot flag is part of the comparison. Activation restarts the loop clock at the
 # activation UT, so the first crossing lies about one 45 s loop period later: the F5
 # below runs a few frames after the activation and lands before any crossing.
 # `TimeJump ut=1600` owes twelve runs (warp catch-up flies every run in the skipped time):
-# run 0 delivers in full (297.6 -> 395.2, three parts), run 1 the 4.8 that still fits and no
-# part (395.2 -> 400), and runs 2..11 are held because nothing fits: completed=2 skipped=10
+# run 0 delivers in full (297.6 -> 395.2) and puts one kit on the stack, run 1 the 4.8 that
+# still fits and one more kit (395.2 -> 400), and runs 2..11 are held because nothing fits: completed=2 skipped=10
 # cursor=11.
 #
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo, and is held `DestinationFull` only when
 # nothing fits at any stop). FLOWN GREEN `2026-12-23_1455`; live-proven under the old rule on `2026-10-24_1022`.
+#
+# RE-PINNED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more, and a part goes on a stack of its kind
+# before it takes an empty slot). NOT FLOWN SINCE. The endpoint already holds one evaChute, one
+# DeployedCentralStation and a half full stack of evaScienceKits, so each delivering run puts one
+# kit on the stack and the other two parts are held back, which is not a partial delivery.
 # =====================================================================================
-description = "Create and activate the rover route on rover-route-recorded, F5, TimeJump across twelve runs, F9 (a Cold save-file load). Run 0 delivers its full 97.6 LiquidFuel and three parts (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and no part (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. After the F9 the route read-back (ListHandles kind=routes) must show the quicksave's route (Active, cursor -1, no cycle, no route event) and the endpoint tank 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. FLOWN GREEN `2026-12-23_1455`; live-proven under the old rule on 2026-10-24_1022."
+description = "Create and activate the rover route on rover-route-recorded, F5, TimeJump across twelve runs, F9 (a Cold save-file load). Run 0 delivers its full 97.6 LiquidFuel and one stored part (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and one more (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. After the F9 the route read-back (ListHandles kind=routes) must show the quicksave's route (Active, cursor -1, no cycle, no route event) and the endpoint tank 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. FLOWN GREEN `2026-12-23_1455`; live-proven under the old rule on 2026-10-24_1022. RE-PINNED 2026-12-27 for the cargo settings (one space per part type, stacks filled first), not flown since."
 instanceProfile = "stock-minimal"
 tags = ["IR-1", "logistics", "route", "quickload", "timeline-ops", "recorded-fixture"]
 
@@ -133,10 +139,10 @@ required = [
   # The writer logs round-trip floats (97.599999999998431 on the first flight), so each
   # amount accepts both spellings.
   "(?s)savegame name=quicksave (?:(?!loadgame start ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=loaded",
-  # The jump to 1600 owes runs 0..11 (warp catch-up). Run 0 delivers 97.6 and three parts,
-  # run 1 the 4.8 that still fits and no part, runs 2..11 find nothing that fits and are held.
+  # The jump to 1600 owes runs 0..11 (warp catch-up). Run 0 delivers 97.6 and one kit,
+  # run 1 the 4.8 that still fits and one more kit, runs 2..11 find nothing that fits and are held.
   "Route catch-up: time jump epoch-shift from ut=[0-9.]+ to ut=1600",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6; evaChute 1/1 not placed; evaScienceKit 1/1 not placed; DeployedCentralStation 1/1 not placed",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6(?!;)",
   "(?s)savegame name=quicksave (?:(?!loadgame start ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=loaded",
   "cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
   "cycle=cycle-11 BLOCKED kind=DestinationFull reason=LiquidFuel",

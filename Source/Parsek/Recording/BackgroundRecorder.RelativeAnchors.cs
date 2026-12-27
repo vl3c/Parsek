@@ -952,7 +952,7 @@ namespace Parsek
                 pendingTree: PendingTreeSlot.HasPendingTree ? PendingTreeSlot.PendingTree : null,
                 absoluteWorldPositionResolver: ResolveBackgroundPointWorldPosition,
                 bodyWorldRotationResolver: ResolveBackgroundBodyWorldRotation,
-                orbitalCheckpointPoseResolver: ParsekFlight.TryResolveOrbitalCheckpointAnchorPose);
+                orbitalCheckpointPoseResolver: ParsekFlight.TryResolveRootCheckpointAnchorPose);
 
             HashSet<string> visited = backgroundAnchorVisitedRecordingIds;
             visited.Clear();

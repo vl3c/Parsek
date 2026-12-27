@@ -19,6 +19,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(Route))]
     [SaveRoundTripCovers(typeof(RouteCodec))]
     [SaveRoundTripCovers(typeof(RouteNodeCodec))]
+    [SaveRoundTripCovers(typeof(RouteCargoSettings))]
     public class RouteSaveRoundTripTests : IDisposable
     {
         public RouteSaveRoundTripTests()
@@ -104,6 +105,13 @@ namespace Parsek.Tests.SaveRoundTrip
                         var s = (RouteStop)o;
                         SortInventory(s.InventoryDeliveryManifest);
                         SortInventory(s.InventoryPickupManifest);
+                    }),
+                // A number of inventory spaces is held to 1 to 99 on read, so the filler stays inside.
+                new FieldSpec(typeof(RouteCargoSettings))
+                    .Fill("spacesByPart", () => new Dictionary<string, int>(StringComparer.Ordinal)
+                    {
+                        { "partA", 2 },
+                        { "partB", RouteCargoSettings.MaxSpaces },
                     }),
                 // The codec normalizes a launch guid on read, so the filler writes a normalized one.
                 new FieldSpec(typeof(RouteEndpoint))
