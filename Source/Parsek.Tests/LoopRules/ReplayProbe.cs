@@ -103,6 +103,18 @@ namespace Parsek.Tests.LoopRules
             GhostMapPresence.NoteMapLoopUnits(units);
         }
 
+        /// <summary>A probe that knows no loop: only <see cref="Recorded"/> answers.</summary>
+        internal static ReplayProbe OfRecordings(LoopWorld world, List<Recording> committed) => new ReplayProbe(world, committed);
+
+        private ReplayProbe(LoopWorld world, List<Recording> committed)
+        {
+            this.world = world;
+            this.committed = committed;
+            units = GhostPlaybackLogic.LoopUnitSet.Empty;
+            recorded = committed.Cast<IPlaybackTrajectory>().ToList();
+            positioner = NewPositioner(units, out host);
+        }
+
         // The rows the scenes draw (PlaybackRows.ShowTails).
         private static List<Recording> DrawnRows(GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed)
         {

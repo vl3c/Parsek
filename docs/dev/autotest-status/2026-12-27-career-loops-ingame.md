@@ -1,0 +1,43 @@
+# CLG-1: a career mission followed in the game, its rewatch and three launches of its loop
+
+Stage B of `docs/dev/plans/plan-career-loop-check.md`. New for every lane: `[runtime] ghostSamples` makes the game write
+where each ghost of a mission was and whether it was drawn, twice a second and at every change
+(`harness/README.md` -> "Ghost samples of any lane"). CLG-1 is the first lane that uses it, on the Steam copy with a
+staged copy of the owner's career. The lane does not judge the ghosts: its host is private, so the samples are compared
+offline with `harness/tools/compare_ghost_samples.py` (`harness/README.md`, same section), whose tests plant one fault
+at a time in a small calculated flight. CLG-1 was flown twice up to its loop, so two
+rewatches are measured and no loop yet: in both the ship stands within the limits of the raw recording over the whole
+flight. Two of its dropped stages step 14 to 60 m aside for up to 5 s where their recorded points end, a fault of the game
+(todo GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT, fixed since). The lanes of the other pilot
+missions are written by `harness/tools/make_loop_lane.py` and stay on the PC, because the save is private.
+
+CLG-2, CLG-3 and CLG-4 do the same on `stock-minimal` with committed fixtures, two launches each. Their fixtures hold no save
+of the launch, so there is no rewatch to compare the drawn parts with; places, times and what is drawn are compared with the
+calculated flight. The lanes gate that the watches ran and were sampled; the ghosts are judged offline. Before a flight,
+`compare_ghost_samples.py --dry 3` compares the samples of the calculated flight itself: ok for CLG-2, planned for CLG-3
+(what it turns and aims). For CLG-4 one recording has no ghost snapshot and its parts were held to nothing; they are counted from its
+vessel snapshot now, as the game does, which is not built or compared yet. A stretch the game bends by over 40 m between two points counts
+only when the speeds recorded at its two points bear the bend out; the main ship of CLG-2 has one of 46 m in its flown samples (this check is not built yet either). The part counts of every flight, and where the game bends the way between two recorded points,
+are in the expectations since the second round.
+
+All three were flown twice on 2026-12-27. The first time they stopped on a fault of the lane, not of the game. CLG-2 and CLG-3 asked for a
+watch 0.05 s after a jump, while the landed ship in focus still settled on its legs
+(`NOT_WHILE_MOVING_OVER_SURFACE`); CLG-4 asked for a recording 3 s before it begins (`ghost-not-resolvable`). Every jump now
+lands 5 s before its watch, and a watch names the recording that its ship has at that moment. What the runs measured until
+then has no fault: the ships follow the calculated flight within 5 m, but for five single frames on a joint of the recording
+(up to 25 m, less than one tick of flight), the dropped stages within 0.04 m but for the last frame of one (1.9 m), and what
+the route turns, aims and circles is as planned.
+
+The second time CLG-4 passed: both runs of the route were followed through their docks. CLG-2 stopped before the landing: the ship in
+focus stands on the Mun, and after a watch the game put it back 1.7 m into the ground, which threw it up (a fault of the game, fixed on
+its own branch), so the next watch was refused (`NOT_WHILE_ABOUT_TO_CRASH`). CLG-3 followed launch 1 to its end, but there the watch ended
+by itself (`GhostNearShip`): the ship in focus stands where the loop lands, and a watch ends within 150 km of it. Both lanes now put
+that ship on an orbit round the Sun first, and the career lanes have a relay in focus that is there already. The samples of this round are not
+compared yet.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| CLG-1-career-mun-landing-loop-and-rewatch | operator by the calibration discipline (steam-mirror, operator-local fixture `career-loops`) | **NOT YET GREEN.** Run `2026-12-27_1539`: the rewatch was flown and sampled to its end, then the first loop watch was refused (`unsafe:DockingCapture`: the ship in focus had a docking port beside another ship), driver-INVALID; a relay round the Sun, without a port, is in focus since. One boot: the Mission Rewatch of a Mun landing, then three launches of its loop, each watched from the pad to the ground of the Mun with 1x stops at every separation, burn, edge of space and the landing. Gates that all four passes were flown and sampled | none claimed |
+| CLG-2-mun-landing-loop-followed | operator by the calibration discipline (stock-minimal, `mun-landing-recorded`) | **NOT YET GREEN.** Runs `2026-12-27_1712` and `2026-12-27_1855` stopped at the landing of launch 1 (a watch asked too early, then the ship in focus thrown up after a watch); not flown since the ship in focus goes round the Sun first. Two launches of a looped Mun landing with its dropped stages, about 10 minutes after the main menu | none claimed |
+| CLG-3-duna-direct-landing-loop-followed | operator by the calibration discipline (stock-minimal, `duna-direct-landing-recorded`) | **NOT YET GREEN.** Run `2026-12-27_1719` stopped at the landing of launch 1, `2026-12-27_1903` after it (the watch had ended by itself beside the ship in focus); not flown since that ship goes round the Sun first. Two launches of a loop from Kerbin to a landing on Duna, one for each window, about 10 minutes after the main menu | none claimed |
+| CLG-4-minmus-supply-route-two-runs-followed | operator by the calibration discipline (stock-minimal, `minmus-station-recorded`) | **LIVE GREEN** `2026-12-27_1911` (PASS, 484 s); `2026-12-27_1726` had stopped a minute before the dock of run 1 (lane fault, corrected). Two runs of a supply route to a station round Minmus, each watched through its dock and undock, about 9 minutes after the main menu. The first lane that watches the ship of a route with `FarWatch` | none claimed |

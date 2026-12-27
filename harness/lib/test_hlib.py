@@ -26798,6 +26798,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # SGH-2, 2026-12-16. The same local fixture; its subject is the ghost handed over at a
         # piece change, compared in game with a fresh build.
         "SGH-2-seam-ghost-handover-career.toml",
+        # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
+        # the ghosts of a loop and a rewatch, and it adds no recording.
+        "CLG-1-career-mun-landing-loop-and-rewatch.toml",
         # CQI-1, 2026-12-20. Host-driven like the census: the operator-local `steam-c1` (V's
         # Steam career, months of recordings); its subject is the playback flags pass's chain
         # index and pass time, which no recording-invariant finding of that career speaks to.
@@ -33357,6 +33360,24 @@ class ScreenResolutionSpecTests(unittest.TestCase):
                                                 "screenResolutoin": "1920x1080"})
         self.assertEqual(1, len(errs))
         self.assertIn("runtime.screenResolutoin: unknown key", errs[0])
+
+    def test_ghost_samples_key(self):
+        for good in ("all", "f03dbc4a7d8c40398dacc4bf079a8d64", "a-1,b_2"):
+            self.assertEqual([], hlib.validate_screen_resolution({"ghostSamples": good}), good)
+            self.assertEqual(good, hlib.spec_ghost_samples({"runtime": {"ghostSamples": good}}))
+        for bad in ("", "a, b", "a,", 1, True, ["all"], "${s0.tree}"):
+            errs = hlib.validate_screen_resolution({"ghostSamples": bad})
+            self.assertEqual(1, len(errs), bad)
+            self.assertIn("runtime.ghostSamples", errs[0])
+            self.assertIsNone(hlib.spec_ghost_samples({"runtime": {"ghostSamples": bad}}))
+        self.assertIsNone(hlib.spec_ghost_samples({}))
+
+    def test_ghost_samples_file_and_variable_are_the_sampler_s_own(self):
+        path = os.path.join(HARNESS_ROOT, "..", "Source", "Parsek", "Controllers", "GhostSampleLog.cs")
+        with open(path, encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertIn('EnvVarName = "%s"' % hlib.GHOST_SAMPLES_ENV, source)
+        self.assertIn('FileName = "%s"' % hlib.GHOST_SAMPLES_FILENAME, source)
 
     def test_validate_spec_carries_the_runtime_errors(self):
         spec = load_spec("GUI-14-census-settings-and-facility.toml")

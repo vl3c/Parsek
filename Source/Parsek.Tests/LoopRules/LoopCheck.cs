@@ -58,23 +58,34 @@ namespace Parsek.Tests.LoopRules
         {
             var check = new LoopCheck(flight, launches);
             string followed = flight.AuditedShip;
-            // Unity's own turns cannot be asked for outside the game.
+            try
+            {
+                if (flight.Refusal == null)
+                    WithUnitysTurns(flight.World, check.Go);
+            }
+            finally
+            {
+                flight.AuditedShip = followed;
+            }
+            return check.report;
+        }
+
+        /// <summary>Unity's own turns cannot be asked for outside the game.</summary>
+        internal static void WithUnitysTurns(LoopWorld world, Action act)
+        {
             var (look, turn, stands) = (ParsekFlight.LookRotationOverrideForTesting, ParsekFlight.AngleAxisOverrideForTesting, GhostPlaybackLogic.MoonStandsOverGroundForTesting);
             try
             {
                 ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
                 ParsekFlight.AngleAxisOverrideForTesting = TrajectoryMath.PureAngleAxis;
-                GhostPlaybackLogic.MoonStandsOverGroundForTesting = (moon, planet) => flight.World.ParentOf(moon) == planet && GhostPlaybackLogic.IsStandingMoon(
-                    flight.World.Bodies.RotationPeriod(planet), flight.World.Bodies.OrbitPeriod(moon), flight.World.Bodies.RotationPeriod(moon));
-                if (flight.Refusal == null)
-                    check.Go();
+                GhostPlaybackLogic.MoonStandsOverGroundForTesting = (moon, planet) => world.ParentOf(moon) == planet && GhostPlaybackLogic.IsStandingMoon(
+                    world.Bodies.RotationPeriod(planet), world.Bodies.OrbitPeriod(moon), world.Bodies.RotationPeriod(moon));
+                act();
             }
             finally
             {
-                flight.AuditedShip = followed;
                 (ParsekFlight.LookRotationOverrideForTesting, ParsekFlight.AngleAxisOverrideForTesting, GhostPlaybackLogic.MoonStandsOverGroundForTesting) = (look, turn, stands);
             }
-            return check.report;
         }
 
         /// <summary>Every ghost of the first launch over a stretch of recorded time, to look at a fault closely.</summary>
