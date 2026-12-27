@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a replayed ship steps 3 to 11 m where recorded points and a recorded orbit meet~~ [FOUND 2026-12-27 in the owner's playtest of a station route; ghosts, visual, medium; FIXED 2026-12-27, unit tests; the in-game cell passed in SGH-4 on 2026-12-27: the ghost at most 0.01 m off its root part, which lies 11.2 m from the centre of mass]
+
+- Seen: at the start and end of every coast near a planet the ghost jumped by a few metres in one frame, 11 m for a station.
+- Cause: a recorded point is the place of the ship's root part (`FlightRecorder.PointCommit`, `v.transform.position`), a recorded orbit the path of its centre of mass (stock `OrbitDriver` reads `Vessel.CoMD` and puts a ship on rails with its root `rotation * localCoM` away). Playback put the root part on the orbit. In that career the gap is the snapshot's `CoM` in length and direction; over its 570 places round Kerbin where a coast meets points it is 1.5 m in the middle and 12.8 m at most, near all bodies 28 m.
+- Fix: `OrbitPointJoin` (todo PROBE-JUMPS-300M-FROM-ITS-STAGE) already draws an orbit moved to its points, but was off where 1e-7 of the distance to the body is under 1 m. Its limit is now that share plus 50 m, the length of a ship. A ship recorded beside a neighbour that was on rails is placed from that neighbour's root part too (`AnchorOrbitJoins`): 19 such stretches in that career, and in the two that could be checked the recorded offset was measured from there (11.2 and 11.0 m). A drawn ghost holds its attitude to its orbit, so the gap is kept as one offset along the orbit's axes: right at both ends of a coast, and in the middle of a long one up to twice the offset from where the ship was (the real ship held its attitude in space). Nothing recorded changes and old recordings are drawn right too.
+- Loops, supply routes, the rewatch and the far watch draw through the same call and are fixed with it. Unchanged: the last stretch to a station and the dock (they stand on the real station), the map, the Tracking Station and the Space Center (a few metres do not show), and every launch that is aimed again (its orbits are not the recorded ones). In a Re-Fly a recording whose points the render anchors move onto the orbit keeps the old rule.
+- Left: where a coast crosses into another sphere of influence its two halves are each joined to their own points, so the metres that differ between them now show at the crossing (26 of 35 crossings in that career over 1 m, 8.9 m at most). An old Re-Fly recorded beside a GHOST on rails was measured from the orbit, not from the root part, and would now be drawn off by that ghost's offset; no such recording was found, and new ones are measured from the root part. Not checked in the game: a neighbour on rails whose recorded orbit holds no attitude is taken to point along its path, and the offset recorded beside it then points hundreds of metres elsewhere (computed for most of those stretches; whether they are drawn that way is open, and older than this fix).
+- Tests: `OrbitPointJoinTests` (made-up ships, and the coasts of three committed station flights).
+
+---
+
 ## ~~PLAYTEST-LOG-NOISE-2026-12-27: three log lines that mislead~~ [FOUND 2026-12-27 in the owner's station route playtest; logs only, low; FIXED 2026-12-27]
 
 - `the live copy's data up to the commit end ... differs from the committed row (points 272!=273)` was a false alarm, four times: the resumed recorder samples the ship at the commit end once more. `SplitRuleV4.LiveHeadMismatch` leaves that one sample out; any other difference still warns.
@@ -1317,7 +1328,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 **Replayed ships and the watch**
 
 - REWATCH-SWITCH-TO-COASTING-PROBE-FAILS: a ship switch in a rewatch that fails for another reason comes back with the default view, not the player's (`NoteViewForLostWatch`).
-- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans, and a ship recorded beside one that was on rails.
+- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans.
 - REMOVED-SEPARATOR-EXPLODES-IN-REPLAY: the ship the player flies, when a mod removes it whole.
 - CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps at the start of its next piece.
 - SHIPS-BLINK-AT-DOCK-SEAM: a mission relaunched before it is over still shows the short gap; between two pieces a short pause apart the old ghost can step back for a frame or two. No case seen.
