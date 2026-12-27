@@ -173,7 +173,7 @@ namespace Parsek.Tests.LoopRules
             (LaunchStretchReader.BetweenBodies, "interbody-route"),
             (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
             (LaunchStretchReader.AlongItsOrbit, "duna-station-ike duna-station-landing duna-two-stations ike-station"),
-            ("x", "bdock-origin-redock bdock-redock-transfer bdock-station-flown station-direct station-phasing station-stay station-trio"),
+            (LaunchStretchReader.Hurries, "bdock-origin-redock bdock-redock-transfer bdock-station-flown station-stay station-trio"),
             (LaunchStretchReader.Overlaps, "air-circuit bop-orbit cs-career-mun4 cs-career-mun4-vessel-repair laythe-orbit miner-launch "
                 + "pol-orbit refly-autopilot refly-split-crewed rover-relay rover-relay-c rover-route tylo-orbit"),
         }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);
@@ -191,7 +191,7 @@ namespace Parsek.Tests.LoopRules
         {
             var names = Every().Select(n => (string)n[0]).ToList();
             Assert.Empty(Refused.Keys.Except(names));
-            Assert.Equal("76 loops, 49 said; led-along-the-station's-orbit 4, shorter-than-the-flight 13, starts-at-a-station 7, tour 2, waits-between-two-bodies 1",
+            Assert.Equal("76 loops, 51 said; faster-or-slower-to-its-station 5, led-along-the-station's-orbit 4, shorter-than-the-flight 13, tour 2, waits-between-two-bodies 1",
                 names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
                 + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
         }

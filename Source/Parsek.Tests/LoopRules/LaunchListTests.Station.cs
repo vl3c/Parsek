@@ -13,7 +13,8 @@ namespace Parsek.Tests.LoopRules
     {
         /// <summary>What the viewer's game has of the friend's other flights; null where nothing of a station is there.</summary>
         private RivalFlight.FlightOf stationsSeen;
-        private RivalFlight stationSeen;
+        // The stations that the viewer's game shows, by the flight that left each.
+        private readonly Dictionary<string, RivalFlight> stationSeen = new Dictionary<string, RivalFlight>();
         private bool isFarAway;
         // What the last comparison had at the dock.
         private int dockDates;
@@ -48,19 +49,20 @@ namespace Parsek.Tests.LoopRules
         {
             if (!loop.IsListed || !loop.LoopWays.Exists(w => w.Ships.Exists(s => s.Besides.Count > 0)))
                 return;
-            if (!TryFindTheStation(loop, ut, out uint pid))
+            if (!TryFindTheStation(loop, ut, out uint pid, out string leftBy))
                 return;
             Vector3 speed = (Vector3)world.StationVel(pid, ut).xzy.normalized, up = (Vector3)(world.StationPos(pid, ut) - world.BodyPos(world.StationBody(pid), ut)).xzy.normalized;
             // One that is far from where the row has it is not taken, and one whose file does not say how it is turned flies nose first.
-            Quaternion turned = stationSeen == null || isFarAway ? default(Quaternion) : stationSeen.OrbitSegments[stationSeen.OrbitSegments.Count - 1].orbitalFrameRotation;
+            Quaternion turned = isFarAway || leftBy == null || !stationSeen.TryGetValue(leftBy, out RivalFlight seen) ? default(Quaternion) : seen.OrbitSegments[seen.OrbitSegments.Count - 1].orbitalFrameRotation;
             probe.StationAttitude = turned.x == 0f && turned.y == 0f && turned.z == 0f && turned.w == 0f ? TrajectoryMath.PureLookRotation(speed, Vector3.up)
                 : TrajectoryMath.PureMultiply(TrajectoryMath.PureLookRotation(speed, up), turned);
         }
 
         // The one the ship is beside at this date; on the way, the one it flies to.
-        private bool TryFindTheStation(StandingLoop loop, double ut, out uint pid)
+        private bool TryFindTheStation(StandingLoop loop, double ut, out uint pid, out string leftBy)
         {
             pid = 0u;
+            leftBy = null;
             StandingLoopLaunch launch = loop.Launches.LastOrDefault(l => l.UT <= ut);
             foreach (StandingLoopWayShip ship in launch == null ? new List<StandingLoopWayShip>() : loop.LoopWays[launch.Way].Ships)
                 foreach (StandingLoopPart part in ship.Parts.Where(p => p.Beside > 0 && ut >= launch.UT + p.AfterSeconds && ut <= launch.UT + p.UntilSeconds))
@@ -68,9 +70,14 @@ namespace Parsek.Tests.LoopRules
                     string id = ship.Besides[part.Beside - 1].RecordingId;
                     Recording left = id == null ? null : PlaybackRows.All.FirstOrDefault(r => r.RecordingId == id);
                     if (left != null && world.TryFindStation(left.VesselPersistentId, left.RecordedVesselGuid, out pid))
+                    {
+                        leftBy = id;
                         return true;
+                    }
                 }
             LoopStationApproachPlan plan = UnitOf(loop.Number).StationApproach;
+            leftBy = loop.LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides).Select(b => b.RecordingId).FirstOrDefault(id => id != null
+                && PlaybackRows.All.Any(r => r.RecordingId == id && r.VesselPersistentId == plan?.StationPid));
             return plan != null && world.TryFindStation(plan.StationPid, plan.StationGuid, out pid);
         }
 
@@ -79,7 +86,7 @@ namespace Parsek.Tests.LoopRules
         private void LookAtTheDock(Drawn drawn, RivalLoopShip ship, RivalFlight copy, ParsekFlightGhostPositioner positioner, Vector3d at, double ut)
         {
             RivalMove move = ship.At(ut).Move;
-            if (stationSeen == null || move.Flies == null)
+            if (stationSeen.Count == 0 || move.Flies == null)
                 return;
             foreach (StandingLoopPart part in move.Flies.Parts)
             {
@@ -88,14 +95,14 @@ namespace Parsek.Tests.LoopRules
                     continue;
                 StandingLoopBeside beside = move.Flies.Besides[part.Beside - 1];
                 double recorded = part.RecordedUT + (part.Stands ? 0.0 : ut - from);
-                if (beside.Places.Count == 0 || part.Orbit >= 0 || recorded < (beside.ComesUntilUT ?? double.NegativeInfinity) || recorded > (beside.LeavesFromUT ?? double.PositiveInfinity))
+                if (beside.Places.Count == 0 || beside.RecordingId == null || part.Orbit >= 0 || recorded < (beside.ComesUntilUT ?? double.NegativeInfinity) || recorded > (beside.LeavesFromUT ?? double.PositiveInfinity))
                     continue;
                 int next = beside.Places.FindIndex(p => p.RecordedUT > recorded);
                 StandingLoopPlace b = beside.Places[next < 0 ? beside.Places.Count - 1 : next], a = beside.Places[next < 0 ? beside.Places.Count - 1 : Math.Max(0, next - 1)];
                 double t = b.RecordedUT > a.RecordedUT ? Math.Max(0.0, (recorded - a.RecordedUT) / (b.RecordedUT - a.RecordedUT)) : 0.0;
                 double apart = new Vector3d(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t).magnitude;
                 Vector3d station;
-                Assert.True(positioner.TryResolvePlaybackWorldPosition(0, stationSeen, new GhostPlaybackState(), ut, out station));
+                Assert.True(positioner.TryResolvePlaybackWorldPosition(0, stationSeen[beside.RecordingId], new GhostPlaybackState(), ut, out station));
                 dockDates++;
                 worstAtDock = Math.Max(worstAtDock, Math.Abs((at - station).magnitude - apart));
             }
@@ -116,10 +123,11 @@ namespace Parsek.Tests.LoopRules
         /// <summary>How the viewer's game has the station: where its flight left it, some way further on, or on the other side.</summary>
         private void SeeTheStation(string fixture, StandingLoop loop, double degreesOn)
         {
-            string id = loop.LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides).Select(b => b.RecordingId).First(r => r != null);
-            stationSeen = StationOf(fixture, id, degreesOn);
+            foreach (string id in loop.LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides).Select(b => b.RecordingId).Where(r => r != null).Distinct())
+                stationSeen[id] = StationOf(fixture, id, degreesOn);
+            Assert.NotEmpty(stationSeen);
             isFarAway = degreesOn > 1.0;
-            stationsSeen = (player, rec) => rec == id ? stationSeen : null;
+            stationsSeen = (player, rec) => stationSeen.TryGetValue(rec, out RivalFlight seen) ? seen : null;
         }
 
         // A ship on the way beside the station it flies to has that place from the samples of the other, seconds apart: the own
@@ -135,6 +143,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-relative-recorded")]
         [InlineData("depot-route-recorded")]
         [InlineData("minmus-station-recorded")]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-phasing-recorded")]
         public void AFriendSeesEachShipAtHisStation_WhereItsOwnerDoes(string fixture)
         {
             Drawn drawn = FlyBeside(fixture);
@@ -151,6 +161,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-relative-recorded")]
         [InlineData("depot-route-recorded")]
         [InlineData("minmus-station-recorded")]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-phasing-recorded")]
         public void TheShipDocks_WithTheStationTheViewerSees(string fixture)
         {
             Drawn drawn = FlyBeside(fixture, loop => SeeTheStation(fixture, loop, 0.0));
@@ -172,6 +184,22 @@ namespace Parsek.Tests.LoopRules
             Assert.True(dockDates >= 5 * DrawnLaunches, "only " + dockDates + " dates at the dock");
             Assert.Equal(goesAlong, worstAtDock < 0.1);
             Assert.Equal(goesAlong, drawn.Worst > 100.0);
+        }
+
+        /// <summary>The station the ship starts at stands elsewhere on its orbit than the recording left it: its owner's game plans the
+        /// launches anew, and they are told as they are flown now.</summary>
+        [Theory]
+        [InlineData(false, 0.6)]
+        [InlineData(false, 60.0)]
+        [InlineData(true, 0.6)]
+        [InlineData(true, 60.0)]
+        public void AStartStationThatMoved_SendsTheShipOnFromWhereItIsNow(bool route, double degreesOn)
+        {
+            asRoute = route;
+            Drawn drawn = FlyBeside("station-direct-recorded", null, () => world.DriftStation(2710512000u, degreesOn));
+            Assert.Equal(LaunchList.MostAhead, rows.Single().Launches.Count);
+            Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
+            Assert.True(drawn.Worst <= 1.0 && drawn.WorstOnMap <= 1.0, drawn.Worst + " m: " + drawn.Where);
         }
 
         [Fact]
