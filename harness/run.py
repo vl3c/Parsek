@@ -7847,6 +7847,29 @@ def _trim_old_results(umbrella_root: str, logger) -> None:
     module.auto_trim(RESULTS_DIR, umbrella_root, logger)
 
 
+def _compress_results(logger) -> None:
+    """Shrink the text files of the last day's results in place (scripts/compress_text.py):
+    lossless, every reader sees the same bytes. Never in a slot child, whose siblings may be
+    flying. Verdict-neutral."""
+    if _CTX.slot_mode:
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "compress_text", os.path.join(SCRIPTS_DIR, "compress_text.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        since = time.time() - 86400.0
+        with os.scandir(RESULTS_DIR) as it:
+            recent = [e.path for e in it
+                      if not e.name.startswith(".") and e.stat().st_mtime > since]
+        files, size = module.compress(recent)
+        logger.info("Trim", "results text compressed files=%d bytes=%d" % (files, size))
+    except Exception as exc:  # noqa: BLE001 - never let the compression touch a verdict
+        logger.warn("Trim", "results text not compressed (%s: %s); verdict unaffected"
+                    % (type(exc).__name__, exc))
+
+
 RUN_INDEX_MUTEX_NAME = ".index-append.lock"
 
 
@@ -9069,6 +9092,7 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
             refresh_coverage_and_flake(specs, registry, logger)
         if ran_any:
             _trim_old_results(umbrella_root, logger)
+            _compress_results(logger)
         return exit_code
     exit_code = 0
     ran_any = False
@@ -9152,6 +9176,7 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
         refresh_coverage_and_flake(specs, registry, logger)
     if ran_any:
         _trim_old_results(umbrella_root, logger)
+        _compress_results(logger)
 
     # The caller (run) owns logger.close() -- it must happen AFTER the lock is
     # released in its finally, so a release warning still reaches the log.
