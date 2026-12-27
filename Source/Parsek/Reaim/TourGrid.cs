@@ -27,7 +27,7 @@ namespace Parsek.Reaim
         private readonly double[] shortest, longest, half;
         private readonly List<Dictionary<long, Row>> rows = new List<Dictionary<long, Row>>();
         // Where the planet an arc ends at is at the grid times of its piece.
-        private readonly List<Dictionary<long, TourAimer.PlaceAt>> places = new List<Dictionary<long, TourAimer.PlaceAt>>();
+        private readonly List<Dictionary<long, TourAimer.Place>> places = new List<Dictionary<long, TourAimer.Place>>();
         private readonly List<Dictionary<long, WayOn>> waysOn = new List<Dictionary<long, WayOn>>();
         private readonly long[] next;
         // The speeds each piece comes in and goes out with at each angle it is turned by; none where no arc that comes in
@@ -97,7 +97,7 @@ namespace Parsek.Reaim
             for (int a = 0; a < arcs; a++)
             {
                 rows.Add(new Dictionary<long, Row>());
-                places.Add(new Dictionary<long, TourAimer.PlaceAt>());
+                places.Add(new Dictionary<long, TourAimer.Place>());
                 if (plan.Arcs[a].Stay != null)
                     continue;
                 half[a] = 0.5 * ReaimLoiterCompressor.OrbitalPeriod(
@@ -162,7 +162,7 @@ namespace Parsek.Reaim
             }
             foreach (Dictionary<long, Row> r in rows)
                 r.Clear();
-            foreach (Dictionary<long, TourAimer.PlaceAt> p in places)
+            foreach (Dictionary<long, TourAimer.Place> p in places)
                 p.Clear();
             ForgetWaysOn();
         }
@@ -405,11 +405,11 @@ namespace Parsek.Reaim
             long first = SoonestAfter(arc, key);
             int count = CountAfter(arc, key);
             row = new Row { First = first, Arcs = new RowArc[2 * count] };
-            TourAimer.PlaceAt from = aimer.PlaceOf(arc, exitUT);
+            TourAimer.Place from = aimer.PlaceOf(arc, exitUT);
             for (int k = 0; k < count; k++)
             {
                 double entryUT = (first + k) * Step[arc + 1];
-                if (!places[arc].TryGetValue(first + k, out TourAimer.PlaceAt to))
+                if (!places[arc].TryGetValue(first + k, out TourAimer.Place to))
                     places[arc][first + k] = to = aimer.PlaceOf(arc + 1, entryUT);
                 for (int kind = 0; kind < 2; kind++)
                 {

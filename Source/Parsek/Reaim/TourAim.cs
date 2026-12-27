@@ -200,7 +200,7 @@ namespace Parsek.Reaim
 
         /// <summary>The arc between two planets' centres as the search looks at it: one flat arc, or
         /// <see cref="SolveUnrolled"/> with what the bend between the two planes costs.</summary>
-        internal bool SolveBetween(int arc, bool unrolled, in PlaceAt from, in PlaceAt to, double seconds,
+        internal bool SolveBetween(int arc, bool unrolled, in Place from, in Place to, double seconds,
             out Vector3d leaving, out Vector3d arriving, out double bendCost)
         {
             bendCost = 0.0;
@@ -214,13 +214,13 @@ namespace Parsek.Reaim
             return solved;
         }
 
-        internal PlaceAt PlaceOf(int piece, double ut)
+        internal Place PlaceOf(int piece, double ut)
         {
             Planets[piece].StateAt(ut, out Vector3d pos, out Vector3d vel);
-            return new PlaceAt { Pos = pos, Vel = vel };
+            return new Place { Pos = pos, Vel = vel };
         }
 
-        internal struct PlaceAt
+        internal struct Place
         {
             internal Vector3d Pos, Vel;
         }
