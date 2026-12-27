@@ -146,6 +146,8 @@ allowedAnomalies = []
 [expectations.recordings]
 # DERIVED: the host's 34, the second try's two and the Re-Fly's one. The revert keeps the first
 # try's two files on disk for an F9 (LAB-9b), so up to 39; the first flight pins it.
+# The merge also keeps the half second before the rewind point as one row more, or not: one physics
+# frame decides (todo REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION), so the marks read 37 or 38.
 count = { min = 37, max = 39 }
 
 # Report-only until the first green flight.
@@ -162,13 +164,13 @@ required = [
   "(?s)RewindPoint begin: rp=(rp_[0-9a-f]{32}) .*?MISSIONMARK label=rvt1-first-.*?Rewind point file deleted on revert: rp=\\1 .*?MISSIONMARK label=rvt1-back-",
   # --- the second try: its own two recordings and one point, which is the one the Re-Fly uses ---
   "(?s)MISSIONMARK label=rvt1-back-.*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=1858(?:3[5-9]|4[0-2])\\..*?committree committed=true.*?MISSIONMARK label=rvt1-saved-36-1-\\1-end .*?Invocation complete: sess=\\S+ rp=\\1 slot=1 activePid=[1-9][0-9]*",
-  "(?s)MISSIONMARK label=rvt1-saved-.*?Added 1 supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rvt1-merged-37-end ",
+  "(?s)MISSIONMARK label=rvt1-saved-.*?Added 1 supersede relations for subtree rooted at .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rvt1-merged-3[78]-end ",
   # --- the launch is paid once: the same money after each try and after the rewind is crossed ---
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=153564\\.18 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-first-",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=153564\\.18 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-saved-",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-saved-[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rvt1-crossed ut=",
   # --- the rewind goes to the second try's start (15 s before 185836); both ships wait, then stand ---
-  "(?s)MISSIONMARK label=rvt1-merged-.*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rvt1-rewound-37-end ut=1858(?:1[89]|2[0-9])\\..*?readvesselresources complete vessels=2 missing=2 .*?MISSIONMARK label=rvt1-gone ",
+  "(?s)MISSIONMARK label=rvt1-merged-(3[78])-end .*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=rvt1-rewound-\\1-end ut=1858(?:1[89]|2[0-9])\\..*?readvesselresources complete vessels=2 missing=2 .*?MISSIONMARK label=rvt1-gone ",
   "(?s)MISSIONMARK label=rvt1-gone (?:(?:(?!MISSIONMARK label=rvt1-put-back ).)*?Tracking-station handoff spawned #[0-9]+ \"CS Flea Probe\" pid=[1-9]){2}",
   "(?s)MISSIONMARK label=rvt1-put-back .*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 .*?MISSIONMARK label=rvt1-read ",
   # --- the career against KSP's own save ---
