@@ -128,6 +128,7 @@ namespace Parsek
                     WriteMilestone(milestones.AddNode(NodeMilestone), milestone, withSince);
             }
             AddStands(node, s);
+            AddLoops(node, s.Loops);
             ConfigNode names = node.AddNode(NodeNames);
             AddNames(names, NodeVesselName, s.VesselNames);
             AddNames(names, NodeMissionName, s.MissionNames);
