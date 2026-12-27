@@ -1,0 +1,146 @@
+schema = 1
+id = "RACE-40-science-game"
+tier = "operator"
+# =====================================================================================
+# A SCIENCE GAME: MY SCIENCE AND MY TECH TREE STAY MINE (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md
+# section 6, gap 5; design docs/dev/design-competitive-multiplayer.md 2, 9). AUTHORED 2026-12-27, NEVER FLOWN.
+#
+# WHAT IT PROVES. The science game is the mode the design expects friends to pick, and every lane before this one
+# plays a career or a sandbox. Ana's science save has a hop and 18.5 science:
+#   Ana   shares the hop, researches Engineering 101 (13.5 left) and reaches the orbit; the board knows the first
+#         orbit in a science game too
+#   Bob   joins as a new science game: he has her flights and her row on the board, and none of her science nor of
+#         her tech: his own research of Engineering 101 is refused for want of science
+#   Ana   loads her save again: Engineering 101 is hers, and Bob is in the game
+# The leak scan of the race verifier (`[expectations.race] gating`) reads the science of both saves as well.
+#
+# WHAT IT DOES NOT PROVE. A whole evening of science with real experiments (CS-1 and CS-2 fly those alone). The
+# orbit is a teleport's, so its date carries the mark `tool:CheatTeleport` and scores nothing.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race40LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - Bob's research `applied=true`: her science or her tech reached his save. A product defect, the worst one here.
+#   - no `Kerbin/Orbit` row: stock tracks the progress of a science game otherwise than read in the decompiled
+#     ProgressTracking, and a science game has no board. A product defect.
+#   - the join refused for the game's mode: a science game cannot be joined. A product defect.
+#
+# TIME. One boot, two loads, one new game, one launch: about 200 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the science save is CS-1's, a teleport stands in for the
+# ascent; (2) UTs from the lane's own marks; (3)-(5) no burns or coasts; (6) retry none; (7) recordings {2,4}: the
+# save's hop and her flight; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "A science game of two players: Ana researches and reaches the orbit, Bob joins and has her flights and the board, but none of her science and none of her tech."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-40", "science", "new-game", "save-switch", "editor", "teleport", "research", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-science-flea"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/science-start"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/plain-science"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: 2 LoadGame and RaceSetup 300 each, 4 sync 60, 3 KscAction 60, GoToEditor 120, LaunchFromEditor 180,
+# StartRecording 180, 2 WarpToUT, CommitTree, ExitToSpaceCenter and SaveGame 120 each = 2400; runtime 2800 adds the
+# reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race40-hop-shared" },                        expect = "OK" },
+
+  # ---- Ana: research, then a flight into orbit ----
+  { cmd = "KscAction",        args = { action = "research-node", node = "engineering101" },  expect = "OK", budget = 60 },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race40-on-pad" },     label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race40-in-orbit" },   label = "orbit",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${orbit.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "SaveGame",                                                                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race40-orbit-shared" },                      expect = "OK" },
+
+  # ---- Bob joins: her flights and her row, not her science ----
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "cs-science-flea-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race40-b-joined" },                          expect = "OK" },
+  { cmd = "KscAction",        args = { action = "research-node", node = "engineering101" },  expect = "REJECTED", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race40-b-has-none" },                        expect = "OK" },
+
+  # ---- Ana again: what she researched is hers ----
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "KscAction",        args = { action = "research-node", node = "engineering101" },  expect = "REJECTED", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race40-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["science-mode", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "two-saves", "science-game"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 4 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- the hop from before the first look is shared with all its files ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?\\[RaceSync\\] exported seq=\\d+ flights=[1-9]\\d* trees=1 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=0\\s[\\s\\S]*?MISSIONMARK label=race40-hop-shared ut=",
+
+  # ---- she researches, and reaches the orbit ----
+  "MISSIONMARK label=race40-hop-shared ut=[\\s\\S]*?kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=13\\.5[\\s\\S]*?MISSIONMARK label=race40-on-pad ut=[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='p_1{32}@[0-9.]+:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race40-orbit-shared ut=",
+
+  # ---- he has the flights with all their files, and her row ----
+  "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race40-orbit-shared ut=[\\s\\S]*?\\[Race\\] Join: raceId=\\S+ playerId=p_[0-9a-f]{32} save=\\S+-b slot=1 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},\\1,\\2,([1-9]\\d*)/\\3\\s[\\s\\S]*?listhandles board row index=\\d id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='p_1{32}@[0-9.]+:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race40-b-joined ut=",
+
+  # ---- and none of her science ----
+  "MISSIONMARK label=race40-b-joined ut=[\\s\\S]*?kscaction refused action=research-node reason=insufficient-science target=engineering101\\s[\\s\\S]*?MISSIONMARK label=race40-b-has-none ut=",
+
+  # ---- her tech is hers ----
+  "MISSIONMARK label=race40-b-has-none ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 [\\s\\S]*?kscaction refused action=research-node reason=node-already-unlocked target=engineering101\\s[\\s\\S]*?MISSIONMARK label=race40-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "MISSIONMARK label=race40-orbit-shared ut=[\\s\\S]*kscaction action=research-node [^\\n]*applied=true",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 2800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

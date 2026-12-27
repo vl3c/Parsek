@@ -191,7 +191,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// The one control with this text; a part of the text will do when it fits only one, so a save's
-        /// row is found by its title. False with a REJECTED reason, also for one a player cannot use.
+        /// row is found by its title, and <c>#3</c> is the third control of its kind, for one whose text is stock's
+        /// own word. False with a REJECTED reason, also for one a player cannot use.
         /// </summary>
         internal static bool TryFind(UiSetupSight sight, UiSetupRequest request, out UiSetupPart part, out string reason)
         {
@@ -200,6 +201,10 @@ namespace Parsek.TestCommands
                 : request.Act == UiSetupAct.Pick ? UiSetupPartKind.Choice : UiSetupPartKind.Button;
             List<UiSetupPart> all = sight.Parts.FindAll(p => p.Kind == kind);
             List<UiSetupPart> fits = all.FindAll(p => p.Label == request.Label);
+            if (fits.Count == 0 && request.Label.Length > 1 && request.Label[0] == '#'
+                && int.TryParse(request.Label.Substring(1), NumberStyles.None, CultureInfo.InvariantCulture, out int place)
+                && place >= 1 && place <= all.Count)
+                fits.Add(all[place - 1]);
             if (fits.Count == 0)
                 fits = all.FindAll(p => p.Label.IndexOf(request.Label, StringComparison.Ordinal) >= 0);
             reason = sight.Page == PageClosed ? NoPageReason : fits.Count == 0 ? NotFoundReason

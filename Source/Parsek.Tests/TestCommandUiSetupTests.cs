@@ -117,6 +117,23 @@ namespace Parsek.Tests
             Assert.Equal(expected == null ? label : null, part?.Label);
         }
 
+        /// <summary>A suit is named in stock's own words, which an install in another language has not.</summary>
+        [Theory]
+        [InlineData("#1", "Standard / Rita has it", "setup-greyed")]
+        [InlineData("#3", "Vintage", null)]
+        [InlineData("#4", null, "setup-not-found")]
+        [InlineData("#0", null, "setup-not-found")]
+        public void AControlIsFoundByItsPlace(string label, string found, string expected)
+        {
+            UiSetupSight sight = Page("ChangePlayer", Part(UiSetupPartKind.Choice, "Standard / Rita has it", live: false),
+                Part(UiSetupPartKind.Text, "Your color and suit:"), Part(UiSetupPartKind.Choice, "Slim"), Part(UiSetupPartKind.Choice, "Vintage"));
+            UiSetupPart part;
+            string reason;
+            Assert.Equal(expected == null, TestCommandUiSetup.TryFind(sight, new UiSetupRequest { Act = UiSetupAct.Pick, Label = label }, out part, out reason));
+            Assert.Equal(expected, reason);
+            Assert.Equal(expected == null ? found : null, part?.Label);
+        }
+
         [Fact]
         public void WithNoPageNothingIsFound()
         {

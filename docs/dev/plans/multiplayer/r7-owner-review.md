@@ -294,7 +294,7 @@ person's part, as far as that goes: three new pairs of lanes, flown by the paral
 | Conflict copies, broken and newer files of the other | lane | RACE-2, from a fixture; the names real programs give: people |
 | KSP killed while it shares or takes in | simulator only | T-02's cut writes. A pair could do it, once the harness can kill one half on purpose |
 | Three or four players in one game, each at their own space center, with a winner at the end date | new game | RACE-34 and RACE-35, below: scripted flights, the players taking turns |
-| Weeks of flights, hundreds of files | no lane | a made-up folder is the way, not a pair |
+| Weeks of flights, hundreds of files | lane, not flown | RACE-38: thirty flights of three friends taken in at one look, over a hundred files, from a made-up folder |
 | OneDrive, Dropbox, Google Drive, Syncthing: waiting times, online-only files, files held open | people | step S8 |
 | A folder shared for viewing only, a paused or full sync program | people | S8; the game cannot tell |
 | Two clocks, two operating systems, a network drive whose PC sleeps | people | the owner list of `test-and-harness.md` section 1 |
@@ -435,12 +435,88 @@ defect of that kind.
   with their newest standing. Staging: a seat no overlay folder has (`[fixture.raceOverlay] player`) and an end date
   (`[fixture.race] endDate`). The oracle: `final = true`. All in `harness/README.md`.
 - No real player can move the end date. The harness does: it is in the year 2099 while they fly and the moment of the
-  first look after that, so that no lane waits for it. A game whose date passes while somebody flies is not in here (xUnit has it).
+  first look after that, so that no lane waits for it. A game whose date passes while somebody flies is RACE-41 (section 6).
 - Checked without KSP: both games played as log lines through every pattern and the oracle, with four ways in which one
   save sees another final board, each red in that lane alone; and each lane staged by run.py's own code from the
   folder the lanes before it leave (`lib/test_race_campaign.py`).
 - When R7-04 changes the points table: `python tools/build_race_campaign.py` once after the merge. A lane then also expects
   the rows the new table has (such as the return from orbit); Dan wins with either table.
+
+## 6. What friends do in an evening, and the lanes for it
+
+The owner, 2026-12-26: "invest in multiplayer polish, writing gameplay tests for it.. follow the plans and roadmap".
+
+### What an evening is made of, and what proves it
+
+| What they do | Lanes |
+|---|---|
+| Create and join, on the pages, one after the other or at once | RACE-1, RACE-19, RACE-30 |
+| Launch from each one's own space center, come back to it, revert, recover | SITES-1 to SITES-3 |
+| Fly to orbit, to the Mun and back, turn by turn | RCA-1 to RCA-5, RCB-1 to RCB-5, RACE-34, RACE-35 |
+| See a friend's ship climb, stage, reach the orbit, come down | RACE-3, RACE-12, RACE-30 |
+| Take a first from each other, retake one by a rewind, play without retakes | RACE-7, RACE-25, RACE-26, RACE-31 |
+| Rewind or load an older save while a friend's flights are there | RACE-3, RACE-6, RACE-28 |
+| Fly a shared flight again in a Re-Fly | RACE-27 |
+| Career contracts, buildings and routes beside a friend's flights | RCI-1 to RCI-9 |
+| Three and four players, places 1 to 4, an end date | RACE-34, RACE-35 |
+| Read the board and its marks | RACE-14 |
+| Lose the folder, and have it again; sync programs that are late | RACE-2, RACE-8, RACE-32 |
+| Play with other mods, or change the difficulty | RACE-15 to RACE-17, RACE-29; the settings held in the cells of RACE-9 |
+
+### The gaps, by how soon players meet them
+
+| # | What no lane showed | Now |
+|---|---|---|
+| 1 | My ship beside a friend's in orbit: is it drawn smoothly? All lanes had the friend far away | RACE-36 |
+| 2 | Landing where a friend's lander stands, with a flag beside it, and finding both after a long warp | RACE-37 |
+| 3 | Coming back after weeks to many flights at once; map and Tracking Station with four players' ships | RACE-38 |
+| 4 | Two players on one launch site at one time, a friend's kerbal outside, a new name and suit in the middle | RACE-39 |
+| 5 | A science game, which the design expects friends to pick: every lane was a career or a sandbox | RACE-40 |
+| 6 | The end date passes while somebody flies | RACE-41 |
+| 7 | Launching from site 2, 3 or 4 beside a friend who launches from the same one | open; a rule, not a gap: no two players share a site. RACE-39 has the desert pad, the only shared one |
+| 8 | Experiments, reports and recoveries in a science game with a friend, over an evening | open: a science campaign of two, by `racecampaign.py` over CS-1 and CS-2; about 15 minutes of flight. The next one to build |
+| 9 | A friend's kerbal who walks, plants a flag or flies with the jetpack beside mine | open: RACE-39's stands. Needs a recorded walk in a race folder |
+| 10 | A friend's rover or plane passing close to mine on the ground at speed | open: needs a harvested ground drive; RACE-36's cell would watch it as it is |
+| 11 | A rewind to before a friend's flight while that flight is in the air beside me | open: RACE-3 rewinds with the friend far away. A stage more in RACE-36, once it has flown |
+| 12 | KSP killed while it shares | open, as in section 5: the harness has no step that kills KSP |
+
+### How to fly them
+
+Each needs one leased `stock-tree` copy, about 28 minutes in all. RACE-36 first: it is short, and what it reads (is a
+friend's ship steady beside mine?) is what V would see first.
+
+```
+python tools/ksp_lease.py claim --owner evening-lanes
+python provision/provision.py --profile stock-tree --lease
+python run.py --lease --id RACE-36-beside-a-friends-station
+python run.py --lease --id RACE-37-beside-a-friends-lander
+python run.py --lease --id RACE-38-back-after-weeks
+python run.py --lease --id RACE-39-shared-pad-new-suit
+python run.py --lease --id RACE-40-science-game
+python run.py --lease --id RACE-41-game-ends-in-flight
+python tools/ksp_lease.py release
+```
+
+The readings are written in the head of each lane. For V's eye are the pictures `race36-beside`, `race37-landed`,
+`race38-map`, `race39-one-pad` and `race41-told`.
+
+### Seen while writing them
+
+- Nothing in a flight tells a player that the game has ended: the first exchange at the Space Center does (RACE-41).
+  Somebody can fly for an evening hour that no longer counts. Whether the flight should say it is V's to choose.
+- A new name or suit goes out with the next scene, not in the one it was changed in: the exchange takes the look when a
+  scene begins, so "Sync now" right after "Save" says there is nothing new. The page promises no more ("once your game
+  has been shared again"), and RACE-39 shares it by coming back.
+- What a flight leaves on a launch site is not shown once the flight is over (design 7.3), and that holds for the desert
+  pad as well, which all players share (RACE-39).
+
+### As built (2026-12-27)
+
+- Patterns: `Race36LaneLogTests` to `Race41LaneLogTests` play the steps on the disk with the game's own exchange, import, board
+  and readback code; each kind of defect named there turns its lane red. None of the six has flown.
+- New in the harness and the seam: the in-game cell `RaceRivalBeside`, `fromShip` in `ListHandles kind=rivals`, `axisUT` in
+  `CheatTeleport op=orbit-direct`, a control by its place in `UiAction op=setup`, `endDate = "now+<seconds>"`. Three race
+  folders and two overlays. Nothing in the game changed for a player.
 
 ## 9. Ruled, nothing to build
 

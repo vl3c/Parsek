@@ -213,13 +213,12 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>The recorder's flight, with the files its commit writes: at 40 a teleport takes it into orbit.</summary>
-        private protected Recording Fly(string anotherPart = null)
+        private protected Recording Fly(string anotherPart = null, string id = "rec_0123456789abcdef0123456789abcdef", string treeId = "tree_0123456789abcdef0123456789abcdef")
         {
             string folder = Path.Combine(SaveDirectory(save), "Parsek", "Recordings");
-            const string id = "rec_0123456789abcdef0123456789abcdef";
             var rec = new Recording
             {
-                RecordingId = id, TreeId = "tree_0123456789abcdef0123456789abcdef", VesselName = "Jumping Flea", ExplicitStartUT = 20, ExplicitEndUT = 120,
+                RecordingId = id, TreeId = treeId, VesselName = "Jumping Flea", ExplicitStartUT = 20, ExplicitEndUT = 120,
                 MergeState = MergeState.Immutable,
                 // The seam marks the flight from its start.
                 ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.TestTooling, FirstUT = 20 }, new ToolUse { Kind = ToolKind.CheatTeleport, FirstUT = TeleportUT } },

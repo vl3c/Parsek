@@ -80,6 +80,8 @@ namespace Parsek.TestCommands
                 if (collider.enabled)
                     row.Colliders++;
             Vector3 place = state.ghost.transform.position;
+            if (FlightGlobals.ActiveVessel != null)
+                row.FromShip = (FlightGlobals.ActiveVessel.transform.position - place).magnitude;
             row.IsVessel = state.ghost.GetComponentInChildren<Vessel>(true) != null
                 || FlightGlobals.Vessels.Exists(v => v != null
                     && !GhostMapPresence.IsGhostMapVessel(v.persistentId)

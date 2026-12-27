@@ -3953,13 +3953,14 @@ may name:
 ```toml
 [fixture.race]
 sharedFolder = "empty"                  # or "fixtures/race/<name>", "handover", "pair" or "pair-synced"
-endDate = "now"                         # optional: "now" or a UTC time, 2099-12-31T00:00:00Z
+endDate = "now"                         # optional: "now", "now+300" or a UTC time, 2099-12-31T00:00:00Z
 ```
 
 `endDate` writes the game's end date into the staged folder's `race.cfg` and the staged save's own
 copy (`run._stage_race_end`), which must be the same: the creator's game puts its copy back over
 another one. `"now"` is the time of the staging, or the date the folder already has when that is past,
-so every lane of a chain after the end has one date. No player can move the date of a real game; the
+so every lane of a chain after the end has one date. `"now+<seconds>"` (10 to 9999) is that long after the
+staging, about a minute and a half before the first step runs: the end passes while the lane plays (RACE-41). No player can move the date of a real game; the
 harness does, so that no lane waits for one. Not with `"empty"` or a pair's folder.
 
 `"pair"` is for a paired lane only (see "Paired lanes" under "Parallel runs"):

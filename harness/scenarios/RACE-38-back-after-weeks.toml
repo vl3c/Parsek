@@ -1,0 +1,145 @@
+schema = 1
+id = "RACE-38-back-after-weeks"
+tier = "operator"
+# =====================================================================================
+# BACK AFTER WEEKS: THIRTY FLIGHTS OF THREE FRIENDS AT ONCE (multiplayer; docs/dev/plans/multiplayer/
+# r7-owner-review.md section 6, gap 3; design docs/dev/design-competitive-multiplayer.md 7.7, 15.2). AUTHORED
+# 2026-12-27, NEVER FLOWN.
+#
+# WHAT IT PROVES. Ana opens her career for the first time after Bob, Cora and Dan flew ten missions each on days 2
+# to 41 of the game. Her first look at the folder brings all thirty flights with all their files, and the board. She
+# stands on her pad and warps over the 45 days in which they flew: every flight is played, none stops the others, and
+# at the end the 14 ships in orbit and Dan's lander on the Mun are on her map, of all three friends. The game stays
+# quick: all rivals together take under 5 ms of a frame. In the Tracking Station the same 15 are there.
+#
+# WHAT IT DOES NOT PROVE. The messages about so many arrivals (R7-10 is changing them; none is pinned here), and
+# real recordings, which are larger than the generator's (RACE-12 plays real ones, RACE-34 and RACE-35 four players').
+#
+# THE FOLDER. `fixtures/race/weeks-away` (RaceFixtureFolders.WeeksAway): even missions are hops, odd ones go to an
+# orbit where the ship still is; Dan's last one is a landing on the Mun with a flag.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race38LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `rival1=...,n/m` with n under m: one look at the folder does not bring everything within the step's 120 s.
+#     Read the times between the `[RaceSync]` lines: the import is spread over frames by design, and minutes would be
+#     what a player waits. A finding.
+#   - `onMap=` under 15 on day 45: ships that a friend left in orbit do not outlive the warp. A product defect.
+#   - `meanMs=` of 5 or more: thirty flights cost a third of a frame. A finding for the frame budget (design 15.6).
+#   - a `Payload refused` line: a flight cannot be played. A product defect.
+#
+# TIME. One boot, one launch, a warp of 45 days, the Tracking Station: about 200 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - nothing is flown; (2) explicit UTs; (3)-(5) no burns or
+# coasts; (6) retry none; (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed
+# after the first flight.
+# =====================================================================================
+description = "A player who comes back after weeks: one look at the shared folder brings thirty flights of three friends, all of them play while she warps over the 45 days, and what they left is on her map and in the Tracking Station."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-38", "career", "editor", "rivals", "board", "tracking-station"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/weeks-away"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 300, sync 120, GoToEditor 120, LaunchFromEditor 180, WarpToUT 300 and 120, EnterMapView 60,
+# ExitToSpaceCenter 120, GoToTrackingStation 120 = 1440; runtime 1800 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race38-synced" },                            expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "spacerace" },                  expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race38-space-race" },                       expect = "OK" },
+  { cmd = "UiAction",         args = { op = "close", window = "spacerace" },                 expect = "OK" },
+  { cmd = "UiAction",         args = { op = "close", window = "main" },                      expect = "OK" },
+
+  # ---- on the pad, over the 45 days in which they flew ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race38-on-pad" },                            expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "972000" },                                      expect = "OK", budget = 300 },
+  { cmd = "MissionMark",      args = { label = "race38-day-45" },                            expect = "OK" },
+  # Two lines of the lane's cost, one each ten seconds.
+  { cmd = "WarpToUT",         args = { ut = "972025", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "EnterMapView",                                                                    expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin" },                                   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race38-map" },                              expect = "OK" },
+  { cmd = "ExitMapView",                                                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race38-all-there" },                         expect = "OK" },
+
+  # ---- the Tracking Station ----
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "972200", maxRate = "50" },                      expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "race38-station" },                          expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race38-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["rival-ghosts", "long-absence"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- one look at the folder brings everything ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=3 rival1=p_2{32},10,10,([1-9]\\d*)/\\1 rival2=p_3{32},10,10,([1-9]\\d*)/\\2 rival3=p_4{32},10,10,([1-9]\\d*)/\\3\\s[\\s\\S]*?MISSIONMARK label=race38-synced ut=",
+
+  # ---- and the board: Bob was the first in space and in orbit, Dan on the Mun ----
+  "listhandles kind=board count=4 truncated=false ladder=standard-1 testGame=true players=4 held=4\\s[\\s\\S]*?board row index=\\d id=ReachedSpace holders=p_2{32} names='Bob' ut=24760 [\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=111200 [\\s\\S]*?board row index=\\d id=Mun/Landing holders=p_4{32} names='Dan' ut=808400 [\\s\\S]*?MISSIONMARK label=race38-synced ut=",
+
+  # ---- each of the thirty is known and can be played; the last one of each friend is on the map ----
+  "MISSIONMARK label=race38-synced ut=[\\s\\S]*?\\[RivalStore\\] built rivals=3 flights=30 unplayable=0 [\\s\\S]*?\\[RivalLane\\] lane built flights=30 [\\s\\S]*?MISSIONMARK label=race38-on-pad ut=",
+  "MISSIONMARK label=race38-on-pad ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_2{32} rec=bob-9 [\\s\\S]*?MISSIONMARK label=race38-all-there ut=",
+  "MISSIONMARK label=race38-on-pad ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_3{32} rec=cora-9 [\\s\\S]*?MISSIONMARK label=race38-all-there ut=",
+  "MISSIONMARK label=race38-on-pad ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_4{32} rec=dan-9 pid=\\d+ place=\\S+ body=Mun [\\s\\S]*?MISSIONMARK label=race38-all-there ut=",
+
+  # ---- on day 45 what they left is there, and the game is quick ----
+  "MISSIONMARK label=race38-day-45 ut=[\\s\\S]*?\\[RivalLane\\] lane cost: flights=30 ghosts=\\d+ onMap=15 [^\\n]* meanMs=[0-4]\\.\\d+ [\\s\\S]*?listhandles kind=rivals count=3 truncated=\\S+ lane=on [\\s\\S]*?MISSIONMARK label=race38-all-there ut=",
+
+  # ---- in the Tracking Station too ----
+  "MISSIONMARK label=race38-all-there ut=(?:[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_[234]{32} rec=(?:bob|cora|dan)-[13579] ){15}[\\s\\S]*?MISSIONMARK label=race38-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
+  "\\[RivalLane\\] Payload refused: ",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

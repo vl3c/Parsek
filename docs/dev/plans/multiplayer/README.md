@@ -382,6 +382,7 @@ H44 in TRACKSTATION, both re-pinned for a new cell).
 | RaceRivalLane, RaceRivalIsolation | FLIGHT, any save with shared missions | RACE-23 (pad) and, for `RaceRivalLane`, RACE-24 (orbit) (T-35) |
 | RaceSitesFlight, RaceFacts, SpaceRaceFlight, RaceLooksFlight | FLIGHT | RACE-10 (T-35); `RaceFacts` also on RACE-20 (T-44, single-player save) |
 | RaceRivalLaneTrackingStation | TRACKSTATION, any save with shared missions | RACE-24 (T-36) |
+| RaceRivalBeside | FLIGHT, a race save with a rival's ship within 2 km | RACE-36 (orbit), RACE-37 (the Mun) |
 | RaceSitesTrackingStation, RaceFactsTrackingStation, RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 (T-36); `RaceFactsTrackingStation` also on RACE-20 (T-44, single-player save) |
 | RaceSitesStock | SPACECENTER, a single-player save loaded after a race save | SITES-2 (R2-13) |
 | RaceSitesEditor | EDITOR | SITES-3 (R2-14) |

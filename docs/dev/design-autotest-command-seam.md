@@ -2154,7 +2154,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   rival<i>files=<here>/<all> rival<i>ghosts=<m> ghosts=<total> ghost<j>=<recording id>
   ghost<j>player=<first 8> ghost<j>body=<body> ghost<j>alt=<m> ghost<j>verdict=<verdict>
   ghost<j>mesh=<b> ghost<j>vessel=<b> ghost<j>colliders=<n> ghost<j>commNet=<b> ghost<j>iconBody=<body>
-  ghost<j>iconAlt=<m>`
+  ghost<j>iconAlt=<m> ghost<j>fromShip=<m>`
   (`TestCommandListHandlesRivals.cs`, pure `TestCommandRivalsReadback`; multiplayer T-20). The rivals
   this PC knows, read from its own files now (never the shared folder), by player id, at most 8, and the
   rival flights that have a ghost in the flight scene, by player id then recording id, at most 16.
@@ -2164,12 +2164,13 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   frame (`play`, `not-drawn`, ...); `body` and `alt` are `none` until the ghost is placed, and those of a
   ghost too far to be drawn (50 km and more) can be old: it is placed only around some events and, on a
   recorded orbit, under warp. `iconBody` and `iconAlt` are where its icon stands on the map now, `none` without
-  one (debris): a lane that reads a far flight's height pins these. What a rival's
+  one (debris): a lane that reads a far flight's height pins these. `fromShip` is how far it is drawn from
+  the player's ship, `none` without a mesh. What a rival's
   ghost must never be: `vessel` (a vessel hangs on it, or one that is no map marker stands exactly where
   it is), `colliders` (enabled ones), `commNet` (it relays). Any scene. The summary line gains
   ` lane=<token> ghosts=<n>`, and the read writes `listhandles rival index=<i> player=.. slot=..
   look=.. seq=.. recs=.. files=.. ghosts=..` per listed rival and `listhandles rivalGhost index=<j>
-  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=.. iconBody=.. iconAlt=..`
+  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=.. iconBody=.. iconAlt=.. fromShip=..`
   per listed ghost,
   mirrored in `hlib.LISTHANDLES_RIVALS_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-3 (T-26).
 
@@ -4264,15 +4265,15 @@ consumer: `GUI-26-census-createroute-and-running-batch` (read, photograph, cance
 Create, Join and Continue pages and the two pages of the Settings section are stock popups. This op
 drives the one that stands through its own controls and says all it shows. It is the one `UiAction` op
 that is dispatched at the MAIN MENU with no game loaded, and it needs no Parsek window
-(`TestCommandUiSetup.NeedsNoGame`). A page is found by its name, a control by its text, never by
-position: the whole text, or a part of it that fits only one control.
+(`TestCommandUiSetup.NeedsNoGame`). A page is found by its name, a control by its text (the whole of it,
+or a part that fits only one control), or as `#<n>`, the n-th of its kind on the page.
 
 | `setupAct=` | reads | does |
 |---|---|---|
 | `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer\|settingsSync` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
 | `read` | | nothing |
 | `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
-| `pick` | `setupLabel=` | turns a switch, a suit or a save on |
+| `pick` | `setupLabel=` | turns a switch, a suit or a save on; `#3` is the third one of the page (a suit has stock's name, in stock's language) |
 | `press` | `setupLabel=` | presses a button; `Cancel` is stock's in every language |
 | `escape` | | closes the window as stock answers the key |
 
@@ -6318,6 +6319,10 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 `cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel= from= to=
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
+The optional `axisUT=<date>` (2026-12-27, lane RACE-36) says when the ship crosses the direction the orbit's angles
+are counted from (without it that is now, the mean anomaly 0), so a lane that knows where another ship is can be put
+at a fixed distance from it whatever the frame its step runs in. Refused `cheatteleport-axisut-arg-invalid` when it is
+no finite number or the op is `orbit`.
 
 #### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
 

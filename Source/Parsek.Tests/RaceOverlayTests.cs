@@ -79,7 +79,7 @@ namespace Parsek.Tests
             Assert.Equal("7, 5, 8, 6", mark.GetValue("scene"));
             Assert.True(session.Manifest.TestGame);
             Assert.Equal(link.SiteSlot == 0 ? "Ana" : "Bob", session.DisplayName);
-            string table = name.StartsWith("cs-career", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
+            string table = name.StartsWith("cs-career", StringComparison.Ordinal) || name.StartsWith("plain-", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
             Assert.Equal(new object[] { table, session.Manifest.AllowUnscoredPlay, session.Manifest.GameMode },
                 new object[] { link.ContentTableId, link.AllowUnscoredPlay, link.GameMode });
             string local = Encoding.UTF8.GetString(folder.Files[RaceManifestCodec.LocalFileName]);
@@ -94,6 +94,9 @@ namespace Parsek.Tests
         [InlineData("campaign-start", "cs-career/slot0 cs-career/slot2", 3)]
         [InlineData("campaign-rival", "cs-career/slot0 cs-career/slot2", 15)]
         [InlineData("campaign-noretakes", "cs-career-noretakes/slot2", 7)]
+        [InlineData("weeks-away", "cs-career/slot0 cs-career/slot2", 125)]
+        [InlineData("friend-nearby", "plain-sandbox/slot0", 11)]
+        [InlineData("science-start", "plain-science/slot0", 2)]
         public void TheCampaignsSavesAndAFolderOfIts_AreOneRace(string name, string saves, int files)
         {
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "fixtures", "race", name);

@@ -3849,7 +3849,7 @@ LISTHANDLES_RIVALS_GHOST_LOG_PREFIX = "listhandles rivalGhost"
 LISTHANDLES_RIVALS_LOG_KEYS: Tuple[str, ...] = ("slot", "look", "seq", "recs", "files", "ghosts")
 LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
     "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
-    "iconBody", "iconAlt",
+    "iconBody", "iconAlt", "fromShip",
 )
 # `lane=` on the summary line: why there are, or are no, rival ghosts.
 LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")
@@ -6844,13 +6844,15 @@ CHEATTELEPORT_OP_KEY = "op"
 CHEATTELEPORT_BODY_KEY = "body"
 CHEATTELEPORT_SMA_KEY = "sma"
 CHEATTELEPORT_CONFIRM_KEY = "confirm"
+CHEATTELEPORT_AXISUT_KEY = "axisUT"
 CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
 CHEATTELEPORT_DIRECT_OP = "orbit-direct"
-CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
+CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm", "axisUT")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "cheatteleport-axisut-arg-invalid",
     "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
     "cheatteleport-sma-below-surface", "cheatteleport-refused",
     "cheatteleport-not-intercepted",
@@ -7250,7 +7252,7 @@ def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
     non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
-    (``orbit-direct``: 0 only), and no other key."""
+    (``orbit-direct``: 0 only), a finite ``axisUT=`` with ``orbit-direct`` alone, and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
     if op is None or str(op) == "":
@@ -7287,6 +7289,16 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args.%s: op=%s opens no dialog to confirm; the seam "
                       "answers REJECTED cheatteleport-confirm-arg-invalid"
                       % (index, CHEATTELEPORT_CONFIRM_KEY, CHEATTELEPORT_DIRECT_OP))
+    axis = step_args.get(CHEATTELEPORT_AXISUT_KEY)
+    if axis is not None and "${" not in str(axis):
+        try:
+            finite = float(str(axis)) - float(str(axis)) == 0.0
+        except ValueError:
+            finite = False
+        if not finite or str(op) != CHEATTELEPORT_DIRECT_OP:
+            errors.append("driver.steps[%d].args.%s: %r must be a date, and only op=%s reads it; the seam "
+                          "answers REJECTED cheatteleport-axisut-arg-invalid"
+                          % (index, CHEATTELEPORT_AXISUT_KEY, axis, CHEATTELEPORT_DIRECT_OP))
     known = CHEATTELEPORT_ARG_KEYS
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
@@ -12366,8 +12378,10 @@ RACE_START_KEY = "start"
 # `race.cfg` and the staged save's own copy of it. No player can change it in a real game; the
 # harness moves it so that no lane has to wait for a date. "now" is the time of the staging, or
 # the date the folder already has when that is past, so the lanes of a chain have one end.
+# "now+<seconds>" is that long after the staging: the end passes while the lane plays.
 RACE_END_KEY = "endDate"
 RACE_END_NOW = "now"
+_RACE_END_SOON_RE = re.compile(r"^now\+([1-9][0-9]{1,3})$")
 _RACE_END_RE = re.compile(r"^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z$")
 RACE_FIXTURE_KEYS: Tuple[str, ...] = (RACE_SHARED_FOLDER_KEY, RACE_START_KEY, RACE_END_KEY)
 RACE_SHARED_EMPTY = "empty"
@@ -12501,10 +12515,17 @@ def validate_race_fixture(fixture: Dict,
             errors.append("%s.%s: not with %s = %r: there is no race file in the folder yet, or "
                           "the partner reads it as well"
                           % (where, RACE_END_KEY, RACE_SHARED_FOLDER_KEY, value))
-        if end != RACE_END_NOW and not (isinstance(end, str) and _RACE_END_RE.match(end)):
-            errors.append("%s.%s: %r must be %r or a UTC time such as 2099-12-31T00:00:00Z"
-                          % (where, RACE_END_KEY, end, RACE_END_NOW))
+        if end != RACE_END_NOW and race_end_seconds(end) is None and not (
+                isinstance(end, str) and _RACE_END_RE.match(end)):
+            errors.append("%s.%s: %r must be %r, now+<10 to 9999 seconds> or a UTC time such as "
+                          "2099-12-31T00:00:00Z" % (where, RACE_END_KEY, end, RACE_END_NOW))
     return errors
+
+
+def race_end_seconds(end: Any) -> Optional[int]:
+    """The seconds of ``endDate = "now+<seconds>"``; None for every other value."""
+    match = _RACE_END_SOON_RE.match(end) if isinstance(end, str) else None
+    return int(match.group(1)) if match else None
 
 
 def race_shared_arg_problems(where: str, cmd: Any, args: Dict, declared: bool) -> List[str]:
@@ -17463,6 +17484,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-sma-arg-missing": "driver-arg",
     "cheatteleport-sma-arg-invalid": "driver-arg",
     "cheatteleport-confirm-arg-invalid": "driver-arg",
+    "cheatteleport-axisut-arg-invalid": "driver-arg",
     "cheatteleport-no-active-vessel": "driver-gate",
     "cheatteleport-body-not-found": "driver-gate",
     "cheatteleport-sma-below-surface": "driver-gate",
@@ -18545,6 +18567,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "cheatteleport-axisut-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
     "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",

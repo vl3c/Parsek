@@ -38,7 +38,7 @@ import time
 import tomllib
 import zlib
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -359,8 +359,8 @@ def format_command_line(step_id: str, verb: str, args: Dict) -> str:
     return " ".join(parts)
 
 
-def utcnow_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def utcnow_iso(plus_seconds: int = 0) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=plus_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def default_harness_log_path(slot: Optional[str] = None) -> str:
@@ -2681,6 +2681,8 @@ def _stage_race_end(spec: Dict, instance_dir: str, race_dir: str) -> Optional[st
         now = utcnow_iso()
         had = raceoverlay.end_date(texts[0])
         end = had if had is not None and had < now else now
+    elif hlib.race_end_seconds(end) is not None:
+        end = utcnow_iso(hlib.race_end_seconds(end))
     for path, text in zip(paths, texts):
         with open(_io_path(path), "wb") as fh:
             fh.write(raceoverlay.with_end_date(text, end).encode("utf-8"))

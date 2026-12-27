@@ -326,6 +326,13 @@ class StageTests(unittest.TestCase):
             self.assertTrue(ok)
             for path in (race, folder):
                 self.assertEqual(want, ro.end_date(self._read(path, "race.cfg")))
+        # "now+<seconds>": the end is still ahead when the lane begins.
+        before = run.utcnow_iso(300)
+        ok, race, shared = self._stage_committed(endDate="now+300")
+        self.assertTrue(ok)
+        end = ro.end_date(self._read(race, "race.cfg"))
+        self.assertEqual(end, ro.end_date(self._read(shared, "race.cfg")))
+        self.assertTrue(before <= end <= run.utcnow_iso(300), end)
         self.assertIsNone(ro.end_date("noEnd = 1\n"))
         self.assertRaises(ro.RaceOverlayError, ro.with_end_date, "raceId = r\n", "x")
 
@@ -333,9 +340,9 @@ class StageTests(unittest.TestCase):
         def errors(**race):
             return hlib.validate_race_fixture({"race": race})
 
-        for end in ("now", "2099-12-31T00:00:00Z"):
+        for end in ("now", "now+300", "2099-12-31T00:00:00Z"):
             self.assertEqual([], errors(sharedFolder="handover", endDate=end))
-        for end in ("later", "2099-12-31", "2099-12-31T00:00:00", 5, None):
+        for end in ("later", "now+", "now+5", "now-300", "now+10000", "2099-12-31", "2099-12-31T00:00:00", 5, None):
             self.assertEqual(1, len(errors(sharedFolder="handover", endDate=end)), end)
         for folder in ("empty", "pair", "pair-synced"):
             self.assertEqual(1, len(errors(sharedFolder=folder, endDate="now")), folder)

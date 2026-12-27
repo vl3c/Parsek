@@ -1,0 +1,143 @@
+schema = 1
+id = "RACE-36-beside-a-friends-station"
+tier = "operator"
+# =====================================================================================
+# MY SHIP BESIDE A FRIEND'S STATION IN ORBIT (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md
+# section 6, gap 1; design docs/dev/design-competitive-multiplayer.md 7.7, 15.6). AUTHORED 2026-12-27,
+# NEVER FLOWN.
+#
+# WHAT IT PROVES. Every flight lane before this one plays with the rival thousands of kilometres away, and the
+# cells of RACE-23 and RACE-24 drive a rival they make up. Here the running game draws a shared station 300 m in
+# front of Ana's ship, 250 km over Kerbin, where both go 2038 m/s:
+#   1520 s        it is drawn in every frame of five seconds and its place beside her ship never jumps by a metre
+#   8965 - 9003 s the recording of Bob's flight ends at 9000 s, and what it left takes over in the same place
+# One physics step on this orbit is 41 m, so a ghost that is a step late or early fails at once. It is no vessel,
+# touches nothing and relays nothing.
+#
+# WHAT IT DOES NOT PROVE. How it looks (the pictures are for the eye), and docking, which no rival's ship allows.
+#
+# THE FOLDER. `fixtures/race/friend-nearby` (RaceFixtureFolders.FriendNearby): Bob's station on a round orbit of
+# 850000 m, eccentricity 1e-5, period 2620.13 s. It crosses the orbit's reference direction at 2206.2245 s, so a
+# ship put on the same orbit with `axisUT = 2206.3717`, 0.1472 s later, is 300 m behind it (17 m more or less for
+# the eccentricity) at whatever date it is put there.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race36LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `RaceRivalBeside measured:` with `jump` near 41 or a multiple, without `OK`: the ghost is placed for another
+#     moment than her ship. A product defect, and what V would see as a shaking station.
+#   - `blank=` above 0 with `overEnd=true`: the station is gone for some frames when the recording ends. A product defect.
+#   - `skipped=1`: no ghost within 2 km. Read `fromShip` of the reading before it: thousands of metres mean that the
+#     teleport's date and the station's orbit do not agree (the lane's own), `none` that it has no model (a product
+#     defect if ten seconds were not enough on a quiet PC).
+#   - `swing` between 0.3 and 1 over the end is the orbit's own curve in 38 s and passes.
+#
+# TIME. One boot, one launch, two warps, about 60 s at normal speed: about 200 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - a teleport stands in for the ascent and the rendezvous;
+# (2) explicit UTs; (3)-(5) no burns or coasts, normal speed only around the readings; (6) retry none; (7)
+# recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "A friend's station beside my own ship in orbit: Ana is put 300 m behind Bob's shared station, which is drawn smoothly in every frame, before and over the end of his recorded flight."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-36", "editor", "teleport", "rivals", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-nearby"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/plain-sandbox"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 300, sync 60, GoToEditor 120, LaunchFromEditor 180, 5 WarpToUT 120, 2 RunTests 180, EnterMapView 60
+# = 1680; runtime 2000 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race36-synced" },                            expect = "OK" },
+
+  # ---- from the pad to the orbit of his station ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "1500" },                                        expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "850000", axisUT = "2206.3717" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "1520", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race36-beside" },                            expect = "OK" },
+  { cmd = "RunTests",         args = { category = "RaceRivalBeside" },                       expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "race36-beside" },                           expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race36-smooth" },                            expect = "OK" },
+
+  # ---- three rounds later his recording ends, and the station stays ----
+  { cmd = "WarpToUT",         args = { ut = "8955" },                                        expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "850000", axisUT = "2206.3717" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "8965", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "RaceRivalBeside" },                       expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "9010", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race36-left-behind" },                      expect = "OK" },
+  { cmd = "EnterMapView",                                                                    expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin" },                                   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race36-on-map" },                           expect = "OK" },
+  { cmd = "ExitMapView",                                                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race36-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["rival-ghosts", "beside-a-rival", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot; one pattern each requires its batch line and the line its cell writes after the last check, which a skipped cell does not write"
+required = [
+  # ---- she has both of his flights with all their files ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_2{32},2,2,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race36-synced ut=",
+
+  # ---- his station stands 300 m before her ship ----
+  "MISSIONMARK label=race36-synced ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=2 unplayable=0 [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=1\\s[\\s\\S]*?listhandles rivalGhost index=0 rec=bob-station player=p_222222 body=Kerbin alt=(?:2499|2500)\\d{2} verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=(?:2[5-9]\\d|3[0-4]\\d)\\s[\\s\\S]*?MISSIONMARK label=race36-beside ut=",
+
+  # ---- drawn in every frame, without a jump ----
+  "MISSIONMARK label=race36-beside ut=[\\s\\S]*?RaceRivalBeside OK: rec=bob-station away=\\d+ [^\\n]*overEnd=false\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalBeside scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race36-smooth ut=",
+
+  # ---- the end of the recording is not seen: what it left stands in the same place ----
+  "MISSIONMARK label=race36-smooth ut=[\\s\\S]*?RaceRivalBeside OK: rec=bob-station away=\\d+ [^\\n]*overEnd=true\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalBeside scene=FLIGHT[\\s\\S]*?listhandles rivalGhost index=0 rec=bob-station player=p_222222 body=Kerbin alt=(?:2499|2500)\\d{2} verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=(?:2[5-9]\\d|3[0-4]\\d)\\s[\\s\\S]*?MISSIONMARK label=race36-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 2000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

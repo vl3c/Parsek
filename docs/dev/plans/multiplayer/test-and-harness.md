@@ -2416,6 +2416,12 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
 | RACE-29-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | 100 s | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
 | RACE-33-flyby-outside-flight | R7-05 | operator | no (kRPC) | unmeasured, 7 to 9 min | A ship left on its way passes the Mun with the player in the Tracking Station, and the first counts for it |
+| RACE-36-beside-a-friends-station | r7 section 6 | operator | no (launch) | 200 s, not flown | A friend's station 300 m before my ship in orbit is drawn without a jump, also over the end of its recording |
+| RACE-37-beside-a-friends-lander | r7 section 6 | operator | yes | 240 s, not flown | A friend's lander and flag 30 m from mine on the Mun, and 99 days later |
+| RACE-38-back-after-weeks | r7 section 6 | operator | no (launch) | 200 s, not flown | Thirty flights of three friends taken in at once and played over 45 days |
+| RACE-39-shared-pad-new-suit | r7 section 6 | operator | no (launch) | 330 s, not flown | Two players on the desert pad, a kerbal outside, a new name and suit |
+| RACE-40-science-game | r7 section 6 | operator | no (launch) | 200 s, not flown | A science game: the friend's flights and board, none of her science or tech |
+| RACE-41-game-ends-in-flight | r7 section 6 | operator | no (launch) | 420 s, not flown | The end date passes in a flight: the later orbit does not count, and is told once |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

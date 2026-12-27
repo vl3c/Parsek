@@ -1,0 +1,383 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 10
+	playerId = p_44444444444444444444444444444444
+	exportedRealTime = 2026-12-19T18:03:00Z
+	prevSeq = 9
+	prevHash = dde2bd5d347a9f8bf87dde7f370e473addd3eb801f4389c5ef6d91a6fd45dbce
+	frontierUT = 808600
+	LOOK
+	{
+		displayName = Dan
+		look = 3
+		siteSlot = 3
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = dan-0
+			tree = tree-dan-0
+			startUT = 30600
+			endUT = 31000
+			prec = fcdd233cb666fb49
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-1
+			tree = tree-dan-1
+			startUT = 117000
+			endUT = 123000
+			prec = 54508140db297f52
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-2
+			tree = tree-dan-2
+			startUT = 203400
+			endUT = 203800
+			prec = 25b3227f7271564e
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-3
+			tree = tree-dan-3
+			startUT = 289800
+			endUT = 295800
+			prec = a1a1b72e3307a366
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-4
+			tree = tree-dan-4
+			startUT = 376200
+			endUT = 376600
+			prec = 7a136e57cd90adf2
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-5
+			tree = tree-dan-5
+			startUT = 462600
+			endUT = 468600
+			prec = 2ee42583ae6fca4d
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-6
+			tree = tree-dan-6
+			startUT = 549000
+			endUT = 549400
+			prec = 180cfa7c93c940e1
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-7
+			tree = tree-dan-7
+			startUT = 635400
+			endUT = 641400
+			prec = c6a8bfa06a9ab98c
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-8
+			tree = tree-dan-8
+			startUT = 721800
+			endUT = 722200
+			prec = fdc727896f080d4b
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-9
+			tree = tree-dan-9
+			startUT = 808200
+			endUT = 808600
+			prec = 0eb56c37aff0339d
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-dan-0
+			hash = 871a086c0ffb5382
+			proof = c327f5bb7104077e0f3f8958b66fd8cb7aea1e5b789624061fc61c50918c7c32
+		}
+		TREE
+		{
+			id = tree-dan-1
+			hash = d1cb5b32c3283fb4
+			proof = 0b81f491eb5366584a55a0abc9e29612f3981db337ee6c0d72113792890cd2a3
+		}
+		TREE
+		{
+			id = tree-dan-2
+			hash = 6ace3a9502c41a56
+			proof = 1a0a2c1c3254233e64021919d5641b81a2220ecd39f1362b3dfadb8bdd770f14
+		}
+		TREE
+		{
+			id = tree-dan-3
+			hash = 120992f5f7b939d0
+			proof = 59a08bf7083d433b69cbde737da25110412b82b9bf56b9103c8d584d3a680cc9
+		}
+		TREE
+		{
+			id = tree-dan-4
+			hash = 60b7eba0a658ec4b
+			proof = 408e049308ffa49010464bd56723d42c6b74177edab59a91cbb016b4c84212e4
+		}
+		TREE
+		{
+			id = tree-dan-5
+			hash = a512df66d2ef14c1
+			proof = 6e73a3a42ff2fbc80a66ea82a9eacf0b5da7362573a00787cb96538b51d61400
+		}
+		TREE
+		{
+			id = tree-dan-6
+			hash = 191c4bd715be341f
+			proof = a47827b8c4d4181e89023693b7bf2e837011103ee4b80d12ca6fa11f5c797f1c
+		}
+		TREE
+		{
+			id = tree-dan-7
+			hash = 1fcfe7d56f9d5b79
+			proof = 993fc5344036982ee1716adb96618d66ea806a3a81d7efb4a45a0211ccb740f8
+		}
+		TREE
+		{
+			id = tree-dan-8
+			hash = d0d22d1e846a74b0
+			proof = 547e4d32fa409c02db8e68020f445b3fb9e2bb8358f650e23b402987865cae40
+		}
+		TREE
+		{
+			id = tree-dan-9
+			hash = bf44ec2e51e838c2
+			proof = 40ae7a307c1ac27ba86368e7dbb03594f402ad9c06d340a5aa40356f29a4db0d
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 117200
+			recordingId = dan-1
+			since = 2
+		}
+		M
+		{
+			id = Mun/FlagPlant
+			ut = 808500
+			recordingId = dan-9
+			since = 10
+		}
+		M
+		{
+			id = Mun/Landing
+			ut = 808400
+			recordingId = dan-9
+			since = 10
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 30760
+			recordingId = dan-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = dan-1
+			fromUT = 123000
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = dan-3
+			fromUT = 295800
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = dan-5
+			fromUT = 468600
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = dan-7
+			fromUT = 641400
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = dan-9
+			fromUT = 808600
+			untilUT = 
+			vtype = Ship
+		}
+	}
+	FLAGS
+	{
+		F
+		{
+			recordingId = dan-9
+			site = First Steps
+			placedBy = Dan Kerman
+			plaque = We came by the long way round.
+			flagUrl = Squad/Flags/orbs
+			body = Mun
+			lat = 0.7746
+			lon = -124.6859
+			alt = 3850.03
+			rot = 0,0,0,1
+			ut = 808500
+			pickupUT = 
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = dan-0
+			name = Dan Hopper 0
+		}
+		VESSEL
+		{
+			id = dan-1
+			name = Dan Orbiter 1
+		}
+		VESSEL
+		{
+			id = dan-2
+			name = Dan Hopper 2
+		}
+		VESSEL
+		{
+			id = dan-3
+			name = Dan Orbiter 3
+		}
+		VESSEL
+		{
+			id = dan-4
+			name = Dan Hopper 4
+		}
+		VESSEL
+		{
+			id = dan-5
+			name = Dan Orbiter 5
+		}
+		VESSEL
+		{
+			id = dan-6
+			name = Dan Hopper 6
+		}
+		VESSEL
+		{
+			id = dan-7
+			name = Dan Orbiter 7
+		}
+		VESSEL
+		{
+			id = dan-8
+			name = Dan Hopper 8
+		}
+		VESSEL
+		{
+			id = dan-9
+			name = Dan Lander
+		}
+		MISSION
+		{
+			id = tree-dan-0
+			name = Dan Hopper 0
+		}
+		MISSION
+		{
+			id = tree-dan-1
+			name = Dan Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-dan-2
+			name = Dan Hopper 2
+		}
+		MISSION
+		{
+			id = tree-dan-3
+			name = Dan Orbiter 3
+		}
+		MISSION
+		{
+			id = tree-dan-4
+			name = Dan Hopper 4
+		}
+		MISSION
+		{
+			id = tree-dan-5
+			name = Dan Orbiter 5
+		}
+		MISSION
+		{
+			id = tree-dan-6
+			name = Dan Hopper 6
+		}
+		MISSION
+		{
+			id = tree-dan-7
+			name = Dan Orbiter 7
+		}
+		MISSION
+		{
+			id = tree-dan-8
+			name = Dan Hopper 8
+		}
+		MISSION
+		{
+			id = tree-dan-9
+			name = Dan Lander
+		}
+	}
+}
+// parsek-proof 5979 a15321e79dd00ff529b96c0897c22e58495a1c0a78801077f3745163ee3197c9

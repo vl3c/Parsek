@@ -15,7 +15,7 @@ namespace Parsek.Tests
             => new RivalGhostRow
             {
                 PlayerId = player, RecordingId = rec, BodyName = "Kerbin", Altitude = 71234.56, Verdict = "play", HasMesh = true,
-                IconBodyName = "Mun", IconAltitude = 8123.6,
+                IconBodyName = "Mun", IconAltitude = 8123.6, FromShip = 151.6,
             };
 
         private static RivalsReading TwoRivals()
@@ -46,9 +46,9 @@ namespace Parsek.Tests
                 + " rival1=bbbbbbbb rival1slot=none rival1look=none rival1seq=0 rival1recs=0 rival1files=0/0 rival1ghosts=0"
                 + " ghosts=2"
                 + " ghost0=r1 ghost0player=aaaaaaaa ghost0body=Kerbin ghost0alt=71235 ghost0verdict=play ghost0mesh=true"
-                + " ghost0vessel=false ghost0colliders=0 ghost0commNet=false ghost0iconBody=Mun ghost0iconAlt=8124"
+                + " ghost0vessel=false ghost0colliders=0 ghost0commNet=false ghost0iconBody=Mun ghost0iconAlt=8124 ghost0fromShip=152"
                 + " ghost1=r2 ghost1player=aaaaaaaa ghost1body=none ghost1alt=none ghost1verdict=not-drawn ghost1mesh=false"
-                + " ghost1vessel=true ghost1colliders=4 ghost1commNet=true ghost1iconBody=none ghost1iconAlt=none", Text(r));
+                + " ghost1vessel=true ghost1colliders=4 ghost1commNet=true ghost1iconBody=none ghost1iconAlt=none ghost1fromShip=none", Text(r));
         }
 
         [Fact]
@@ -59,8 +59,8 @@ namespace Parsek.Tests
             {
                 "listhandles rival index=0 player=aaaaaaaa slot=2 look=1 seq=7 recs=3 files=5/6 ghosts=2",
                 "listhandles rival index=1 player=bbbbbbbb slot=none look=none seq=0 recs=0 files=0/0 ghosts=0",
-                "listhandles rivalGhost index=0 rec=r1 player=aaaaaaaa body=Kerbin alt=71235 verdict=play mesh=true vessel=false colliders=0 commNet=false iconBody=Mun iconAlt=8124",
-                "listhandles rivalGhost index=1 rec=r2 player=aaaaaaaa body=Kerbin alt=71235 verdict=play mesh=true vessel=false colliders=0 commNet=false iconBody=Mun iconAlt=8124",
+                "listhandles rivalGhost index=0 rec=r1 player=aaaaaaaa body=Kerbin alt=71235 verdict=play mesh=true vessel=false colliders=0 commNet=false iconBody=Mun iconAlt=8124 fromShip=152",
+                "listhandles rivalGhost index=1 rec=r2 player=aaaaaaaa body=Kerbin alt=71235 verdict=play mesh=true vessel=false colliders=0 commNet=false iconBody=Mun iconAlt=8124 fromShip=152",
             }, TestCommandRivalsReadback.LogLines(payload, ListHandlesKind.Rivals));
             Assert.Empty(TestCommandRivalsReadback.LogLines(payload, ListHandlesKind.Sites));
             Assert.Equal(" lane=on ghosts=2", TestCommandListHandles.ChainsLogTail(payload, ListHandlesKind.Rivals));

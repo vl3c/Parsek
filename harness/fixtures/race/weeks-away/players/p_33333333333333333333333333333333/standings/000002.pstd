@@ -1,0 +1,107 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_33333333333333333333333333333333
+	exportedRealTime = 2026-12-11T18:02:00Z
+	prevSeq = 1
+	prevHash = 2821a35e49dc3e419e86f987a8af2c3b32d2f3e269034fb22deef90dcb90c5d8
+	frontierUT = 120000
+	LOOK
+	{
+		displayName = Cora
+		look = 2
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = cora-0
+			tree = tree-cora-0
+			startUT = 27600
+			endUT = 28000
+			prec = 2cba110805f5354c
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-1
+			tree = tree-cora-1
+			startUT = 114000
+			endUT = 120000
+			prec = 47ec462df17a4b75
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-cora-0
+			hash = 5fd9f50ed3ec404f
+			proof = 00f712c32a485f381d76372e3a426aaddf1535a9b3bba77dcb5803dfbbb5c70f
+		}
+		TREE
+		{
+			id = tree-cora-1
+			hash = 7bf2d12d49767ca4
+			proof = f0d0cb2d2445fad6c03f33c59ce4f8887398fbeb1984c24ac04e01a8736e95d7
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 114200
+			recordingId = cora-1
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 27760
+			recordingId = cora-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = cora-1
+			fromUT = 120000
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = cora-0
+			name = Cora Hopper 0
+		}
+		VESSEL
+		{
+			id = cora-1
+			name = Cora Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-cora-0
+			name = Cora Hopper 0
+		}
+		MISSION
+		{
+			id = tree-cora-1
+			name = Cora Orbiter 1
+		}
+	}
+}
+// parsek-proof 1556 f1520ed3f8866608d1646957ddcaf602ff9c1fc5d94651860fa6302e516e3b00
