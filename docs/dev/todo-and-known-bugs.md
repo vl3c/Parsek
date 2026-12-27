@@ -982,10 +982,11 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 4, 2026-12-27): supply routes, launch by launch while they send ships (`RaceExport/RaceExportSource.Routes.cs`,
   `RaceCore/LoopDepartures.cs`). 49 of the 163 routes that the committed and forged flights offer can be told. Open: the rest, by the same reasons as for loops: 41 start at a station,
   30 have a station on the ground, 24 a tilted turn, 13 hide parts, 4 are led along the station's orbit, 2 are tours; and the lane RACE-47.
-- Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`); the lane RACE-46.
+- Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`); the first flight of the lane
+  RACE-46 (a ship docks with its friend's station and comes home), and that of RACE-48 (a loop to Duna, two ships at once).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
-- RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. Open: its two new pictures, and a green flight of RACE-45 (thirty loops cost
+- RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. RACE-45 on d9c884bf6d (thirty loops cost
   0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.
 

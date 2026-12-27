@@ -32,3 +32,4 @@ Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs puts the flights on 
 Source/Parsek/TestCommands/ParsekTestCommandAddon.ListHandlesRivals.cs lists the rival ghosts of the scene for a lane to read
 Source/Parsek/InGameTests/RaceRivalLane.* the in-game cells of the rival lane
 Source/Parsek/InGameTests/RaceRivalBeside.cs the in-game cell that watches a rival ship beside the player's
+Source/Parsek/InGameTests/RaceRivalDock.cs the in-game cell that watches a rival ship dock with a station of his

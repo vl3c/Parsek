@@ -489,9 +489,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Cost of a copy* (mono, in the tests): 0.03 to 0.5 ms, 0.57 ms the longest, for 1,442 samples; one a frame at most.
 - *What a flight left beside its loop:* two vessels on the map with one recording id; the loop's lines say `loop=true`. A craft that a flight left on its way out of a moon's reach is gone
   at its edge (design 7.7), so the store's `leftovers=` is more than the map has later on.
-- *Lanes:* `RACE-44-friends-mun-loop` LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run 2026-12-27_0850), its two pictures of the map changed since and not flown.
-  `RACE-45-thirty-loops` flown once on the same build: 0.18 to 0.53 ms a frame, 93.5 ms the longest while the first 16 ships were built; red by counts the lane had wrong, put right,
-  not flown again. *Not proven yet:* how it looks.
+- *Lanes:* `RACE-44-friends-mun-loop` LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run 2026-12-27_0850), with its two pictures of the map on d9c884bf6d (run 2026-12-27_1152).
+  `RACE-45-thirty-loops` LIVE-PROVEN 2026-12-27 on d9c884bf6d (run 2026-12-27_1148). On its first flight, red by counts the lane had wrong: 0.18 to 0.53 ms a frame, 93.5 ms the
+  longest while the first 16 ships were built.
 - *Proof:* `LoopRules/LaunchListTests.Drawn`, `RivalListedLaunchTests`, `RivalStoreBuildTests`, `Race44LaneLogTests`, `Race45LaneLogTests`.
 
 **As built, between planets** (2026-12-27; pull request 2, part C; design 6.1 `LOOPS`, 7.7)
@@ -512,7 +512,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Refused, with the reason:* 16 `station` (pull request 3); 13 `shorter-than-the-flight`: round one planet, launched again before it is over, so one recording is drawn several times in one ship's row; it takes a
   row for each ship under way, as here; 2 `tour` (each launch is searched for); 2 `tilted-turn` (`minmus-duna`, `minmus-kpark-duna`: a turn about another axis than the body's, which a
   stretch cannot say); 1 `waits-between-two-bodies` (`interbody-route`: the own game draws the ship on a line between two samples over two bodies, 8.7 million km from Duna, so there is no place to tell).
-- *Not proven yet:* how it looks in the game. No lane: RACE-44 flies the same code to the Mun.
+- *Not proven yet:* how it looks in the game.
+- *Lane:* `RACE-48-friends-duna-loop`, authored 2026-12-27, not flown. No committed loop to Duna has two ships under way at once, and one to Duna and back is refused (`tour`), so its folder
+  is a made-up flight that stays there, looped and shared by the export itself (`FlownLoopFolders`). The size and the node of each launch's arc are in the lane's patterns.
 - *Proof:* `LoopRules/LaunchStretchesTests`, `LoopRules/LaunchListTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `RivalStoreBuildTests`.
 
 **As built, stations** (2026-12-27; pull request 3; design 6.1 `LOOPS`, 7.7)
@@ -530,7 +532,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Proof:* `LaunchListTests` (partial `.Station`): the friend's ship from the written and read-back standing against the owner's, three launches, 50 dates and more: within 0.12 m.
   In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the friend has the depot's own.
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
-- *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's. Lane `RACE-46` is not written.
+- *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's.
+- *Lane:* `RACE-46-friends-station-dock`, authored 2026-12-27, not flown. No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
+  by the export itself (`FlownLoopFolders`). The in-game cell `RaceRivalDock` watches the last 100 m and the dock from the player's own ship, which has the station's
+  persistentId: the friend's station was given the one that stock's Jumping Flea is saved with.
 
 **As built, supply routes** (2026-12-27; pull request 4; design 4.3, 7.7)
 

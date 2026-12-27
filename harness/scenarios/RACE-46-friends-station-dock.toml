@@ -1,0 +1,156 @@
+schema = 1
+id = "RACE-46-friends-station-dock"
+tier = "operator"
+# =====================================================================================
+# A FRIEND'S LOOPED SHIP DOCKS WITH THE FRIEND'S OWN STATION, BESIDE THIS PLAYER'S SHIP
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, NEVER FLOWN.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-station-loop`). Her flight from the pad to her station 150 km up
+# and home again (9122 s) is looped, and her standing tells twelve launches, one each 9660 s from 109660 s on:
+#   114800 s  Dan's ship stands on the pad. Launch 0 (the lane's log counts from 0) is docked: the ship is where the station is
+#   163090 s  Dan's ship is 120 m from the station. Launch 5 comes in and docks: both are drawn in every frame from 100 m on,
+#             the gap closes without a jump, and docked the ship is where the station is
+#   167065 s  the same launch is on the ground at home, and 30 s later it is gone while the station stays
+# Dan's Jumping Flea has the persistentId of Ada's station (2905720181, the one stock's craft file is saved with), as two
+# players who launch the same stock craft have. It stands on the pad at the first dock and 120 m off at the second, and the
+# ship is at neither place: a ship is put beside what its own player left, never beside a vessel of this game.
+#
+# WHAT IT DOES NOT PROVE. How a flown recording docks: the flight is made up, on orbits without a pilot's wobble. No
+# committed flight goes to a station and comes home.
+#
+# THE FOLDER. FlownLoopFolders (xUnit) loops the made-up flight `kerbin-ground-orbit-station-landing` and shares it by the
+# game's own export, so the launches, the places beside the station and the orbits are the exporter's. The station: a round
+# orbit of 750000 m, tilted by 0.0972 degrees. `axisUT = 117596.1585` puts a ship 100 m over it and 60 m behind it at 163090 s, when
+# it crosses the equator (FlownLoopFoldersTests has the distances).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race46LaneLogTests (xUnit), as RACE-44 has it: the game's own join, exchange,
+# import and places over a copy of the folder; every kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `RaceRivalDock` skipped: no ship within 100 m of the station near Dan's own. Read `fromShip` of the reading after it: thousands
+#     of metres mean that the teleport's date and the station's orbit do not agree (the lane's own).
+#   - `from=` under 90: the batch began too late (the lane's own); begin it earlier.
+#   - `docked=` over 1 or `jump=` near 40: the two are placed for different moments, or the ship beside another place. A product defect.
+#   - `fromShip=0` of the ship: it was put at Dan's vessel, which has the station's id. A product defect.
+#   - `launch is shown in part only`: the budget for one launch is too small, a product defect.
+#
+# TIME. One boot, one new game, one launch, two warps on the pad, about 100 s at normal speed around the dock: about 240 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a loop with a station; a teleport stands in for Dan's
+# own way there; (2) explicit UTs; (3)-(5) no burns, normal speed only around the readings, a jump home; (6) retry none, nothing in it is
+# random; (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed
+# after the first green flight.
+# =====================================================================================
+description = "A friend's looped ship docks with the friend's station (multiplayer R7-12): Dan joins Ada's race, and at two of her launches her ship is where her station is, once seen from the pad and once from 120 m, where it comes in and docks without a jump; then it lands at home. Dan's ship has the station's persistentId and is never taken for it."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-46", "career", "new-game", "editor", "teleport", "rivals", "loop", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-station-loop"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race46-joined" },                           expect = "OK" },
+
+  # ---- from the pad: the first launch is docked ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "114795" },                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "114800", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "EnterMapView",                                                                   expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "3000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race46-first-dock-on-map" },               expect = "OK" },
+  { cmd = "ExitMapView",                                                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race46-first-dock" },                       expect = "OK" },
+
+  # ---- near the station: the sixth comes in and docks; the cell takes the picture `race46-dock` with the two 100 m apart ----
+  { cmd = "WarpToUT",         args = { ut = "163000" },                                     expect = "OK", budget = 180 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "750100", axisUT = "117596.1585" }, expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "163020", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "RaceRivalDock" },                        expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "race46-dock" },                             expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race46-docked" },                          expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race46-docked" },                           expect = "OK" },
+
+  # ---- it is home, and then it is over ----
+  { cmd = "TimeJump",         args = { ut = "167060" },                                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "167065", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race46-home" },                             expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "167095", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race46-over" },                             expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "race46-with-loop" },                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-loops", "beside-a-rival", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+
+  # ---- she has the flight with all its files, and the seven ships of its loop ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,9,19/19\\s[\\s\\S]*?MISSIONMARK label=race46-joined ut=",
+  "MISSIONMARK label=race46-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=9 unplayable=0 [^\\n]* loopShips=7\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=9 [^\\n]*loopShips=7\\s[\\s\\S]*?MISSIONMARK label=race46-first-dock ut=",
+
+  # ---- Dan's ship has the id of her station ----
+  "MISSIONMARK label=race46-joined ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT [^\\n]*pid=2905720181 [\\s\\S]*?MISSIONMARK label=race46-first-dock ut=",
+
+  # ---- the first launch: ship and station 150 km up, and his ship is on the pad ----
+  "MISSIONMARK label=race46-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?MISSIONMARK label=race46-first-dock ut=",
+
+  # ---- the sixth comes in beside him and docks ----
+  "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=054779bbffb42ecdea923d05f37f92fb launch=5 [\\s\\S]*?MISSIONMARK label=race46-docked ut=",
+  "MISSIONMARK label=race46-first-dock ut=[\\s\\S]*?RaceRivalDock OK: ship=054779bbffb42ecdea923d05f37f92fb station=dca6b2c553fce174a3f4d33f2a342b1c from=(?:9\\d|100) docked=0\\.\\d\\d [^\\n]*blank=0 [^\\n]*own=2905720181 away=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race46-dock ut=",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT",
+  "MISSIONMARK label=race46-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=054779bbffb42ecdea923d05f37f92fb/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=(1\\d\\d)\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=\\1\\s[\\s\\S]*?MISSIONMARK label=race46-docked ut=",
+
+  # ---- it is home, then it is gone and the station is not ----
+  "MISSIONMARK label=race46-docked ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=3f196f1eb84f0f79f59b73557ac19dcf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{2,3} [\\s\\S]*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d [\\s\\S]*?MISSIONMARK label=race46-home ut=",
+  "MISSIONMARK label=race46-home ut=(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?listhandles rivalGhost index=\\d rec=dca6b2c553fce174a3f4d33f2a342b1c player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d (?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?MISSIONMARK label=race46-over ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

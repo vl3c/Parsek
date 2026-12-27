@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND'S LOOPS FLY IN THIS PLAYER'S GAME: THREE LAUNCHES, A STOP AND A FAST WARP
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, never flown.
+# docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-27.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-loops`) and is in a flight of his own. Ada has a hop of
 # 400 s that leaves again every 600 s from 2000 s on, until she turned the loop off at 3500 s, and a ship to an orbit

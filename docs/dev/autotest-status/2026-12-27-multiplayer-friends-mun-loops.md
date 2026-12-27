@@ -1,7 +1,7 @@
 # A friend's loops to the Mun, and thirty loops at once (multiplayer R7-12)
 
 Two new lanes for the loops a player's game lists launch by launch. Both flew 2026-12-27 on 50e6feb9b3: `RACE-44` green (run 2026-12-27_0850),
-`RACE-45` red by counts that the lane had wrong. Owed: the new pictures of `RACE-44` and a green `RACE-45`.
+`RACE-45` red by counts that the lane had wrong. Both are green on d9c884bf6d (runs 2026-12-27_1152 and 2026-12-27_1148); nothing is owed.
 
 `RACE-44` joins a game in which a friend loops a flight past the Mun. It reads the climb, the coast and the pass of the Mun of the first launch,
 a second and a third launch, the fourteenth after a warp over ten, and the last one in the Tracking Station until it is over. The `map orbit` lines
@@ -25,5 +25,5 @@ pictures, stock's map vessels, the cost and the speed of a warp are what only th
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-44-friends-mun-loop | operator by the calibration discipline (stock-tree) | LIVE-PROVEN 2026-12-27 on 50e6feb9b3, run 2026-12-27_0850 (multiplayer R7-12); two new pictures not flown. A friend's loop to the Mun, turned with the pad, at three launches, after a warp over ten and in the Tracking Station, gone after the last one listed; none a vessel, touchable or a relay | D19 rival-loops |
-| RACE-45-thirty-loops | operator by the calibration discipline (stock-tree) | AUTHORED 2026-12-27, first flight red by the lane's own counts, put right and not flown again (multiplayer R7-12). Thirty loops of three friends on the map in flight and in the Tracking Station, for under 5 ms of a frame | D19 rival-loops |
+| RACE-44-friends-mun-loop | operator by the calibration discipline (stock-tree) | LIVE-PROVEN 2026-12-27 on 50e6feb9b3, run 2026-12-27_0850, with its two pictures on d9c884bf6d, run 2026-12-27_1152 (multiplayer R7-12). A friend's loop to the Mun, turned with the pad, at three launches, after a warp over ten and in the Tracking Station, gone after the last one listed; none a vessel, touchable or a relay | D19 rival-loops |
+| RACE-45-thirty-loops | operator by the calibration discipline (stock-tree) | LIVE-PROVEN 2026-12-27 on d9c884bf6d, run 2026-12-27_1148 (multiplayer R7-12). Thirty loops of three friends on the map in flight and in the Tracking Station, for under 5 ms of a frame | D19 rival-loops |

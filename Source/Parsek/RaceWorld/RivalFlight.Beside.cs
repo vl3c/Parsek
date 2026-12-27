@@ -137,6 +137,11 @@ namespace Parsek
                 frames.Add(sample.Value);
                 AddPoint(sample.Value);
             }
+            if (frames.Count == 0)
+            {
+                notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
+                return;
+            }
             trackSections.Add(new TrackSection
             {
                 environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = part.FromUT, endUT = part.UntilUT,
@@ -207,6 +212,8 @@ namespace Parsek
                 }
             }
             double far = at.magnitude;
+            if (!(far > 0.0) || RacePayloadLimits.IsBad(far))
+                return null;
             return new TrajectoryPoint
             {
                 ut = ut, bodyName = station.BodyName, latitude = Math.Asin(at.y / far) * (180.0 / Math.PI), longitude = Math.Atan2(at.z, at.x) * (180.0 / Math.PI),

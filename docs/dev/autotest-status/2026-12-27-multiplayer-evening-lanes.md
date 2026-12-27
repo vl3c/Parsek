@@ -20,6 +20,9 @@ New for them:
 To fly: `cd harness && python run.py --lease --id <lane>`, on a leased stock-tree copy, about 28 minutes in all. Owed
 after the first flights: `flight_efficiency.py`, and the recordings windows of RACE-37, RACE-40 and RACE-41 as read.
 
+`RACE-41` was red once on d9c884bf6d (run 2026-12-27_1159): it looked at the board 4 s before the game had ended, as that boot was
+slower. It waits 270 s on the pad now, not 240; to fly again.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | RACE-36-beside-a-friends-station | operator by the calibration discipline (stock-tree, one copy; tag `race`) | LIVE-PROVEN 2026-12-27, 210 s. A friend's station 300 m before my ship on one orbit, 250 km up: drawn in every frame without a jump, before and over the end of its recording; no vessel, nothing solid | D14 sandbox, scene-ksc, scene-editor, scene-flight; D19 rival-ghosts, beside-a-rival, ingame |
