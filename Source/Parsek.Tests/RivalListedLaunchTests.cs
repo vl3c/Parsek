@@ -433,8 +433,9 @@ namespace Parsek.Tests
         private static Vector3d SceneAt(RivalFlight copy, double ut)
         {
             TrajectoryMath.BoundaryFrame.BodyRotation body = RivalFlightFlattenTests.Body("Kerbin").Value.Rotation;
-            List<TrajectoryPoint> frames = copy.TrackSections.Last(s => s.startUT <= ut).frames;
-            if (!(frames?.Count > 1))
+            TrackSection section = copy.TrackSections.LastOrDefault(s => s.startUT <= ut);
+            List<TrajectoryPoint> frames = section.frames;
+            if (!(frames?.Count > 1) || section.checkpoints?.Count > 0 || section.endUT < ut)
                 return OnOrbit(copy.OrbitSegments.Last(o => o.startUT <= ut), ut);
             int next = Math.Max(1, frames.FindIndex(p => p.ut >= ut));
             Vector3d of(TrajectoryPoint p) => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut), p.altitude, body.Radius);
@@ -496,6 +497,71 @@ namespace Parsek.Tests
             StandingLoop loop = Hurried(-20, 5250, 5400);
             Assert.Equal(5820, Launch(Flown(), loop).EndUT, 3);
             Assert.Equal(5820, Ship(Flown(), loop).At(5000).EndUT, 3);
+        }
+
+        /// <summary>However long it coasts, the ship is on its orbit until it hurries, and by its clock from then on.</summary>
+        [Theory]
+        [InlineData(6000.0, 0.0)]
+        [InlineData(1080000.0, 0.0)]
+        // Once round, by its low point.
+        [InlineData(0.0, 0.66)]
+        public void ALongCoastWithAHurry_IsAsExact(double lasts, double eccentricity)
+        {
+            OrbitSegment orbit = Orbit(100, 100 + lasts);
+            double from = lasts - 2000, until = lasts - 10;
+            if (eccentricity > 0.0)
+            {
+                orbit.semiMajorAxis = 2000000;
+                orbit.eccentricity = eccentricity;
+                lasts = 2.0 * Math.PI * Math.Sqrt(8e18 / RivalFlightFlattenTests.Body("Kerbin").Value.Rotation.GravParameter);
+                orbit.epoch = 5000 + 0.5 * lasts;
+                orbit.meanAnomalyAtEpoch = 0;
+                from = 0;
+                until = lasts - 10;
+            }
+            StandingLoop Coast(bool hurries)
+            {
+                StandingLoop loop = Loop(new[] { 5000.0 }, Part(0, 100, lasts, orbit: 0));
+                OrbitSegment own = orbit;
+                own.epoch -= eccentricity > 0.0 ? 4900 : 0;
+                loop.Launches[0].Orbits.Add(own);
+                if (hurries)
+                    loop.Launches[0].Hurries.Add("a", new List<StationHurry> { new StationHurry { Seconds = 2, FromUT = 5000 + from, UntilUT = 5000 + until } });
+                return loop;
+            }
+            StandingLoop hurried = Coast(true);
+            RivalFlight plain = Launch(Flown(), Coast(false)), copy = Launch(Flown(), hurried);
+            double worst = 0.0;
+            for (double ut = 5000.5; ut < 5000 + lasts - 3; ut += lasts / 7777.7)
+                worst = Math.Max(worst, (SceneAt(copy, ut) - SceneAt(plain, ut + StationHurry.At(hurried.Launches[0].HurriesOf("a"), ut))).magnitude);
+            Assert.True(worst < 2.0, worst + " m");
+            Assert.InRange(copy.Points.Count, 100, 9000);
+        }
+
+        /// <summary>A file can name many parts and orbits that all hurry for long: what is written of them has an end.</summary>
+        [Theory]
+        [InlineData(0, 200)]
+        [InlineData(1000, 1)]
+        [InlineData(1000, 200)]
+        public void ALaunchThatHurriesEverywhere_IsCutShort(int orbits, int parts)
+        {
+            List<TrajectoryPoint> Samples() => new List<TrajectoryPoint> { At(100, -74, 70), At(50000, 0, 20000), At(100100, 60, 80000) };
+            var flown = new RivalFlight(new RivalFlightHeader
+            {
+                PlayerId = "ana", RecordingId = "a", VesselName = "Ship", StartUT = 100, EndUT = 100100, Playable = true, TerminalStateValue = TerminalState.Orbiting, TerrainHeightAtEnd = double.NaN,
+            });
+            Assert.True(flown.AttachPayload(new RivalFlightPayload
+            {
+                Points = Samples(), OrbitSegments = Enumerable.Range(0, orbits).Select(i => Orbit(100 + i * 0.001, 100100)).ToList(),
+                TrackSections = orbits > 0 ? new List<TrackSection>() : new List<TrackSection> { new TrackSection { referenceFrame = ReferenceFrame.Absolute, startUT = 100, endUT = 100100, frames = Samples() } },
+                PartEvents = new List<PartEvent>(), NotDrawnWindows = new List<RivalUtWindow>(),
+            }, RivalFlightFlattenTests.Body, out string reason), reason);
+            StandingLoop loop = Loop(new[] { 5000.0 }, Enumerable.Range(0, parts).Select(i => Part(i * 100000.0, 100, 100000)).ToArray());
+            loop.Launches[0].Hurries.Add("a", Enumerable.Range(0, StandingCodec.MaxLoopHurries)
+                .Select(i => new StationHurry { Seconds = i % 2 == 0 ? 1000 : -1000, FromUT = 5000 + i * parts * 2500.0, UntilUT = 5000 + (i + 1) * parts * 2500.0 }).ToList());
+
+            RivalFlight copy = Launch(flown, loop);
+            Assert.InRange(copy.Points.Count + copy.TrackSections.Sum(s => s.frames?.Count ?? 0) + copy.OrbitSegments.Count, 1000, 120000);
         }
 
         // ------------------------------------------------------------------ docked for long

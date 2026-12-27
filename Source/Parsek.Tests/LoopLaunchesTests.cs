@@ -104,7 +104,9 @@ namespace Parsek.Tests
         [InlineData(-3.0, 0.0, 1)]
         [InlineData(-3.6, 0.4, 1)]
         [InlineData(-5.0, 0.0, 2)]
-        [InlineData(-3.0, 5.0, 2)]
+        // It is where it was to a hundredth of a second.
+        [InlineData(-3.0, 5.0, 1)]
+        [InlineData(-3.0, 300.0, 2)]
         [InlineData(3.0, 0.0, 2)]
         [InlineData(null, 0.0, 2)]
         public void ALaunchThatHurriesOtherwise_IsAnotherLoop(double? seconds, double later, int loops)
@@ -119,6 +121,32 @@ namespace Parsek.Tests
             Share(40000, hurried(Plan(40000), -3.0, 0.0));
             Share(50001, hurried(Plan(50001), seconds, later));
             Assert.Equal(loops, rows.Count);
+        }
+
+        /// <summary>The hurries of two shares are compared by where they have the ship, not one by one.</summary>
+        [Fact]
+        public void AHairOfAHurryBeforeARealOne_IsNoOtherLoop()
+        {
+            Share(40000, Hurried(40000, false));
+            Share(50001, Hurried(50001, true));
+            Assert.Single(rows);
+
+            StandingLoop Hurried(double now, bool withHair)
+            {
+                StandingLoop loop = Plan(now);
+                foreach (StandingLoopLaunch launch in loop.Launches)
+                {
+                    var of = new List<StationHurry>();
+                    if (withHair)
+                    {
+                        of.Add(new StationHurry { Seconds = 0.0011, FromUT = launch.UT + 100, UntilUT = launch.UT + 200 });
+                        of.Add(new StationHurry { Seconds = -0.0011, FromUT = launch.UT + 300, UntilUT = launch.UT + 400 });
+                    }
+                    of.Add(new StationHurry { Seconds = 3, FromUT = launch.UT + 1000, UntilUT = launch.UT + 2000 });
+                    launch.Hurries.Add("a", of);
+                }
+                return loop;
+            }
         }
 
         /// <summary>A ship that comes a hair early or late may be said to hurry at one share and not at the next.</summary>

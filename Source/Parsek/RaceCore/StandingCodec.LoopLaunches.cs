@@ -183,7 +183,7 @@ namespace Parsek
             var hurry = new StationHurry { Seconds = n[0], FromUT = launch.UT + n[1], UntilUT = launch.UT + n[2] };
             string id = way.Ships[ship - 1].RecordingId;
             List<StationHurry> before = launch.HurriesOf(id);
-            if (RacePayloadLimits.IsBad(n[1]) || RacePayloadLimits.IsBad(n[2]) || !hurry.IsFlown || (before != null && hurry.FromUT < before[before.Count - 1].UntilUT - LoopPartSlack))
+            if (n[1] < -LoopPartSlack || RacePayloadLimits.IsBad(n[1]) || RacePayloadLimits.IsBad(n[2]) || !hurry.IsFlown || (before != null && hurry.FromUT < before[before.Count - 1].UntilUT - LoopPartSlack))
                 return Bad(KeyHurry, out reason);
             if (before == null)
                 launch.Hurries.Add(id, before = new List<StationHurry>());

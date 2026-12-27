@@ -200,6 +200,7 @@ namespace Parsek
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
             double hangStep = HangStep(flown, move, bodies);
             double drawnUntil = double.NaN;
+            hurriedLeft = MostOfALaunch;
             int besideSamples = LoopStationAnchor.MostBesideSamples, staySamples = MostStaySamples;
             for (int i = 0; i < parts.Count; i++)
             {
@@ -225,10 +226,14 @@ namespace Parsek
                 else if (parts[i].Stands)
                     AddStanding(flown, part, PoseAt(flown, part.RecordedFrom), bodies);
                 else
-                    AddRecorded(flown, ref part, bodies, old, ref left);
+                    foreach (Turned each in Pieces(part))
+                    {
+                        Turned piece = each;
+                        AddRecorded(flown, ref piece, bodies, old, ref left);
+                    }
             }
             AddEvents(flown, move);
-            if (left < 0)
+            if (left < 0 || hurriedLeft < 0)
                 ParsekLog.WarnRateLimited(RivalFlight.LogTag, "launch-too-long-" + playbackId, "launch is shown in part only: player=" + header.PlayerId
                     + " rec=" + header.RecordingId + " parts=" + parts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), 60.0);
         }
@@ -304,7 +309,7 @@ namespace Parsek
         }
 
         // The samples of a section between two dates, and the one before and after them: the ship is drawn between two.
-        private static List<TrajectoryPoint> Samples(List<TrajectoryPoint> from, List<TrajectoryPoint> into, double startUT, double endUT,
+        private List<TrajectoryPoint> Samples(List<TrajectoryPoint> from, List<TrajectoryPoint> into, double startUT, double endUT,
             ref Turned part, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, ref long left)
         {
             if (from == null)
@@ -377,12 +382,15 @@ namespace Parsek
                 orbit.isPredicted = flown.flownOrbits[i].isPredicted;
             }
             orbit.isPredicted |= part.RecordedFrom > flown.flightEndUT - SameDate;
-            if (part.Hurries == null)
-                orbitSegments.Add(part.Moved(orbit));
-            else if (TryAddHurriedOrbit(part, orbit, bodies, out List<TrajectoryPoint> samples))
-                samples.ForEach(AddPoint);
-            else
-                notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
+            foreach (Turned piece in Pieces(part))
+            {
+                if (piece.Hurries == null)
+                    orbitSegments.Add(piece.Moved(orbit));
+                else if (TryAddHurriedOrbit(piece, orbit, bodies, out List<TrajectoryPoint> samples))
+                    samples.ForEach(AddPoint);
+                else
+                    notDrawnWindows.Add(new RivalUtWindow { StartUT = piece.FromUT, EndUT = piece.UntilUT });
+            }
         }
 
         // Where the samples have the ship at a date, for one that waits there.

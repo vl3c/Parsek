@@ -13,9 +13,11 @@ namespace Parsek
 
         // The most that Eased rises by for one.
         private const double PeakSlope = 1.5;
+        // No station is waited for so long: a day of the Earth.
+        private const double MostSeconds = 86400.0;
 
         /// <summary>Its clock always goes on, at a twentieth of the speed at least.</summary>
-        internal bool IsFlown => UntilUT > FromUT && PeakSlope * Math.Abs(Seconds) <= 0.95 * (UntilUT - FromUT);
+        internal bool IsFlown => Math.Abs(Seconds) <= MostSeconds && UntilUT > FromUT && PeakSlope * Math.Abs(Seconds) <= 0.95 * (UntilUT - FromUT);
 
         /// <summary>From 0 to 1, slowly at both ends: the step the game brings its ships to a station with.</summary>
         internal static double Eased(double x) => !(x > 0.0) ? 0.0 : x >= 1.0 ? 1.0 : x * x * (3.0 - 2.0 * x);

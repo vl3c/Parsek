@@ -190,6 +190,8 @@ namespace Parsek.Tests
         [InlineData("1 80 100 200", "bad-value:hurry")]
         [InlineData("1 2 150 250|1 2 240 300", "bad-value:hurry")] // two at once
         [InlineData("1 2 300 400|1 2 100 200", "bad-value:hurry")]
+        [InlineData("1 -12 -100 200", "bad-value:hurry")]
+        [InlineData("1 90000 100 900000", "bad-value:hurry")]
         [InlineData("many", "bad-value:hurry")]
         public void AWrongHurry_CostsThatLoopAlone(string values, string why)
         {

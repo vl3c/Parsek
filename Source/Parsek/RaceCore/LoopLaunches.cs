@@ -198,16 +198,16 @@ namespace Parsek
         // It follows the place of a station, which may be a little beside the one the row was written with (StationDegrees).
         private const double HurriesSeconds = 1.0;
 
+        // By where it is, not hurry by hurry: a hair of one may be told at one share and not at the next.
         private static bool HurriesTheSame(List<StationHurry> a, List<StationHurry> b)
         {
-            for (int i = 0; i < (a?.Count ?? 0) || i < (b?.Count ?? 0); i++)
-            {
-                if (a == null || b == null || i >= a.Count || i >= b.Count)
-                    return (a ?? b).TrueForAll(h => Math.Abs(h.Seconds) <= HurriesSeconds) && (b ?? a).TrueForAll(h => Math.Abs(h.Seconds) <= HurriesSeconds);
-                if (Math.Abs(a[i].Seconds - b[i].Seconds) > HurriesSeconds || Math.Abs(a[i].FromUT - b[i].FromUT) > HurriesSeconds || Math.Abs(a[i].UntilUT - b[i].UntilUT) > HurriesSeconds)
-                    return false;
-            }
+            foreach (List<StationHurry> of in new[] { a, b })
+                for (int i = 0; of != null && i < of.Count; i++)
+                    if (IsElsewhere(of[i].FromUT) || IsElsewhere(0.5 * (of[i].FromUT + of[i].UntilUT)) || IsElsewhere(of[i].UntilUT))
+                        return false;
             return true;
+
+            bool IsElsewhere(double ut) => Math.Abs(StationHurry.At(a, ut) - StationHurry.At(b, ut)) > HurriesSeconds;
         }
 
         // A small turn about any axis is nearly none: the two are held together by their axes made as long as the angle. It follows the
