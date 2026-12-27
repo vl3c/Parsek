@@ -85,7 +85,9 @@ namespace Parsek.Tests.LoopRules
 
         internal Quaternion StationAttitude = Quaternion.identity;
 
-        internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) { }
+        internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) => planted = flight.Planted;
+
+        private readonly Func<ProbeGhost, double, ProbeGhost?> planted;
 
         /// <param name="ship">Which of several units it draws; null for the only one.</param>
         internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, GhostPlaybackLogic.LoopUnit? ship = null)
@@ -178,6 +180,17 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
+        {
+            int had = shown.Count;
+            Drawn(i, live, shown);
+            if (planted == null)
+                return;
+            List<ProbeGhost> seen = shown.Skip(had).Select(g => planted(g, live)).Where(g => g.HasValue).Select(g => g.Value).ToList();
+            shown.RemoveRange(had, shown.Count - had);
+            shown.AddRange(seen);
+        }
+
+        private void Drawn(int i, double live, List<ProbeGhost> shown)
         {
             Turn(i);
             (double start, double end, double firstOwnSample) = TimesOf(i);
@@ -372,11 +385,27 @@ namespace Parsek.Tests.LoopRules
                     CarryRound(ref g, live, circling, state);
                 return g;
             }
-            if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
+            if (Placed(i, drawn, state, ut, out Vector3d at))
                 g.Pos = at.xzy + world.BodyPos(g.Body, live);
             else
                 g.Reason = Unplaced;
             return g;
+        }
+
+        // Where the positioner puts it. A recording with nothing but the ground it stood on is placed there from FlightGlobals,
+        // which the test host cannot start: this world's ground is used in its stead.
+        private bool Placed(int i, IPlaybackTrajectory drawn, GhostPlaybackState state, double ut, out Vector3d at)
+        {
+            try
+            {
+                return positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out at);
+            }
+            catch (TypeInitializationException) when (drawn.SurfacePos.HasValue)
+            {
+                SurfacePosition stood = drawn.SurfacePos.Value;
+                at = world[stood.body].GetWorldSurfacePosition(stood.latitude, stood.longitude, stood.altitude);
+                return true;
+            }
         }
 
         /// <summary>What the far watch, the zone distance and the near-ghost rule read for a member with no wait or
@@ -390,7 +419,7 @@ namespace Parsek.Tests.LoopRules
             IPlaybackTrajectory drawn = Trajectory(i, live);
             GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units, live),
                 live, ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
-            if (!positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
+            if (!Placed(i, drawn, state, ut, out Vector3d at))
                 return false;
             pos = at.xzy + world.BodyPos(world.Root, live);
             return true;
@@ -656,7 +685,7 @@ namespace Parsek.Tests.LoopRules
             host.cachedLoopUnits = null;
             try
             {
-                if (positioner.TryResolvePlaybackWorldPosition(i, recorded[i], new GhostPlaybackState(), ut, out Vector3d at))
+                if (Placed(i, recorded[i], new GhostPlaybackState(), ut, out Vector3d at))
                     g.Pos = at.xzy + world.BodyPos(g.Body, ut);
                 else
                     g.Reason = Unplaced;
