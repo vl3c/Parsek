@@ -77,7 +77,7 @@ stood already. The letters and signs `?` `!` `o` `p` `m` `s` `#` `>` `<` `~` `*`
 SURFACE CHANGE 2026-12-27, three tabs (owner rulings 2026-12-26, multiplayer R7-06 to R7-08): the Space Race window (3.7d) has
 the tabs `Ranking` (it opens on it), `Timeline` and `Milestones` (the table of before). `By milestone` / `By date` and the list by date are gone.
 New controls: the three tabs, the `Launches` switch, a world or a hundred days that folds, and a click on a date still ahead, which
-opens the existing Warp to Time confirm. First opens 1000 x 640, floor 640 x 300. Points stand whole, with decimals only where a place is
+opens the existing Warp to Time confirm. First opens 1100 x 640, floor 640 x 300. Points stand whole, with decimals only where a place is
 shared. No other window, dialog or message.
 SURFACE CHANGE 2026-12-26, the points follow stock (owner ruling, multiplayer R7-04): the Space Race window (3.7d) has four
 more rows near Kerbin (spacewalk, rendezvous, docking in orbit, return from orbit) and other points, and marks a docking that was
@@ -2020,7 +2020,7 @@ gone, and on a scene change. Rewatch: every tick and confirm refuses through the
 
 `UI/SpaceRaceWindowUI.cs`, one instance owned by `ParsekUI` (`ISpaceRaceWindow`), on
 `TableWindowChrome` (position log `SpaceRace`, input lock `Parsek_SpaceRaceWindow`; first opens 40 px
-right of and below the main window's edge, 1000 x 640, floor 640 x 300), drawn by both scene hosts after the
+right of and below the main window's edge, 1100 x 640, floor 640 x 300), drawn by both scene hosts after the
 log-table windows, closed by Esc (row `space-race`), remembered by the window layout like the others.
 It is there while `RaceGate.IsRaceActive` holds and a race session is open, and closes itself when
 not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design

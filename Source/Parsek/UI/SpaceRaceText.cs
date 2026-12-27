@@ -31,7 +31,7 @@ namespace Parsek
         internal const string NotScoring = "not scoring", FilesChanged = "files changed", OtherSettings = "other settings";
 
         /// <summary>What the window's two-line hover strip holds at its first width.</summary>
-        internal const int HoverMost = 277;
+        internal const int HoverMost = 305;
 
         /// <summary>The other dates a hover names; the rest is a count.</summary>
         private const int OthersNamed = 3;
