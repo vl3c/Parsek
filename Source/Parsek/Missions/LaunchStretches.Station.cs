@@ -326,12 +326,12 @@ namespace Parsek
                     Refuse(default(ShownAt), PlaceUnknown, rows[index], rows[index].StartUT);
             }
             // How long a ship stays docked goes by the launch.
-            if (BesideSamples(stretches, bodies.GravParameter) > 0.9 * StationLeaveBlend.MostBesideSamples)
+            if (BesideSamples(stretches, bodies.GravParameter) > 0.9 * LoopStationAnchor.MostBesideSamples)
                 Refuse(default(ShownAt), StaysLong, rows[index], stretches.FindLast(s => s.AtStation != null).RecordedUT);
         }
 
         /// <summary>How many samples a friend's game writes the ship out with where it is beside a station: many a second, so that
-        /// the two do not shake.</summary>
+        /// the two do not shake. On its way there on its own path it has those of its recording.</summary>
         internal static double BesideSamples(List<LaunchStretch> stretches, Func<string, double> gravParameter)
         {
             double samples = 0.0;
@@ -339,7 +339,8 @@ namespace Parsek
                 if (stretch.AtStation != null)
                 {
                     OrbitSegment orbit = stretch.AtStation.StationOrbit;
-                    samples += stretch.Seconds / StationLeaveBlend.BesideStepSeconds(orbit.semiMajorAxis * (1.0 - orbit.eccentricity), gravParameter(orbit.bodyName));
+                    double ownPath = stretch.Stands || double.IsNaN(stretch.AtStation.ComesFromUT) ? 0.0 : Math.Max(0.0, stretch.AtStation.ComesFromUT - stretch.RecordedUT);
+                    samples += Math.Max(0.0, stretch.Seconds - ownPath) / LoopStationAnchor.BesideStepSeconds(orbit.semiMajorAxis * (1.0 - orbit.eccentricity), gravParameter(orbit.bodyName));
                 }
             return samples;
         }

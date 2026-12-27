@@ -167,7 +167,7 @@ namespace Parsek
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
             double hangStep = HangStep(flown, move, bodies);
             double drawnUntil = double.NaN;
-            int besideSamples = StationLeaveBlend.MostBesideSamples;
+            int besideSamples = LoopStationAnchor.MostBesideSamples;
             for (int i = 0; i < parts.Count; i++)
             {
                 Turned part = PartOf(move.Told, move.Flies, i, double.IsNaN(drawnUntil) ? double.NegativeInfinity : drawnUntil);

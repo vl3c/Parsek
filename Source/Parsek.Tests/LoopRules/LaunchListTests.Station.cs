@@ -211,13 +211,15 @@ namespace Parsek.Tests.LoopRules
         public void AStayThatTakesTooManySamples_IsNotTold(double altitude, double laps, bool isTold)
         {
             double wide = 600e3 + altitude, mu = world.Bodies.GravParameter("Kerbin");
-            var side = new LaunchSide { StationOrbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = wide } };
+            var side = new LaunchSide { StationOrbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = wide }, ComesFromUT = 90000.0 };
             var stretches = new List<LaunchStretch>
             {
                 new LaunchStretch { Seconds = 1e9 },
+                // The way there, on its own path but for the last 30 s.
+                new LaunchStretch { AtStation = side, RecordedUT = 10000.0, Seconds = 80030.0 },
                 new LaunchStretch { AtStation = side, Stands = true, Seconds = laps * 2.0 * Math.PI * Math.Sqrt(wide * wide * wide / mu) },
             };
-            Assert.Equal(isTold, LaunchStretchReader.BesideSamples(stretches, world.Bodies.GravParameter) <= 0.9 * StationLeaveBlend.MostBesideSamples);
+            Assert.Equal(isTold, LaunchStretchReader.BesideSamples(stretches, world.Bodies.GravParameter) <= 0.9 * LoopStationAnchor.MostBesideSamples);
         }
 
         [Fact]

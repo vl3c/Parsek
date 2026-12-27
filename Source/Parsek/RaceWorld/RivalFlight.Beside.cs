@@ -162,7 +162,7 @@ namespace Parsek
             if (lasts > 0.0)
             {
                 double wide = Math.Min(station.Orbit.GetPositionAtUT(from).magnitude, station.Orbit.GetPositionAtUT(part.UntilUT).magnitude);
-                double steps = Math.Max(1.0, Math.Ceiling(lasts / StationLeaveBlend.BesideStepSeconds(wide, station.Turns.GravParameter)));
+                double steps = Math.Max(1.0, Math.Ceiling(lasts / LoopStationAnchor.BesideStepSeconds(wide, station.Turns.GravParameter)));
                 if (!(steps + dates.Count < most))
                     return false;
                 for (int i = 0; i < (int)steps; i++)
