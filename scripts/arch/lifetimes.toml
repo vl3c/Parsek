@@ -1582,6 +1582,18 @@ LiveWorld = "process: the one hand on Kerbin's objects; it holds the race's own 
 WorldForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.RaceClock"
+reason = "the PC's clock, which no save changes"
+[type.fields]
+AheadForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.ParsekHarmony"
+reason = "the patches of the process, installed once at the start"
+[type.fields]
+LastFailedPatchNames = "process: written once, when the patches are installed; a test puts its own list in and takes it back"
+
+[[type]]
 name = "Parsek.RaceFreeze"
 reason = "the multiplayer race freeze: the rewatch's answer, the leftover return point's, and the freeze as last logged"
 [type.fields]
@@ -1676,6 +1688,17 @@ sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
 
 [[type]]
+name = "Parsek.Patches.RaceSaveLockIo"
+reason = "the lock of a multiplayer save, which goes by the save file and not by the loaded save"
+[type.fields]
+Writes = "process: the switch of the lock, on in every game a player starts; an in-game cell writes one save without it"
+ReadsForTesting = "test-hook"
+saving = "scoped: the game stock is writing, set in the Prefix of its save method and put back in the Finalizer"
+savingFile = "scoped: its file, beside it"
+savingLocked = "scoped: whether that file got the lock, beside it"
+readLocked = "process: files last read with the lock on, by folder and name; each read sets or removes its own entry, so no load can meet another save's"
+
+[[type]]
 name = "Parsek.RaceMainThreadTransport"
 reason = "the race exchange's file work on the main thread"
 [type.fields]
@@ -1697,4 +1720,5 @@ known = "process: at most 16, found again only by equal terms (the two stations'
 name = "Parsek.Reaim.WindowPaths"
 reason = "the paths of a unit's windows, worked out from the terms they are asked with"
 [type.fields]
-kept = "process: at most 64, found again only by equal terms (orbits, times and room), so a load can never read another save's"
+kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
+keptInOrder = "process: the terms of kept in the order they came, for which one goes first"

@@ -121,8 +121,8 @@ These are binding. Quotes are the owner's words.
   code, the 1.1.x build) it names that code structure, not a version (2026-11-14).
 - Multiplayer ships in version 1.1.0 (2026-11-14), and version 1.1.0 holds multiplayer only
   (2026-11-15): the smaller single-player fixes made after 1.0.2 ship as versions of their own.
-  1.0.3, planned then as the stable release the race is built on, was followed by 1.0.4 and
-  1.0.5; 1.0.6 is in work (2026-12-22), and the race is built on whatever `main` is.
+  1.0.3, planned then as the stable release the race is built on, was followed by 1.0.4,
+  1.0.5 and 1.0.6; main carries 1.0.7 since 2026-12-27, and the race is built on whatever `main` is.
 - The two single-player launch pad defects (a parked flight whose stored longitude has wound
   past the date line, and alternate launch sites read before they were built) are fixed in
   base Parsek in a work item of their own, outside this feature, so the prerefactors change
@@ -360,9 +360,9 @@ section below still describes today's build, it names the ruling. The tasks are 
   fly-by and warn"; 7.8, R7-05). Built 2026-12-26.
 - The Space Race window has a Ranking tab and a common Timeline tab at least: "it should be clear from the structure of the
   Space Race window - each player ranked with their score, and we need to show where that score comes from" (7.13,
-  R7-06).
-- "we should list launches in the Space Race window like we do milestones" (7.13, R7-07).
-- "Synced 9 days ago" stands by each player's name (decision card, then "\"synced\" instead of \"shared\""; 7.13, R7-08). Holding flights back stays allowed.
+  R7-06). Built 2026-12-27.
+- "we should list launches in the Space Race window like we do milestones" (7.13, R7-07). Built 2026-12-27.
+- "Synced 9 days ago" stands by each player's name (decision card, then "\"synced\" instead of \"shared\""; 7.13, R7-08). Built 2026-12-27. Holding flights back stays allowed.
 - Words replace the one-letter marks, only where needed (decision card; 7.13, R7-09).
 - "we need notification messages in the color of the player when they do something for the first time (when that event gets
   synced basically)". This replaces, for what the others do, the ruling of 2026-11-15 that a first is announced only
@@ -868,7 +868,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                             - the player's name, look and site now (7.2, 7.3); they
                               win over the ones in player.cfg
   RECORDINGS { REC id tree startUT endUT prec ghost
-         recordingFormatVersion recordingSchemaGeneration TOOL ... UNCOUNTED ... }
+         recordingFormatVersion recordingSchemaGeneration launchSite
+         TOOL ... UNCOUNTED ... }
                             - one row per effective committed recording. The rows are
                               in the standing itself, so a board is checked from one
                               whole file and never waits for another; the two long
@@ -879,7 +880,9 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               range, its own recording format (one save can hold
                               two, so a newer one hides only that flight, 6.3) and
                               its two payload files: prec and ghost are
-                              their 16-character hash names. One TOOL child
+                              their 16-character hash names. launchSite
+                              is the site's name, only in the row of a flight that
+                              begins at a launch (7.13). One TOOL child
                               (kind, detail, ut) per cheat, debug or test tool used
                               while it was flown, ut = the game date it was first used
                               (7.12); the codec derives ToolsFromUT, the least of
@@ -2414,6 +2417,12 @@ Rival ghosts play at the game dates they were recorded, against the local player
   vehicle that later moves out of the area in a new flight is shown again from that flight
   on.
 
+  A ship whose mission still goes on beside it is not parked yet (13.B, built 2026-12-27): when the pilot climbs
+  out on the pad and walks about, the ship's own recording is cut ten seconds after its last event, and the ship
+  vanished beside him. It stays in view until the last flight of the same mission is over that was under way then
+  and that ends on the ground within 2.5 km of it, and an hour at most. A launch tower is not kept by the rocket
+  that flew away. The viewer's game works it out; nothing about it is in the shared files.
+
   This extends a rule single player already has: a flight that ends parked on the KSC pad or
   runway start spot, or on a stock alternate site, is retired and never becomes a real vessel
   (`SpawnCollisionDetector.DecideLaunchSiteEndOfFlightRetirement`, 50 m circles: the KSC
@@ -3088,10 +3097,9 @@ a game with other planets cannot join (7.2).
 
 ### 7.13 The Space Race window
 
-**Ruled on 2026-12-26, not built yet** (R7-06 to R7-09): tabs for the ranking (each player's score and what it is made of) and for a common
-timeline of all players with their launches, one column per player and the days striped ("first Timeline version is still the
-best"), beside today's table of milestones; each player's place, 1st to 4th, at every milestone; "synced 9 days ago" by each name; and
-words ("0 points", "after the end", "other settings") in place of the marks. The rest of this section describes the build of today.
+**Ruled on 2026-12-26 and built** (R7-06 to R7-08): the three tabs below, from the sketch the owner picked ("Ranking looks nice",
+"first Timeline version is still the best"). **Ruled, not built yet** (R7-09): words ("0 points", "after the end", "other settings")
+in place of the one-letter marks of the Milestones tab.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
 window. **It must look like stock KSP**, as every multiplayer screen does (owner,
@@ -3106,10 +3114,29 @@ four fixed text columns and cannot draw a column per player). Like every Parsek 
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
 Station (owner, 2026-11-15).
 
-- **Header:** race name, followed by the words "Test game" when the race is one (7.12); time
-  left or "final"; one block per player in their color: name, points, frontier ("at day
+- **Top line:** the tabs Ranking (which the window opens on), Timeline and Milestones; race name, followed by
+  the words "Test game" when the race is one (7.12); time left or "final".
+- **Ranking and Timeline** have the same four columns: the players by points, those level with the same number, then the free
+  places. Over a column stand the place, the name, the points and a bar as long as its part of the leader's.
+- **Ranking:** under the name how far the player's shared flights go ("flown to day 64", "you are on day 61") and when this
+  PC got their last share, in days on the wall ("synced today", "synced 9 days ago"). The own column says "in your folder", since
+  Parsek cannot know whether the others have it. Then what the points are made of: each world with its sum, a click folds
+  it, and under it every milestone reached, with day, place and points. A date after the own day is tinted. At
+  the bottom what the player can do next, the most points first: what flying on brings (behind the dates that are over, or 1st
+  before one still ahead) and what going back brings (1st place of a date that is over; not in a game with "No
+  retakes"). It is gone after the end and for a player who is not scoring. Nothing says "points ahead" or "behind" (owner).
+- **Timeline:** one row for each game day with a launch or milestone in it, in two shades by turns, each player's in
+  their column with ship, place and points. Launches that brought no milestone are gathered up to the next thing that did, "Hopper 13 +2,
+  3 launches". A line says which day the player is on; what is below it is tinted, and the line says whose it is. A column
+  ends with "flown to day 64". The tab opens on the own day. Past 60 lines the days fold by hundreds with their sums,
+  and the own hundred is open. A switch hides the launches and the ships' names.
+- **A launch** is a shared flight that begins at a launch: from a launch site, the first of its mission and of its launch. A Re-Fly, a
+  flight flown on from the Tracking Station, a kerbal outside and debris are none. The standing says it (`launchSite`, 6.2).
+- **Pointing at a milestone** lights the same one in every column, and the hover says what the Milestones tab says. Where the date is ahead
+  of the own day, a click offers Parsek's Warp to Time.
+- **Milestones, header:** one block per player in their color: name, points, frontier ("at day
   61"), last shared time, their site and its height, disclosure marks, the show toggle.
-- **Table:** ladder milestones as rows, grouped by body; one column per player. A cell shows
+- **Milestones, table:** ladder milestones as rows, grouped by body; one column per player. A cell shows
   the game date that player reached the milestone, or nothing. The holder's cell is
   highlighted in their color; an unverified, tool-marked, "seen first", "history
   incomplete", "cannot be watched here" or "not checked here" cell is marked, and its hover
@@ -3134,8 +3161,6 @@ Station (owner, 2026-11-15).
   see it: "It flies on day 30", "Rewind, or rewatch one of your flights from day 30, to see it" once
   that day is past, and "Flying now: look for it on the map" while it flies. Sending the Watch camera to the flight's ghost from the cell comes with the camera
   groundwork for rival flights, not in the first build (7.7).
-- **View switch:** by ladder order, or chronological by game date (the "timeline" reading:
-  what happened when, across all players).
 
 It shows nothing of anyone's ledger.
 
@@ -3534,9 +3559,19 @@ not taken; the reasons above are the ones to answer first.
     another site finds their space center back at the stock location and their vessels at
     the home site standing on unflattened ground, where stock may destroy them. An older
     build cannot warn about this, so the release notes of the first race build do: do not
-    open a race save with an older Parsek. The owner ruled on 2026-12-26 that such a save opens only with Parsek: KSP refuses a
-    save that says it is older than 0.21.0, so Parsek can write that and put the real version back at the load (R7-11, not
-    built yet).
+    open a race save with an older Parsek. The owner ruled on 2026-12-26 that such a save opens only with Parsek, and since R7-11
+    KSP refuses it without the right build.
+    - Every save file of the game says `version = 0.0.0.Parsek` and keeps the real one beside it as `parsekRealVersion`;
+      the list file beside it (`.loadmeta`) says the same. Parsek puts the real version back in the parsed file before stock
+      reads it (`RaceCore/RaceSaveLock.cs`, `Patches/RaceSaveLockPatches.cs`; the switch is `RaceSaveLockIo.Writes`).
+    - KSP without Parsek, or with a build older than this, lists the save as incompatible, and nothing opens it. The file
+      stays as it is. Why not a plain old version: stock's save upgrade could then run over it when a mod
+      brings upgrade scripts (`docs/dev/research/race-save-lock-2026-12-27.md`).
+    - It goes by the mark in the file, never by the race gate: a save whose mark does not read, or in which Parsek is off,
+      is locked and opened too. A file without a mark is never touched.
+    - A write that does not come through stock's save code only leaves the lock off, and the next one sets it. When
+      a patch that opens a locked save did not apply, nothing is locked.
+    - By hand the save opens anywhere once `version = 0.0.0.Parsek` reads `version = 1.12.5` again (user guide).
 23. **A single-player save is loaded after a race save in one session.** The sites, patches
     and scenery are removed at the scene load request, before the single-player save's scene
     builds, whether the load comes through the main menu or from inside a game (7.1). A
@@ -3835,7 +3870,7 @@ instance, or on two copies of the install at once, against a folder under the ha
 automation directory outside both copies (`automation/rs/<run>/<group>/`). The harness touches
 no folder outside that directory, so a folder elsewhere on disk is left to the play test. The
 lanes drive the race through the command seam (`RaceSetup action=create|join`, `RaceCommand
-action=status|set-folder|sync|offline|online`, `ListHandles kind=sites|rivals|board`) and one
+action=status|set-folder|sync|offline|online`, `ListHandles kind=sites|rivals|board|racetimeline`) and one
 harness step that stages a shared folder. Every race lane loads at the Space Center; a spec
 flies at most one mission and may run several single-category in-game batches, and per-site
 values are read through `ListHandles kind=sites`.
@@ -3855,6 +3890,8 @@ owner's one normal-game flight (the owner's list, below) proves scoring in a nor
   the lane asserts the holder change and the message.
 - A tries F9 and both Load windows with a save from before a merged flight: refused, and nothing
   changes (7.16; lane RACE-28).
+- A save of the game is locked on the disk; stock refuses it with Parsek's readers off, and it opens from the Load
+  window, with F9 and from the main menu with them (case 22; lane RACE-42).
 - A's save from before a shared flight comes back by hand (the test seam's own load, which meets no
   rule); B syncs; the ghost and the row are gone.
 - A rewinds to before a rival's flight: the rival's ghosts are still there (edge case 8).
@@ -3943,7 +3980,8 @@ the "works together" proof.
 **Edge cases that had no proof.** Two cases of section 8 had neither a lane nor a headless
 test, and plan tasks now cover both: a rewind keeps the rival ghosts (case 8; the rewind step
 of the rival-ghost lane above), and a save opened with an older build keeps its race mark
-(case 22; a lane that flies an older Parsek build against a committed race save on one PC).
+(case 22; a lane that flies an older Parsek build against a committed race save on one PC, which since R7-11 has to
+be a save without the lock: an older build cannot open one that has it).
 Cases 39 to 44, added on 2026-12-22, are proven by the unit tests above and by in-game cells on
 the race host lanes; sharing before and after a real rewatch is a step of the two-save lane.
 
@@ -4083,6 +4121,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Under "no retakes": a block lasts only while the rival's claim stands, and improving your own date never costs you the date you had | 7.11 |
 | Moving to a new PC is copying the save folder; "start over in my seat" exists only for a lost save and says what it costs | 7.2 |
 | The 60-second standing-still rule is not in the first build | 7.7 |
+| A friend's ship on a launch site stays in view while the rest of its mission goes on beside it (a pilot who walks about), an hour at most | 7.7 |
 | Rival sites get no map marker (how the folder location is entered is the owner's, 13.A) | 0, 7.2 |
 | Every file access is on the main thread first; one background worker that only copies files comes only with the owner's yes, as an exception to the no-threads rule, after spike S8, which runs last (question Q-18) | 15.9 |
 | A rival's docking approach, or a kerbal beside its lander, is played from the stored body-fixed positions, not relative to the other vessel | 15.5 |
@@ -4295,7 +4334,7 @@ of `Source/Parsek` reds the architecture suite.
 | (existing) `UI` | `Source/Parsek/UI/` | presentation | no | `SpaceRaceWindowUI`, `RaceSetupDialog`, the Settings section; drawn from `RaceCore` row models |
 | (existing) `Controllers` | `Source/Parsek/Controllers/` | entry | no | `ParsekRaceMenu.cs` (the Start New window), `ParsekRaceScenario.cs` (the race mark's scenario module), `ParsekRaceBoot.cs` (the one handler of scene load requests, 15.7), `ParsekRaceSetup.cs` (create, join and continue a race save, behind an interface `UI` declares, 15.4), and the composition of the rival lane in each scene controller (15.6). The folder places them; no `modules.toml` edit is needed |
 | (existing) `Patches` | `Source/Parsek/Patches/` | entry | no | Guards that must sit on stock entry points (for example a launch from a rival's site, the stock suit picker and the "allow other launch sites" option, 7.3, 7.4) |
-| (tooling) `TestCommands`, `InGameTests`, `UI/Gallery` | | | | Seam verbs for the harness lanes (`RaceSetup action=create\|join`, `RaceCommand action=status\|set-folder\|sync\|offline\|online`, `ListHandles kind=sites\|rivals\|board`, and one harness step that stages the shared folder), the in-game test categories, the window's gallery mock states |
+| (tooling) `TestCommands`, `InGameTests`, `UI/Gallery` | | | | Seam verbs for the harness lanes (`RaceSetup action=create\|join`, `RaceCommand action=status\|set-folder\|sync\|offline\|online`, `ListHandles kind=sites\|rivals\|board\|racetimeline`, and one harness step that stages the shared folder), the in-game test categories, the window's gallery mock states |
 
 Why three modules and not one: the 1.1 map assigns a module to exactly one layer, and
 multiplayer has a half that is rules over data and a half that is Unity objects. Keeping the

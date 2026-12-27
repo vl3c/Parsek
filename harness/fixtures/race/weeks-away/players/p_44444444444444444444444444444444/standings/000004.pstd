@@ -1,0 +1,168 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 4
+	playerId = p_44444444444444444444444444444444
+	exportedRealTime = 2026-12-13T18:03:00Z
+	prevSeq = 3
+	prevHash = 5c081e0d466a210535ba85983aa29846d9b1cdbe8072c4a4d6295de34fda72d0
+	frontierUT = 295800
+	LOOK
+	{
+		displayName = Dan
+		look = 3
+		siteSlot = 3
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = dan-0
+			tree = tree-dan-0
+			startUT = 30600
+			endUT = 31000
+			prec = fcdd233cb666fb49
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-1
+			tree = tree-dan-1
+			startUT = 117000
+			endUT = 123000
+			prec = 54508140db297f52
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-2
+			tree = tree-dan-2
+			startUT = 203400
+			endUT = 203800
+			prec = 25b3227f7271564e
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-3
+			tree = tree-dan-3
+			startUT = 289800
+			endUT = 295800
+			prec = a1a1b72e3307a366
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-dan-0
+			hash = 871a086c0ffb5382
+			proof = c327f5bb7104077e0f3f8958b66fd8cb7aea1e5b789624061fc61c50918c7c32
+		}
+		TREE
+		{
+			id = tree-dan-1
+			hash = d1cb5b32c3283fb4
+			proof = 0b81f491eb5366584a55a0abc9e29612f3981db337ee6c0d72113792890cd2a3
+		}
+		TREE
+		{
+			id = tree-dan-2
+			hash = 6ace3a9502c41a56
+			proof = 1a0a2c1c3254233e64021919d5641b81a2220ecd39f1362b3dfadb8bdd770f14
+		}
+		TREE
+		{
+			id = tree-dan-3
+			hash = 120992f5f7b939d0
+			proof = 59a08bf7083d433b69cbde737da25110412b82b9bf56b9103c8d584d3a680cc9
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 117200
+			recordingId = dan-1
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 30760
+			recordingId = dan-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = dan-1
+			fromUT = 123000
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = dan-3
+			fromUT = 295800
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = dan-0
+			name = Dan Hopper 0
+		}
+		VESSEL
+		{
+			id = dan-1
+			name = Dan Orbiter 1
+		}
+		VESSEL
+		{
+			id = dan-2
+			name = Dan Hopper 2
+		}
+		VESSEL
+		{
+			id = dan-3
+			name = Dan Orbiter 3
+		}
+		MISSION
+		{
+			id = tree-dan-0
+			name = Dan Hopper 0
+		}
+		MISSION
+		{
+			id = tree-dan-1
+			name = Dan Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-dan-2
+			name = Dan Hopper 2
+		}
+		MISSION
+		{
+			id = tree-dan-3
+			name = Dan Orbiter 3
+		}
+	}
+}
+// parsek-proof 2537 f64545c665f05c17598c8a5d737541bc27d0f51c85fc8282bebebe8b31a7769b

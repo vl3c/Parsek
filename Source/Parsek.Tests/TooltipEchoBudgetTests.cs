@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Parsek.Logistics;
 using Xunit;
@@ -138,7 +139,9 @@ namespace Parsek.Tests
             // the Group column's G / S / X buttons, the chain block's G and the New Group
             // button; the folder header's two hovers are consts picked at draw time,
             // budgeted by GuiWordingPItemsTests.P9_RenameHovers_StateTheFolderNameRules.
-            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 30, TooltipEchoBox.SingleLine };
+            // Floor 28 (2026-12-26): the Stash hover went with its button and the two Fly hovers
+            // became consts picked at draw time; FlySealHovers_FitTheRecordingsStrip budgets them.
+            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 28, TooltipEchoBox.SingleLine };
             // Missions is not its own window: MissionsWindowUI.DrawMissionsTabContent draws
             // INSIDE the Recordings window, so its tooltips echo in that window's strip and
             // are budgeted at that window's width and height - including its SINGLE-line
@@ -169,7 +172,7 @@ namespace Parsek.Tests
             // strip; floor 0 - its hovers are RouteTrimPresentation consts and runtime row
             // hovers; RouteTrimHovers_FitTheirStrips pins the consts.
             yield return new object[] { "UI/RouteTrimWindowUI.cs", RouteTrimWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.SingleLine };
-            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 900. Two-line strip;
+            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 1000. Two-line strip;
             // floor 0 - its words are SpaceRaceText's; SpaceRaceHovers_FitTheirStrips pins them.
             yield return new object[] { "UI/SpaceRaceWindowUI.cs", SpaceRaceWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.DoubleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.
@@ -254,13 +257,23 @@ namespace Parsek.Tests
                 view.Players.Add(new RacePlayerBlock { DisplayName = longName + i, Points = RacePoints.FromWhole(1) });
             var texts = new List<string>
             {
-                SpaceRaceText.ByMilestoneHover, SpaceRaceText.ByDateHover, SpaceRaceText.PointsHover,
+                SpaceRaceText.RankingHover, SpaceRaceText.TimelineHover, SpaceRaceText.MilestonesHover, SpaceRaceText.LaunchesHover,
+                SpaceRaceText.RuleHover, SpaceRaceText.DayHeaderHover, SpaceRaceText.WorldHover, SpaceRaceText.SpanHover,
+                SpaceRaceText.FlyOnHover, SpaceRaceText.GoBackHover, SpaceRaceText.PointsHover, SpaceRaceText.FlownToHover(new RacePlayerBlock()),
                 SpaceRaceText.SiteHover, SpaceRaceText.FrontierHover(new RacePlayerBlock()),
                 SpaceRaceText.NameHover(new RacePlayerBlock { DisplayName = longName, SharedAt = new DateTime(2020, 1, 1) },
                     new DateTime(2029, 1, 1)),
             };
             Assert.Equal(budget, SpaceRaceText.HoverMost);
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
+            LadderMilestone longest = LadderStandard1.Rows.OrderByDescending(r => SpaceRaceText.ShortMilestone(r.Id).Length).First();
+            var other = new RaceDateView { Player = 0, When = late };
+            foreach (int place in new[] { 1, 4 })
+                texts.Add(SpaceRaceText.GainHover(view, new RaceGain { Row = new BoardRow(longest, 4), PlaceTaken = place, Other = other }, true));
+            var launch = new RaceLaunchView { Flight = new StandingRecording { LaunchSite = new string('W', 100) }, When = late, ShipName = new string('W', 300) };
+            texts.Add(SpaceRaceText.LaunchHover(view, new TimelineItem { Launches = new List<RaceLaunchView> { launch } }, 0));
+            launch.ShipName = longName;
+            texts.Add(SpaceRaceText.LaunchHover(view, new TimelineItem { Launches = Enumerable.Repeat(launch, 40).ToList() }, 0));
             foreach (ClaimStatus marks in new[] { ClaimStatus.None, ClaimStatus.BadDate, ClaimStatus.Unverified,
                          ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere,
                          ClaimStatus.ToolMarked, ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere,
@@ -276,7 +289,7 @@ namespace Parsek.Tests
                 {
                     foreach (RivalFlightSight sight in Enum.GetValues(typeof(RivalFlightSight)))
                     {
-                        var row = new BoardRow(null, 4) { Share = RacePoints.FromWhole(24) };
+                        var row = new BoardRow(longest, 4) { Share = RacePoints.FromWhole(24) };
                         bool holds = marks == ClaimStatus.None || marks == ClaimStatus.CannotWatchHere;
                         if (holds)
                             row.Holders.AddRange(marks == ClaimStatus.None ? new[] { 0, 1, 2, 3 } : new[] { 0 });
@@ -298,7 +311,10 @@ namespace Parsek.Tests
                         };
                         for (int i = 0; i < 12; i++)
                             cell.Others.Add(late);
+                        cell.Date.Others = cell.Others;
+                        cell.Date.ShipName = longName;
                         texts.Add(SpaceRaceText.CellHover(view, cell, sight));
+                        texts.Add(SpaceRaceText.DateHover(view, cell.Date, sight, true));
                     }
                 }
             }
@@ -484,6 +500,21 @@ namespace Parsek.Tests
                 string.Format("UninstallGapTakeover.BeforeReinstallReason is {0} chars, over the {1}-char "
                     + "single-line Timeline help-strip budget: \"{2}\"",
                     tip.Length, budget, tip));
+        }
+
+        [Fact]
+        public void FlySealHovers_FitTheRecordingsStrip()
+        {
+            int budget = BudgetChars(RecordingsTableUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            foreach (string tip in new[]
+            {
+                RecordingsTableUI.FlyUnfinishedFlightTooltip, RecordingsTableUI.FlySafeEndingTooltip,
+                RecordingsTableUI.SealFlightTooltip
+            })
+            {
+                Assert.DoesNotContain("\n", tip);
+                Assert.True(tip.Length <= budget, tip);
+            }
         }
 
         // catches: the Timeline's Contracts / Strategies category hover growing past the

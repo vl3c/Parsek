@@ -31,10 +31,12 @@ namespace Parsek
         internal readonly IReadOnlyList<StandingMark> Tools;
         /// <summary>The parts on the way to its vessel that keep its dates from scoring (<see cref="UncountedPathWalk"/>).</summary>
         internal readonly IReadOnlyList<StandingMark> Uncounted;
+        /// <summary>The place it was launched from, made fit for a race file; null for a flight that does not begin at a launch.</summary>
+        internal readonly string LaunchSite;
 
         internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName, bool parentAnchored,
             string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation,
-            IReadOnlyList<StandingMark> tools, IReadOnlyList<StandingMark> uncounted = null)
+            IReadOnlyList<StandingMark> tools, IReadOnlyList<StandingMark> uncounted = null, string launchSite = null)
         {
             Id = id;
             TreeId = treeId;
@@ -51,6 +53,7 @@ namespace Parsek
             Generation = generation;
             Tools = tools;
             Uncounted = uncounted ?? new StandingMark[0];
+            LaunchSite = launchSite;
         }
     }
 

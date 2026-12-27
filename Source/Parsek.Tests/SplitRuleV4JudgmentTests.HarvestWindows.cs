@@ -7,7 +7,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Step A of docs/dev/plans/plan-route-loop-start-choice.md (logistics D13 revised): the
+    /// Step A of docs/dev/done/plans/plan-route-loop-start-choice.md (logistics D13 revised): the
     /// version-4 commit pass cuts a launched miner at its orbit, landing and ascent boundaries
     /// and every harvest window survives, whole, on the row that holds its StartUT, while the
     /// run manifest is voided on every row the cuts made.

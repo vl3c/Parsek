@@ -1803,7 +1803,7 @@ action=rescan route= name= match= stops= resolved=N/M allResolved= recovered= st
 status=". It dirties the window's legibility cache like the other actions.
 
 **`action=trim route=<sel> start=<s> [end=<n>]` and `action=sections route=<sel>`
-(added 2026-12-12, plan `docs/dev/plans/plan-route-loop-start-choice.md` step B).** `trim`
+(added 2026-12-12, plan `docs/dev/done/plans/plan-route-loop-start-choice.md` step B).** `trim`
 is the Trim window's Apply button: `RouteTrimService.Apply`, which re-runs the route
 analysis and builder for the chosen start and end and copies the definition fields onto
 the stored route (identity and runtime fields kept, caches reset, escrow dropped, a
@@ -1830,7 +1830,7 @@ the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
 (`trim` only).
 
 **`action=goto route=<sel>` and `action=watch route=<sel>` (added 2026-12-23, plan
-`docs/dev/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
+`docs/dev/done/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
 the press bodies the drawn buttons call. Refused `logistics-window-closed` while the Logistics
 window is closed, and `press-greyed <reason>` where the row draws the button greyed (Watch is
 live in flight only, while the route's ghost flies). Payload `action`, `route`, `name`, `match`,
@@ -1863,10 +1863,13 @@ supersede list and tip `MergeState`), and NO `recording-active` reject (a player
 Stash with a recorder running). SINGLE-PHASE on the 60 s default budget: `TryStash` is
 synchronous, so the read-back is a final answer.
 
+**The button is gone (owner, 2026-12-26).** A safely ended ship's row shows `Fly`, which needs
+no open slot, so nothing a player can press reaches this path any more. The verb stays because
+lanes use it to hold a rewind point and to stand for saves that carry a stashed slot.
+
 **It drives the production path.** The stash goes through
-`UnfinishedFlightStashHandler.TryStash`, which is what the Recordings table's per-row Stash
-button calls (`RecordingsTableUI.HandleStashUnfinishedFlightClick`). The handler re-runs the
-stash resolver the table used to decide the button exists
+`UnfinishedFlightStashHandler.TryStash`, which the per-row Stash button called. The handler
+re-runs the resolver that now decides the row's `Fly`
 (`UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording`: visibility, slot
 resolution, the not-yet-stashed guard, a default verdict that must be a stash override -
 `stableTerminal`, `stableTerminalFocusSlot` or `noFocusSignalOrbiting` - a terminal in
@@ -1874,7 +1877,7 @@ resolution, the not-yet-stashed guard, a default verdict that must be a stash ov
 the monotonic `ChildSlot.Stashed` bit and `StashedRealTime`, demotes the slot's effective
 chain+supersede tip `Immutable -> CommittedProvisional` with its sidecars dirty, and bumps
 `ParsekScenario.BumpSupersedeStateVersionLive()`. Every resolver refusal precedes the first
-write. Like the button, the verb persists NOTHING: a lane that reloads from disk after it
+write. The verb persists NOTHING: a lane that reloads from disk after it
 must take an explicit `SaveGame` step, as a player would have to save.
 
 **Arguments - one spelling.**
@@ -2154,7 +2157,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   rival<i>files=<here>/<all> rival<i>ghosts=<m> ghosts=<total> ghost<j>=<recording id>
   ghost<j>player=<first 8> ghost<j>body=<body> ghost<j>alt=<m> ghost<j>verdict=<verdict>
   ghost<j>mesh=<b> ghost<j>vessel=<b> ghost<j>colliders=<n> ghost<j>commNet=<b> ghost<j>iconBody=<body>
-  ghost<j>iconAlt=<m>`
+  ghost<j>iconAlt=<m> ghost<j>fromShip=<m>`
   (`TestCommandListHandlesRivals.cs`, pure `TestCommandRivalsReadback`; multiplayer T-20). The rivals
   this PC knows, read from its own files now (never the shared folder), by player id, at most 8, and the
   rival flights that have a ghost in the flight scene, by player id then recording id, at most 16.
@@ -2164,12 +2167,13 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   frame (`play`, `not-drawn`, ...); `body` and `alt` are `none` until the ghost is placed, and those of a
   ghost too far to be drawn (50 km and more) can be old: it is placed only around some events and, on a
   recorded orbit, under warp. `iconBody` and `iconAlt` are where its icon stands on the map now, `none` without
-  one (debris): a lane that reads a far flight's height pins these. What a rival's
+  one (debris): a lane that reads a far flight's height pins these. `fromShip` is how far it is drawn from
+  the player's ship, `none` without a mesh. What a rival's
   ghost must never be: `vessel` (a vessel hangs on it, or one that is no map marker stands exactly where
   it is), `colliders` (enabled ones), `commNet` (it relays). Any scene. The summary line gains
   ` lane=<token> ghosts=<n>`, and the read writes `listhandles rival index=<i> player=.. slot=..
   look=.. seq=.. recs=.. files=.. ghosts=..` per listed rival and `listhandles rivalGhost index=<j>
-  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=.. iconBody=.. iconAlt=..`
+  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=.. iconBody=.. iconAlt=.. fromShip=..`
   per listed ghost,
   mirrored in `hlib.LISTHANDLES_RIVALS_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-3 (T-26).
 
@@ -2198,10 +2202,27 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   ut=.. points=.. marks='..'`, read out of the built payload and mirrored in
   `hlib.LISTHANDLES_BOARD_*` (`ListHandlesSourceSyncTests`).
 
+- `kind=racetimeline count=<events> truncated=false today=<own game day> players=<p> launches=<l>
+  milestones=<m> player<i>id=<player id> player<i>name=<display name> player<i>rank=<place, 0 without
+  a point> player<i>points=<total, two decimals> player<i>day=<last day flown, 0 for none>
+  player<i>synced=<the share's UTC time, or none> event<j>day=<game day> event<j>player=<player id>
+  event<j>what=launch|milestone event<j>id=<recording id, or milestone id> event<j>place=<1 to 4, 0
+  for none> event<j>points=<..> event<j>ship=<name, or none> event<j>site=<launch site, or none>`
+  (`TestCommandListHandlesRaceTimeline.cs`, pure `TestCommandRaceTimelineReadback`; multiplayer
+  R7-06). What the Ranking and Timeline tabs of the Space Race window are drawn from
+  (`RaceTimeline.Build` over the view the window builds, the final board after the end), with no day
+  folded and no launch gathered, whether the window is open or not. Players from the left column on, events by day
+  and column. Not `kind=timeline`, which is the single-player Timeline window. Outside a race and before
+  the first run: `today=0`, no players, no events. Any scene, no defer. The summary line gains ` today=..
+  players=.. launches=.. milestones=..`; one Info line per player, `listhandles racetimeline player
+  index=<i> id=.. name='..' rank=.. points=.. day=.. synced=..`, and one per event, `listhandles racetimeline
+  event index=<j> day=.. player=.. what=.. id=.. place=.. points=.. ship='..' site='..'`, mirrored in
+  `hlib.LISTHANDLES_RACETIMELINE_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-6.
+
 **Observability.** One Info line per call, `listhandles kind=<k> count=<n>
 truncated=<b>`, with the chains family appending ` evaluated=<b> digest=<hex8>` and, when
 compared, ` expected=<hex8> match=<b>`, the routes family ` dormant=<n>` and the sites
-family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
+family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>`, the race timeline ` today=<d> players=<p> launches=<l> milestones=<m>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
 with ` expectDigest=<raw>` appended when the refusal is of that arg, the
 way every other verb's refusal does). The enumerated ids themselves are NOT in
 KSP.log (the pump's `exec id=<id> verdict=OK` line carries no payload): they live in
@@ -3790,7 +3811,7 @@ window states against about 150 captured, and found the gap concentrated in auth
 controls, filters and in-progress states rather than spread evenly. Three of the four ops
 below are pure view state; the fourth writes mission selection and says so.
 
-`op=state window=<timeline|missions> key=<name> state=|value=` drives a window's SCALAR
+`op=state window=<timeline|missions|kerbals|settings|spacerace> key=<name> state=|value=` drives a window's SCALAR
 view state - the sibling of `op=expand` for the states that are a single named field with
 no enumeration behind them, so there is nothing for `key=all` to mean and nothing for a
 candidate list to list. ONE op rather than the three the audit proposed (`op=columns`,
@@ -3838,6 +3859,7 @@ sections scroll only while the window is taller than the screen, and elsewhere i
 `window=spacerace` HAS ONE READ-ONLY KEY (2026-12-24, multiplayer T-40): `racePlayers`, the players
 of the window's header as it drew them last, joined with `; `: `! ` before a name with a disclosure
 mark, the name, then the header's own words, as in `! Ada, day 4, not scoring; Bela, at day 1`.
+It is the header of the Milestones tab; the window opens on Ranking, so a spec sends `op=tab tab=milestones` first.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the
@@ -4041,7 +4063,7 @@ unchanged `parsek-gui-tree/1`. The value was already being recorded and mislabel
 index was absent; buttongrid now emits `selectedIndex` and no `controlId`. Contract:
 `docs/dev/design-gui-tree-dump.md`.
 
-REFUSAL VOCABULARY. `op=state`: `REJECTED state-unsupported-window` (message names the two
+REFUSAL VOCABULARY. `op=state`: `REJECTED state-unsupported-window` (message names the
 windows that have scalar state) / `state-key-arg-missing` / `state-key-invalid` (message
 carries that window's key list) / `state-value-arg-not-for-key` /
 `state-bool-arg-not-for-key` / `state-value-arg-missing` / `state-value-arg-invalid`
@@ -4264,15 +4286,15 @@ consumer: `GUI-26-census-createroute-and-running-batch` (read, photograph, cance
 Create, Join and Continue pages and the two pages of the Settings section are stock popups. This op
 drives the one that stands through its own controls and says all it shows. It is the one `UiAction` op
 that is dispatched at the MAIN MENU with no game loaded, and it needs no Parsek window
-(`TestCommandUiSetup.NeedsNoGame`). A page is found by its name, a control by its text, never by
-position: the whole text, or a part of it that fits only one control.
+(`TestCommandUiSetup.NeedsNoGame`). A page is found by its name, a control by its text (the whole of it,
+or a part that fits only one control), or as `#<n>`, the n-th of its kind on the page.
 
 | `setupAct=` | reads | does |
 |---|---|---|
 | `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer\|settingsSync` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
 | `read` | | nothing |
 | `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
-| `pick` | `setupLabel=` | turns a switch, a suit or a save on |
+| `pick` | `setupLabel=` | turns a switch, a suit or a save on; `#3` is the third one of the page (a suit has stock's name, in stock's language) |
 | `press` | `setupLabel=` | presses a button; `Cancel` is stock's in every language |
 | `escape` | | closes the window as stock answers the key |
 
@@ -6318,6 +6340,10 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 `cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel= from= to=
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
+The optional `axisUT=<date>` (2026-12-27, lane RACE-36) says when the ship crosses the direction the orbit's angles
+are counted from (without it that is now, the mean anomaly 0), so a lane that knows where another ship is can be put
+at a fixed distance from it whatever the frame its step runs in. Refused `cheatteleport-axisut-arg-invalid` when it is
+no finite number or the op is `orbit`.
 
 #### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
 

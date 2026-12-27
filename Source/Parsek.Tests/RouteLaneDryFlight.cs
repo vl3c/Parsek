@@ -403,7 +403,7 @@ namespace Parsek.Tests
             const string source = "TestCommands/ParsekTestCommandAddon.RouteCommand.cs";
             if (action == "create")
             {
-                Now = saveUT + BootSeconds;
+                Now = Math.Max(Now, saveUT) + BootSeconds; // from the wait a lane begins with, if it has one
                 Route made = Source != null ? CreatePaused(Source, Now) : W.CreateAndActivate(f, Now, 0);
                 made.Name = name;
                 Typed(source, "TestCommands", "routecommand complete action=create tree=" + (Source ?? f.Tree).Id + " route=" + made.Id + " name='" + name

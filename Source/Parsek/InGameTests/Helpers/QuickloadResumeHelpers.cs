@@ -396,7 +396,7 @@ namespace Parsek.InGameTests.Helpers
                 + "via HighLogic.CurrentGame.Start() (stock PauseMenu in-game load path)");
         }
 
-        private static string GetSavePath(string saveName, string slotName)
+        internal static string GetSavePath(string saveName, string slotName)
         {
             return Path.Combine(
                 KSPUtil.ApplicationRootPath ?? string.Empty,

@@ -182,7 +182,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_TheChainTipSpawn_SeatsItsCopyBeforeTheDeadCrewGuard()
         {
-            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(
+            string source = SourceScanText.ReadCode(Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Ghost", "VesselGhoster.cs"))).Replace("\r", "");
             int body = source.IndexOf("private uint SpawnChainTipWithResolvedState(", StringComparison.Ordinal);

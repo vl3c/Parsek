@@ -12,20 +12,23 @@ shared folder").
 | `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `flown-orbit` | The race campaign after its first turn: Ana has flown to orbit and landed, two missions of seven flights, and holds the first flight to space and the first orbit; Bob has joined and shared nothing | KSP, in the lane `RCA-1-first-orbit` (run `2026-12-24_0054`), by `harness/tools/harvest_bdock_station.py --race-folder` |
+| `friend-nearby` | A sandbox game in which Bob's ships are where Ana's are: a station on a round orbit 250 km over Kerbin, and a lander with a flag 30 m from the ship of `mun-landing-recorded` (`RACE-36`, `RACE-37`) | `RaceFixtureFolders.FriendNearby` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(1)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(2)` |
 | `holder-gen3` | And later still: Bela has landed on the Mun, where nobody was before | `RaceFixtureFolders.Holder(3)` |
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |
+| `science-start` | A science game before anybody shared: Ana alone (`RACE-40`) | `RaceFixtureFolders.ScienceStart` |
 | `scoring-marks` | A normal game with "No retakes" that is over: every date that does not count and why (test tools, uncounted parts, another tech tree, a debug button, a retake, an unlisted flight, no date, after the end); Cora's first share is gone | `RaceFixtureFolders.ScoringMarks` |
 | `three-rivals` | Ada, Bela and Cora with eight flights; Bela and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |
 | `three-rivals-faults` | The same race with conflict copies (Ada), a newest standing that is half there (Bela), an older one changed by hand and a newer Parsek (Cora) | `RaceFixtureFolders.ThreeRivalsWithFaults` |
+| `weeks-away` | `campaign-start` with Cora and Dan, after Ana was away for weeks: Bob, Cora and Dan have flown ten missions each on days 2 to 41, hops and orbits in turn, the last one of Dan to the Mun (`RACE-38`) | `RaceFixtureFolders.WeeksAway` |
 
 - The players have the sites and looks a race gives them: Ada, the creator, the stock space
   center (0) and the white suit, Bela 1, Cora 2. Each flight takes off from its player's own
   pad. A lane's own player joins as the next one and gets the next site.
-- Bob of `campaign-start`, `campaign-rival` and `campaign-noretakes` is the exception: the
+- Bob of `campaign-start`, `campaign-rival`, `campaign-noretakes` and `weeks-away` is the exception: the
   campaign's second player has site 2 and the look 1.
 - Every race but `scoring-marks` is a test game. Its content facts are the ones of the test library, not those of an
   install.

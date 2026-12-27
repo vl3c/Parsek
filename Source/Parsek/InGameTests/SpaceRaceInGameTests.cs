@@ -183,19 +183,25 @@ namespace Parsek.InGameTests
             bool wasOpen = window.IsOpen;
             int wasTab = window.SelectedTabForTesting;
             Rect wasRect = window.WindowRectForTesting;
-            int boards = 0, dates = 0;
+            int tabs = 0, boards = 0, dates = 0;
+            var cuts = new List<string>();
             try
             {
                 if (!wasOpen)
                     ui.ToggleSpaceRaceWindow();
                 yield return Drawn(id, true, "the running race");
-                yield return RaceSetupMenuTests.Frames(5);
-                InGameAssert.IsTrue(window.DatesDrawnForTesting >= 0, "the running race is drawn to its end");
+                foreach (SpaceRaceTab tab in System.Enum.GetValues(typeof(SpaceRaceTab)))
+                {
+                    window.SelectedTabForTesting = (int)tab;
+                    yield return RaceSetupMenuTests.Frames(5);
+                    InGameAssert.IsTrue(window.DatesDrawnForTesting >= 0, "the running race is drawn to its end on the tab " + tab);
+                    tabs++;
+                }
                 foreach (GuiMockState state in GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow))
                 {
                     GuiMockSpaceRace mock = state.Build().SpaceRace;
                     window.WindowRectForTesting = new Rect(20f, 20f, state.RectW, state.RectH);
-                    window.SelectedTabForTesting = (int)(state.Tab == "dates" ? SpaceRaceTab.Dates : SpaceRaceTab.Milestones);
+                    window.SelectedTabForTesting = (int)System.Enum.Parse(typeof(SpaceRaceTab), state.Tab, true);
                     window.ShowGalleryView(mock.Title, mock.View);
                     yield return RaceSetupMenuTests.Frames(5);
                     InGameAssert.IsTrue(window.IsOpen, state.Id + " stays open");
@@ -204,16 +210,21 @@ namespace Parsek.InGameTests
                         state.Id + " drew " + drawn + " of " + mock.View.Dates.Count + " dates");
                     InGameAssert.IsTrue(Mathf.Abs(window.ColumnsOffForTesting) <= 0.5f,
                         state.Id + " has its columns " + window.ColumnsOffForTesting.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " px off their headers");
-                    InGameAssert.AreEqual(0, window.CutForTesting.Count, state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
-                    foreach (RacePlayerBlock player in mock.View.Players)
+                    if (window.CutForTesting.Count > 0)
+                        cuts.Add(state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
+                    foreach (RaceColumn column in RaceColumn.Of(mock.View))
                     {
-                        string name = SpaceRaceText.HeaderName(player), shown = window.NameDrawnForTesting(player) ?? "";
+                        RacePlayerBlock player = mock.View.Players[column.Player];
+                        string name = window.SelectedTabForTesting == (int)SpaceRaceTab.Milestones ? SpaceRaceText.HeaderName(player)
+                            : SpaceRaceText.ColumnName(player, column.Rank), shown = window.NameDrawnForTesting(player) ?? "";
                         InGameAssert.IsTrue(shown == name || (shown.EndsWith("...") && shown.Length > 7 && name.StartsWith(shown.Substring(0, shown.Length - 3))),
                             state.Id + " shows '" + name + "' as '" + shown + "'");
                     }
                     boards++;
                     dates += drawn;
                 }
+                // After the last board, so that one flight names them all.
+                InGameAssert.AreEqual(0, cuts.Count, string.Join("; ", cuts));
                 window.ShowGalleryView(null, null);
                 yield return Drawn(id, true, "the running race again");
                 ui.ToggleSpaceRaceWindow();
@@ -227,7 +238,7 @@ namespace Parsek.InGameTests
                 window.WindowRectForTesting = wasRect;
                 window.IsOpen = wasOpen;
             }
-            ParsekLog.Info(Tag, "WindowDraws: scene=" + scene + " boards=" + boards + " dates=" + dates + " closed=true");
+            ParsekLog.Info(Tag, "WindowDraws: scene=" + scene + " tabs=" + tabs + " boards=" + boards + " dates=" + dates + " closed=true");
         }
 
         private static IEnumerator Drawn(int id, bool wanted, string what)

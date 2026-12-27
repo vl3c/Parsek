@@ -328,7 +328,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheSpaceCenter_DrawsTheEarlyLaunchBeforeItsTeardowns()
         {
-            string ksc = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+            string ksc = SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", "ParsekKSC.cs")));
             int draw = ksc.IndexOf("keepOverlapCopies = UpdateEarlyLaunchCopyKsc(", StringComparison.Ordinal);
             int teardown = ksc.IndexOf("DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies);", StringComparison.Ordinal);

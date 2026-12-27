@@ -203,24 +203,26 @@ namespace Parsek.Tests.Race
         {
             List<KeyValuePair<string, string>> payload = kind == ListHandlesKind.Board
                 ? TestCommandBoardReadback.BuildPayload(session.Runtime.Board, session.Manifest)
+                : kind == ListHandlesKind.RaceTimeline
+                ? TestCommandRaceTimelineReadback.BuildPayload(RaceBoardPresentation.Build(session.Runtime.Board, session.Manifest, session.Link.PlayerId,
+                    session.Runtime.IsRivalShown, session.Runtime.Final, true), 120)
                 : TestCommandListHandles.BuildCommittedPayload(RecordingStore.CommittedRecordings.Select(r =>
                     (IReadOnlyList<CommittedRow>)new[] { new CommittedRow { RecordingId = r.RecordingId } }).ToList());
             ParsekLog.Info(Seam, string.Format("listhandles kind={0} count={1} truncated={2}{3}", TestCommandListHandles.KindToken(kind),
                 TestCommandListHandles.CountFromPayload(payload, kind), TestCommandListHandles.TruncatedFromPayload(payload),
                 kind == ListHandlesKind.Board ? TestCommandBoardReadback.SummaryTail(payload) : TestCommandListHandles.ChainsLogTail(payload, kind)));
-            foreach (string line in TestCommandBoardReadback.LogLines(payload, kind))
+            foreach (string line in TestCommandBoardReadback.LogLines(payload, kind).Concat(TestCommandRaceTimelineReadback.LogLines(payload, kind)))
                 ParsekLog.Info(Seam, line);
         }
 
         /// <summary>The recorder's flight, with the files its commit writes: at 40 a teleport takes it into orbit.</summary>
-        private protected Recording Fly(string anotherPart = null)
+        private protected Recording Fly(string anotherPart = null, string id = "rec_0123456789abcdef0123456789abcdef", string treeId = "tree_0123456789abcdef0123456789abcdef")
         {
             string folder = Path.Combine(SaveDirectory(save), "Parsek", "Recordings");
-            const string id = "rec_0123456789abcdef0123456789abcdef";
             var rec = new Recording
             {
-                RecordingId = id, TreeId = "tree_0123456789abcdef0123456789abcdef", VesselName = "Jumping Flea", ExplicitStartUT = 20, ExplicitEndUT = 120,
-                MergeState = MergeState.Immutable,
+                RecordingId = id, TreeId = treeId, VesselName = "Jumping Flea", ExplicitStartUT = 20, ExplicitEndUT = 120,
+                MergeState = MergeState.Immutable, LaunchSiteName = "LaunchPad", StartSituation = "Prelaunch",
                 // The seam marks the flight from its start.
                 ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.TestTooling, FirstUT = 20 }, new ToolUse { Kind = ToolKind.CheatTeleport, FirstUT = TeleportUT } },
             };

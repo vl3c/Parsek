@@ -224,7 +224,7 @@ namespace Parsek.Tests
             string code = string.Join("\n", Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Contains("InGameTests") && !f.Contains("TestCommands")
                     && Path.GetFileName(f) != "SupportedMods.cs")
-                .Select(SourceTextCache.ReadAllText));
+                .Select(SourceScanText.ReadCode));
             var literals = new HashSet<string>(Regex.Matches(code, "\"([A-Za-z_][A-Za-z0-9_.]*)\"").Cast<Match>()
                 .Select(m => m.Groups[1].Value));
             // The property B9 Part Switch saves as "currentSubtype", and the class of a RealChute canopy, which
@@ -246,7 +246,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheFirstMainMenu_RunsIt()
         {
-            string source = SourceTextCache.ReadAllText(Path.Combine(
+            string source = SourceScanText.ReadCode(Path.Combine(
                 FixtureCorpus.RepoRoot(), "Source", "Parsek", "Controllers", "ModUpdateCheck.cs"));
             int addon = source.IndexOf("[KSPAddon(KSPAddon.Startup.MainMenu, true)]", StringComparison.Ordinal);
             int call = source.IndexOf("ModUpdateCheck.Run();", StringComparison.Ordinal);

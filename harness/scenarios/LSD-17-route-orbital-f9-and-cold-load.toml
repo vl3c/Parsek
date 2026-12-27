@@ -5,7 +5,7 @@ tier = "operator"
 # LSD-17: A RUNNING SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS, QUICKSAVED IN THE MIDDLE OF A RUN,
 # FLOWN TO ITS DELIVERY, LOADED BACK WITH F9, AND LATER LOADED COLD FROM THE MAIN MENU IN THE MIDDLE
 # OF ITS NEXT RUN, makes each delivery exactly once and keeps its launches (todo
-# ROUTES-FINISH-1-0-6 B10, plan docs/dev/plans/plan-routes-1-0-6.md T5.10, the F9 and cold-load
+# ROUTES-FINISH-1-0-6 B10, plan docs/dev/done/plans/plan-routes-1-0-6.md T5.10, the F9 and cold-load
 # half; a Rewind and a Re-Fly through a running orbital route stay owed).
 #
 # AUTHORED 2026-12-23, green 2026-12-23_0941.

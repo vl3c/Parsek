@@ -39,6 +39,8 @@ namespace Parsek
             public double End;
             // Past the flown end: a finalizer section, or a span of a predicted conic (4.9).
             public bool Predicted;
+            // A hop read as the ground it lies on (ReadGroundHops).
+            public bool GroundHop;
             public bool OnRails => S.referenceFrame == ReferenceFrame.OrbitalCheckpoint;
             public bool Relative => S.referenceFrame == ReferenceFrame.Relative;
         }
@@ -154,12 +156,22 @@ namespace Parsek
         /// that nothing shows it left the ground.</summary>
         internal const double UnsampledHopMaxSeconds = 10.0;
 
+        /// <summary>A low hop (owner ruling 2026-12-26: "Leave low hops out"): off the ground for
+        /// less than this between two stretches on it ...</summary>
+        internal const double LowHopMaxSeconds = 60.0;
+        /// <summary>... with its highest and lowest point within this many metres ...</summary>
+        internal const double LowHopMaxHeightMeters = 5.0;
+        /// <summary>... and never this far from where it left the ground: a move that long on
+        /// wheels has a row of its own.</summary>
+        internal const double LowHopMaxMeters = DriveMinMeters;
+
         // Stock calls a vessel flying as soon as no part of it touches the ground, so a wheel
         // over a bump and the jolt of an undock leave a second of air in a drive. That stretch
         // is read as the ground it lies on, for this reading only: the section keeps its label.
         // The ground has to follow it, and to come before it unless the line starts in it; a
         // vessel lost in the air, and one coming down from space, are not on the ground. A
-        // kerbal's jump is left to the EVA rules.
+        // kerbal's jump is left to the EVA rules. A longer stretch that stays low and near its
+        // takeoff (IsLowHop) reads the same: a lander hopping on its engines has not gone anywhere.
         private static void ReadGroundHops(Ctx ctx)
         {
             if (ctx.Line.IsEva) return;
@@ -169,11 +181,12 @@ namespace Parsek
                 if (!IsLowFlight(secs[i])) continue;
                 int first = i;
                 while (i + 1 < secs.Count && IsLowFlight(secs[i + 1])) i++;
-                if (!IsGroundHop(secs, first, i)) continue;
+                if (!IsGroundHop(secs, first, i) && !IsLowHop(ctx, first, i)) continue;
                 for (int k = first; k <= i; k++)
                 {
                     secs[k].Regime = ProfileRegime.Surface;
                     secs[k].Body = secs[i + 1].Body ?? secs[k].Body;
+                    secs[k].GroundHop = true;
                 }
                 ctx.Plan.GroundHops++;
             }
@@ -201,6 +214,54 @@ namespace Parsek
             if (freshStart)
                 seconds -= EnvironmentHysteresis.GetDebounceFor(secs[last].S.environment, ground.S.environment);
             return seconds <= GroundHopMaxSeconds + 1e-6;
+        }
+
+        // Between two stretches on the same ground, short, low and near its takeoff, by the
+        // recorded body-fixed points alone (an anchor-local offset is no height). A section
+        // without such points shows nothing of the kind, and its stretch stays a flight.
+        private static bool IsLowHop(Ctx ctx, int first, int last)
+        {
+            List<Sec> secs = ctx.Secs;
+            if (first == 0 || last + 1 >= secs.Count) return false;
+            Sec before = secs[first - 1], ground = secs[last + 1];
+            if (before.Regime != ProfileRegime.Surface || ground.Regime != ProfileRegime.Surface) return false;
+            if (!SameBody(before.Body, ground.Body) || !SameBody(secs[first].Body, ground.Body)) return false;
+            if (!(secs[last].End - secs[first].Start < LowHopMaxSeconds)) return false;
+            var body = ctx.Facts(ground.Body);
+            if (!body.Known) return false;
+            TrajectoryPoint takeoff = default(TrajectoryPoint);
+            double low = double.PositiveInfinity, high = double.NegativeInfinity;
+            bool any = false;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> points = secs[k].Relative ? secs[k].S.bodyFixedFrames : secs[k].S.frames;
+                if (points == null || points.Count == 0) return false;
+                for (int i = 0; i < points.Count; i++)
+                {
+                    TrajectoryPoint p = points[i];
+                    if (!any) takeoff = p;
+                    any = true;
+                    low = Math.Min(low, p.altitude);
+                    high = Math.Max(high, p.altitude);
+                    if (!(high - low <= LowHopMaxHeightMeters)) return false;
+                    if (!(SurfaceMeters(body.Radius, takeoff, p) < LowHopMaxMeters)) return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool HoldsGroundHop(Ctx ctx, Item it)
+        {
+            for (int k = it.First; k <= it.Last && k < ctx.Secs.Count; k++)
+                if (ctx.Secs[k].GroundHop) return true;
+            return false;
+        }
+
+        private static bool HoldsGroundHop(Ctx ctx, double start, double end)
+        {
+            foreach (Sec s in ctx.Secs)
+                if (s.GroundHop && s.Start < end && s.End > start) return true;
+            return false;
         }
 
         private static bool HasSamples(TrackSection s)
@@ -707,7 +768,9 @@ namespace Parsek
 
         // Firings at ground level (the atmosphere, the low band, the surface) that no space
         // burn covers become floor burns on the floor item their midpoint lies in; gaps up to
-        // FloorBurnMergeSeconds merge (staging, throttle flicker).
+        // FloorBurnMergeSeconds merge (staging, throttle flicker). A stay with a hop in it takes
+        // none that was lit after the vessel came to the ground: that is the engine of the hops,
+        // not of the landing, and its Spent goes to the stay (AddHopSpent).
         private static void AttachFloorBurns(Ctx ctx)
         {
             FloorBurn open = null;
@@ -718,6 +781,7 @@ namespace Parsek
                 if (CoveredBySpaceBurn(ctx, f)) continue;
                 Item floor = FloorItemAt(ctx, 0.5 * (f.Start + f.End));
                 if (floor == null) continue;
+                if (IsHopFiring(ctx, floor, f)) continue;
                 if (open != null && openItem == floor && f.Start - open.End <= FloorBurnMergeSeconds)
                 {
                     open.End = Math.Max(open.End, f.End);
@@ -732,6 +796,9 @@ namespace Parsek
             foreach (Item it in ctx.Items)
                 it.FloorBurns.RemoveAll(fb => fb.End - fb.Start < RcsTapSeconds);
         }
+
+        private static bool IsHopFiring(Ctx ctx, Item floor, EngineFiring f)
+            => floor.Regime == ProfileRegime.Surface && f.Start >= floor.Start && HoldsGroundHop(ctx, floor);
 
         private static bool CoveredBySpaceBurn(Ctx ctx, EngineFiring f)
         {

@@ -960,7 +960,8 @@ namespace Parsek.Tests
 
             // The Space Race window (multiplayer R4-12): its builder family, the window, and the
             // pure board and text code the states run.
-            "GuiMockSpaceRace", "GuiMockSpaceRaceStates", "RaceInputs", "SpaceRaceWindowUI", "SpaceRaceText", "RaceDisclosure", "UncountedPathWalk",
+            "GuiMockSpaceRace", "GuiMockSpaceRaceStates", "RaceInputs", "SpaceRaceWindowUI", "SpaceRaceText",
+            "RaceColumn", "RaceTimeline", "TimelineRowKind", "PlayerManifest", "RaceDisclosure", "UncountedPathWalk",
             "RaceBoardPresentation", "RaceBoard", "RaceFinal", "RacePlayerRecords", "RacePlayerRecord", "RaceCalendar", "GameCalendar",
             "RaceFormat", "RaceFormatClass", "Array",
 

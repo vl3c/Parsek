@@ -319,14 +319,33 @@ namespace Parsek.Tests.LoopRules
         // to the row apart.
         private const string ManyShips = "planet-to-planet loop moho-eeloo-landing";
 
-        public static IEnumerable<object[]> Keys => AllRows.Where(r => !LongToSearch.ContainsKey(r.Key) && r.Key != ManyShips).Select(r => new object[] { r.Key });
+        private static bool LeavesOut(MatrixRow row, RowCheck check) => check == RowCheck.Rules && (LongToSearch.ContainsKey(row.Key) || row.Key == ManyShips);
+
+        private static readonly RowChecks Held = new RowChecks(() => AllRows, () => LoopWorld.Stock(), LeavesOut,
+            RowCheck.Rules, RowCheck.Drawn, RowCheck.Marker, RowCheck.NoOrbitLeft);
+
+        public static IEnumerable<object[]> Keys => Held.Keys(RowCheck.Rules);
+        public static IEnumerable<object[]> DrawnKeys => Held.Keys(RowCheck.Drawn);
+        public static IEnumerable<object[]> MarkerKeys => Held.Keys(RowCheck.Marker);
         public static IEnumerable<object[]> Parts => LongToSearch.SelectMany(l => l.Value.Select(years => new object[] { l.Key, years }));
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
         [Theory]
         [MemberData(nameof(Keys))]
-        public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
+        public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Hold(Held, key, RowCheck.Rules);
+
+        [Theory]
+        [MemberData(nameof(DrawnKeys))]
+        public void EveryShip_IsDrawnUntilTheLaunchIsOver(string key) => Hold(Held, key, RowCheck.Drawn);
+
+        [Theory]
+        [MemberData(nameof(MarkerKeys))]
+        public void TheMarker_StandsWithTheShip(string key) => Hold(Held, key, RowCheck.Marker);
+
+        [Theory]
+        [MemberData(nameof(MarkerKeys))]
+        public void AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft(string key) => Hold(Held, key, RowCheck.NoOrbitLeft);
 
         [Theory]
         [MemberData(nameof(Parts))]

@@ -19,14 +19,17 @@ namespace Parsek.Tests.Generators
             { "campaign-rival", CampaignRival },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
+            { "friend-nearby", FriendNearby },
             { "holder-gen1", () => Holder(1) },
             { "holder-gen2", () => Holder(2) },
             { "holder-gen3", () => Holder(3) },
             { "noretakes-seen-first", NoRetakesSeenFirst },
             { "rival-station", RivalStation },
+            { "science-start", ScienceStart },
             { "scoring-marks", ScoringMarks },
             { "three-rivals", ThreeRivals },
             { "three-rivals-faults", ThreeRivalsWithFaults },
+            { "weeks-away", WeeksAway },
         };
 
         private static RaceFolderBuilder Race()
@@ -78,14 +81,16 @@ namespace Parsek.Tests.Generators
             return Math.Round((longitude + 90 + 360 * ut / 21549.425183089825) % 360, 4);
         }
 
-        /// <summary>To an orbit of 99.3 by 100.7 km, where it still is at the end.</summary>
-        private static RecordingBuilder ToOrbit(int site, string id, double startUT, double endUT, string vessel, VesselSnapshotBuilder ship = null)
+        /// <summary>To an orbit, of 99.3 by 100.7 km unless said, where it still is at the end.</summary>
+        /// <param name="ecc">Next to nothing for one that a ship on a round orbit of that height stays beside.</param>
+        private static RecordingBuilder ToOrbit(int site, string id, double startUT, double endUT, string vessel, VesselSnapshotBuilder ship = null,
+            double sma = 700000, double ecc = 0.001)
         {
             double inOrbit = startUT + 200, periapsis = PeriapsisOver(AscentEnd(site), inOrbit);
-            return Ascent(site, id, startUT, 99300, vessel, ship ?? VesselSnapshotBuilder.ProbeShip(vessel, 7))
-                .AddOrbitSegment(inOrbit, endUT, ecc: 0.001, sma: 700000, argPe: periapsis, epoch: inOrbit)
+            return Ascent(site, id, startUT, sma * (1 - ecc) - 600000, vessel, ship ?? VesselSnapshotBuilder.ProbeShip(vessel, 7))
+                .AddOrbitSegment(inOrbit, endUT, ecc: ecc, sma: sma, argPe: periapsis, epoch: inOrbit)
                 .WithTerminalState((int)TerminalState.Orbiting)
-                .WithTerminalOrbit("Kerbin", 700000, 0.001, 0, 0, periapsis, 0, inOrbit);
+                .WithTerminalOrbit("Kerbin", sma, ecc, 0, 0, periapsis, 0, inOrbit);
         }
 
         private const double MunFlightStartUT = 22000, MunArrivalUT = 38513;
@@ -110,9 +115,9 @@ namespace Parsek.Tests.Generators
         /// Down to the Mun, where the lander stays and its pilot plants a flag 7 m away. The spot is the one
         /// the flight of <c>mun-landing-recorded</c> stands on, so the height of the ground is the real one.
         /// </summary>
-        private static RecordingBuilder OntoTheMun(string id, double startUT, string vessel, string pilot)
+        private static RecordingBuilder OntoTheMun(string id, double startUT, string vessel, string pilot, double lon = -124.6879)
         {
-            const double lat = 0.7746, lon = -124.6879, ground = 3850.03, alt = ground + 0.6;
+            const double lat = 0.7746, ground = 3850.03, alt = ground + 0.6;
             var flight = new RecordingBuilder(vessel).WithRecordingId(id)
                 .WithGhostVisualSnapshot(VesselSnapshotBuilder.CrewedShip(vessel, pilot, 7))
                 .WithVesselSnapshot(VesselSnapshotBuilder.CrewedShip(vessel, pilot, 7).AsLanded(lat, lon, alt));
@@ -165,6 +170,72 @@ namespace Parsek.Tests.Generators
                 .Fly(OntoTheMun("bob-lander", 70000, "Bob Lander", "Bob Kerman")).Reaches("Mun/Landing", 70200, "bob-lander")
                 .Reaches("Mun/FlagPlant", 70300, "bob-lander").Share("2026-12-22T19:00:00Z")
                 .Fly(Hop(2, "bob-hop", 185900, "Bob Hopper")).Share("2026-12-22T19:30:00Z");
+            return race;
+        }
+
+        /// <summary>A game without a content table that is no career. The overlays <c>plain-sandbox</c> and <c>plain-science</c> are Ana's saves of it.</summary>
+        private static RaceFolderBuilder Plain(string mode)
+        {
+            RaceFolderBuilder race = Race();
+            race.Manifest.GameMode = mode;
+            race.Player("Ana");
+            return race;
+        }
+
+        /// <summary>
+        /// A sandbox game in which Bob's ships are where Ana's are (RACE-36, RACE-37): a station on a round orbit 250 km
+        /// over Kerbin from <c>1200</c> on, and a lander that comes down 30 m west of the ship of <c>mun-landing-recorded</c>
+        /// from <c>24000</c> to <c>24200</c>, with a flag beside it a hundred seconds later.
+        /// </summary>
+        internal static RaceFolderBuilder FriendNearby()
+        {
+            RaceFolderBuilder race = Plain("SANDBOX");
+            race.Player("Bob")
+                .Fly(ToOrbit(1, "bob-station", 1000, 9000, "Bob Station", VesselSnapshotBuilder.RelaySatellite("Bob Station", 7), 850000, 0.00001))
+                .Reaches("Kerbin/Orbit", 1200, "bob-station").Share("2026-12-22T18:30:00Z")
+                .Fly(OntoTheMun("bob-lander", 24000, "Bob Lander", "Bob Kerman", -124.6965)).Reaches("Mun/Landing", 24200, "bob-lander")
+                .Reaches("Mun/FlagPlant", 24300, "bob-lander").Share("2026-12-22T19:00:00Z");
+            return race;
+        }
+
+        /// <summary>A science game before anybody shared: Ana's, whose save has a flight and its science already (RACE-40).</summary>
+        internal static RaceFolderBuilder ScienceStart()
+        {
+            return Plain("SCIENCE_SANDBOX");
+        }
+
+        /// <summary>
+        /// The race campaign after Ana was away for weeks (RACE-38): Bob, Cora and Dan have flown ten missions each on
+        /// days 2 to 41, half of them hops and the rest to an orbit where the ship still is, and Dan's last one to the Mun.
+        /// </summary>
+        private static RaceFolderBuilder WeeksAway()
+        {
+            RaceFolderBuilder race = CampaignStart();
+            race.Player("Cora", site: 1);
+            race.Player("Dan");
+            for (int p = 1; p <= 3; p++)
+            {
+                RacePlayerBuilder player = race.Players[p];
+                string who = player.Look.DisplayName, id = who.ToLowerInvariant() + "-";
+                int site = player.Look.SiteSlot;
+                for (int k = 0; k < 10; k++)
+                {
+                    double start = 21600.0 * (1 + 4 * k) + 3000.0 * p;
+                    if (k % 2 == 0)
+                        player.Fly(Hop(site, id + k, start, who + " Hopper " + k));
+                    else if (p == 3 && k == 9)
+                        player.Fly(OntoTheMun(id + k, start, who + " Lander", who + " Kerman"));
+                    else
+                        player.Fly(ToOrbit(site, id + k, start, start + 6000, who + " Orbiter " + k));
+                    if (k == 0)
+                        player.Reaches("ReachedSpace", start + 160, id + k);
+                    else if (k == 1)
+                        player.Reaches("Kerbin/Orbit", start + 200, id + k);
+                    else if (p == 3 && k == 9)
+                        player.Reaches("Mun/Landing", start + 200, id + k).Reaches("Mun/FlagPlant", start + 300, id + k);
+                    player.Share("2026-12-" + (10 + k) + "T18:0" + p + ":00Z");
+                }
+            }
             return race;
         }
 

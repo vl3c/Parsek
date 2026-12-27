@@ -7,7 +7,7 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Warp catch-up step 1 (docs/dev/plans/plan-route-warp-catch-up.md 4.2): which window a
+    /// Warp catch-up step 1 (docs/dev/done/plans/plan-route-warp-catch-up.md 4.2): which window a
     /// loop route owes next (<see cref="RouteOrchestrator.NextOwedWindow"/>), one cycle at a
     /// time and in time order, and the two kinds of cursor reset (the anchor-moving restart
     /// clears <see cref="Route.CursorSeedPending"/>, the anchor-keeping reset sets it and the

@@ -29,10 +29,15 @@ namespace Parsek.TestCommands
             string confirmArg = ArgOrNull(cmd, TestCommandCheatTeleport.ConfirmKey);
             string argReason = TestCommandCheatTeleport.ParseArgs(opArg, bodyArg, smaArg, confirmArg,
                 out string body, out double sma, out bool confirm);
+            string axisArg = ArgOrNull(cmd, TestCommandCheatTeleport.AxisUtKey);
+            double? axisUT = null;
+            if (argReason == null)
+                argReason = TestCommandCheatTeleport.ParseAxisUT(opArg, axisArg, out axisUT);
             if (argReason != null)
             {
                 RejectCheatTeleport(argReason, "op=" + (opArg ?? string.Empty) + " body=" + (bodyArg ?? string.Empty)
-                    + " sma=" + (smaArg ?? string.Empty) + " confirm=" + (confirmArg ?? string.Empty));
+                    + " sma=" + (smaArg ?? string.Empty) + " confirm=" + (confirmArg ?? string.Empty)
+                    + " axisUT=" + (axisArg ?? string.Empty));
                 return;
             }
 
@@ -63,7 +68,8 @@ namespace Parsek.TestCommands
                 // another mod's direct call, and the PostOrbitSet postfix (CheatTeleportPatch)
                 // hands it to the recorder.
                 string fromBody = active.mainBody != null ? active.mainBody.name : null;
-                FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0.0, sma, 0.0, 0.0, 0.0, 0.0, 0.0);
+                double meanAnomaly = TestCommandCheatTeleport.MeanAnomaly(axisUT, Planetarium.GetUniversalTime(), sma, cb.gravParameter);
+                FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0.0, sma, 0.0, 0.0, meanAnomaly, 0.0, 0.0);
                 // Stock moves the active vessel it read itself; it never switches vessels.
                 string toBody = active.mainBody != null ? active.mainBody.name : null;
                 string vesselName = active.vesselName;

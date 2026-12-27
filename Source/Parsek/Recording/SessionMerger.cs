@@ -145,6 +145,7 @@ namespace Parsek
                 merged.TerminalPredicted = srcRec.TerminalPredicted;
                 merged.TerminalRemnantSurvives = srcRec.TerminalRemnantSurvives;
                 merged.QuietDestroyedEnd = srcRec.QuietDestroyedEnd;
+                merged.ExplodedAtEnd = srcRec.ExplodedAtEnd;
                 merged.GroundScanEndOrbit = srcRec.GroundScanEndOrbit;
                 merged.RecoveredCrewNames = srcRec.RecoveredCrewNames != null
                     ? new List<string>(srcRec.RecoveredCrewNames)

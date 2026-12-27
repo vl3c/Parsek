@@ -6,7 +6,7 @@ id = "FFL-51-jool-route-third-ship-stays-home"
 #
 # RULES (docs/dev/route-and-loop-rules.md): a ship leaves only when its stop has room that the cargo already on its way
 # will not fill, and a ship that stays home is not drawn. With a ship at every window the others fly on beside it.
-# Design: docs/dev/plans/plan-ships-at-every-window.md.
+# Design: docs/dev/done/plans/plan-ships-at-every-window.md.
 #
 # HOST: the made-up flight of FFL-50 (`kerbin-ground-jool-station`, four ships, a window of 10.1 million s apart), whose
 # header has the flight. The one difference is the station's tank: 700 of 720 LiquidFuel, room for two loads of 10.

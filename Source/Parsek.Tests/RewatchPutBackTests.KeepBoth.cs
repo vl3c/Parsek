@@ -594,6 +594,7 @@ namespace Parsek.Tests
         {
             string save = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekScenario.cs")),
                 "public override void OnSave(");
+            Assert.Contains("SavedAtUTStamp.Write(node", save);
             Assert.True(save.IndexOf("SavedAtUTStamp.Write(node", StringComparison.Ordinal)
                 < save.IndexOf("RewatchVisitStamp.Write(node, RewatchHooks.CallVisitStampTicks())", StringComparison.Ordinal));
             string rewind = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Rewind", "RewindLauncher.PersistentWrite.cs")),

@@ -161,7 +161,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_TheSpaceCenterSpawn_ReadsNoStandInMap()
         {
-            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(
+            string source = SourceScanText.ReadCode(Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers", "ParsekKSC.cs"))).Replace("\r", "");
             int body = source.IndexOf("private static void SpawnAtKscEnd(", StringComparison.Ordinal);
@@ -302,8 +302,8 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_BothSpawnPrimitives_AssignTheCrewAfterTheLoad()
         {
-            string source = VesselSpawnerSourceFiles.ReadAll(Path.GetFullPath(Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek")));
+            string source = SourceScanText.StripCSharpComments(VesselSpawnerSourceFiles.ReadAll(Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"))));
             foreach (string context in new[] { "RespawnVessel", "SpawnAtPosition" })
             {
                 int assign = source.IndexOf("AssignSpawnedCrew(spawnNode, \"" + context + "\");", StringComparison.Ordinal);

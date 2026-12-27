@@ -162,6 +162,7 @@ members = [
 "Parsek.TestCommands.ParsekTestCommandAddon::PartParitySweepImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PartParitySweep.cs:50" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PickUpFlagImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PickUpFlag.cs:29" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PlantFlagImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.Eva.cs:552" }
+"Parsek.TestCommands.ParsekTestCommandAddon::ReadRivalGhost(Parsek.RivalFlight,Parsek.GhostPlaybackState,Parsek.RivalLaneVerdict,Parsek.GhostCommNetManager)" = { count = 2, codes = ["TEST-SEAM"], audit = "TestCommands/ParsekTestCommandAddon.ListHandlesRivals.cs: the metres from the active vessel to a rival ghost (ListHandles kind=rivals fromShip), a reading only" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ReadActiveVesselForEditorRoute()" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EditorRoute.cs:500" }
 "Parsek.TestCommands.ParsekTestCommandAddon::RemoveDriveVesselCallback()" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.DriveVessel.cs:623" }
 "Parsek.TestCommands.ParsekTestCommandAddon::RenamePartNaming(Vessel,string,string,int32)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.RenameVessel.cs:138" }

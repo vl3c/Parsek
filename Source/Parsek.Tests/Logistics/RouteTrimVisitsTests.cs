@@ -8,7 +8,7 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// Repeated docks at one stop on the trim paths and in the Trim window rows (todo
-    /// ROUTES-FINISH-1-0-6 item A7, <c>docs/dev/plans/plan-route-repeated-docking.md</c>
+    /// ROUTES-FINISH-1-0-6 item A7, <c>docs/dev/done/plans/plan-route-repeated-docking.md</c>
     /// PR 3): a start, an end and a row name a stop of several docks by any of them. The
     /// fixture is <see cref="RouteTrimTests.BuildKscShuttleTree"/> with production-shaped
     /// windows at depot B (root part id and part sets), docked to twice.

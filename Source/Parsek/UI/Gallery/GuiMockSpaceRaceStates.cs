@@ -15,14 +15,14 @@ namespace Parsek.UI.Gallery
     /// by hand; who holds what, the points, the marks and the texts come from the real
     /// <c>RaceBoard.Compute</c> and <c>RaceBoardPresentation.Build</c>.
     ///
-    /// <para>Every date is at Kerbin, the Mun or Minmus: those rows are in view at this size, and only
-    /// rows in view are drawn.</para>
+    /// <para>Only rows in view are drawn, so in the table every date is at Kerbin, the Mun or Minmus: those
+    /// rows are in view at this size.</para>
     /// </summary>
     internal static class GuiMockSpaceRaceStates
     {
-        private const int RectW = 900, RectH = 640;
+        private const int RectW = 1000, RectH = 640;
         private const double DaySeconds = 21600;
-        private const string Milestones = "milestones", Dates = "dates";
+        private const string Ranking = "ranking", Timeline = "timeline", Milestones = "milestones";
         private const string Own = "p2";
 
         internal static void Append(List<GuiMockState> into)
@@ -37,8 +37,6 @@ namespace Parsek.UI.Gallery
                 new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere",
                     "ClaimStatus.ToolMarked", "ClaimStatus.UncountedParts", "ClaimStatus.AfterSaveMark", "ClaimStatus.NotInOrbit" },
                 MidRace));
-            into.Add(New("spacerace.dates.mid-race", Dates, "The same race by date.",
-                new[] { "ClaimStatus.Unverified" }, MidRace));
             into.Add(New("spacerace.board.after-the-end", Milestones,
                 "A race with no retakes after its end: a retake, one that cannot be checked, dates that came late, and one first shared after the end.",
                 new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd", "ClaimStatus.ArrivedLate" }, AfterTheEnd));
@@ -46,23 +44,49 @@ namespace Parsek.UI.Gallery
                 new string[0], FinalBoard));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
                 new string[0], JointLead));
+            into.Add(New("spacerace.ranking.alone", Ranking, "One player who has nothing yet, and three free places.",
+                new string[0], Alone));
+            into.Add(New("spacerace.ranking.joined", Ranking, "Three players, one of whom has joined and synced nothing yet.",
+                new string[0], Joined));
+            into.Add(New("spacerace.ranking.mid-race", Ranking,
+                "A race under way by points: every place, a date without points, one after the own day, and what to do next.",
+                new string[0], Season));
+            into.Add(New("spacerace.ranking.narrow", Ranking, "The same race and wide names in the narrowest window, as a UI Scale of 2 leaves it.",
+                new string[0], () => Season().Named("p3", "WWWWWWWW").Named("p4", "MMMMMMMM"), SpaceRaceWindowUI.MinWindowWidth, 520));
+            into.Add(New("spacerace.ranking.final", Ranking, "The final board of a race with two winners, by points.",
+                new string[0], FinalBoard));
+            into.Add(New("spacerace.ranking.test-game", Ranking, "A test game, in which a cheated flight counts.",
+                new string[0], () => JointLead().Cheated("p3").TestGame()));
+            into.Add(New("spacerace.timeline.alone", Timeline, "One player who has flown nothing yet.",
+                new string[0], Alone));
+            into.Add(New("spacerace.timeline.mid-race", Timeline, "The race under way by game day, with its launches and what the others flew after the own day.",
+                new string[0], Season));
+            into.Add(New("spacerace.timeline.narrow", Timeline, "The same in the narrowest window.",
+                new string[0], () => Season().At(Own, 62), SpaceRaceWindowUI.MinWindowWidth, 520));
+            into.Add(New("spacerace.timeline.late", Timeline, "A late race: the days are folded by hundreds, and only the own ones are open.",
+                new string[0], Late));
         }
 
-        private static GuiMockState New(string id, string tab, string note, string[] covers, Func<RaceInputs> build)
+        private static GuiMockState New(string id, string tab, string note, string[] covers, Func<RaceInputs> build,
+            float width = RectW, float height = RectH)
         {
             return new GuiMockState
             {
                 Id = id,
                 Window = GuiMockSession.SpaceRaceWindow,
                 Tab = tab,
-                RectW = RectW,
-                RectH = RectH,
+                RectW = (int)width,
+                RectH = (int)height,
                 Covers = covers,
                 Note = note,
-                Build = () => new GuiMockPayload
+                Build = () =>
                 {
-                    Window = GuiMockSession.SpaceRaceWindow,
-                    SpaceRace = new GuiMockSpaceRace { Title = "Mock race", View = build().View() },
+                    RaceInputs race = build();
+                    return new GuiMockPayload
+                    {
+                        Window = GuiMockSession.SpaceRaceWindow,
+                        SpaceRace = new GuiMockSpaceRace { Title = race.Title, View = race.View() },
+                    };
                 },
             };
         }
@@ -71,6 +95,61 @@ namespace Parsek.UI.Gallery
         {
             return new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1)
                 .Player("p3", "Jebediah", 2, 2).Player("p4", "Bob", 3, 3);
+        }
+
+        private static RaceInputs Alone()
+        {
+            return new RaceInputs().Player(Own, "Bill", 1, 1).At(Own, 1.5);
+        }
+
+        private static RaceInputs Joined()
+        {
+            return new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1).Player("p3", "Jebediah", 2, 2, false)
+                .At("p1", 4.5).At(Own, 3.2)
+                .Launched("p1", "Flea", 1, 100, 4).On("p1", "ReachedSpace", 1, 420)
+                .Launched(Own, "Sparrow", 2, 100, 3).On(Own, "ReachedSpace", 2, 520).On(Own, "Kerbin/Orbit", 2, 900);
+        }
+
+        /// <summary>The race of the sketch the window was built from (owner, 2026-12-26).</summary>
+        private static RaceInputs Season()
+        {
+            return new RaceInputs().Player("p1", "Bob", 1, 0).Player(Own, "Ana", 0, 1).Player("p3", "Carol", 2, 2).Player("p4", "Jebediah", 3, 3)
+                .EndsIn(new TimeSpan(12, 4, 30, 0)).At("p1", 64).At(Own, 61).At("p3", 45).At("p4", 301)
+                .Launched("p1", "Flea 1", 1, 100, 1).On("p1", "ReachedSpace", 1, 420)
+                .Launched(Own, "Sparrow", 3, 100, 3).On(Own, "ReachedSpace", 3, 400).On(Own, "Kerbin/Orbit", 3, 900).On(Own, "Kerbin/ReturnFromOrbit", 3, 9000)
+                .Launched("p4", "Dart", 4, 100, 4).On("p4", "ReachedSpace", 4, 400).On("p4", "Kerbin/Orbit", 4, 900).On("p4", "Kerbin/ReturnFromOrbit", 4, 9000)
+                .Launched(Own, "Sparrow 2", 5, 100, 5).On(Own, "Kerbin/Spacewalk", 5, 2000)
+                .Launched("p1", "Flea 2", 6, 100, 6).On("p1", "Kerbin/Orbit", 6, 900).On("p1", "Kerbin/ReturnFromOrbit", 6, 9000)
+                .Launched("p3", "Minty", 9, 100, 9).On("p3", "ReachedSpace", 9, 400).On("p3", "Kerbin/Orbit", 9, 900)
+                .Launched(Own, "Magpie", 12, 100, 14).On(Own, "Mun/Flyby", 14, 2000).On(Own, "Mun/Orbit", 14, 4000)
+                .Launched("p1", "Grasshopper", 17, 100, 20).On("p1", "Mun/Flyby", 18, 2000).On("p1", "Mun/Orbit", 18, 4000)
+                .On("p1", "Mun/Landing", 19, 3000).On("p1", "Mun/SurfaceEVA", 19, 3600)
+                .On("p1", "Mun/ReturnFromOrbit", 20, 9000).On("p1", "Mun/ReturnFromSurface", 20, 9000)
+                .Launched("p1", "Tug", 21, 100, 21).On("p1", "Kerbin/Rendezvous", 21, 4000).On("p1", "Kerbin/Docking", 21, 5000, true)
+                .Launched("p3", "Old Goat", 22, 100, 22).On("p3", "Kerbin/Spacewalk", 22, 900).Cheated("p3")
+                .Launched(Own, "Heron", 31, 100, 33).On(Own, "Mun/Landing", 33, 3000)
+                .Launched(Own, "Wren", 35, 100, 38).On(Own, "Minmus/Flyby", 38, 3000)
+                .Launched("p3", "Minty 2", 36, 100, 42).On("p3", "Minmus/Flyby", 41, 3000).On("p3", "Minmus/Orbit", 41, 5000)
+                .On("p3", "Minmus/Landing", 42, 3000).On("p3", "Minmus/SurfaceEVA", 42, 3600)
+                .Launched("p1", "Ladder 1", 64, 100, 64)
+                .Launched("p4", "Long Shot", 180, 100, 296).On("p4", "Duna/Flyby", 296, 3000);
+        }
+
+        private static RaceInputs Late()
+        {
+            RaceInputs race = Season().At("p1", 548).At(Own, 412).At("p3", 506).At("p4", 1311)
+                .Launched("p1", "Red Dot", 231, 100, 296).On("p1", "Duna/Orbit", 293, 3000).On("p1", "Duna/Landing", 296, 3000)
+                .Launched(Own, "Crane", 150, 100, 248).On(Own, "Eve/Flyby", 245, 3000).On(Own, "Eve/Orbit", 245, 9000)
+                .Launched("p4", "Deep One", 330, 100, 450).On("p4", "Moho/Flyby", 450, 3000)
+                .Launched("p3", "Sage", 200, 100, 500).On("p3", "Dres/ReturnFromOrbit", 500, 3000).On("p3", "Dres/ReturnFromSurface", 500, 3000)
+                .Launched("p4", "Tall Tale", 420, 100, 1296).On("p4", "Vall/Flyby", 1290, 3000).On("p4", "Vall/Landing", 1296, 3000);
+            // Flights that brought nothing, enough of them to fold the days.
+            for (int i = 0; i < 26; i++)
+            {
+                race.Launched("p1", "Hopper " + (i + 1), 70 + i * 18, 200, 70 + i * 18).Launched(Own, "Finch " + (i + 1), 66 + i * 13, 300, 66 + i * 13)
+                    .Launched("p3", "Clove " + (i + 1), 47 + i * 17, 400, 47 + i * 17).Launched("p4", "Probe " + (i + 1), 303 + i * 19, 500, 303 + i * 19);
+            }
+            return race;
         }
 
         private static RaceInputs OpeningDay()
@@ -125,22 +204,37 @@ namespace Parsek.UI.Gallery
         {
             private readonly List<Standing> standings = new List<Standing>();
             private readonly Dictionary<string, Standing> beforeEnd = new Dictionary<string, Standing>();
+            private readonly HashSet<string> unsynced = new HashSet<string>();
             private Standing ownOlder;
             private DateTime? end;
             private bool showFinal;
             private string late;
             private string[] bodies;
             private string[] uncountedInstalled = new string[0];
+            private bool testGame;
             private int flights;
 
-            internal RaceInputs Player(string id, string name, int look, int site)
+            internal string Title => testGame ? "Mock race - Test game" : "Mock race";
+
+            /// <param name="synced">The player has shared something.</param>
+            internal RaceInputs Player(string id, string name, int look, int site, bool synced = true)
             {
+                if (!synced)
+                    unsynced.Add(id);
                 standings.Add(new Standing
                 {
                     PlayerId = id, Seq = 1, FormatClass = RaceFormatClass.Current,
                     ExportedRealTime = DateTime.UtcNow.AddHours(-1 - standings.Count * 30),
                     Look = new StandingLook { DisplayName = name, Look = look, SiteSlot = site },
                 });
+                return this;
+            }
+
+            internal RaceInputs Named(string player, string name)
+            {
+                StandingLook look = Of(player).Look;
+                look.DisplayName = name;
+                Of(player).Look = look;
                 return this;
             }
 
@@ -160,14 +254,47 @@ namespace Parsek.UI.Gallery
                 return Add(player, milestone, ut, id);
             }
 
+            /// <summary>A flight from a launch to the end of a day.</summary>
+            internal RaceInputs Launched(string player, string ship, int day, double secondOfDay, int lastDay)
+            {
+                string id = "flight" + ++flights;
+                Of(player).Recordings.Add(new StandingRecording
+                {
+                    Id = id, TreeId = id, StartUT = (day - 1) * DaySeconds + secondOfDay, EndUT = lastDay * DaySeconds - 1, LaunchSite = "Launch Pad",
+                });
+                Of(player).VesselNames[id] = ship;
+                return this;
+            }
+
+            /// <summary>A date of the player's flight launched last.</summary>
+            internal RaceInputs On(string player, string milestone, int day, double secondOfDay, bool inOrbit = false)
+            {
+                List<StandingRecording> flown = Of(player).Recordings;
+                Add(player, milestone, (day - 1) * DaySeconds + secondOfDay, flown[flown.Count - 1].Id);
+                return inOrbit ? InOrbit(player) : this;
+            }
+
+            /// <summary>The player's last date is a docking in orbit.</summary>
+            private RaceInputs InOrbit(string player)
+            {
+                List<StandingMilestone> dates = Of(player).Milestones;
+                StandingMilestone date = dates[dates.Count - 1];
+                date.InOrbit = true;
+                dates[dates.Count - 1] = date;
+                return this;
+            }
+
+            /// <summary>Cheats and the debug menu are part of the game.</summary>
+            internal RaceInputs TestGame()
+            {
+                testGame = true;
+                return this;
+            }
+
             internal RaceInputs Docked(string player, int day, double secondOfDay, bool onGround = false)
             {
                 Reached(player, "Kerbin/Docking", day, secondOfDay);
-                List<StandingMilestone> dates = Of(player).Milestones;
-                StandingMilestone date = dates[dates.Count - 1];
-                date.InOrbit = !onGround;
-                dates[dates.Count - 1] = date;
-                return this;
+                return onGround ? this : InOrbit(player);
             }
 
             /// <summary>The player's last flight was flown with a cheat.</summary>
@@ -267,6 +394,8 @@ namespace Parsek.UI.Gallery
                         Look = s.Look, FrontierUT = s.FrontierUT,
                     };
                     then.Recordings.AddRange(s.Recordings);
+                    foreach (string flight in s.VesselNames.Keys)
+                        then.VesselNames[flight] = s.VesselNames[flight];
                     then.Milestones.AddRange(s.Milestones);
                     foreach (string rival in s.Seen.Keys)
                         then.Seen[rival] = s.Seen[rival];
@@ -297,7 +426,7 @@ namespace Parsek.UI.Gallery
                     if (s.PlayerId != Own)
                         rivals.Add(new RivalStandingVerdict
                         {
-                            PlayerId = s.PlayerId, Shared = s, BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null,
+                            PlayerId = s.PlayerId, Shared = unsynced.Contains(s.PlayerId) ? null : s, Manifest = AtJoin(s), BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null,
                             SeenFrom = seq => s.PlayerId == late && seq == AtTheEnd(late).Seq ? end + new TimeSpan(2, 0, 0) : null,
                         });
                 }
@@ -309,6 +438,7 @@ namespace Parsek.UI.Gallery
                     Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                     SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                     NoRetakes = ownOlder != null,
+                    TestGame = testGame,
                     EndRealTime = end,
                 };
                 List<RacePlayerRecord> players = RacePlayerRecords.Build(rivals, Own, own.Look, own, AtTheEnd(Own),
@@ -320,6 +450,11 @@ namespace Parsek.UI.Gallery
                 SpaceRaceView view = RaceBoardPresentation.Build(board, race, Own, player => player != "p4", final, showFinal);
                 view.UncountedInstalled = uncountedInstalled;
                 return view;
+            }
+
+            private static PlayerManifest AtJoin(Standing s)
+            {
+                return new PlayerManifest(s.PlayerId, s.Look.DisplayName, s.Look.Look, s.Look.SiteSlot, DateTime.UtcNow);
             }
 
             private Standing AtTheEnd(string player)

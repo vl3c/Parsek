@@ -1,0 +1,134 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 3
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-12T18:01:00Z
+	prevSeq = 2
+	prevHash = e4bdfbd7283ff527be480f2e0964ce6fb13b2ae56dc26736f9b2777291cecc59
+	frontierUT = 197800
+	LOOK
+	{
+		displayName = Bob
+		look = 1
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bob-0
+			tree = tree-bob-0
+			startUT = 24600
+			endUT = 25000
+			prec = 81a3d068dd0611f0
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-1
+			tree = tree-bob-1
+			startUT = 111000
+			endUT = 117000
+			prec = 014cb1d50d66ff7f
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-2
+			tree = tree-bob-2
+			startUT = 197400
+			endUT = 197800
+			prec = a3e2948e6cf98af3
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bob-0
+			hash = 096b0dcfc1e0d506
+			proof = 5d5213109cb70aa270ac4bd1ab8321198da8e40d1958bd8ca8b0cd5d2237f40c
+		}
+		TREE
+		{
+			id = tree-bob-1
+			hash = 970491342103c5ee
+			proof = 248d29a50efb73fec78cf9bd9195ddf13e07de3ecc8bab691602e39fd00acc19
+		}
+		TREE
+		{
+			id = tree-bob-2
+			hash = 18e6b216116012f1
+			proof = d48dc51cd484ac17b7e6eae93a93abdbf55d7672944fb12ae3fa10b511695b52
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 111200
+			recordingId = bob-1
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 24760
+			recordingId = bob-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bob-1
+			fromUT = 117000
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bob-0
+			name = Bob Hopper 0
+		}
+		VESSEL
+		{
+			id = bob-1
+			name = Bob Orbiter 1
+		}
+		VESSEL
+		{
+			id = bob-2
+			name = Bob Hopper 2
+		}
+		MISSION
+		{
+			id = tree-bob-0
+			name = Bob Hopper 0
+		}
+		MISSION
+		{
+			id = tree-bob-1
+			name = Bob Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-bob-2
+			name = Bob Hopper 2
+		}
+	}
+}
+// parsek-proof 1994 13269d37e9d416167643da3aee40ec901c982c679da2919c4ba93e85098b5307

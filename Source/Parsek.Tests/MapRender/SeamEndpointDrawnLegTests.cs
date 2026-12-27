@@ -92,7 +92,7 @@ namespace Parsek.Tests
         [Fact]
         public void BothLensesLookTheLegUpAmongTheDrawnOnes()
         {
-            string probe = SourceTextCache.ReadAllText(Path.Combine(
+            string probe = SourceScanText.ReadCode(Path.Combine(
                 FixtureCorpus.RepoRoot(), "Source", "Parsek", "MapRender", "MapRenderProbe.cs"));
             string faithful = Body(probe, "FaithfulParitySample ComputeFaithfulOrbitParity(");
             string seam = Body(probe, "SeamEndpointSample ComputeSeamEndpointGeometry(");

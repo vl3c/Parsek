@@ -38,7 +38,7 @@ import time
 import tomllib
 import zlib
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -245,6 +245,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
     "spawn-below-zero": None,
+    # TSS-5's dropped piece with no ground sample: one committed tree, no RP.
+    "landed-piece-no-sample": None,
     # CI-14's resumed tug and its launch-id link row: one committed tree, no RP.
     "resumed-spawn-dock": None,
     # CI-15's split flight under rp_hcr_root, whose quicksave re-admits the host's own ships.
@@ -359,8 +361,8 @@ def format_command_line(step_id: str, verb: str, args: Dict) -> str:
     return " ".join(parts)
 
 
-def utcnow_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def utcnow_iso(plus_seconds: int = 0) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=plus_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def default_harness_log_path(slot: Optional[str] = None) -> str:
@@ -2681,6 +2683,8 @@ def _stage_race_end(spec: Dict, instance_dir: str, race_dir: str) -> Optional[st
         now = utcnow_iso()
         had = raceoverlay.end_date(texts[0])
         end = had if had is not None and had < now else now
+    elif hlib.race_end_seconds(end) is not None:
+        end = utcnow_iso(hlib.race_end_seconds(end))
     for path, text in zip(paths, texts):
         with open(_io_path(path), "wb") as fh:
             fh.write(raceoverlay.with_end_date(text, end).encode("utf-8"))
@@ -3110,7 +3114,7 @@ def _snapshot_race_shared(run_id: str, spec: Dict, instance_dir: str,
             if os.path.lexists(stale) and not _rmtree_contained(stale, RESULTS_DIR):
                 raise OSError("could not clear %s" % stale)
         shutil.copytree(_io_path(src), _io_path(tmp))
-        os.rename(tmp, dst)
+        _replace_dir_patiently(tmp, dst)
         rows = _tree_rows(dst)
         listing = os.path.join(RESULTS_DIR, run_id + hlib.RACE_LISTING_SUFFIX)
         with open(listing, "w", encoding="utf-8", newline="\n") as fh:
@@ -8321,7 +8325,7 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(dst, ignore_errors=True)
         shutil.copytree(src, tmp)
-        os.rename(tmp, dst)
+        _replace_dir_patiently(tmp, dst)
         snap["ran"] = True
         # The BASENAME, not the absolute path -- same rule as artifacts.shotsDir:
         # the record must be byte-identical across machines, and the dir is
@@ -8406,7 +8410,7 @@ def _snapshot_named_saves(run_id: str, spec: Dict, verdict: str,
                 if os.path.lexists(stale) and not _rmtree_contained(stale, RESULTS_DIR):
                     raise OSError("could not clear %s" % stale)
             shutil.copytree(src, tmp)
-            os.rename(tmp, dst)
+            _replace_dir_patiently(tmp, dst)
             snap.update({"ran": True, "path": os.path.basename(dst),
                          "bytes": _dir_size_bytes(dst), "files": _dir_file_count(dst)})
             logger.info("Snapshot", "named-save snapshot run=%s save=%s result=copied bytes=%d "

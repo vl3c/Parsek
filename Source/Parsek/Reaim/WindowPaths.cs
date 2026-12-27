@@ -62,18 +62,28 @@ namespace Parsek.Reaim
         internal ArrivalSide Side;
 
         public bool Equals(WindowPathTerms o)
-            => Same(Launch, o.Launch) && Same(Target, o.Target) && RootMu.Equals(o.RootMu)
+            => RootMu.Equals(o.RootMu)
                 && LaunchRadius.Equals(o.LaunchRadius) && TargetRadius.Equals(o.TargetRadius)
                 && RecordedDepartureUT.Equals(o.RecordedDepartureUT) && RecordedFlightSeconds.Equals(o.RecordedFlightSeconds)
                 && FirstDepartureUT.Equals(o.FirstDepartureUT) && CadenceSeconds.Equals(o.CadenceSeconds)
                 && SynodicSeconds.Equals(o.SynodicSeconds) && StepSeconds.Equals(o.StepSeconds)
                 && MaxShiftSeconds.Equals(o.MaxShiftSeconds) && MaxLaterSeconds.Equals(o.MaxLaterSeconds)
-                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave && MayBend == o.MayBend && Side.Equals(o.Side);
+                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave && MayBend == o.MayBend && Side.Equals(o.Side)
+                && Same(Launch, o.Launch) && Same(Target, o.Target);
 
         public override bool Equals(object obj) => obj is WindowPathTerms o && Equals(o);
 
         public override int GetHashCode()
-            => FirstDepartureUT.GetHashCode() ^ (RecordedFlightSeconds.GetHashCode() * 31) ^ (MaxLaterSeconds.GetHashCode() * 17);
+            => FirstDepartureUT.GetHashCode() ^ (RecordedFlightSeconds.GetHashCode() * 31) ^ (MaxLaterSeconds.GetHashCode() * 17)
+                ^ (RecordedDepartureUT.GetHashCode() * 13);
+
+        /// <summary>What the cheapest path of a window depends on besides its even step: all that says how a unit is timed, and
+        /// from which side it may come in, is left out.</summary>
+        internal WindowPathTerms OfTheCheapest => new WindowPathTerms
+        {
+            Launch = Launch, Target = Target, RootMu = RootMu, LaunchRadius = LaunchRadius, TargetRadius = TargetRadius,
+            RecordedDepartureUT = RecordedDepartureUT, SynodicSeconds = SynodicSeconds, MayBend = MayBend,
+        };
 
         /// <summary>The numbers a window's path depends on, for the digest of the window. The bodies' orbits are
         /// not in it: they are read live by the window's build too, and no save changes them.</summary>
@@ -127,13 +137,17 @@ namespace Parsek.Reaim
 
         // Room for the ships of several flights, 20 each, that every build asks for two or three of.
         private const int MostKept = 256;
-        private static readonly List<WindowPaths> kept = new List<WindowPaths>();
+        private static readonly Dictionary<WindowPathTerms, WindowPaths> kept = new Dictionary<WindowPathTerms, WindowPaths>();
+        private static readonly Queue<WindowPathTerms> keptInOrder = new Queue<WindowPathTerms>();
 
         internal readonly WindowPathTerms Terms;
         private readonly Dictionary<long, WindowPath> settled = new Dictionary<long, WindowPath>();
         private readonly Vector3d normal;
         private readonly double timeStep, halfEllipseSeconds;
         private double recordedExtra = double.NaN;
+        // By the even step. One map for every unit of a flight: its ships, and the unit of before a change, ask for the same
+        // windows, and all of them for the recorded one.
+        private Dictionary<double, double> cheapestCosts = new Dictionary<double, double>();
         /// <summary>How many paths were looked at, for the measured cost.</summary>
         internal long Looks { get; private set; }
 
@@ -141,17 +155,29 @@ namespace Parsek.Reaim
         /// twice.</summary>
         internal static WindowPaths For(in WindowPathTerms terms)
         {
-            for (int i = 0; i < kept.Count; i++)
-                if (kept[i].Terms.Equals(terms))
-                    return kept[i];
+            if (kept.TryGetValue(terms, out WindowPaths known))
+                return known;
             var made = new WindowPaths(terms);
+            WindowPathTerms cheapest = terms.OfTheCheapest;
+            foreach (WindowPaths other in kept.Values)
+            {
+                if (!other.Terms.OfTheCheapest.Equals(cheapest))
+                    continue;
+                made.cheapestCosts = other.cheapestCosts;
+                break;
+            }
             if (kept.Count >= MostKept)
-                kept.RemoveAt(0);
-            kept.Add(made);
+                kept.Remove(keptInOrder.Dequeue());
+            kept.Add(terms, made);
+            keptInOrder.Enqueue(terms);
             return made;
         }
 
-        internal static void ResetForTesting() => kept.Clear();
+        internal static void ResetForTesting()
+        {
+            kept.Clear();
+            keptInOrder.Clear();
+        }
 
         internal WindowPaths(in WindowPathTerms terms)
         {
@@ -272,6 +298,13 @@ namespace Parsek.Reaim
         // The cheapest path of a window whatever its flight time and whether or not the unit has room for it: what
         // the others are measured against.
         private double CheapestCost(double nominalUT)
+        {
+            if (!cheapestCosts.TryGetValue(nominalUT, out double cost))
+                cheapestCosts[nominalUT] = cost = FindCheapestCost(nominalUT);
+            return cost;
+        }
+
+        private double FindCheapestCost(double nominalUT)
         {
             int shift = CoarseCells * 16;
             double shiftStep = 1.25 * MaxShiftWindows * Terms.SynodicSeconds / shift;

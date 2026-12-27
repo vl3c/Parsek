@@ -6,7 +6,7 @@ id = "FFL-52-jool-route-two-stops-five-runs"
 # first (LOOP-STATIONS-OF-TWO-PLANETS): it lifts off when that station passes over the pad. Flown with these times 2026-12-25 (`2026-12-25_1011`), green.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route between planets sends one ship at every transfer window, however far
-# apart its stops are. Design: docs/dev/plans/plan-ships-at-every-window.md, step 2. FFL-50 and FFL-51 are the same rule
+# apart its stops are. Design: docs/dev/done/plans/plan-ships-at-every-window.md, step 2. FFL-50 and FFL-51 are the same rule
 # for a route with one stop.
 #
 # THE FLIGHT IS MADE UP. `kerbin-ground-station-jool-station` of `ForgedFlights`: pad, a dock 200 km over Kerbin, a dock

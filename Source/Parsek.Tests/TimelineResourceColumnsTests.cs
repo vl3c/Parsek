@@ -99,18 +99,6 @@ namespace Parsek.Tests
             Assert.False(TimelineResourceColumns.ShowsScience(null));
         }
 
-        [Fact]
-        public void FirstRowInView_IsTheFirstRowWhoseBottomIsBelowTheScroll()
-        {
-            var tops = new List<float> { 0, 20, 40, 60 };
-            var heights = new List<float> { 20, 20, 20, 20 };
-            Assert.Equal(0, TimelineResourceColumns.FirstRowInView(tops, heights, 0));
-            Assert.Equal(1, TimelineResourceColumns.FirstRowInView(tops, heights, 20));
-            Assert.Equal(2, TimelineResourceColumns.FirstRowInView(tops, heights, 45));
-            Assert.Equal(0, TimelineResourceColumns.FirstRowInView(new List<float>(), new List<float>(), 45));
-            Assert.Equal(0, TimelineResourceColumns.FirstRowInView(null, null, 45));
-        }
-
         // catches: a header hover cut off in the Timeline's one-line help strip.
         [Fact]
         public void HeaderTooltips_FitTheTimelineStrip()

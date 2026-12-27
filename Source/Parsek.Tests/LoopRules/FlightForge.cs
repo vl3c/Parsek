@@ -114,6 +114,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Of a base (degrees, metres).</summary>
         internal bool OnGround;
         internal double Lat, Lon, Alt;
+
+        internal ForgedStation Copy() => (ForgedStation)MemberwiseClone();
     }
 
     /// <summary>
@@ -140,6 +142,8 @@ namespace Parsek.Tests.LoopRules
             internal double Lat, Lon, Alt;
             /// <summary>The ship fires its engine at this piece's start.</summary>
             internal double BurnAtStart;
+
+            internal Piece Copy() => (Piece)MemberwiseClone();
         }
 
         private enum At { Ground, Orbit, Docked }
@@ -177,9 +181,8 @@ namespace Parsek.Tests.LoopRules
         internal static ForgedFlight Forge(LoopWorld world, double notBeforeUT, bool takesLevel, params Stop[] stops)
         {
             string key = ForgeIds.Key(notBeforeUT, stops); // a stop met again takes its station's body while the flight is made
-            var f = new FlightForge(world, stops) { level = takesLevel ? LevelMetersPerSecond : 0.0 };
-            f.Fly(notBeforeUT);
-            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null, f.probesAt);
+            Made m = Work(world, notBeforeUT, takesLevel, stops);
+            return ForgeWriter.Write(world, m.Sky, m.Pieces, m.Events, m.Stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null, m.ProbesAt);
         }
 
         /// <summary>From a place on the ground into an orbit that is already known, and round it to its lowest point: the last

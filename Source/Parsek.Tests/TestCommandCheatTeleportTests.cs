@@ -88,6 +88,31 @@ namespace Parsek.Tests
         // ----- args -----
 
         [Theory]
+        [InlineData("orbit-direct", null, null, null)]
+        [InlineData("orbit", null, null, null)]
+        [InlineData("orbit-direct", "1234.5", null, 1234.5)]
+        [InlineData("orbit", "1234.5", "cheatteleport-axisut-arg-invalid", null)]
+        [InlineData("orbit-direct", "soon", "cheatteleport-axisut-arg-invalid", null)]
+        [InlineData("orbit-direct", "NaN", "cheatteleport-axisut-arg-invalid", null)]
+        public void AxisUT_OnlyTheDirectOpTakesADate(string op, string raw, string reason, double? expected)
+        {
+            double? axisUT;
+            Assert.Equal(reason, TestCommandCheatTeleport.ParseAxisUT(op, raw, out axisUT));
+            Assert.Equal(expected, axisUT);
+        }
+
+        [Fact]
+        public void MeanAnomaly_IsZeroAtTheAxisDateAndGoesRoundOnce()
+        {
+            const double mu = 3.5316e12, sma = 850000;
+            double period = 2 * Math.PI * Math.Sqrt(sma * sma * sma / mu);
+            Assert.Equal(0.0, TestCommandCheatTeleport.MeanAnomaly(null, 5000, sma, mu));
+            Assert.Equal(0.0, TestCommandCheatTeleport.MeanAnomaly(5000, 5000, sma, mu));
+            Assert.Equal(Math.PI / 2, TestCommandCheatTeleport.MeanAnomaly(5000, 5000 + 2.25 * period, sma, mu), 6);
+            Assert.Equal(3 * Math.PI / 2, TestCommandCheatTeleport.MeanAnomaly(5000, 5000 - 0.25 * period, sma, mu), 6);
+        }
+
+        [Theory]
         [InlineData(null, "Kerbin", "900000", null, TestCommandCheatTeleport.OpArgMissingReason)]
         [InlineData("rendezvous", "Kerbin", "900000", null, TestCommandCheatTeleport.OpArgInvalidReason)]
         [InlineData("Orbit", "Kerbin", "900000", null, TestCommandCheatTeleport.OpArgInvalidReason)]
@@ -181,6 +206,7 @@ namespace Parsek.Tests
                 TestCommandCheatTeleport.OpArgMissingReason, TestCommandCheatTeleport.OpArgInvalidReason,
                 TestCommandCheatTeleport.BodyArgMissingReason, TestCommandCheatTeleport.SmaArgMissingReason,
                 TestCommandCheatTeleport.SmaArgInvalidReason, TestCommandCheatTeleport.ConfirmArgInvalidReason,
+                TestCommandCheatTeleport.AxisUtArgInvalidReason,
                 TestCommandCheatTeleport.NoActiveVesselReason, TestCommandCheatTeleport.BodyNotFoundReason,
                 TestCommandCheatTeleport.SmaBelowSurfaceReason, TestCommandCheatTeleport.RefusedReason,
                 TestCommandCheatTeleport.NotInterceptedReason,

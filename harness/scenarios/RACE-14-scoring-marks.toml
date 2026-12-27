@@ -68,9 +68,11 @@ steps = [
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race14-board" },                            expect = "OK" },
 
-  # ---- the final board in the window, whose third line says who is not scoring ----
+  # ---- the final board in the window; the third line of its Milestones tab says who is not scoring ----
   { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
   { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race14-ranking" },                          expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "spacerace", tab = "milestones" }, expect = "OK" },
   { cmd = "UiAction",          args = { op = "state", window = "spacerace", key = "racePlayers", value = "! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race14-marks" },                            expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race14-window" },                           expect = "OK" },

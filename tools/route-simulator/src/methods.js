@@ -2,7 +2,7 @@
 // docs/dev/route-and-loop-rules.md. Change both together. What is not decided there says "proposed". Today's rule: today.js.
 const HOW = {
   "ground-to-station":
-    "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+    "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded. Laps that your flight waited in a low orbit are left out.",
   "station-to-station":
     "Circles beside the real station until the next one is in place, with up to 2% extra fuel. Or waits docked and turns the flown path to where the two stations are then, when that docks first (proposed).",
   "next-station":

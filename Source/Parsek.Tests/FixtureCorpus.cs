@@ -402,6 +402,24 @@ namespace Parsek.Tests
             internal string Guid;
         }
 
+        /// <summary>A fresh copy of what SnapshotSidecarCodec.TryLoad reads from a craft file; null when there is none or it
+        /// cannot be read, which is not kept.</summary>
+        internal static ConfigNode LoadSnapshotNode(string path)
+        {
+            if (!File.Exists(path))
+                return null;
+            lock (Gate)
+            {
+                string key = "node|" + ContentKey(Path.GetFullPath(path));
+                if (snapshots.TryGetValue(key, out SnapshotResult known))
+                    return Unpack(known.Vessel);
+                if (!SnapshotSidecarCodec.TryLoad(path, out ConfigNode node, out _))
+                    return null;
+                snapshots[key] = new SnapshotResult { Vessel = Pack(node) };
+                return node;
+            }
+        }
+
         /// <summary>
         /// RecordingSidecarStore.LoadSnapshotSidecarsFromPaths with its decoded result kept per
         /// input: the two files' contents, the recording's ghost snapshot mode and, when the recording

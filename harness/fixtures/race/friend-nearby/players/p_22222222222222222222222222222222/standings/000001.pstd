@@ -1,0 +1,71 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 9000
+	LOOK
+	{
+		displayName = Bob
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bob-station
+			tree = tree-bob-station
+			startUT = 1000
+			endUT = 9000
+			prec = 5af24a98addb7c6f
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bob-station
+			hash = f9193054553202c5
+			proof = cef625a20e6fc089606cbd09514e165d58c6b103482a5241797666b057698710
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = bob-station
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bob-station
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bob-station
+			name = Bob Station
+		}
+		MISSION
+		{
+			id = tree-bob-station
+			name = Bob Station
+		}
+	}
+}
+// parsek-proof 939 43660f3740dc800e72a67d48a9d6e84b26eaf158b6d99c46dfd8544d299fece4

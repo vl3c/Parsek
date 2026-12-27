@@ -164,7 +164,9 @@ namespace Parsek.Reaim
                 last.endUT = Math.Max(last.endUT, recorded[recorded.Count - 1].endUT);
                 segments[segments.Count - 1] = last;
             }
-            return segments;
+            // An arc and what was flown near a planet meet within a physics frame, which is on neither of them: the ship would be
+            // drawn on the recorded path for that long.
+            return TrajectoryMath.CloseEdgeHoles(TrajectoryMath.BeginAtTheCut(segments, from));
         }
 
         // A ship is drawn on where the launch has no way for it: past the end of its recording (Recording.Tail), and one that

@@ -178,14 +178,13 @@ namespace Parsek.Tests
         //
         // These tests exercise `TryPerformLazyReentryBuild` via the test seam. The
         // actual `TryBuildReentryFx` call inside requires a live Unity GameObject for
-        // GetComponentsInChildren, so we drive the NO-BUILD branches here (heatInfos
-        // null, cap exhausted, flag already cleared). Actual build assertion lives in
+        // GetComponentsInChildren, so we drive the NO-BUILD branches here (no ghost,
+        // cap exhausted, flag already cleared). Actual build assertion lives in
         // the in-game runtime test suite.
 
         private static GhostPlaybackState BuildPendingState()
         {
-            // Minimal state for the defensive branches — ghost stays null, heatInfos
-            // stays null, so the real TryBuildReentryFx call is never reached.
+            // Minimal state for the defensive branches: ghost stays null, so the real TryBuildReentryFx call is never reached.
             return new GhostPlaybackState
             {
                 vesselName = "TestGhost",
@@ -217,14 +216,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryPerformLazyReentryBuild_HeatInfosNull_ClearsFlagAndLogs()
+        public void TryPerformLazyReentryBuild_NoGhost_ClearsFlagAndLogs()
         {
-            // heatInfos is only nulled by ClearLoadedVisualReferences (which also
-            // clears the pending flag) or by a rebuild in flight. If we somehow land
-            // here with a null it, clearing the flag prevents an infinite retry loop.
+            // No loaded visuals to build on: clearing the flag prevents an infinite retry
+            // loop, and the next load sets it again.
             var engine = new GhostPlaybackEngine(positioner: null);
             var state = BuildPendingState();
-            state.heatInfos = null;
 
             engine.TryPerformLazyReentryBuildForTesting(
                 recIdx: 3, state, vesselName: "NoHeat", bodyName: "Kerbin", altitude: 50_000);
@@ -232,7 +229,19 @@ namespace Parsek.Tests
             Assert.False(state.reentryFxPendingBuild);  // flag cleared
             Assert.Equal(0, engine.FrameLazyReentryBuildCountForTesting);  // no build slot consumed
             Assert.Contains(logLines, l =>
-                l.Contains("[ReentryFx]") && l.Contains("state.heatInfos is null"));
+                l.Contains("[ReentryFx]") && l.Contains("the ghost has no loaded visuals"));
+        }
+
+        // catches: REWATCH-BREAKUP-PIECES-DO-NOT-BURN, the owner's Jool rewatch (2026-12-26): a
+        // ship with no heat-animated part has a null heatInfos, and the build was skipped for good.
+        [Fact]
+        public void TryPerformLazyReentryBuild_ShipWithoutHeatParts_IsNotSkipped()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Ghost", "GhostPlaybackEngine.ReentryFx.cs"));
+            string body = FarWatchSource.Body(src, "private void TryPerformLazyReentryBuild(");
+            Assert.Contains("if (state.ghost == null)", body);
+            Assert.DoesNotContain("heatInfos == null", body);
+            Assert.Contains("GhostVisualBuilder.TryBuildReentryFx(", body);
         }
 
         [Fact]
@@ -292,7 +301,6 @@ namespace Parsek.Tests
             // throttling. Fails if the reset ever loses the new field.
             var engine = new GhostPlaybackEngine(positioner: null);
             var state = BuildPendingState();
-            state.heatInfos = null;  // Force the heatInfos-null defensive path for the actual attempt.
 
             // Frame 1: cap exhausted.
             engine.SetFrameLazyReentryBuildCountForTesting(GhostPlayback.MaxLazyReentryBuildsPerFrame);
@@ -304,11 +312,11 @@ namespace Parsek.Tests
             engine.ResetPerFrameCountersForTesting();
             Assert.Equal(0, engine.FrameLazyReentryBuildCountForTesting);
 
-            // Retry: now walks past the throttle into the heatInfos-null defensive
+            // Retry: now walks past the throttle into the no-ghost defensive
             // path (still no real build — just verifies the throttle gate is released).
             engine.TryPerformLazyReentryBuildForTesting(
                 recIdx: 1, state, vesselName: "T", bodyName: "Kerbin", altitude: 50_000);
-            Assert.False(state.reentryFxPendingBuild);  // cleared by heatInfos-null path
+            Assert.False(state.reentryFxPendingBuild);  // cleared by the no-ghost path
         }
 
         [Fact]

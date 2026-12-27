@@ -33,6 +33,8 @@ slot = 0                                  # the player's seat, 0 to 3
   (`player` in the spec's block).
 - `cs-career-noretakes` (slot 2, RACE-26): Bob in the race of `fixtures/race/campaign-noretakes`,
   which is `cs-career` with "No retakes".
+- `plain-sandbox` (slot 0, RACE-36 and RACE-37) and `plain-science` (slot 0, RACE-40): Ana in the races of
+  `fixtures/race/friend-nearby` and `fixtures/race/science-start`. Neither names a content table.
 - No file here holds a machine path. Staging writes the lane's shared folder over the
   `${raceShared}` token.
 - Slot 0 is the stock KSC, where the campaign fixtures were flown, so no campaign pin

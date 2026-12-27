@@ -80,6 +80,7 @@ namespace Parsek.Tests.Race
         {
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
+            RaceClock.AheadForTesting = TimeSpan.Zero;
             RaceMainThreadTransport.HeldOffline = false;
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
@@ -181,6 +182,22 @@ namespace Parsek.Tests.Race
             Scene(flight, true);
         }
 
+        /// <summary>The end date that staging writes into the shared `race.cfg` and into the save's own, before the <see cref="Overlay"/>.</summary>
+        protected void EndsIn(double seconds)
+        {
+            end = RaceTimestamp.Format(DateTime.UtcNow.AddSeconds(seconds));
+        }
+
+        private string end;
+
+        private void WriteEnd(string folder)
+        {
+            string file = Path.Combine(folder, RaceManifestCodec.RaceFileName);
+            string text = File.ReadAllText(file);
+            Assert.DoesNotContain("endRealTime", text);
+            File.WriteAllText(file, Regex.Replace(text, "(alternateSites = \\S+)", "$1\nendRealTime = " + end));
+        }
+
         /// <summary>
         /// As staging lays it: a race of <c>fixtures/race-overlay/</c> over a campaign fixture, loaded into the
         /// Space Center with the flights and the ledger that fixture has.
@@ -196,6 +213,11 @@ namespace Parsek.Tests.Race
             Copy(Path.Combine(from, "Race"), Path.Combine(SaveDirectory, "Parsek", "Race"));
             string local = Path.Combine(SaveDirectory, "Parsek", "Race", RaceManifestCodec.LocalFileName);
             File.WriteAllText(local, File.ReadAllText(local).Replace("${raceShared}", SharedPath));
+            if (end != null)
+            {
+                WriteEnd(SharedPath);
+                WriteEnd(Path.GetDirectoryName(local));
+            }
             string reason;
             ConfigNode node = ConfigNode.Parse(File.ReadAllText(Path.Combine(from, "race-scenario.cfg"))).GetNode("SCENARIO");
             Assert.True(RaceLinkCodec.TryRead(node, out link, out reason), reason);
@@ -203,8 +225,12 @@ namespace Parsek.Tests.Race
             Scene(false, true);
         }
 
+        // A save that never flew has no flights and no ledger.
         private static void Copy(string from, string to)
         {
+            Directory.CreateDirectory(to);
+            if (!Directory.Exists(from))
+                return;
             foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
             {
                 string copy = Path.Combine(to, file.Substring(from.Length + 1));
@@ -215,14 +241,16 @@ namespace Parsek.Tests.Race
 
         private void LoadCareer()
         {
-            foreach (ConfigNode node in FixtureCorpus.ScenarioNode(career).GetNodes("RECORDING_TREE"))
+            foreach (ConfigNode node in FixtureCorpus.ScenarioNode(career)?.GetNodes("RECORDING_TREE") ?? new ConfigNode[0])
             {
                 RecordingTree tree = RecordingTree.Load(node);
                 RecordingStore.AddCommittedTreeInternal(tree);
                 foreach (Recording rec in tree.Recordings.Values)
                     Commit(rec);
             }
-            Assert.True(Ledger.LoadFromNode(FixtureCorpus.LoadTextNode(Path.Combine(career, "Parsek", "GameState", "ledger.pgld"))));
+            string ledger = Path.Combine(career, "Parsek", "GameState", "ledger.pgld");
+            if (File.Exists(ledger))
+                Assert.True(Ledger.LoadFromNode(FixtureCorpus.LoadTextNode(ledger)));
             foreach (Recording rec in flown)
                 CommitFlown(rec);
             foreach (GameAction row in rows)
@@ -272,7 +300,8 @@ namespace Parsek.Tests.Race
         /// <summary><c>CommitTree</c>: a short hop is flown and committed.</summary>
         /// <param name="letGoOnThePad">It ends as a probe that was let go there: with an orbit of no size.</param>
         /// <param name="sameMission">In the mission of the hop before it, as the flight a Re-Fly is merged with.</param>
-        protected void CommitHop(double startUT, bool letGoOnThePad = false, bool sameMission = false, int seconds = 5)
+        /// <param name="teleported"><c>CheatTeleport</c> took it into an orbit near its end.</param>
+        protected void CommitHop(double startUT, bool letGoOnThePad = false, bool sameMission = false, int seconds = 5, bool teleported = false)
         {
             string id = "rec_" + flown.Count.ToString("x32");
             string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", id);
@@ -281,6 +310,8 @@ namespace Parsek.Tests.Race
                 RecordingId = id, TreeId = sameMission ? flown[flown.Count - 1].TreeId : "tree_" + flown.Count.ToString("x32"), VesselName = "Jumping Flea", ExplicitStartUT = startUT,
                 ExplicitEndUT = startUT + seconds, MergeState = MergeState.Immutable,
             };
+            if (teleported)
+                rec.ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.CheatTeleport, FirstUT = rec.ExplicitEndUT - 2 } };
             if (letGoOnThePad)
             {
                 rec.TerminalStateValue = TerminalState.SubOrbital;
@@ -422,7 +453,7 @@ namespace Parsek.Tests.Race
                     if (TryPlace(flight, ut, out string body, out double altitude))
                     {
                         // A far ghost on a recorded orbit is placed under warp; any other keeps the place it was first put at.
-                        if (flight.OrbitSegments.Count > 0 || !ghostAltitudes.ContainsKey(flight.RecordingId))
+                        if (flight.OrbitSegments.Count > 0 || FromShip.ContainsKey(flight.Header.RecordingId) || !ghostAltitudes.ContainsKey(flight.RecordingId))
                             ghostAltitudes[flight.RecordingId] = altitude;
                         reading.Ghosts.Add(new RivalGhostRow
                         {
@@ -430,6 +461,8 @@ namespace Parsek.Tests.Race
                             Altitude = ghostAltitudes[flight.RecordingId],
                             IconBodyName = body, IconAltitude = altitude,
                             Verdict = RivalLaneFrame.Token(RivalLaneVerdict.Play),
+                            HasMesh = FromShip.ContainsKey(flight.Header.RecordingId),
+                            FromShip = FromShip.TryGetValue(flight.Header.RecordingId, out double metres) ? metres : (double?)null,
                         });
                     }
             List<KeyValuePair<string, string>> payload = TestCommandRivalsReadback.BuildPayload(reading);
@@ -483,6 +516,9 @@ namespace Parsek.Tests.Race
             foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
                 TryPlace(flight, ut, out _, out _);
         }
+
+        /// <summary>The rival ships that stand near enough to be drawn, by recording, with the metres to the player's ship.</summary>
+        protected readonly Dictionary<string, double> FromShip = new Dictionary<string, double>();
 
         private readonly HashSet<string> onMap = new HashSet<string>();
         private readonly Dictionary<string, double> ghostAltitudes = new Dictionary<string, double>();

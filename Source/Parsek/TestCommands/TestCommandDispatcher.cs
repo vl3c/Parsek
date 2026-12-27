@@ -282,8 +282,8 @@ namespace Parsek.TestCommands
         void SafeWriteCrash(ParsedCommand cmd);
         // ----- SpinVessel (D17 persistent-rotation: a spinning vessel to put on rails) -----
         void SpinVessel(ParsedCommand cmd);
-        // ----- StashSlot (the seventh promoted reserved verb: the Unfinished Flights Stash
-        // button, which opens a stable separation leaf for a re-fly) -----
+        // ----- StashSlot (the seventh promoted reserved verb: opens a stable
+        // separation leaf, which keeps its rewind point for a re-fly) -----
         void StashSlot(ParsedCommand cmd);
         // ----- RealSpawn / Recover (the D18 player-action pair: the Real Spawn Control row
         // warp for one recording, and the flight scene's stock Recover button) -----

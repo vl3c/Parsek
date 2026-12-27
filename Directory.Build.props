@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Without this every build leaves the C# compiler server (VBCSCompiler)
+         running for ten minutes with up to 3.8 GB, the size of a KSP copy or of
+         two CI test processes on the PC that flies and tests at the same time. -->
+    <UseSharedCompilation Condition="'$(UseSharedCompilation)' == ''">false</UseSharedCompilation>
+  </PropertyGroup>
+</Project>

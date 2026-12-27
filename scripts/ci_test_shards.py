@@ -9,6 +9,7 @@ then proves no test was dropped and joins the XML files.
 
 Usage:
     python3 scripts/ci_test_shards.py check --reports R1 .. RN --xml X1 .. XN [--filtered]
+        [--first I --of M]
     python3 scripts/ci_test_shards.py merge OUT X1 .. XN
 
 `check` (reports and XML files in shard order) fails, exit 1, when:
@@ -21,6 +22,10 @@ Usage:
     the caller narrowed with -class / -method / -trait / -namespace) its
     results do not cover exactly the classes its report selected, or a class
     has fewer results than the cases the report selected for it.
+With --first I --of M the files are shards I, I+1, .. of M, the ones one machine
+ran (cloud-test.sh CLOUD_TEST_PART): the case counts of all shards cannot be
+added up there, so that one check is left to scripts/ci_test_parts.py, which
+sees every machine's reports.
 It prints one line per shard: tests run, failed, skipped, test time. The run's
 own pass / fail is the processes' exit codes; this check is about coverage.
 
@@ -101,14 +106,16 @@ def summarize_xml(root):
             "classes": classes, "class_counts": class_counts}
 
 
-def check(reports, summaries, filtered=False):
+def check(reports, summaries, filtered=False, first=1, of=None):
     """Coverage problems of a sharded run as a list of strings (empty = good).
     `reports` and `summaries` are in shard order; an entry may be a ShardError
-    instance for a file that could not be read."""
+    instance for a file that could not be read. `summaries` is None when only
+    the reports are looked at. `first` and `of` place the reports in a run
+    with more shards than these; its case counts are then not added up."""
     problems = []
-    count = len(reports)
+    count = of or len(reports)
     good = []
-    for position, report in enumerate(reports, 1):
+    for position, report in enumerate(reports, first):
         if isinstance(report, ShardError):
             problems.append("shard %d/%d: no usable discovery report: %s" % (position, count, report))
             continue
@@ -130,13 +137,14 @@ def check(reports, summaries, filtered=False):
                 if cls in owner:
                     problems.append("class %s is in shard %d and shard %d" % (cls, owner[cls], position))
                 owner[cls] = position
-    for position, summary in enumerate(summaries, 1):
+    for position, summary in enumerate(summaries or [], first):
+        report = reports[position - first] if position - first < len(reports) else None
         if isinstance(summary, ShardError):
             problems.append("shard %d/%d: no usable results: %s" % (position, count, summary))
             continue
-        if filtered or position > len(reports) or isinstance(reports[position - 1], ShardError):
+        if filtered or report is None or isinstance(report, ShardError):
             continue
-        expected = set(reports[position - 1]["classes"])
+        expected = set(report["classes"])
         ran = summary["classes"]
         missing = sorted(expected - ran)
         extra = sorted(ran - expected)
@@ -151,33 +159,35 @@ def check(reports, summaries, filtered=False):
         # row), never fewer: fewer means a selected test produced no result.
         counts = summary.get("class_counts", {})
         short = sorted(cls for cls in expected & ran
-                       if counts.get(cls, 0) < reports[position - 1]["classes"][cls])
+                       if counts.get(cls, 0) < report["classes"][cls])
         if short:
             problems.append("shard %d/%d: %d classes have fewer results than selected cases, e.g. %s"
                             % (position, count, len(short), ", ".join(
-                                "%s (%d of %d)" % (cls, counts.get(cls, 0), reports[position - 1]["classes"][cls])
+                                "%s (%d of %d)" % (cls, counts.get(cls, 0), report["classes"][cls])
                                 for cls in short[:5])))
     return problems
 
 
-def render_summary(reports, summaries):
+def render_summary(reports, summaries, first=1, of=None):
+    count = of or len(summaries)
     lines = []
     total = failed = skipped = 0
-    for position, summary in enumerate(summaries, 1):
-        report = reports[position - 1] if position <= len(reports) else None
+    for position, summary in enumerate(summaries, first):
+        report = reports[position - first] if position - first < len(reports) else None
         cases = "" if report is None or isinstance(report, ShardError) else \
             " (%d cases in %d classes discovered)" % (report["selected"], len(report["classes"]))
         if isinstance(summary, ShardError):
-            lines.append("shard %d/%d: no results%s" % (position, len(summaries), cases))
+            lines.append("shard %d/%d: no results%s" % (position, count, cases))
             continue
         total += summary["total"]
         failed += summary["failed"]
         skipped += summary["skipped"]
         lines.append("shard %d/%d: %d tests, %d failed, %d skipped, %.1f s test time%s"
-                     % (position, len(summaries), summary["total"], summary["failed"],
+                     % (position, count, summary["total"], summary["failed"],
                         summary["skipped"], summary["time"], cases))
     discovered = [r["discovered"] for r in reports if not isinstance(r, ShardError)]
-    lines.append("all shards: %d tests, %d failed, %d skipped%s"
+    lines.append(("all shards" if count == len(summaries) else "these shards")
+                 + ": %d tests, %d failed, %d skipped%s"
                  % (total, failed, skipped,
                     "; assembly has %d discovered cases" % discovered[0] if discovered else ""))
     return "\n".join(lines) + "\n"
@@ -220,6 +230,8 @@ def main(argv=None):
     check_parser.add_argument("--xml", nargs="+", required=True)
     check_parser.add_argument("--filtered", action="store_true",
                               help="the run was narrowed by a filter: skip the per-class results check")
+    check_parser.add_argument("--first", type=int, default=1, metavar="I", help="the first file is shard I (default 1)")
+    check_parser.add_argument("--of", type=int, metavar="M", help="of M shards (default: as many as files)")
     merge_parser = sub.add_parser("merge", help="join the shards' xUnit XML files")
     merge_parser.add_argument("out")
     merge_parser.add_argument("xml", nargs="+")
@@ -246,14 +258,21 @@ def main(argv=None):
             summaries.append(summarize_xml(read_xml(path)))
         except ShardError as error:
             summaries.append(error)
-    sys.stdout.write(render_summary(reports, summaries))
-    problems = check(reports, summaries, args.filtered)
+    of = args.of or len(reports)
+    if args.first < 1 or args.first + len(reports) - 1 > of:
+        print("ci_test_shards: %d shards from %d on do not fit in %d" % (len(reports), args.first, of))
+        return 2
+    sys.stdout.write(render_summary(reports, summaries, args.first, of))
+    problems = check(reports, summaries, args.filtered, args.first, of)
     for problem in problems:
         print("COVERAGE: %s" % problem)
     if problems:
         print("ci_test_shards: the shards did not cover the suite exactly once (%d problems)" % len(problems))
         return 1
-    print("ci_test_shards: every discovered case was in exactly one shard")
+    if of > len(reports):
+        print("ci_test_shards: these %d of %d shards ran what they selected" % (len(reports), of))
+    else:
+        print("ci_test_shards: every discovered case was in exactly one shard")
     return 0
 
 

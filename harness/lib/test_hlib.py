@@ -1254,7 +1254,7 @@ class SpecValidationRejectTests(unittest.TestCase):
         # carried a physics verb.
         # 43 / 5 after DeleteRecording's removal (2026-09-26), a REMOVAL by one.
         # 44 / 4 after StashSlot, a PROMOTION by one (both numbers move, in opposite
-        # directions): the Recordings table's Stash button, consumed by RF-20.
+        # directions), first consumed by RF-20.
         # 46 / 4 after the D18 player-action pair (RealSpawn / Recover), an ADDITION
         # by two: the reserved envelope never carried a spawn or a recovery verb.
         # 47 / 4 after TrackingStationRecover, an ADDITION by one: the Tracking
@@ -11527,8 +11527,15 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-25-retake-by-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RCB-1's mission from `cs-career-mc1` (stock-tree) with the committed folder `flown-orbit` RCA-1 left: Bob goes back from day 3 to his launch of day 2 and takes both of Ana's firsts, and a debug-menu gain of day 3 marks his save from then on (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0417",
         "RACE-26-no-retakes-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RACE-25's flight in the race folder `campaign-noretakes`, whose house rule is No retakes: Bob's earlier dates are marked seen first and Ana keeps both rows (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0434",
         "RACE-27-refly-seen-by-rival.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `cs-career-mun4` (stock-tree) with the committed folder `campaign-rival`: Ana shares a flight, flies it again in a Re-Fly, during which nothing is shared, and Cora's game has the replacement after the merge (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0415",
+        "RACE-42-saves-need-parsek.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a save of the game has the lock on the disk, stock refuses it with Parsek's readers off, and with them it opens from the Load window, with F9 and from the main menu (multiplayer R7-11). LIVE-PROVEN 2026-12-27 (98 s)",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
+        "RACE-36-beside-a-friends-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the committed race folder `friend-nearby`: a teleport puts the player 300 m behind a rival's station and the in-game cell RaceRivalBeside watches it, before and over the end of its flight. AUTHORED 2026-12-27; owed: the first flight",
+        "RACE-37-beside-a-friends-lander.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `mun-landing-recorded` (stock-tree) with the committed race folder `friend-nearby`: a rival's lander comes down 30 m from the player's own on the Mun, with a flag, and stands there 99 days later. AUTHORED 2026-12-27; owed: the first flight",
+        "RACE-38-back-after-weeks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `weeks-away`: thirty flights of three rivals come in at one look and play while the player warps over 45 days. AUTHORED 2026-12-27; owed: the first flight",
+        "RACE-39-shared-pad-new-suit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with an empty race folder: two players launch from the desert pad at one time, one kerbal is outside, and its player takes a new name and suit in between. LIVE-PROVEN 2026-12-27 (211 s, second flight)",
+        "RACE-40-science-game.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `cs-science-flea` (stock-tree) with the committed race folder `science-start`: a science game of two players, in which the joiner has the other's flights and none of her science or tech. AUTHORED 2026-12-27; owed: the first flight",
+        "RACE-41-game-ends-in-flight.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `campaign-rival` and an end date five minutes after staging: the game ends while the player is on her pad. AUTHORED 2026-12-27; owed: the first flight",
         "RACE-7-holder-change-folder-update.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `holder-gen1`: Ada starts over in the race, the folder becomes `holder-gen2` in the running Space Center, and after Sync now the board has Bela on the row Ada held, with one message (multiplayer T-32). LIVE-PROVEN on its first flight, 2026-12-24_0311",
         "RCA-1-first-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0) and a stage of the race campaign, generated by tools/build_race_campaign.py from campaigns/schedules/race-mun.toml (multiplayer T-50): Ana flies CS-4 at site 0 on day 3 and holds the first two rows of the board. LIVE-PROVEN 2026-12-24, the structure facets armed since its second reading",
         "RCB-1-earlier-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0) and a stage of the race campaign, generated by tools/build_race_campaign.py from campaigns/schedules/race-mun.toml (multiplayer T-50): Bob flies CS-4 at site 2 on day 2, from the folder RCA-1 left, and takes both rows. LIVE-PROVEN 2026-12-24, the structure facets armed since its second reading",
@@ -20386,10 +20393,11 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
         self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
         self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
+        self.assertIn('internal const string AxisUtKey = "%s";' % hlib.CHEATTELEPORT_AXISUT_KEY, text)
         self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
         self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
-                          hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
+                          hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY, hlib.CHEATTELEPORT_AXISUT_KEY),
                          hlib.CHEATTELEPORT_ARG_KEYS)
         self.assertIn('internal const string OrbitOp = "orbit";', text)
         self.assertIn("internal const double BudgetSeconds = %r;"
@@ -20451,6 +20459,11 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "0"}))
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
+        self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "axisUT": "1234.5"}))
+        for op, bad in (("orbit", "1234.5"), ("orbit-direct", "soon"), ("orbit-direct", "inf")):
+            with self.subTest(op=op, axisUT=bad):
+                self.assertIn("cheatteleport-axisut-arg-invalid",
+                              v(0, {"op": op, "body": "Mun", "sma": "300000", "axisUT": bad})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
@@ -25715,7 +25728,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                 "state": "true"}))
         # A window with no scalar state names the ones that have it.
         errors = hlib.validate_ui_action_step(
-            0, {"op": "state", "window": "kerbals", "key": "archived",
+            0, {"op": "state", "window": "logistics", "key": "archived",
                 "state": "true"})
         self.assertTrue(
             any("state-unsupported-window" in e for e in errors), errors)
@@ -27094,6 +27107,10 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-23, 2026-12-23. The same local fixture; its subject is a ghost past a section's last
         # sample and careerCompare.
         "MRW-23-rewatch-ghost-past-section-tail.toml",
+        # MRW-24, 2026-12-26. The operator-local `jool-probes` (V's Steam career with his Jool
+        # mission); its subject is the step to a coasting probe and the reentry effects of a
+        # break-up's pieces, which no recording-invariant finding of that career speaks to.
+        "MRW-24-rewatch-coasting-probe-and-breakup.toml",
         # MRW-18, 2026-12-21. The same local fixture on steam-mirror; its subject is the terrain
         # sphere of a body the watch left, and careerCompare.
         "MRW-18-rewatch-return-terrain-steam-mods.toml",
@@ -27104,6 +27121,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # Steam career, months of recordings); its subject is the playback flags pass's chain
         # index and pass time, which no recording-invariant finding of that career speaks to.
         "CQI-1-chain-index-steam-career.toml",
+        # LLS-1, 2026-12-26. MWS-1's sibling on the same save, for the Timeline, the Kerbals
+        # flights and the Recordings tab.
+        "LLS-1-long-lists-scroll-steam-career.toml",
         # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
         # a flight frame cost in that career.
         "SVC-1-save-and-frame-cost-steam-career.toml",
@@ -33551,6 +33571,29 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
             self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
         self.assertEqual("board", self.consts["BoardKindToken"])
 
+    def test_the_race_timeline_log_line_prefix_facts_and_keys_are_byte_equal(self):
+        """kind=racetimeline's lines are written by `TestCommandRaceTimelineReadback`, a sibling
+        file (multiplayer R7-06); read it as code the same way."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesRaceTimeline.cs")
+        self.assertTrue(os.path.isfile(path), "the race timeline read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_LOG_PREFIX, consts["LogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_FACTS,
+                         (consts["PlayerFact"], consts["EventFact"]))
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_WHAT,
+                         (consts["LaunchWhat"], consts["MilestoneWhat"]))
+        for name, want in (("PlayerLogLineKeys", hlib.LISTHANDLES_RACETIMELINE_PLAYER_LOG_KEYS),
+                           ("EventLogLineKeys", hlib.LISTHANDLES_RACETIMELINE_EVENT_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("racetimeline", self.consts["RaceTimelineKindToken"])
+
     def test_the_route_log_line_prefix_and_keys_are_byte_equal(self):
         self.assertEqual(hlib.LISTHANDLES_ROUTE_LOG_PREFIX,
                          self.consts["RouteLogLinePrefix"])
@@ -34461,6 +34504,10 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-16-refused-load-modded-kerbin.toml",
                          "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml",
                          "RACE-33-flyby-outside-flight.toml",
+                         "RACE-36-beside-a-friends-station.toml",
+                         "RACE-37-beside-a-friends-lander.toml", "RACE-38-back-after-weeks.toml",
+                         "RACE-39-shared-pad-new-suit.toml", "RACE-40-science-game.toml",
+                         "RACE-41-game-ends-in-flight.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -34469,7 +34516,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-26-no-retakes-rewind.toml",
                          "RACE-27-refly-seen-by-rival.toml",
                          "RACE-14-scoring-marks.toml",
-                         "RACE-28-older-saves-refused.toml",
+                         "RACE-28-older-saves-refused.toml", "RACE-42-saves-need-parsek.toml",
                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
                          "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
                          "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
@@ -34756,12 +34803,13 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
-                            "RACE-28-older-saves-refused.toml": 1,
+                            "RACE-28-older-saves-refused.toml": 1, "RACE-42-saves-need-parsek.toml": 1,
                             "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
                             "RACE-30a-first-evening.toml": 1, "RACE-30b-first-evening.toml": 1,
                             "RACE-32a-two-synced-folders.toml": 1, "RACE-32b-two-synced-folders.toml": 1,
                             "RACE-27-refly-seen-by-rival.toml": 1,
                             "RACE-12-flown-rival-campaign.toml": 1,
+                            "RACE-39-shared-pad-new-suit.toml": 2, "RACE-40-science-game.toml": 1,
                             "RACE-19-setup-screens.toml": 2, "RACE-29-gameplay-mods.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
@@ -35071,6 +35119,11 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-13a, RACE-13b (T-34): first flown together, armed and green, 2026-12-24_0555.
     # RACE-30 to RACE-32, both halves of each: authored 2026-12-26, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
+                             "RACE-36-beside-a-friends-station.toml",
+                             "RACE-37-beside-a-friends-lander.toml",
+                             "RACE-38-back-after-weeks.toml",
+                             "RACE-39-shared-pad-new-suit.toml", "RACE-40-science-game.toml",
+                             "RACE-41-game-ends-in-flight.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",
@@ -35107,7 +35160,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # flight: two players' saves, one race. SITES-3 cannot: it removes the first race's folder,
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
-    # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder. RACE-29 (R1-28) takes
+    # 2026-12-24_0207), RACE-28 (R1-29) and RACE-42 (R7-11): one player each, in an empty folder. RACE-29 (R1-28) takes
     # the race out of its run save, so the produced save has no player of its own. RACE-33 (R7-05) arms with
     # its first green flight.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
@@ -35117,7 +35170,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
                                    "RACE-29-gameplay-mods.toml",
-                                   "RACE-28-older-saves-refused.toml",
+                                   "RACE-28-older-saves-refused.toml", "RACE-42-saves-need-parsek.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 
     # The committed specs that arm the structure facets (`[expectations.race.structure]

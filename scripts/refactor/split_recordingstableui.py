@@ -104,16 +104,16 @@ AREAS = collections.OrderedDict([
             "BuildGroupTreeData",
         ])),
     ("UnfinishedFlights", (
-        "Unfinished Flights: the virtual group, the Fly / Stash / Seal buttons and their "
+        "Unfinished Flights: the virtual group, the Fly / Seal buttons and their "
         "click handlers, rewind-route and rewind-point resolution and the archive refusal.",
         [
             "CollectUnfinishedFlightsForTreeGroup", "DrawVirtualUnfinishedFlightsGroup",
             "DrawUnfinishedFlightRewindButton", "DrawDisabledUnfinishedFlightRewindButton",
-            "DrawStashSealUnfinishedFlightButtons", "HandleStashUnfinishedFlightClick",
+            "DrawSafeEndingFlySealButtons", "DrawFlySealButtons",
             "HandleSealUnfinishedFlightClick", "UnfinishedFlightRewindRoute",
             "ResolveUnfinishedFlightRewindRoute", "IsArchiveRefusedForUnfinishedFlight",
             "BuildGroupArchiveRefusedMessage", "TryResolveUnfinishedFlightRewindPoint",
-            "TryResolveStashableUnfinishedFlightRewindPoint", "IsUnfinishedFlightCandidateShape",
+            "TryResolveSafeEndingRewindPoint", "IsUnfinishedFlightCandidateShape",
             "IsVisibleUnfinishedFlight",
         ])),
     ("RewindColumns", (
@@ -122,7 +122,7 @@ AREAS = collections.OrderedDict([
         [
             "DrawLegacyRewindForwardCell", "DrawMissionRewindForwardButton",
             "MissionRewindForwardVisible", "DrawReFlyColumnCell",
-            "ClearLegacyRewindSuppressionForOwnerRow", "SetStashSealInReFlyColumnState",
+            "ClearLegacyRewindSuppressionForOwnerRow", "NoteSafeEndingFlySealShown",
             "ReFlyColumnAction", "ResolveReFlyColumnAction", "ShouldShowForwardButton",
             "ShouldShowLegacyRewindButton", "ShouldShowGroupLegacyRewindButton",
             "IsTimeTargetShownByEnclosingRow", "ResolveChildEnclosingTimeTargets",

@@ -19,6 +19,8 @@ namespace Parsek
         /// <summary>The layout of the SHARED trajectory file.</summary>
         internal int FormatVersion;
         internal int SchemaGeneration;
+        /// <summary>The name of the place it was launched from; null for a flight that does not begin at a launch.</summary>
+        internal string LaunchSite;
         /// <summary>Cheat, debug and test tools used while it was flown (<c>TOOL</c>).</summary>
         internal readonly List<StandingMark> Tools = new List<StandingMark>();
         /// <summary>Parts outside the counted sets on its path (<c>UNCOUNTED</c>).</summary>

@@ -1,0 +1,183 @@
+schema = 1
+id = "RACE-39-shared-pad-new-suit"
+tier = "operator"
+# =====================================================================================
+# THE SAME LAUNCH SITE AT THE SAME TIME, A FRIEND'S KERBAL OUTSIDE, AND A NEW NAME AND SUIT IN BETWEEN (multiplayer;
+# docs/dev/plans/multiplayer/r7-owner-review.md section 6, gap 4; design
+# docs/dev/design-competitive-multiplayer.md 7.3, 7.7, 7.8). AUTHORED 2026-12-27, LIVE-PROVEN 2026-12-27.
+#
+# WHAT IT PROVES. A sandbox game in which the other launch sites may be used, so both players have the desert pad.
+#   Ana   launches there at 600 s, and her pilot climbs out and lets go; she shares the flight
+#   Bob   has it, under the name Ana and in her first suit
+#   Ana   changes her name and her suit in the Settings window, by the controls a player uses
+#   Bob   has the new name on the board without a new flight, launches another ship from the same pad and is there
+#         when she is: her ship and her kerbal stand among his, solid to nothing, and the kerbal wears the new suit.
+#         When her flight ends the pad is his alone: nothing that is left on a launch site is shown (design 7.3)
+#
+# WHAT IT DOES NOT PROVE. How the suit looks on a kerbal (a picture is taken), and a kerbal walking about.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race39LaneLogTests (xUnit) plays the steps with two saves and a
+# folder on the disk; the lines of the ghosts are written by the seam's own code over made-up rows, since the flight is
+# only made in KSP. Each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `uiaction setup` refused at `#3`: the third suit is not the third control of the page. The lane's own.
+#   - Bob's board still says Ana: the changed look did not go out with her next visit. A product defect. That it does
+#     not go out in the visit it was changed in, not even with "Sync now", is known: the exchange takes the look when a
+#     scene begins, and the page says "once your game has been shared again".
+#   - `Ghost kerbal: look=0`: an old flight keeps the old suit. By design a rival wears what they wear now; a product
+#     defect.
+#   - one ghost instead of two: the pilot outside is not shown. Read `recs` first: under 2 the flight was shared
+#     without him.
+#   - the kerbal alone at 15 s: her ship's recording is cut 10 s after its last event, and it is kept in view while the
+#     rest of her mission goes on beside it (RivalLeftover.LastBesideUT; found by this lane, 2026-12-27). A product defect.
+#   - `ghosts=1` or more after the end: something of hers is left on the pad. A product defect: the next launch of any
+#     player stands in it.
+#   - `vessel=true`: the reading compares places within 1 cm; two ships of the same height on one pad would give it.
+#     Bob's Kerbal X is another ship than her Jumping Flea for that.
+#
+# TIME. One boot, two new games, three loads, two launches, about 80 s at normal speed: about 350 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - nothing is flown but a few seconds on a pad; (2) UTs from the
+# lane's own marks; (3)-(5) no burns or coasts; (6) retry none; (7) recordings {0,0}: the save the lane was staged
+# with stays as it was; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "Two players on one launch site: Ana's pilot climbs out on the desert pad, she takes a new name and suit, and Bob, who launches there at the same time, sees her ship and her kerbal in the new suit, and an empty pad when her flight is over."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-39", "sandbox", "new-game", "save-switch", "editor", "eva", "launch-site", "rivals", "ui"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: 4 LoadGame and 2 RaceSetup 300 each, 4 sync 60, 2 GoToEditor 120, 2 LaunchFromEditor 180, StartRecording 180,
+# EvaExit 120, 5 WarpToUT, CommitTree, 2 ExitToSpaceCenter and SaveGame 120 each = 4020; runtime 4400 adds the reads
+# and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Ana: from the desert pad, with her pilot outside ----
+  { cmd = "RaceSetup",        args = { action = "create", race = "One Pad", name = "Ana", folder = "${raceShared}", mode = "SANDBOX", preset = "Normal", look = "0", sites = "on", as = "fresh-sandbox-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "600" },                                         expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", args = { site = "Desert_Launch_Site" },                        expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "EvaExit",          args = { release = "true" },                                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race39-a-outside" },  label = "out",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${out.ut+40}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "SaveGame",                                                                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race39-a-shared" },                          expect = "OK" },
+
+  # ---- Bob joins and has it ----
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-sandbox-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "SaveGame",                                                                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race39-b-joined" },                          expect = "OK" },
+
+  # ---- Ana takes another name and the third suit ----
+  { cmd = "LoadGame",         args = { save = "fresh-sandbox-a", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction",         args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "settings" },                   expect = "OK" },
+  { cmd = "UiAction",         args = { op = "setup", setupAct = "open", setupFrom = "settingsPlayer", setupThen = "ChangePlayer" }, expect = "OK" },
+  { cmd = "UiAction",         args = { op = "setup", setupAct = "type", setupLabel = "Your name:", setupText = "Anja" }, expect = "OK" },
+  { cmd = "UiAction",         args = { op = "setup", setupAct = "pick", setupLabel = "#3" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race39-new-suit" },                         expect = "OK" },
+  { cmd = "UiAction",         args = { op = "setup", setupAct = "press", setupLabel = "Save", setupThen = "Closed" }, expect = "OK" },
+  # The exchange takes her look when a visit begins, so the visit after the change is the one that shares it.
+  { cmd = "LoadGame",         args = { save = "fresh-sandbox-a", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race39-a-changed" },                         expect = "OK" },
+
+  # ---- Bob on the same pad when she is there ----
+  { cmd = "LoadGame",         args = { save = "fresh-sandbox-b", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race39-b-has-it" },                          expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Kerbal X" },               expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", args = { site = "Desert_Launch_Site" },                        expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "${out.ut}" },                                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "${out.ut+15}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race39-one-pad" },                          expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race39-b-sees-her" },                        expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${out.ut+60}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race39-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["create", "join", "two-saves", "launch-rules", "rival-ghosts", "beside-a-rival", "look-change"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- Ana's flight from the desert pad, with the pilot outside, is shared ----
+  "\\[Race\\] Create: raceId=\\S+ playerId=p_[0-9a-f]{32} save=\\S+-a slot=0 look=0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=\\d+ site=Desert_Launch_Site [\\s\\S]*?evaexit complete kerbal=[^\\n]* released=true [\\s\\S]*?MISSIONMARK label=race39-a-outside ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[2-9] rivals=0\\s[\\s\\S]*?MISSIONMARK label=race39-a-shared ut=",
+
+  # ---- Bob has it, hers under the first name and in the first suit ----
+  "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=(\\d+) rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race39-a-shared ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=(p_[0-9a-f]{32}),\\1,\\2,([1-9]\\d*)/\\4\\s[\\s\\S]*?listhandles rival index=0 player=\\S+ slot=0 look=0 [\\s\\S]*?listhandles board player index=\\d id=\\3 name='Ana' [\\s\\S]*?MISSIONMARK label=race39-b-joined ut=",
+
+  # ---- she changes both, and shares that ----
+  "MISSIONMARK label=race39-b-joined ut=[\\s\\S]*?\\[Race\\] Look changed: name=changed look=0 to 2\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[2-9] rivals=1 [\\s\\S]*?MISSIONMARK label=race39-a-changed ut=",
+
+  # ---- he has the new name and suit, with the same flights ----
+  "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=(\\d+) rivals=1 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race39-a-changed ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=(p_[0-9a-f]{32}),\\1,\\2,([1-9]\\d*)/\\4\\s[\\s\\S]*?listhandles rival index=0 player=\\S+ slot=0 look=2 [\\s\\S]*?listhandles board player index=\\d id=\\3 name='Anja' [\\s\\S]*?MISSIONMARK label=race39-b-has-it ut=",
+
+  # ---- on the same pad: her ship and her kerbal, dressed anew ----
+  "MISSIONMARK label=race39-b-has-it ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=\\d+ site=Desert_Launch_Site [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=2\\s(?:[\\s\\S]*?listhandles rivalGhost index=\\d rec=\\S+ player=\\S+ body=Kerbin alt=\\d+ verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=\\d{1,2}\\s){2}[\\s\\S]*?MISSIONMARK label=race39-b-sees-her ut=",
+  "MISSIONMARK label=race39-b-has-it ut=[\\s\\S]*?\\[RaceLooks\\] Ghost kerbal: look=2 recorded=kerbalEVA\\S* part=kerbalEVA\\S* suit=[\\s\\S]*?MISSIONMARK label=race39-b-sees-her ut=",
+
+  # ---- her flight is over: the pad is his ----
+  "MISSIONMARK label=race39-b-sees-her ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race39-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
+  # No kerbal of hers wears the old suit once she changed it.
+  "MISSIONMARK label=race39-a-changed ut=[\\s\\S]*Ghost kerbal: look=[013]",
+  "\\[Race\\] Look change refused: ",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 4400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

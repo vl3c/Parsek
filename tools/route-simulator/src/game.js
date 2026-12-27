@@ -96,8 +96,7 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     T0: g.from,
     stops,
     ships: g.ships,
-    flown: g.flown[g.flown.length - 1],
-    home: replay == "route" && fliesHome(g),
+    flown: replay == "route" ? upToTheLastStop(g) : g.flown[g.flown.length - 1],
     note: [
       wrongSay(wrongs(g), g.launches.length),
       (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2],
@@ -109,10 +108,11 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
 }
 // The time between two of today's launches, which is how often it delivers: several ships under way at once can arrive in another order than they left.
 const mean = (L) => (L.length > 1 ? (L[L.length - 1] - L[0]) / (L.length - 1) : null);
-// does the recorded flight go on after its last dock? A ship of a route ends there
-function fliesHome(g) {
-  const kinds = g.flown.filter((_, i) => i % 2 == 0 && i + 2 < g.flown.length).map((k) => g.parts[k][0]);
-  return kinds.slice(kinds.lastIndexOf("l")).some((k) => "tod".includes(k));
+// How long the recorded flight took until it docked for the last time, where a ship of a route ends too.
+function upToTheLastStop(g) {
+  let end = g.flown[g.flown.length - 1];
+  for (let i = 0; i + 2 < g.flown.length; i += 2) if (g.parts[g.flown[i]][0] == "l") end = g.flown[i + 1];
+  return end;
 }
 // how long every part of the recorded flight took: { part: [seconds, ...] }
 function lengths(parts) {
@@ -271,7 +271,9 @@ const stopName = (s) => (s && s.at.name ? nm(s.at) : "its next stop");
 function whatGame(p) {
   const z = p.game,
     b = the(z.b),
-    docks = z.after && z.after.game.kind == "l" && z.next,
+    docks = docksAt(p),
+    // it stands in the station's orbit already
+    beside = docks && z.kind == "c" && Math.abs(z.lap / docks.T - 1) < 0.01,
     laps = z.lap ? (p.b - p.a) / z.lap : 0;
   const from = z.before && z.before.game.b,
     to = z.after && z.after.game.b;
@@ -287,7 +289,9 @@ function whatGame(p) {
       return to && to != z.b && O[to].par == z.b
         ? `Flies ${from && from != z.b && O[from].par == z.b ? `from ${the(from)} ` : ""}to ${the(to)}`
         : docks ? `Flies to ${stopName(z.next)}` : `Flies to its next orbit round ${b}`;
-    case "c": return `Circles ${b}${laps > 0.95 ? `, ${nf(laps, 1)} laps of ${dur(z.lap)}` : ""}${docks ? ` and closes in on ${stopName(z.next)}` : ""}`;
+    case "c":
+      if (laps > 0.98) return `Circles ${b}, ${nf(laps, 1)} laps of ${dur(z.lap)}${docks ? `, and closes in on ${stopName(z.next)}` : ""}`;
+      return docks ? `${beside ? "Closes in on" : "Coasts to"} ${stopName(z.next)}` : `Coasts round ${b}`;
     case "w ground": return "Waits on the ground";
     case "w edge": return `Hangs still at the edge of ${b}'s space`;
     case "w leaving": return `Hangs still at the edge of ${b}'s space before it leaves`;
@@ -298,12 +302,12 @@ function whatGame(p) {
 function whyGame(p) {
   const z = p.game,
     say = [];
-  if (z.kind[0] == "w") say.push(z.kind == "w ground" ? "until the game launches it" : z.kind == "w orbit" ? "the recording stands still meanwhile" : z.kind == "w on" ? "the way takes that much longer than in your flight" : "until the next part of the flight fits");
+  if (z.kind[0] == "w") say.push(z.kind == "w ground" ? "until the game launches it" : z.kind == "w orbit" && addsLaps(z) ? "laps that your flight did not have" : z.kind == "w orbit" || z.kind == "w on" ? "the way takes that much longer than in your flight" : "until the next part of the flight fits");
   else if (z.was != null) {
     const d = z.all - z.was;
-    if (Math.abs(d) > Math.max(30, 0.02 * z.was)) say.push(`${dur(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than in your flight`);
+    if (Math.abs(d) > Math.max(30, 0.02 * z.was)) say.push(moreLaps(p) ? `${dur(d)} of it on added laps` : `${dur(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than in your flight`);
   }
-  if (z.kind != "c" && z.burn >= 20) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
+  if (z.burn >= 20 || (z.kind == "c" && z.burn >= 1)) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
   if (z.jump) say.push(`the ship jumps ${km(Math.round(z.jump / 1e3))} before it`);
   if (z.corner) {
     const [b, deg, off] = z.corner,
@@ -328,3 +332,22 @@ function whyGameFlies(G, Q) {
   const idle = c - lasts;
   return `One flight takes ${dur(tot)}. The next ${loop() ? "copy" : "ship"} leaves ${idle > 0.05 * c ? `${dur(idle)} on average after it is over, when the next launch fits.` : "as soon as it is over."}`;
 }
+// ---- "How each trip is timed", where the launches are the game's own. The words of today.js tell what its estimate does, and that is behind the game
+// in places: there it waits for a moon to come back, or does not time a trip at all. m: a trip of methods() (methods.js). Gives { old, st } anew.
+const SEEN = "Timed by the game itself: any wait is in the list of parts above.",
+  AHEAD = [
+    ["Waits until both moons are back at their recorded places.", (m) => GAME[m.id].turned],
+    ["Waits until the moon is back at its recorded place.", ({ l }) =>
+      O[l.X.b].par == l.Y.b
+        ? "Leaves the moon when the place it flies to will be there on arrival, or takes a little longer on the way for that. The way is turned to where the moon is when the ship leaves it."
+        : "Leaves so that the moon is in place on arrival. The whole flight is turned to where the moon is now, with one burn on the way when the moon is tilted."],
+    ["Waits far out until the other moon is back at its recorded place.", () => "Arrives when the other moon is in place: the way there takes longer for that, or the ship waits far out."],
+    ["As recorded, not timed.", () => SEEN],
+    ["Not worked out.", () => SEEN],
+    ["Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves", () => "A new path for every launch window. Leaves"],
+    [" This picture still shows the older game: flown as recorded, with the planets where they happen to be.", () => ""],
+  ],
+  asPlayed = (m) => ({
+    old: AHEAD.reduce((s, [a, b]) => (s.includes(a) ? s.replace(a, b(m)).replace(" The station it leaves is not timed.", "") : s), m.old),
+    st: m.st.replace(", more often than shown here", "").replace("Not built.", "Built, without circling at either end."),
+  });

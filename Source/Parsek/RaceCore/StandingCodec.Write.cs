@@ -109,6 +109,7 @@ namespace Parsek
                 AddIfSet(row, KeyGhost, rec.Ghost);
                 row.AddValue(KeyRecordingFormatVersion, Number(rec.FormatVersion));
                 row.AddValue(KeyRecordingSchemaGeneration, Number(rec.SchemaGeneration));
+                AddIfSet(row, KeyLaunchSite, rec.LaunchSite);
                 AddMarks(row, NodeTool, KeyKind, KeyDetail, rec.Tools);
                 AddMarks(row, NodeUncounted, KeyWhy, KeyName, rec.Uncounted);
             }

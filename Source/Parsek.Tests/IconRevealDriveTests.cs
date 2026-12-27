@@ -322,7 +322,7 @@ namespace Parsek.Tests
             ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(Pid, 51);
             Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(Pid, 51, out _, out _));
 
-            string source = ReadParsekSource("Ghost/GhostMapPresence.StateVectors.cs");
+            string source = SourceScanText.StripCSharpComments(ReadParsekSource("Ghost/GhostMapPresence.StateVectors.cs"));
             string body = source.Substring(source.IndexOf("void ForceImmediateIconDrive(", StringComparison.Ordinal));
             int drop = body.IndexOf("DropStockConicSeedOfEarlierFrame(", StringComparison.Ordinal);
             // The orbit applied is put back in between: the refresh drove it off with the old seed.

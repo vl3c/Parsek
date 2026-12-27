@@ -9,7 +9,7 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// The middle-stop render of a stop made of several docks at one vessel (todo
-    /// ROUTES-FINISH-1-0-6 item A7, <c>docs/dev/plans/plan-route-repeated-docking.md</c>
+    /// ROUTES-FINISH-1-0-6 item A7, <c>docs/dev/done/plans/plan-route-repeated-docking.md</c>
     /// PR 4, defect D3). The transport docks at depot A, undocks, docks back into depot A
     /// (a two-parent Dock [transport, depot leg]) and undocks again before flying on to
     /// depot C. The depot's leg between the undock and the re-dock, and its leg after the

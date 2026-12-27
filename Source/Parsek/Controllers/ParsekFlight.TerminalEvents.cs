@@ -487,7 +487,10 @@ namespace Parsek
             // the end at the destroy UT, and no terminal orbit or surface position. The captured
             // orbit / position describe a vessel that no longer exists; keeping them gave the same
             // ending two different payloads depending on which path wrote it.
-            rec.MarkDestroyedAtTerminal(pending.capturedUT, "ApplyTerminalDestruction");
+            // The destroy refresh's eager stamp already said whether the vessel exploded; it is why
+            // the cache was refused (already finalized) and this path runs, so it is kept.
+            rec.MarkDestroyedAtTerminal(pending.capturedUT, "ApplyTerminalDestruction",
+                quietEnd: rec.QuietDestroyedEnd);
             ParsekLog.Verbose("Flight",
                 $"Applied terminal destruction to recording {rec.RecordingId}: Destroyed at " +
                 $"UT={pending.capturedUT.ToString("F1", CultureInfo.InvariantCulture)} " +

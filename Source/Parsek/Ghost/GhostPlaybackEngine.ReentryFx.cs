@@ -225,17 +225,16 @@ namespace Parsek
                 return;  // Flag stays true — retry next frame while still in atmosphere.
             }
 
-            // Defensive: heatInfos is only nulled by ClearLoadedVisualReferences (which
-            // also clears our pending flag) or by a full rebuild path. If we somehow
-            // land here with a null it, clear the flag so we don't burn CPU every
-            // frame on an impossible build, and let the subsystem self-heal on the
-            // next rebuild.
-            if (state.heatInfos == null)
+            // No ghost to build on (its visuals were unloaded): clear the flag, the next load sets
+            // it again. A null heatInfos is no reason to skip: it only says that no part of the
+            // ship has a heat animation (a probe core with a battery, a break-up piece), and such
+            // a ship burns like any other.
+            if (state.ghost == null)
             {
                 state.reentryFxPendingBuild = false;
-                ParsekLog.VerboseRateLimited("ReentryFx", $"lazy-noheat-{recIdx}",
-                    $"Lazy reentry build skipped for #{recIdx} \"{vesselName}\" — " +
-                    $"state.heatInfos is null (rebuild likely in flight); clearing flag", 5.0);
+                ParsekLog.VerboseRateLimited("ReentryFx", $"lazy-noghost-{recIdx}",
+                    $"Lazy reentry build skipped for #{recIdx} \"{vesselName}\" - " +
+                    $"the ghost has no loaded visuals; clearing flag", 5.0);
                 return;
             }
 

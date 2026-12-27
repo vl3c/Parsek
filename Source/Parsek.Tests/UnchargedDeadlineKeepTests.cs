@@ -153,7 +153,7 @@ namespace Parsek.Tests
         public void ThePatchKeepsThemBeforeItPicksWhatLeavesStocksList()
         {
             // PatchContractsCore needs a live ContractSystem, so its order is read from source.
-            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(
+            string source = SourceScanText.ReadCode(Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "GameActions", "KspStatePatcher.Contracts.cs")));
             int keep = source.IndexOf("= AddUnchargedDeadlineKeeps(", StringComparison.Ordinal);

@@ -5,6 +5,7 @@ using Parsek.Display;
 using Parsek.Logistics;
 using Parsek.Reaim;
 using Parsek.Tests.Generators;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests
@@ -89,6 +90,12 @@ namespace Parsek.Tests
         // flight as recorded.
         private void AssertEveryLaunchHoldsTogether(Loop loop, int count, double burnLimit)
         {
+            if (loop.Schedule?.LadderGrid is MoonMeeting meeting)
+            {
+                Assert.True(meeting.MeetsGroundsAlone && meeting.Moon.Bends != null, Why());
+                AssertPlayedWhole(loop, count);
+                return;
+            }
             TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => at.RotationPeriod(b.bodyName);
             MoonTurn moon = loop.Moon;
             Assert.True(moon?.Bends != null, Why());
@@ -190,6 +197,73 @@ namespace Parsek.Tests
             Assert.True(burns >= count && edges >= count, burns + " " + edges + " " + moved + " " + grounds + " " + Why());
         }
 
+        // The bodies of this test as the game's own, to play a flight on the live clock.
+        private LoopWorld World()
+        {
+            LoopWorldBody[] rows = LoopWorld.StockTable().Where(r => at[r.Name] != null || r.Parent == null).ToArray();
+            return LoopWorld.From(rows.Where(r => r.Parent == null).Concat(at.Names.Where(n => at[n].Parent != null).Select(n =>
+            {
+                MoonSystemBodies.Body b = at[n];
+                return new LoopWorldBody
+                {
+                    Name = n, Parent = b.Parent, Sma = b.Sma, Ecc = b.Ecc, IncDeg = b.Inc, LanDeg = b.Lan, ArgPeDeg = b.ArgPe,
+                    MeanAnomalyAtEpoch = b.MeanAnomaly, Radius = b.Radius, Mu = b.GravParameter, RotationPeriod = b.RotationPeriod,
+                    Soi = b.SoiRadius, TidallyLocked = b.Locked,
+                };
+            })).ToArray());
+        }
+
+        // The same for a flight that waits on its way for the ground of its moon (MissionLoopUnitBuilder.TwoGrounds): its launches
+        // stand on no even grid, so they are played on the live clock. No step in the path that was not recorded, every ground
+        // touched where it was, and every dropped stage beside the ship, whose path it was given, as long as both fly.
+        private void AssertPlayedWhole(Loop loop, int count)
+        {
+            using (LoopWorld world = World())
+            {
+                var flight = new LoopFlight
+                {
+                    World = world, Name = loop.Tree.TreeName, Tree = loop.Tree, Trees = new List<RecordingTree> { loop.Tree },
+                    Committed = loop.Committed, Mission = loop.Mission, Unit = loop.Unit, Units = loop.Units, NowUT = loop.Unit.SpanEndUT,
+                };
+                RuleAudit.Film film = RuleAudit.Play(flight, count);
+                AuditResult audit = film.Result;
+                Assert.True(audit.Launches.Count == count && audit.WorstJump < 200.0, audit.Table() + Why());
+                Assert.True(audit.Launches.All(l => l.Missing.Count == 0 && l.Unplaced.Count == 0), audit.Table());
+
+                // Asked while it stands there: these made-up flights are on the ground the instant their last orbit ends.
+                int[] cycles = audit.Launches.Select(l => (int)l.Cycle).ToArray();
+                foreach (int m in loop.Unit.MemberIndices)
+                    foreach (TrackSection stay in loop.Committed[m].TrackSections.Where(t => t.environment == SegmentEnvironment.SurfaceStationary))
+                        foreach (int cycle in cycles)
+                        {
+                            TrajectoryPoint p = stay.frames[0];
+                            Assert.True(film.When(cycle, 0.5 * (stay.startUT + stay.endUT), out double live, out _), "launch " + cycle + " never stands at " + p.bodyName);
+                            Assert.True(film.Where(cycle, live, out ProbeGhost ship), ship.Reason);
+                            Assert.InRange((ship.Pos - world.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude, 0.0, 5.0);
+                        }
+
+                var probe = new ReplayProbe(flight);
+                int beside = 0;
+                foreach (int s in Enumerable.Range(0, loop.Committed.Count).Where(i => loop.Committed[i].IsDebris))
+                    foreach (int cycle in cycles)
+                        for (int i = 1; i < 20; i++)
+                        {
+                            Recording stage = loop.Committed[s];
+                            double ut = stage.StartUT + i / 20.0 * (stage.EndUT - stage.StartUT);
+                            if (!film.When(cycle, ut, out double live, out _))
+                                continue;
+                            var shown = new List<ProbeGhost>();
+                            probe.DroppedStage(s, live, shown);
+                            ProbeGhost dropped = Assert.Single(shown);
+                            Assert.True(film.Where(cycle, live, out ProbeGhost ship) && dropped.Placed, dropped.Reason);
+                            double apart = (dropped.Pos - ship.Pos).magnitude;
+                            Assert.True(apart < 20.0, stage.RecordingId + " launch " + cycle + " at " + ut.ToString("R") + ": " + apart.ToString("R") + " m\n" + Why());
+                            beside++;
+                        }
+                Assert.True(beside >= 10 * count * loop.Committed.Count(r => r.IsDebris), beside.ToString());
+            }
+        }
+
         // The five recorded flights to moons that no turn alone brings back to their places.
         [Theory]
         [InlineData("minmus-orbit-recorded", 33.0)]
@@ -269,8 +343,9 @@ namespace Parsek.Tests
                 Dropped(MoonFlight.Part(ship, "tank", 11u, flight.LeaveUT - 500.0, flight.LeaveUT - 1.0)),
                 Dropped(MoonFlight.Part(ship, "stage", 12u, parting, ship.EndUT - 3000.0)));
             AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.Limit.BurnMetersPerSecond ?? 0.0);
-            Assert.Equal(new[] { 4242u, 12u }, loop.Moon.Bends.All.Select(b => b.Ship).OrderByDescending(p => p));
-            Assert.All(loop.Moon.Bends.All, b => Assert.True(b.StartUT >= parting));
+            MoonTurn moonTurn = loop.Moon ?? ((MoonMeeting)loop.Schedule.LadderGrid).Moon;
+            Assert.Equal(new[] { 4242u, 12u }, moonTurn.Bends.All.Select(b => b.Ship).OrderByDescending(p => p));
+            Assert.All(moonTurn.Bends.All, b => Assert.True(b.StartUT >= parting));
         }
 
         // catches: a ship recorded against the one beside it, aimed away from it. Such a flight keeps its windows.
@@ -292,12 +367,15 @@ namespace Parsek.Tests
         }
 
         // catches: the map icon of a ship on its way back drawn for one frame at the recorded edge of the moon's space.
+        // One that stays in orbit there leaves when the moon stands as recorded; one that lands waits for the ground of both.
         [Theory]
-        [InlineData("Minmus")]
-        [InlineData("Gilly")]
-        public void AtTheMoonsEdge_OneOrbitIsDrawnUpToTheNext(string moon)
+        [InlineData("Minmus", true)]
+        [InlineData("Gilly", true)]
+        [InlineData("Minmus", false)]
+        [InlineData("Gilly", false)]
+        public void AtTheMoonsEdge_OneOrbitIsDrawnUpToTheNext(string moon, bool lands)
         {
-            var flight = new MoonFlight(at, moon) { ComesBack = true };
+            var flight = new MoonFlight(at, moon) { ComesBack = true, Lands = lands };
             Recording ship = flight.Build();
             int holes = 0;
             for (int i = 1; i < ship.OrbitSegments.Count; i++)
@@ -311,12 +389,13 @@ namespace Parsek.Tests
                 }
             Assert.True(holes >= 2);
             Loop loop = Fly(flight, ship);
-            Assert.True(loop.Moon?.Bends != null, Why());
-            List<double> launches = Launches(loop, 6);
-            foreach (double launch in launches)
+            MoonTurn aimed = lands ? (loop.Schedule?.LadderGrid as MoonMeeting)?.Moon : loop.Moon;
+            Assert.True(aimed?.Bends != null, Why());
+            for (long cycle = 0; cycle < 6; cycle++)
             {
-                Assert.True(loop.Moon.TryGetAimedSegments(ship.RecordingId, ship.OrbitSegments,
-                    new MoonLaunch(launch - loop.Unit.SpanStartUT), out List<OrbitSegment> drawn, out _));
+                Assert.True(loop.Schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch));
+                Assert.True(aimed.TryGetAimedSegments(ship.RecordingId, ship.OrbitSegments,
+                    launch.Meeting?.OfTheMoon ?? new MoonLaunch(launch.LaunchUT - loop.Unit.SpanStartUT), out List<OrbitSegment> drawn, out _));
                 for (int i = 1; i < drawn.Count; i++)
                     if (drawn[i].bodyName != drawn[i - 1].bodyName)
                         Assert.Equal(drawn[i].startUT, drawn[i - 1].endUT);

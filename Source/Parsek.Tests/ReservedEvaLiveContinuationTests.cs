@@ -63,7 +63,7 @@ namespace Parsek.Tests
         [Fact]
         public void OrphanPlacement_ReadsWhoIsOutside()
         {
-            string src = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+            string src = SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Crew", "CrewReservationManager.cs")));
             Assert.Contains("SelectKerbalsKeptOutside(ReadLiveEvaVessels(playerShip)", src);

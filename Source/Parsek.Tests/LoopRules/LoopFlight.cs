@@ -180,7 +180,7 @@ namespace Parsek.Tests.LoopRules
                 again.Mission = Mission.Load(node);
             }
             ForgetBuilds();
-            MissionLoopUnitBuilder.ForgetToursForTesting();
+            ForgetSearches();
             World.TellStationsAnewAt(ut);
             if (again.Route != null)
                 again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
@@ -189,21 +189,28 @@ namespace Parsek.Tests.LoopRules
 
         internal static void ForgetBuilds()
         {
-            ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.ForgetWindowsForTesting();
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
         }
 
-        // What the launches found for a tour do not say: the bodies they were found among. A search is seconds of work and
-        // finds the same launches again, so the tests of one flight share it, as the scenes of one game do.
-        private static string toursFoundIn;
+        // What the launches found for a tour or a moon's turn do not say: the bodies they were found among. A search is seconds
+        // of work and finds the same launches again, so the tests of one flight share it, as the scenes of one game do.
+        private static string searchedIn;
 
-        private static void KeepToursOf(LoopWorld world)
+        private static void KeepSearchesOf(LoopWorld world)
         {
-            if (toursFoundIn != world.Numbers)
-                MissionLoopUnitBuilder.ForgetToursForTesting();
-            toursFoundIn = world.Numbers;
+            if (searchedIn != world.Numbers)
+                ForgetSearches();
+            searchedIn = world.Numbers;
+        }
+
+        /// <summary>Forgets the launches found so far, for a test of how much is searched for.</summary>
+        internal static void ForgetSearches()
+        {
+            MissionLoopUnitBuilder.ForgetToursForTesting();
+            ReaimPlaybackResolver.Shared.ResetForTesting();
         }
 
         /// <summary>The same loop or route after a change to its recordings.</summary>
@@ -225,7 +232,7 @@ namespace Parsek.Tests.LoopRules
         internal LoopFlight Build()
         {
             World.BuildUT = NowUT;
-            KeepToursOf(World);
+            KeepSearchesOf(World);
             GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
             PlaybackRows.Publish(all.Ships?.Rows);
             ships = null;

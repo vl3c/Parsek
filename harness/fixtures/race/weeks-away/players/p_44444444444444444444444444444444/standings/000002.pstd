@@ -1,0 +1,107 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_44444444444444444444444444444444
+	exportedRealTime = 2026-12-11T18:03:00Z
+	prevSeq = 1
+	prevHash = 318c7da20f5ae8a137bee81f7998462d6b73252275e71771463e34d655db75e9
+	frontierUT = 123000
+	LOOK
+	{
+		displayName = Dan
+		look = 3
+		siteSlot = 3
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = dan-0
+			tree = tree-dan-0
+			startUT = 30600
+			endUT = 31000
+			prec = fcdd233cb666fb49
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dan-1
+			tree = tree-dan-1
+			startUT = 117000
+			endUT = 123000
+			prec = 54508140db297f52
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-dan-0
+			hash = 871a086c0ffb5382
+			proof = c327f5bb7104077e0f3f8958b66fd8cb7aea1e5b789624061fc61c50918c7c32
+		}
+		TREE
+		{
+			id = tree-dan-1
+			hash = d1cb5b32c3283fb4
+			proof = 0b81f491eb5366584a55a0abc9e29612f3981db337ee6c0d72113792890cd2a3
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 117200
+			recordingId = dan-1
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 30760
+			recordingId = dan-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = dan-1
+			fromUT = 123000
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = dan-0
+			name = Dan Hopper 0
+		}
+		VESSEL
+		{
+			id = dan-1
+			name = Dan Orbiter 1
+		}
+		MISSION
+		{
+			id = tree-dan-0
+			name = Dan Hopper 0
+		}
+		MISSION
+		{
+			id = tree-dan-1
+			name = Dan Orbiter 1
+		}
+	}
+}
+// parsek-proof 1538 dc5207cebdb861a5199f5cae680ea0141c59bb36240895ca30bdc02864694299

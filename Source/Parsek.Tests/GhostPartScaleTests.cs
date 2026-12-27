@@ -250,7 +250,7 @@ namespace Parsek.Tests
         [Fact]
         public void StrutPistonAndWheelFollowStocksOwnRules()
         {
-            string Source(string file) => SourceTextCache.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            string Source(string file) => SourceScanText.ReadCode(Path.Combine(AppContext.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file));
             Assert.Contains("distance * prefab.scaleFactor);", Source("GhostVisualBuilder.cs"));
             Assert.Contains("info.stowedPos + (axis * value);", Source("GhostPlaybackLogic.Robotics.cs"));
@@ -283,7 +283,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheBuilderScalesTheModelNodeBeforeAnythingReadsIt()
         {
-            string text = SourceTextCache.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            string text = SourceScanText.ReadCode(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Ghost", "GhostVisualBuilder.cs"));
             int body = text.IndexOf("private static bool AddPartVisuals(", StringComparison.Ordinal);
             int at = text.IndexOf("ApplyPartScale(modelNode.transform, partSize", body, StringComparison.Ordinal);

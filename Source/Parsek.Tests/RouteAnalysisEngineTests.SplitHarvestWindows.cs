@@ -7,7 +7,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Step A of docs/dev/plans/plan-route-loop-start-choice.md (logistics D13 revised): an
+    /// Step A of docs/dev/done/plans/plan-route-loop-start-choice.md (logistics D13 revised): an
     /// optimizer split keeps a recording's harvest windows (each on the half holding its
     /// StartUT) but still voids the run manifest, so the harvest presence gate keeps the cut
     /// tree on the legacy analysis and nothing a route is built from changes.

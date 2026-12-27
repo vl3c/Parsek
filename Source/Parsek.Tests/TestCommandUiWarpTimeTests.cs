@@ -261,7 +261,11 @@ namespace Parsek.Tests
             string ui = ReadSource("UI", "TimelineWindowUI.cs");
             Assert.Contains("if (warpToTimeClicked)\n                ExecuteWarpToTimeClick(flight, inFlight);",
                 ui.Replace("\r\n", "\n"));
-            Assert.Equal(1, CountOf(ui, "WarpToTimeController.RequestWarp("));
+            // The second request is the Space Race window's "Warp to..." (ITimelineWindow.AskForWarp),
+            // which asks for its own date and never for the typed one.
+            Assert.Equal(1, CountOf(ui, "WarpToTimeController.RequestWarp(warpYear, warpDay, warpHour, warpMinute,"));
+            Assert.Equal(1, CountOf(ui, "WarpToTimeController.RequestWarp(1, day, hour, minute,"));
+            Assert.Equal(2, CountOf(ui, "WarpToTimeController.RequestWarp("));
             Assert.Equal(2, CountOf(ui, "ResolveWarpToTimeButtonState(inFlight,"));
             Assert.Equal(2, CountOf(ui, "ExecuteWarpToTimeClick(flight, inFlight)"));
 

@@ -1,0 +1,155 @@
+schema = 1
+id = "RACE-37-beside-a-friends-lander"
+tier = "operator"
+# =====================================================================================
+# A FRIEND LANDS BESIDE MY SHIP ON THE MUN, PLANTS A FLAG AND STAYS (multiplayer;
+# docs/dev/plans/multiplayer/r7-owner-review.md section 6, gap 2; design
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, NEVER FLOWN.
+#
+# WHAT IT PROVES. Ana flies the lander she has standing on the Mun (`mun-landing-recorded`), taken over in the
+# Tracking Station as a player does. Bob's shared lander comes down 30 m west of it:
+#   24160 s         it is on its way down, over the ground
+#   24315 s         it stands, and the flag Bob's pilot planted at 24300 s stands between the two ships
+#   24385 - 24403 s the recording ends at 24400 s and what it left takes over in the same place, in every frame
+#   2141040 s       99 days later the two ships and the flag stand as they stood; her own ship was not touched
+# It is no vessel and touches nothing: her ship is `LANDED` at the end, and stock logs no crash and no explosion.
+#
+# WHAT IT DOES NOT PROVE. A landing flown by hand on the very spot of a friend's ship; what is not solid cannot
+# stop it (`colliders=0`). How the ship and the flag look is for the eye: three pictures, all by daylight (2141040 s
+# is 15 of the Mun's days of 141115.4 s after 24310 s).
+#
+# THE FOLDER. `fixtures/race/friend-nearby` (RaceFixtureFolders.FriendNearby). Its generator gives the lander and the
+# flag the height of the ground where Ana's ship stands. The ground 30 m west is not measured, so either can hover or
+# stand in the ground by the slope between: read the pictures with that in mind, it is the fixture's.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race37LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `fromShip=none` at 24315 s: a lander right beside the player has no model. A product defect.
+#   - `fromShip` far from 31: the ghost stands at another place than its data (over 100 m: the wrong frame). A product
+#     defect.
+#   - no `RaceRivalBeside OK` with `blank=` above 0: the lander is gone for some frames when its recording ends.
+#   - the ghost missing after 99 days with `leftovers=2`: what a friend left does not outlive a long warp. A product defect.
+#   - `switchclick failed`: the harness's own way into the flight (FLY-1).
+#   - the count of recordings one over or under: the segment that the Tracking Station's Fly begins, dropped again
+#     here; the window is unmeasured.
+#
+# TIME. One boot, the Tracking Station, one flight scene, a warp of 99 days: about 240 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - nothing is flown; (2) explicit UTs; (3)-(5) no burns or
+# coasts; (6) retry none; (7) the recordings window is from FW-6 and EVA-10; (8) operator, as every race lane; (9)
+# flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "A friend's lander and flag beside my own ship on the Mun: Bob's shared lander comes down 30 m from Ana's, stays when its recording ends, and both still stand there 99 days later."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-37", "tracking-station-fly", "rivals", "mun", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-nearby"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/plain-sandbox"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 300, sync 60, GoToTrackingStation 120, SimulateStockSwitchClick 300, 5 WarpToUT 120, the long
+# one 300, RunTests 180 = 1860; runtime 2200 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race37-synced" },                            expect = "OK" },
+
+  # ---- into her lander on the Mun; the segment the Fly begins is dropped ----
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2708531065" },            expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race37-on-the-mun" },                        expect = "OK" },
+
+  # ---- he comes down beside her ----
+  { cmd = "WarpToUT",         args = { ut = "24150" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "24160", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race37-coming-down" },                      expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race37-coming-down" },                       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "24315" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "24320", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race37-landed" },                           expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race37-landed" },                            expect = "OK" },
+
+  # ---- his recording ends ----
+  { cmd = "WarpToUT",         args = { ut = "24380" },                                       expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "RaceRivalBeside" },                       expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race37-stays" },                             expect = "OK" },
+
+  # ---- 99 days later ----
+  { cmd = "WarpToUT",         args = { ut = "2141040" },                                     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",         args = { ut = "2141045", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race37-99-days" },                          expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race37-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "sandbox", "scene-ksc", "scene-ts", "scene-flight"]
+D19 = ["rival-ghosts", "beside-a-rival", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 11, max = 13 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category of one cell; the pattern requires its batch line and the line the cell writes after the last check, which a skipped cell does not write"
+required = [
+  # ---- she has both of his flights, and flies her own ship ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\d+ rivals=1 rival1=p_2{32},2,2,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race37-synced ut=[\\s\\S]*?switchclick complete site=ts targetPid=2708531065 [^\\n]*activeVesselPid=2708531065 switched=true[\\s\\S]*?MISSIONMARK label=race37-on-the-mun ut=",
+
+  # ---- he is over the ground beside her ----
+  "MISSIONMARK label=race37-on-the-mun ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=bob-lander player=p_222222 body=Mun alt=\\d{4,5} verdict=play [^\\n]*vessel=false colliders=0 commNet=false [\\s\\S]*?MISSIONMARK label=race37-coming-down ut=",
+
+  # ---- he stands, with his flag ----
+  "MISSIONMARK label=race37-coming-down ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=bob-lander player=p_222222 body=Mun alt=38[45]\\d verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=(?:2[5-9]|3\\d)\\s[\\s\\S]*?MISSIONMARK label=race37-landed ut=",
+  "MISSIONMARK label=race37-coming-down ut=[\\s\\S]*?\\[RivalLane\\] flag up player=p_2{32} rec=bob-lander body=Mun lat=0\\.7746 lon=-124\\.6945 [\\s\\S]*?MISSIONMARK label=race37-landed ut=",
+
+  # ---- the end of the recording is not seen ----
+  "MISSIONMARK label=race37-landed ut=[\\s\\S]*?RaceRivalBeside OK: rec=bob-lander away=\\d+ [^\\n]*overEnd=true\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalBeside scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race37-stays ut=",
+
+  # ---- and after 99 days ----
+  "MISSIONMARK label=race37-stays ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=bob-lander player=p_222222 body=Mun alt=38[45]\\d verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=(?:2[5-9]|3\\d)\\s[\\s\\S]*?MISSIONMARK label=race37-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  # Her ship is not hit by what is only seen (stock logs both).
+  "MISSIONMARK label=race37-on-the-mun ut=[\\s\\S]*(?: Exploded!! - blast awesomeness| collided into )",
+]
+
+[runtime]
+budgetSeconds = 2200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

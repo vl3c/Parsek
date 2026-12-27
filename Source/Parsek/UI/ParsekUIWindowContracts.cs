@@ -26,6 +26,10 @@ namespace Parsek
         void InvalidateCache();
         void SubscribeTimelineDataChanged();
         void UnsubscribeTimelineDataChanged();
+        /// <summary>A warp to a date can be asked for now: none is pending, and no mission is rewatched.</summary>
+        bool CanAskForWarp { get; }
+        /// <summary>Another window's way to the confirm dialog of "Warp to time", by a date of the game's clock.</summary>
+        void AskForWarp(double ut);
     }
 
     internal interface IKerbalsWindow

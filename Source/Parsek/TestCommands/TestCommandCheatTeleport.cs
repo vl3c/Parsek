@@ -45,7 +45,10 @@ namespace Parsek.TestCommands
     /// (<see cref="FlightRecorder.OnCheatTeleport"/>), the game staying on the timeline.
     /// SINGLE-PHASE: OK <c>op=orbit-direct body= sma= vessel= from= to= ut=</c> once the call
     /// returned, logged as <c>cheatteleport direct:</c>. <c>confirm=1</c> is refused
-    /// (<c>cheatteleport-confirm-arg-invalid</c>: there is no dialog to press).</para>
+    /// (<c>cheatteleport-confirm-arg-invalid</c>: there is no dialog to press). The optional
+    /// <c>axisUT=</c> says when the ship crosses the direction the orbit's angles are counted from;
+    /// without it that is now. With it a lane puts the ship at a known place of the orbit whatever
+    /// the frame the step runs in.</para>
     /// </summary>
     internal static class TestCommandCheatTeleport
     {
@@ -54,6 +57,7 @@ namespace Parsek.TestCommands
         internal const string BodyKey = "body";
         internal const string SmaKey = "sma";
         internal const string ConfirmKey = "confirm";
+        internal const string AxisUtKey = "axisUT";
         internal const string OrbitOp = "orbit";
         internal const string DirectOrbitOp = "orbit-direct";
 
@@ -72,6 +76,7 @@ namespace Parsek.TestCommands
         internal const string SmaArgMissingReason = "cheatteleport-sma-arg-missing";
         internal const string SmaArgInvalidReason = "cheatteleport-sma-arg-invalid";
         internal const string ConfirmArgInvalidReason = "cheatteleport-confirm-arg-invalid";
+        internal const string AxisUtArgInvalidReason = "cheatteleport-axisut-arg-invalid";
         internal const string NoActiveVesselReason = "cheatteleport-no-active-vessel";
         internal const string BodyNotFoundReason = "cheatteleport-body-not-found";
         internal const string SmaBelowSurfaceReason = "cheatteleport-sma-below-surface";
@@ -85,6 +90,7 @@ namespace Parsek.TestCommands
             "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
             "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
             "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+            "cheatteleport-axisut-arg-invalid",
             "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
             "cheatteleport-sma-below-surface", "cheatteleport-refused",
             "cheatteleport-not-intercepted",
@@ -131,6 +137,30 @@ namespace Parsek.TestCommands
             sma = parsed;
             confirm = parsedConfirm;
             return null;
+        }
+
+        /// <summary>Parses the optional <c>axisUT=</c>, which only <c>op=orbit-direct</c> takes; null on success or the refusal reason.</summary>
+        internal static string ParseAxisUT(string rawOp, string rawAxisUT, out double? axisUT)
+        {
+            axisUT = null;
+            if (rawAxisUT == null)
+                return null;
+            double parsed;
+            if (!IsDirect(rawOp) || !double.TryParse(rawAxisUT, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
+                || double.IsNaN(parsed) || double.IsInfinity(parsed))
+                return AxisUtArgInvalidReason;
+            axisUT = parsed;
+            return null;
+        }
+
+        /// <summary>The mean anomaly at <paramref name="ut"/>, in radians from 0 to a full turn, of a ship on a circular orbit
+        /// that crosses the reference direction at <paramref name="axisUT"/>; 0 without one.</summary>
+        internal static double MeanAnomaly(double? axisUT, double ut, double sma, double gravParameter)
+        {
+            if (!axisUT.HasValue)
+                return 0.0;
+            double turns = (ut - axisUT.Value) * Math.Sqrt(gravParameter / (sma * sma * sma)) / (2.0 * Math.PI);
+            return (turns - Math.Floor(turns)) * 2.0 * Math.PI;
         }
 
         /// <summary>

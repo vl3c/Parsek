@@ -1,0 +1,132 @@
+schema = 1
+id = "RACE-41-game-ends-in-flight"
+tier = "operator"
+# =====================================================================================
+# THE GAME'S END DATE PASSES WHILE I FLY (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md section 6, gap 6;
+# design docs/dev/design-competitive-multiplayer.md 9.5, 9.6). AUTHORED 2026-12-27, NEVER FLOWN.
+#
+# WHAT IT PROVES. The game ends five minutes after the harness stages it. Ana looks at the folder and launches
+# before that, is on her pad while the end passes, then reaches the orbit and commits:
+#   before     the board is not final, and nobody is told anything
+#   after      at the Space Center her flight is shared as always, but her orbit came after the end and is marked
+#              so. Bob keeps the first orbit although her date in the game is 900 s before his, he wins, and she is
+#              told that once.
+#
+# WHAT IT DOES NOT PROVE. Whether the end should be told in the flight: nothing in a flight says it today, the first
+# exchange at the Space Center does (named in r7-owner-review.md for V). The teleport marks her date as well
+# (`tool:CheatTeleport`), so it is the mark `after-the-end` and the final board that prove the end, not the holder.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race41LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder with an end that passes in the middle; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `Final board` before `race41-flying`: the boot took longer than the 300 s. A harness matter: give `endDate` more
+#     and the wait on the pad as much more.
+#   - no `after-the-end` mark, and her launch less than 60 s after the staging: the 240 s on the pad ended before the
+#     end. The same.
+#   - the message twice: the end is told at every visit of the Space Center. A product defect.
+#
+# TIME. One boot, one launch, 240 s at normal speed on the pad: about 420 s expected. The wait is the lane's subject:
+# the end is a date of the real clock.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - a teleport stands in for the ascent; (2) UTs from the lane's
+# own marks; (3)-(5) no burns or coasts, the one long wait is named above; (6) retry none; (7) recordings {1,3}: her
+# flight; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "The end date of the game passes while Ana is in a flight: her orbit counts no more, Bob keeps his and wins, and she is told once, back at the Space Center."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-41", "career", "editor", "teleport", "milestone", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/campaign-rival"
+endDate = "now+300"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 300, 3 sync 60, GoToEditor 120, LaunchFromEditor 180, StartRecording 180, WarpToUT 360 and 120,
+# CommitTree 120, ExitToSpaceCenter 120 = 1680; runtime 2000 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race41-before" },                            expect = "OK" },
+
+  # ---- the end passes on her pad ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race41-flying" },     label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+240}", maxRate = "1" },                expect = "OK", budget = 360 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race41-in-orbit" },   label = "orbit",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${orbit.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+
+  # ---- at the Space Center she is told ----
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race41-told" },                             expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race41-after" },                             expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race41-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["scoring-marks", "end-in-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 3 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- before the end Bob holds the first orbit, on a board that is not final ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_2{32},3,3,([1-9]\\d*)/\\1\\s[\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=1200 [\\s\\S]*?MISSIONMARK label=race41-before ut=",
+
+  # ---- she reaches the orbit after it, and shares the flight ----
+  "MISSIONMARK label=race41-flying ut=[\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(?!1 )\\d+ ownFlights=[1-9]\\d* rivals=1 [\\s\\S]*?MISSIONMARK label=race41-after ut=",
+
+  # ---- too late: her date is marked, and he keeps the first ----
+  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=1200 points=\\S+ marks='[^'\\n]*p_1{32}@[0-9.]+:after-the-end[^\\n]*\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
+  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message posted: The \\w+ is over: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The end is not there before the flight, and is told once.
+  "(?:Final board: | is over: )[\\s\\S]*MISSIONMARK label=race41-flying ut=",
+  " is over: [\\s\\S]* is over: ",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 2000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -51,7 +51,7 @@ The tree restore (`.TreeRestore`: its coroutines and the statics `ParsekScenario
 
 ## PlaybackRows.cs
 
-`Recording/PlaybackRows.cs` - the rows a scene draws ghosts by (design `docs/dev/plans/plan-ships-at-every-window.md`).
+`Recording/PlaybackRows.cs` - the rows a scene draws ghosts by (design `docs/dev/done/plans/plan-ships-at-every-window.md`).
 
 - `PlaybackRows.All` is the committed list followed by the rows of the further ships of looped flights between planets, a supply route's included. While no flight has several ships it is the committed list object itself.
 - A row of a further ship is a shallow clone (`Recording.CreateShipRow`) under ids of its own (`#ship<j>` on the recording, chain, branch point and tree id): state kept by row index, recording id or chain id stays apart for every ship, and the flight data is shared.

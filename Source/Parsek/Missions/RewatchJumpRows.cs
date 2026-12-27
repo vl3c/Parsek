@@ -245,14 +245,14 @@ namespace Parsek
 
         /// <summary>
         /// A line's last piece plays the explosion at its end: Destroyed, not a quiet end (stock
-        /// deleted it under its chutes, owner ruling Q14) and not a linked old tip (split rule v4
+        /// deleted it under its chutes, owner ruling Q14, or a mod removed it whole) and not a linked old tip (split rule v4
         /// 5.4: its kept Destroyed is a chain seam). The same three facts
         /// <c>GhostPlaybackEngine.TriggerExplosionIfDestroyed</c> reads, from the recording.
         /// </summary>
         internal static bool EndPlaysExplosion(Recording last, bool lastIsLinkedOldTip)
         {
             return last != null && last.TerminalStateValue == TerminalState.Destroyed
-                && !last.QuietDestroyedEnd && !lastIsLinkedOldTip;
+                && !RemovedPieceEnding.IsQuietDestroyedEnd(last) && !lastIsLinkedOldTip;
         }
 
         /// <summary>

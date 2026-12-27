@@ -58,6 +58,9 @@ namespace Parsek.TestCommands
 
         /// <summary>The ghost relays for the player's CommNet. Must never be true.</summary>
         internal bool InCommNet;
+
+        /// <summary>Metres from the player's ship to the ghost as both stand in the scene; null without a mesh or a ship.</summary>
+        internal double? FromShip;
     }
 
     /// <summary>Everything <c>ListHandles kind=rivals</c> reads from the live game.</summary>
@@ -106,7 +109,7 @@ namespace Parsek.TestCommands
         /// <summary>The keys of a ghost's line after <c>index=</c> and <c>rec=</c>, in the same way.</summary>
         internal static readonly string[] RivalGhostLogLineKeys =
         {
-            "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet", "iconBody", "iconAlt",
+            "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet", "iconBody", "iconAlt", "fromShip",
         };
 
         /// <summary>
@@ -163,6 +166,7 @@ namespace Parsek.TestCommands
                 bool hasIcon = !string.IsNullOrEmpty(row.IconBodyName);
                 payload.Add(Kv(prefix + "iconBody", hasIcon ? row.IconBodyName : NoneValue));
                 payload.Add(Kv(prefix + "iconAlt", hasIcon ? row.IconAltitude.ToString("F0", ic) : NoneValue));
+                payload.Add(Kv(prefix + "fromShip", row.FromShip.HasValue ? row.FromShip.Value.ToString("F0", ic) : NoneValue));
             }
             return payload;
         }

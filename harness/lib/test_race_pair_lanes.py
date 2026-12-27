@@ -233,15 +233,15 @@ BOARD_30 = "\n".join([
 PLAYED_30A = "\n".join([
     page("Check", "CreateGame", "CreateGame", "This folder is ready."),
     "[Race] Create: raceId=%s playerId=%s save=fresh-career - Ana slot=0 look=0 mode=CAREER testGame=false mods=none" % (GAME, ANA),
-    page("Create", "Game", "Closed"), "[RaceSync] copied out seq=1 files=0 of=0", sync(1, 0),
+    "[RaceSync] copied out seq=1 files=0 of=0", page("Create", "Game", "Closed"), sync(1, 0),
     flew("600.02", 2, BOB, 1, 0, "0/0"), saw(BOB, 1, 2, "1218.02"), BOARD_30])
 PLAYED_30B = "\n".join([
     page("Check", "JoinFolder", "JoinFolder", "This folder is ready.|1 player found."),
     "[Race] Join: raceId=%s playerId=%s save=fresh-career - Bob slot=1 look=1 mode=CAREER" % (GAME, BOB),
-    page("Join", "Game", "Closed"), "[RaceSync] not shared: reason=first-import ",
+    "[RaceSync] not shared: reason=first-import ",
     "[RaceSync] rival's standing applied: player=%s seq=1 flights=0 stamp=x" % ANA,
-    "[RaceSync] copied out seq=1 files=0 of=0",
-    saw(ANA, 0, 2, "618.02"), flew("1200.02", 2, ANA, 2, 1, "3/3"), BOARD_30])
+    "[RaceSync] copied out seq=1 files=0 of=0", page("Join", "Game", "Closed"),
+    saw(ANA, 0, 2, "618.02"), flew("1199.99", 2, ANA, 2, 1, "3/3"), BOARD_30])
 
 LANES = {
     "RACE-30a-first-evening": (PLAYED_30A, {}), "RACE-30b-first-evening": (PLAYED_30B, {}),

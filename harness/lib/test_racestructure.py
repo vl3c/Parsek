@@ -86,12 +86,14 @@ class CleanFolderTests(_Base):
             "enddate-between": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             # Flown in a game (RCA-1): Ana shared three times, Bob has joined.
             "flown-orbit": [(0, 3, 3, 3, 2, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
+            "friend-nearby": [(0, 0, 0, 0, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "holder-gen1": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen2": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "holder-gen3": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 3, 3, 3, 2, 0, 0, 0)],
             "noretakes-seen-first": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "pair-handshake": [],
             "rival-station": [(0, 3, 3, 3, 2, 0, 0, 0)],
+            "science-start": [(0, 0, 0, 0, 0, 0, 0, 0)],
             # Cora's first share is gone: her one gap.
             "scoring-marks": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 3, 3, 3, 2, 0, 0, 0),
                               (2, 1, 2, 2, 0, 0, 0, 0)],
@@ -101,6 +103,8 @@ class CleanFolderTests(_Base):
             # Cora's third names a second that was changed since, and has a newer format.
             "three-rivals-faults": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 1, 2, 1, 0, 1, 0, 1),
                                     (2, 2, 3, 2, 1, 1, 1, 1)],
+            "weeks-away": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 10, 10, 10, 9, 0, 0, 0),
+                           (1, 10, 10, 10, 9, 0, 0, 0), (3, 10, 10, 10, 9, 0, 0, 0)],
         }
         self.assertEqual(sorted(want), sorted(n for n in os.listdir(FIXTURES)
                                               if os.path.isdir(os.path.join(FIXTURES, n))))

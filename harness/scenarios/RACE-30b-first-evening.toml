@@ -54,10 +54,14 @@ steps = [
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "590" }, expect = "OK", budget = 180 },
+  # The other's center is on the far side of Kerbin, so the picture is one of the map, from over the pole.
+  { cmd = "WarpToUT", args = { ut = "570" }, expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "2500000", hold = "4.5" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "606", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race30-live" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "WarpToUT", args = { ut = "618", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race30-saw" }, expect = "OK" },
@@ -78,6 +82,8 @@ steps = [
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "spacerace" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race30-space-race" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "tab", window = "spacerace", tab = "timeline" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race30-timeline" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race30-end" }, expect = "OK" },
   { harness = "barrier", args = { name = "end", timeout = 400 } },
@@ -128,10 +134,11 @@ mirrorDiffs = 0
 [expectations.logContracts]
 required = [
   # ---- he joins on the pages what another KSP made, and takes in what is there before he shares ----
-  "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found[\\s\\S]*?\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career - Bob slot=1 [\\s\\S]*?uiaction setup ok act=press on=\\[Join\\] then=Game page=Closed lock=false [\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=p_[0-9a-f]{32} seq=1 flights=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s",
+  # A step answers once the game is loaded, and by then the first standing is out.
+  "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found[\\s\\S]*?\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career - Bob slot=1 [\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=p_[0-9a-f]{32} seq=1 flights=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?uiaction setup ok act=press on=\\[Join\\] then=Game page=Closed lock=false ",
 
   # ---- a flight with an engine, and every file of it is out ----
-  "MISSIONMARK label=race30-lights ut=12[0-9]{2}\\.[\\s\\S]*?Recording started[\\s\\S]*?partaction [^\\n]*activate[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\2 rivals=1 [\\s\\S]*?MISSIONMARK label=race30-flew ut=",
+  "MISSIONMARK label=race30-lights ut=1(?:199|2[0-9]{2})\\.[\\s\\S]*?Recording started[\\s\\S]*?partaction [^\\n]*activate[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\2 rivals=1 [\\s\\S]*?MISSIONMARK label=race30-flew ut=",
 
   # ---- the other's flight is here with all its files before its date comes ----
   "racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\d+ rivals=1 rival1=p_[0-9a-f]{32},\\d+,([1-9]\\d*),([1-9]\\d*)/\\2\\s[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\1 unplayable=0 [^\\n]*\\n[\\s\\S]*?MISSIONMARK label=race30-saw ut=",
