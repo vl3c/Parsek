@@ -2,7 +2,7 @@ schema = 1
 id = "SGH-5-ship-flies-to-its-recordings-end"
 # =====================================================================================
 # A SHIP IN SPACE FLIES ON TO THE END OF ITS RECORDING, THOUGH ITS LAST SAMPLE LIES 2.6 SECONDS BEFORE IT.
-# AUTHORED 2026-12-27. Red on its first flight (2026-12-27_0907: its samples said the ships stood on the ground; corrected) (todo GHOST-STANDS-STILL-AT-A-SECTION-END).
+# AUTHORED 2026-12-27. Red on its first flight (2026-12-27_0907: its samples said the ships stood on the ground; corrected), green on its second (todo GHOST-STANDS-STILL-AT-A-SECTION-END).
 #
 # WHAT WAS WRONG: a recording's last section can end 1 to 3 s after its last sample (about 40 recordings of the committed
 # fixtures). The ghost stood still at that sample until the recording ended, up to 6 km behind its ship. Now it goes on along
