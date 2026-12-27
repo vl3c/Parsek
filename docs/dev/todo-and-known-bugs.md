@@ -28,7 +28,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix (owner rulings 2026-12-27, `supply-routes-index.md` 5.4): per delivering stop the player ticks what the route delivers, and per part type sets how many inventory spaces it may fill, 1 unless he changes it, for routes that exist already too. Units go on a stack of the same part first, then into a new slot while the type is under its number. The ship stays home when nothing would land, and the hold says which setting is the reason. Design 6.5, "the cargo settings".
 - In code: `RouteCargoSettings` (the values and their save node), `RouteCargoConfig` (the one edit, shared by the window and the seam), `InventorySlotBook` (slots per part type and stacks with room), `UI/RouteCargoPresentation` (the rows). `RouteDeliveryPlanner` alone applies them; the launch check, the claims of ships under way and the dock all go through it.
 - Tests: `RouteCargoSettingsTests`, `RouteCargoPresentationTests`, `RouteCargoLaneFixtureTests` (the planner over the lanes' own saves), the loaded stack write in `LogisticsDeliveryRuntimeTests`.
-- Owed: a look at the rows in the window, and a flight of each lane whose numbers the new default moved (`autotest-status/2026-12-27-route-cargo-settings.md`).
+- Owed: a look at the rows in the window. Every lane whose numbers the new default moved flew green on 2026-12-27 except GUI-20, GUI-21 and GUI-22, still to fly (`autotest-status/2026-12-27-route-cargo-settings.md`).
 
 ---
 
