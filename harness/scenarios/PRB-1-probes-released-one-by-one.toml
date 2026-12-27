@@ -100,7 +100,9 @@ steps = [
   { cmd = "DiscardTree",                                                                       expect = "OK" },
   { cmd = "ListHandles",              args = { kind = "chains" }, label = "ch1",               expect = "OK", budget = 120 },
   { cmd = "MissionMark",              args = { label = "prb1-chains-${ch1.count}-${ch1.evaluated}-end" }, expect = "OK" },
-  # 5: to two probes of the committed flight and back.
+  # 5: to two probes of the committed flight and back. Stock refuses a click in the first
+  # seconds after a load, so 1x until the ships have settled.
+  { cmd = "WarpToUT",                 args = { ut = "510", maxRate = "1" },                    expect = "OK", budget = 60 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "${d1.newPid}" },                         expect = "OK", budget = 60 },
   { cmd = "WarpToUT",                 args = { ut = "525", maxRate = "1" },                    expect = "OK", budget = 60 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "${d3.newPid}" },                         expect = "OK", budget = 60 },

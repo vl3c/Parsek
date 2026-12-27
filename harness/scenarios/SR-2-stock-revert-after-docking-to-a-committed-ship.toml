@@ -19,8 +19,8 @@
 #
 # HOST: `miner-rover-pad` (UT 30): `Mining Rover RC` (110406740, 28 parts, PRELAUNCH, active) and
 # `Ore Depot` (3950359723, 24 parts, LANDED) 1.5 m ahead of it. Stock refuses the brakes until
-# about UT 48.2 in V's saves, so the drive waits for UT 51 (MINE-4, RS-2). The joined ship keeps
-# 110406740, 52 parts (MINE-17). The depot's flight ends at UT 48; the revert lands at UT 30 and
+# about UT 48.2 in V's saves, so the drive waits for UT 59 (MINE-4, RS-2: past 51). The joined ship keeps
+# 110406740, 52 parts (MINE-17). The depot's flight ends at UT 54; the revert lands at UT 30 and
 # the lane goes to the Space Center at once, where a landed end is put back.
 #
 # READING A RED. `drivevessel-did-not-dock`: the drive, nothing about Parsek (RVR-23).
@@ -55,12 +55,14 @@ steps = [
   { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   # ---- 1: the depot's own flight, committed. It starts after the revert's clock (UT 30). ----
+  # Stock refuses the click while the rover still settles after the load.
+  { cmd = "WarpToUT",       args = { ut = "36", maxRate = "1" },                           expect = "OK", budget = 120 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "3950359723" },                       expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "DiscardTree",                                                                   expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "36", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "42", maxRate = "1" },                           expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",       args = { ut = "48", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "54", maxRate = "1" },                           expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
@@ -72,11 +74,11 @@ steps = [
   { cmd = "SimulateStockSwitchClick", args = { pid = "110406740" },                        expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "DiscardTree",                                                                   expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "51", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "59", maxRate = "1" },                           expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "MissionMark",    args = { label = "sr2-drive" },                                expect = "OK" },
   { cmd = "DriveVessel",    args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dkd", expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "80", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "88", maxRate = "1" },                           expect = "OK", budget = 120 },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore" },          expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "3950359723", resources = "Ore" },         expect = "REJECTED" },
   { cmd = "MissionMark",    args = { label = "sr2-docked" },                               expect = "OK" },
@@ -88,7 +90,7 @@ steps = [
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   # ---- 4: the Space Center, past the end of the depot's flight ----
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",       args = { ut = "65", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "70", maxRate = "1" },                           expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "sr2-ksc" },                                  expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore" },         expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore" },          expect = "OK" },

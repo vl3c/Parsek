@@ -164,7 +164,7 @@ required = [
   "MISSIONMARK label=rf26-slots-merged-1-false-true ut=[\\s\\S]*?MISSIONMARK label=rf26-slots-rewound-1-false-true ut=[\\s\\S]*?MISSIONMARK label=rf26-slots-crossed-1-false-true ut=",
 
   # ---- THE CLAIM, 2: the rewind carries the point and every supersede row, none stale ----
-  "MISSIONMARK label=rf26-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?RewindPoints carried across rewind: installed=1 loadedFromSave=1 restored=0 staleDropped=0 \\[rp_[0-9a-f]{32}\\][\\s\\S]*?MISSIONMARK label=rf26-rewound ut=1860[89][0-9]\\.",
+  "MISSIONMARK label=rf26-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?RewindPoints carried across rewind: installed=1 loadedFromSave=1 restored=0 staleDropped=0 \\[rp_[0-9a-f]{32}@ut=[0-9.]+\\][\\s\\S]*?MISSIONMARK label=rf26-rewound ut=1860[89][0-9]\\.",
   "Added ([1-9][0-9]*) supersede relations[\\s\\S]*?MISSIONMARK label=rf26-before-rewind ut=[\\s\\S]*?Staged lists carried across rewind: supersedes installed=\\1 loadedFromSave=\\1 restored=0 staleDropped=0; ",
 
   # ---- B crosses once more and the pools come back to the ones before the rewind (RW-25's gate) ----

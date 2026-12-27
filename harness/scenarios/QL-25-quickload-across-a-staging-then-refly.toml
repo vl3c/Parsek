@@ -102,8 +102,10 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The pod stack, the probe and the Re-Fly's own recording. 4 if a recorder CommitTree re-takes
-# got two frames in (ASR-9). Read on the first flight.
-count = { min = 3, max = 4 }
+# got two frames in (ASR-9), and one more: the file of the probe whose split the quickload took
+# back. Nothing names it any more, and the next cold load moves it to the quarantine folder
+# (ParsekFileCollector, 14 days).
+count = { min = 3, max = 5 }
 
 [expectations.recordings.structure]
 gating         = false

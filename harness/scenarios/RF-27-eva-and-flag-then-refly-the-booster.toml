@@ -46,7 +46,7 @@ craft = []
 
 [driver]
 kind = "seam"
-# Budget arithmetic: 300 LoadGame + 6 x 120 warps + 2 x 240 hop warps + 2 x (120 GoToEditor + 180
+# Budget arithmetic: 300 LoadGame + 7 x 120 warps + 2 x 240 hop warps + 2 x (120 GoToEditor + 180
 # LaunchFromEditor) + 180 StartRecording + 120 EvaExit + 2 x 120 switches + 180 PlantFlag + 120 EvaBoard
 # + 120 CommitTree + 300 InvokeRewind + 240 merge + 120 SaveGame + 540 RunTests = 4260.
 steps = [
@@ -68,8 +68,10 @@ steps = [
   # ---- the pilot out, on his feet, the flag, back in (RLH-1's order) ----
   { cmd = "MissionMark",    args = { label = "rf27-exit" },                                expect = "OK" },
   { cmd = "EvaExit",        args = { release = "true", settleSeconds = "10" }, label = "eva", expect = "OK", budget = 120 },
+  # Stock refuses the switch while the pilot is still settling on the ground.
+  { cmd = "WarpToUT",       args = { ut = "185842", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "${a.pid}" },                         expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",       args = { ut = "185850", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185852", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "${eva.evaPid}" },                    expect = "OK", budget = 120 },
   { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
   { cmd = "MissionMark",    args = { label = "rf27-planted" },                             expect = "OK" },
