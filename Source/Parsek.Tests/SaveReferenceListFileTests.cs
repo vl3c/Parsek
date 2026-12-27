@@ -14,6 +14,7 @@ namespace Parsek.Tests
     /// <see cref="ParsekFileCollector.ResetForTesting"/>, which forgets all this process read.
     /// </summary>
     [Collection("Sequential")]
+    [SaveRoundTrip.SaveRoundTripCovers(typeof(SaveReferenceListFile))]
     public class SaveReferenceListFileTests : IDisposable
     {
         private const string HashA = "0123456789abcdef";
@@ -313,10 +314,16 @@ namespace Parsek.Tests
             Assert.Equal("Backup/s \u00e4.sfs", back[0].RelativePath);
             Assert.Equal(7, back[0].Length);
             Assert.Equal(Old, back[0].LastWriteUtc);
-            Assert.True(refs.RecordingIds.SetEquals(back[0].References.RecordingIds));
-            Assert.True(refs.RecordingVersionKeys.SetEquals(back[0].References.RecordingVersionKeys));
-            Assert.True(refs.RewindPointIds.SetEquals(back[0].References.RewindPointIds));
-            Assert.True(refs.RewindSaveNames.SetEquals(back[0].References.RewindSaveNames));
+            // By reflection, so a new kind of name fails here until the file carries it.
+            System.Reflection.FieldInfo[] sets = typeof(SaveReferences).GetFields(System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            Assert.True(sets.Length >= 4);
+            foreach (System.Reflection.FieldInfo field in sets)
+            {
+                var written = (HashSet<string>)field.GetValue(refs);
+                Assert.NotEmpty(written);
+                Assert.True(written.SetEquals((HashSet<string>)field.GetValue(back[0].References)), field.Name);
+            }
             Assert.Empty(back[1].References.RecordingIds);
         }
 
