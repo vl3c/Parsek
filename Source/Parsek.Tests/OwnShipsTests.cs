@@ -93,6 +93,19 @@ namespace Parsek.Tests
             Assert.False(own.Has(null, PidB, GuidB));
         }
 
+        // catches: a real ship of the flight a ghost is drawn beside, or a real station it is no longer drawn beside.
+        [Fact]
+        public void TheVesselsAlwaysDrawnAsRecorded_AreTheShipsOfTheFlight()
+        {
+            Assert.Equal(new[] { PidA, PidL }, MissionTripReader.ReadOwnShips(WithLander()).Pids().OrderBy(p => p));
+            Assert.Equal(new[] { PidA }, MissionTripReader.ReadOwnShips(WithStation()).Pids());
+            // One pid, two launches: a ghost is bound by the pid, so it is left to the station.
+            RecordingTree same = WithStation();
+            foreach (string id in new[] { "B0", "AB", "B1" })
+                same.Recordings[id].VesselPersistentId = PidA;
+            Assert.Empty(MissionTripReader.ReadOwnShips(same).Pids());
+        }
+
         // catches: the station a recording began docked to cleared as a lander: nothing says which the undocked half is.
         [Fact]
         public void AHalfThatMayBeAStation_IsNotItsOwn()

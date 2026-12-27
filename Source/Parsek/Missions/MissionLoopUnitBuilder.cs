@@ -207,7 +207,7 @@ namespace Parsek
                         out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray))
                     continue;
 
-                unit = unit.WithStationsAsRecorded(StationsAsFlown.ReadAsRecorded(mission.Id));
+                unit = WithVesselsAsRecorded(unit, mission, trees, supersedes);
 
                 // Owner-index collision across units: only reachable if two looping Missions share a
                 // tree (one-per-tree violated upstream). The earlier unit wins its owner slot.
@@ -240,7 +240,7 @@ namespace Parsek
                 unitsByOwner[unit.OwnerIndex] = unit;
                 foreach (GhostPlaybackLogic.LoopUnit ship in unit.Parted)
                 {
-                    unitsByOwner[ship.OwnerIndex] = ship;
+                    unitsByOwner[ship.OwnerIndex] = ship.WithVesselsAsRecorded(unit.StationsAsRecorded, unit.OwnShips);
                     foreach (int index in ship.MemberIndices)
                         ownerByIndex[index] = ship.OwnerIndex;
                 }

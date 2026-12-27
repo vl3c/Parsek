@@ -14,6 +14,8 @@ Not released yet.
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
+- **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
+  (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.

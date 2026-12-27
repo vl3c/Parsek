@@ -43,6 +43,16 @@ namespace Parsek
             return !Names(ships, pid, guid) && Names(others, pid, guid);
         }
 
+        /// <summary>The pids of the ships of the flight, without one that a vessel of another flight bears too. Pure.</summary>
+        internal HashSet<uint> Pids()
+        {
+            var pids = new HashSet<uint>();
+            foreach (KeyValuePair<uint, string> ship in ships)
+                if (!others.Exists(o => o.Key == ship.Key))
+                    pids.Add(ship.Key);
+            return pids;
+        }
+
         private static bool Names(List<KeyValuePair<uint, string>> vessels, uint pid, string guid)
             => pid != 0 && vessels.Exists(s => MissionPeriodicity.IsSameAnchorIdentity(s.Key, s.Value, pid, guid));
     }
