@@ -172,28 +172,46 @@ namespace Parsek
             if (!Build(default, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
-            UnitTiming before = UnitTiming.Earlier();
             // The laps before a landing are left out, and a landing past a moon is turned, since later than the rest of today's timing.
-            if ((unit.LapsLeftOutSeconds > 0.0 || LandsPastAMoon(unit)) && !double.IsNaN(mission.LoopRules107FromUT)
-                && !(mission.LoopRules107FromUT <= fromUT))
-            {
+            bool since107 = (unit.LapsLeftOutSeconds > 0.0 || LandsPastAMoon(unit)) && !double.IsNaN(mission.LoopRules107FromUT)
+                && !(mission.LoopRules107FromUT <= fromUT);
+            if (since107)
                 fromUT = mission.LoopRules107FromUT;
-                before = default(UnitTiming).AsOf106();
-            }
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
                 || IsSavedClock(mission, unit))
                 return true;
-            if (!BuildUnseen(before, out GhostPlaybackLogic.LoopUnit earlier))
+            // The loop as 1.0.6 had it, with the run of 1.0.5 it was finishing itself if that one is still in the air.
+            bool BuildAsOf106(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                => Build(timing.AsOf106(), out built, out members);
+            bool TryBuildEarlier(out GhostPlaybackLogic.LoopUnit built)
+            {
+                if (!since107)
+                    return BuildUnseen(UnitTiming.Earlier(), out built);
+                bool BuildTrial(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit trial, out int[] members)
+                    => BuildAsOf106(timing.AsTrial(), out trial, out members);
+                using (ParsekLog.SuppressScope())
+                    return TryBuildOnItsClock(mission, BuildTrial, out built, out _);
+            }
+            if (!TryBuildEarlier(out GhostPlaybackLogic.LoopUnit earlier))
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return !IsTimedByItsStations(unit) || Build(default, out unit, out memberArray);
-            if (mission.HasEarlierClock && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
+            bool finishesOlder = since107 && earlier.EarlierRun != null;
+            if (since107)
+                earlier = earlier.At(fromUT);
+            // A run of 1.0.5 was held against the saved clock as the loop of 1.0.6 was built.
+            if (mission.HasEarlierClock && !finishesOlder && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
                 && (!BuildUnseen(UnitTiming.Earlier(reserve: true), out earlier)
                     || !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)))
                 return true;
             if (FliesAlike(unit, earlier))
                 return true;
             if (unit.LapsLeftOutSeconds > 0.0 && GhostPlaybackLogic.OverlapsItself(earlier) && fromUT >= earlier.PhaseAnchorUT)
-                return TryFinishSeveralRuns(mission, Build, before, earlier, fromUT, ref unit, ref memberArray);
+            {
+                bool TryKeepEarlier(out GhostPlaybackLogic.LoopUnit kept, out int[] members)
+                    => since107 ? TryBuildOnItsClock(mission, BuildAsOf106, out kept, out members)
+                        : Build(UnitTiming.Earlier(), out kept, out members);
+                return TryFinishSeveralRuns(mission, Build, TryKeepEarlier, earlier, fromUT, ref unit, ref memberArray);
+            }
 
             bool underWay = TryGetRunUnderWay(earlier, fromUT, out double lastLaunchUT, out double untilUT);
             if (!underWay)

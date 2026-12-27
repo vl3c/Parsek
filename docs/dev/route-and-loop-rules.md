@@ -410,7 +410,8 @@ beyond what is said above. The moon then:
   moon is drawn round the real one, so the icon steps there and back at the edge of its space: up to about 10 of its spaces at the
   Mun and 37 at Minmus (made-up flights), as before. Limit of the build.
 - Laps between the moon and the landing are left out in whole days of the planet, so that both still fit: up to 10 laps stay (6 of
-  328 on the recorded Duna flight, 3.6 days).
+  328 on the recorded Duna flight, 3.6 days). For some lap counts they do not fit exactly: with 40 low laps of Duna the ship
+  leaves Ike with a corner and a step of 70 m/s at every launch (made-up flight; 5 and 30 laps are clean). Limit of the build.
 - A take-off or a flight out of an orbit past a moon of the planet it leaves is section 12: it never goes through the planet.
 
 So every window can be flown on its cheapest path. In the estimate above the ship comes from outside in 12 of the 23

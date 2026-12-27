@@ -123,6 +123,62 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(endUT, again.Unit.EarlierRun.UntilUT, 2);
         }
 
+        // catches: a loop of 1.0.5 updated to 1.0.6 and then to today within one run, whose ship jumps to a launch that never
+        // was at the second update, or whose next launches move because the first update is forgotten.
+        [Theory]
+        [InlineData("duna-one-recorded")]
+        [InlineData(PastIke)]
+        public void ARunOf105_StillInTheAirAtTheSecondUpdate_IsFinishedAsItWas(string name)
+        {
+            LoopFlight f = Flown(name);
+            Mission m = f.Mission;
+            m.LoopTrueWindowsFromUT = m.LoopRules107FromUT = m.LoopAnchorUT + 2e9;
+            f.Build();
+            GhostPlaybackLogic.LoopUnit of105 = f.Unit.EarlierRun.Unit;
+            double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(of105, f.NowUT);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(of105, launchUT + 1.0, out _, out double endUT));
+
+            m.LoopTrueWindowsFromUT = launchUT + 0.3 * (endUT - launchUT);
+            m.LoopRules107FromUT = m.LoopAnchorUT + 2e9;
+            f.Build();
+            double updateUT = launchUT + 0.6 * (endUT - launchUT);
+            Assert.Equal(launchUT, GhostPlaybackLogic.LastLoopLaunchUT(f.Unit.At(updateUT), updateUT), 1);
+
+            m.LoopRules107FromUT = updateUT;
+            f.Build();
+            foreach (double part in new[] { 0.6, 0.8, 0.99 })
+            {
+                double ut = launchUT + part * (endUT - launchUT);
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit.At(ut), ut, out double flownUT, out double overUT));
+                Assert.Equal(launchUT, flownUT, 1);
+                Assert.Equal(endUT, overUT, 1);
+            }
+            Assert.Equal(endUT, f.Unit.EarlierRun.UntilUT, 1);
+            Assert.True(f.Unit.At(endUT + 1.0).ReaimPlan.Value.LandingTurnEligible);
+        }
+
+        // catches: the launches after a run of 1.0.5 that was over before the second update counted as if 1.0.6 had always run.
+        // Several ships of the Duna fixture were in the air at once until 1.0.6.
+        [Theory]
+        [InlineData(PastIke)]
+        [InlineData(Duna3)]
+        public void ARunOf105_OverBeforeTheSecondUpdate_LeavesTheNextLaunchWhereItWas(string name)
+        {
+            LoopFlight f = Flown(name);
+            Mission m = f.Mission;
+            m.LoopTrueWindowsFromUT = m.LoopRules107FromUT = m.LoopAnchorUT + 2e9;
+            f.Build();
+            m.LoopTrueWindowsFromUT = GhostPlaybackLogic.NextLoopLaunchUT(f.Unit.EarlierRun.Unit, f.NowUT) + 3e6;
+            f.Build();
+            GhostPlaybackLogic.LoopUnit of106 = f.Unit.EarlierRun.Unit;
+            double overUT = Math.Max(m.LoopTrueWindowsFromUT, of106.EarlierRun.UntilUT) + 1.0;
+            double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(of106, overUT);
+
+            m.LoopRules107FromUT = overUT;
+            f.Build();
+            Assert.InRange(GhostPlaybackLogic.NextLoopLaunchUT(f.Unit, overUT), nextUT - Day, nextUT + Day);
+        }
+
         private const double Day = 21549.425, MunLap = 138984.4;
 
         // catches: a wait for the wrong clock, a turn the moon is not in place at, or time cut after the moon left out of it.
