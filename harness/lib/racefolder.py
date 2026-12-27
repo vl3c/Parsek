@@ -267,7 +267,7 @@ STANDING = _allowed(STANDING=_allowed(
     "raceFormat seq playerId exportedRealTime prevSeq prevHash note signature frontierUT",
     LOOK=_allowed("displayName look siteSlot"),
     RECORDINGS=_allowed(REC=_allowed(
-        "id tree startUT endUT prec ghost recordingFormatVersion recordingSchemaGeneration",
+        "id tree startUT endUT prec ghost recordingFormatVersion recordingSchemaGeneration launchSite",
         TOOL=_MARK, UNCOUNTED=_allowed("why name ut"))),
     TREES=_allowed(TREE=_allowed("id hash proof")),
     MILESTONES=_allowed(M=_allowed(

@@ -4067,8 +4067,8 @@ Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harnes
 ## MP-SPACE-RACE-WINDOW: the board of a multiplayer game on screen [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-09 to R4-13, design 7.13; first look in the game owed]
 
 What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
-multiplayer game. The board of MP-RACE-BOARD by milestone or by date, a block per player with points,
-frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
+multiplayer game. Since 2026-12-27 in three tabs (R7-06 to R7-08, branch `mp/r7-06-ranking-timeline`): Ranking, Timeline with the
+launches, and Milestones: the board of MP-RACE-BOARD, a block per player with points, frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
 shows or hides that rival's flights. It wears the look of stock's own dialogs
 (`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
 each part shows: `docs/dev/design-gui-inventory.md` 3.7d.

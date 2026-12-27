@@ -507,7 +507,15 @@ Up to four players fly in the same solar system, each in their own time and in t
 
 **Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.
 
-**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. The **Space Race** button in the Parsek window shows who reached what first. A milestone gives the first player all its points, the 2nd 75%, the 3rd 50% and the 4th 25%. A friend's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
+**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. A milestone gives the first player all its points, the 2nd 75%, the 3rd 50% and the 4th 25%; the earliest date in the game counts as first. A friend's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
+
+**The Space Race window** opens with the **Space Race** button in the Parsek window and has three tabs:
+
+- **Ranking** lists the players by points, with every milestone each of them reached, its place and its points. Under a name you see how far that player has flown and when you last got something from them ("synced 9 days ago"). At the bottom are the milestones that would bring you the most points next.
+- **Timeline** has one row for each game day on which somebody launched or reached something. A line shows the day you are on; what is below it lies ahead of you. Click a milestone there to warp to its day. **Launches** hides the launches and the ships' names.
+- **Milestones** is the table of all milestones and who has them. Here you also choose whose flights you see.
+
+Point at a milestone to read its date to the second, the ship, why it brings no points if it does not, and how to see that flight.
 
 **No retakes** is a choice of the creator. With it on, flying earlier does not take a first back once your game shows that a friend was there first. You then get the points of the next place.
 

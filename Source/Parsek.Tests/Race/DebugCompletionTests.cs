@@ -66,7 +66,7 @@ namespace Parsek.Tests.Race
             standing.DebugCompletions.AddRange(Enumerable.Repeat(new StandingDebugCompletion { MilestoneId = Orbit, UT = 5 }, count));
             var player = new RacePlayerBlock { DisplayName = "Bogdan", IsLocal = true, SharedAt = DateTime.UtcNow, Disclosure = RaceDisclosure.Of(standing, new RaceManifest()) };
             Assert.Equal("! Bogdan", SpaceRaceText.HeaderName(player));
-            Assert.Equal("You. Shared just now." + says, SpaceRaceText.NameHover(player, DateTime.UtcNow));
+            Assert.Equal("You. Put in your folder just now." + says, SpaceRaceText.NameHover(player, DateTime.UtcNow));
         }
 
         [Theory]
@@ -79,7 +79,7 @@ namespace Parsek.Tests.Race
             standing.SaveMarks.Add(new StandingMark { MarkKind = FactCapture.DebugProgression, Detail = detail, UT = Day(3) });
             var player = new RacePlayerBlock { DisplayName = "Ana", IsLocal = true, SharedAt = DateTime.UtcNow,
                 Disclosure = RaceDisclosure.Of(standing, new RaceManifest()), SaveMarkDay = RaceDate.Of(Day(3), GameCalendar.StockKerbin) };
-            Assert.Equal("You. Shared just now. Nothing scores from day 3 on: " + says + ".", SpaceRaceText.NameHover(player, DateTime.UtcNow));
+            Assert.Equal("You. Put in your folder just now. Nothing scores from day 3 on: " + says + ".", SpaceRaceText.NameHover(player, DateTime.UtcNow));
         }
     }
 }

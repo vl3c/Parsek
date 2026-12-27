@@ -55,6 +55,8 @@ namespace Parsek
         internal const string KeyGhost = "ghost";
         internal const string KeyRecordingFormatVersion = "recordingFormatVersion";
         internal const string KeyRecordingSchemaGeneration = "recordingSchemaGeneration";
+        /// <summary>Written for a flight that begins at a launch alone.</summary>
+        internal const string KeyLaunchSite = "launchSite";
         internal const string KeyHash = "hash";
         internal const string KeyProof = "proof";
         internal const string KeyKind = "kind";
@@ -225,6 +227,7 @@ namespace Parsek
                     || !TryReadMarks(row, NodeTool, KeyKind, KeyDetail, rec.Tools, out reason)
                     || !TryReadMarks(row, NodeUncounted, KeyWhy, KeyName, rec.Uncounted, out reason))
                     return false;
+                rec.LaunchSite = Optional(row, KeyLaunchSite);
                 if (!ids.Add(rec.Id))
                     return Refuse(DuplicatePrefix + NodeRecording, out reason);
                 s.Recordings.Add(rec);

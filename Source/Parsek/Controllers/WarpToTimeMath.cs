@@ -82,6 +82,19 @@ namespace Parsek
                  + m * (double)cal.Minute;
         }
 
+        /// <summary>
+        /// The fields of a date, all of its days counted in the first year, up to a minute late:
+        /// <see cref="ComputeCalendarUT"/> of them is never before <paramref name="ut"/>. Pure.
+        /// </summary>
+        internal static void SplitFromFirstYear(GameCalendar cal, double ut, out int day, out int hour, out int minute)
+        {
+            long seconds = (long)Math.Ceiling(Math.Max(0.0, ut));
+            day = (int)Math.Min(int.MaxValue, seconds / cal.Day + 1);
+            hour = (int)(seconds % cal.Day / cal.Hour);
+            // 60 of an hour of 60 are the next hour's first.
+            minute = (int)((seconds % cal.Day % cal.Hour + cal.Minute - 1) / cal.Minute);
+        }
+
         // Each round removes the whole difference between the printed and the wanted date, so a
         // date the calendar has is met in two or three; the rest is slack for an odd year end.
         private const int MatchPrintedDateRounds = 8;

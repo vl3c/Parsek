@@ -7,19 +7,16 @@ using System.Text;
 namespace Parsek
 {
     /// <summary>The words of the Space Race window (design 7.13).</summary>
-    internal static class SpaceRaceText
+    internal static partial class SpaceRaceText
     {
         internal const string LauncherHover = "Who was first where, and the points.";
         internal const string NoMilestones = "No milestone reached yet.";
         internal const string NoBoard = "The rules of this game could not be read, so there is no board.";
         internal const string NoBoardYet = "There is no board yet: it is worked out when you come to the Space Center.";
-        internal const string ByMilestone = "By milestone";
-        internal const string ByMilestoneHover = "Every milestone, and when each player reached it.";
-        internal const string ByDate = "By date";
-        internal const string ByDateHover = "What everybody reached, in the order of the game dates.";
         internal const string PointsHeader = "Points";
         internal const string PointsHover = "What the 1st gets. 2nd gets 75%, 3rd 50%, 4th 25%. In the same second you share.";
-        internal const string NeverShared = "Nothing shared yet.";
+        internal const string NeverShared = "Nothing synced yet.";
+        internal const string NothingInFolder = "Nothing in your folder yet.";
         internal const string NoGoodShare = "Nothing that can be used yet.";
         internal const string NewerParsek = " Plays with a newer Parsek: update yours to see everything.";
         internal const string TestTooling = " Parsek's test tools ran in this game.";
@@ -29,7 +26,7 @@ namespace Parsek
         internal const string BoardNowHover = "What everybody has by now. What came after the end has a > and decides nothing.";
 
         /// <summary>What the window's two-line hover strip holds at its first width.</summary>
-        internal const int HoverMost = 248;
+        internal const int HoverMost = 277;
 
         /// <summary>The other dates a hover names; the rest is a count.</summary>
         private const int OthersNamed = 3;
@@ -97,13 +94,6 @@ namespace Parsek
                 + (cell.Others.Count > 0 ? " +" + cell.Others.Count.ToString(Ic) : "");
         }
 
-        /// <summary>A date of the list by date: always with its time of day.</summary>
-        internal static string DateLine(RaceDateView date)
-        {
-            string marks = Marks(date.Entry.Marks);
-            return RaceText.DayAndTime(date.When) + (marks.Length > 0 ? " " + marks : "");
-        }
-
         /// <param name="rules">The race's own file; null when it did not read.</param>
         internal static string WhyNoBoard(RaceManifest rules)
         {
@@ -113,24 +103,25 @@ namespace Parsek
         /// <param name="sight">Of the cell's date (<see cref="WatchCellDecision"/>).</param>
         internal static string CellHover(SpaceRaceView view, RaceCellView cell, RivalFlightSight sight)
         {
-            return cell.Date == null ? "" : Hover(view, cell.Date, sight, OtherDates(cell.Others));
+            return cell.Date == null ? "" : Hover(view, cell.Date, sight, "", null);
         }
 
-        /// <summary>One date with everything known about it.</summary>
-        internal static string DateHover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight)
+        /// <summary><see cref="CellHover"/> with the milestone's name, for the columns, which do not stand beside it.</summary>
+        /// <param name="canWarp">A click offers a warp to the day.</param>
+        internal static string DateHover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, bool canWarp = false)
         {
-            return Hover(view, date, sight, null);
+            return Hover(view, date, sight, ShortMilestone(date.Row.LadderRow.Id) + ", ", canWarp ? WarpHover : null);
         }
 
         /// <summary>
         /// What decides the points is always said. The rest is said as far as the strip holds it, the
         /// useful first.
         /// </summary>
-        private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string others)
+        private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string milestone, string click)
         {
             var text = new StringBuilder();
-            text.Append(Name(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
-            if (date.Place > 0)
+            text.Append(Name(view.Players[date.Player])).Append(", ").Append(milestone).Append(RaceText.DayAndTime(date.When)).Append('.');
+            if (date.PlaceTaken > 0)
                 text.Append(' ').Append(PlaceSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
             if ((marks & ClaimStatus.BadDate) != 0)
@@ -160,7 +151,8 @@ namespace Parsek
             string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end."
                 : (marks & ClaimStatus.ArrivedLate) != 0 ? "Shared before the end, and here only after it." : null;
             string unknown = (marks & ClaimStatus.HistoryIncomplete) != 0 ? "Not checked for a retake: an old share is missing." : null;
-            foreach (string extra in new[] { late, unknown, allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
+            string ship = date.ShipName == null ? null : "Ship: " + Ship(date.ShipName) + ".", others = OtherDates(date.Others);
+            foreach (string extra in new[] { late, unknown, allowedTool, ship, SightSentence(sight, date.FlightDay), click, others, dayLength })
             {
                 if (!string.IsNullOrEmpty(extra) && text.Length + 1 + extra.Length <= HoverMost)
                     text.Append(' ').Append(extra);
@@ -223,14 +215,14 @@ namespace Parsek
         private static string PlaceSentence(SpaceRaceView view, RaceDateView date)
         {
             BoardCell[] cells = date.Row.Cells;
-            List<string> others = Enumerable.Range(0, cells.Length).Where(p => p != date.Player && cells[p].Place == date.Place)
+            List<string> others = Enumerable.Range(0, cells.Length).Where(p => p != date.Player && cells[p].PlaceTaken == date.PlaceTaken)
                 .Select(p => Name(view.Players[p])).ToList();
-            string place = PlaceName(date.Place), points = date.Points.ToDisplay();
+            string place = PlaceName(date.PlaceTaken), points = date.Points.ToShort();
             return others.Count == 0 ? place + ": " + points + " points."
                 : place + " in the same second as " + RaceText.Listed(others) + ": " + points + " points each.";
         }
 
-        private static string PlaceName(int place)
+        internal static string PlaceName(int place)
         {
             return place == 1 ? "1st" : place == 2 ? "2nd" : place == 3 ? "3rd" : place.ToString(Ic) + "th";
         }
@@ -311,13 +303,13 @@ namespace Parsek
                 : left.TotalMinutes >= 1 ? string.Format(Ic, "{0}m left", left.Minutes) : "less than 1m left";
         }
 
-        /// <summary><c>Ana wins with 14.00 points.</c></summary>
+        /// <summary><c>Ana wins with 14 points.</c></summary>
         internal static string Winner(SpaceRaceView view)
         {
             List<string> names = view.Winners.ConvertAll(Name);
             return names.Count == 0 ? "Nobody has points."
-                : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToDisplay() + " points."
-                : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToDisplay() + " points each.";
+                : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToShort() + " points."
+                : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToShort() + " points each.";
         }
 
         // ------------------------------------------------------------------ the header
@@ -329,7 +321,7 @@ namespace Parsek
 
         internal static string Score(RacePlayerBlock player)
         {
-            return player.Points.ToDisplay() + " points, " + Count(player.Held, "first");
+            return player.Points.ToShort() + " points, " + Count(player.Held, "first");
         }
 
         /// <summary>
@@ -343,11 +335,11 @@ namespace Parsek
                 : day.Length == 0 ? "" : "at " + day;
         }
 
-        internal static string FrontierHover(RacePlayerBlock player)
+        internal static string FrontierHover(RacePlayerBlock player, string what = FrontierIs)
         {
             RaceDisclosure found = player.Disclosure;
-            string text = !found.HasOtherGame ? FrontierIs
-                : FrontierIs + " Flights recorded in it now get 0 points: it has " + Differs(found) + ".";
+            string text = !found.HasOtherGame ? what
+                : what + " Flights recorded in it now get 0 points: it has " + Differs(found) + ".";
             return WithIfItFits(text, found.IsPastSaveMark ? SaveMarkSentence(player) : null, 0);
         }
 
@@ -381,12 +373,13 @@ namespace Parsek
         internal const string SiteHover = "The player's space center, and how high its ground is above the sea.";
         internal const string FrontierIs = "How far the player's own game has come.";
 
-        internal static string NameHover(RacePlayerBlock player, DateTime utcNow)
+        /// <param name="hasSwitch">The name is the switch that shows the player's flights.</param>
+        internal static string NameHover(RacePlayerBlock player, DateTime utcNow, bool hasSwitch = true)
         {
-            string shared = player.SharedAt != null ? "Shared " + Ago(utcNow - player.SharedAt.Value) + "."
-                : player.Notes.IsAny ? NoGoodShare : NeverShared;
+            string shared = player.SharedAt != null ? (player.IsLocal ? "Put in your folder " : "Synced ") + Ago(utcNow - player.SharedAt.Value) + "."
+                : player.Notes.IsAny ? NoGoodShare : player.IsLocal ? NothingInFolder : NeverShared;
             string text = player.IsLocal ? "You. " + shared
-                : shared + " Tick to see " + Name(player) + "'s flights, from the next scene on.";
+                : shared + (hasSwitch ? " Tick to see " + Name(player) + "'s flights, from the next scene on." : "");
             RaceDisclosure differs = player.Disclosure;
             List<string> mods = differs.Mods.Extra.Select(m => m + " added").Concat(differs.Mods.Missing.Select(m => m + " missing"))
                 .Concat(differs.Mods.OtherVersion.Select(m => m + " other version")).Take(DifferencesNamed).ToList();
@@ -459,7 +452,12 @@ namespace Parsek
         /// <summary>The name above a column. The mark stands first: a long name is cut at its end.</summary>
         internal static string HeaderName(RacePlayerBlock player)
         {
-            return (player.Disclosure.IsAny || player.Notes.IsAny ? "! " : "") + Name(player);
+            return (HasMark(player) ? "! " : "") + Name(player);
+        }
+
+        private static bool HasMark(RacePlayerBlock player)
+        {
+            return player.Disclosure.IsAny || player.Notes.IsAny;
         }
 
         /// <summary>

@@ -62,6 +62,11 @@ there. The summary line of the Route Trim window (3.7c), create and trim form, e
 gap is over 1.5 times the usual one, or `No launch that meets its station was found yet.` The Every
 hover of a running route on launch windows (both modes) says the same after the window's name. No new
 control, window or column.
+SURFACE CHANGE 2026-12-27, three tabs (owner rulings 2026-12-26, multiplayer R7-06 to R7-08): the Space Race window (3.7d) has
+the tabs `Ranking` (it opens on it), `Timeline` and `Milestones` (the table of before). `By milestone` / `By date` and the list by date are gone.
+New controls: the three tabs, the `Launches` switch, a world or a hundred days that folds, and a click on a date still ahead, which
+opens the existing Warp to Time confirm. First opens 1000 x 640, floor 640 x 300. Points stand whole, with decimals only where a place is
+shared. No other window, dialog or message.
 SURFACE CHANGE 2026-12-26, the points follow stock (owner ruling, multiplayer R7-04): the Space Race window (3.7d) has four
 more rows near Kerbin (spacewalk, rendezvous, docking in orbit, return from orbit) and other points, and marks a docking that was
 not in orbit with `o`. No new control, window or message.
@@ -981,7 +986,7 @@ the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
 | 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); flown 2026-11-23 (GUI-4) and 2026-11-24 (GUI-1) |
 | 8d | `Parsek - Trim Route: <route>` (a route's `Trim...`) / `Parsek - Create Route: <name>` (a candidate's `Create Route`) | `UI/RouteTrimWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`, pure `UI/RouteTrimPresentation.cs`) | FLIGHT, SPACECENTER | `routetrim` (`op=target route=` or `mission=`; driven by `op=trim`) | `rr-routetrim-create` (GUI-26); not flown yet |
-| 8e | `Parsek - Space Race` | `UI/SpaceRaceWindowUI.cs` (frame `UI/LogTableWindowFrame.cs` through `UI/TableWindowChrome.cs`) | FLIGHT, SPACECENTER, in a running multiplayer game | `spacerace` (tabs `milestones`, `dates`) | none yet |
+| 8e | `Parsek - Space Race` | `UI/SpaceRaceWindowUI.cs` (frame `UI/LogTableWindowFrame.cs` through `UI/TableWindowChrome.cs`) | FLIGHT, SPACECENTER, in a running multiplayer game | `spacerace` (tabs `ranking`, `timeline`, `milestones`) | none yet |
 | 9 | `Parsek - Settings` | `UI/SettingsWindowUI.cs:128` | FLIGHT, SPACECENTER | `settings` | `ksc-settings-advanced/basic` |
 | 10 | `Parsek - Real Spawn Control` | `UI/SpawnControlUI.cs` | FLIGHT only | `spawncontrol` | `rsc-spawncontrol-before-warp` (RSC-1, one candidate row) |
 | 11 | (unused number) | - | - | - | - |
@@ -1998,7 +2003,7 @@ gone, and on a scene change. Rewatch: every tick and confirm refuses through the
 
 `UI/SpaceRaceWindowUI.cs`, one instance owned by `ParsekUI` (`ISpaceRaceWindow`), on
 `TableWindowChrome` (position log `SpaceRace`, input lock `Parsek_SpaceRaceWindow`; first opens 40 px
-right of and below the main window's edge, 900 x 420, floor 480 x 200), drawn by both scene hosts after the
+right of and below the main window's edge, 1000 x 640, floor 640 x 300), drawn by both scene hosts after the
 log-table windows, closed by Esc (row `space-race`), remembered by the window layout like the others.
 It is there while `RaceGate.IsRaceActive` holds and a race session is open, and closes itself when
 not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
@@ -2017,12 +2022,16 @@ Top to bottom:
 
 | part | what it shows |
 |---|---|
-| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
-| the result (only with a final board) | `Ana wins with 14.00 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
-| first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`). Between them, where there are any, `12 parts do not count`: the installed parts of the editor's tabs outside the part sets of the game, or with other values. Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod +10.` |
-| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
-| by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
-| by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
+| top line, the tabs | `Ranking`, `Timeline`, `Milestones`; each tab opens at its own top, `Timeline` on the own day |
+| top line, the game | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
+| the result (only with a final board) | `Ana wins with 14 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
+| Ranking | the line `The earliest date is 1st and gets all points. 2nd gets 75%, 3rd 50%, 4th 25%.`, then four columns, the players by points and `Free place`. Head: `1. Bob`, `you`, the points, a bar of the leader's points; `flown to day 64` (`you are on day 61`, `nothing flown yet`; `, not scoring` behind it); `synced today`, `synced 9 days ago`, `nothing synced yet`, own `in your folder`. Then each world with its points (a click folds it for all) and its milestones: name, day (columns of 210 px on), place, points in a box, full for a 1st place and grey for 0. A date after the own day is tinted |
+| Ranking, the strip | from 330 px of height on, not after the end: `Fly on and get these` and `Rewind and be 1st in these`, three lines each and `4 more in Milestones` |
+| Timeline | the same heads, then one row per game day with anything in it, in two shades by turns: `Flea 2 launch`, `Hopper 13 +2 3 launches`, milestones with place and points; `flown to day 64` where a column ends; the line `You are on day 61. The others have already flown what is below.`, and below it another tint. Over 60 lines: headings `101-200` with launches and points, only the own one open |
+| `Launches` (Timeline) | a switch that hides the launches and the ships' names |
+| Milestones, first column of the header | how many firsts nobody holds (`41 firsts open`). Above it, where there are any, `12 parts do not count`: the installed parts of the editor's tabs outside the part sets of the game, or with other values. Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod +10.` |
+| Milestones, one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
+| Milestones, the table | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
 In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
@@ -2057,20 +2066,22 @@ everything.`; and last `Parts you do not have: ...`, up to ten names. A player w
 `Nothing that can be used yet.`
 
 The hover of a date says all of it in words, with the time of day to the second and why a date counts or not. For
-a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
+a rival's date it adds the ship (`Ship: Mun Bird.`) and how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
 map.` (`Flying now: in a flight, look for it on the map.` at the Space Center), or `Rewind, or rewatch
-one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. A cell is
-not a button. What does not fit the strip's 248 characters is left out, the least useful first.
+one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. In the first two tabs the hover names the milestone, the
+same milestone is lit in every column, and on a date still ahead it ends with `Click to warp your own game to that
+day.`; a cell of the Milestones tab is not a button. What does not fit the strip's 277 characters is left out, the least useful first.
 
 A name too long for its column ends in dots. (SURFACE CHANGE 2026-12-23, after the first pictures: 900
 instead of 760 wide, the table's columns under their headers, black on the holder's color, a solid
-background, a title in stock's own color.) `RACE-9` checks on the seven sample boards that no text is cut
+background, a title in stock's own color.) `RACE-9` checks on the sixteen sample boards that no text is cut
 and no column is off its header.
 
 The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
 choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
-file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, seven
-sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
+file can hold thousands of dates. The columns, the days, the gathering and the folding are plain rules without Unity,
+`RaceCore/RaceRanking.cs` and `RaceCore/RaceTimeline.cs`; they are worked out again when the board or the own day changes.
+Pictures: GUI-4 takes `mock-spacerace-*-advanced`, sixteen sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
 
 ### 3.8 Parsek - Settings
 
@@ -3294,4 +3305,4 @@ annotation exception (D1) stays in CLAUDE.md in full. A new exception is added t
 - **Exception: the Parsek menus key row** (owner request 2026-12-14, todo PARSEK-MENUS-KEY, `docs/dev/design-gui-inventory.md` "SURFACE CHANGE 2026-12-14"). The stock main-menu Settings Input page that holds Toggle UI carries one group "Parsek" with one stock key row "Show/Hide Parsek" (`Patches/StockInputSettingsPatches.cs`: added to stock's own `SettingsInput.inputSettings`, accessor pointed at `ParsekKeyBindings.TOGGLE_MENUS`), drawn, captured, applied and reset by stock; the key (Y by default) opens and closes the Parsek windows like the toolbar button (`ParsekToggleKeyInput`). It is not a precedent for other rows on stock screens.
 - **Exception: the Start New window** (owner, 2026-12-22: "we will need a new window to pick between multiplayer and singleplayer, before career type selection"; `docs/dev/design-competitive-multiplayer.md` 7.1). Start New in the main menu opens a stock popup in the skin, width and parts of stock's own new game window (`UI/RaceSetupDialog.cs`, page `StartNew`; `Controllers/ParsekRaceMenu.cs` replaces what the button calls and keeps what it called): the choice Singleplayer or Multiplayer, a picture box with one white explanation per choice, `Cancel` and `Next`, with stock's keyboard navigation. Singleplayer calls the kept callback, so stock's window opens unchanged; Multiplayer opens the race setup dialog. It holds the menu's input lock while it is open and gives it back on every way out. If it cannot be built, stock's window opens in its place. It is the one multiplayer surface a single-player player meets, and nothing hides it. It is not a precedent for other main menu windows.
 - **Exception: the race setup dialog** (owner rulings 2026-11-14 and 2026-12-22; `docs/dev/design-competitive-multiplayer.md` 7.2). The pages behind Multiplayer in the Start New window, one stock popup each, in the same look ("the multiplayer UI will have to be visually similar to stock ksp UI"): `Multiplayer` (create, join or continue a game), `New Multiplayer Game` in three pages (the creator's choices; the second is a checkbox per gameplay mod of this KSP, owner 2026-12-24: "a new page with the list of all gameplay-altering mods with a checkbox for each"; the suit is picked from four pictures, each with its player color, under the words `Your color and suit:`, owner 2026-12-22) and `Continue a Multiplayer Game` (this PC's multiplayer saves by name and date, last played first; `Load` runs the code behind stock's Resume Saved, which lists them too). `Join a Multiplayer Game`, two pages as well, reads the shared folder first, then shows the game, the same suit row with the taken ones greyed under their player's name, and `Start over as` for a lost save, which asks in a stock confirmation dialog what it costs before anything is made. In a running game the Multiplayer section of Settings opens two pages of it (`Shared Folder`; `Your Name, Color and Suit`, with the same suit row), and moving the game to an empty folder asks in a stock confirmation dialog. So does a game whose flights would not score in this KSP (`Play without scoring?`), before it is created, joined or loaded. It is not a precedent for other new dialogs.
-- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a running multiplayer game, "Parsek - Space Race" (3.7d, `UI/SpaceRaceWindowUI.cs`), opened by a `Space Race` button in the main Parsek window, in Basic and Advanced: who holds each first, every player's dates by milestone or by date, the points, and per rival a switch that shows or hides that rival's flights. It must look like stock KSP (owner, 2026-12-22), so it is drawn with a copy of stock's dialog skin. It is not a precedent for other new windows.
+- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a running multiplayer game, "Parsek - Space Race" (3.7d, `UI/SpaceRaceWindowUI.cs`), opened by a `Space Race` button in the main Parsek window, in Basic and Advanced: the players by points, everyone's launches and milestones by day, who holds each first, and per rival a switch that shows or hides that rival's flights. It must look like stock KSP (owner, 2026-12-22), so it is drawn with a copy of stock's dialog skin. It is not a precedent for other new windows.

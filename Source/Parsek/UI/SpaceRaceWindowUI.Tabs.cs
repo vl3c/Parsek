@@ -1,0 +1,673 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>Where the players' columns of the Ranking and Timeline tabs stand: one for each seat, taken or not. Pure.</summary>
+    internal struct SpaceRaceSeats
+    {
+        internal const float Gap = 6f, PlaceWidth = 30f, BoxWidth = 34f, DayWidth = 58f;
+
+        /// <summary>Of the first column.</summary>
+        internal float Left;
+        /// <summary>Of each column.</summary>
+        internal float Width;
+
+        internal static SpaceRaceSeats For(float left, float right)
+        {
+            return new SpaceRaceSeats
+            {
+                Left = left,
+                Width = Mathf.Max(0f, right - left - (RaceSlots.SeatCount - 1) * Gap) / RaceSlots.SeatCount,
+            };
+        }
+
+        internal float X(int seat)
+        {
+            return Left + seat * (Width + Gap);
+        }
+
+        /// <summary>The column of the Ranking has room for the day; else the hover says it.</summary>
+        internal bool HasDay => Width >= 210f;
+
+        /// <summary>There is room for the word behind the points.</summary>
+        internal bool HasWord => Width >= 185f;
+    }
+
+    // The Ranking and Timeline tabs. They are drawn at fixed places inside one rect of the layout.
+    internal sealed partial class SpaceRaceWindowUI
+    {
+        private const float TopLineHeight = 24f, LaunchesWidth = 95f, TextGap = 8f;
+        private const float HeadHeight = 26f, BarHeight = 5f, HeadGap = 4f, WorldGap = 5f, DayPad = 2f;
+        private const float DayColumnWidth = 78f, StripPad = 6f, StripBoxWidth = 38f;
+        private const int StripRows = 3;
+        /// <summary>A window lower than this shows the list alone.</summary>
+        private const float LeastHeightWithStrip = 330f;
+        /// <summary>A half of the strip narrower than this names no other player; the hover does.</summary>
+        private const float LeastWidthWithWho = 330f;
+        private const float FreeSeatAlpha = 0.25f, OutlineAlpha = 0.9f;
+        /// <summary>Where the line of the own day stands when the tab opens, from the top.</summary>
+        private const float YourDayAt = 0.62f;
+
+        private static readonly Color LitColor = new Color(1f, 1f, 1f, 0.2f);
+        private static readonly Color AheadColor = new Color(0.33f, 0.27f, 0.42f);
+        private static readonly Color DayColor = new Color(0f, 0f, 0f, 0f), DayStripe = new Color(0.17f, 0.18f, 0.2f);
+        private static readonly Color LaneColor = new Color(0.22f, 0.23f, 0.27f), LaneStripe = new Color(0.29f, 0.31f, 0.35f);
+        private static readonly Color AheadDay = new Color(0.23f, 0.18f, 0.3f), AheadDayStripe = new Color(0.29f, 0.24f, 0.38f);
+        private static readonly Color AheadLane = new Color(0.32f, 0.27f, 0.42f), AheadLaneStripe = new Color(0.4f, 0.34f, 0.5f);
+        private static readonly Color SpanColor = new Color(0.26f, 0.27f, 0.31f), AheadSpan = new Color(0.4f, 0.33f, 0.5f);
+
+        /// <summary>What one line shows, cut to its place.</summary>
+        private sealed class LineTexts
+        {
+            internal GUIContent Name;
+            internal string Day, PlaceWord, Points;
+            /// <summary>A click offers a warp to the day.</summary>
+            internal bool CanWarp;
+        }
+
+        private readonly Dictionary<object, LineTexts> lineTexts = new Dictionary<object, LineTexts>();
+        private readonly HashSet<string> shutWorlds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<long> turnedSpans = new HashSet<long>();
+        private bool showLaunches = true;
+        private bool showYourDay = true;
+        /// <summary>A click changes the controls, which must stay the same until the next layout pass.</summary>
+        private SpaceRaceTab? nextTab;
+
+        private RaceRanking ranking;
+        private RaceTimeline timeline;
+        /// <summary>The top of each row of <see cref="timeline"/>, and behind them the end of the last.</summary>
+        private float[] rowTops;
+        /// <summary>The own day both were made for.</summary>
+        private long builtOn;
+
+        /// <summary>The milestone under the pointer, which every column lights.</summary>
+        private BoardRow litRow, nextLitRow;
+
+        private void ForgetTabs()
+        {
+            ranking = null;
+            timeline = null;
+            turnedSpans.Clear();
+            showYourDay = true;
+        }
+
+        private void TakeLitRow()
+        {
+            litRow = nextLitRow;
+            nextLitRow = null;
+        }
+
+        /// <summary>The date of the own game; a synthetic board brings its own.</summary>
+        private double NowUT()
+        {
+            if (galleryView == null)
+                return Planetarium.GetUniversalTime();
+            RacePlayerBlock own = galleryView.Players.Find(p => p.IsLocal);
+            return own == null ? 0 : own.FrontierUT;
+        }
+
+        private void MakeTabs()
+        {
+            long today = RaceDate.Of(NowUT(), view.Calendar).Day;
+            if (today != builtOn)
+            {
+                ranking = null;
+                timeline = null;
+                builtOn = today;
+            }
+            if (tab == SpaceRaceTab.Ranking && ranking == null)
+                ranking = RaceRanking.Build(view, NowUT(), shutWorlds);
+            if (tab != SpaceRaceTab.Timeline || timeline != null)
+                return;
+            timeline = RaceTimeline.Build(view, NowUT(), showLaunches, turnedSpans);
+            rowTops = new float[timeline.Rows.Count + 1];
+            for (int i = 0; i < timeline.Rows.Count; i++)
+                rowTops[i + 1] = rowTops[i] + timeline.Rows[i].Lines * RowHeight + DayPad;
+        }
+
+        // ------------------------------------------------------------------ the top line
+
+        private void DrawTopLine()
+        {
+            if (Event.current.type == EventType.Layout && nextTab != null)
+            {
+                SelectTab(nextTab.Value);
+                nextTab = null;
+            }
+            Rect line = GUILayoutUtility.GetRect(0f, TopLineHeight, GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Layout)
+                return;
+            float left = line.x;
+            DrawTabButton(ref left, line, SpaceRaceTab.Ranking, SpaceRaceText.Ranking, SpaceRaceText.RankingHover);
+            DrawTabButton(ref left, line, SpaceRaceTab.Timeline, SpaceRaceText.Timeline, SpaceRaceText.TimelineHover);
+            DrawTabButton(ref left, line, SpaceRaceTab.Milestones, SpaceRaceText.Milestones, SpaceRaceText.MilestonesHover);
+            GUIContent time = timeLeft ?? GUIContent.none;
+            float timeWidth = time.text.Length == 0 ? 0f : cell.CalcSize(time).x;
+            Text(new Rect(line.xMax - timeWidth, line.y, timeWidth, line.height), time, cell);
+            float right = line.xMax - timeWidth;
+            bool hasSwitch = tab == SpaceRaceTab.Timeline && view != null;
+            if (!string.IsNullOrEmpty(gameName))
+            {
+                float room = right - left - TextGap - (hasSwitch ? LaunchesWidth : 0f);
+                float width = Mathf.Min(room, title.CalcSize(new GUIContent(gameName)).x);
+                Text(new Rect(right - width, line.y, width, line.height), Shortened(gameName, width + 0.5f, title), title);
+                right -= width;
+            }
+            if (hasSwitch)
+                DrawLaunchSwitch(new Rect(right - LaunchesWidth, line.y, LaunchesWidth, StockSkin.ToggleHeight));
+        }
+
+        private void DrawTabButton(ref float left, Rect line, SpaceRaceTab which, string text, string hover)
+        {
+            var at = new Rect(left, line.y, TabButtonWidth, line.height);
+            left += TabButtonWidth;
+            NoteIfCut(at, new GUIContent(text), GUI.skin.button);
+            if (GUI.Toggle(at, tab == which, new GUIContent(text, hover), GUI.skin.button) && tab != which)
+                nextTab = which;
+        }
+
+        private void DrawLaunchSwitch(Rect at)
+        {
+            var text = new GUIContent(SpaceRaceText.Launches, SpaceRaceText.LaunchesHover);
+            NoteIfCut(at, text, nameSwitch);
+            bool show = GUI.Toggle(at, showLaunches, text, nameSwitch);
+            if (show == showLaunches)
+                return;
+            showLaunches = show;
+            timeline = null;
+            showYourDay = true;
+            ParsekLog.Verbose("UI", "Space Race launches: " + (show ? "shown" : "hidden"));
+        }
+
+        // ------------------------------------------------------------------ what both tabs have
+
+        private void DrawColumns()
+        {
+            if (tab == SpaceRaceTab.Ranking)
+                Text(GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true)), new GUIContent(SpaceRaceText.Rule, SpaceRaceText.RuleHover), cell);
+            Rect body = GUILayoutUtility.GetRect(0f, 0f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            // The layout pass has no real places yet, and a used event none at all.
+            if (Event.current.type == EventType.Layout || body.width < 2f)
+                return;
+            MakeTabs();
+            ColumnsOffForTesting = 0f;
+            if (tab == SpaceRaceTab.Ranking)
+                DrawRanking(body);
+            else
+                DrawTimeline(body);
+        }
+
+        /// <summary>Name, points and the bar under them; of a free seat its word.</summary>
+        private void DrawHead(Rect at, List<RaceColumn> columns, int seat, bool hasWord)
+        {
+            var line = new Rect(at.x, at.y, at.width, HeadHeight);
+            var bar = new Rect(at.x + CellInset, line.yMax, at.width - 2f * CellInset, BarHeight);
+            Fill(bar, LaneColor);
+            if (seat >= columns.Count)
+            {
+                Text(line, SpaceRaceText.FreePlace, muted);
+                return;
+            }
+            RacePlayerBlock player = view.Players[columns[seat].Player];
+            Color color = ColorOf(player.Look, 1f);
+            bar.width *= columns[seat].Share;
+            Fill(bar, color);
+            Color before = GUI.contentColor;
+            GUI.contentColor = color;
+            float right = line.xMax;
+            if (hasWord)
+            {
+                float word = cell.CalcSize(new GUIContent(SpaceRaceText.PointsWord)).x;
+                right -= word;
+                Word(new Rect(right, line.y, word, line.height), SpaceRaceText.PointsWord, cell);
+            }
+            string points = player.Points.ToShort();
+            float width = big.CalcSize(new GUIContent(points)).x;
+            right -= width;
+            Word(new Rect(right, line.y, width, line.height), points, bigRight);
+            GUIContent name = ColumnName(player, columns[seat].Rank, right - line.x);
+            float nameWidth = Mathf.Min(right - line.x, big.CalcSize(name).x);
+            Text(new Rect(line.x, line.y, nameWidth, line.height), name, big);
+            float you = player.IsLocal ? cell.CalcSize(new GUIContent(SpaceRaceText.You)).x : 0f;
+            if (you > 0f && line.x + nameWidth + you <= right)
+                Word(new Rect(line.x + nameWidth, line.y, you, line.height), SpaceRaceText.You, cell);
+            GUI.contentColor = before;
+        }
+
+        private GUIContent ColumnName(RacePlayerBlock player, int rank, float width)
+        {
+            GUIContent text;
+            if (!texts.TryGetValue(player, out text))
+                texts[player] = text = new GUIContent(Shortened(SpaceRaceText.ColumnName(player, rank), width, big),
+                    SpaceRaceText.NameHover(player, DateTime.UtcNow, false));
+            return text;
+        }
+
+        /// <summary>A milestone's line: its name, the day where there is room, the place and the points.</summary>
+        private void DrawReached(Rect at, RaceDateView date, string name, bool isAhead, bool hasDay)
+        {
+            bool isUnder = IsUnderPointer(at);
+            if (isUnder)
+                nextLitRow = date.Row;
+            if (litRow == date.Row)
+                Fill(at, LitColor);
+            Color color = ColorOf(view.Players[date.Player].Look, 1f);
+            var box = new Rect(at.xMax - SpaceRaceSeats.BoxWidth, at.y + 1f, SpaceRaceSeats.BoxWidth, at.height - 3f);
+            float right = box.x - SpaceRaceSeats.PlaceWidth, dayRight = right;
+            if (hasDay)
+                right -= SpaceRaceSeats.DayWidth;
+            LineTexts line = TextsOf(date, name, right - at.x, isAhead);
+            Text(at, line.Name, cell);
+            if (hasDay)
+                Word(new Rect(right, at.y, dayRight - right, at.height), line.Day, mutedRight);
+            Word(new Rect(dayRight, at.y, SpaceRaceSeats.PlaceWidth, at.height), line.PlaceWord, date.PlaceTaken == 1 ? boldRight : mutedRight);
+            DrawBox(box, line.Points, date.PlaceTaken > 0 ? color : MutedText, date.PlaceTaken == 1);
+            datesDrawn++;
+            if (line.CanWarp && GUI.Button(at, GUIContent.none, GUIStyle.none))
+                // The start of the day in the race's calendar, which need not be this KSP's.
+                warps.AskForWarp((date.When.Day - 1) * (double)view.Calendar.Day);
+        }
+
+        private LineTexts TextsOf(RaceDateView date, string name, float room, bool isAhead)
+        {
+            LineTexts line;
+            if (lineTexts.TryGetValue(date, out line))
+                return line;
+            bool canWarp = isAhead && galleryView == null && warps.CanAskForWarp;
+            return lineTexts[date] = new LineTexts
+            {
+                Name = new GUIContent(Shortened(name, room, cell), SpaceRaceText.DateHover(view, date, SightOf(date), canWarp)),
+                Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? SpaceRaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToShort(), CanWarp = canWarp,
+            };
+        }
+
+        /// <summary>The points in the player's color: of the 1st place on a full box, else in a drawn one.</summary>
+        private void DrawBox(Rect at, string points, Color color, bool isFull)
+        {
+            Color before = GUI.contentColor;
+            if (isFull)
+                Fill(at, color);
+            else
+                Outline(at, color);
+            GUI.contentColor = isFull ? Color.black : color;
+            GUI.Label(at, points, center);
+            GUI.contentColor = before;
+        }
+
+        private bool IsUnderPointer(Rect at)
+        {
+            if (Event.current.type != EventType.Repaint || !at.Contains(Event.current.mousePosition))
+                return false;
+            float y = Event.current.mousePosition.y - scroll.y;
+            return y >= 0f && y <= scrollViewHeight;
+        }
+
+        /// <summary>The line opens or shuts what is under it.</summary>
+        private static bool FoldClicked(Rect at, string hover)
+        {
+            return GUI.Button(at, new GUIContent("", hover), GUIStyle.none);
+        }
+
+        private static string Arrow(bool isOpen)
+        {
+            return isOpen ? "\u25BC " : "\u25B6 ";
+        }
+
+        /// <summary>A text without a hover, which makes nothing new in a frame.</summary>
+        private void Word(Rect at, string text, GUIStyle style)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            if (galleryView != null)
+                NoteIfCut(at, new GUIContent(text), style);
+            GUI.Label(at, text, style);
+        }
+
+        private static void Outline(Rect at, Color color)
+        {
+            color.a = OutlineAlpha;
+            Fill(new Rect(at.x, at.y, at.width, 1f), color);
+            Fill(new Rect(at.x, at.yMax - 1f, at.width, 1f), color);
+            Fill(new Rect(at.x, at.y + 1f, 1f, at.height - 2f), color);
+            Fill(new Rect(at.xMax - 1f, at.y + 1f, 1f, at.height - 2f), color);
+        }
+
+        // ------------------------------------------------------------------ Ranking
+
+        private void DrawRanking(Rect body)
+        {
+            bool hasStrip = body.height >= LeastHeightWithStrip && ranking.FlyOn.Count + ranking.GoBack.Count > 0;
+            if (hasStrip)
+            {
+                float height = (StripRows + 1) * RowHeight + 2f * StripPad;
+                DrawStrip(new Rect(body.x, body.yMax - height, body.width, height));
+                body.height -= height + SpaceRaceSeats.Gap;
+            }
+            float head = HeadHeight + BarHeight + HeadGap + 2f * RowHeight;
+            var list = new Rect(body.x, body.y + head, body.width, Mathf.Max(0f, body.height - head - 2f));
+            scrollViewHeight = list.height;
+            float high = RowHeight;
+            foreach (List<RankingLine> lines in ranking.Lines)
+                high = Mathf.Max(high, HeightOf(lines));
+            float width = high > list.height ? list.width - ScrollbarWidth() : list.width;
+            SpaceRaceSeats seats = SpaceRaceSeats.For(0f, width);
+            for (int seat = 0; seat < RaceSlots.SeatCount; seat++)
+            {
+                var at = new Rect(body.x + seats.X(seat), body.y, seats.Width, body.height);
+                Fill(at, new Color(0f, 0f, 0f, seat < ranking.Columns.Count ? PanelAlpha : FreeSeatAlpha));
+                if (seat < ranking.Columns.Count && view.Players[ranking.Columns[seat].Player].IsLocal)
+                    Outline(at, ColorOf(view.Players[ranking.Columns[seat].Player].Look, 1f));
+                DrawHead(at, ranking.Columns, seat, seats.HasWord);
+                DrawUnderHead(new Rect(at.x, at.y + HeadHeight + BarHeight + HeadGap, at.width, RowHeight), seat);
+            }
+            scroll = GUI.BeginScrollView(list, scroll, new Rect(0f, 0f, width, high), false, false);
+            for (int seat = 0; seat < ranking.Columns.Count; seat++)
+                DrawRankingColumn(seats, seat);
+            GUI.EndScrollView();
+        }
+
+        private void DrawUnderHead(Rect line, int seat)
+        {
+            if (seat >= ranking.Columns.Count)
+            {
+                if (view.Winners == null)
+                    Word(line, Shortened(SpaceRaceText.FreePlaceHint, line.width, muted), muted);
+                return;
+            }
+            RacePlayerBlock player = view.Players[ranking.Columns[seat].Player];
+            LineTexts text;
+            if (!lineTexts.TryGetValue(player, out text))
+                lineTexts[player] = text = new LineTexts
+                {
+                    Name = new GUIContent(Shortened(SpaceRaceText.FlownTo(player, builtOn), line.width, muted), SpaceRaceText.FlownToHover(player)),
+                    Day = Shortened(SpaceRaceText.Synced(player, DateTime.Now), line.width, muted),
+                };
+            Text(line, text.Name, muted);
+            line.y += RowHeight;
+            Word(line, text.Day, muted);
+        }
+
+        private static float HeightOf(List<RankingLine> lines)
+        {
+            float high = 0f;
+            foreach (RankingLine line in lines)
+                high += HeightOf(line);
+            return high;
+        }
+
+        private static float HeightOf(RankingLine line)
+        {
+            return line.Date == null ? RowHeight + WorldGap : RowHeight;
+        }
+
+        private void DrawRankingColumn(SpaceRaceSeats seats, int seat)
+        {
+            float x = seats.X(seat), y = 0f;
+            if (ranking.Lines[seat].Count == 0)
+                Word(new Rect(x, y, seats.Width, RowHeight), SpaceRaceText.NoMilestoneYet, muted);
+            foreach (RankingLine line in ranking.Lines[seat])
+            {
+                float top = y;
+                y += HeightOf(line);
+                if (y < scroll.y)
+                    continue;
+                if (top > scroll.y + scrollViewHeight)
+                    return;
+                var at = new Rect(x + 1f, y - RowHeight, seats.Width - 2f, RowHeight);
+                if (line.Date != null)
+                {
+                    if (line.IsAhead)
+                        Fill(at, AheadColor);
+                    at.x += StepIndent / 2f;
+                    at.width -= StepIndent / 2f;
+                    DrawReached(at, line.Date, SpaceRaceText.ShortStep(line.Date.Row.LadderRow.Id), line.IsAhead, seats.HasDay);
+                    continue;
+                }
+                Word(at, Arrow(line.IsOpen) + line.World, bold);
+                Word(new Rect(at.xMax - SpaceRaceSeats.BoxWidth, at.y, SpaceRaceSeats.BoxWidth, at.height), line.Points.ToShort(), center);
+                if (!FoldClicked(at, SpaceRaceText.WorldHover))
+                    continue;
+                if (!shutWorlds.Remove(line.World))
+                    shutWorlds.Add(line.World);
+                ranking = null;
+                lineTexts.Clear();
+                MakeTabs();
+                return;
+            }
+        }
+
+        /// <summary>What the player can do next: both lists side by side, or the only one over the whole width.</summary>
+        private void DrawStrip(Rect at)
+        {
+            Color own = ColorOf(view.Players.Find(p => p.IsLocal).Look, 1f);
+            Fill(at, new Color(0f, 0f, 0f, PanelAlpha));
+            Outline(at, own);
+            const float between = 30f;
+            float half = (at.width - 2f * StripPad - between) / 2f;
+            var left = new Rect(at.x + StripPad, at.y + StripPad, half, RowHeight);
+            var right = new Rect(left.xMax + between, left.y, half, RowHeight);
+            bool both = ranking.FlyOn.Count > 0 && ranking.GoBack.Count > 0;
+            if (both)
+            {
+                DrawGains(left, left.width, ranking.FlyOn, false, own, 0, StripRows);
+                DrawGains(right, right.width, ranking.GoBack, true, own, 0, StripRows);
+                return;
+            }
+            bool isBack = ranking.GoBack.Count > 0;
+            List<RaceGain> only = isBack ? ranking.GoBack : ranking.FlyOn;
+            DrawGains(left, right.xMax - left.x, only, isBack, own, 0, 2 * StripRows);
+            DrawGainRows(right, only, isBack, own, StripRows);
+        }
+
+        private void DrawGains(Rect line, float width, List<RaceGain> gains, bool isBack, Color own, int from, int shown)
+        {
+            Color before = GUI.contentColor;
+            GUI.contentColor = own;
+            Text(new Rect(line.x, line.y, width, line.height),
+                new GUIContent(isBack ? SpaceRaceText.GoBack : SpaceRaceText.FlyOn, isBack ? SpaceRaceText.GoBackHover : SpaceRaceText.FlyOnHover), bold);
+            GUI.contentColor = before;
+            if (width >= LeastWidthWithWho)
+                Word(new Rect(line.x + width / 2f, line.y, width / 2f, line.height), SpaceRaceText.MoreInMilestones(gains.Count - shown), mutedRight);
+            DrawGainRows(line, gains, isBack, own, from);
+        }
+
+        private void DrawGainRows(Rect line, List<RaceGain> gains, bool isBack, Color own, int from)
+        {
+            bool hasWho = line.width >= LeastWidthWithWho;
+            float nameWidth = hasWho ? (line.width - StripBoxWidth) * 0.48f : line.width - StripBoxWidth;
+            for (int i = from; i < Math.Min(from + StripRows, gains.Count); i++)
+            {
+                line.y += RowHeight;
+                RaceGain gain = gains[i];
+                LineTexts text = TextsOf(gain, nameWidth, isBack);
+                if (Event.current.type == EventType.Repaint && line.Contains(Event.current.mousePosition))
+                    nextLitRow = gain.Row;
+                if (litRow == gain.Row)
+                    Fill(line, LitColor);
+                Text(line, text.Name, cell);
+                if (hasWho)
+                    DrawWho(new Rect(line.x + nameWidth, line.y, line.width - StripBoxWidth - nameWidth, line.height), gain, text);
+                DrawBox(new Rect(line.xMax - StripBoxWidth, line.y + 1f, StripBoxWidth, line.height - 3f), text.Points, own, false);
+            }
+        }
+
+        private LineTexts TextsOf(RaceGain gain, float room, bool isBack)
+        {
+            LineTexts line;
+            if (lineTexts.TryGetValue(gain, out line))
+                return line;
+            string before, after;
+            SpaceRaceText.GainPlace(gain, out before, out after);
+            return lineTexts[gain] = new LineTexts
+            {
+                Name = new GUIContent(Shortened(SpaceRaceText.ShortMilestone(gain.Row.LadderRow.Id), room, cell), SpaceRaceText.GainHover(view, gain, isBack)),
+                PlaceWord = before, Day = after, Points = SpaceRaceText.GainPoints(gain),
+            };
+        }
+
+        /// <summary><c>1st before Dan, day 296</c>, the name in its player's color.</summary>
+        private void DrawWho(Rect at, RaceGain gain, LineTexts text)
+        {
+            float width = muted.CalcSize(new GUIContent(text.PlaceWord)).x;
+            Word(new Rect(at.x, at.y, Mathf.Min(width, at.width), at.height), text.PlaceWord, muted);
+            if (gain.Other == null)
+                return;
+            RacePlayerBlock other = view.Players[gain.Other.Player];
+            string name = SpaceRaceText.Name(other);
+            // The style's own insets would stand between the words.
+            float x = at.x + width - 2f * CellInset, nameWidth = cell.CalcSize(new GUIContent(name)).x;
+            Color before = GUI.contentColor;
+            GUI.contentColor = ColorOf(other.Look, 1f);
+            Word(new Rect(x, at.y, Mathf.Min(nameWidth, at.xMax - x), at.height), name, cell);
+            GUI.contentColor = before;
+            x += nameWidth - 2f * CellInset;
+            Word(new Rect(x, at.y, at.xMax - x, at.height), text.Day, muted);
+        }
+
+        // ------------------------------------------------------------------ Timeline
+
+        private void DrawTimeline(Rect body)
+        {
+            float width = body.width - ScrollbarWidth();
+            SpaceRaceSeats seats = SpaceRaceSeats.For(DayColumnWidth, width);
+            Text(new Rect(body.x, body.y, DayColumnWidth, HeadHeight), new GUIContent(SpaceRaceText.DayHeader, SpaceRaceText.DayHeaderHover), bold);
+            for (int seat = 0; seat < RaceSlots.SeatCount; seat++)
+                DrawHead(new Rect(body.x + seats.X(seat), body.y, seats.Width, HeadHeight), timeline.Columns, seat, seats.HasWord);
+            float head = HeadHeight + BarHeight + HeadGap, high = rowTops[timeline.Rows.Count];
+            var list = new Rect(body.x, body.y + head, body.width, Mathf.Max(0f, body.height - head));
+            scrollViewHeight = list.height;
+            Fill(list, new Color(0f, 0f, 0f, PanelAlpha));
+            if (showYourDay)
+            {
+                scroll.y = ScrollToYourDay(rowTops, timeline.Rows.FindIndex(r => r.RowKind == TimelineRowKind.You), list.height);
+                showYourDay = false;
+            }
+            scroll = GUI.BeginScrollView(list, scroll, new Rect(0f, 0f, width, high), false, true);
+            for (int i = 0; i < timeline.Rows.Count; i++)
+            {
+                if (rowTops[i + 1] < scroll.y)
+                    continue;
+                if (rowTops[i] > scroll.y + list.height)
+                    break;
+                if (DrawTimelineRow(new Rect(0f, rowTops[i], width, rowTops[i + 1] - rowTops[i]), timeline.Rows[i], seats))
+                    break;
+            }
+            // Whatever the others fly next comes here.
+            if (timeline != null && high < list.height)
+                Fill(new Rect(0f, high, width, list.height - high), AheadDay);
+            GUI.EndScrollView();
+        }
+
+        /// <summary>
+        /// The scroll position with the line of the own day at <see cref="YourDayAt"/> of the height and a whole row
+        /// at the top, as far as the rows go. Pure.
+        /// </summary>
+        internal static float ScrollToYourDay(float[] tops, int yourRow, float viewHeight)
+        {
+            float most = Mathf.Max(0f, tops[tops.Length - 1] - viewHeight), wanted = tops[yourRow] - viewHeight * YourDayAt;
+            foreach (float top in tops)
+            {
+                if (top >= wanted)
+                    return Mathf.Min(top, most);
+            }
+            return most;
+        }
+
+        /// <summary>True when a click changed the rows, which are gone then.</summary>
+        private bool DrawTimelineRow(Rect at, TimelineRow row, SpaceRaceSeats seats)
+        {
+            switch (row.RowKind)
+            {
+                case TimelineRowKind.You:
+                    Fill(at, ColorOf(OwnLook(), 1f));
+                    Word(at, SpaceRaceText.YourDay(timeline), dayLine);
+                    return false;
+                case TimelineRowKind.Span:
+                    return DrawSpan(at, row, seats);
+            }
+            Fill(at, row.IsAhead ? (row.IsStriped ? AheadDayStripe : AheadDay) : row.IsStriped ? DayStripe : DayColor);
+            if (row.RowKind == TimelineRowKind.Day)
+                Word(new Rect(at.x, at.y, DayColumnWidth, RowHeight), SpaceRaceText.DayName(row.Day), muted);
+            for (int seat = 0; seat < row.Cells.Length; seat++)
+            {
+                TimelineCell mine = row.Cells[seat];
+                var lane = new Rect(seats.X(seat), at.y, seats.Width, at.height);
+                if (mine.IsFlown)
+                    Fill(lane, row.IsAhead ? (row.IsStriped ? AheadLaneStripe : AheadLane) : row.IsStriped ? LaneStripe : LaneColor);
+                var line = new Rect(lane.x, lane.y + DayPad / 2f, lane.width, RowHeight);
+                int player = timeline.Columns[seat].Player;
+                if (mine.EndsHere)
+                {
+                    Color color = ColorOf(view.Players[player].Look, 1f);
+                    WordIn(color, line, SpaceRaceText.EndsHere(row.Day), cell);
+                    Fill(new Rect(lane.x, lane.yMax - 2f, lane.width, 2f), color);
+                }
+                foreach (TimelineItem item in mine.Items)
+                {
+                    if (item.Date != null)
+                        DrawReached(line, item.Date, SpaceRaceText.ShortMilestone(item.Date.Row.LadderRow.Id), row.IsAhead, false);
+                    else
+                        DrawLaunch(line, item, player);
+                    line.y += RowHeight;
+                }
+            }
+            return false;
+        }
+
+        private int OwnLook()
+        {
+            RacePlayerBlock own = view.Players.Find(p => p.IsLocal);
+            return own == null ? -1 : own.Look;
+        }
+
+        private void DrawLaunch(Rect at, TimelineItem item, int player)
+        {
+            LineTexts text;
+            string word = SpaceRaceText.LaunchWord(item);
+            float wordWidth = word.Length == 0 ? 0f : muted.CalcSize(new GUIContent(word)).x;
+            if (!lineTexts.TryGetValue(item, out text))
+                lineTexts[item] = text = new LineTexts
+                {
+                    Name = new GUIContent(Shortened(SpaceRaceText.ShipLine(item), at.width - wordWidth, bold), SpaceRaceText.LaunchHover(view, item, player)),
+                };
+            Color before = GUI.contentColor;
+            GUI.contentColor = ColorOf(view.Players[player].Look, 1f);
+            Text(at, text.Name, bold);
+            GUI.contentColor = before;
+            Word(new Rect(at.xMax - wordWidth, at.y, wordWidth, at.height), word, mutedRight);
+        }
+
+        private bool DrawSpan(Rect at, TimelineRow row, SpaceRaceSeats seats)
+        {
+            Fill(at, row.IsAhead ? AheadSpan : SpanColor);
+            Rule(new Rect(at.x, at.y, at.width, 1f));
+            Word(new Rect(at.x, at.y, DayColumnWidth, at.height), Arrow(row.IsOpen) + SpaceRaceText.Span(row.Day), bold);
+            for (int seat = 0; seat < row.Cells.Length; seat++)
+            {
+                TimelineCell sum = row.Cells[seat];
+                var lane = new Rect(seats.X(seat), at.y, seats.Width, at.height);
+                if (!row.IsOpen)
+                    Word(lane, SpaceRaceText.LaunchCount(sum.Launches), muted);
+                if (!sum.Points.IsNone)
+                    Word(new Rect(lane.xMax - SpaceRaceSeats.BoxWidth, lane.y, SpaceRaceSeats.BoxWidth, lane.height), sum.Points.ToShort(), center);
+            }
+            if (!FoldClicked(at, SpaceRaceText.SpanHover))
+                return false;
+            if (!turnedSpans.Remove(row.Day))
+                turnedSpans.Add(row.Day);
+            timeline = null;
+            lineTexts.Clear();
+            return true;
+        }
+
+        private void WordIn(Color color, Rect at, string text, GUIStyle style)
+        {
+            Color before = GUI.contentColor;
+            GUI.contentColor = color;
+            Word(at, text, style);
+            GUI.contentColor = before;
+        }
+    }
+}

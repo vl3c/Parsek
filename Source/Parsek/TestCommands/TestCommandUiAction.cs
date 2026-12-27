@@ -699,10 +699,10 @@ namespace Parsek.TestCommands
             // the production openers, and driven through `op=trim`.
             NewSpec(RouteTrimWindow, true, true),
 
-            // SpaceRaceWindowUI, "Parsek - Space Race": the board of a multiplayer game, by
-            // milestone or by date. Its launcher stands between Kerbals and Settings, in a
+            // SpaceRaceWindowUI, "Parsek - Space Race": the board of a multiplayer game.
+            // Its launcher stands between Kerbals and Settings, in a
             // running race only.
-            NewSpec(SpaceRaceWindow, true, true, "milestones", "dates"),
+            NewSpec(SpaceRaceWindow, true, true, "ranking", "timeline", "milestones"),
 
             // SettingsWindowUI. NO tabs: its six sections all draw in one pass, and three
             // of them are hidden in Basic - so the Basic/Advanced pair of captures IS the

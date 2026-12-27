@@ -3745,7 +3745,7 @@ RUNTESTS_STRICT_VALUES: Tuple[str, ...] = ("true", "false")
 LISTHANDLES_KIND_KEY = "kind"
 LISTHANDLES_KIND_VALUES: Tuple[str, ...] = ("rewindpoints", "committed", "active",
                                              "chains", "routes", "timeline", "sites",
-                                             "rivals", "board")
+                                             "rivals", "board", "racetimeline")
 
 # `ListHandles kind=chains expectDigest=<hex8>`: the OPTIONAL readback comparison.
 # NOT a closed-value arg (its value is a digest, normally `${<label>.digest}` from an
@@ -3868,6 +3868,20 @@ LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
     "bad-date", "unverified", "not-checked-here", "not-in-orbit", "seen-first", "history-incomplete",
     "after-the-end", "arrived-late", "cannot-watch-here", "tool", "test-tools", "parts", "save-mark",
 )
+
+# `ListHandles kind=racetimeline` (multiplayer R7-06, the Space Race window's columns and days)
+# writes one Info line per player's column from the left, `listhandles racetimeline player
+# index=<i> <LISTHANDLES_RACETIMELINE_PLAYER_LOG_KEYS>`, and one per launch and milestone by day,
+# `listhandles racetimeline event index=<j> <LISTHANDLES_RACETIMELINE_EVENT_LOG_KEYS>`. `name`,
+# `ship` and `site` are quoted. Byte-equal to `TestCommandRaceTimelineReadback` (pinned by
+# ListHandlesSourceSyncTests).
+LISTHANDLES_RACETIMELINE_LOG_PREFIX = "listhandles racetimeline"
+LISTHANDLES_RACETIMELINE_FACTS: Tuple[str, ...] = ("player", "event")
+LISTHANDLES_RACETIMELINE_WHAT: Tuple[str, ...] = ("launch", "milestone")
+LISTHANDLES_RACETIMELINE_PLAYER_LOG_KEYS: Tuple[str, ...] = (
+    "id", "name", "rank", "points", "day", "synced")
+LISTHANDLES_RACETIMELINE_EVENT_LOG_KEYS: Tuple[str, ...] = (
+    "day", "player", "what", "id", "place", "points", "ship", "site")
 
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by
 # validate_spec, so a fifth such arg is one row rather than a fifth copied block.
@@ -4363,7 +4377,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("overview", "details", "rewindff", "refly",
                  "contracts", "strategies", "facilities", "milestones", "tech"),
     "kerbals": ("roster", "outcomes"),
-    "spacerace": ("milestones", "dates"),
+    "spacerace": ("ranking", "timeline", "milestones"),
 }
 
 # The ops that REQUIRE a `window=` arg, mirroring TestCommandUiAction.OpNeedsWindow -

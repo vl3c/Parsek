@@ -50,7 +50,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(Carol, race.Board().Players[blocked.SeenFirstOf].PlayerId);
             // It stands behind Carol's and is no worse than the one flown blind.
             Assert.Same(blocked, cell.Counting);
-            Assert.Equal(2, cell.Place);
+            Assert.Equal(2, cell.PlaceTaken);
             Assert.Equal("23.00", cell.Points.ToDisplay());
         }
 
@@ -66,7 +66,7 @@ namespace Parsek.Tests.Race
                 race.Saw(Ana, 6, Bogdan, 2);
             race.NoRetakes = true;
             RaceBoard board = race.Board();
-            Assert.Equal(new[] { 1, ana, bogdan }, new[] { Carol, Ana, Bogdan }.Select(p => Cell(board, Landing, p).Place));
+            Assert.Equal(new[] { 1, ana, bogdan }, new[] { Carol, Ana, Bogdan }.Select(p => Cell(board, Landing, p).PlaceTaken));
             Assert.Equal(new[] { 0, 0, 1 }, board.HeldCounts);
         }
 
@@ -160,7 +160,7 @@ namespace Parsek.Tests.Race
                 .ReachedSince(Bogdan, Landing, Day(35), 2).Saw(Bogdan, 2, Ana, 2);
             Assert.Equal("", Holders(true));
             RaceBoard board = race.Board();
-            Assert.Equal(new[] { 2, 3 }, new[] { Bogdan, Ana }.Select(p => Cell(board, Landing, p).Place));
+            Assert.Equal(new[] { 2, 3 }, new[] { Bogdan, Ana }.Select(p => Cell(board, Landing, p).PlaceTaken));
             Assert.All(board.HeldCounts, held => Assert.Equal(0, held));
         }
 

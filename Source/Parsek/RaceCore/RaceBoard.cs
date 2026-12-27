@@ -93,7 +93,7 @@ namespace Parsek
         /// <summary>The entry that decides the place; null with none that scores.</summary>
         internal BoardEntry Counting;
         /// <summary>1 for the first to reach it, 2 for the next; the very same second gives the same place. 0 without a place.</summary>
-        internal int Place;
+        internal int PlaceTaken;
         /// <summary>What the player gets for the row.</summary>
         internal RacePoints Points;
     }
@@ -368,7 +368,7 @@ namespace Parsek
             RacePoints each = together.Share(level.Count);
             foreach (int player in level)
             {
-                row.Cells[player].Place = place;
+                row.Cells[player].PlaceTaken = place;
                 row.Cells[player].Points = each;
                 Scores[player] += each;
             }

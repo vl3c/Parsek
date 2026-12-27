@@ -2099,6 +2099,8 @@ namespace Parsek.Tests
                 "RaceCore/RaceCreatePlan.cs: TestGame = request.TestGame",
                 "RaceCore/RaceManifest.cs: TestGame",
                 "TestCommands/ParsekTestCommandAddon.RaceSetup.cs: TestGame = true",
+                // A picture of the gallery, which holds no race of a player's.
+                "UI/Gallery/GuiMockSpaceRaceStates.cs: TestGame = testGame",
             }, RaceTestGameSetters(RaceProductionSources()).ToArray());
         }
 

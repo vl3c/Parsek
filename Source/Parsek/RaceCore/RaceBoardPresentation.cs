@@ -16,6 +16,10 @@ namespace Parsek
         internal int Held;
         /// <summary>How far the player's own game is; unknown before the first share.</summary>
         internal RaceDate Frontier;
+        /// <summary><see cref="Frontier"/> as the standing has it; 0 before the first share.</summary>
+        internal double FrontierUT;
+        /// <summary>A share holds a flight. Without one its frontier is the first second of the game.</summary>
+        internal bool HasFlown => FrontierUT > 0;
         /// <summary>UTC by the player's own clock; null before the first share.</summary>
         internal DateTime? SharedAt;
         /// <summary>0 is the stock space center; -1 when nothing says it.</summary>
@@ -44,12 +48,29 @@ namespace Parsek
         /// <summary>This is the date that holds the first.</summary>
         internal bool Holds;
         /// <summary>1 to 4 on the date that counts for its player; 0 on the others.</summary>
-        internal int Place;
+        internal int PlaceTaken;
         internal RacePoints Points;
         /// <summary>The shared flight the date names; null when the player lists none by that id.</summary>
         internal StandingRecording Flight;
         /// <summary>The day it starts; unknown without <see cref="Flight"/>.</summary>
         internal RaceDate FlightDay;
+        /// <summary>The name of <see cref="Flight"/>'s ship, not made safe to show; null when nothing says it.</summary>
+        internal string ShipName;
+        /// <summary>It stands in the row's cell; false for the player's other dates there.</summary>
+        internal bool IsInCell;
+        /// <summary><see cref="RaceCellView.Others"/> of its row.</summary>
+        internal List<RaceDate> Others;
+    }
+
+    /// <summary>One shared flight that begins at a launch.</summary>
+    internal sealed class RaceLaunchView
+    {
+        /// <summary>A place in <see cref="SpaceRaceView.Players"/>.</summary>
+        internal int Player;
+        internal StandingRecording Flight;
+        internal RaceDate When;
+        /// <summary>As <see cref="RaceDateView.ShipName"/>.</summary>
+        internal string ShipName;
     }
 
     /// <summary>What one player has in one row.</summary>
@@ -86,6 +107,10 @@ namespace Parsek
         internal readonly List<RaceLineView> Lines = new List<RaceLineView>();
         /// <summary>Every date of every player, earliest first.</summary>
         internal readonly List<RaceDateView> Dates = new List<RaceDateView>();
+        /// <summary>Every launch of every player that has a date, earliest first.</summary>
+        internal readonly List<RaceLaunchView> Launches = new List<RaceLaunchView>();
+        /// <summary>A date set after a rival's was known comes behind it.</summary>
+        internal bool NoRetakes;
         /// <summary>The firsts nobody holds.</summary>
         internal int OpenFirsts;
         /// <summary>UTC; null for a race without an end.</summary>
@@ -107,7 +132,7 @@ namespace Parsek
         internal static SpaceRaceView Build(RaceBoard board, RaceManifest race, string ownPlayerId, Func<string, bool> isShown,
             RaceFinal final = null, bool showFinal = false)
         {
-            var view = new SpaceRaceView { End = race.EndRealTime, IsFinal = final != null && showFinal };
+            var view = new SpaceRaceView { End = race.EndRealTime, IsFinal = final != null && showFinal, NoRetakes = race.NoRetakes };
             if (view.IsFinal)
                 board = final.Board;
             RaceCalendar.TryRead(race.Calendar, out view.Calendar);
@@ -120,8 +145,14 @@ namespace Parsek
             {
                 flights[player] = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
                 foreach (StandingRecording rec in board.Players[player].Applied?.Recordings ?? new List<StandingRecording>())
+                {
                     flights[player][rec.Id] = rec;
+                    RaceDate start = RaceDate.Of(rec.StartUT, view.Calendar);
+                    if (rec.LaunchSite != null && start.IsKnown)
+                        view.Launches.Add(new RaceLaunchView { Player = player, Flight = rec, When = start, ShipName = ShipOf(board.Players[player], rec.Id) });
+                }
             }
+            SortByStart(view.Launches);
             // Every ladder begins at the home world.
             string world = Array.ConvertAll(board.Rows, r => RaceLadder.BodyOf(r.LadderRow.Id)).FirstOrDefault(b => b != null);
             foreach (BoardRow row in board.Rows)
@@ -129,12 +160,18 @@ namespace Parsek
                 world = RaceLadder.BodyOf(row.LadderRow.Id) ?? world;
                 if (view.Lines.Count == 0 || view.Lines[view.Lines.Count - 1].World != world)
                     view.Lines.Add(new RaceLineView { World = world });
-                view.Lines.Add(new RaceLineView { World = world, Row = row, Cells = CellsOf(row, view, flights) });
+                view.Lines.Add(new RaceLineView { World = world, Row = row, Cells = CellsOf(row, view, board.Players, flights) });
                 if (row.Holders.Count == 0)
                     view.OpenFirsts++;
             }
             SortByDate(view.Dates);
             return view;
+        }
+
+        private static string ShipOf(RacePlayerRecord player, string recordingId)
+        {
+            string name;
+            return player.Applied != null && player.Applied.VesselNames.TryGetValue(recordingId, out name) && !string.IsNullOrEmpty(name) ? name : null;
         }
 
         private static RacePlayerBlock BlockOf(RaceBoard board, int player, IReadOnlyList<SiteRow> sites,
@@ -161,6 +198,7 @@ namespace Parsek
                 : board.Players.FirstOrDefault(p => p.PlayerId == block.Notes.DisagreesOnPlayer)?.DisplayName;
             if (record.Applied != null)
             {
+                block.FrontierUT = record.Applied.FrontierUT;
                 block.Frontier = RaceDate.Of(record.Applied.FrontierUT, calendar);
                 block.SharedAt = record.Applied.ExportedRealTime;
             }
@@ -172,7 +210,7 @@ namespace Parsek
             return block;
         }
 
-        private static RaceCellView[] CellsOf(BoardRow row, SpaceRaceView view,
+        private static RaceCellView[] CellsOf(BoardRow row, SpaceRaceView view, IReadOnlyList<RacePlayerRecord> players,
             Dictionary<string, StandingRecording>[] flights)
         {
             var cells = new RaceCellView[row.Cells.Length];
@@ -186,16 +224,21 @@ namespace Parsek
                     {
                         Player = player,
                         Row = row,
+                        IsInCell = entry == (cell.Counting ?? cell.Entries[0]),
+                        Others = cellView.Others,
                         Entry = entry,
                         When = RaceDate.Of(entry.Reached.UT, view.Calendar),
                         Holds = entry == cell.Counting && row.Holders.Contains(player),
-                        Place = entry == cell.Counting ? cell.Place : 0,
+                        PlaceTaken = entry == cell.Counting ? cell.PlaceTaken : 0,
                         Points = entry == cell.Counting ? cell.Points : default(RacePoints),
                     };
                     if (entry.Reached.RecordingId != null && flights[player].TryGetValue(entry.Reached.RecordingId, out date.Flight))
+                    {
                         date.FlightDay = RaceDate.Of(date.Flight.StartUT, view.Calendar);
+                        date.ShipName = ShipOf(players[player], date.Flight.Id);
+                    }
                     view.Dates.Add(date);
-                    if (entry == (cell.Counting ?? cell.Entries[0]))
+                    if (date.IsInCell)
                         cellView.Date = date;
                     else
                         cellView.Others.Add(date.When);
@@ -205,6 +248,18 @@ namespace Parsek
                 cell.ShowTimeOfDay = cell.Date != null && cell.Date.When.IsKnown && Array.Exists(cells,
                     other => other != cell && other.Date != null && other.Date.When.Day == cell.Date.When.Day);
             return cells;
+        }
+
+        /// <summary>One order on every PC, as <see cref="SortByDate"/>.</summary>
+        private static void SortByStart(List<RaceLaunchView> launches)
+        {
+            launches.Sort((a, b) =>
+            {
+                int order = a.Flight.StartUT.CompareTo(b.Flight.StartUT);
+                if (order == 0)
+                    order = a.Player.CompareTo(b.Player);
+                return order != 0 ? order : string.CompareOrdinal(a.Flight.Id, b.Flight.Id);
+            });
         }
 
         /// <summary>One order on every PC: by the date, then in the players' order, then in the ladder's.</summary>

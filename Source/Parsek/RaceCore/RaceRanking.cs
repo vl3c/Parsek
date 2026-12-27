@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Parsek
+{
+    /// <summary>One player's column of the Ranking and Timeline tabs.</summary>
+    internal sealed class RaceColumn
+    {
+        /// <summary>A place in <see cref="SpaceRaceView.Players"/>.</summary>
+        internal int Player;
+        /// <summary>1 plus the players with more points; 0 for one without a point.</summary>
+        internal int Rank;
+        /// <summary>Of the most points anybody has, from 0 to 1.</summary>
+        internal float Share;
+
+        /// <summary>The players by points, those level in the order of the board.</summary>
+        internal static List<RaceColumn> Of(SpaceRaceView view)
+        {
+            List<int> order = Enumerable.Range(0, view.Players.Count).OrderByDescending(p => view.Players[p].Points).ToList();
+            return order.ConvertAll(p => new RaceColumn
+            {
+                Player = p,
+                Rank = view.Players[p].Points.IsNone ? 0 : 1 + order.Count(q => view.Players[q].Points.CompareTo(view.Players[p].Points) > 0),
+                Share = view.Players[p].Points.PartOf(view.Players[order[0]].Points),
+            });
+        }
+    }
+
+    /// <summary>One line of a player's column: a world's heading, or a milestone reached there.</summary>
+    internal sealed class RankingLine
+    {
+        internal string World;
+        /// <summary>Of a heading: what the player has there.</summary>
+        internal RacePoints Points;
+        /// <summary>Of a heading: its milestones are listed.</summary>
+        internal bool IsOpen;
+        /// <summary>Null for a heading.</summary>
+        internal RaceDateView Date;
+        /// <summary>It lies after the local player's own day.</summary>
+        internal bool IsAhead;
+    }
+
+    /// <summary>A milestone the local player can still gain points by.</summary>
+    internal sealed class RaceGain
+    {
+        internal BoardRow Row;
+        /// <summary>What it brings more than the player has.</summary>
+        internal RacePoints Points;
+        /// <summary>The place it would be.</summary>
+        internal int PlaceTaken;
+        /// <summary>Whom it would be before (as 1st) or behind; null while nobody has the milestone.</summary>
+        internal RaceDateView Other;
+    }
+
+    /// <summary>
+    /// The Ranking tab of the Space Race window (design 7.13): the players by points, each with what they
+    /// reached, and what the local player can do next. Numbers and codes; the words are <c>SpaceRaceText</c>'s.
+    /// </summary>
+    internal sealed class RaceRanking
+    {
+        internal List<RaceColumn> Columns;
+        /// <summary>By column.</summary>
+        internal List<RankingLine>[] Lines;
+        /// <summary>What flying on brings, the most first.</summary>
+        internal readonly List<RaceGain> FlyOn = new List<RaceGain>();
+        /// <summary>What going back brings: the 1st place of a date that is over.</summary>
+        internal readonly List<RaceGain> GoBack = new List<RaceGain>();
+
+        /// <param name="nowUT">Of the local player's game.</param>
+        /// <param name="shut">The worlds whose milestones are not listed.</param>
+        internal static RaceRanking Build(SpaceRaceView view, double nowUT, ICollection<string> shut)
+        {
+            var ranking = new RaceRanking { Columns = RaceColumn.Of(view) };
+            long today = RaceDate.Of(nowUT, view.Calendar).Day;
+            ranking.Lines = ranking.Columns.ConvertAll(c => LinesOf(view, c.Player, today, shut)).ToArray();
+            int own = view.Players.FindIndex(p => p.IsLocal);
+            // After the end nothing more is decided.
+            if (own >= 0 && view.Winners == null && !view.Players[own].Disclosure.NotScoring)
+                ranking.FindGains(view, own, nowUT);
+            return ranking;
+        }
+
+        private static List<RankingLine> LinesOf(SpaceRaceView view, int player, long today, ICollection<string> shut)
+        {
+            var lines = new List<RankingLine>();
+            RankingLine heading = null;
+            foreach (RaceLineView row in view.Lines)
+            {
+                RaceDateView date = row.Row == null ? null : row.Cells[player].Date;
+                if (date == null)
+                    continue;
+                if (heading == null || heading.World != row.World)
+                    lines.Add(heading = new RankingLine { World = row.World, IsOpen = !shut.Contains(row.World) });
+                heading.Points += date.Points;
+                if (heading.IsOpen)
+                    lines.Add(new RankingLine { World = row.World, Date = date, IsAhead = date.When.Day > today });
+            }
+            return lines;
+        }
+
+        private void FindGains(SpaceRaceView view, int own, double nowUT)
+        {
+            var reached = new HashSet<string>(StringComparer.Ordinal) { view.Lines[0].World };
+            foreach (RaceLineView row in view.Lines)
+            {
+                if (row.Row != null && row.Cells[own].Date != null)
+                    reached.Add(row.World);
+            }
+            string next = null;
+            var openWorld = new List<RaceGain>();
+            foreach (RaceLineView row in view.Lines)
+            {
+                if (row.Row == null)
+                    continue;
+                int points = row.Row.LadderRow.Points;
+                List<RaceDateView> rivals = row.Cells.Where((c, p) => p != own && c.Date != null && c.Date.PlaceTaken > 0)
+                    .Select(c => c.Date).OrderBy(d => d.PlaceTaken).ToList();
+                // A date the player knows of cannot be beaten in such a game, wherever the own clock stands.
+                List<RaceDateView> ahead = rivals.FindAll(d => view.NoRetakes || d.Entry.PlaceUT <= nowUT);
+                RaceDateView mine = row.Cells[own].Date;
+                // Stock gives a milestone once, so also one that does not score is not flown again.
+                if (mine == null)
+                {
+                    var gain = new RaceGain
+                    {
+                        Row = row.Row, PlaceTaken = 1 + ahead.Count, Points = RacePoints.OfPlace(points, 1 + ahead.Count),
+                        Other = ahead.LastOrDefault() ?? rivals.FirstOrDefault(),
+                    };
+                    if (rivals.Count > 0 || reached.Contains(row.World))
+                        FlyOn.Add(gain);
+                    else if (next == null || next == row.World)
+                    {
+                        next = row.World;
+                        openWorld.Add(gain);
+                    }
+                }
+                if (!view.NoRetakes && row.Row.Holders.Count > 0 && !row.Row.Holders.Contains(own) && row.Row.HeldUT <= nowUT)
+                    GoBack.Add(new RaceGain
+                    {
+                        Row = row.Row, PlaceTaken = 1, Other = rivals[0],
+                        Points = RacePoints.FromWhole(points) - (mine == null ? default(RacePoints) : mine.Points),
+                    });
+            }
+            if (FlyOn.Count == 0)
+                FlyOn.AddRange(openWorld);
+            SortByPoints(FlyOn);
+            SortByPoints(GoBack);
+        }
+
+        /// <summary>The most first, the others in the order of the ladder.</summary>
+        private static void SortByPoints(List<RaceGain> gains)
+        {
+            List<RaceGain> sorted = gains.OrderByDescending(g => g.Points).ToList();
+            gains.Clear();
+            gains.AddRange(sorted);
+        }
+    }
+}

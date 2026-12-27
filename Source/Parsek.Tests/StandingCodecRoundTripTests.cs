@@ -32,6 +32,7 @@ namespace Parsek.Tests
             Standing s = Full();
             s.FrontierUT = 0.1 + 0.2;
             s.Recordings[0].StartUT = -1234567.0000001;
+            s.Recordings[0].LaunchSite = "Woomerang Launch Site";
             s.ShareNote = "clock-set-right";
             s.Signature = "later";
             var completed = new[] { new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 0.1 + 0.2 }, new StandingDebugCompletion { MilestoneId = "FirstLaunch", UT = 5 } };
@@ -45,6 +46,8 @@ namespace Parsek.Tests
             Assert.Equal(bytes, StandingCodec.Write(back, 1));
             Assert.Equal(s.FrontierUT, back.FrontierUT);
             Assert.Equal(s.Recordings[0].StartUT, back.Recordings[0].StartUT);
+            Assert.Equal("Woomerang Launch Site", back.Recordings[0].LaunchSite);
+            Assert.Null(back.Recordings[1].LaunchSite);
             Assert.Equal("7 6 " + s.PrevHash + " " + s.PlayerId, back.Seq + " " + back.PrevSeq + " " + back.PrevHash + " " + back.PlayerId);
             Assert.Equal(s.ExportedRealTime, back.ExportedRealTime);
             Assert.Equal("clock-set-right later", back.ShareNote + " " + back.Signature);
