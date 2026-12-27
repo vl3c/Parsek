@@ -16535,14 +16535,14 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "route-ambiguous": "driver-arg",
     #   Gate half - nothing is misspelled; the run reached a state the verb does not
     #     drive, and the fix is an EARLIER STEP (the `loop-not-armed` call).
-    #     `tree-not-sealed` wants a SealSlot step first. `candidate-ineligible` is
+    #     `tree-not-finished` wants the flight merged or discarded first. `candidate-ineligible` is
     #     compound on the wire (`candidate-ineligible%20MissingRouteProof`, the
     #     `refly-gate` shape) and classifies off its head token; it means the FLIGHT did
     #     not produce a promotable supply run, which is a fixture question.
     #     `candidate-dismissed` / `candidate-already-promoted` mean the tree was
     #     consumed already. `route-build-rejected` carries the builder's own reason as
     #     its tail.
-    "tree-not-sealed": "driver-gate",
+    "tree-not-finished": "driver-gate",
     "candidate-ineligible": "driver-gate",
     "candidate-dismissed": "driver-gate",
     "candidate-already-promoted": "driver-gate",

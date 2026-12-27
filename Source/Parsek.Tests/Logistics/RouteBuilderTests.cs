@@ -1338,6 +1338,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(route.IsLoopRoute);
             // Dock binding lifted from the connection window.
             Assert.Equal(1200.0, route.RecordedDockUT);
+            Assert.Equal(1400.0, route.LastUsedUndockUT);
             Assert.Equal(source.RecordingId, route.DockMemberRecordingId);
             // Created Active -> LoopAnchorUT seeded to the root launch UT.
             Assert.Equal(1000.0, route.LoopAnchorUT);

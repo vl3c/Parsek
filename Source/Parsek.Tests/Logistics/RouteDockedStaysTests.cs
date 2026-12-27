@@ -1361,6 +1361,10 @@ namespace Parsek.Tests.Logistics
             Route route = built.Route;
             Assert.NotNull(route);
             Assert.Equal(stop.MemberWindows[0].DockUT, route.RecordedDockUT, 6);
+            // The part the route uses ends at the visit's last undock.
+            Assert.Equal(stop.MemberWindows[1].UndockUT, route.LastUsedUndockUT, 6);
+            route.LastUsedUndockUT = -1.0;
+            Assert.Equal(stop.MemberWindows[1].UndockUT, RouteLastUndock.Of(route, tree), 6);
 
             Assert.Empty(RouteBuilder.ReadDockedStays(analysis, tree,
                 route.DispatchWindowEpochUT, route.RecordedDockUT, b => KerbinMu, null));

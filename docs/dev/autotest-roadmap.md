@@ -4079,7 +4079,8 @@ continuous campaign:
    `transferKind = DockingPort`).
 6. **Conclude the tree** (return and recover, or end the flight cleanly) and let
    it commit. Then **seal it**: every recording in the tree must reach
-   `MergeState.Immutable`, else the create gate answers `tree-not-sealed`.
+   `MergeState.Immutable`, else the create gate answers `tree-not-sealed`
+   (until 2026-12-27; an open slot no longer refuses a route).
 7. **Create the route** from the Logistics window's "Create Route" over that
    tree, name it, and leave it `Active` with `pauseAfterCurrentCycle` unset. Do
    not run a cycle; a fresh route with `completedCycles = 0` is the cleaner

@@ -1965,7 +1965,7 @@ class SpecValidationRejectTests(unittest.TestCase):
                                  hlib.classify_seam_refusal_subkind(token))
         # RouteCommand, gate half: nothing is misspelled - the run reached a state the
         # verb does not drive, and the fix is an EARLIER STEP.
-        for token in ("tree-not-sealed", "candidate-dismissed",
+        for token in ("tree-not-finished", "candidate-dismissed",
                       "candidate-already-promoted", "route-build-rejected"):
             with self.subTest(token=token):
                 self.assertEqual("driver-gate",

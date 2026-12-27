@@ -327,15 +327,27 @@ namespace Parsek.Tests.Logistics
                 l.Contains("RouteRunPrompt skipped") && l.Contains("reason=dismissed"));
         }
 
-        // catches: a near-miss commit (here: a not-fully-sealed tree, the
-        // common straight-after-commit shape with open re-fly slots)
-        // prompting, OR burning the tree's one shot - a later sealed commit
-        // must still be able to prompt.
+        // The first commit after the undock comes with the transporter's Re-Fly slot open: it
+        // is the commit that must prompt. (ROUTE-NOT-OFFERED-OPEN-REFLY)
+        [Fact]
+        public void Notify_FlightThatCanStillBeReflown_Prompts()
+        {
+            RecordingTree tree = BuildEligibleTree("t-open");
+            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+
+            RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
+
+            Assert.True(RouteRunPrompt.HasPendingPrompt);
+            Assert.Equal("t-open", RouteRunPrompt.PendingPromptTreeId);
+        }
+
+        // catches: a near-miss commit (here: a flight still being flown) prompting, OR burning
+        // the tree's one shot - a later finished commit must still be able to prompt.
         [Fact]
         public void Notify_NearMissTree_NoPromptAndNoShotBurned()
         {
             RecordingTree tree = BuildEligibleTree("t-nm");
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            tree.Recordings["mid"].MergeState = MergeState.NotCommitted;
 
             RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
 
@@ -344,7 +356,6 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l =>
                 l.Contains("RouteRunPrompt skipped") && l.Contains("reason=not-eligible-candidate"));
 
-            // Seal and re-commit: the shot was not burned, so it prompts now.
             tree.Recordings["mid"].MergeState = MergeState.Immutable;
             RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
             Assert.True(RouteRunPrompt.HasPendingPrompt);

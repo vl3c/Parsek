@@ -50,7 +50,7 @@ the RESULT instead, and four of them are made nowhere else in the suite:
     `RouteCandidateFinder.IsTreeFullySealed`, and it is what makes RVR-5's
     refusal ATTRIBUTABLE: `ClassifyCreateRefusal` returns the FIRST failure of
     found -> dismissed -> sealed -> eligible, so an unsealed tree would refuse
-    `tree-not-sealed` and the lane would prove nothing about candidacy at all.
+    `tree-not-finished` and the lane would prove nothing about candidacy at all.
 
 Stdlib only; ASCII only; no em dashes.
 """
@@ -105,7 +105,7 @@ class RoverRelayRecordedFixtureDriftTests(unittest.TestCase):
     def test_the_seal_state_pin_holds(self):
         """Likewise for the seal absence, which RVR-5's refusal ATTRIBUTION rests
         on: `ClassifyCreateRefusal` reports the first failing gate, so an
-        unsealed tree hides the analysis behind `tree-not-sealed`."""
+        unsealed tree hides the analysis behind `tree-not-finished`."""
         scn = self.builder.parsek_scenario(self.lines)
         self.assertIsNotNone(scn, "no ParsekScenario node")
         problems = self.builder.verify_seal_state(self.lines, scn)

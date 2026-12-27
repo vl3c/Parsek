@@ -385,7 +385,7 @@ namespace Parsek.Tests.Logistics
 
             tree.Recordings["root"].MergeState = MergeState.NotCommitted;
             Sweep(cache, 1, new[] { tree }, out candidates, out nearMisses);
-            Assert.True(Assert.Single(nearMisses).NotSealed);
+            Assert.True(Assert.Single(nearMisses).NotFinished);
             Assert.Equal(0, cache.Count);
         }
 
