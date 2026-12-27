@@ -499,7 +499,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = RaceBoardPresentation.Build(session.Runtime.Board, session.Manifest, session.Link.PlayerId,
                 session.Runtime.IsRivalShown, session.Runtime.Final, true);
-            string after = SpaceRaceWindowUI.PlayersLine(view, SpaceRaceText.HeaderName);
+            string after = SpaceRaceWindowUI.PlayersLine(view, SpaceRaceText.Name);
             ParsekLog.Info(Seam, "uiaction state window=" + TestCommandUiAction.SpaceRaceWindow + " key=" + TestCommandUiWindowState.RacePlayersKey
                 + " want=" + want + " after=" + after + " changed=false frames=2");
         }

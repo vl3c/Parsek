@@ -8,6 +8,8 @@ namespace Parsek.UI.Gallery
     {
         internal string Title;
         internal SpaceRaceView View;
+        /// <summary>The window is narrower than it opens, so its texts can be short of room.</summary>
+        internal bool IsNarrow;
     }
 
     /// <summary>
@@ -33,13 +35,18 @@ namespace Parsek.UI.Gallery
                 "Three of four players reach space in the same second and share the first.",
                 new string[0], OpeningDay));
             into.Add(New("spacerace.board.mid-race", Milestones,
-                "A race under way: held, late and further dates, two on one day, and every mark.",
+                "A race under way: held, late and further dates, two on one day, and every reason for 0 points.",
                 new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere",
                     "ClaimStatus.ToolMarked", "ClaimStatus.UncountedParts", "ClaimStatus.AfterSaveMark", "ClaimStatus.NotInOrbit" },
                 MidRace));
             into.Add(New("spacerace.board.after-the-end", Milestones,
                 "A race with no retakes after its end: a retake, one that cannot be checked, dates that came late, and one first shared after the end.",
                 new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd", "ClaimStatus.ArrivedLate" }, AfterTheEnd));
+            into.Add(New("spacerace.board.words", Milestones,
+                "After the end, the board of now: dates with 0 points and after the end, and a player each with other settings, changed files and not scoring.",
+                new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words));
+            into.Add(New("spacerace.board.narrow", Milestones, "The same in the narrowest window: the time of day goes, the words stay.",
+                new[] { "ClaimStatus.ToolMarked" }, Words, SpaceRaceWindowUI.MinWindowWidth, 520));
             into.Add(New("spacerace.board.final", Milestones, "The final board of a race with two winners.",
                 new string[0], FinalBoard));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
@@ -57,6 +64,10 @@ namespace Parsek.UI.Gallery
                 new string[0], FinalBoard));
             into.Add(New("spacerace.ranking.test-game", Ranking, "A test game, in which a cheated flight counts.",
                 new string[0], () => JointLead().Cheated("p3").TestGame()));
+            into.Add(New("spacerace.ranking.words", Ranking, "The words of dates and players in the columns, after the end.",
+                new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words));
+            into.Add(New("spacerace.timeline.words", Timeline, "The same by game day.",
+                new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words));
             into.Add(New("spacerace.timeline.alone", Timeline, "One player who has flown nothing yet.",
                 new string[0], Alone));
             into.Add(New("spacerace.timeline.mid-race", Timeline, "The race under way by game day, with its launches and what the others flew after the own day.",
@@ -85,7 +96,7 @@ namespace Parsek.UI.Gallery
                     return new GuiMockPayload
                     {
                         Window = GuiMockSession.SpaceRaceWindow,
-                        SpaceRace = new GuiMockSpaceRace { Title = race.Title, View = race.View() },
+                        SpaceRace = new GuiMockSpaceRace { Title = race.Title, View = race.View(), IsNarrow = width < SpaceRaceWindowUI.DefaultWindowWidth },
                     };
                 },
             };
@@ -186,6 +197,20 @@ namespace Parsek.UI.Gallery
                 .NextShare().Reached("p1", "Kerbin/Orbit", 2, 900);
         }
 
+        private static RaceInputs Words()
+        {
+            return new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1).Player("p3", "Bob", 2, 2).Player("p4", "Jeb", 3, 3)
+                .At("p1", 14).At(Own, 13).At("p3", 12).At("p4", 11)
+                .Launched("p1", "Flea", 1, 100, 1).On("p1", "ReachedSpace", 1, 420)
+                .Launched(Own, "Sparrow", 1, 90, 1).On(Own, "ReachedSpace", 1, 400)
+                .Launched("p3", "Minty", 3, 100, 3).On("p3", "ReachedSpace", 3, 400).On("p3", "Kerbin/Orbit", 3, 900).Cheated("p3")
+                .Launched("p4", "Dart", 5, 100, 5).On("p4", "Kerbin/Orbit", 5, 900)
+                .WithSetting("p1", "ReentryHeatScale").FilesChanged("p3").Differs("p4", RaceDisclosure.DiffersInTree)
+                .Ends().NextShare()
+                .Launched("p1", "Grasshopper", 9, 100, 11).On("p1", "Mun/Flyby", 10, 2000).On("p1", "Mun/Orbit", 10, 4000)
+                .Launched(Own, "Magpie", 12, 100, 13).On(Own, "Mun/Flyby", 13, 2000);
+        }
+
         private static RaceInputs FinalBoard()
         {
             return JointLead().Ends(true).NextShare().Reached("p4", "Mun/Flyby", 14, 2000);
@@ -205,10 +230,12 @@ namespace Parsek.UI.Gallery
             private readonly List<Standing> standings = new List<Standing>();
             private readonly Dictionary<string, Standing> beforeEnd = new Dictionary<string, Standing>();
             private readonly HashSet<string> unsynced = new HashSet<string>();
+            private readonly HashSet<string> changed = new HashSet<string>();
             private Standing ownOlder;
             private DateTime? end;
             private bool showFinal;
             private string late;
+            private readonly ConfigNode difficulty = new ConfigNode();
             private string[] bodies;
             private string[] uncountedInstalled = new string[0];
             private bool testGame;
@@ -337,6 +364,23 @@ namespace Parsek.UI.Gallery
                 return this;
             }
 
+            /// <summary>The player has another value than the race for one of <see cref="RaceDifficulty.Keys"/>.</summary>
+            internal RaceInputs WithSetting(string player, string key)
+            {
+                var own = new ConfigNode();
+                own.AddValue(key, "other");
+                difficulty.SetValue(key, "the race's", true);
+                Of(player).Game.Difficulty = own;
+                return this;
+            }
+
+            /// <summary>Files in the player's folder are not what this PC had seen there.</summary>
+            internal RaceInputs FilesChanged(string player)
+            {
+                changed.Add(player);
+                return this;
+            }
+
             /// <summary>The installed parts that do not count.</summary>
             internal RaceInputs Lists(params string[] titles)
             {
@@ -427,6 +471,7 @@ namespace Parsek.UI.Gallery
                         rivals.Add(new RivalStandingVerdict
                         {
                             PlayerId = s.PlayerId, Shared = unsynced.Contains(s.PlayerId) ? null : s, Manifest = AtJoin(s), BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null,
+                            Marks = changed.Contains(s.PlayerId) ? new List<string> { "changed" } : null,
                             SeenFrom = seq => s.PlayerId == late && seq == AtTheEnd(late).Seq ? end + new TimeSpan(2, 0, 0) : null,
                         });
                 }
@@ -435,6 +480,7 @@ namespace Parsek.UI.Gallery
                 {
                     LadderId = RaceFormat.LadderStandard1,
                     ModList = new ConfigNode(),
+                    Difficulty = difficulty,
                     Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                     SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                     NoRetakes = ownOlder != null,

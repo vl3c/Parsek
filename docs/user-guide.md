@@ -517,7 +517,9 @@ Up to four players fly in the same solar system, each in their own time and in t
 - **Timeline** has one row for each game day on which somebody launched or reached something. A line shows the day you are on; what is below it lies ahead of you. Click a milestone there to warp to its day. **Launches** hides the launches and the ships' names.
 - **Milestones** is the table of all milestones and who has them. Here you also choose whose flights you see.
 
-Point at a milestone to read its date to the second, the ship, why it brings no points if it does not, and how to see that flight.
+"0 points" beside a milestone means that it brings its player nothing, for example because a cheat was on or a part does not count in this game. "after the end" means that it came after the game had ended and does not change who won. Under a player's name "not scoring" means that nothing they fly now brings points, "other settings" that their difficulty settings are not the game's, and "files changed" that somebody or something changed files in their folder.
+
+Point at a milestone to read its date to the second, the ship, why it brings no points if it does not, and how to see that flight. Point at the line under a name to read what is different there.
 
 **No retakes** is a choice of the creator. With it on, flying earlier does not take a first back once your game shows that a friend was there first. You then get the points of the next place.
 

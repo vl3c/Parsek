@@ -2848,7 +2848,7 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 ## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
 
-A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
+A date flown with a part that does not count, or after a mark on the whole save, reads "0 points", and its
 hover says why. A player whose tech tree, physics settings or planets are not the game's, or whose game has come to a mark
 on the save, reads "not scoring", and the header counts the installed parts that do not count. The debug actions that mark a save are MP-DEBUG-TOOLS. As built:
 `docs/dev/plans/multiplayer/r4-r6-board-and-rules.md`, R6-12.
@@ -4068,7 +4068,7 @@ Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harnes
 
 What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
 multiplayer game. Since 2026-12-27 in three tabs (R7-06 to R7-08, branch `mp/r7-06-ranking-timeline`): Ranking, Timeline with the
-launches, and Milestones: the board of MP-RACE-BOARD, a block per player with points, frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
+launches, and Milestones, with words in place of the one-letter marks (R7-09, branch `mp/r7-09-words`): the board of MP-RACE-BOARD, a block per player with points, frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
 shows or hides that rival's flights. It wears the look of stock's own dialogs
 (`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
 each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
@@ -4141,8 +4141,8 @@ Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`,
 The player's rules it builds:
 
 - Every share says which mods the player's game has and what its difficulty settings are now.
-- A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
-  made with, and the hover names them. It blocks nothing and changes no points.
+- "other settings" stands under the name of a player whose difficulty settings are not those the multiplayer game was
+  made with (R7-09), and the hover names them and other mods. It blocks nothing and changes no points.
 - Only stock's difficulty settings count, never those of Parsek or another mod.
 - A game in which Parsek's own test tools ever ran says so there too. A rewind to before they ran keeps
   the mark; loading an older save of that time has none, as that game never saw them (branch
@@ -4165,15 +4165,15 @@ Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
 
 ## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [MERGED 2026-12-23, PR 3574; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
 
-What: at a player's name, after a `!`: files in the folder were changed and how it was noticed, who saw another version of
-whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). On a date
-after the end: `<` for one that was shared before it and seen here more than an hour after it (`RaceFinal.NoteShares`).
+What: in the hover of a player's name (the first also as "files changed" under it): files in the folder were changed and how it was noticed, who saw another version of
+whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). In a date's hover
+after the end: that it was shared before it and seen here more than an hour after it (`RaceFinal.NoteShares`).
 
 Decided in it:
 
 - **Nothing here moves a point.** A late share counts, and so does the last good share of a changed folder.
 - **The sentence names the folder, never a culprit** (7.15).
-- **Two games of one race can show another `<`**: it says what this PC saw, so `SameFilesSameBoardPropertyTests` leaves it out.
+- **Two games of one race can differ in who came late**: it says what this PC saw, so `SameFilesSameBoardPropertyTests` leaves it out.
 - **The missing parts are those of the flights opened here in this visit of the save** (`SyncMemory.MissingParts`): the shares
   carry no part list.
 - In the 248 characters of the hover the changed files come first. The names of settings, mods and parts shorten to a count before
@@ -4192,7 +4192,7 @@ The player's rules it builds:
   earlier one never takes it away.
 - When the end date has passed, each player's last share from before it counts. The highest share number says which
   is the last one, not the clock. Everybody with the most points wins; nobody does without a first.
-- What is first shared after that still shows on the board, with a `>`.
+- What is first shared after that still shows on the board, as "after the end".
 
 Who had seen what is in the shares since MP-WITNESS. "Arrived late" is MP-RACE-NOTES. The window and the
 messages: MP-RACE-END.
@@ -4204,8 +4204,8 @@ Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`
 
 The player's rules it builds:
 
-- From the moment a tool was first used, every milestone the mission reaches is on the board with a `!`
-  and worth nothing, also after the tool is switched off. What the mission had reached before still counts.
+- From the moment a tool was first used, every milestone the mission reaches is on the board with
+  "0 points", also after the tool is switched off. What the mission had reached before still counts.
 - Such a date does not hold the first either: the next player with a clean date gets it.
 - In a test game the test tools alone take nothing away. Any other tool does there too.
 - A tool only a newer Parsek knows counts as a tool.

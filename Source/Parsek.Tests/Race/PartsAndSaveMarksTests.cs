@@ -102,8 +102,8 @@ namespace Parsek.Tests.Race
         [Fact]
         public void TheHoverNamesTheParts_ThereWereByThen()
         {
-            Assert.Equal("day 12 p | Bogdan, day 12, 1:00:00. 0 points: flown with parts outside this game's list: a, b or more. "
-                    + "0 points: flown with changed values: c or more. A game day is 6 hours.",
+            Assert.Equal("0 points, day 12 | Bogdan, day 12, 1:00:00. 0 points: flown with parts outside this game's list: a, b or more. "
+                    + "0 points: flown with parts with changed values: c or more. A game day is 6 hours.",
                 Says(View(Race(Mark("outside", "a", 1), Mark("outside", "b", 2), Mark("changed", "c", 3), Mark("outside", "d", Day(13)))), Bogdan));
         }
 
@@ -112,7 +112,7 @@ namespace Parsek.Tests.Race
         {
             StandingMark[] many = Enumerable.Range(1000, 5000).Select(i => Mark(i % 2 == 0 ? "outside" : "changed", "some.long.part.name." + i, 1)).ToArray();
             string says = Says(View(Race(many)), Bogdan);
-            Assert.Contains("list: some.long.part.name.1000, some.long.part.name.1002, some.long.part.name.1004, some.long.part.name.1006, some.long.part.name.1008 +2495 or more.", says);
+            Assert.Contains("list: some.long.part.name.1000, some.long.part.name.1002, some.long.part.name.1004, some.long.part.name.1006 and 2496 or more.", says);
             Assert.Contains("values: 2500 or more.", says);
         }
 
@@ -127,14 +127,14 @@ namespace Parsek.Tests.Race
             race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "heavyRocketry", Day(15)));
             Assert.Equal("Mun/Orbit: Bogdan @241200 25.00; Mun/Landing: Ana @522000 31.00", Held(race.Board()));
             SpaceRaceView view = View(race);
-            Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
+            Assert.Equal("0 points, day 18 | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
                 Says(view, Bogdan));
-            Assert.Equal("! Bogdan", SpaceRaceText.HeaderName(view.Players[1]));
-            Assert.Equal("Nothing synced yet. Tick to see Bogdan's flights, from the next scene on. "
+            Assert.Equal("", SpaceRaceText.PlayerWord(view.Players[1]));
+            Assert.Equal("Nothing synced yet. Tick to see Bogdan's flights after the next loading screen. "
                 + "Nothing scores from day 15 on: research under another tech tree.", NameHoverUnshared(view.Players[1]));
             race.Of(Bogdan).SaveMarks.RemoveAt(1);
             race.Reached(Bogdan, "Mun/ReturnFromSurface", Day(31));
-            Assert.Contains("day 31 m | Bogdan, day 31, 1:00:00. 0 points: after a debug action outside a flight on day 30.",
+            Assert.Contains("0 points, day 31 | Bogdan, day 31, 1:00:00. 0 points: after a debug action outside a flight on day 30.",
                 Says(View(race), Bogdan, "Mun/ReturnFromSurface"));
         }
 
@@ -150,7 +150,7 @@ namespace Parsek.Tests.Race
             BoardFixture race = Race(Mark("outside", "mod.engine", Day(10))).With(Bogdan, ToolKind.GravityHack, Day(9));
             race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "n", Day(8)));
             string says = Says(View(race), Bogdan);
-            Assert.StartsWith("day 12 !pm | ", says);
+            Assert.StartsWith("0 points, day 12 | ", says);
             Assert.Contains("0 points: flown with changed gravity. 0 points: after research under another tech tree on day 8."
                 + " 0 points: flown with parts outside this game's list: mod.engine.", says);
         }
@@ -194,8 +194,8 @@ namespace Parsek.Tests.Race
             Assert.Equal(notScoring ? "day 61, not scoring" : "at day 61", SpaceRaceText.Frontier(player));
             Assert.Equal("How far the player's own game has come."
                 + (notScoring ? " Flights recorded in it now get 0 points: it has " + words + "." : ""), SpaceRaceText.FrontierHover(player));
-            Assert.Equal(words != null ? "! Bogdan" : "Bogdan", SpaceRaceText.HeaderName(player));
-            Assert.EndsWith(words != null ? " Has " + words + "." : " from the next scene on.", NameHoverUnshared(player));
+            Assert.Equal(notScoring ? "not scoring" : "", SpaceRaceText.PlayerWord(player));
+            Assert.EndsWith(words != null ? " Has " + words + "." : " after the next loading screen.", NameHoverUnshared(player));
             player.Frontier = default(RaceDate);
             Assert.Equal(notScoring ? "not scoring" : "", SpaceRaceText.Frontier(player));
         }
@@ -260,7 +260,7 @@ namespace Parsek.Tests.Race
             Assert.Equal("1 part does not count", SpaceRaceText.UncountedInstalled(new[] { "A" }));
             string[] twelve = Enumerable.Range(1, 12).Select(i => "Part " + i).ToArray();
             Assert.Equal("12 parts do not count", SpaceRaceText.UncountedInstalled(twelve));
-            Assert.Equal("Installed here, and a flight with one gets 0 points: Part 1, Part 2, Part 3, Part 4, Part 5, Part 6, Part 7, Part 8, Part 9, Part 10 +2.",
+            Assert.Equal("Installed here, and a flight with one gets 0 points: Part 1, Part 2, Part 3, Part 4, Part 5, Part 6, Part 7, Part 8, Part 9, Part 10 and 2 more.",
                 SpaceRaceText.UncountedInstalledHover(twelve));
             Assert.InRange(SpaceRaceText.UncountedInstalledHover(Enumerable.Repeat(new string('W', 64), 3000).ToArray()).Length, 60, SpaceRaceText.HoverMost);
         }

@@ -35,6 +35,36 @@ namespace Parsek
         internal bool HasWord => Width >= 185f;
     }
 
+    /// <summary>Where the parts of a milestone's line stand, from its left end. Pure.</summary>
+    internal struct SpaceRaceLinePlaces
+    {
+        /// <summary>What the name keeps beside the words of a date that scores; in a narrower line the hover alone says them.</summary>
+        internal const float LeastNameWidth = 80f;
+
+        internal float NameWidth;
+        /// <summary>0 for no day.</summary>
+        internal float DayX;
+        /// <summary>0 for no words.</summary>
+        internal float WordX;
+        internal float WordEnd;
+        /// <summary>The place and the points; without points the words stand there.</summary>
+        internal bool HasPlace, HasBox;
+
+        /// <param name="wordWidth">0 for a date without words.</param>
+        internal static SpaceRaceLinePlaces For(float width, bool hasDay, bool scores, float wordWidth)
+        {
+            const float tail = SpaceRaceSeats.PlaceWidth + SpaceRaceSeats.BoxWidth;
+            float beside = width - SpaceRaceSeats.BoxWidth - wordWidth;
+            if (scores && wordWidth > 0f && beside >= LeastNameWidth)
+                return new SpaceRaceLinePlaces { NameWidth = beside, WordX = beside, WordEnd = width - SpaceRaceSeats.BoxWidth, HasBox = true };
+            float end = width - (scores ? tail : Mathf.Max(wordWidth, tail)), dayX = hasDay ? end - SpaceRaceSeats.DayWidth : 0f;
+            return new SpaceRaceLinePlaces
+            {
+                NameWidth = hasDay ? dayX : end, DayX = dayX, WordX = scores ? 0f : end, WordEnd = width, HasPlace = scores, HasBox = scores,
+            };
+        }
+    }
+
     // The Ranking and Timeline tabs. They are drawn at fixed places inside one rect of the layout.
     internal sealed partial class SpaceRaceWindowUI
     {
@@ -63,6 +93,8 @@ namespace Parsek
         {
             internal GUIContent Name;
             internal string Day, PlaceWord, Points;
+            internal string DateWord;
+            internal SpaceRaceLinePlaces Places;
             /// <summary>A click offers a warp to the day.</summary>
             internal bool CanWarp;
         }
@@ -245,7 +277,7 @@ namespace Parsek
             return text;
         }
 
-        /// <summary>A milestone's line: its name, the day where there is room, the place and the points.</summary>
+        /// <summary>A milestone's line: its name, the day where there is room, the place and the points, or the words in their stead.</summary>
         private void DrawReached(Rect at, RaceDateView date, string name, bool isAhead, bool hasDay)
         {
             bool isUnder = IsUnderPointer(at);
@@ -255,30 +287,39 @@ namespace Parsek
                 Fill(at, LitColor);
             Color color = ColorOf(view.Players[date.Player].Look, 1f);
             var box = new Rect(at.xMax - SpaceRaceSeats.BoxWidth, at.y + 1f, SpaceRaceSeats.BoxWidth, at.height - 3f);
-            float right = box.x - SpaceRaceSeats.PlaceWidth, dayRight = right;
-            if (hasDay)
-                right -= SpaceRaceSeats.DayWidth;
-            LineTexts line = TextsOf(date, name, right - at.x, isAhead);
+            LineTexts line = TextsOf(date, name, at.width, isAhead, hasDay && date.When.IsKnown);
+            SpaceRaceLinePlaces places = line.Places;
             Text(at, line.Name, cell);
-            if (hasDay)
-                Word(new Rect(right, at.y, dayRight - right, at.height), line.Day, mutedRight);
-            Word(new Rect(dayRight, at.y, SpaceRaceSeats.PlaceWidth, at.height), line.PlaceWord, date.PlaceTaken == 1 ? boldRight : mutedRight);
-            DrawBox(box, line.Points, date.PlaceTaken > 0 ? color : MutedText, date.PlaceTaken == 1);
+            if (places.DayX > 0f)
+                Word(new Rect(at.x + places.DayX, at.y, SpaceRaceSeats.DayWidth, at.height), line.Day, mutedRight);
+            if (places.WordX > 0f)
+            {
+                Word(new Rect(at.x + places.WordX, at.y, places.WordEnd - places.WordX, at.height), line.DateWord, mutedRight);
+                NoteDateWord(line.DateWord, line.DateWord);
+            }
+            if (places.HasPlace)
+                Word(new Rect(box.x - SpaceRaceSeats.PlaceWidth, at.y, SpaceRaceSeats.PlaceWidth, at.height), line.PlaceWord, date.PlaceTaken == 1 ? boldRight : mutedRight);
+            if (places.HasBox)
+                DrawBox(box, line.Points, date.PlaceTaken > 0 ? color : MutedText, date.PlaceTaken == 1);
             datesDrawn++;
             if (line.CanWarp && GUI.Button(at, GUIContent.none, GUIStyle.none))
                 // The start of the day in the race's calendar, which need not be this KSP's.
                 warps.AskForWarp((date.When.Day - 1) * (double)view.Calendar.Day);
         }
 
-        private LineTexts TextsOf(RaceDateView date, string name, float room, bool isAhead)
+        private LineTexts TextsOf(RaceDateView date, string name, float width, bool isAhead, bool hasDay)
         {
             LineTexts line;
             if (lineTexts.TryGetValue(date, out line))
                 return line;
             bool canWarp = isAhead && galleryView == null && warps.CanAskForWarp;
+            string word = SpaceRaceText.DateWord(date.Entry);
+            SpaceRaceLinePlaces places = SpaceRaceLinePlaces.For(width, hasDay, date.Entry.Scores,
+                word.Length == 0 ? 0f : mutedRight.CalcSize(new GUIContent(word)).x);
             return lineTexts[date] = new LineTexts
             {
-                Name = new GUIContent(Shortened(name, room, cell), SpaceRaceText.DateHover(view, date, SightOf(date), canWarp)),
+                Name = new GUIContent(Shortened(name, places.NameWidth, cell), SpaceRaceText.DateHover(view, date, SightOf(date), canWarp)),
+                DateWord = word, Places = places,
                 Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? RaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToShort(), CanWarp = canWarp,
             };
         }
@@ -381,7 +422,7 @@ namespace Parsek
             if (!lineTexts.TryGetValue(player, out text))
                 lineTexts[player] = text = new LineTexts
                 {
-                    Name = new GUIContent(Shortened(SpaceRaceText.FlownTo(player, builtOn), line.width, muted), SpaceRaceText.FlownToHover(player)),
+                    Name = new GUIContent(Shortened(SpaceRaceText.FlownTo(player, builtOn, Fits(line.width, muted)), line.width, muted), SpaceRaceText.FlownToHover(player)),
                     Day = Shortened(SpaceRaceText.Synced(player, DateTime.Now), line.width, muted),
                 };
             Text(line, text.Name, muted);

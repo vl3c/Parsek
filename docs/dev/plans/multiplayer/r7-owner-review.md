@@ -113,7 +113,7 @@ Owner: "lets stay close to stock proportions"; then "Exactly stock's proportions
   `Kerbin/Docking`. A standing said nothing about where a docking was, so it has one new key, `inOrbit`
   on the milestone. The proof is the recorded start situation of the docked ship's own piece, `Orbiting`; an
   escape path does not count. The rival's game takes the key as written, like every date. A docking elsewhere is
-  marked `o` until R7-09 puts words there. `LadderMembersExistInStock` compares every row's points with what the running
+  marked `o` until R7-09 (it says "0 points" now). `LadderMembersExistInStock` compares every row's points with what the running
   game pays, and skips where a mod changed the payments. `Kerbin/ReturnFromOrbit` came into the boards of the lanes
   that fly to orbit and back, and RACE-14 has one winner now, not two.
 
@@ -241,6 +241,17 @@ Owner: "Words, only where needed" on the card.
   other reason stays in the hover. In a narrow column the time of day goes first, never the words.
 - **Proof:** `SpaceRaceTextTests`, `RaceBoardPresentationTests`; gallery states; the harness reads the marks' names, not the letters.
 - **Size:** S-M. **Depends on:** R7-06. **PC:** pictures.
+- **As built** (2026-12-27, branch `mp/r7-09-words`): `SpaceRaceText.DateWord` and `PlayerWord` are the only two places that choose a word. A date
+  that scores nothing says "0 points" also when it came after the end. The rule for narrow columns is `SpaceRaceText.Cell` (its
+  `fits`) for the table and `SpaceRaceLinePlaces` for the columns.
+  - Decided here, easy to change: "files changed" stands where "other settings" does, because the ruling of 2026-11-15 wants a changed
+    folder visible to every player and the `!` is gone; in the columns "after the end" takes the place of the day and the "1st"; in a
+    column under 80 px beside it (four columns at the smallest width) the hover alone says it; the `+2` behind a date of the table went too, since
+    `+19` means points on the Ranking tab. Without a word, in the hover alone: a newer Parsek, another version of somebody's files, missing parts.
+  - The window's other texts were read as a new player would: "firsts", "share", "board", "body" and "race" are gone from them, and `+5` reads "and 5 more".
+  - Seam: `racePlayers` has no `! ` before a name; `kind=board` keeps the marks' names, so no board pin moved. RACE-14 reads the new line.
+  - Proof: `SpaceRaceTextTests` (new), `RaceBoardPresentationTests`, four gallery states (`spacerace.board.words`, `.board.narrow`,
+    `.ranking.words`, `.timeline.words`; GUI-4), the cells of RACE-9 and RACE-10, which now also ask that the words were drawn. Not flown yet.
 
 ### R7-10 A message when a player does something for the first time
 

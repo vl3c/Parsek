@@ -62,6 +62,10 @@ there. The summary line of the Route Trim window (3.7c), create and trim form, e
 gap is over 1.5 times the usual one, or `No launch that meets its station was found yet.` The Every
 hover of a running route on launch windows (both modes) says the same after the window's name. No new
 control, window or column.
+SURFACE CHANGE 2026-12-27, words in place of the one-letter marks (owner ruling 2026-12-26, multiplayer R7-09): in all three tabs of the
+Space Race window (3.7d) a date reads `0 points` or `after the end` where it needs it, and a player `other settings` or `files changed` where `not scoring`
+stood already. The letters and signs `?` `!` `o` `p` `m` `s` `#` `>` `<` `~` `*`, the `!` before a name and the `+2` behind a date are gone; hovers say
+`and 5 more` for `+5`. Several hovers are said in plainer words. No control, window, dialog or message joins.
 SURFACE CHANGE 2026-12-27, three tabs (owner rulings 2026-12-26, multiplayer R7-06 to R7-08): the Space Race window (3.7d) has
 the tabs `Ranking` (it opens on it), `Timeline` and `Milestones` (the table of before). `By milestone` / `By date` and the list by date are gone.
 New controls: the three tabs, the `Launches` switch, a world or a hundred days that folds, and a click on a date still ahead, which
@@ -2028,46 +2032,46 @@ Top to bottom:
 |---|---|
 | top line, the tabs | `Ranking`, `Timeline`, `Milestones`; each tab opens at its own top, `Timeline` on the own day |
 | top line, the game | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
-| the result (only with a final board) | `Ana wins with 14 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
-| Ranking | the line `The earliest date is 1st and gets all points. 2nd gets 75%, 3rd 50%, 4th 25%.`, then four columns, the players by points and `Free place`. Head: `1. Bob`, `you`, the points, a bar of the leader's points; `flown to day 64` (`you are on day 61`, `nothing flown yet`; `, not scoring` behind it); `synced today`, `synced 9 days ago`, `nothing synced yet`, own `in your folder`. Then each world with its points (a click folds it for all) and its milestones: name, day (columns of 210 px on), place, points in a box, full for a 1st place and grey for 0. A date after the own day is tinted |
+| the result (only with a final board) | `Ana wins with 14 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody has points.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
+| Ranking | the line `The earliest date is 1st and gets all points. 2nd gets 75%, 3rd 50%, 4th 25%.`, then four columns, the players by points and `Free place`. Head: `1. Bob`, `you`, the points, a bar of the leader's points; `flown to day 64` (`you are on day 61`, `nothing flown yet`; behind it `, not scoring`, `, files changed` or `, other settings`); `synced today`, `synced 9 days ago`, `nothing synced yet`, own `in your folder`. Then each world with its points (a click folds it for all) and its milestones: name, day (columns of 210 px on), place, points in a box, full for a 1st place. A date without points has `0 points` in the place of both, one after the end `after the end` in the place of the day and the `1st`. A date after the own day is tinted |
 | Ranking, the strip | from 330 px of height on, not after the end: `Fly on and get these` and `Rewind and be 1st in these`, three lines each and `4 more in Milestones` |
 | Timeline | the same heads, then one row per game day with anything in it, in two shades by turns: `Flea 2 launch`, `Hopper 13 +2 3 launches`, milestones with place and points; `flown to day 64` where a column ends; the line `You are on day 61. The others have already flown what is below.`, and below it another tint. Over 60 lines: headings `101-200` with launches and points, only the own one open |
 | `Launches` (Timeline) | a switch that hides the launches and the ships' names |
-| Milestones, first column of the header | how many firsts nobody holds (`41 firsts open`). Above it, where there are any, `12 parts do not count`: the installed parts of the editor's tabs outside the part sets of the game, or with other values. Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod +10.` |
-| Milestones, one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
+| Milestones, first column of the header | how many milestones nobody has points for (`41 milestones still open`). Above it, where there are any, `12 parts do not count`: the installed parts of the editor's tabs outside the part sets of the game, or with other values. Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod and 10 more.` |
+| Milestones, one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 first places`; `at day 61`, or `day 61, other settings` when their difficulty settings are not the game's, `day 61, files changed` when files in their folder were changed, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
 | Milestones, the table | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
+A narrow column leaves out what the hover says too: the first places, the time of day, then the day, never the words.
+
 In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
 editor) worked it out, with this player's own flight once it is committed: nothing of a rival comes in
-during a flight. Before the first one it says `There
-is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
-not read, `The rules of this game could not be read, so there is no board.`
+during a flight. Before the first one it says `Nothing
+to show yet. The points are worked out when you are at the Space Center.`, and when the race's own file does
+not read, `The rules of this game could not be read, so there is nothing to show.`
 
 A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
-is on the same day, and `+2` when the player has two more dates there. The date that holds the first
-stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
-`?` nothing shared proves it, `!` flown with a cheat, debug or test tool or while the player's KSP was not the game's, `p` flown with parts that do not
-count, `m` after a mark on the whole save, `~` written by a newer Parsek and
-not checked here, `*` cannot be watched here because this game lacks the body; in a game with "No
-retakes" `s` flown after the player's game had seen a rival's (0 points) and `#` cannot be checked for that; after
-the end `>` first shared after it, and `<` shared before it but here more than an hour after it (it counts). (SURFACE CHANGE 2026-12-23:
-`!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01; `p` and `m`, multiplayer R6-12:
-`0 points: flown with parts outside this game's list: mod.engine.`, `0 points: flown with changed values: fuelTank.` and
-`0 points: after research under another tech tree on day 15.`, or `after a debug action outside a flight`. The parts are
-named as far as the strip holds them, the rest is a count; a flight's list holds the four earliest parts, so a full
-one ends with `or more`.)
+is on the same day; the player's other dates there are in the hover. The date that holds the first
+stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not
+count is grey and reads `0 points, day 31`. One first synced after the end reads `after the end, day 31`. All else is in the hover:
+nothing synced proves it, flown with a cheat, debug or test tool or while the player's KSP was not the game's (`0 points: flown with
+changed gravity.`), parts that do not count (`0 points: flown with parts outside this game's list: mod.engine.`, `0 points: flown with
+parts with changed values: fuelTank.`), after a mark on the whole save (`0 points: after research under another tech tree on day 15.`, or
+`after a debug action outside a flight`), a docking not in orbit; in a game with "No retakes" flown after the player's game had seen a
+rival's, or not to be checked for that; and without a loss of points: from a newer Parsek, at a planet this game lacks, synced
+before the end but here more than an hour after it. The parts are named as far as the strip holds them, the rest is a count; a flight's
+list holds the four earliest parts, so a full one ends with `or more`.
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
-2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
+2026-12-23, multiplayer R6-05): `Other difficulty settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
 missing, Parsek other version.`, and a count for what does not fit. Before them `Parsek's test tools ran in this
 game.` where they did (multiplayer R3E-15). First of all, because they decide points (multiplayer R6-12), `Nothing scores
 from day 15 on: research under another tech tree.` and `Has another tech tree, changed part values.` After these it says what is known of their
-shared files (multiplayer R6-06): `Files in Ana's folder were changed: a file is not what it was. The last good share
-counts.` (or `one share has two versions, as from two computers`, `the newest share is gone`, `two shares do not fit
-together`), `Saw another version of Bogdan's share 5 than you.` and `Plays with a newer Parsek: update yours to see
+shared files (multiplayer R6-06): `Files in Ana's folder were changed: one is not what it was. What was synced before that
+still counts.` (or `there are two versions of one sync, as from two PCs`, `the newest ones are gone`, `they do not fit
+together`), `Got another version of Bogdan's files than you did.` and `Plays with a newer Parsek: update yours to see
 everything.`; and last `Parts you do not have: ...`, up to ten names. A player whose shares are all refused reads
-`Nothing that can be used yet.`
+`Nothing usable synced yet.`
 
 The hover of a date says all of it in words, with the time of day to the second and why a date counts or not. For
 a rival's date it adds the ship (`Ship: Mun Bird.`) and how to see that flight: `It flies on day 30.`, `Flying now: look for it on the

@@ -31,8 +31,8 @@ tier = "operator"
 # matches every pattern below, required and forbidden, against what they wrote.
 #
 # PRE-REGISTERED READINGS:
-#   - `state-not-applied` at the window step: read its `after=`. A name without "! " or a missing "not
-#     scoring" is a defect of the header; an empty name means that the window was not drawn yet.
+#   - `state-not-applied` at the window step: read its `after=`. A missing "not scoring" is a defect of the
+#     header; an empty name means that the window was not drawn yet.
 #   - `cannot-watch-here` on a row: the game's bodies were not read. A product defect.
 #   - no `arrived-late`: the witness did not date what this PC saw first. A product defect.
 #
@@ -73,7 +73,7 @@ steps = [
   { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race14-ranking" },                          expect = "OK" },
   { cmd = "UiAction",          args = { op = "tab", window = "spacerace", tab = "milestones" }, expect = "OK" },
-  { cmd = "UiAction",          args = { op = "state", window = "spacerace", key = "racePlayers", value = "! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "state", window = "spacerace", key = "racePlayers", value = "Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race14-marks" },                            expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race14-window" },                           expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
@@ -116,7 +116,7 @@ required = [
   "\\[RaceBoard\\] Final board: winners=p_1{32} cutoffs=p_1{32}:2,p_2{32}:2,p_3{32}:2 held ReachedSpace=p_3{32}@760 Kerbin/Orbit=p_1{32}@3200\\s[\\s\\S]*?\\[RaceSync\\] Message posted: The race is over: Ada wins\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
 
   # ---- the header of the window ----
-  "MISSIONMARK label=race14-board ut=[\\s\\S]*?uiaction state window=spacerace key=racePlayers want=! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring after=! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring changed=false [\\s\\S]*?MISSIONMARK label=race14-window ut=",
+  "MISSIONMARK label=race14-board ut=[\\s\\S]*?uiaction state window=spacerace key=racePlayers want=Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring after=Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring changed=false [\\s\\S]*?MISSIONMARK label=race14-window ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -25334,7 +25334,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         self.assertTrue(any("neither of raceFolder's two texts" in e for e in errors), errors)
 
     def test_the_space_race_players_line_is_read_only_there(self):
-        step = {"op": "state", "window": "spacerace", "key": "racePlayers", "value": "! Ada, day 4, not scoring"}
+        step = {"op": "state", "window": "spacerace", "key": "racePlayers", "value": "Ada, day 4, not scoring"}
         self.assertEqual([], hlib.validate_ui_action_step(0, step))
         errors = hlib.validate_ui_action_step(0, dict(step, window="settings"))
         self.assertTrue(any("is not a state key of window 'settings'" in e for e in errors), errors)

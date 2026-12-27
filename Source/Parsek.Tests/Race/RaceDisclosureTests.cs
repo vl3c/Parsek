@@ -47,23 +47,25 @@ namespace Parsek.Tests.Race
             return RaceDisclosure.Of(new Standing { Game = new StandingGame { Mods = mods, Difficulty = difficulty } }, Race());
         }
 
+        private const string NoDifference = "You. Put in your folder just now.";
+
         private static string Hover(RaceDisclosure differs, bool local = true, string name = "<Ana>")
         {
             var player = new RacePlayerBlock { DisplayName = name, IsLocal = local, SharedAt = Now, Disclosure = differs };
-            Assert.Equal(differs.IsAny ? "! " + name : name, SpaceRaceText.HeaderName(player));
+            Assert.Equal(differs.Settings.Count > 0 ? "other settings" : "", SpaceRaceText.PlayerWord(player));
             string hover = SpaceRaceText.NameHover(player, Now);
             Assert.InRange(hover.Length, 1, SpaceRaceText.HoverMost);
             return hover;
         }
 
         [Fact]
-        public void TheSameGame_AndOneThatSaysNothing_HaveNoMark()
+        public void TheSameGame_AndOneThatSaysNothing_AreNoDifference()
         {
-            Assert.Equal("You. Put in your folder just now.", Hover(Of(Mods("FAR 0.16", "Parsek 1.1.0"), Difficulty())));
-            Assert.False(Of(null, null).IsAny);
-            Assert.False(RaceDisclosure.Of(null, Race()).IsAny);
-            Assert.False(RaceDisclosure.Of(new Standing { Game = new StandingGame { Mods = Mods("X 1"), Difficulty = Difficulty() } },
-                new RaceManifest()).IsAny);
+            Assert.Equal(NoDifference, Hover(Of(Mods("FAR 0.16", "Parsek 1.1.0"), Difficulty())));
+            Assert.Equal(NoDifference, Hover(Of(null, null)));
+            Assert.Equal(NoDifference, Hover(RaceDisclosure.Of(null, Race())));
+            Assert.Equal(NoDifference, Hover(RaceDisclosure.Of(new Standing { Game = new StandingGame { Mods = Mods("X 1"), Difficulty = Difficulty() } },
+                new RaceManifest())));
         }
 
         [Fact]
@@ -84,7 +86,7 @@ namespace Parsek.Tests.Race
         [Fact]
         public void ChangedSettingsAreNamed_ThoseThePanelChangesTogetherOnce()
         {
-            Assert.Equal("You. Put in your folder just now. Other settings: reverting flights, kerbal G limits, plasma blackout.",
+            Assert.Equal("You. Put in your folder just now. Other difficulty settings: reverting flights, kerbal G limits, plasma blackout.",
                 Hover(Of(null, Difficulty((flight, advanced, commNet) =>
                 {
                     flight.CanRestart = flight.CanLeaveToEditor = !flight.CanRestart;
@@ -99,7 +101,7 @@ namespace Parsek.Tests.Race
             ConfigNode own = Difficulty();
             own.AddValue("someModsSetting", "5");
             own.RemoveValue("plasmaBlackout");
-            Assert.False(Of(null, own).IsAny);
+            Assert.Equal(NoDifference, Hover(Of(null, own)));
         }
 
         [Fact]
@@ -114,12 +116,12 @@ namespace Parsek.Tests.Race
         public void ManyDifferences_AreCounted()
         {
             RaceDisclosure many = Of(Mods(Enumerable.Range(1000, 9000).Select(i => new string('m', 50) + i + " 1").ToArray()), null);
-            string start = "Synced just now. Tick to see WWWWWWWW's flights, from the next scene on.";
-            Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added, " + new string('m', 50) + "1002 added +8999.",
+            string start = "Synced just now. Tick to see WWWWWWWW's flights after the next loading screen.";
+            Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added and 9000 more.",
                 Hover(many, false, new string('W', 8)));
             // The mods are always said, by their number when the settings leave no room for a name.
             many.Settings.AddRange(RaceDifficulty.Keys);
-            Assert.Equal(start + " Other settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities, resource abundance +32. Other mods: 9002.", Hover(many, false, new string('W', 8)));
+            Assert.Equal(start + " Other difficulty settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities and 33 more. Other mods: 9002.", Hover(many, false, new string('W', 8)));
         }
 
         [Fact]

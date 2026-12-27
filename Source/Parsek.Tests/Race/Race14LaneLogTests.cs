@@ -13,7 +13,7 @@ namespace Parsek.Tests.Race
     public class Race14LaneLogTests : RaceLaneStage
     {
         private const string Ada = "p_11111111111111111111111111111111", Bela = "p_22222222222222222222222222222222", Cora = "p_33333333333333333333333333333333";
-        private const string Players = "! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring";
+        private const string Players = "Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring";
         private const string Posted = "Message posted: ", Outcome = "rival: player={0} outcome={1} seq={2} flights={3}";
         private const string Withdrawn = "rival's standing withdrawn: player=";
 
@@ -76,7 +76,7 @@ namespace Parsek.Tests.Race
         [InlineData("another winner", "winners=" + Ada, "winners=" + Cora)]
         [InlineData("a share after the end is in the final board", Bela + ":2,", Bela + ":3,")]
         [InlineData("nobody is told", ".*Message posted: .*\n", "")]
-        [InlineData("the header does not say it", "after=! Ada, day 4, not scoring", "after=Ada, at day 4")]
+        [InlineData("the header does not say it", "after=Ada, day 4, not scoring", "after=Ada, at day 4")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {
             AssertRed(Played, defect, line, instead);

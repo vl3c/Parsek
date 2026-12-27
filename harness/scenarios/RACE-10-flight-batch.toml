@@ -122,7 +122,7 @@ required = [
   "(?s)MISSIONMARK label=race10-race ut=.*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpaceRaceFlight scene=FLIGHT.*?BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=14 passed=14 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT.*?MISSIONMARK label=race10-flown ut=.*?BATCH_COMPLETE v1 total=15 passed=15 failed=0 skipped=0 category=RaceSitesTrackingStation scene=TRACKSTATION.*?BATCH_COMPLETE v1 total=16 passed=16 failed=0 skipped=0 category=RaceFactsTrackingStation scene=TRACKSTATION",
 
   # ---- SpaceRaceFlight ----
-  "\\[SpaceRaceInGame\\] WindowDraws: scene=FLIGHT tabs=3 boards=16 dates=[1-9][0-9]* closed=true",
+  "\\[SpaceRaceInGame\\] WindowDraws: scene=FLIGHT tabs=3 boards=20 dates=[1-9][0-9]* closed=true",
 
   # ---- RaceFacts, the race half ----
   "RaceFactsInGame: armed=1 uses=(?=[^\\n]*TestTooling/)[^\\n]*CheatTeleport/",

@@ -105,7 +105,7 @@ namespace Parsek.Tests.Race
             SpaceRaceView view = RaceBoardPresentation.Build(race.Board(), rules, Ana, _ => true);
             RaceDateView date = Assert.Single(view.Dates);
             Assert.Contains(" " + sentence, SpaceRaceText.DateHover(view, date, RivalFlightSight.None));
-            Assert.Equal("day 1" + (sentence.StartsWith("0") ? " !" : ""), SpaceRaceText.Cell(view.Lines.Where(l => l.Cells != null).SelectMany(l => l.Cells).Single(c => c.Date == date)));
+            Assert.Equal((sentence.StartsWith("0") ? "0 points, " : "") + "day 1", SpaceRaceText.Cell(view.Lines.Where(l => l.Cells != null).SelectMany(l => l.Cells).Single(c => c.Date == date)));
         }
     }
 }
