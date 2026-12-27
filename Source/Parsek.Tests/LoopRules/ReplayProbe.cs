@@ -433,6 +433,9 @@ namespace Parsek.Tests.LoopRules
             ref ProbeGhost g, IPlaybackTrajectory drawn, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
+            // An aimed arc round the Sun has no sections: what was flown beside another ship there is on the arc.
+            if (!(ReaimedTrajectory.DrawnSourceAt(drawn, g.ReplayUT)?.TrackSections?.Count > 0))
+                return false;
             List<TrackSection> sections = rec.TrackSections;
             int s = sections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, g.ReplayUT, false);
             // Recorded the wrong way round, it is drawn from the turned sections the positioner makes.

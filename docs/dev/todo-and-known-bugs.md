@@ -52,10 +52,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE: a looped ship is drawn far away for up to a second between two sections [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, medium; OPEN]
+## ~~LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE: a looped ship is drawn far away for up to a second between two sections~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, medium; FIXED 2026-12-27, computed]
 
-- Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off. The edge branch in `ParsekFlightGhostPositioner.WorldPosition.cs` gets no turn there and the sections beside it do (read, not proved).
-- Mission 51, recorded 150423689.80 to .83: one or two frames far out of place round the Sun. A hole of 0.04 s between two aimed arcs stays open, because `TrajectoryMath.CloseEdgeHoles` closes only a hole where the body changes, and the recorded samples are drawn in it.
+- Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off.
+- Cause: a stretch beside another ship of the flight is drawn from the ship's own samples, which take the launch's turn. A section ends up to a sample interval after its last one, and there the ship was put beside the other ship's recorded orbit, which nothing had turned (`ParsekFlightGhostPositioner.TryResolveRecordedRelativeAnchorPose`; the edge branch is never reached). The same in a piece of 0.04 s between two such stretches, which the second of them draws.
+- Fix: there the ship goes on along its own path, for at most 3 s, else the other ship's orbit takes the turn it is drawn with (`TurnOrbitAnchorWithTheShip`), and the short piece counts as beside that ship (`GhostPlaybackLogic.IsBesideAShipOfItsTour`). Tests: `TourDrawingTests.AShipBesideTheShipOfTheTour_StaysThere_PastItsLastSample`.
+- Mission 51, recorded 150423689.80 to .83, was an error of the check and not of the game: round the Sun a launch hands out orbits alone and the ship is on its arc all the time, but `ReplayProbe.BesideLiveStation` read the recorded sections there. There is no hole between two arcs. The probe asks what the launch hands out now.
+- Left: in mission 48 the map has no icon for the lander for those 1.3 s (`RelativeNotCovered`), as in a plain replay.
 
 ---
 

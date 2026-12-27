@@ -72,6 +72,8 @@ Not released yet.
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **In a looped mission past other planets, a lander left behind stays in its place on the map,**
   wherever the main ship is by then. (LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT)
+- **In such a mission a ship no longer flashes to the other side of a planet** for up to a second
+  while it flies beside another one. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 
 ## 1.0.6
 
