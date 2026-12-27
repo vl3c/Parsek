@@ -224,7 +224,8 @@ namespace Parsek
             foreach (LaunchShip ship in drawn.Ships)
                 foreach (LaunchStretch stretch in ship.Stretches)
                 {
-                    if (stretch.Body == null || stretch.Orbit.HasValue)
+                    // An orbit has its turn already, but the station's side of an aimed coast goes with the launch's.
+                    if (stretch.Body == null || (stretch.Orbit.HasValue && stretch.AtStation == null))
                         continue;
                     if (!at.TryGetValue(stretch.Body, out TrajectoryMath.AxisTurn? tilt))
                         at[stretch.Body] = tilt = stretch.Tilt;

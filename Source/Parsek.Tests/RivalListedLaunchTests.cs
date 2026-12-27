@@ -44,12 +44,14 @@ namespace Parsek.Tests
                 bodyName = "Kerbin", orbitalFrameRotation = Tipped,
             };
 
-        private static RivalFlight Flown(TerminalState end = TerminalState.Landed, bool opened = true)
+        private static RivalFlight Flown(TerminalState end = TerminalState.Landed, bool opened = true, OrbitSegment endsLike = default(OrbitSegment))
         {
             var flight = new RivalFlight(new RivalFlightHeader
             {
                 PlayerId = "ana", RecordingId = "a", VesselName = "Ship", StartUT = 100, EndUT = 900, Playable = true, TerminalStateValue = end,
                 TerrainHeightAtEnd = double.NaN, TerminalPosition = new SurfacePosition { body = "Kerbin", longitude = 5, altitude = 60, rotation = Tipped },
+                TerminalOrbitBody = endsLike.bodyName, TerminalOrbitInclination = endsLike.inclination, TerminalOrbitLAN = endsLike.longitudeOfAscendingNode,
+                TerminalOrbitArgumentOfPeriapsis = endsLike.argumentOfPeriapsis,
             });
             if (!opened)
                 return flight;
@@ -216,6 +218,65 @@ namespace Parsek.Tests
             Assert.True(copy.IsNotDrawnAt(215 + by) && !copy.IsNotDrawnAt(225 + by));
             Assert.Equal((50000.0, 50800.0), (copy.StartUT, copy.EndUT));
             Assert.Equal(new[] { 100.0, 200, 300, 700, 800, 900 }, flown.Points.Select(p => p.ut));
+        }
+
+        // Said without the product's own turn: an axis at a place over the resting ground, in Unity's axes, where a right-handed
+        // turn is the negative one.
+        private static Vector3 Away(double latitude, double longitude)
+        {
+            double lat = latitude * Math.PI / 180, lon = longitude * Math.PI / 180;
+            return new Vector3((float)(Math.Cos(lat) * Math.Cos(lon)), (float)Math.Sin(lat), (float)(Math.Cos(lat) * Math.Sin(lon)));
+        }
+
+        private static Vector3 Periapsis(double inclination, double node, double argument)
+            => TrajectoryMath.PureRotateVector(TrajectoryMath.PureMultiply(TrajectoryMath.PureAngleAxis((float)-node, Vector3.up),
+                TrajectoryMath.PureMultiply(TrajectoryMath.PureAngleAxis((float)-inclination, Vector3.right), TrajectoryMath.PureAngleAxis((float)-argument, Vector3.up))), Vector3.right);
+
+        private static Vector3 Normal(double inclination, double node)
+            => TrajectoryMath.PureRotateVector(TrajectoryMath.PureMultiply(TrajectoryMath.PureAngleAxis((float)-node, Vector3.up),
+                TrajectoryMath.PureAngleAxis((float)-inclination, Vector3.right)), Vector3.up);
+
+        /// <summary>A launch into the tilted orbit of a station: places, attitudes, orbits and the orbit it ends on are turned about
+        /// that axis first and about the pole then, once each.</summary>
+        [Theory]
+        [InlineData(-2.2, -59.8, 10.6)]
+        [InlineData(35, 170, -120)]
+        [InlineData(0, 20, 5)]
+        public void ALaunchTurnedIntoAnotherPlane_IsTurnedSo_InSpace(double latitude, double longitude, double degrees)
+        {
+            RivalFlight flown = Flown(endsLike: Orbit(0, 0));
+            StandingLoop loop = Loop(new[] { 50000.0 }, Part(0, 100, 800, 7));
+            loop.Launches[0].Tilts.Add(new StandingLoopTilt { BodyName = "Mun", AxisLatitude = 80, AxisLongitude = 1, Degrees = 90 });
+            loop.Launches[0].Tilts.Add(new StandingLoopTilt { BodyName = "Kerbin", AxisLatitude = latitude, AxisLongitude = longitude, Degrees = degrees });
+            RivalFlight copy = Launch(flown, loop);
+            Quaternion turned = TrajectoryMath.PureMultiply(TrajectoryMath.PureAngleAxis(-73f, Vector3.up), TrajectoryMath.PureAngleAxis((float)-degrees, Away(latitude, longitude)));
+            void Near(Vector3 want, Vector3 got) => Assert.True((want - got).magnitude < 1e-3f, want + " is " + got);
+            void Same(TrajectoryPoint was, TrajectoryPoint now)
+            {
+                Assert.Equal(was.altitude, now.altitude);
+                Near(TrajectoryMath.PureRotateVector(TrajectoryMath.PureMultiply(turned, Ground(was.ut)), Away(was.latitude, was.longitude)),
+                    TrajectoryMath.PureRotateVector(Ground(now.ut), Away(now.latitude, now.longitude)));
+                foreach (Vector3 side in new[] { Vector3.forward, Vector3.up })
+                    Near(TrajectoryMath.PureRotateVector(TrajectoryMath.PureMultiply(turned, TrajectoryMath.PureMultiply(Ground(was.ut), was.rotation)), side),
+                        TrajectoryMath.PureRotateVector(TrajectoryMath.PureMultiply(Ground(now.ut), now.rotation), side));
+            }
+            Assert.Equal(6, copy.Points.Count);
+            for (int i = 0; i < 6; i++)
+                Same(flown.Points[i], copy.Points[i]);
+            foreach (int s in new[] { 0, 2 })
+                for (int i = 0; i < 3; i++)
+                    Same(flown.TrackSections[s].frames[i], copy.TrackSections[s].frames[i]);
+            OrbitSegment o = Orbit(0, 0);
+            Vector3 low = TrajectoryMath.PureRotateVector(turned, Periapsis(o.inclination, o.longitudeOfAscendingNode, o.argumentOfPeriapsis));
+            Vector3 normal = TrajectoryMath.PureRotateVector(turned, Normal(o.inclination, o.longitudeOfAscendingNode));
+            foreach (OrbitSegment orbit in copy.OrbitSegments.Concat(copy.TrackSections[1].checkpoints))
+            {
+                Near(low, Periapsis(orbit.inclination, orbit.longitudeOfAscendingNode, orbit.argumentOfPeriapsis));
+                Near(normal, Normal(orbit.inclination, orbit.longitudeOfAscendingNode));
+            }
+            RivalFlightHeader ends = copy.Header;
+            Near(low, Periapsis(ends.TerminalOrbitInclination, ends.TerminalOrbitLAN, ends.TerminalOrbitArgumentOfPeriapsis));
+            Near(normal, Normal(ends.TerminalOrbitInclination, ends.TerminalOrbitLAN));
         }
 
         [Fact]
