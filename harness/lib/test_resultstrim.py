@@ -1,0 +1,346 @@
+"""HARNESS-RESULTS-TRIM: which bulky files of old flights go, and that nothing else does.
+
+Every cell works in a temp dir; none reads the real umbrella, archive or results.
+"""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime, timezone
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HARNESS_ROOT = os.path.dirname(HERE)
+for _p in (HARNESS_ROOT, HERE, os.path.join(HARNESS_ROOT, "tools")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import hlib  # noqa: E402
+import partparity as pp  # noqa: E402
+import resultstrim as rt  # noqa: E402
+import run  # noqa: E402
+import trim_results as tr  # noqa: E402
+from test_results_archive import _MemLogger  # noqa: E402
+
+NOW = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc).timestamp()
+OLD = "2026-12-20_1015_B11-mun-orbit"
+OLD_FAIL = "2026-12-20_1030_B12-duna-orbit"
+OLD_PP = "2026-12-20_1045_PP-1-part-parity-stock"
+NEW = "2026-12-26_2359_B11-mun-orbit"
+
+
+def _facts(run_id=OLD, newest=NOW - 7 * 86400, archived=True, verdict="PASS", keep=False):
+    return rt.RunFacts(run_id, newest, archived, verdict, keep)
+
+
+class DecideTests(unittest.TestCase):
+    def test_old_archived_uncited_pass_goes(self):
+        self.assertEqual(rt.decide_run(_facts(), (), NOW), rt.REASON_OK)
+
+    def test_each_condition_alone_keeps_the_run(self):
+        for facts, cited, want in (
+                (_facts(run_id=NEW), (), rt.REASON_RECENT),
+                (_facts(newest=NOW - 3600), (), rt.REASON_RECENT),
+                (_facts(archived=False, verdict=None, newest=0, run_id="2026-11-01_1000_X-1"),
+                 (), rt.REASON_NOT_ARCHIVED),
+                (_facts(verdict="PARSEK-FAIL"), (), rt.REASON_RECENT),
+                (_facts(verdict=None), (), rt.REASON_RECENT),
+                (_facts(keep=True), (), rt.REASON_MARKED),
+                (_facts(), {"2026-12-20_1015"}, rt.REASON_CITED),
+                (_facts(run_id="not-a-run"), (), rt.REASON_NOT_ARCHIVED),
+                (_facts(run_id="2026-99-99_9999_X-1"), (), rt.REASON_NOT_ARCHIVED)):
+            with self.subTest(facts=facts):
+                self.assertEqual(rt.decide_run(facts, cited, NOW), want)
+
+    def test_a_failed_flight_goes_after_its_longer_window(self):
+        facts = _facts(run_id="2026-12-01_1015_B-1", newest=NOW - 20 * 86400,
+                       verdict="PARSEK-FAIL")
+        self.assertEqual(rt.decide_run(facts, (), NOW), rt.REASON_OK)
+
+    def test_citation_forms(self):
+        self.assertEqual(
+            rt.citation_stamps("`2026-12-20_1015_B11-mun-orbit`, 2026-12-20_1016, "
+                               "2026-12-20 10:17, 2026-12-20T10:18:00Z and 2026-12-20"),
+            {"2026-12-20_1015", "2026-12-20_1016", "2026-12-20_1017", "2026-12-20_1018"})
+
+    def test_bulky_dir_names(self):
+        self.assertEqual(rt.split_bulky_dir(OLD + "_save"), (OLD, "save"))
+        self.assertEqual(rt.split_bulky_dir(OLD + "_a2_save-b"), (OLD + "_a2", "save"))
+        self.assertEqual(rt.split_bulky_dir(OLD + "_shots"), (OLD, "shots"))
+        self.assertEqual(rt.split_bulky_dir(OLD + "_run2_a2_save"), (OLD + "_run2_a2", "save"))
+        self.assertEqual(rt.split_bulky_dir(OLD_PP + "_partparity"), (OLD_PP, "partparity"))
+        for name in (OLD, OLD + ".json", OLD + "_race", OLD + "_save.harness-tmp", "parallel",
+                     "tier-runs", "my_save"):
+            self.assertIsNone(rt.split_bulky_dir(name), name)
+
+    def test_shots_files(self):
+        names = ["a.PNG", "b.jpg", "KSP.log", "w.gui.json"]
+        self.assertEqual(rt.select_shots_files(OLD, names, True), ["KSP.log", "a.PNG", "b.jpg"])
+        self.assertEqual(rt.select_shots_files(OLD, names, False), ["a.PNG", "b.jpg"])
+        self.assertEqual(rt.select_shots_files(OLD_PP, names, True), ["KSP.log"])
+
+    def test_switch_and_interval(self):
+        self.assertTrue(rt.switch_is_on(" On\n"))
+        for text in (None, "", "off", "one", "on off"):
+            self.assertFalse(rt.switch_is_on(text), text)
+        self.assertTrue(rt.auto_due(None, NOW))
+        self.assertFalse(rt.auto_due(NOW - 3600, NOW))
+        self.assertTrue(rt.auto_due(NOW - 13 * 3600, NOW))
+        self.assertTrue(rt.auto_due(NOW + 3600, NOW))
+
+
+def _case(cid, part, verdict="pass", reasons=()):
+    return {"caseId": cid, "part": part, "verdict": verdict, "reasons": list(reasons)}
+
+
+class _Box(unittest.TestCase):
+    """A temp umbrella with one results dir and an archive."""
+
+    def setUp(self):
+        self.box = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.box, True)
+        self.results = os.path.join(self.box, "wt", "harness", "results")
+        self.archive = os.path.join(self.box, *hlib.RESULTS_ARCHIVE_RELPATH)
+        os.makedirs(self.results)
+        self._run(OLD, "PASS")
+        self._run(OLD_FAIL, "PARSEK-FAIL")
+        self._run(NEW, "PASS", when=NOW - 3600)
+
+    def _write(self, path, data=b"x", when=NOW - 7 * 86400):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        os.utime(path, (when, when))
+
+    def _run(self, rid, verdict, when=NOW - 7 * 86400):
+        r = self.results
+        self._write(os.path.join(r, rid + ".json"), b"{}", when)
+        self._write(os.path.join(r, rid + "_save", "Parsek", "Recordings", "a.prec"), b"abc", when)
+        self._write(os.path.join(r, rid + "_shots", "one.png"), b"abcd", when)
+        self._write(os.path.join(r, rid + "_shots", "KSP.log"), b"log text", when)
+        self._write(os.path.join(r, rid + "_shots", "w.gui.json"), b"{}", when)
+        a = os.path.join(self.archive, rid)
+        self._write(os.path.join(a, rid + ".json"),
+                    json.dumps({"runId": rid, "verdict": verdict}).encode())
+        self._write(os.path.join(a, "KSP.log.gz"), b"gz")
+        self._write(os.path.join(a, "manifest.json"), json.dumps(
+            {"files": [{"name": "KSP.log.gz", "bytes": 2, "sourceBytes": 8}]}).encode())
+        self._age_dirs()
+
+    def _age_dirs(self):
+        for d, _s, fs in os.walk(self.results, topdown=False):
+            newest = max([os.path.getmtime(os.path.join(d, f)) for f in fs] or [NOW - 7 * 86400])
+            os.utime(d, (newest, newest))
+
+    def _tree(self):
+        return sorted(os.path.relpath(os.path.join(d, f), self.results).replace(os.sep, "/")
+                      for d, _s, fs in os.walk(self.results) for f in fs)
+
+    def _switch(self, text):
+        self._write(os.path.join(self.box, *rt.SWITCH_RELPATH), text.encode())
+
+    def _plan(self, cited=()):
+        return tr.build_plan(self.results, self.archive, lambda: set(cited), NOW)
+
+
+class PlanAndDeleteTests(_Box):
+    def test_plan_reads_only_and_apply_removes_exactly_the_plan(self):
+        before = self._tree()
+        plan = self._plan()
+        self.assertEqual(self._tree(), before)
+        self.assertEqual({i.run_id for i in plan.items}, {OLD})
+        self.assertEqual(tr.apply_plan(plan, NOW), (3, 3 + 4 + 8, 0))
+        gone = set(before) - set(self._tree())
+        self.assertEqual(gone, {OLD + "_save/Parsek/Recordings/a.prec", OLD + "_shots/one.png",
+                                OLD + "_shots/KSP.log"})
+        with open(os.path.join(self.results, tr.LOG_FILE), encoding="utf-8") as fh:
+            self.assertEqual(json.loads(fh.read())["runId"], OLD)
+
+    def test_a_cited_run_stays(self):
+        self.assertEqual(self._plan({rt.run_stamp(OLD)}).items, [])
+
+    def test_a_log_the_archive_does_not_hold_whole_stays(self):
+        self._write(os.path.join(self.results, OLD + "_shots", "KSP.log"), b"longer log text")
+        self._age_dirs()
+        self.assertNotIn("KSP.log", [os.path.basename(i.path) for i in self._plan().items])
+
+    def test_citations_are_not_read_when_every_run_is_recent(self):
+        def boom():
+            raise AssertionError("read")
+        shutil.rmtree(os.path.join(self.archive, OLD))
+        self.assertEqual(tr.build_plan(self.results, self.archive, boom, NOW).items, [])
+
+    def test_an_item_written_after_the_plan_stays(self):
+        plan = self._plan()
+        path = os.path.join(self.results, OLD + "_shots", "one.png")
+        self._write(path, b"abcd", NOW)
+        save = os.path.join(self.results, OLD + "_save", "new.txt")
+        self._write(save, b"", NOW)
+        self.assertEqual(tr.apply_plan(plan, NOW)[2], 2)
+        self.assertTrue(os.path.isfile(path) and os.path.isfile(save))
+
+    def test_an_item_outside_the_results_dir_is_refused(self):
+        other = os.path.join(self.box, "saves", "mine")
+        self._write(os.path.join(other, "persistent.sfs"))
+        plan = tr.Plan(self.results, [tr.Item(OLD, other, 1, True)])
+        self.assertEqual(tr.apply_plan(plan, NOW), (0, 0, 1))
+        self.assertTrue(os.path.isdir(other))
+
+    def test_a_linked_save_dir_is_never_followed(self):
+        other = os.path.join(self.box, "saves", "mine")
+        self._write(os.path.join(other, "persistent.sfs"))
+        link = os.path.join(self.results, OLD + "_a2_save")
+        if os.name == "nt":
+            if subprocess.run(["cmd", "/c", "mklink", "/J", link, other],
+                              capture_output=True).returncode:
+                self.skipTest("no junction")
+        else:
+            os.symlink(other, link)
+        self.assertNotIn(link, [i.path for i in self._plan().items])
+
+    def _part_pictures(self, other_run, other_doc):
+        """What goes of an old all-green sweep of parts A and B beside another sweep."""
+        green = {"cases": [_case("a--1", "A"), _case("b--1", "B")]}
+        for rid, doc in ((OLD_PP, green), (other_run, other_doc)):
+            d = os.path.join(self.results, rid + "_partparity", "pp1")
+            if doc is not None:
+                self._write(os.path.join(d, pp.VERDICTS_FILE), json.dumps(doc).encode())
+            self._write(os.path.join(d, "a--1.png"))
+            self._write(os.path.join(d, "b--1.png"))
+        self._write(os.path.join(self.archive, OLD_PP, OLD_PP + ".json"),
+                    json.dumps({"runId": OLD_PP, "verdict": "PASS"}).encode())
+        self._age_dirs()
+        return [os.path.basename(i.path) for i in self._plan().items if "_partparity" in i.path]
+
+    def test_red_part_in_another_sweep_keeps_the_pictures(self):
+        red = {"cases": [_case("a--1", "A", "fail"), _case("b--1", "B")]}
+        for rid, doc in (("2026-12-26_1045_PP-1-part-parity-stock", red),
+                         (OLD_PP + "_run2", red), ("odd name", red),
+                         (OLD_PP + "_a2", dict(red, invalidSubkind="parity-controls"))):
+            with self.subTest(rid=rid):
+                self.assertEqual(self._part_pictures(rid, doc), ["b--1.png"])
+                shutil.rmtree(os.path.join(self.results, rid + "_partparity"))
+
+    def test_a_thinned_sweep_is_marked_for_the_viewer(self):
+        self._part_pictures("odd name", {"cases": [_case("a--1", "A", "fail")]})
+        plan = self._plan()
+        plan.items = [i for i in plan.items if "_partparity" in i.path]
+        self.assertEqual(tr.apply_plan(plan, NOW)[0], 1)
+        d = os.path.join(self.results, OLD_PP + "_partparity", "pp1")
+        self.assertEqual(sorted(os.listdir(d)),
+                         sorted(["a--1.png", pp.THINNED_MARKER, pp.VERDICTS_FILE]))
+
+    def test_a_sweep_without_readable_verdicts_keeps_every_part_picture(self):
+        self.assertEqual(self._part_pictures(OLD_PP + "_a2", None), [])
+
+
+class AutoTests(_Box):
+    def _auto(self, cites=None):
+        log = _MemLogger()
+        with mock.patch.object(tr, "collect_citations",
+                               cites or (lambda *_a: set())):
+            return tr.auto_trim(self.results, self.box, log, now=NOW), log.lines
+
+    def test_off_without_the_switch_file(self):
+        before = self._tree()
+        for text in (None, "off", ""):
+            if text is not None:
+                self._switch(text)
+            self.assertIsNone(self._auto()[0])
+        self.assertEqual(self._tree(), before)
+
+    def test_on_trims_once_per_interval(self):
+        self._switch("on\n")
+        self.assertEqual(self._auto()[0], (3, 15, 0))
+        self.assertIsNone(self._auto()[0])
+
+    def test_unreadable_citations_delete_nothing(self):
+        def boom(*_a):
+            raise tr.CitationError("git")
+        self._switch("on")
+        before = self._tree()
+        result, lines = self._auto(boom)
+        self.assertIsNone(result)
+        self.assertTrue(any("[Warn][Trim]" in l for l in lines), lines)
+        self.assertEqual([t for t in self._tree() if t != tr.LAST_FILE], before)
+
+    def test_run_py_calls_it_and_never_in_a_slot_child(self):
+        self._switch("on")
+        calls = []
+        with mock.patch.object(run, "RESULTS_DIR", self.results), \
+                mock.patch.object(tr.time, "time", lambda: NOW):
+            log = _MemLogger()
+            with mock.patch.object(run, "_CTX", mock.Mock(slot_mode=True)):
+                run._trim_old_results(self.box, log)
+            self.assertEqual(log.lines, calls)
+            shutil.rmtree(os.path.join(self.archive, OLD))
+            with mock.patch.object(run, "_CTX", mock.Mock(slot_mode=False)):
+                run._trim_old_results(self.box, log)
+            self.assertTrue(any("items=0" in l for l in log.lines), log.lines)
+
+
+class CommandLineTests(_Box):
+    def _main(self, *args, answer=""):
+        out = io.StringIO()
+        with mock.patch.object(tr, "collect_citations", lambda *_a: set()), \
+                mock.patch.object(tr.time, "time", lambda: NOW), \
+                mock.patch("builtins.input", lambda *_a: answer), \
+                contextlib.redirect_stdout(out):
+            code = tr.main(["--umbrella-root", self.box, "--from", self.results, *args])
+        return code, out.getvalue()
+
+    def test_lists_by_default_and_deletes_only_after_yes(self):
+        before = self._tree()
+        self.assertIn("nothing deleted", self._main()[1])
+        self.assertIn("nothing deleted", self._main("--delete", answer="y")[1])
+        self.assertEqual(self._tree(), before)
+        self.assertEqual(self._main("--delete", answer="yes")[0], 0)
+        self.assertLess(len(self._tree()), len(before))
+
+    def test_the_window_cannot_be_shortened(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self._main("--days", "1")
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self._main("--days", "nan")
+
+
+class CitationSourceTests(unittest.TestCase):
+    def test_git_and_umbrella_text_and_a_missing_main(self):
+        box = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, box, True)
+        wt = os.path.join(box, "wt")
+
+        def git(*a):
+            subprocess.run(["git", "-C", wt, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                           check=True, capture_output=True)
+
+        def put(rel, text, root=wt):
+            path = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+
+        put("docs/a.md", "run `2026-12-20_1015_B11`")
+        put("harness/coverage/duration.json", "2026-12-20_1111_X-1")
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-qm", "x")
+        with self.assertRaises(tr.CitationError):
+            tr.collect_citations(wt, box)
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        put("docs/new.md", "2026-12-20 10:16")
+        put("docs/handoff/s.md", "2026-12-20_1017", box)
+        put("logs/flights/2026-12-20_1018_X/r.txt", "", box)
+        self.assertEqual(tr.collect_citations(wt, box), {
+            "2026-12-20_1015", "2026-12-20_1016", "2026-12-20_1017", "2026-12-20_1018"})
+
+
+if __name__ == "__main__":
+    unittest.main()

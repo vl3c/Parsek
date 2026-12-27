@@ -2580,6 +2580,34 @@ a run id replaces it whole), and is verdict-neutral: a failure is one
   linear in runs. A KSP.log at the 256 MB artifact cap gzips to 10-25 MB. Nothing
   prunes the archive; it is meant to be permanent.
 
+### Trimming old flights (`tools/trim_results.py`)
+
+The retention passes above bound each worktree by COUNT (3 saves per scenario, 40
+`_shots` dirs, 6 `_partparity` dirs), which over many worktrees is still tens of GB.
+This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_results.py`.
+
+- **What goes:** the `_save` copies, the pictures and the archived KSP.log in `_shots`, and
+  the `_partparity` pictures of parts that passed.
+- **What must hold for a run, all of it:** older than 3 days by its run id and by its newest
+  write (14 days when its verdict is not PASS); its result JSON is in the results archive;
+  no document names its minute; no `results/<runId>.keep` file. Anything unreadable keeps
+  the run, and a document source that cannot be read stops the whole trim.
+- **What never goes:** result files, logs, contact sheets, sidecars, dumps, every picture of
+  a part that failed, warned or was flagged in any sweep still in the results dir, and the
+  loose pictures of the part comparison lanes. While a sweep there has no readable
+  verdicts, no part picture goes at all.
+- **Documents read:** tracked text on `origin/main`, `origin/multiplayer` and the head of
+  every worktree on the PC (not `harness/coverage`, whose run ids are timing data), this
+  worktree's uncommitted files, and the umbrella's `docs`, `logs/flights` and
+  `logs/for-threads`. A run named only in a pull request comment or on a branch that is not
+  checked out is NOT seen: mark it with a `.keep` file.
+- **By hand:** `python tools/trim_results.py` lists (`--from DIR`, `--salvage` for the results
+  of removed worktrees, `--verbose` for every item); `--delete` asks for a typed `yes`.
+- **By itself:** `run.py` trims its own worktree after a selection, at most every 12 hours,
+  only while `<umbrella>/automation/results-trim.txt` holds the word `on`. That file is the
+  owner's switch and does not exist by default; an agent never creates it. A `--slot` child
+  never trims. Each trimmed run leaves a line in `results/trim-log.jsonl`.
+
 ### The run index and lane health (`tools/run_index.py`)
 
 The archive lives on the one machine that flew the runs. `tools/run_index.py`
