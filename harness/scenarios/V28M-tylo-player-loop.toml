@@ -35,7 +35,7 @@ id = "V28M-tylo-player-loop"
 #   where Tylo is now instead of waiting whole laps of it. A headless build of this fixture at
 #   the arm UT writes the three planner lines required below and gives: first launch 29,017,670.714,
 #   next ones 30,248,020.968 and 31,478,371.223; seam crossed at 30,237,225.556, so the
-#   jumps are 30237045 / 30237165 / 30237365 and the park epoch 30247848.
+#   jumps are 30237046 / 30237166 / 30237366 and the park epoch 30247848.
 #   The map draws the recorded orbits, turned (`reaimed=False` as before).
 #   The anchor and the jumps in the table above and the numbers of the runs below are the
 #   timing before that.
@@ -74,11 +74,11 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30237045" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30237165" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30237046" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30237166" }, expect = "OK", budget = 300 },
   # 6 s at 1x: the copy is drawn about ten frames after a jump, and the seam check needs it on its last leg.
-  { cmd = "WarpToUT", args = { ut = "30237171", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "30237365" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "30237172", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "30237366" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "30247848" }, expect = "OK", budget = 300 },
   # 1x FLIGHT time to UT 30247854: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).

@@ -10,6 +10,13 @@ own arm time (GS-12: a flight of its shape, because it records its own). The sea
 changes its body in that build.
 
 - V16M: launches 28817063 and 29846805 (were 28846938 and 29906556), seams at 29844199 and 30873941.
+- The launches follow from the recordings: such a flight touches no ground, so it is turned to its moon at any time, and
+  the planner offers a launch every 1/360 of the moon's lap from the recorded start. The first is the next one after the
+  loop is switched on (Pol's 79 later, Pol being out of reach until then), the second the next one after the flight.
+  `test_b25_laythe_orbit.py` and `test_jool_moon_orbits.py` derive the jumps that way, `JoolMoonLaneSpecTests` (xUnit)
+  asks the planner. Both agree with the lanes; thirteen jumps moved by one second, they had been cut off and not rounded.
+- What each lane looks at has not changed: the one ship 180 s and 60 s before its moon's gravity begins and 140 s after,
+  then in its captured orbit, 75 to 105 s before the recording ends. V16M does it twice, V16T only 140 s after.
 - V16T: V16M's third jump, 29844339.
 - V28M: launch 29017671, seam 30237226. V29M: launch 29538820, seam 31286728. V30M: launch 30302627, seam 32616694.
 - V29M and V30M ask for `reaimed=True`: Bop and Pol have tilted orbits, so each launch is aimed at its moon.

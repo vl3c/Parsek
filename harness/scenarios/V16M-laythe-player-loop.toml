@@ -13,8 +13,8 @@ id = "V16M-laythe-player-loop"
 # `MissionLoopUnit ... overlaps=no ... scheduled=yes`, `PhaseLock ... zeroDrift=yes`, was `no`)
 # and gives the launches 28,817,062.939 and 29,846,805.199, whose
 # seams are crossed at 29,844,199.086 and 30,873,941.346. The jumps are
-#   cycle 1  29844019 / 29844139 / 29844339, park 29846660
-#   cycle 2  30873761 / 30873881 / 30874081, park 30876402
+#   cycle 1  29844019 / 29844139 / 29844339, park 29846661
+#   cycle 2  30873761 / 30873881 / 30874081, park 30876403
 # EVERY anchor, cadence, k = 20 and jump number in the text below is the timing before that;
 # the offsets inside one flight (sections 2b and 3) are unchanged. Two more things follow from
 # one ship in the air: no copy waits on an earlier leg, so `skip.orbit-changes-before-seam` is
@@ -762,7 +762,7 @@ steps = [
   # would put the ghost still falling toward periapsis. It is 95.9% into the
   # phase and 104.54 s clear of the recording's end, which is what the dwell
   # block below runs inside.
-  { cmd = "TimeJump", args = { ut = "29846660" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "29846661" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PINNED
   # **REJECTED**, and re-pointed 2026-08-28.
   # WHAT ACTUALLY REFUSED, measured: `reason=no-watchable-ghost committed=1
@@ -812,9 +812,9 @@ steps = [
   # COUNT (pure pacing; it changes no measurement) before reaching for research
   # section 9.3's recourses 2 or 3.
   # ============================================================================
-  # 1x FLIGHT time to UT 29846672: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
+  # 1x FLIGHT time to UT 29846673: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "29846672", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "29846673", maxRate = "1" }, expect = "OK", budget = 120 },
   # STEP 4: "Warp to..." AGAIN - the desync hunt's second half. The verb rebuilds
   # the unit and resolves NextLaunchAfter(now); with `now` past cycle 1's park it
   # should land on CYCLE 2 (anchor + one CADENCE = 29,906,555.898, i.e. TWENTY
@@ -831,7 +831,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "30873887", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "30874081" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +1,029,597.761 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "30876402" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30876403" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again, same pinned verdict, and measured on the same
   # selector-level `no-watchable-ghost` rather than on a chord. A DIFFERENT verdict
   # between the two watch steps would itself be the reading - it would mean the
