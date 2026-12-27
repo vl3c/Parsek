@@ -18,7 +18,8 @@ namespace Parsek
         NoRestHeight,
         /// <summary>The ray under the ship hit nothing at the release.</summary>
         NoGroundHit,
-        /// <summary>The gap is larger than the bound: left to stock's own ground check.</summary>
+        /// <summary>The gap is larger than the bound: nothing written, and the ship is not released on
+        /// such ground (<see cref="FarWatchHandbackGround.IsOffItsGround"/>).</summary>
         TooFar,
     }
 
@@ -62,6 +63,18 @@ namespace Parsek
         KeepOnRails,
     }
 
+    /// <summary>What one tick does about ground that is not where the ship rests on it.</summary>
+    internal enum FarWatchGroundFixStep
+    {
+        /// <summary>The ground is where it was: nothing to do.</summary>
+        None,
+        /// <summary>The first tick: the kept ground is checked against the body once more.</summary>
+        Realign,
+        /// <summary>It did not help: stock builds the ground anew, once per watch.</summary>
+        Rebuild,
+        Wait,
+    }
+
     /// <summary>One tick of a vessel kept on rails after the watch, for want of ground under it.</summary>
     internal enum FarWatchGroundHoldStep
     {
@@ -86,7 +99,7 @@ namespace Parsek
     /// 1.12.5), leaves any error under 0.1 m in place and is skipped outright for a LANDED vessel
     /// whose stored PQS levels equal the body's, so the ship free-falls the gap. Before the
     /// release the packed ship is put back at the height over the ground it rested at when the
-    /// watch began (stock's own ray, <c>Vessel.GetHeightFromTerrain</c>), and a PRELAUNCH ship is
+    /// watch began (the root part's signed height), and a PRELAUNCH ship is
     /// kept PRELAUNCH over the reload with stock's own spawn flag (<c>Vessel.vesselSpawning</c>,
     /// which <c>updateSituation</c> reads before it turns PRELAUNCH into LANDED and which
     /// <c>GoOffRails</c> clears at the unpack).
@@ -95,7 +108,9 @@ namespace Parsek
     {
         /// <summary>A gap this small is not written (millimetres of float noise in the ray).</summary>
         internal const double PlacementToleranceMeters = 0.005;
-        /// <summary>A larger gap is not the reload offset; stock's own ground check owns it.</summary>
+        /// <summary>A larger gap is not the reload offset: the ground itself is not as it was. Stock's own
+        /// ground check does not answer it either: <c>Vessel.GoOffRails</c> skips it for a LANDED ship
+        /// whose stored PQS levels equal the body's.</summary>
         internal const double PlacementMaxMeters = 0.5;
 
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
@@ -186,8 +201,8 @@ namespace Parsek
         /// <summary>
         /// The placement at the release: restore the ship's rest height over the ground when
         /// the gap is real (over the tolerance) and plausible (within the bound), in either
-        /// direction. Heights are stock's ray lengths from the vessel transform (NaN or negative =
-        /// no hit).
+        /// direction. Heights are signed, from the vessel transform (the root part): under zero the
+        /// root is under the surface. NaN = no ground.
         /// </summary>
         internal static FarWatchGroundPlacementDecision DecidePlacement(bool alive, bool landed, bool splashed,
             bool packed, double restHeight, double heightNow)
@@ -200,12 +215,12 @@ namespace Parsek
                 d.Kind = FarWatchGroundPlacement.NotPacked;
                 return d;
             }
-            if (!IsHeight(restHeight))
+            if (!IsRestHeight(restHeight))
             {
                 d.Kind = FarWatchGroundPlacement.NoRestHeight;
                 return d;
             }
-            if (!IsHeight(heightNow))
+            if (!IsSurface(heightNow))
             {
                 d.Kind = FarWatchGroundPlacement.NoGroundHit;
                 return d;
@@ -225,6 +240,121 @@ namespace Parsek
             d.Kind = FarWatchGroundPlacement.Placed;
             d.DeltaMeters = delta;
             return d;
+        }
+
+        // ------------------------------------------------------------------ ground that is not as it was
+
+        /// <summary>Ticks (2 s) the ground has to come right after the realign before stock builds it anew.</summary>
+        internal const int GroundRebuildAfterTicks = 100;
+
+        /// <summary>
+        /// Whether the ship must not be released on the ground found: over the placement bound in
+        /// either direction (released too low it is thrown up, too high it falls), or no ground
+        /// in the root's column at all. A root a few centimetres under its surface is not off: its
+        /// signed height is in the bound and the placement lifts it.
+        /// A splashed or flying ship, an unpacked one and one with no rest height are never held.
+        /// <para>At the wait's limit such a ship stays on rails where it was saved
+        /// (<see cref="FarWatchTerrainStep.KeepOnRails"/>), for both signs: moved to fit ground or
+        /// a building that is not back yet it would be saved in a wrong place. After
+        /// <see cref="GroundHoldGiveUpTicks"/> more, with the ground built anew and still there,
+        /// it is what every later load builds: <see cref="ShouldSettleOnGroundAsItIs"/>.</para>
+        /// </summary>
+        internal static bool IsOffItsGround(FarWatchGroundPlacement kind)
+        {
+            return kind == FarWatchGroundPlacement.TooFar || kind == FarWatchGroundPlacement.NoGroundHit;
+        }
+
+        /// <summary>What this tick does about it; <paramref name="offTicks"/> counts this tick.</summary>
+        internal static FarWatchGroundFixStep DecideGroundFix(bool off, int offTicks, bool rebuilt)
+        {
+            if (!off)
+                return FarWatchGroundFixStep.None;
+            if (offTicks <= 1)
+                return FarWatchGroundFixStep.Realign;
+            return !rebuilt && offTicks >= GroundRebuildAfterTicks
+                ? FarWatchGroundFixStep.Rebuild
+                : FarWatchGroundFixStep.Wait;
+        }
+
+        /// <summary>How far over the root a surface still counts as the one the ship stands on: the deepest
+        /// rest (<see cref="RestBelowSurfaceMaxMeters"/>) plus the placement bound. A roof is higher.</summary>
+        internal const double GroundNearAboveMeters = RestBelowSurfaceMaxMeters + PlacementMaxMeters;
+        /// <summary>The deepest a resting ship's root part may have its origin under the surface.</summary>
+        internal const double RestBelowSurfaceMaxMeters = 0.6;
+        /// <summary>Ticks (60 s) of the ground hold after which ground that stays off is taken as it is.</summary>
+        internal const int GroundHoldGiveUpTicks = 3000;
+        /// <summary>Ticks (10 s) in a row that ground must have been there by then.</summary>
+        internal const int GroundSteadyTicks = 500;
+
+        internal static bool IsRestHeight(double h)
+        {
+            return IsSurface(h) && h >= -RestBelowSurfaceMaxMeters;
+        }
+
+        /// <summary>A signed height over some surface (not the NaN of no ground).</summary>
+        internal static bool IsSurface(double h)
+        {
+            return !double.IsNaN(h) && !double.IsInfinity(h);
+        }
+
+        internal static bool IsWithinPlacement(double restHeight, double height)
+        {
+            return IsSurface(height) && Math.Abs(restHeight - height) <= PlacementMaxMeters;
+        }
+
+        /// <summary>How far from the rest height a surface may be and still be the one the ship came back
+        /// to: the reload offset (-0.23 to +0.17 m over the archived hand-backs).</summary>
+        internal const double ReloadOffsetMeters = 0.25;
+
+        /// <summary>
+        /// The one of two signed heights that is the ship's ground. Within
+        /// <see cref="ReloadOffsetMeters"/> of the rest height the higher surface (the smaller
+        /// height) wins, because a ship stands on a slab and not on the terrain just under it;
+        /// with none that near, the closest to the rest height. NaN is no height.
+        /// </summary>
+        internal static double PickSurface(double restHeight, double best, double candidate)
+        {
+            if (!IsSurface(candidate))
+                return best;
+            if (!IsSurface(best))
+                return candidate;
+            double bestOff = Math.Abs(restHeight - best), candidateOff = Math.Abs(restHeight - candidate);
+            if (bestOff <= ReloadOffsetMeters && candidateOff <= ReloadOffsetMeters)
+                return Math.Min(best, candidate);
+            return candidateOff < bestOff ? candidate : best;
+        }
+
+        /// <summary>
+        /// Whether the ground hold ends on ground that is still off: held a minute, the ground
+        /// built anew, and there without a break for the last <see cref="GroundSteadyTicks"/>. Never
+        /// without ground: a ship released over none falls through the planet (FW-30: 29.6 km).
+        /// </summary>
+        internal static bool ShouldSettleOnGroundAsItIs(int holdTicks, int offTicks, bool rebuilt)
+        {
+            return rebuilt && holdTicks >= GroundHoldGiveUpTicks && offTicks >= GroundSteadyTicks;
+        }
+
+        /// <summary>
+        /// The placement then: the ship goes to its rest height over that ground, up or down, and
+        /// is released standing on it. Released where it is it would be thrown or fall.
+        /// </summary>
+        internal static FarWatchGroundPlacementDecision PlaceOnGroundAsItIs(double restHeight, double heightNow)
+        {
+            var d = new FarWatchGroundPlacementDecision { Kind = FarWatchGroundPlacement.NoGroundHit, DeltaMeters = 0.0 };
+            if (!IsSurface(heightNow) || !IsRestHeight(restHeight))
+                return d;
+            d.Kind = FarWatchGroundPlacement.Placed;
+            d.DeltaMeters = restHeight - heightNow;
+            return d;
+        }
+
+        internal static string FormatGroundMismatchLine(FarWatchGroundFixStep step, FarWatchGroundPlacement kind,
+            uint pid, double restHeight, double heightNow, int ticks)
+        {
+            return string.Format(ic,
+                "ground under the ship {0} step={1} found={2} shipPid={3} restHeightM={4} heightNowM={5} ticks={6}",
+                step == FarWatchGroundFixStep.None ? "is where it was again" : "is not where it was; the ship is not released",
+                step, kind, pid, F3(restHeight), F3(heightNow), ticks);
         }
 
         // ------------------------------------------------------------------ unload first

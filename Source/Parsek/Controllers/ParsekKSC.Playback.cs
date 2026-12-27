@@ -441,7 +441,13 @@ namespace Parsek
                     && GhostPlaybackLogic.TryComputeTailWorldOffset(
                         tailSegment, mu, lastPoint.ut, out Vector3d anchorOffset, out _))
                 {
-                    Vector3d continuity = lastPointWorld - turn.Apply(bodyPos, bodyPos + anchorOffset);
+                    // The point stands over the ground of now, the conic is read at the point's time: the
+                    // ground's turn since then is taken out (ContinuityAnchorInSpace in the flight scene).
+                    Vector3d lastPointInSpace = tailTurnLookup != null
+                        && tailTurnLookup(lastPoint.bodyName, targetUT - lastPoint.ut, out GhostPlaybackLogic.TailPlanetTurn sincePoint)
+                            ? sincePoint.Apply(bodyPos, lastPointWorld)
+                            : lastPointWorld;
+                    Vector3d continuity = lastPointInSpace - turn.Apply(bodyPos, bodyPos + anchorOffset);
                     if (LoopTails.JumpsTo(rec, continuity.magnitude))
                         blendWeight = 0.0;
                     worldPos = worldPos + continuity * blendWeight;
