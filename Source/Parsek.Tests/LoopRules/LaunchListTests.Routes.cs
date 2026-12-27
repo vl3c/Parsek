@@ -16,10 +16,10 @@ namespace Parsek.Tests.LoopRules
         // The save folder of a forged flight, which has none of its own; null for a committed one.
         private string forgedSave;
 
-        /// <summary>The routes that are told, of the 163 that the committed and the forged flights offer.</summary>
+        /// <summary>The routes that are told, of the 167 that the committed and the forged flights offer.</summary>
         public static readonly string[] ToldRoutes =
         {
-            "bdock-recorded", "bdock-relative-recorded", "miner-launch-recorded", "rover-route-recorded",
+            "bdock-recorded", "bdock-relative-recorded", "bdock-second-dock-recorded", "depot-route-recorded", "minmus-station-recorded", "miner-launch-recorded", "rover-route-recorded",
             "kerbin-ground-station", "kerbin-ground-orbit-station", "kerbin-ground-station-tilted", "kerbin-ground-station-polar",
             "kerbin-ground-station-stretched", "kerbin-ground-synchronous-station", "kerbin-ground-station-100-500", "kerbin-ground-orbit-station-landing",
             "kerbin-station-ground-station", "kerbin-ground-mun-station", "kerbin-tilted-orbit-mun-station", "kerbin-mun-station-landing",
@@ -88,8 +88,8 @@ namespace Parsek.Tests.LoopRules
                 SaysNothingOfTheRoute(StandingCodec.LoopsText(rows));
                 Assert.All(rows, r => Assert.True(r.IsListed));
                 Assert.True(drawn.Places >= rows.Sum(r => Math.Min(DrawnLaunches, r.Launches.Count)) * DrawnDates / 2, "only " + drawn.Places + " places compared");
-                Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
-                Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map");
+                Assert.True(drawn.Worst <= Within(name), drawn.Worst + " m: " + drawn.Where);
+                Assert.True(drawn.WorstOnMap <= WithinOnMap(name), drawn.WorstOnMap + " m on the map");
                 Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
                 Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
                 // Told once, it is no news: also where only some of the launches can be told.

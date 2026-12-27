@@ -510,7 +510,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *How exact:* 3 launches, 50 dates each and 5 of each stage, through the written file and the loader, against the owner's own ghost: 6 mm at most, half way too, and 0.11 m on one
   (`eve-gilly`, on its way round the Sun). The arcs of another launch, an orbit a thousandth too wide, a turn or a hanging place one degree off are 800 km to 15 million km off.
 - *Refused, with the reason:* 16 `station` (pull request 3); 13 `shorter-than-the-flight`: round one planet, launched again before it is over, so one recording is drawn several times in one ship's row; it takes a
-  row for each ship under way, as here; 2 `tour` (each launch is searched for); 2 `tilted-turn` (`minmus-duna`, `minmus-kpark-duna`: a turn about another axis than the body's, which a
+  row for each ship under way, as here; 2 `tour` (each launch is searched for); 2 `tilted-turn` until pull request 5 (`minmus-duna`, `minmus-kpark-duna`: a turn about another axis than the body's, which a
   stretch cannot say); 1 `waits-between-two-bodies` (`interbody-route`: the own game draws the ship on a line between two samples over two bodies, 8.7 million km from Duna, so there is no place to tell).
 - *Not proven yet:* how it looks in the game.
 - *Lane:* `RACE-48-friends-duna-loop`, LIVE-PROVEN 2026-12-27 on b5849aa7f6. No committed loop to Duna has two ships under way at once, and one to Duna and back is refused (`tour`), so its folder
@@ -527,8 +527,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   (`Missions/StationApproachCoast.cs`): without it the ship was up to 29 km off on the last lap.
 - *Which station:* the leftover of that flight as this viewer draws it. One that is not shown, or is over 50 km from the row's, is taken from the row.
 - *Said now:* 46 of the 76 committed loops (42 before): `bdock`, `bdock-second-dock`, `bdock-relative`, `depot-route`. Refused with reasons of their own:
-  `starts-at-a-station` 7, `led-along-the-station's-orbit` 4 (Duna, Ike), `tilted-turn` for `minmus-station`. Also refused, with no committed loop for it: a station on the
-  ground, a ship that flies its way faster or slower to meet the station, one docked for over half an hour, no known place beside the station. A tilted part would need a second turn in a way.
+  `starts-at-a-station` 7, `led-along-the-station's-orbit` 4 (Duna, Ike), `tilted-turn` for `minmus-station` until pull request 5. Also refused, with no committed loop for it: a station on the
+  ground, a ship that flies its way faster or slower to meet the station, one docked for over half an hour, no known place beside the station.
 - *Proof:* `LaunchListTests` (partial `.Station`): the friend's ship from the written and read-back standing against the owner's, three launches, 50 dates and more: within 0.12 m.
   In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the friend has the depot's own.
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
@@ -567,6 +567,22 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   that meets its station up to 3 s early or late (`faster-or-slower-to-its-station`).
 - *Lane:* `RACE-47-friends-supply-route`: green (run 2026-12-27_1422). Its two folders are a made-up flight sent as a route and shared by the export itself at each change (`FlownLoopFolders`):
   switched on, the second ship held, the third gone, paused. The run of a route ends at its last dock, as in the own game, so the ship is gone there and the cell `RaceRivalDock` watches it up to that date.
+
+**As built, stations on a tilted orbit** (2026-12-27; pull request 5; design 6.1, 7.7)
+
+- *What was missing:* a launch to a station round another body is turned into that station's orbit first, about an axis that is not the body's pole, and then about the pole. Only the second
+  turn was in the file, so such a launch was left out (`tilted-turn`): three of four ships to a station round the Mun, nearly all to Minmus, Duna and Jool.
+- *Now* a `LAUNCH` says that first turn, once for each body: `tilt = Minmus -2.22 -59.77 10.58` (latitude and longitude of the axis, degrees). It is said in space at the date of the launch, so it is the
+  same for every part at that body. The reader (`LaunchStretches.cs`, `TryReadTilt`) takes it from the launch's own trajectory; orbits of the launch are told turned already.
+  `tilted-turn` is still the reason where a ship stands on the ground of a body that is turned so, or where one launch has two turns at one body.
+- *Drawn:* `RivalFlight.Launch.cs` turns samples and recorded orbits by it before the pole turn, `RivalFlight.Beside.cs` the way to the station.
+- *Told now:* 75 of the 167 routes that the 76 committed flights (20) and the forged ones (147) offer, 23 of them by this. Left out: `starts-at-a-station` 41, `station-on-the-ground` 30, `hides-parts` 13,
+  `led-along-the-station's-orbit` 6, `tour` 2. Of the 76 loops 49: `minmus-duna`, `minmus-kpark-duna` and `minmus-station` are new.
+- *A mistake found on the way,* there for every loop that leaves a station again: read before the first launch, the ship was told as staying beside the station to the end of its recording, while the game
+  lets it go over to its own path (95 m off in the last seconds). `TryLookLeaving` asked what the scenes drew then, and asks the row now.
+- *How exact:* each of the 75, three launches, 50 dates: 1 m at most, but 5 m for `depot-route-recorded` (as before) and 7.8 m for `minmus-station-recorded`, where a ship that waits on a parking orbit
+  goes round 7.8 m beside it in the own game and on it for a friend. At the dock within 0.1 m of where the ship was beside its station.
+- *Not seen in KSP:* no lane flies to a station round a moon yet.
 
 ## 5. Two copies in place of a second person
 
