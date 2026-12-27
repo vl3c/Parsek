@@ -1,0 +1,588 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>
+    /// One stretch of a recording as a launch shows it: at game date <see cref="GameUT"/> + s it stands where the
+    /// recording had it round its body at <see cref="RecordedUT"/> + s, turned by <see cref="TurnDegrees"/> eastward
+    /// about the body's axis. The recorded place is meant in space, not over the ground: a ship on the ground of a body
+    /// that has turned on by a quarter since then has a turn of 90 degrees.
+    /// </summary>
+    internal struct LaunchStretch
+    {
+        internal double GameUT;
+        internal double RecordedUT;
+        internal double Seconds;
+        internal double TurnDegrees;
+        /// <summary>It stays at <see cref="RecordedUT"/> and goes round with the ground, from the turn it has at
+        /// <see cref="GameUT"/> on: the launch waits there for longer than was recorded.</summary>
+        internal bool Stands;
+        /// <summary>Flown in place of what was recorded, read at the recorded dates too: more laps than recorded, a coast
+        /// aimed anew, or the last orbit after the recording ended. Null for the recording itself.</summary>
+        internal OrbitSegment? Orbit;
+
+        internal double UntilUT => GameUT + Seconds;
+
+        internal double RecordedAt(double gameUT) => Stands ? RecordedUT : RecordedUT + (gameUT - GameUT);
+
+        /// <summary>The turn at a date, for a body that turns once in <paramref name="rotationPeriodSeconds"/>.</summary>
+        internal double TurnAt(double gameUT, double rotationPeriodSeconds)
+            => Stands ? TurnDegrees + 360.0 * ((gameUT - GameUT) / rotationPeriodSeconds) : TurnDegrees;
+    }
+
+    /// <summary>A recording in one launch. Between two stretches, and outside them, it is not drawn.</summary>
+    internal sealed class LaunchShip
+    {
+        internal string RecordingId;
+        internal readonly List<LaunchStretch> Stretches = new List<LaunchStretch>();
+
+        internal bool TryAt(double gameUT, out LaunchStretch stretch)
+        {
+            foreach (LaunchStretch s in Stretches)
+            {
+                stretch = s;
+                if (gameUT >= s.GameUT && gameUT <= s.UntilUT)
+                    return true;
+            }
+            stretch = default(LaunchStretch);
+            return false;
+        }
+    }
+
+    /// <summary>How one launch of a looped mission is drawn, for whoever has the recordings and none of the loop code.</summary>
+    internal sealed class DrawnLaunch
+    {
+        internal string TreeId;
+        internal long Number;
+        internal double LaunchUT;
+        /// <summary>When nothing of it is drawn any more.</summary>
+        internal double EndUT;
+        internal readonly List<LaunchShip> Ships = new List<LaunchShip>();
+    }
+
+    /// <summary>
+    /// Tells how a launch is drawn (<see cref="DrawnLaunch"/>), or why that cannot be said. It knows no rule of the loop
+    /// clock: it asks the clock and the turn-back the map asks, at the dates where something may change, and halves the
+    /// time between two that differ. A loop that needs a live vessel, or draws several ships at once, is refused.
+    /// Pure over its arguments, but for the searches a launch list may make when it is asked for a later launch.
+    /// </summary>
+    internal sealed class LaunchStretchReader
+    {
+        internal const string Station = "station";
+        internal const string OtherMission = "ship-of-another-mission";
+        internal const string FinishesEarlier = "finishes-an-earlier-run";
+        internal const string SeveralShips = "several-ships";
+        internal const string Overlaps = "shorter-than-the-flight";
+        internal const string BetweenPlanets = "between-planets";
+        internal const string Tour = "tour";
+        internal const string HidesParts = "hides-parts";
+        internal const string NoLaunch = "no-such-launch";
+        internal const string LeftOut = "left-out";
+        internal const string NothingShown = "nothing-shown";
+        // Followed by the recording and the recorded date.
+        internal const string BesideAnother = "beside-another-ship";
+        internal const string Circles = "circles-while-it-waits";
+        internal const string Tilted = "tilted-turn";
+        internal const string StandsInSpace = "stands-in-space";
+        internal const string NoBody = "no-body";
+        internal const string TooManyParts = "too-many-parts";
+
+        /// <summary>Two dates show the same stretch when they are this close: less than a metre on the fastest path near
+        /// a planet, and well over the last digit of a date.</summary>
+        private const double SameSeconds = 1e-4;
+        private const double SameDegrees = 1e-6;
+        /// <summary>How closely the date of a change is found.</summary>
+        private const double EdgeSeconds = 1e-3;
+        private const int MostParts = 4000;
+
+        private readonly GhostPlaybackLogic.LoopUnit unit;
+        private readonly GhostPlaybackLogic.LoopUnitSet units;
+        private readonly IReadOnlyList<Recording> rows;
+        private readonly IBodyInfo bodies;
+        private readonly LoopTurnBackBodiesCache turnBodies = new LoopTurnBackBodiesCache();
+        private long launch;
+        private string refusal;
+
+        private LaunchStretchReader(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
+            IReadOnlyList<Recording> rows, IBodyInfo bodies)
+        {
+            this.unit = unit;
+            this.units = units;
+            this.rows = rows;
+            this.bodies = bodies;
+        }
+
+        /// <param name="units">The set <paramref name="unit"/> is of.</param>
+        /// <param name="rows">What the scenes draw (<see cref="PlaybackRows.All"/>): with what is drawn past the end of a
+        /// recording.</param>
+        internal static bool TryRead(Mission mission, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
+            IReadOnlyList<Recording> rows, IBodyInfo bodies, long launch, double nowUT, out DrawnLaunch drawn, out string why)
+        {
+            drawn = null;
+            why = WhyNoLaunchIsSaid(mission, unit, rows, nowUT);
+            if (why != null)
+                return false;
+            double from = unit.Launches.LaunchUT(launch);
+            if (double.IsNaN(from))
+                why = NoLaunch;
+            else if (unit.Launches.LeavesOut(launch))
+                why = LeftOut;
+            if (why != null)
+                return false;
+            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch };
+            drawn = reader.Read(from);
+            why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);
+            if (why != null)
+                drawn = null;
+            return why == null;
+        }
+
+        /// <summary>What holds for every launch of the loop.</summary>
+        private static string WhyNoLaunchIsSaid(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, double nowUT)
+        {
+            if (mission.IncludedForeignDockLinkIds.Count > 0)
+                return OtherMission;
+            if (unit.StationApproach != null || unit.StationsAsRecorded?.Length > 0 || unit.LeavesOutBases
+                || unit.Launches.TryGetStartStation(out _, out _, out _))
+                return Station;
+            if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
+                return FinishesEarlier;
+            if (unit.Ships != null || unit.Parted.Count > 0)
+                return SeveralShips;
+            if (unit.IsReaim)
+                return BetweenPlanets;
+            if (unit.DrawsEachLaunch)
+                return Tour;
+            if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                return Overlaps;
+            foreach (int index in unit.MemberIndices)
+            {
+                if (index < 0 || index >= rows.Count || rows[index] == null)
+                    return OtherMission;
+                if (unit.TryGetMemberHiddenPartPids(index, out _))
+                    return HidesParts;
+            }
+            return null;
+        }
+
+        private DrawnLaunch Read(double launchUT)
+        {
+            var drawn = new DrawnLaunch { TreeId = rows[unit.MemberIndices[0]].TreeId, Number = launch, LaunchUT = launchUT, EndUT = launchUT };
+            double next = unit.Launches.NextLaunchUT(launchUT + 1.0);
+            double end = unit.Launches.EndUT(launch) + (unit.RenderSpanEndUT - unit.SpanEndUT);
+            if (!double.IsNaN(next) && !double.IsInfinity(next))
+                end = Math.Max(end, next);
+            List<ClockPart> clock = ReadClock(launchUT, end);
+            foreach (int index in ShownRows())
+            {
+                var ship = new LaunchShip { RecordingId = rows[index].RecordingId };
+                List<Part> parts = ReadParts(index, clock);
+                if (refusal != null)
+                    return drawn;
+                JoinLaps(parts);
+                foreach (Part part in parts)
+                    AddTo(ship.Stretches, part);
+                if (ship.Stretches.Count == 0)
+                    continue;
+                drawn.EndUT = Math.Max(drawn.EndUT, ship.Stretches[ship.Stretches.Count - 1].UntilUT);
+                drawn.Ships.Add(ship);
+            }
+            return drawn;
+        }
+
+        // The members, and the dropped stages that fall with them.
+        private IEnumerable<int> ShownRows()
+        {
+            var members = new HashSet<int>(unit.MemberIndices);
+            foreach (int index in unit.MemberIndices)
+                yield return index;
+            for (int i = 0; i < rows.Count; i++)
+                if (rows[i] != null && !members.Contains(i) && members.Contains(rows[i].LoopSyncParentIdx)
+                    && !unit.Launches.LeavesOutDroppedStage(i, launch))
+                    yield return i;
+        }
+
+        // ------------------------------------------------------------------ the clock
+
+        /// <summary>From <see cref="FromUT"/> on the loop's clock runs with the game's, or stands.</summary>
+        private struct ClockPart
+        {
+            internal double FromUT, UntilUT, HeadUT;
+            internal bool Stands;
+        }
+
+        private bool TryHead(double ut, out double head)
+            => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out head, out long cycle, out bool waits) && cycle == launch && !waits;
+
+        private List<ClockPart> ReadClock(double fromUT, double untilUT)
+        {
+            var parts = new List<ClockPart>();
+            double at = fromUT;
+            while (at < untilUT - EdgeSeconds)
+            {
+                double start = at + 0.5 * EdgeSeconds, head, soon;
+                if (!TryHead(start, out head) || !TryHead(start + EdgeSeconds, out soon))
+                    break;
+                bool stands = Math.Abs(soon - head) < 0.5 * EdgeSeconds;
+                double good = start, step = 1.0;
+                while (good < untilUT && Goes(good + step))
+                {
+                    good += step;
+                    step *= 2.0;
+                }
+                double bad = good + step;
+                while (bad - good > SameSeconds)
+                {
+                    double middle = 0.5 * (good + bad);
+                    if (Goes(middle)) good = middle; else bad = middle;
+                }
+                parts.Add(new ClockPart { FromUT = at, UntilUT = Math.Min(good, untilUT), HeadUT = stands ? head : head - (start - at), Stands = stands });
+                at = bad;
+                if (parts.Count > MostParts)
+                {
+                    refusal = TooManyParts;
+                    break;
+                }
+
+                bool Goes(double ut)
+                {
+                    double then;
+                    return TryHead(ut, out then) && Math.Abs(then - head - (stands ? 0.0 : ut - start)) < SameSeconds;
+                }
+            }
+            return parts;
+        }
+
+        // ------------------------------------------------------------------ one recording
+
+        /// <summary>How the game draws a recording at one date.</summary>
+        private struct Look
+        {
+            internal double UT;
+            internal bool IsDrawn;
+            internal double RecordedUT;
+            internal double TurnDegrees;
+            internal double DegreesPerSecond; // of the body
+            internal OrbitSegment? On;
+            internal bool OnItsOwn; // of the launch, not of the recording
+
+            // From where it was over the ground.
+            internal double GroundTurn => TurnDegrees - (UT - RecordedUT) * DegreesPerSecond;
+        }
+
+        private struct Part
+        {
+            internal Look From;
+            internal double FromUT, UntilUT;
+            internal bool Stands;
+        }
+
+        private List<Part> ReadParts(int index, List<ClockPart> clock)
+        {
+            var parts = new List<Part>();
+            List<double> changes = RecordedChanges(rows[index]);
+            for (int c = 0; c < clock.Count && refusal == null; c++)
+            {
+                ClockPart now = clock[c];
+                // A ship may be held at its last place while the clock goes on, and fall on after it has ended.
+                double until = c + 1 < clock.Count ? clock[c + 1].FromUT : now.UntilUT;
+                var dates = new List<double> { now.FromUT };
+                if (!now.Stands)
+                    foreach (double change in changes)
+                    {
+                        double ut = now.FromUT + (change - now.HeadUT);
+                        if (ut > dates[dates.Count - 1] + EdgeSeconds && ut < until - EdgeSeconds)
+                            dates.Add(ut);
+                    }
+                dates.Add(until);
+                for (int d = 0; d + 1 < dates.Count && refusal == null; d++)
+                {
+                    if (dates[d + 1] - dates[d] < 2.0 * SameSeconds)
+                        continue;
+                    Split(index, dates[d], LookAt(index, dates[d] + 0.5 * SameSeconds), dates[d + 1], LookAt(index, dates[d + 1] - 0.5 * SameSeconds), parts);
+                }
+            }
+            return parts;
+        }
+
+        private static List<double> RecordedChanges(Recording rec)
+        {
+            var at = new List<double> { rec.StartUT, rec.EndUT, GhostPlaybackEngine.ResolveGhostActivationStartUT(rec) };
+            if (rec.Points.Count > 0)
+            {
+                at.Add(rec.Points[0].ut);
+                at.Add(rec.Points[rec.Points.Count - 1].ut);
+            }
+            AddOrbits(rec.OrbitSegments, at);
+            foreach (TrackSection section in rec.TrackSections)
+            {
+                at.Add(section.startUT);
+                at.Add(section.endUT);
+                AddOrbits(section.checkpoints, at);
+            }
+            at.Sort();
+            return at;
+        }
+
+        private static void AddOrbits(List<OrbitSegment> orbits, List<double> at)
+        {
+            for (int i = 0; orbits != null && i < orbits.Count; i++)
+            {
+                at.Add(orbits[i].startUT);
+                at.Add(orbits[i].endUT);
+            }
+        }
+
+        private void Split(int index, double fromUT, in Look first, double untilUT, in Look last, List<Part> parts)
+        {
+            if (refusal != null)
+                return;
+            if (parts.Count > MostParts)
+            {
+                refusal = TooManyParts;
+                return;
+            }
+            Look middle = LookAt(index, 0.5 * (fromUT + untilUT));
+            bool stands;
+            if (IsSame(first, middle, out stands) && IsSame(middle, last, out bool stillStands) && stands == stillStands)
+            {
+                if (first.IsDrawn)
+                    parts.Add(new Part { From = first, FromUT = fromUT, UntilUT = untilUT, Stands = stands });
+                return;
+            }
+            if (untilUT - fromUT < EdgeSeconds)
+                return;
+            Split(index, fromUT, first, middle.UT, middle, parts);
+            Split(index, middle.UT, middle, untilUT, last, parts);
+        }
+
+        private bool IsSame(in Look a, in Look b, out bool stands)
+        {
+            stands = false;
+            if (a.IsDrawn != b.IsDrawn)
+                return false;
+            if (!a.IsDrawn)
+                return true;
+            if (a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
+                return false;
+            if (Math.Abs((b.UT - b.RecordedUT) - (a.UT - a.RecordedUT)) < SameSeconds)
+                return IsSameTurn(a.TurnDegrees, b.TurnDegrees);
+            stands = Math.Abs(a.RecordedUT - b.RecordedUT) < SameSeconds;
+            if (stands && !IsSameTurn(a.GroundTurn, b.GroundTurn))
+                refusal = refusal ?? StandsInSpace;
+            return stands;
+        }
+
+        private static bool IsSameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360.0)) < SameDegrees;
+
+        private static bool IsSameOrbit(in OrbitSegment a, in OrbitSegment b)
+            => a.bodyName == b.bodyName && a.semiMajorAxis == b.semiMajorAxis && a.eccentricity == b.eccentricity && a.inclination == b.inclination
+                && a.longitudeOfAscendingNode == b.longitudeOfAscendingNode && a.argumentOfPeriapsis == b.argumentOfPeriapsis
+                && a.meanAnomalyAtEpoch == b.meanAnomalyAtEpoch && a.epoch == b.epoch;
+
+        // ------------------------------------------------------------------ what the game says
+
+        private Look LookAt(int index, double ut)
+        {
+            var look = new Look { UT = ut };
+            Recording rec = rows[index];
+            double at;
+            if (refusal != null || !TrySampleUT(index, rec, ut, out at) || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
+                return look;
+            LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
+            if (turn.Circling != null)
+                return Refuse(look, Circles, rec, at);
+            IPlaybackTrajectory drawn = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(
+                GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle), at);
+            turn.TurnedConicBodies = Parsek.Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
+            string body;
+            BodyFixedTurn shift;
+            string why = WhereItIsRead(drawn, at, turn, out look.On, out body, out shift);
+            if (why != null || body == null)
+                return Refuse(look, why ?? NoBody, rec, at);
+            if (shift.Tilts)
+                return Refuse(look, Tilted, rec, at);
+            double day = bodies.RotationPeriod(body);
+            look.IsDrawn = true;
+            look.DegreesPerSecond = day > 0.0 ? 360.0 / day : 0.0;
+            look.TurnDegrees = Math.IEEERemainder((ut - at - shift.Seconds) * look.DegreesPerSecond, 360.0);
+            look.RecordedUT = look.On.HasValue ? turn.OrbitUT(at) : at;
+            look.OnItsOwn = look.On.HasValue && !(ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
+                && !IsRecorded(rec, look.On.Value, look.RecordedUT);
+            return look;
+        }
+
+        private Look Refuse(Look look, string why, Recording rec, double at)
+        {
+            refusal = refusal ?? string.Format(CultureInfo.InvariantCulture, "{0}:{1}@{2:F1}", why, rec.RecordingId, at);
+            return look;
+        }
+
+        private bool TrySampleUT(int index, Recording rec, double ut, out double at)
+        {
+            long cycle;
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out at, out cycle) || cycle != launch)
+                return false;
+            if (units.IsMember(index))
+            {
+                at = GhostPlaybackLogic.ResolveTrackingStationSampleUT(index, rec.StartUT, rec.EndUT, ut, units, out bool hidden);
+                return !hidden;
+            }
+            return GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, rec.StartUT, rec.EndUT, out at, out _, out _)
+                == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+        }
+
+        /// <summary>
+        /// Which of a recording's surfaces the scenes read at a recorded date, in their order
+        /// (<c>ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition</c>), and how far that surface is turned back.
+        /// </summary>
+        private string WhereItIsRead(IPlaybackTrajectory drawn, double at, in LoopTurnBack turn,
+            out OrbitSegment? on, out string body, out BodyFixedTurn shift)
+        {
+            on = null;
+            body = null;
+            shift = default(BodyFixedTurn);
+            OrbitSegment orbit;
+            if (GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(drawn, at, out orbit, out _))
+                return ReadOnOrbit(drawn, orbit, at, turn, out on, out body, out shift);
+            int s = drawn.TrackSections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(drawn, at, turn.ShadowSections);
+            if (s >= 0)
+            {
+                TrackSection section = drawn.TrackSections[s];
+                List<TrajectoryPoint> samples = section.referenceFrame == ReferenceFrame.Relative ? section.bodyFixedFrames : section.frames;
+                body = samples != null && samples.Count > 0 ? samples[0].bodyName : null;
+                if (section.referenceFrame == ReferenceFrame.Relative)
+                {
+                    // Another ship may be a live vessel there; a dropped stage has the ship it fell from.
+                    if (drawn.ParentAnchorRecordingId == null)
+                        return BesideAnother;
+                    shift = turn.AnchoredBodyFixedShiftFor(GhostPlaybackLogic.TurnBackAnchorKey(section), body);
+                    return null;
+                }
+                if (body != null)
+                {
+                    if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint && TryFindOrbit(section.checkpoints, at, out orbit))
+                    {
+                        on = orbit;
+                        body = orbit.bodyName;
+                        // Handed out turned already.
+                        if (turn.TurnedConicBodies.Covers(body))
+                        {
+                            shift = turn.ReplayOffsetSeconds;
+                            return null;
+                        }
+                    }
+                    shift = turn.BodyFixedShiftFor(body);
+                    return null;
+                }
+            }
+            if (CoastBridgePlayback.TryGetBridgeAtUT(drawn, at, out orbit, out _)
+                || (!TrajectoryMath.IsSurfaceAtUT(drawn.TrackSections, at) && TryFindOrbit(drawn.OrbitSegments, at, out orbit)))
+                return ReadOnOrbit(drawn, orbit, at, turn, out on, out body, out shift);
+            if (drawn.Points != null && drawn.Points.Count > 0)
+            {
+                body = drawn.Points[0].bodyName;
+                foreach (TrajectoryPoint point in drawn.Points)
+                {
+                    if (point.ut > at)
+                        break;
+                    body = point.bodyName;
+                }
+                shift = turn.BodyFixedShiftFor(body);
+            }
+            else if (drawn.SurfacePos.HasValue)
+                body = drawn.SurfacePos.Value.body;
+            return null;
+        }
+
+        private static string ReadOnOrbit(IPlaybackTrajectory drawn, in OrbitSegment orbit, double at, in LoopTurnBack turn,
+            out OrbitSegment? on, out string body, out BodyFixedTurn shift)
+        {
+            on = orbit;
+            body = orbit.bodyName;
+            LoopPathTurn path = turn.ConicTurn(orbit);
+            double seconds = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
+                drawn, orbit, true, at, at + turn.ReplayOffsetSeconds, turn.KnobShiftSeconds, path);
+            shift = seconds == 0.0 && path != null && turn.IsActive ? turn.BodyFixedShiftFor(body) : new BodyFixedTurn(seconds + turn.ReplayOffsetSeconds);
+            return null;
+        }
+
+        private static bool TryFindOrbit(List<OrbitSegment> orbits, double at, out OrbitSegment orbit)
+        {
+            OrbitSegment? found = TrajectoryMath.FindOrbitSegment(orbits, at);
+            orbit = found ?? default(OrbitSegment);
+            return found.HasValue;
+        }
+
+        private static bool IsRecorded(Recording rec, OrbitSegment on, double at)
+        {
+            Recording flown = rec.Flown;
+            return at <= flown.EndUT + SameSeconds && (Holds(flown.OrbitSegments) || flown.TrackSections.Exists(s => Holds(s.checkpoints))
+                || CoastBridgePlayback.TryGetBridgeAtUT(flown, at, out _, out _));
+
+            bool Holds(List<OrbitSegment> orbits)
+                => orbits != null && orbits.Exists(o => IsSameOrbit(o, on) && at >= o.startUT - EdgeSeconds && at <= o.endUT + EdgeSeconds);
+        }
+
+        // ------------------------------------------------------------------ the stretches
+
+        /// <summary>
+        /// More laps on a closed orbit are the recorded lap again and again on the clock; the ship flies on round the
+        /// same orbit, so they are one part with the date running on.
+        /// </summary>
+        private void JoinLaps(List<Part> parts)
+        {
+            for (int i = 0; i + 1 < parts.Count;)
+            {
+                Part a = parts[i], b = parts[i + 1];
+                double apart = (b.FromUT - RecordedAtStart(b)) - (a.FromUT - RecordedAtStart(a));
+                double lap = a.From.On.HasValue ? LapSeconds(a.From.On.Value) : double.NaN;
+                if (a.Stands || b.Stands || !b.From.On.HasValue || !a.From.On.HasValue || !IsSameOrbit(a.From.On.Value, b.From.On.Value)
+                    || b.FromUT - a.UntilUT > EdgeSeconds || !IsSameTurn(a.From.TurnDegrees, b.From.TurnDegrees) || !(lap > 0.0)
+                    || Math.Abs(apart) < SameSeconds || Math.Abs(Math.IEEERemainder(apart, lap)) > SameSeconds)
+                {
+                    i++;
+                    continue;
+                }
+                a.UntilUT = b.UntilUT;
+                a.From.OnItsOwn = true;
+                parts[i] = a;
+                parts.RemoveAt(i + 1);
+            }
+        }
+
+        private double LapSeconds(in OrbitSegment orbit)
+            => orbit.semiMajorAxis > 0.0 && orbit.eccentricity < 1.0
+                ? 2.0 * Math.PI * Math.Sqrt(orbit.semiMajorAxis * orbit.semiMajorAxis * orbit.semiMajorAxis / bodies.GravParameter(orbit.bodyName))
+                : double.NaN;
+
+        private static double RecordedAtStart(in Part part) => part.Stands ? part.From.RecordedUT : part.From.RecordedUT - (part.From.UT - part.FromUT);
+
+        private static void AddTo(List<LaunchStretch> stretches, in Part part)
+        {
+            var next = new LaunchStretch
+            {
+                GameUT = part.FromUT, Seconds = part.UntilUT - part.FromUT, RecordedUT = RecordedAtStart(part), Stands = part.Stands,
+                TurnDegrees = part.Stands ? part.From.TurnDegrees - (part.From.UT - part.FromUT) * part.From.DegreesPerSecond : part.From.TurnDegrees,
+                Orbit = part.From.OnItsOwn ? part.From.On : null,
+            };
+            int last = stretches.Count - 1;
+            if (last >= 0 && GoesOn(stretches[last], next))
+            {
+                LaunchStretch longer = stretches[last];
+                longer.Seconds = next.UntilUT - longer.GameUT;
+                stretches[last] = longer;
+                return;
+            }
+            stretches.Add(next);
+        }
+
+        private static bool GoesOn(in LaunchStretch a, in LaunchStretch b)
+            => !a.Stands && !b.Stands && b.GameUT - a.UntilUT < EdgeSeconds && Math.Abs(a.RecordedAt(b.GameUT) - b.RecordedUT) < SameSeconds
+                && IsSameTurn(a.TurnDegrees, b.TurnDegrees)
+                && (a.Orbit.HasValue ? b.Orbit.HasValue && IsSameOrbit(a.Orbit.Value, b.Orbit.Value) : !b.Orbit.HasValue);
+    }
+}
