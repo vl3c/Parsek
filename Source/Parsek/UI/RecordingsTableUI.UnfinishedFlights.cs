@@ -340,7 +340,7 @@ namespace Parsek
             int slotListIndex;
             string routeReason;
             UnfinishedFlightRewindRoute route = ResolveUnfinishedFlightRewindRoute(
-                rec, out rp, out slotListIndex, out routeReason);
+                rec, out rp, out slotListIndex, out routeReason, rewindPass);
             if (route == UnfinishedFlightRewindRoute.NotUnfinishedFlight)
             {
                 if (reserveCellWhenUnavailable)
@@ -393,7 +393,7 @@ namespace Parsek
         {
             RewindPoint rp;
             int slotListIndex;
-            if (!TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex))
+            if (!TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex, out _, rewindPass))
                 return false;
 
             DrawFlySealButtons(rec, ri, rp, slotListIndex, FlySafeEndingTooltip);
@@ -491,16 +491,17 @@ namespace Parsek
         }
 
         internal static UnfinishedFlightRewindRoute ResolveUnfinishedFlightRewindRoute(
-            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason)
+            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             rp = null;
             slotListIndex = -1;
             reason = null;
 
-            if (!IsVisibleUnfinishedFlight(rec, out reason))
+            if (!UnfinishedFlightClassifier.IsVisibleUnfinishedFlight(rec, out reason, claims))
                 return UnfinishedFlightRewindRoute.NotUnfinishedFlight;
 
-            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex))
+            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, claims))
             {
                 reason = RewindInvoker.SeparationGoneReason;
                 return UnfinishedFlightRewindRoute.MissingSlot;
@@ -573,10 +574,11 @@ namespace Parsek
         }
 
         internal static bool TryResolveSafeEndingRewindPoint(
-            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason)
+            Recording rec, out RewindPoint rp, out int slotListIndex, out string reason,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             if (!UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording(
-                    rec, out rp, out slotListIndex, out reason))
+                    rec, out rp, out slotListIndex, out reason, claims))
                 return false;
 
             string originId, anchorId;
@@ -593,11 +595,6 @@ namespace Parsek
             rp = null;
             slotListIndex = -1;
             return false;
-        }
-
-        internal static bool IsVisibleUnfinishedFlight(Recording rec, out string reason)
-        {
-            return UnfinishedFlightClassifier.IsVisibleUnfinishedFlight(rec, out reason);
         }
     }
 }

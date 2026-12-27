@@ -563,10 +563,89 @@ namespace Parsek
         /// synchronous pass that asks about many recordings (the Unfinished Flights member list, the
         /// timeline build). Made at the start of the pass and dropped with it, never kept: the walks
         /// read chain links, branch points and supersede rows, and no version moves with all of them.
-        /// A pass uses one supersede list throughout.
+        /// A pass uses one supersede list throughout. The pass also remembers each recording's
+        /// unfinished-flight answer: a table row asks up to four times, and one of the questions
+        /// (<see cref="IsChainMemberOfUnfinishedFlight(Recording, RewindSlotClaims)"/>) is about
+        /// every recording of the career.
         /// </summary>
         internal sealed class RewindSlotClaims
         {
+            private struct Verdict
+            {
+                internal bool Unfinished;
+                internal RewindPoint Point;
+                internal int SlotListIndex;
+            }
+
+            /// <summary>How many recordings with no rewind point a pass names one by one the
+            /// first time it meets them; the rest are counted in one line.</summary>
+            internal const int FirstSeenLinesPerPass = 20;
+
+            private readonly Dictionary<Recording, Verdict> verdicts = new Dictionary<Recording, Verdict>();
+            private HashSet<(string chainId, int branch)> unfinishedChains;
+            private int firstSeenLines;
+            private int firstSeenCounted;
+
+            /// <summary><see cref="TryResolveUnfinishedFlight"/>, worked out once a pass.</summary>
+            internal bool Resolve(Recording rec, out RewindPoint rp, out int slotListIndex)
+            {
+                if (rec == null)
+                {
+                    rp = null;
+                    slotListIndex = -1;
+                    return false;
+                }
+                if (!verdicts.TryGetValue(rec, out Verdict verdict))
+                {
+                    verdict.Unfinished = ResolveUnfinishedFlight(
+                        rec, this, out verdict.Point, out verdict.SlotListIndex);
+                    verdicts[rec] = verdict;
+                }
+                rp = verdict.Point;
+                slotListIndex = verdict.SlotListIndex;
+                return verdict.Unfinished;
+            }
+
+            /// <summary>Whether any effective recording of this chain and branch is an
+            /// unfinished flight.</summary>
+            internal bool IsUnfinishedChain(string chainId, int branch)
+            {
+                if (unfinishedChains == null)
+                {
+                    unfinishedChains = new HashSet<(string, int)>();
+                    IReadOnlyList<Recording> ers = ComputeERS();
+                    for (int i = 0; ers != null && i < ers.Count; i++)
+                        if (ers[i] != null && !string.IsNullOrEmpty(ers[i].ChainId)
+                            && Resolve(ers[i], out _, out _))
+                            unfinishedChains.Add((ers[i].ChainId, ers[i].ChainBranch));
+                }
+                return unfinishedChains.Contains((chainId, branch));
+            }
+
+            /// <summary>True when the line about a recording with no rewind point is left to
+            /// <see cref="LogFirstSeenSummary"/>.</summary>
+            internal bool FoldsFirstLine(string recId, string reason)
+            {
+                if (!ParsekLog.IsFirstState("UnfinishedFlights", recId)
+                    || firstSeenLines++ < FirstSeenLinesPerPass)
+                    return false;
+                ParsekLog.NoteState("UnfinishedFlights", recId, reason);
+                firstSeenCounted++;
+                return true;
+            }
+
+            /// <summary>At the end of the pass: one line for the recordings whose first line
+            /// was left out. Nothing when there were none.</summary>
+            internal void LogFirstSeenSummary()
+            {
+                if (firstSeenCounted == 0)
+                    return;
+                ParsekLog.Verbose("UnfinishedFlights",
+                    "IsUnfinishedFlight=false for " + firstSeenCounted.ToString(CultureInfo.InvariantCulture)
+                    + " more recordings with no rewind point, seen for the first time; a change is written per recording");
+                firstSeenCounted = 0;
+            }
+
             private readonly Dictionary<string, HashSet<string>> claimedByOrigin =
                 new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             private Dictionary<string, Recording> recordingsById;
@@ -1162,6 +1241,17 @@ namespace Parsek
             out int slotListIndex,
             RewindSlotClaims claims = null)
         {
+            return claims != null
+                ? claims.Resolve(rec, out rp, out slotListIndex)
+                : ResolveUnfinishedFlight(rec, null, out rp, out slotListIndex);
+        }
+
+        private static bool ResolveUnfinishedFlight(
+            Recording rec,
+            RewindSlotClaims claims,
+            out RewindPoint rp,
+            out int slotListIndex)
+        {
             if (!TryResolveUnfinishedFlightRaw(rec, claims, out rp, out slotListIndex))
                 return false;
 
@@ -1295,10 +1385,13 @@ namespace Parsek
             if (!UnfinishedFlightClassifier.TryResolveRewindPointForRecording(
                     rec, out rp, out slotListIndex, out resolveReason, claims))
             {
-                LogUnfinishedFlightVerdict(recId, resolveReason,
-                    $"IsUnfinishedFlight=false rec={recId} reason={resolveReason} " +
-                    $"parentBp={rec.ParentBranchPointId ?? "<none>"} childBp={rec.ChildBranchPointId ?? "<none>"} " +
-                    $"rpCount={scenario.RewindPoints.Count}");
+                // Nearly every recording of a career ends here on every draw: the text is built
+                // only when it prints, and the first draw does not write one line for each.
+                if (claims == null || !claims.FoldsFirstLine(recId, resolveReason))
+                    ParsekLog.VerboseOnChange("UnfinishedFlights", recId, resolveReason,
+                        $"IsUnfinishedFlight=false rec={recId} reason={resolveReason} " +
+                        $"parentBp={rec.ParentBranchPointId ?? "<none>"} childBp={rec.ChildBranchPointId ?? "<none>"} " +
+                        $"rpCount={scenario.RewindPoints.Count}");
                 return false;
             }
 
@@ -1357,23 +1450,15 @@ namespace Parsek
         /// already takes over, so the legacy branch would never run.
         /// </summary>
         public static bool IsChainMemberOfUnfinishedFlight(Recording rec)
+            => IsChainMemberOfUnfinishedFlight(rec, null);
+
+        /// <summary><see cref="IsChainMemberOfUnfinishedFlight(Recording)"/> inside a pass over
+        /// many recordings that shares one <paramref name="claims"/>: the career is then walked
+        /// once a pass, not once a recording.</summary>
+        internal static bool IsChainMemberOfUnfinishedFlight(Recording rec, RewindSlotClaims claims)
         {
             if (rec == null || string.IsNullOrEmpty(rec.ChainId)) return false;
-
-            var ers = ComputeERS();
-            if (ers == null) return false;
-
-            var claims = new RewindSlotClaims();
-            for (int i = 0; i < ers.Count; i++)
-            {
-                var candidate = ers[i];
-                if (candidate == null) continue;
-                if (!string.Equals(candidate.ChainId, rec.ChainId, StringComparison.Ordinal)) continue;
-                if (candidate.ChainBranch != rec.ChainBranch) continue;
-                if (IsUnfinishedFlight(candidate, claims))
-                    return true;
-            }
-            return false;
+            return (claims ?? new RewindSlotClaims()).IsUnfinishedChain(rec.ChainId, rec.ChainBranch);
         }
 
         /// <summary>

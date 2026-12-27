@@ -345,6 +345,8 @@ namespace Parsek
 
         private void DrawRecordingsWindow(int windowID)
         {
+            rewindPass = null;
+
             // Breathing room below the title bar — matches Timeline's visual spacing.
             GUILayout.Space(5);
 
@@ -600,7 +602,8 @@ namespace Parsek
                 // call path below). The rootItems loop no longer inserts a
                 // top-level entry for the virtual group. We still log the
                 // render so per-frame membership remains auditable.
-                var unfinishedMembers = UnfinishedFlightsGroup.ComputeMembers();
+                rewindPass = new EffectiveState.RewindSlotClaims();
+                var unfinishedMembers = UnfinishedFlightsGroup.ComputeMembers(rewindPass);
                 if (unfinishedMembers != null && unfinishedMembers.Count > 0)
                 {
                     ParsekLog.VerboseRateLimited("UnfinishedFlights",
@@ -634,6 +637,13 @@ namespace Parsek
                     }
                 }
 
+                rewindPass.LogFirstSeenSummary();
+                rewindPass = null;
+                rewindCellLines.EndPass();
+                enclosingRowLines.EndPass();
+                rootBlockLines.EndPass();
+                sectionGroupingLines.EndPass();
+                sectionMapLines.EndPass();
                 rowList.EndRows();
                 GUILayout.EndVertical();
                 GUILayout.EndScrollView();

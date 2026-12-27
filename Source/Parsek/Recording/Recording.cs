@@ -724,7 +724,8 @@ namespace Parsek
         public double ExplicitStartUT = double.NaN;
         public double ExplicitEndUT = double.NaN;
 
-        // Cached recording statistics (transient, recomputed on demand).
+        // Cached recording statistics (transient, recomputed on demand): the counts and peaks of
+        // RecordingStatsCalculator.ComputePeakStats, the only figures the table shows.
         // Tracks point count at cache time so continuation (which appends
         // points after commit) automatically invalidates the cache.
         internal RecordingStats? CachedStats;

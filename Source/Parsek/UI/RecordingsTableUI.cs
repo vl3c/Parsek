@@ -547,6 +547,19 @@ namespace Parsek
         // doesn't flood the log with one line per branch every frame.
         private Dictionary<int, bool> lastSuppressedTreeBranch = new Dictionary<int, bool>();
 
+        // The unfinished-flight answers of the table pass being drawn, so a row's Rewind and
+        // Re-Fly cells do not walk the career again; null outside one (the Missions tab draws
+        // the same cells).
+        private EffectiveState.RewindSlotClaims rewindPass;
+
+        // What the first draw of a row, a folder or a block writes once, by kind: opening the
+        // tab draws every row of the career in one frame.
+        private readonly FirstDrawLines rewindCellLines = new FirstDrawLines("Rewind and Forward cells");
+        private readonly FirstDrawLines enclosingRowLines = new FirstDrawLines("time buttons an enclosing row shows");
+        private readonly FirstDrawLines rootBlockLines = new FirstDrawLines("folders that draw the launched vessel's rows");
+        private readonly FirstDrawLines sectionGroupingLines = new FirstDrawLines("section header rebuilds");
+        private readonly FirstDrawLines sectionMapLines = new FirstDrawLines("trees built for the section headers");
+
         // "Shown once" for the Rewind column: the committed index the nearest DRAWN enclosing
         // row (folder or block) offers R / FF to, or -1. A child whose own button would target
         // the same recording draws a blank cell instead. Set around each child draw pass and

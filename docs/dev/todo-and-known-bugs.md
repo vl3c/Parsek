@@ -53,6 +53,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~RECORDINGS-TAB-SLOW-FIRST-FRAME: one frame of about 0.3 s when the Recordings tab opens in a long career~~ [FOUND 2026-12-26 in the LLS-1 flight; GUI, frame rate, low; FIXED 2026-12-27, not flown yet: LLS-1's `recordings-top` reading]
+
+- Seen with 551 recordings: one GUI pass of 274 ms around opening the tab and one of 293 ms when every folder was opened; every other frame 17 ms.
+- Why one frame: a row is left out only once its height was measured twice, so the first two passes draw every row, and each row did its one-time work there. Measured headless over 550 recordings and 82,450 points (`RecordingsTabFrameCostProbe`; ratios, not game times), before -> after:
+  - the altitude and speed in the Status hover: 130 -> 4 ms. `ComputeStats` also worked out distance, range and main body, with a body lookup and three searches per point, and nothing shows them. The table now asks for the peaks alone (`ComputePeakStats`).
+  - the Re-Fly cell: 80 -> 2 ms, the Rewind cell: 53 -> 1 ms. Both asked for each row whether it is an unfinished flight, and the Rewind cell walked the whole career for each row of a chain. The answers of one pass are now worked out once (`RewindSlotClaims`).
+  - log lines: about 1,600 on opening (one per recording for the unfinished-flight answer, for the stats and for the Rewind cell), and three per mission when every folder opens. Each is a file write in the game. A pass now writes the first 20 of a kind and one line with the number of the rest (`FirstDrawLines`); a later change still gets its own line.
+- Left: the first two passes still draw every row once, because the scroll bar needs every height. What Unity's own layout takes for 1,000 rows is not measured.
+
+---
+
 ## TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF: the Timeline's first readable row can lack Funds and Science [FOUND 2026-12-26 in the LLS-1 pictures; GUI, display only, low; older than 1.0.6; OPEN]
 
 - The first row in view prints both numbers also when they equal the row above. A row counts as in view from half a pixel on, so while only a few pixels of it show, the numbers stand where they cannot be read.

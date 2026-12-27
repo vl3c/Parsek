@@ -4,6 +4,15 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.7
+
+Not released yet.
+
+### Windows
+
+- **The Recordings tab opens faster in a long career,** and opens all its folders without a long
+  stop. (RECORDINGS-TAB-SLOW-FIRST-FRAME)
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch

@@ -653,7 +653,8 @@ namespace Parsek
             Recording rec,
             out RewindPoint rp,
             out int slotListIndex,
-            out string reason)
+            out string reason,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             rp = null;
             slotListIndex = -1;
@@ -677,7 +678,7 @@ namespace Parsek
             }
 
             string resolveReason;
-            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out resolveReason)
+            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out resolveReason, claims)
                 || rp?.ChildSlots == null
                 || slotListIndex < 0
                 || slotListIndex >= rp.ChildSlots.Count)
@@ -1096,7 +1097,8 @@ namespace Parsek
 
         internal static bool IsUnfinishedFlightCandidateShape(
             Recording rec,
-            RecordingTree treeContext)
+            RecordingTree treeContext,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             if (rec == null) return false;
             if (rec.MergeState != MergeState.Immutable
@@ -1105,7 +1107,7 @@ namespace Parsek
             bool hasBranchLink =
                 !string.IsNullOrEmpty(rec.ParentBranchPointId)
                 || !string.IsNullOrEmpty(rec.ChildBranchPointId);
-            if (!hasBranchLink && !HasOriginSlotMatchForRecording(rec))
+            if (!hasBranchLink && !HasOriginSlotMatchForRecording(rec, claims))
                 return false;
 
             // Same switch-continuation walk as TryQualify: a recording whose own
@@ -1132,15 +1134,16 @@ namespace Parsek
                 || terminal == TerminalState.SubOrbital;
         }
 
-        internal static bool IsVisibleUnfinishedFlight(Recording rec, out string reason)
+        internal static bool IsVisibleUnfinishedFlight(
+            Recording rec, out string reason, EffectiveState.RewindSlotClaims claims = null)
         {
             reason = null;
-            bool defaultCandidate = IsUnfinishedFlightCandidateShape(rec);
+            bool defaultCandidate = IsUnfinishedFlightCandidateShape(rec, null, claims);
             bool stashedCandidate = !defaultCandidate
                 && AnySlotStashed()
-                && IsPotentialManualStashShape(rec)
-                && HasStashedResolvedSlot(rec);
-            if (!defaultCandidate && !stashedCandidate && !OriginSlotHoldsOpenReFlight(rec))
+                && IsPotentialManualStashShape(rec, claims)
+                && HasStashedResolvedSlot(rec, claims);
+            if (!defaultCandidate && !stashedCandidate && !OriginSlotHoldsOpenReFlight(rec, claims))
             {
                 reason = "not an unfinished flight";
                 return false;
@@ -1156,7 +1159,7 @@ namespace Parsek
                 return false;
             }
 
-            if (!EffectiveState.IsUnfinishedFlight(rec))
+            if (!EffectiveState.IsUnfinishedFlight(rec, claims))
             {
                 reason = "no matching rewind point or slot";
                 return false;
@@ -1226,7 +1229,8 @@ namespace Parsek
             return false;
         }
 
-        private static bool OriginSlotHoldsOpenReFlight(Recording rec)
+        private static bool OriginSlotHoldsOpenReFlight(
+            Recording rec, EffectiveState.RewindSlotClaims claims)
         {
             RewindPoint rp;
             int slotListIndex;
@@ -1235,7 +1239,7 @@ namespace Parsek
             return rec != null
                 && GetScenarioSupersedes(ParsekScenario.Instance).Count > 0
                 && IsSlotOrigin(rec)
-                && TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out reason)
+                && TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out reason, claims)
                 && rp?.ChildSlots != null
                 && slotListIndex >= 0 && slotListIndex < rp.ChildSlots.Count
                 && HoldsOpenReFlight(rec, rp.ChildSlots[slotListIndex], rp, out reFlight);
@@ -1257,7 +1261,8 @@ namespace Parsek
             return false;
         }
 
-        internal static bool IsPotentialManualStashShape(Recording rec)
+        internal static bool IsPotentialManualStashShape(
+            Recording rec, EffectiveState.RewindSlotClaims claims = null)
         {
             if (rec == null) return false;
             if (rec.MergeState != MergeState.Immutable
@@ -1268,7 +1273,7 @@ namespace Parsek
             // one row that draws the slot's buttons, as in IsUnfinishedFlightCandidateShape.
             if (string.IsNullOrEmpty(rec.ParentBranchPointId)
                 && string.IsNullOrEmpty(rec.ChildBranchPointId)
-                && !HasOriginSlotMatchForRecording(rec))
+                && !HasOriginSlotMatchForRecording(rec, claims))
                 return false;
 
             // REFLY-QUALIFY-AND-TIP-WALKS-DISAGREE: mirrors the candidate-shape gate
@@ -1290,12 +1295,13 @@ namespace Parsek
         /// is the single open/closed source of truth, matching
         /// <see cref="RewindPointReaper.IsReapEligible"/>'s closed-slot rule.
         /// </summary>
-        internal static bool HasStashedResolvedSlot(Recording rec)
+        internal static bool HasStashedResolvedSlot(
+            Recording rec, EffectiveState.RewindSlotClaims claims = null)
         {
             RewindPoint rp;
             int slotListIndex;
             string reason;
-            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out reason))
+            if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex, out reason, claims))
                 return false;
 
             if (rp?.ChildSlots == null
@@ -1429,7 +1435,8 @@ namespace Parsek
             return details + $" side={branchSide}";
         }
 
-        private static bool HasOriginSlotMatchForRecording(Recording rec)
+        private static bool HasOriginSlotMatchForRecording(
+            Recording rec, EffectiveState.RewindSlotClaims claims)
         {
             var scenario = ParsekScenario.Instance;
             if (object.ReferenceEquals(null, scenario) || scenario.RewindPoints == null)
@@ -1442,7 +1449,8 @@ namespace Parsek
                 scenario.RewindPoints,
                 GetScenarioSupersedes(scenario),
                 out rp,
-                out slotListIndex);
+                out slotListIndex,
+                claims);
         }
 
         private static bool SlotMatchesRecordingOrigin(

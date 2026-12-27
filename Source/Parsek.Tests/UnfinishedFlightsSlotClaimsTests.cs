@@ -99,6 +99,19 @@ namespace Parsek.Tests
             IReadOnlyList<Recording> members = UnfinishedFlightsGroup.ComputeMembers();
             Assert.Equal(expected, members);
 
+            // What a row of the Recordings tab asks, from the pass and on its own.
+            foreach (Recording rec in RecordingStore.CommittedRecordings)
+            {
+                Assert.Equal(EffectiveState.IsUnfinishedFlight(rec), EffectiveState.IsUnfinishedFlight(rec, claims));
+                Assert.Equal(EffectiveState.IsChainMemberOfUnfinishedFlight(rec),
+                    EffectiveState.IsChainMemberOfUnfinishedFlight(rec, claims));
+                Assert.Equal(RecordingsTableUI.ResolveReFlyColumnAction(rec),
+                    RecordingsTableUI.ResolveReFlyColumnAction(rec, claims));
+                foreach (double now in new[] { rec.StartUT - 1.0, rec.EndUT + 1.0 })
+                    Assert.Equal(RecordingsTableUI.ShouldShowLegacyRewindButton(rec, now),
+                        RecordingsTableUI.ShouldShowLegacyRewindButton(rec, now, claims));
+            }
+
             foreach (RecordingTree tree in RecordingStore.CommittedTrees)
             {
                 IReadOnlyList<Recording> folder = RecordingsTableUI.CollectUnfinishedFlightsForTreeGroup(
@@ -198,6 +211,59 @@ namespace Parsek.Tests
             Assert.Empty(UnfinishedFlightsGroup.ComputeMembers());
             Assert.Single(lines, l => l.Contains(" rec="));
             Assert.Contains(lines, l => l.Contains("IsUnfinishedFlight=false rec=open reason=stableTerminal"));
+        }
+
+        // Todo RECORDINGS-TAB-SLOW-FIRST-FRAME: opening the tab meets every recording at once. The
+        // first few with no rewind point get their line, the rest one count, and a recording that
+        // was only counted still gets its own line when its answer changes.
+        [Fact]
+        public void FirstPassOverACareer_WritesFewLines()
+        {
+            RealCareerShape.Install(5);
+            var lines = new List<string>();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+
+            UnfinishedFlightsGroup.ComputeMembers();
+            int perRecording = lines.Count(l => l.Contains("reason=noMatchingRP") || l.Contains("reason=noParentBp"));
+            Assert.Equal(EffectiveState.RewindSlotClaims.FirstSeenLinesPerPass, perRecording);
+            string summary = Assert.Single(lines, l => l.Contains(" more recordings with no rewind point"));
+            int counted = int.Parse(System.Text.RegularExpressions.Regex.Match(summary, "for ([0-9]+) more").Groups[1].Value);
+            Assert.InRange(counted, 400, 550);
+
+            lines.Clear();
+            UnfinishedFlightsGroup.ComputeMembers();
+            Assert.DoesNotContain(lines, l => l.Contains(" rec=") || l.Contains(" more recordings"));
+
+            Recording last = RecordingStore.CommittedRecordings.Last(r =>
+                EffectiveState.IsVisible(r, ParsekScenario.Instance.RecordingSupersedes)
+                && !string.IsNullOrEmpty(r.ParentBranchPointId)
+                && !UnfinishedFlightClassifier.TryResolveRewindPointForRecording(r, out _, out _));
+            last.ParentBranchPointId = null;
+            last.ChildBranchPointId = null;
+            lines.Clear();
+            UnfinishedFlightsGroup.ComputeMembers();
+            Assert.Contains(lines, l => l.Contains(" rec=" + last.RecordingId + " reason=noParentBp"));
+        }
+
+        // The rows of one pass read one answer per recording; the next pass asks again.
+        [Fact]
+        public void APass_WorksOutEachRecordingOnce()
+        {
+            Recording flight = Crashed("flight", "tree_a");
+            flight.ChainId = "chain";
+            RealCareerShape.InstallScenario(new List<RecordingSupersedeRelation>(),
+                new List<RewindPoint> { PointFor("tree_a", "flight") });
+
+            var pass = new EffectiveState.RewindSlotClaims();
+            Assert.Equal(new[] { flight }, UnfinishedFlightsGroup.ComputeMembers(pass));
+            flight.MergeState = MergeState.Immutable;
+            Assert.True(EffectiveState.IsUnfinishedFlight(flight, pass));
+            Assert.True(EffectiveState.IsChainMemberOfUnfinishedFlight(flight, pass));
+
+            var next = new EffectiveState.RewindSlotClaims();
+            Assert.False(EffectiveState.IsUnfinishedFlight(flight, next));
+            Assert.False(EffectiveState.IsChainMemberOfUnfinishedFlight(flight, next));
         }
 
         // Nothing outlives a pass: a supersede row and a merge state that change between two
