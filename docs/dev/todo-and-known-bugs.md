@@ -1400,6 +1400,24 @@ the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not
 
 ---
 
+## MP-RIVAL-ORBIT-JOIN: a friend's ship far out can jump a few hundred metres where its points end and its orbit begins [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+
+Main joins an orbit to the points recorded beside it (`OrbitPointJoin`, PROBE-JUMPS-300M-FROM-ITS-STAGE), but only for a
+`Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a friend's flight is a `RivalFlight`. Near
+Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m. Fix: let `OrbitJoinRequest` carry an
+`IPlaybackTrajectory` (it reads the sections, the points, the end and the names).
+
+---
+
+## MP-RIVAL-CONTINUATION-COAST: a friend's ship is not drawn between two of its flights [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+
+An own ship whose recording ended in orbit coasts on until the recording that takes it over begins (`ContinuationCoast`,
+the policy of the own lane). A friend's ship in orbit is a leftover between its flights: on the map and in the Tracking Station at once, and
+near by only once the leftover is built (`RivalLeftover`), so a short blank is possible where one flight ends and the
+next begins. Fix together with MP-RIVAL-SEAM-BLANK, which needs the same link from one flight to the next.
+
+---
+
 ## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
 
 The own lane hands the ghost over at both places (`isChainSeamSuccessor`, `isSeatDismountSuccessor`). A

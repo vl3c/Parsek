@@ -80,6 +80,7 @@ namespace Parsek.Tests.Race
         {
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
+            RaceClock.AheadForTesting = TimeSpan.Zero;
             RaceMainThreadTransport.HeldOffline = false;
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;

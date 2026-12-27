@@ -15,7 +15,7 @@ namespace Parsek
     /// <summary>Where the columns of the Space Race window stand, for one width. Pure.</summary>
     internal struct SpaceRaceColumns
     {
-        internal const float MilestoneWidth = 190f, PointsWidth = 60f;
+        internal const float MilestoneWidth = 172f, PointsWidth = 52f;
 
         internal float Width;
         /// <summary>Each player's.</summary>
@@ -461,6 +461,9 @@ namespace Parsek
             return SpaceRaceColumns.Shortened(text, width, t => style.CalcSize(new GUIContent(t)).x);
         }
 
+        /// <summary>The layout pass has no real widths yet, and an event a control has used none at all.</summary>
+        private static bool HasNoWidths => Event.current.type == EventType.Layout || Event.current.type == EventType.Used;
+
         private void DrawPlayer(Rect line, RacePlayerBlock player, RaceRuntime race)
         {
             GUIContent name = TextOf(player, line.width);
@@ -472,7 +475,7 @@ namespace Parsek
                 DrawShowSwitch(line, name, player, race);
             GUI.contentColor = before;
             // As in TextOf of a player.
-            if (Event.current.type == EventType.Layout)
+            if (HasNoWidths)
                 return;
             GUIContent[] under = UnderName(player, line.width);
             foreach (GUIContent text in under)
@@ -579,7 +582,7 @@ namespace Parsek
         private GUIContent TextOf(RaceCellView cellView, float width)
         {
             // As in TextOf of a player.
-            if (Event.current.type == EventType.Layout)
+            if (HasNoWidths)
                 return GUIContent.none;
             GUIContent text;
             if (!texts.TryGetValue(cellView, out text))
@@ -591,8 +594,8 @@ namespace Parsek
         /// <param name="width">Of the player's column.</param>
         private GUIContent TextOf(RacePlayerBlock player, float width)
         {
-            // The layout pass has no real widths yet, and what it cut short would stay for the repaint.
-            if (Event.current.type == EventType.Layout)
+            // What it cut short would stay for the repaint.
+            if (HasNoWidths)
                 return GUIContent.none;
             GUIContent text;
             if (!texts.TryGetValue(player, out text))
@@ -605,7 +608,7 @@ namespace Parsek
         private GUIContent WinnerText(float width)
         {
             // As in TextOf of a player.
-            if (Event.current.type == EventType.Layout)
+            if (HasNoWidths)
                 return GUIContent.none;
             GUIContent text;
             if (!texts.TryGetValue(view.Winners, out text))

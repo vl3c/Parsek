@@ -112,14 +112,14 @@ namespace Parsek.Tests.Race
         // --- the line of a milestone in the columns ---
 
         [Theory]
-        [InlineData(238f, true, true, 0f, 116f, 116f, 0f, true, true)] // name, day, place, points
-        [InlineData(145f, false, true, 0f, 81f, 0f, 0f, true, true)]
-        [InlineData(238f, true, false, 60f, 116f, 116f, 174f, false, false)] // the words in the place of both
-        [InlineData(145f, false, false, 60f, 81f, 0f, 81f, false, false)]
-        [InlineData(145f, false, false, 70f, 75f, 0f, 75f, false, false)]
+        [InlineData(238f, true, true, 0f, 100f, 100f, 0f, true, true)] // name, day, place, points
+        [InlineData(145f, false, true, 0f, 75f, 0f, 0f, true, true)]
+        [InlineData(238f, true, false, 60f, 100f, 100f, 168f, false, false)] // the words in the place of both
+        [InlineData(145f, false, false, 60f, 75f, 0f, 75f, false, false)]
+        [InlineData(145f, false, false, 76f, 69f, 0f, 69f, false, false)]
         [InlineData(238f, true, true, 90f, 114f, 0f, 114f, false, true)] // after the end: in the place of the day and the 1st
         [InlineData(214f, false, true, 90f, 90f, 0f, 90f, false, true)]
-        [InlineData(145f, false, true, 90f, 81f, 0f, 0f, true, true)] // no room beside the name
+        [InlineData(145f, false, true, 90f, 75f, 0f, 0f, true, true)] // no room beside the name
         public void WhereThePartsOfALineStand(float width, bool hasDay, bool scores, float word, float name, float dayX, float wordX, bool place, bool box)
         {
             SpaceRaceLinePlaces at = SpaceRaceLinePlaces.For(width, hasDay, scores, word);
@@ -130,7 +130,7 @@ namespace Parsek.Tests.Race
 
         [Theory]
         [InlineData("spacerace.board.words", "0 points|after the end")]
-        [InlineData("spacerace.board.narrow", "0 points")]
+        [InlineData("spacerace.board.narrow", "0 points|after the end")]
         [InlineData("spacerace.ranking.words", "0 points|after the end")]
         [InlineData("spacerace.timeline.words", "0 points|after the end")]
         public void ThePicturesOfTheWords_HaveThem(string id, string words)

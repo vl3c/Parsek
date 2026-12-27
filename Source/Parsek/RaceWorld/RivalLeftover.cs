@@ -88,10 +88,10 @@ namespace Parsek
             double last = header.EndUT;
             if (mission == null || !(radius > 0.0))
                 return last;
-            SurfacePosition at = header.EndPlace.Value;
+            var at = header.EndPlace.Value;
             foreach (RivalFlightHeader other in mission)
             {
-                SurfacePosition? end = other.EndPlace;
+                var end = other.EndPlace;
                 if (other.Playable && !other.IsDebris && other.StartUT <= header.EndUT && other.EndUT > last && StandsOnGround(other)
                     && end.HasValue && end.Value.body == at.body
                     && LaunchAreaGeometry.SurfaceDistanceMeters(end.Value.latitude, end.Value.longitude, at.latitude, at.longitude, radius) < BesideMeters)
