@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -32,6 +33,8 @@ namespace Parsek
         internal const string StockEvaChuteModuleName = "ModuleEvaChute";
         internal const string RealChuteModuleName = "RealChuteModule";
         internal const string RealChuteCanopyNodeName = "PARACHUTE";
+        // RealChute does not persist it; RealChuteLiveRead adds it to the node of a loaded part.
+        internal const string RealChuteCurrentAreaKey = "currentArea";
 
         private const string Deployed = "DEPLOYED";
         private const string SemiDeployed = "SEMIDEPLOYED";
@@ -137,6 +140,13 @@ namespace Parsek
             }
         }
 
+        /// <summary>Pure: a persisted stock chute's <c>animTime</c>, its current clip's
+        /// normalized time (0 to 1, 1 once the clip is over); NaN when absent.</summary>
+        internal static double ReadStockAnimTime(ConfigNode moduleValues)
+        {
+            return ParseFinite(moduleValues?.GetValue("animTime"));
+        }
+
         /// <summary>Pure: the canopy state a stock-style <c>persistentState</c> string names
         /// (DEPLOYED, SEMIDEPLOYED; anything else is not open).</summary>
         internal static ParachuteCanopyState ClassifyPersistentState(string persistentState)
@@ -153,7 +163,9 @@ namespace Parsek
         /// now and fully open, the RealChute counterpart of the stock chute drag sums. RealChute
         /// pulls each canopy toward an area (<c>Parachute.DragForce</c>): PREDEPLOYED toward its
         /// <c>preDeployedDiameter</c> area, LOWDEPLOYED and DEPLOYED toward its
-        /// <c>deployedDiameter</c> area; a canopy fully open has its deployed area. One drag
+        /// <c>deployedDiameter</c> area. A LOWDEPLOYED or DEPLOYED canopy that is not there yet
+        /// (<see cref="TryReadRealChuteOpening"/>) counts the area it has reached and is added
+        /// to <paramref name="openings"/>; one whose timer is absent counts as fully open. One drag
         /// coefficient is assumed for every canopy (it cancels within one canopy; canopies of
         /// different materials are weighted by area only). A canopy not open (stowed, cut, none,
         /// unknown) adds nothing (owner ruling Q10b). An open canopy whose diameters are absent
@@ -162,7 +174,8 @@ namespace Parsek
         /// counts the open canopies read.
         /// </summary>
         internal static bool TryReadRealChuteCanopyArea(
-            ConfigNode moduleValues, out double areaNow, out double areaFull, out int openCanopies)
+            ConfigNode moduleValues, out double areaNow, out double areaFull, out int openCanopies,
+            List<ParachuteOpening> openings = null)
         {
             areaNow = 0.0;
             areaFull = 0.0;
@@ -190,9 +203,56 @@ namespace Parsek
                     areaFull = double.NaN;
                     continue;
                 }
-                areaNow += CircleArea(nowDiameter);
                 areaFull += CircleArea(deployedDiameter);
+                if (!predeployed && TryReadRealChuteOpening(
+                        canopy, string.Equals(mapped, Deployed, StringComparison.Ordinal),
+                        deployedDiameter, out ParachuteOpening opening))
+                {
+                    areaNow += opening.DragIn(0.0);
+                    openings?.Add(opening);
+                    continue;
+                }
+                areaNow += CircleArea(nowDiameter);
             }
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: a LOWDEPLOYED or DEPLOYED RealChute canopy that is still opening, from its
+        /// persisted <c>time</c> (seconds into the opening) and opening times
+        /// (<c>deploymentSpeed</c>, a low-deployed one <c>preDeploymentSpeed</c> on top). False
+        /// when it is full, or when one of them or its <c>preDeployedDiameter</c> is not read.
+        /// A canopy that opens from half open restarts its timer at once but writes <c>time</c>
+        /// only at its next physics step, so for one frame a loaded canopy reads its old, longer
+        /// time; the area RealChute last pulled with (<c>currentArea</c>, live only) tells it.
+        /// </summary>
+        private static bool TryReadRealChuteOpening(
+            ConfigNode canopy, bool deployed, double deployedDiameter, out ParachuteOpening opening)
+        {
+            opening = default(ParachuteOpening);
+            double elapsed = ParseFinite(canopy.GetValue("time"));
+            double total = ParseFinite(canopy.GetValue("deploymentSpeed"));
+            if (!deployed)
+                total += ParseFinite(canopy.GetValue("preDeploymentSpeed"));
+            double startDiameter = ParseFinite(canopy.GetValue("preDeployedDiameter"));
+            if (!(elapsed >= 0.0) || !(total > 0.0)
+                || !(startDiameter > 0.0) || !(startDiameter < deployedDiameter))
+                return false;
+            double full = CircleArea(deployedDiameter);
+            if (elapsed >= total)
+            {
+                double currentArea = ParseFinite(canopy.GetValue(RealChuteCurrentAreaKey));
+                if (!(currentArea >= 0.0) || currentArea >= full * 0.999)
+                    return false;
+                elapsed = 0.0;
+            }
+            opening = new ParachuteOpening
+            {
+                StartDrag = CircleArea(startDiameter),
+                FullDrag = full,
+                ElapsedSeconds = elapsed,
+                TotalSeconds = total,
+            };
             return true;
         }
 

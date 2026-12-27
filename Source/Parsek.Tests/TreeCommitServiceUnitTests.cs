@@ -27,6 +27,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ParsekScenario.SetInstanceForTesting(null);
             RecordingStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -1527,7 +1528,7 @@ namespace Parsek.Tests
         // catches: the load heal clearing a mark that names a non-ancestor (a later flight of the
         // ship in another line), or missing a chain piece of an ancestor's child.
         [Fact]
-        public void ClearAncestorTerminalSpawnSupersedeMarks_ClearsOnlyAncestorMarks()
+        public void ClearImpossibleTerminalSpawnSupersedeMarks_ClearsOnlyAncestorMarks()
         {
             RecordingTree tree = AncestryTree();
             tree.Recordings["leaf"].TerminalSpawnSupersededByRecordingId = "mid";
@@ -1536,7 +1537,7 @@ namespace Parsek.Tests
             tree.Recordings["sib"].TerminalSpawnSupersededByRecordingId = "leaf2";
             tree.Recordings["root"].TerminalSpawnSupersededByRecordingId = "other-tree-rec";
 
-            int cleared = TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks(tree, null, "test");
+            int cleared = TreeCommitService.ClearImpossibleTerminalSpawnSupersedeMarks(tree, null, null, "test");
 
             Assert.Equal(2, cleared);
             Assert.Null(tree.Recordings["leaf"].TerminalSpawnSupersededByRecordingId);
@@ -1545,7 +1546,113 @@ namespace Parsek.Tests
             Assert.Equal("leaf2", tree.Recordings["sib"].TerminalSpawnSupersededByRecordingId);
             Assert.Equal("other-tree-rec", tree.Recordings["root"].TerminalSpawnSupersededByRecordingId);
             Assert.Contains(logLines, l => l.Contains("test: terminal spawn of recording 'leaf2'"));
-            Assert.Equal(0, TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks(tree, null, "test"));
+            Assert.Equal(0, TreeCommitService.ClearImpossibleTerminalSpawnSupersedeMarks(tree, null, null, "test"));
+        }
+
+        private static RecordingSupersedeRelation Replaced(string oldId, string newId)
+        {
+            return new RecordingSupersedeRelation
+            {
+                RelationId = "rsr_" + oldId, OldRecordingId = oldId, NewRecordingId = newId,
+            };
+        }
+
+        private static void InstallSupersedes(params RecordingSupersedeRelation[] rows)
+        {
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(rows),
+            });
+        }
+
+        /// <summary>Lane ESP-2's first flight: 'head' flies to the separation at 360, 'tip' is the
+        /// rest of the old flight to 500 and 'fork' the Re-Fly that replaced it, over at 378. The
+        /// fork's ship is in the world under the pid all three carry.</summary>
+        private static RecordingTree ReflownTree(out Recording tip, out Recording fork)
+        {
+            var head = Rec("head", childBp: "bp1");
+            head.ChainId = "c1"; head.ChainIndex = 0;
+            tip = Rec("tip");
+            tip.ChainId = "c1"; tip.ChainIndex = 1;
+            fork = Rec("fork", parentBp: "bp1");
+            Recording[] all = { head, tip, fork };
+            double[] ends = { 360, 500, 378 };
+            for (int i = 0; i < all.Length; i++)
+            {
+                all[i].TreeId = "tree-1";
+                all[i].VesselName = "Lab";
+                all[i].VesselPersistentId = 555u;
+                all[i].ExplicitStartUT = i == 0 ? 300 : 360;
+                all[i].ExplicitEndUT = ends[i];
+                RecordingStore.AddCommittedInternal(all[i]);
+            }
+            fork.SpawnedVesselPersistentId = 555u;
+            return Tree("head", "fork", all, new[] { Bp("bp1", new[] { "head" }, new[] { "fork" }) });
+        }
+
+        // catches: the old flight a Re-Fly replaced taking the ship from the Re-Fly because it ended
+        // later (fails without the guard: 'fork' is marked 'tip' and the ship never comes back).
+        [Fact]
+        public void MarkSupersededForContinuedSources_ContinuationAReFlyReplaced_IsRefused()
+        {
+            RecordingTree tree = ReflownTree(out Recording tip, out Recording fork);
+            Assert.True(TreeCommitService.ShouldMarkSupersededTerminalSpawn(fork, tip, 300, out _));
+            InstallSupersedes(Replaced("tip", "fork"));
+
+            int marked = TreeCommitService.MarkSupersededTerminalSpawnsForContinuedSources(tree, "test");
+
+            Assert.Equal(0, marked);
+            Assert.Null(fork.TerminalSpawnSupersededByRecordingId);
+            Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
+                && l.Contains("refused 1 terminal spawn supersede mark(s) whose continuation a Re-Fly replaced"));
+        }
+
+        // The mirror direction: an earlier mission's ship that the replaced flight carried on is
+        // carried on by the Re-Fly, which marks it instead.
+        // catches: the guard dropping the mark altogether, which would put a second ship there.
+        [Fact]
+        public void MarkSupersededForContinuedSources_ShipCarriedOnByAReplacedFlight_IsMarkedByTheReFly()
+        {
+            RecordingTree tree = ReflownTree(out _, out Recording fork);
+            fork.SpawnedVesselPersistentId = 0;
+            tree.Recordings.Remove("head");
+            Recording prior = Prior(555u, 340.0);
+            RecordingStore.AddCommittedInternal(prior);
+            InstallSupersedes(Replaced("tip", "fork"));
+
+            int marked = TreeCommitService.MarkSupersededTerminalSpawnsForContinuedSources(tree, "test");
+
+            Assert.Equal(1, marked);
+            Assert.Equal("fork", prior.TerminalSpawnSupersededByRecordingId);
+        }
+
+        // A save written before the fix holds the wrong mark, on the Re-Fly or on a later piece of it.
+        // catches: a heal that reads only the row's own new recording and misses the later piece, or
+        // one that clears the mark of an earlier mission's ship, which the replaced flight did fly on.
+        [Fact]
+        public void ClearImpossibleTerminalSpawnSupersedeMarks_ClearsTheMarkOfAReplacedOldFlight()
+        {
+            RecordingTree tree = ReflownTree(out _, out Recording fork);
+            fork.ChainId = "c2"; fork.ChainIndex = 0;
+            var later = Rec("fork-later");
+            later.ChainId = "c2"; later.ChainIndex = 1;
+            var other = Rec("other-ship");
+            foreach (Recording r in new[] { fork, later, other })
+            {
+                r.TerminalSpawnSupersededByRecordingId = "tip";
+                tree.Recordings[r.RecordingId] = r;
+            }
+            var rows = new List<RecordingSupersedeRelation> { Replaced("tip", "fork") };
+            Assert.Equal(0, TreeCommitService.ClearImpossibleTerminalSpawnSupersedeMarks(tree, null, null, "test"));
+
+            int cleared = TreeCommitService.ClearImpossibleTerminalSpawnSupersedeMarks(tree, null, rows, "test");
+
+            Assert.Equal(2, cleared);
+            Assert.Null(fork.TerminalSpawnSupersededByRecordingId);
+            Assert.Null(later.TerminalSpawnSupersededByRecordingId);
+            Assert.Equal("tip", other.TerminalSpawnSupersededByRecordingId);
+            Assert.Contains(logLines, l => l.Contains("terminal spawn of recording 'fork'")
+                && l.Contains("a Re-Fly replaced that recording with this flight"));
         }
 
         private static string[] Sorted(IEnumerable<string> values)

@@ -13,8 +13,11 @@ namespace Parsek
         /// must be suppressed so the later continuation owns the final vessel spawn.
         /// A recording is never superseded by one of its own ancestors in the tree
         /// (<see cref="IsTreeAncestorOf"/>): an ancestor ends where its descendants start,
-        /// so it never carries the ship past them. Marks of that kind a save already holds
-        /// are cleared first (<see cref="ClearAncestorTerminalSpawnSupersedeMarks"/>).
+        /// so it never carries the ship past them. A recording a Re-Fly replaced never
+        /// supersedes one either: it no longer plays and spawns nothing, so a mark that names it
+        /// leaves the ship with no spawn at all, and the flight that replaced it is the one that
+        /// marks. Marks of both kinds a save already holds are cleared first
+        /// (<see cref="ClearImpossibleTerminalSpawnSupersedeMarks"/>).
         /// </summary>
         internal static int MarkSupersededTerminalSpawnsForContinuedSources(
             RecordingTree tree,
@@ -24,7 +27,9 @@ namespace Parsek
                 return 0;
             if (RecordingStore.CommittedRecordings == null || RecordingStore.CommittedRecordings.Count == 0)
                 return 0;
-            ClearAncestorTerminalSpawnSupersedeMarks(tree, RecordingStore.CommittedRecordings, logContext);
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
+            ClearImpossibleTerminalSpawnSupersedeMarks(
+                tree, RecordingStore.CommittedRecordings, supersedes, logContext);
 
             double treeStartUT = GetTreeStartUT(tree);
             if (double.IsNaN(treeStartUT))
@@ -32,13 +37,14 @@ namespace Parsek
                     $"{logContext ?? "MarkSupersededTerminalSpawns"}: tree '{tree.Id ?? "<no-id>"}' " +
                     "has no recording with a start; only the spawned-pid match can mark a " +
                     "terminal spawn superseded");
-            int marked = 0, refusedAncestor = 0;
+            int marked = 0, refusedAncestor = 0, refusedReplaced = 0;
             foreach (Recording continued in tree.Recordings.Values)
             {
                 if (continued == null || continued.VesselPersistentId == 0)
                     continue;
                 if (string.IsNullOrEmpty(continued.RecordingId))
                     continue;
+                bool continuedWasReplaced = EffectiveState.IsSupersededByRelation(continued, supersedes);
 
                 for (int i = 0; i < RecordingStore.CommittedRecordings.Count; i++)
                 {
@@ -58,6 +64,11 @@ namespace Parsek
                     if (IsTreeAncestorOf(tree, continued.RecordingId, prior.RecordingId))
                     {
                         refusedAncestor++;
+                        continue;
+                    }
+                    if (continuedWasReplaced)
+                    {
+                        refusedReplaced++;
                         continue;
                     }
 
@@ -85,6 +96,12 @@ namespace Parsek
                         "{0}: tree '{1}' refused {2} terminal spawn supersede mark(s) whose continuation is " +
                         "an ancestor of the recording (it ends where the recording's own line starts)",
                         logContext ?? "MarkSupersededTerminalSpawns", tree.Id ?? "<no-id>", refusedAncestor));
+            if (refusedReplaced > 0)
+                ParsekLog.Verbose("RecordingStore",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "{0}: tree '{1}' refused {2} terminal spawn supersede mark(s) whose continuation " +
+                        "a Re-Fly replaced (it no longer plays, so it spawns no ship)",
+                        logContext ?? "MarkSupersededTerminalSpawns", tree.Id ?? "<no-id>", refusedReplaced));
             if (marked > 0)
                 RecordingStore.BumpStateVersion();
             return marked;
@@ -147,18 +164,41 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Clears every terminal spawn supersede mark (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>)
-        /// that names an ancestor of the marked recording in <paramref name="tree"/>
-        /// (<see cref="IsTreeAncestorOf"/>), the mark <see cref="MarkSupersededTerminalSpawnsForContinuedSources"/>
-        /// never writes: an ancestor whose predicted ending outlived its continuation (todo
-        /// PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE) marked its own descendants, which then never
-        /// spawn their ship again. Checks the tree's recordings and, when given, the instances in
-        /// <paramref name="alsoCheck"/> that carry an id of the tree (the committed copies a commit
-        /// replaces). A mark is .sfs metadata, not recording content. One Info line per cleared mark.
-        /// Returns how many were cleared.
+        /// Whether a Re-Fly replaced <paramref name="continuationId"/> with
+        /// <paramref name="recordingId"/> itself or with the flight that recording continues in
+        /// <paramref name="tree"/> (<see cref="IsTreeAncestorOf"/>: a later chain piece, or the ship
+        /// flown on). The replaced flight is then the old version of the recording's own flight,
+        /// never something that carries its ship further. False for a replaced continuation whose
+        /// replacement is another ship's line: there the replacement still carries the ship. Pure.
         /// </summary>
-        internal static int ClearAncestorTerminalSpawnSupersedeMarks(
-            RecordingTree tree, IReadOnlyList<Recording> alsoCheck, string logContext)
+        internal static bool WasReplacedByOwnLine(
+            RecordingTree tree, string continuationId, string recordingId,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (string.IsNullOrEmpty(continuationId) || string.IsNullOrEmpty(recordingId)
+                || supersedes == null || supersedes.Count == 0)
+                return false;
+            string replacedBy = EffectiveState.EffectiveRecordingId(continuationId, supersedes);
+            return !string.Equals(replacedBy, continuationId, StringComparison.Ordinal)
+                && (string.Equals(replacedBy, recordingId, StringComparison.Ordinal)
+                    || IsTreeAncestorOf(tree, replacedBy, recordingId));
+        }
+
+        /// <summary>
+        /// Clears every terminal spawn supersede mark (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>)
+        /// that can not be true and that <see cref="MarkSupersededTerminalSpawnsForContinuedSources"/>
+        /// never writes. Either it names an ancestor of the marked recording in <paramref name="tree"/>
+        /// (<see cref="IsTreeAncestorOf"/>): an ancestor whose predicted ending outlived its continuation
+        /// (todo PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE) marked its own descendants. Or it names
+        /// the old flight a Re-Fly replaced with the marked one (<see cref="WasReplacedByOwnLine"/>,
+        /// todo REFLOWN-SHIP-LOST-AFTER-A-REWIND). Such a ship never spawns again. Checks the tree's
+        /// recordings and, when given, the instances in <paramref name="alsoCheck"/> that carry an id of
+        /// the tree (the committed copies a commit replaces). A mark is .sfs metadata, not recording
+        /// content. One Info line per cleared mark. Returns how many were cleared.
+        /// </summary>
+        internal static int ClearImpossibleTerminalSpawnSupersedeMarks(
+            RecordingTree tree, IReadOnlyList<Recording> alsoCheck,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes, string logContext)
         {
             if (tree?.Recordings == null || tree.Recordings.Count == 0)
                 return 0;
@@ -175,16 +215,21 @@ namespace Parsek
             for (int i = 0; i < candidates.Count; i++)
             {
                 Recording rec = candidates[i];
-                if (rec == null || string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                    || !IsTreeAncestorOf(tree, rec.TerminalSpawnSupersededByRecordingId, rec.RecordingId))
+                string by = rec?.TerminalSpawnSupersededByRecordingId;
+                if (string.IsNullOrEmpty(by))
                     continue;
-                string by = rec.TerminalSpawnSupersededByRecordingId;
+                string why = IsTreeAncestorOf(tree, by, rec.RecordingId) ? "that recording is its own ancestor"
+                    : WasReplacedByOwnLine(tree, by, rec.RecordingId, supersedes)
+                        ? "a Re-Fly replaced that recording with this flight"
+                        : null;
+                if (why == null)
+                    continue;
                 rec.TerminalSpawnSupersededByRecordingId = null;
                 cleared++;
                 ParsekLog.Info("RecordingStore",
-                    $"{logContext ?? "ClearAncestorTerminalSpawnSupersedeMarks"}: terminal spawn of recording " +
+                    $"{logContext ?? "ClearImpossibleTerminalSpawnSupersedeMarks"}: terminal spawn of recording " +
                     $"'{rec.RecordingId}' vessel='{rec.VesselName ?? "<unnamed>"}' is no longer superseded by " +
-                    $"'{by}' (tree '{tree.Id ?? "<no-id>"}'): that recording is its own ancestor");
+                    $"'{by}' (tree '{tree.Id ?? "<no-id>"}'): {why}");
             }
             if (cleared > 0)
                 RecordingStore.BumpStateVersion();

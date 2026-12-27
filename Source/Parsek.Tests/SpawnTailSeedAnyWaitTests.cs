@@ -204,6 +204,104 @@ namespace Parsek.Tests
             Assert.Equal(seeds[0], seeds[1]);
         }
 
+        // ---------- an Orbiting recording with no terminal orbit ----------
+
+        private static void KnowKerbin(CelestialBody kerbin)
+        {
+            LiveVesselSnapshot.BodyResolverForTesting = (string name, out CelestialBody found) =>
+            {
+                found = name == "Kerbin" ? kerbin : null;
+                return !object.ReferenceEquals(found, null);
+            };
+        }
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(5000000.0)]
+        public void NoTerminalOrbit_SpawnsOnTheOrbitOfTheLastCoast(double wait)
+        {
+            CelestialBody kerbin = Kerbin();
+            KnowKerbin(kerbin);
+            OrbitSegment truth = Orbit("Kerbin", 750000.0, 0.03, 12.0, 80.0, 40.0, 1.1);
+            Recording rec = Recorded(truth, kerbin, gap: 1.0, yawDeg: 57.0);
+            Assert.False(VesselSpawner.HasRecordedTerminalOrbit(rec));
+
+            Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
+
+            Assert.True(VesselSpawner.TryResolveTerminalOrbitSeed(
+                rec, kerbin, TailUT + wait, out OrbitSegment seed, out _, out string decline), decline);
+            Assert.InRange(MissMeters(truth, seed, KerbinMu, TailUT + 2000.0), 0.0, 25.0);
+            Assert.Contains(logLines, l => l.Contains("[Spawner]")
+                && l.Contains("without a terminal orbit spawns on its last coast's orbit: rec=late"));
+        }
+
+        [Fact]
+        public void NoTerminalOrbit_ABurnAfterTheCoast_KeepsTheLastPoint()
+        {
+            CelestialBody kerbin = Kerbin();
+            KnowKerbin(kerbin);
+            Recording rec = Recorded(
+                Orbit("Kerbin", 750000.0, 0.03, 12.0, 80.0, 40.0, 1.1), kerbin, gap: 1.0, yawDeg: 57.0);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoPropulsive, referenceFrame = ReferenceFrame.Absolute,
+                startUT = TailUT, endUT = TailUT + 20.0, frames = new List<TrajectoryPoint>(),
+            });
+
+            Assert.False(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
+            Assert.Contains(logLines, l => l.Contains("spawns at its last point: rec=late")
+                && l.Contains("reason=flown-after-the-coast"));
+        }
+
+        [Fact]
+        public void NoTerminalOrbit_PointsAfterTheCoast_KeepTheLastPoint()
+        {
+            CelestialBody kerbin = Kerbin();
+            KnowKerbin(kerbin);
+            Recording rec = Recorded(
+                Orbit("Kerbin", 750000.0, 0.03, 12.0, 80.0, 40.0, 1.1), kerbin, gap: 1.0, yawDeg: 57.0);
+            TrajectoryPoint later = rec.Points[1];
+            later.ut = TailUT + 0.5;
+            rec.Points.Add(later);
+            Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
+            later.ut = TailUT + 5.0;
+            rec.Points.Add(later);
+            Assert.False(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
+        }
+
+        [Fact]
+        public void NoTerminalOrbit_ACoastThatGivesNoOrbit_KeepsTheLastPoint()
+        {
+            CelestialBody kerbin = Kerbin();
+            KnowKerbin(kerbin);
+            OrbitSegment truth = Orbit("Kerbin", 750000.0, 0.03, 12.0, 80.0, 40.0, 1.1);
+
+            // One frame: neither the frame nor the axes of its velocity can be told.
+            Recording single = Recorded(truth, kerbin, gap: 1.0, yawDeg: 57.0);
+            single.TrackSections[0].frames.RemoveAt(0);
+            Assert.False(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(single));
+            Assert.Contains(logLines, l => l.Contains("spawns at its last point: rec=late")
+                && l.Contains("reason=tail-velocity-single-frame"));
+
+            // No velocities (the b9-upper-b fixture's points) and no sections at all.
+            Recording still = Recorded(truth, kerbin, gap: 1.0, yawDeg: 57.0);
+            List<TrajectoryPoint> frames = still.TrackSections[0].frames;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                TrajectoryPoint p = frames[i];
+                p.velocity = UnityEngine.Vector3.zero;
+                frames[i] = p;
+            }
+            Assert.False(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(still));
+            still.TrackSections.Clear();
+            Assert.False(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(still));
+
+            // The other endings never read the coast.
+            Recording landed = Recorded(truth, kerbin, gap: 1.0, yawDeg: 57.0);
+            landed.TerminalStateValue = TerminalState.Landed;
+            Assert.False(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(landed));
+        }
+
         // ---------- helpers ----------
 
         private static OrbitSegment[] SeedsFor(Recording rec, CelestialBody planet, CelestialBody moon, double wait,

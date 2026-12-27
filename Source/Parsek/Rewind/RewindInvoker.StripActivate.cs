@@ -143,7 +143,11 @@ namespace Parsek
                             // stays here because ProtoVessel cannot be built in
                             // xUnit.
                             ReconcilePostStripSpawnState(
-                                protoVesselIdentities, stripResult.StrippedPids, committed);
+                                protoVesselIdentities, stripResult.StrippedPids, committed,
+                                CollectSessionTreeCopies(
+                                    committed,
+                                    PendingTreeSlot.PendingTree,
+                                    ParsekFlight.Instance?.ActiveTreeForSerialization));
                         }
                     }
                 }
@@ -504,12 +508,20 @@ namespace Parsek
         /// exactly one vessel in scene; preserving unrelated vessels makes the
         /// collision reachable, and a relaunch of the same craft is the common case.
         /// </para>
+        /// <para>
+        /// <paramref name="sessionTreeCopies"/> are the loaded session tree's own instances
+        /// of the recordings (<see cref="CollectSessionTreeCopies"/>). The load spliced them
+        /// in as clones, stamp included, and the merge puts them back in place of the
+        /// committed rows, so a stamp left on a copy returns to the timeline with it and the
+        /// stripped vessel never comes back (todo REFLY-MERGE-LOSES-A-SHIP).
+        /// </para>
         /// </summary>
         /// <returns>The number of committed recordings whose spawn state was reset.</returns>
         internal static int ReconcilePostStripSpawnState(
             IReadOnlyList<(uint pid, string guid)> protoVesselIdentities,
             IReadOnlyList<uint> strippedPids,
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed,
+            IReadOnlyList<Recording> sessionTreeCopies = null)
         {
             if (committed == null || committed.Count == 0)
                 return 0;
@@ -552,7 +564,48 @@ namespace Parsek
                 $"protoVesselsRemaining={protoCount} survivorPidCount={survivors.Count} " +
                 $"survivorsWithLaunchGuid={withGuid}");
 
-            return ParsekScenario.ReconcileSpawnStateAfterStrip(survivors, committed);
+            int committedReset = ParsekScenario.ReconcileSpawnStateAfterStrip(survivors, committed);
+            if (sessionTreeCopies != null && sessionTreeCopies.Count > 0)
+            {
+                int copiesReset = ParsekScenario.ReconcileSpawnStateAfterStrip(
+                    survivors, sessionTreeCopies);
+                ParsekLog.Info(InvokeTag,
+                    $"Post-strip reconcile session tree: copies={sessionTreeCopies.Count} " +
+                    $"reset={copiesReset} committedReset={committedReset}");
+            }
+            return committedReset;
+        }
+
+        /// <summary>
+        /// The recordings of the loaded session tree that are not the committed rows
+        /// themselves: the pending tree and, when the flight scene already took it, the
+        /// active tree. Each instance once.
+        /// </summary>
+        internal static List<Recording> CollectSessionTreeCopies(
+            IReadOnlyList<Recording> committed, RecordingTree pendingTree, RecordingTree activeTree)
+        {
+            var seen = new HashSet<Recording>();
+            if (committed != null)
+            {
+                for (int i = 0; i < committed.Count; i++)
+                {
+                    if (committed[i] != null)
+                        seen.Add(committed[i]);
+                }
+            }
+
+            var copies = new List<Recording>();
+            var trees = new[] { pendingTree, activeTree };
+            for (int t = 0; t < trees.Length; t++)
+            {
+                if (trees[t]?.Recordings == null) continue;
+                foreach (Recording rec in trees[t].Recordings.Values)
+                {
+                    if (rec != null && seen.Add(rec))
+                        copies.Add(rec);
+                }
+            }
+            return copies;
         }
 
         /// <summary>

@@ -1311,13 +1311,11 @@ namespace Parsek
             {
                 foreach (var kvp in state.deployableInfos)
                 {
-                    List<DeployableColorState> colors = kvp.Value?.colors;
-                    for (int i = 0; colors != null && i < colors.Count; i++)
-                    {
-                        Material m = colors[i].material;
-                        if (m != null && !owned.ContainsKey(m))
-                            owned[m] = colors[i].property;
-                    }
+                    List<DeployableGhostInfo> clips = kvp.Value?.clips;
+                    if (clips == null)
+                        AddOwnedDeployColors(owned, kvp.Value?.colors);
+                    for (int c = 0; clips != null && c < clips.Count; c++)
+                        AddOwnedDeployColors(owned, clips[c].colors);
                 }
             }
             List<ModClipGhostInfo> modClips = ModClipsOf(state);
@@ -1337,6 +1335,15 @@ namespace Parsek
                         AddOwned(owned, pulses[p].effects[e].colors[c]);
             }
             return owned;
+        }
+
+        private static void AddOwnedDeployColors(Dictionary<Material, string> owned, List<DeployableColorState> colors)
+        {
+            for (int i = 0; colors != null && i < colors.Count; i++)
+            {
+                Material m = colors[i].material;
+                if (m != null && !owned.ContainsKey(m)) owned[m] = colors[i].property;
+            }
         }
 
         private static void AddOwned(Dictionary<Material, string> owned, GhostAnimatedColor animated)

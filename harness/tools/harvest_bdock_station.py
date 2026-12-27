@@ -123,7 +123,9 @@ _PRUNE_MIRROR_SUFFIXES = ("_vessel.craft.txt", "_ghost.craft.txt")
 # narrow this to the `parsek_rw_` prefix rather than widen the keep set. NOT to be
 # confused with `RewindPoints`, which IS payload -
 # `RewindInvoker.PartLoaderPrecondition.Check` deep-parses those.
-_PRUNE_PARSEK_SUBDIRS = ("Saves",)
+# `save-references.cache` is ParsekFileCollector's list of what each save of the
+# folder names: rebuilt when missing, ignored in any other folder.
+_PRUNE_PARSEK_SUBDIRS = ("Saves", "save-references.cache")
 # Directories under Parsek/Recordings/ that a fixture must never carry.
 # `_quarantine` is `RecordingFileJanitor.OrphanQuarantineDirName`: where
 # `CleanOrphanFiles` PARKS orphaned sidecars instead of deleting them, so a

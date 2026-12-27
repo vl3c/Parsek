@@ -1568,6 +1568,7 @@ namespace Parsek
                     groundScanEnd: absorbed.GroundScanEndOrbit);
                 target.ExplodedAtEnd = absorbed.ExplodedAtEnd;
                 target.StockHeldVesselUT = absorbed.StockHeldVesselUT;
+                target.MergedAwayUT = absorbed.MergedAwayUT;
                 if (absorbed.GroundScienceClusterNode != null)
                     target.GroundScienceClusterNode = absorbed.GroundScienceClusterNode.CreateCopy();
 
@@ -2359,6 +2360,7 @@ namespace Parsek
             second.GroundScienceClusterNode = original.GroundScienceClusterNode;
             original.GroundScienceClusterNode = null;
             second.StockHeldVesselUT = original.StockHeldVesselUT;
+            second.MergedAwayUT = original.MergedAwayUT;
 
             // The destroyed flag is part of the terminal verdict and travels with it: left on
             // the first half it would read destroyed with no terminal, and the merge pass

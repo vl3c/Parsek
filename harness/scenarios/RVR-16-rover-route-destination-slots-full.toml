@@ -18,8 +18,8 @@ tier = "nightly"
 # with the `stored-part:evaChute` token. The token of a held run names the first cargo of the
 # first delivering stop, resources before stored parts, so a route that records any fuel names
 # the fuel. `stored-part:<name>` is now reachable only on a route whose first delivering stop
-# records no resource at all; no committed fixture has one, and that spelling is covered by
-# xUnit alone (`RouteDestinationCapacityCheckTests`).
+# records no resource at all: lane RVR-33 (authored 2026-12-27) and xUnit
+# (`RouteDestinationCapacityCheckTests`) hold that spelling.
 #
 # THE AMOUNTS, from the recorded window and the endpoint `rover fuel 0` (pid 2123618197):
 #   * Run 1 (`cycle-0`): 97.6 LiquidFuel into a full tank is 0 of 97.6, so no fuel is written at
@@ -27,7 +27,7 @@ tier = "nightly"
 #     slots of six. A partial delivery, which counts as a completed run.
 #   * Run 2 (`cycle-1`): no fuel room, no slot. Held.
 # =====================================================================================
-description = "The slots fill up. The destination's tank is staged full at 400/400 with three of six inventory slots free, so run 1 delivers its three stored parts and no fuel (a partial delivery, LiquidFuel 0 of 97.6, no Delivery write line at all), and run 2 is held DestinationFull because nothing fits any more, naming LiquidFuel, and spends the armed pause as a held run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): the tank was staged at 100, and with room for fuel run 2 would now fly on the fuel alone. The stored-part: hold token this lane used to show is now reachable only on a route that records no resource, which no committed fixture is. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2025."
+description = "The slots fill up. The destination's tank is staged full at 400/400 with three of six inventory slots free, so run 1 delivers its three stored parts and no fuel (a partial delivery, LiquidFuel 0 of 97.6, no Delivery write line at all), and run 2 is held DestinationFull because nothing fits any more, naming LiquidFuel, and spends the armed pause as a held run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): the tank was staged at 100, and with room for fuel run 2 would now fly on the fuel alone. The stored-part: hold token this lane used to show is now reachable only on a route that records no resource (lane RVR-33). FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2025."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-hold",
         "partial-delivery", "destination-full", "live-state", "recorded-fixture", "RVR-16", "matrix"]

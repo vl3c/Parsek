@@ -1082,6 +1082,12 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # so they carry gs2's inert node.
         "graze-high-probe-stack": True,
         "graze-low-probe-stack": True,
+        # minmus-crossing-stack / root-autostrut-stack are gs2-orbital-stack, and
+        # mun-fall-target-stack is mun-escape-probe-stack, with one vessel moved
+        # (harness/tools/build_left_ship_stacks.py), so they carry gs2's inert node.
+        "minmus-crossing-stack": True,
+        "mun-fall-target-stack": True,
+        "root-autostrut-stack": True,
         # satellite-carrier-lko is gs2-orbital-stack with four probes on radial decouplers
         # (harness/tools/build_satellite_carrier_lko.py), so it carries gs2's inert node.
         "satellite-carrier-lko": True,
@@ -1135,13 +1141,14 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "station-pair-rcs-lko": True,
         # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
         "station-trio-rcs-lko": True,
-        # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-7 hosts), so they
+        # The five dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN lanes' hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
         "dkn-drift-dock-depot": True,
+        "dkn-dead-base-lko": True,
         # collision-pair-lko is the same base with one ship that splits into two
         # (harness/tools/build_collision_pair_lko.py, the COL-1 host); it carries the node.
         "collision-pair-lko": True,
@@ -5267,6 +5274,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # unfinished dock added to the launch recording's cargo windows, everything else the
     # source's (gated by lib/test_build_rover_relay_c_trimmed_only.py).
     RECORDED_FIXTURES["rover-relay-c-trimmed-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
+    # RVR-33's host, built by harness/tools/build_rover_relay_c_parts_only.py: the two recorded
+    # fuel transfers edited out of the tree's LiquidFuel amounts, everything else the source's
+    # (gated by lib/test_build_rover_relay_c_parts_only.py).
+    RECORDED_FIXTURES["rover-relay-c-parts-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
     # LSD-15's host, built by harness/tools/build_depot_route_ground_stop_derived.py: a stop at a
     # depot beside the pad put before the recorded liftoff, and the stored route dropped (the lane
     # creates its own). The recordings, trees and sidecars are the source's (gated by

@@ -363,7 +363,10 @@ namespace Parsek
             // A started invocation stays pending until its loaded scene consumes it; one that was
             // refused or failed leaves the player in this flight.
             if (!RewindInvokeContext.Pending)
+            {
+                ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: "retry-did-not-start");
                 CloseLeftoverPauseMenu("Retry did not start", oldSessionId);
+            }
         }
 
         /// <summary>
@@ -456,7 +459,7 @@ namespace Parsek
                     $"End reason=discardReFly sess={sessionId} target={target}" +
                     (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                     " dispatched=false");
-                CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
+                StayInFlightAfterFailedDiscard(marker, sessionId);
                 return;
             }
 
@@ -560,7 +563,7 @@ namespace Parsek
                     $"End reason=discardReFly sess={sessionId} target={target}" +
                     (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                     " dispatched=false");
-                CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
+                StayInFlightAfterFailedDiscard(marker, sessionId);
                 return;
             }
 
@@ -588,7 +591,7 @@ namespace Parsek
                         $"End reason=discardReFly sess={sessionId} target={target}" +
                         (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                         " dispatched=false");
-                    CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
+                    StayInFlightAfterFailedDiscard(marker, sessionId);
                     return;
                 }
 
@@ -601,7 +604,7 @@ namespace Parsek
                         $"End reason=discardReFly sess={sessionId} target={target}" +
                         (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                         " dispatched=false");
-                    CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
+                    StayInFlightAfterFailedDiscard(marker, sessionId);
                     return;
                 }
 
@@ -615,7 +618,7 @@ namespace Parsek
                     $"End reason=discardReFly sess={sessionId} target={target}" +
                     (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                     " dispatched=false");
-                CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
+                StayInFlightAfterFailedDiscard(marker, sessionId);
                 return;
             }
 
@@ -716,7 +719,18 @@ namespace Parsek
                 $"dispatched={(dispatched ? "true" : "false")} " +
                 $"persistentWritten={(persistentWritten ? "true" : "false")} " +
                 $"restoredDetachedTree={(restoredDetachedTree ? "true" : "false")}");
-            if (!dispatched) CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
+            if (!dispatched) StayInFlightAfterFailedDiscard(marker, sessionId);
+        }
+
+        /// <summary>
+        /// A discard that ended the session and then could not open the rewind point's world: the
+        /// player flies on in the session's world, so the mission's other ships keep replaying
+        /// (<see cref="ParsekScenario.KeepSessionTreeReplaying(ReFlySessionMarker, Recording, bool, string)"/>).
+        /// </summary>
+        private static void StayInFlightAfterFailedDiscard(ReFlySessionMarker marker, string sessionId)
+        {
+            ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: "discard-could-not-load");
+            CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
         }
 
         /// <summary>

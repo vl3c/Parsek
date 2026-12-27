@@ -21,9 +21,13 @@ namespace Parsek.Tests
         [InlineData("up", null, "cyclevessel-direction-arg-invalid")]
         [InlineData("next", "yes", "cyclevessel-forceghost-arg-invalid")]
         [InlineData("prev", "", "cyclevessel-forceghost-arg-invalid")]
-        public void ParseArgs_Refuses(string direction, string forceGhost, string expected)
+        [InlineData("prev", null, "cyclevessel-key-arg-invalid", "1")]
+        [InlineData("prev", null, "cyclevessel-key-arg-invalid", "")]
+        [InlineData("prev", "true", "cyclevessel-key-arg-invalid", "true")]
+        [InlineData("prev", "yes", "cyclevessel-forceghost-arg-invalid", "1")]
+        public void ParseArgs_Refuses(string direction, string forceGhost, string expected, string key = null)
         {
-            Assert.Equal(expected, TestCommandCycleVessel.ParseArgs(direction, forceGhost, out _, out _));
+            Assert.Equal(expected, TestCommandCycleVessel.ParseArgs(direction, forceGhost, key, out _, out _, out _));
             Assert.Contains(expected, TestCommandCycleVessel.Reasons);
         }
 
@@ -33,11 +37,17 @@ namespace Parsek.Tests
         [InlineData("prev", "true", true, true)]
         [InlineData("next", "TRUE", false, true)]
         [InlineData("next", "false", false, false)]
-        public void ParseArgs_Accepts(string direction, string forceGhost, bool previous, bool force)
+        [InlineData("next", null, false, false, "TRUE", true)]
+        [InlineData("prev", "false", true, false, "true", true)]
+        [InlineData("prev", "true", true, true, "false", false)]
+        public void ParseArgs_Accepts(string direction, string forceGhost, bool previous, bool force,
+            string rawKey = null, bool key = false)
         {
-            Assert.Null(TestCommandCycleVessel.ParseArgs(direction, forceGhost, out bool p, out bool f));
+            Assert.Null(TestCommandCycleVessel.ParseArgs(direction, forceGhost, rawKey,
+                out bool p, out bool f, out bool k));
             Assert.Equal(previous, p);
             Assert.Equal(force, f);
+            Assert.Equal(key, k);
         }
 
         [Fact]
@@ -48,22 +58,27 @@ namespace Parsek.Tests
                 TestCommandCycleVessel.DirectionArgMissingReason,
                 TestCommandCycleVessel.DirectionArgInvalidReason,
                 TestCommandCycleVessel.ForceGhostArgInvalidReason,
+                TestCommandCycleVessel.KeyArgInvalidReason,
                 TestCommandCycleVessel.NoActiveVesselReason,
+                TestCommandCycleVessel.NoStockSwitcherReason,
             }, TestCommandCycleVessel.Reasons);
         }
 
         [Fact]
-        public void Outcomes_NameEveryCycleOutcome_InDeclarationOrder_ThenInert()
+        public void Outcomes_NameEveryCycleOutcome_InDeclarationOrder_ThenInertAndKeyPress()
         {
             var members = (VesselCycleReFlySwitchPatch.CycleOutcome[])Enum.GetValues(
                 typeof(VesselCycleReFlySwitchPatch.CycleOutcome));
-            Assert.Equal(members.Length + 1, TestCommandCycleVessel.Outcomes.Length);
+            Assert.Equal(members.Length + 2, TestCommandCycleVessel.Outcomes.Length);
             for (int i = 0; i < members.Length; i++)
             {
                 Assert.Equal(i, (int)members[i]);
                 Assert.Equal(TestCommandCycleVessel.Outcomes[i], TestCommandCycleVessel.OutcomeToken(members[i]));
             }
-            Assert.Equal("inert", TestCommandCycleVessel.Outcomes.Last());
+            Assert.Equal(new[] { TestCommandCycleVessel.InertOutcome, TestCommandCycleVessel.KeyPressOutcome },
+                TestCommandCycleVessel.Outcomes.Skip(members.Length).ToArray());
+            Assert.Equal("unknown", TestCommandCycleVessel.OutcomeToken(
+                (VesselCycleReFlySwitchPatch.CycleOutcome)members.Length));
             Assert.Equal("switched",
                 TestCommandCycleVessel.OutcomeToken(VesselCycleReFlySwitchPatch.CycleOutcome.Switched));
             Assert.Equal("only-ghosts",
@@ -186,6 +201,35 @@ namespace Parsek.Tests
             int run = src.IndexOf("VesselCycleReFlySwitchPatch.RunCycle(previous, report);", StringComparison.Ordinal);
             Assert.True(gate >= 0 && run > gate);
             Assert.Contains("FlightGlobals.ForceSetActiveVessel(ghost)", src);
+        }
+
+        [Fact]
+        public void TheKeyPress_IsStocksOwnUpdate_WithTheOneBindingDown_AndDisarmsInFinally()
+        {
+            string src = Source("TestCommands", "ParsekTestCommandAddon.CycleVessel.cs");
+            Assert.Contains("AccessTools.Method(typeof(VesselSwitching), \"Update\")", src);
+            int arm = src.IndexOf("CycleKeyInputPatch.Arm(previous ? GameSettings.FOCUS_PREV_VESSEL : GameSettings.FOCUS_NEXT_VESSEL);", StringComparison.Ordinal);
+            int update = src.IndexOf("VesselSwitchingUpdateMethod.Invoke(switcher, null);", StringComparison.Ordinal);
+            int fin = src.IndexOf("finally", update, StringComparison.Ordinal);
+            int disarm = src.IndexOf("CycleKeyInputPatch.Disarm();", StringComparison.Ordinal);
+            Assert.True(arm >= 0 && update > arm && fin > update && disarm > fin);
+
+            string patch = Source("TestCommands", "CycleKeyInputPatch.cs");
+            Assert.Contains("[HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKeyDown))]", patch);
+            Assert.Contains("ParsekTestCommandAddon.IsArmed(", patch);
+            // A locked binding answers stock's false: the player could not press it either.
+            Assert.Contains("if (!ignoreInputLock && __instance.IsLocked()) return;", patch);
+        }
+
+        [Fact]
+        public void Payload_OfAKeyPress_CarriesBeforeAndAfter_AndNoCandidates()
+        {
+            var payload = TestCommandCycleVessel.BuildOkPayload(false, TestCommandCycleVessel.KeyPressOutcome,
+                TestCommandCycleVessel.KeyReadDetail, 7u, 8u, null, TestCommandCycleVessel.ForceGhostSkipped, 0u);
+            Assert.Equal("cyclevessel result direction=next outcome=key-press detail=key-read before=7 after=8 "
+                + "switched=true candidates=0 candidatePids=none ghostPids=none ghostsDropped=0 refusedDropped=0 "
+                + "leftToStock=false picked=none stockWouldPick=none stockWouldPickGhost=false forceGhost=skipped "
+                + "forceGhostPid=none", TestCommandCycleVessel.FormatResultLine(payload));
         }
     }
 }

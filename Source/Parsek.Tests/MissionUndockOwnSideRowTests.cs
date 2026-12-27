@@ -113,7 +113,7 @@ namespace Parsek.Tests
                     b.Structure, view, head, ut, b.Names);
             Func<string, double, string> terminal = (head, ut) =>
                 MissionPresentation.ResolveTerminalDockPartnerVesselName(b.Structure, head, ut, b.Names);
-            b.Rows = MissionVesselRowBuilder.Build(b.Roots, dock, b.Names, b.Partners, terminal, b.Sides);
+            b.Rows = MissionVesselRowBuilder.Build(b.Roots, dock, b.Names, b.Partners, terminal, b.Sides, b.Structure);
             b.RowsWithoutSides = MissionVesselRowBuilder.Build(b.Roots, dock, b.Names, b.Partners, terminal);
             return b;
         }
@@ -123,10 +123,9 @@ namespace Parsek.Tests
         // Only a bare-recording-id interval can resolve a recording. Walked over every tree of the
         // two fixtures with own-side undocks (GUI-4's bdock-recorded, GUI-3's
         // interbody-route-recorded): every bare-id interval that equals its vessel row's target
-        // draws blank, and the three that differ (the launch head of a row stitched across an
-        // own-side undock) keep their cell and are named here. The bdock one ended Docked, so its
-        // cell renders blank anyway; the two interbody ones did not, and no row of their mission
-        // targets them.
+        // draws blank, and the five that differ (the head of a row whose ship undocked later, so
+        // the row asks for its own half) keep their cell and are named here. The Docked ones
+        // render blank anyway; the two others did not, and no row of their mission targets them.
         [Fact]
         public void IntervalRows_DrawReFlyOnlyWhereTheVesselRowDoesNotOfferIt()
         {
@@ -165,7 +164,9 @@ namespace Parsek.Tests
             output.WriteLine("blank=" + blank + " kept=" + string.Join(", ", kept));
             Assert.True(blank > 0, "no interval row repeated its vessel row: the walk is vacuous");
             Assert.Equal(new[] {
+                "Depot Station Duna I (mission 'Kerbal X #5'):3700f40e:Docked",
                 "Duna Supply 1:d23e453b:-",
+                "Kerbal X (mission 'Kerbal X #3'):5737c255:Docked",
                 "Kerbal X:5157d655:Docked",
                 "Kerbal X:c549ef6e:SubOrbital",
             }, kept);
@@ -375,20 +376,26 @@ namespace Parsek.Tests
             Assert.Equal(half.OwnerHeadId, half.InteractHeadId);
         }
 
-        // catches (mirror): the Interact head moving on a row that crosses no own-side undock
-        // (the passive side, an ordinary child row).
+        // catches: the ship that kept the docked pair's identity asking for its launch
+        // recording after the undock (its slot is its own half, like the other side's), and the
+        // Interact head moving on a row that no separation touches.
         [Fact]
-        public void UnstitchedRows_KeepTheirHeadsInteractCell()
+        public void UnstitchedRows_AskForTheirOwnHalf_AndUntouchedRowsForTheirHead()
         {
             List<MissionVesselRow> passive = Rows(DockUndockTree("Ship", stationKeepsIdentity: false),
                 new[] { "station", "stationAfter" }, out _, out _);
-            Assert.NotEmpty(passive);
-            Assert.All(AllRows(passive), r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
+            Assert.Equal("shipAfter", passive.Single(r => r.OwnerHeadId == "ship").InteractHeadId);
+            Assert.All(AllRows(passive).Where(r => r.OwnerHeadId != "ship"),
+                r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
 
             Built b = BuildLikeTheWindow(InterbodyTrees(), DunaTreeId);
             List<MissionVesselRow> unstitched = AllRows(b.Rows).Where(r => r.OwnerHeadId != DunaHead).ToList();
             Assert.NotEmpty(unstitched);
-            Assert.All(unstitched, r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
+            // The station kept the docked pair's identity and undocked: it asks for its own half.
+            MissionVesselRow station = Assert.Single(unstitched, r => r.OwnerHeadId.StartsWith("3700f40e"));
+            Assert.StartsWith("caa6190c", station.InteractHeadId);
+            Assert.All(unstitched.Where(r => r != station),
+                r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
         }
 
         // ------------------------------------------------- stored keys: none moves
@@ -556,7 +563,7 @@ namespace Parsek.Tests
             HashSet<string> set = partners == null ? null : new HashSet<string>(partners, StringComparer.Ordinal);
             sides = MissionVesselRowBuilder.ResolveUndockSides(s, set);
             roots = MissionCompositionBuilder.Build(s);
-            return MissionVesselRowBuilder.Build(roots, null, null, set, null, sides);
+            return MissionVesselRowBuilder.Build(roots, null, null, set, null, sides, s);
         }
 
         private static string Shape(IEnumerable<MissionVesselRow> rows)

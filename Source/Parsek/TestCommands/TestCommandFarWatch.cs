@@ -642,6 +642,17 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
+        /// What a Mission Rewatch's far watch lets through on top of
+        /// <see cref="IsAllowedDuringFarWatch"/>: an in-game test batch, which takes no baseline and
+        /// skips its cleanup there (<c>InGameTestRunner.IsolationModeDuringRewatch</c>), and whose
+        /// save the visit's own return puts back. A plain far watch has neither, so it refuses.
+        /// </summary>
+        internal static bool IsAllowedDuringRewatch(string verb)
+        {
+            return verb == "RunTests";
+        }
+
+        /// <summary>
         /// The dispatch DEFER reason while a <c>FarWatch op=start</c> head waits for the ship's
         /// post-load physics hold (<c>Vessel.HoldPhysics</c>) to lift: the controller refuses a
         /// start inside it (<c>pending-physics-hold</c>, FarWatchTransitions.PhysicsHoldRefusal),

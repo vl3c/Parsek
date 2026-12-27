@@ -207,6 +207,8 @@ namespace Parsek.Tests
         // stamped start of the next piece, clock, still standing
         [InlineData(203.0, 203.9, true)]
         [InlineData(203.0, 204.3, false)]
+        [InlineData(5000.0, 4999.0, true)]
+        [InlineData(5000.0, 5001.3, false)]
         [InlineData(0.0, 200.9, true)]
         [InlineData(0.0, 201.3, false)]
         public void StandingGhost_LastsForThePauseAndAMoment(double untilUT, double laterUT, bool stands)
@@ -221,6 +223,125 @@ namespace Parsek.Tests
             engine.RunPastEndFrameTailForTesting(fi, first, MidChain(first, next, untilUT), laterUT, queueCompletion: false);
 
             Assert.Equal(stands, engine.HasGhost(fi));
+        }
+
+        // catches: a ghost that began to stand late (after a warp or a watch) and stood on past the start of the next piece,
+        // beside the real ship.
+        [Theory]
+        [InlineData(4999.0, true)]
+        [InlineData(5000.9, true)]
+        [InlineData(5001.3, false)]
+        [InlineData(6500.0, false)]
+        public void StandingGhost_GoesAtTheNextPiecesStart_HoweverLateItBeganToStand(double laterUT, bool stands)
+        {
+            Recording first = Piece("a", 100, 200, 0), next = Piece("b", 5000, 5500, 1);
+            int fi = IndexOf(first), ni = IndexOf(next);
+            GhostPlaybackEngine engine = Engine(first);
+            engine.IsGhostHeld = i => false;
+            engine.ResolveChainNextIndex = i => i == fi ? ni : -1;
+
+            engine.RunPastEndFrameTailForTesting(fi, first, MidChain(first, next, 5000), 4000, queueCompletion: true);
+            Assert.True(engine.HasGhost(fi));
+            engine.RunPastEndFrameTailForTesting(fi, first, MidChain(first, next, 5000), laterUT, queueCompletion: false);
+
+            Assert.Equal(stands, engine.HasGhost(fi));
+        }
+
+        [Fact]
+        public void StandingGhost_FirstAskedAfterTheNextPieceBegan_DoesNotStand()
+        {
+            Recording first = Piece("a", 100, 200, 0), next = Piece("b", 5000, 5500, 1);
+            int fi = IndexOf(first), ni = IndexOf(next);
+            GhostPlaybackEngine engine = Engine(first);
+            engine.IsGhostHeld = i => false;
+            engine.ResolveChainNextIndex = i => i == fi ? ni : -1;
+
+            engine.RunPastEndFrameTailForTesting(fi, first, MidChain(first, next, 5000), 5400, queueCompletion: true);
+
+            Assert.False(engine.HasGhost(fi));
+        }
+
+        // catches: a landed ghost the warp hid once and that then stayed invisible for the rest of the pause.
+        [Fact]
+        public void StandingGhost_HiddenByAWarp_IsShownAgainAfterIt_ButNotWhileItIsFarOrHasNoPlace()
+        {
+            Recording first = Piece("a", 100, 200, 0), next = Piece("b", 5000, 5500, 1);
+            int fi = IndexOf(first), ni = IndexOf(next);
+            first.TerminalStateValue = TerminalState.Landed;
+            first.TerminalOrbitBody = null;
+            first.Points.Add(new TrajectoryPoint { ut = 200, bodyName = "Mun" });
+            var world = new StandingWorld();
+            var engine = new GhostPlaybackEngine(world)
+            {
+                DestroyGhostResourcesOverrideForTesting = state => { },
+                IsGhostHeld = i => false,
+                ResolveChainNextIndex = i => i == fi ? ni : -1,
+                ResolvePlaybackDistanceOverride = (i, traj, state, ut) => world.Distance,
+                ResolvePlaybackActiveVesselDistanceOverride = (i, traj, state, ut) => world.Distance,
+            };
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName, ghost = FakeLoadedGhost() };
+            bool? shown = null;
+            engine.SetStandingGhostVisibleOverrideForTesting = (state, visible) => { shown = visible; return true; };
+            TrajectoryPlaybackFlags flags = MidChain(first, next, 5000);
+            bool? ShownAt(double ut, float warp, bool queue = false)
+            {
+                shown = null;
+                engine.lastFrameWarpRate = warp;
+                engine.RunPastEndFrameTailForTesting(fi, first, flags, ut, queueCompletion: queue);
+                Assert.True(engine.HasGhost(fi));
+                return shown;
+            }
+
+            Assert.True(ShownAt(201, 1f, queue: true));
+            Assert.False(ShownAt(1000, 1000f));
+            Assert.True(ShownAt(2000, 1f));
+            Assert.Contains(logLines, l => l.Contains("Standing ghost shown") && l.Contains("id=a"));
+
+            world.Distance = 500000;
+            Assert.False(ShownAt(2001, 1f));
+            world.Distance = 300;
+            Assert.True(ShownAt(2002, 1f));
+
+            world.HasNoPlace = true;
+            Assert.False(ShownAt(2003, 1f));
+            world.HasNoPlace = false;
+            Assert.True(ShownAt(2004, 1f));
+        }
+
+        private static UnityEngine.GameObject FakeLoadedGhost()
+        {
+            var ghost = (UnityEngine.GameObject)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(UnityEngine.GameObject));
+            typeof(UnityEngine.Object).GetField("m_CachedPtr",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.SetValue(ghost, new IntPtr(1));
+            return ghost;
+        }
+
+        private sealed class StandingWorld : IGhostPositioner
+        {
+            internal double Distance = 300;
+            internal bool HasNoPlace;
+
+            private void Place(GhostPlaybackState state) => state.anchorRetiredThisFrame |= HasNoPlace;
+
+            public void InterpolateAndPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) => Place(state);
+            public void InterpolateAndPositionRelative(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx, RelativeSectionPlaybackTarget target) => Place(state);
+            public bool TryPositionFromBodyFixedPrimary(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, RelativeSectionPlaybackTarget target, out double bracketBeforeUT, out double bracketAfterUT)
+            {
+                bracketBeforeUT = bracketAfterUT = double.NaN;
+                return false;
+            }
+            public void PositionAtPoint(int index, IPlaybackTrajectory traj, GhostPlaybackState state, TrajectoryPoint point) => Place(state);
+            public void PositionAtSurface(int index, IPlaybackTrajectory traj, GhostPlaybackState state) => Place(state);
+            public void PositionFromOrbit(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut) => Place(state);
+            public void PositionLoop(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx) => Place(state);
+            public bool TryResolveExplosionAnchorPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, out UnityEngine.Vector3 worldPosition)
+            {
+                worldPosition = UnityEngine.Vector3.zero;
+                return false;
+            }
+            public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
+                => new ZoneRenderingResult { hiddenByZone = distance > 100000 };
         }
     }
 }

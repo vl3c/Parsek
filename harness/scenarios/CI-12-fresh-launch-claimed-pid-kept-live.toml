@@ -153,7 +153,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RH-1 run 2, CI-2 and RF-22 measured 22 after this merge; the launch records nothing.
-count = { min = 22, max = 22 }
+# RE-PINNED 2026-12-27 to 23 off `2026-12-27_0019`: a ship committed under the old split rules now continues in a
+# new segment, and the Re-Fly leaves that segment's files behind (22 rows in the save, 23 `.prec` files).
+count = { min = 23, max = 23 }
 
 [expectations.logContracts]
 required = [

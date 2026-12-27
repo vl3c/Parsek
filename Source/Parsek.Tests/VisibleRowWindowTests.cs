@@ -389,7 +389,7 @@ namespace Parsek.Tests
             {
                 list.Pass.ScrollY = scroll;
                 List<int> drawn = list.Frame();
-                int first = Enumerable.Range(0, 200).First(i => tops[i] + list.Rows[i].Height > scroll + 0.5f);
+                int first = Enumerable.Range(0, 200).First(i => tops[i] >= scroll - VisibleRowWindow.ReadableCut);
                 Assert.Equal(first, list.FirstInView);
                 Assert.Contains(first, drawn);
                 Assert.True(drawn.Count < 40, "scroll " + scroll + " drew " + drawn.Count);
@@ -397,6 +397,25 @@ namespace Parsek.Tests
                     if (tops[i] + list.Rows[i].Height > scroll && tops[i] < scroll + 400f)
                         Assert.Contains(i, drawn);
             }
+        }
+
+        // catches: the Timeline printing the first row's Funds and Science on a row of which only
+        // the lower part shows, where nobody can read them.
+        [Theory]
+        [InlineData(100f, 5)]    // the row starts at the top edge
+        [InlineData(104f, 5)]    // cut by no more than the empty top of its text
+        [InlineData(105f, 6)]
+        [InlineData(110f, 6)]
+        [InlineData(119f, 6)]
+        public void ARowCutThroughItsText_IsNotTheFirstOne(float scroll, int first)
+        {
+            var list = new FakeList();
+            for (int i = 0; i < 100; i++)
+                list.Rows.Add(new FakeRow { Key = new VisibleRowKey("t", "r" + i, 0), Height = 20f });
+            list.Settle();
+            list.Pass.ScrollY = scroll;
+            Assert.Contains(5, list.Frame());
+            Assert.Equal(first, list.FirstInView);
         }
 
         // catches: at the very end of a list the padding below its last row, which the summed
@@ -417,9 +436,9 @@ namespace Parsek.Tests
                 list.Pass.ViewportHeight = viewport;
                 list.Pass.ScrollY = scroll;
                 List<int> drawn = list.Frame();
-                float bottom = 4f;
+                float top = 4f;
                 int first = 0;
-                while ((bottom += list.Rows[first].Height) <= scroll + 0.5f) first++;
+                for (; top < scroll - VisibleRowWindow.ReadableCut; first++) top += list.Rows[first].Height;
                 Assert.Equal(first, list.FirstInView);
                 Assert.Equal(Enumerable.Range(first, 200 - first), drawn.Where(i => i >= first));
                 Assert.True(drawn.Count < 40, "viewport " + viewport + " drew " + drawn.Count);
@@ -440,7 +459,7 @@ namespace Parsek.Tests
             // One more: the tab's own EndRow hands on to the list's.
             Assert.Equal(begins + 1, Count(src, "EndRow();"));
             // The rows themselves: the bar's two lines are one row.
-            int openers = Count(src, "GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight))");
+            int openers = Count(src, "GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight))");
             Assert.Equal(begins + 1, openers);
         }
 

@@ -1,4 +1,7 @@
+using System;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -15,12 +18,62 @@ namespace Parsek
         internal float lastFrameWarpRate = 1f;
         internal bool lastFrameMapViewEnabled;
         internal int lastFrameProtectedIndex = -1;
+        private Vector3d lastFrameActiveVesselPos;
+
+        // Stands in for the mesh switch (SetCoastGhostMeshVisible) of a standing ghost.
+        internal Func<GhostPlaybackState, bool, bool> SetStandingGhostVisibleOverrideForTesting;
 
         private void NoteWarpHideFrameInputs(FrameContext ctx)
         {
             lastFrameWarpRate = ctx.warpRate;
             lastFrameMapViewEnabled = ctx.mapViewEnabled;
             lastFrameProtectedIndex = ctx.protectedIndex;
+            lastFrameActiveVesselPos = ctx.activeVesselPos;
+        }
+
+        /// <summary>
+        /// One frame of a ghost that stands where its recording ended until the next piece of its chain starts: placed
+        /// again, because the world's origin moves with the player's ship, and shown or hidden by the rules of a ghost
+        /// inside its recording. No draw path runs for it, so a warp or a distance that hid it once would otherwise keep
+        /// it hidden for the rest of a pause of any length.
+        /// </summary>
+        private void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
+        {
+            if (positioner == null || !HasLoadedGhostVisuals(state))
+                return;
+            state.anchorRetiredThisFrame = false;
+            PositionGhostAtRecordingEndpoint(i, traj, state);
+
+            string hiddenBy = null;
+            if (RelativeAnchorResolution.ShouldSkipPostPositionPipeline(state.anchorRetiredThisFrame))
+                hiddenBy = "no-place";
+            else if (IsWarpHidingGhostMesh(i, traj, currentUT))
+                hiddenBy = "warp";
+            else if (IsStandingGhostTooFar(i, traj, state))
+                hiddenBy = "distance";
+
+            bool visible = hiddenBy == null;
+            bool changed = SetStandingGhostVisibleOverrideForTesting != null
+                ? SetStandingGhostVisibleOverrideForTesting(state, visible)
+                : SetCoastGhostMeshVisible(state, visible);
+            if (changed)
+                ParsekLog.VerboseRateLimited("Engine", "standing-ghost-" + i.ToString(CultureInfo.InvariantCulture)
+                        + (hiddenBy ?? "shown"),
+                    "Standing ghost " + (visible ? "shown" : "hidden by " + hiddenBy) + ": #"
+                    + i.ToString(CultureInfo.InvariantCulture) + " id=" + (traj.RecordingId ?? "(none)")
+                    + " ut=" + currentUT.ToString("F1", CultureInfo.InvariantCulture), 5.0);
+        }
+
+        private bool IsStandingGhostTooFar(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
+        {
+            double renderDistance = ResolvePlaybackDistance(i, traj, state, traj.EndUT, lastFrameActiveVesselPos);
+            CachePlaybackDistances(state, ResolvePlaybackActiveVesselDistance(
+                i, traj, state, traj.EndUT, lastFrameActiveVesselPos), renderDistance);
+            ZoneRenderingResult zone = positioner.ApplyZoneRendering(
+                i, state, traj, renderDistance, traj.EndUT, lastFrameProtectedIndex);
+            if (!zone.hiddenByZone)
+                GhostPlaybackLogic.ApplyDistanceLodFidelity(state, zone.reduceFidelity);
+            return zone.hiddenByZone;
         }
 
         /// <summary>

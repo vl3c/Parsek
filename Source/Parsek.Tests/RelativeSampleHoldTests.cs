@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using Xunit;
@@ -363,6 +364,149 @@ namespace Parsek.Tests
                 GhostMapPresence.ResolveStateVectorWorldPosition(focus, sample, null, 500.0);
             Assert.False(frame.Resolved);
             Assert.Equal("anchor-not-found", frame.FailureReason);
+        }
+
+        // ---- map, the anchor's recording has ended: the section's own body-fixed samples ----
+
+        private const double CoastSampleSeconds = 3.0;
+        private const double CoastAltitude = 200000.0;
+        private const double KerbinRadius = 600000.0;
+        private const double KerbinMu = 3.5316e12;
+        private const double KerbinDay = 21549.425;
+        // A circular orbit, over the turning ground.
+        private static readonly double CoastDegPerSecond =
+            Math.Sqrt(KerbinMu / Math.Pow(KerbinRadius + CoastAltitude, 3)) * 180.0 / Math.PI - 360.0 / KerbinDay;
+
+        private static CelestialBody CoastKerbin()
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", KerbinRadius, KerbinMu);
+            // A Unity null test reads the native pointer.
+            typeof(UnityEngine.Object).GetField("m_CachedPtr", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(kerbin, new IntPtr(1));
+            kerbin.rotates = true;
+            kerbin.rotationPeriod = KerbinDay;
+            kerbin.inverseRotThresholdAltitude = 100000f;
+            // The body stands turned by 40 degrees now; the recording ran at another turn.
+            Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, 40.0, ref kerbin.BodyFrame);
+            return kerbin;
+        }
+
+        private static double CoastLon(double ut) => 179.5 + (ut - 500.0) * CoastDegPerSecond;
+
+        // East at the longitude, with the inertial speed of the coast.
+        private static Vector3d CoastVelocity(CelestialBody body, double lon)
+        {
+            Vector3d east = (body.GetWorldSurfacePosition(0, lon + 0.001, CoastAltitude)
+                - body.GetWorldSurfacePosition(0, lon - 0.001, CoastAltitude)).normalized;
+            double degPerSecond = CoastDegPerSecond + 360.0 / KerbinDay;
+            return east * (degPerSecond * Math.PI / 180.0 * (KerbinRadius + CoastAltitude));
+        }
+
+        /// <summary>The focus coasts beside an anchor whose recording ends at 440, from 490 to 520.</summary>
+        private static Recording CoastFocus(CelestialBody body, double recordedYawDeg)
+        {
+            Recording focus = MapFocus(out _);
+            var offsets = new List<TrajectoryPoint>();
+            var bodyFixed = new List<TrajectoryPoint>();
+            for (double ut = 490.0; ut <= 520.0; ut += CoastSampleSeconds)
+            {
+                double lon = CoastLon(ut);
+                Vector3d v = CoastVelocity(body, lon + recordedYawDeg);
+                TrajectoryPoint offset = Offset(ut, 5, 2, 3);
+                offset.bodyName = "Kerbin";
+                offset.velocity = new Vector3((float)v.x, (float)v.y, (float)v.z);
+                offsets.Add(offset);
+                TrajectoryPoint fixedPoint = offset;
+                fixedPoint.latitude = 0.0;
+                fixedPoint.longitude = lon > 180.0 ? lon - 360.0 : lon;
+                fixedPoint.altitude = CoastAltitude;
+                bodyFixed.Add(fixedPoint);
+            }
+            focus.Points.Clear();
+            focus.Points.AddRange(offsets);
+            TrackSection section = focus.TrackSections[0];
+            section.startUT = 490.0;
+            section.endUT = 520.0;
+            section.frames = offsets;
+            section.bodyFixedFrames = bodyFixed;
+            focus.TrackSections[0] = section;
+            return focus;
+        }
+
+        [Theory]
+        [InlineData(502.0)]
+        [InlineData(503.5)]   // between two samples on both sides of the 180 degree meridian
+        [InlineData(507.0)]
+        [InlineData(520.0)]   // the last sample
+        public void Map_AnchorPastItsRecording_SeedsFromTheSectionsBodyFixedSamples(double playbackUT)
+        {
+            CelestialBody kerbin = CoastKerbin();
+            Recording focus = CoastFocus(kerbin, 77.0);
+            int cached = 0;
+            TrajectoryPoint sample = TrajectoryMath.BracketPointAtUT(focus.Points, playbackUT, ref cached).Value;
+
+            GhostMapPresence.StateVectorWorldFrame frame =
+                GhostMapPresence.ResolveStateVectorWorldPosition(focus, sample, kerbin, playbackUT);
+
+            Assert.True(frame.Resolved, frame.FailureReason);
+            Assert.Equal("body-fixed-primary", frame.Branch);
+            Assert.Equal(0u, frame.AnchorPid);
+            Vector3d truth = kerbin.GetWorldSurfacePosition(0, CoastLon(playbackUT), CoastAltitude);
+            Assert.InRange((frame.WorldPos - truth).magnitude, 0.0, 1.0);
+
+            OrbitReseed.RecordedSampleSeedVelocity v =
+                GhostMapPresence.ResolveBodyFixedSampleSeedVelocity(kerbin, frame);
+            Assert.Equal(OrbitReseed.SeedVelocitySourcePair, v.Source);
+            Vector3d trueVelocity = CoastVelocity(kerbin, CoastLon(playbackUT));
+            // One sample's own velocity is 1.5 s behind between two of them: 8 m/s.
+            Assert.InRange((v.VelocityYup - trueVelocity).magnitude, 0.0, 1.0);
+        }
+
+        [Fact]
+        public void Map_BodyFixedSamples_AreNeverClampedOrReadFromOneSample()
+        {
+            CelestialBody kerbin = CoastKerbin();
+            Recording focus = CoastFocus(kerbin, 0.0);
+            TrajectoryPoint sample = focus.Points[focus.Points.Count - 1];
+            GhostMapPresence.StateVectorWorldFrame Resolve(double ut) =>
+                GhostMapPresence.ResolveStateVectorWorldPosition(focus, sample, kerbin, ut);
+
+            GhostMapPresence.StateVectorWorldFrame past = Resolve(520.5);
+            Assert.False(past.Resolved);
+            Assert.Equal("relative", past.Branch);
+            Assert.Equal("anchor-not-found", past.FailureReason);
+            Assert.False(Resolve(489.5).Resolved);
+            Assert.True(Resolve(505.0).Resolved);
+
+            TrackSection section = focus.TrackSections[0];
+            section.bodyFixedFrames = new List<TrajectoryPoint> { section.bodyFixedFrames[5] };
+            focus.TrackSections[0] = section;
+            Assert.False(Resolve(505.0).Resolved);
+        }
+
+        [Fact]
+        public void Map_AnchorWithAPose_StillPlacesTheShipBesideIt()
+        {
+            CelestialBody kerbin = CoastKerbin();
+            Recording focus = CoastFocus(kerbin, 0.0);
+            GhostMapPresence.StateVectorWorldFrame frame = GhostMapPresence.ResolveStateVectorWorldPosition(
+                focus, focus.Points[0], kerbin, 430.0);
+            Assert.True(frame.Resolved);
+            Assert.Equal("relative", frame.Branch);
+            Assert.Null(frame.BodyFixedSamples);
+        }
+
+        [Fact]
+        public void Map_BodyFixedSamples_GlideThroughAGapLikeAnAbsoluteSection()
+        {
+            CelestialBody kerbin = CoastKerbin();
+            Recording focus = CoastFocus(kerbin, 0.0);
+            GhostMapPresence.StateVectorWorldFrame frame = GhostMapPresence.ResolveStateVectorWorldPosition(
+                focus, focus.Points[4], kerbin, 503.0);
+            Assert.True(GhostMapPresence.ShouldSeedGapGlideInertial("orbit-raise-gap-points", frame));
+            Assert.False(GhostMapPresence.ShouldSeedGapGlideInertial("soi-gap-checkpoint", frame));
+            frame.BodyFixedSamples = null;
+            Assert.False(GhostMapPresence.ShouldSeedGapGlideInertial("orbit-raise-gap-points", frame));
         }
 
         [Fact]

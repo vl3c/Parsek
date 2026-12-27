@@ -215,7 +215,7 @@ required = [
   "Rewind-to-Launch initiated to UT",
 
   # ---- the replay's build: plan, bind, the mirrored baseline, the Alligator's offset ----
-  "MISSIONMARK label=srv3-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo follower plan for 'SRV3 Mirror Hinge Rover': servos=3 followers=3 invertedServos=0[\\s\\S]*?MISSIONMARK label=srv3-replayed ut=",
+  "MISSIONMARK label=srv3-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo follower plan for 'SRV3 Mirror Hinge Rover': servos=3 followers=3 carriedJoints=0 invertedServos=0[\\s\\S]*?MISSIONMARK label=srv3-replayed ut=",
   "MISSIONMARK label=srv3-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo followers bound: followers=3 servos=3 carryingServos=3 nestedServos=0 geometryPosed=3 missingServo=0 missingPart=0 notUnderContainer=0 \\(vessel='SRV3 Mirror Hinge Rover'\\)[\\s\\S]*?MISSIONMARK label=srv3-replayed ut=",
   "MISSIONMARK label=srv3-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo snapshot pose mirrored for 'hinge\\.01' pid=3912851324 ordinal=0 module=ModuleRoboticServoHinge: targetAngle=60\\.0 mirrorRotation=True inverted=False displayed=-60\\.0[\\s\\S]*?MISSIONMARK label=srv3-replayed ut=",
   "MISSIONMARK label=srv3-rewound ut=[\\s\\S]*?\\[GhostVisual\\] Servo pose offset for 'hinge\\.03' pid=3599324923 midx=0 module=ModuleRoboticServoHinge: modelInitialAngle=90\\.0 taken off every recorded angle[\\s\\S]*?MISSIONMARK label=srv3-replayed ut=",

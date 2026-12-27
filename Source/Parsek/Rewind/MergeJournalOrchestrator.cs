@@ -323,6 +323,9 @@ namespace Parsek
             // Step 7: clear marker (§6.6 step 11). The recoveries the session skipped happened
             // in the timeline this merge keeps.
             SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "MergeJournal:marker-cleared");
+            // The session's exemption is what let the mission's other ships replay; from here
+            // on only the replay scope does. Before the marker clears and Durable Save #2.
+            ParsekScenario.KeepSessionTreeReplaying(marker, provisional, duringLoad: false, sessionEnd: "merged");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.BumpSupersedeStateVersion();
             ReFlyRevertButtonGate.Apply("MergeJournal:marker-cleared");
@@ -571,6 +574,9 @@ namespace Parsek
             }
             else
             {
+                // The closure root can be a later piece of the vessel's flight while the piece
+                // the split would have cut is its first one: hide that one too.
+                RecordingTreeSplitter.RerootWholeSupersedeAtSpanningAncestor(marker, scenario);
                 ParsekLog.Verbose(Tag,
                     $"Whole-recording fallback sess={sessionId}: no completed split on the closure root " +
                     $"({marker?.SupersedeTargetId ?? marker?.OriginChildRecordingId ?? "<none>"}); split will be skipped");
@@ -604,6 +610,8 @@ namespace Parsek
                     if (marker != null)
                     {
                         SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "MergeJournal:abandon-after-finalize");
+                        ParsekScenario.KeepSessionTreeReplaying(
+                            marker, ResolveProvisional(scenario), duringLoad: true, sessionEnd: "merge-given-up-after-finalize");
                         scenario.ClearActiveReFlySessionMarker("marker-cleared");
                     }
                     scenario.ActiveMergeJournal = null;
@@ -886,6 +894,9 @@ namespace Parsek
                     ParsekLog.Info("ReFlySession",
                         $"End reason=merged sess={sessionId} provisional={provisionalId}");
                     SupersedeCommit.CommitSkippedRecoveriesOnMerge(scenario.ActiveReFlySessionMarker, "MergeJournal:finisher");
+                    ParsekScenario.KeepSessionTreeReplaying(
+                        scenario.ActiveReFlySessionMarker, ResolveProvisional(scenario),
+                        duringLoad: true, sessionEnd: "merge-finished-on-load");
                 }
                 scenario.ClearActiveReFlySessionMarker("marker-cleared");
                 scenario.BumpSupersedeStateVersion();
@@ -975,6 +986,23 @@ namespace Parsek
                     $"— sess={sessionId ?? "<no-id>"} reason={reason}; merge stands, " +
                     "next recalc repairs the derived state");
             }
+        }
+
+        /// <summary>
+        /// What <see cref="RunMerge"/> does around its marker clear, for a session concluded
+        /// without a journal because its attempt recorded nothing: the session's rewind points
+        /// become ordinary ones (they are not reaped: the slot is as flyable as before), the
+        /// ledger is recalculated with the marker gone, the interaction seals the tree commit
+        /// left for later are written, and the deferred optimizer pass runs. In memory only;
+        /// the caller saves once.
+        /// </summary>
+        internal static void SettleAfterConclusionWithoutJournal(
+            ReFlySessionMarker marker, ParsekScenario scenario)
+        {
+            TagRpsForReap(marker, scenario);
+            RecalcAfterMarkerCleared(marker?.SessionId, "refly-concluded-no-supersede");
+            SupersedeCommit.PersistInteractionSeals(scenario, "refly-concluded-no-supersede");
+            RunPostMergeOptimizationPass(scenario, marker?.SessionId, "concluded-no-supersede");
         }
 
         /// <summary>

@@ -338,7 +338,7 @@ is held back from the start and the purchase row does not lower it. The cells ar
 floored (three significant digits: `950`, `9999`, `12.5k`, `250k`, `1.52m`,
 `TimelineResourceColumns.FormatCompact`), right-aligned in columns as wide as the widest cell in
 the list or the header; the Sci column gets one more digit of room and is never narrower than a
-four-character value (owner request 2026-12-12), and a cell repeating the drawn row above is blank; the first row in view and the first
+four-character value (owner request 2026-12-12), and a cell repeating the drawn row above is blank; the first row that can be read and the first
 row after the now divider always print. A fixed `Funds` / `Science` header above the list,
 outside the scroll view, names the columns (hover: what the number means). Career shows both
 columns, Science mode Science only, Sandbox neither. The window opens 940 px wide (820 before

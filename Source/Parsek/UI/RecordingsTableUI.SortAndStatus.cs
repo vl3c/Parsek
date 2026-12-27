@@ -404,9 +404,6 @@ namespace Parsek
             return indices;
         }
 
-        internal static string FormatDuration(double seconds)
-            => ParsekTimeFormat.FormatDuration(seconds);
-
         internal static string FormatAltitude(double meters)
             => RecordingsTableFormatters.FormatAltitude(meters);
 

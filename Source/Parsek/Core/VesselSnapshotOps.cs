@@ -716,10 +716,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Regenerate per-part identity fields (persistentId, flightID, missionID)
-        /// on all PART sub-nodes. <c>launchID</c> is left as launched: stock reads it only to tell
-        /// whether a ship is newer than a contract that asks for a new one
+        /// Regenerate per-part identity fields (persistentId, flightID) on all PART sub-nodes.
+        /// Two numbers stay as launched. <c>launchID</c>: stock reads it only to tell whether a
+        /// ship is newer than a contract that asks for a new one
         /// (<c>VesselUtilities.VesselLaunchedAfterID</c>), and a returning ship is not.
+        /// <c>mid</c> (<c>Part.missionID</c>): stock reads it to tell whether two ships left the
+        /// pad together, and pays no Rendezvous, Docking, StationConstruction, BaseConstruction or
+        /// crew transfer record between them. A part with no usable <c>mid</c> gets
+        /// <paramref name="missionId"/>.
         /// Returns old→new persistentId mapping for robotics patching. (#234)
         /// When <paramref name="uidMap"/> is non-null it receives the old -> new part flightID
         /// (<c>uid</c>) mapping, for the dock records that name parts by flightID.
@@ -762,10 +766,26 @@ namespace Parsek
                     && oldUid != 0)
                     uidMap[oldUid] = newUid;
                 partNode.SetValue("uid", newUid.ToString(CultureInfo.InvariantCulture), true);
-                partNode.SetValue("mid", mid, true);
+                if (!uint.TryParse(partNode.GetValue("mid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint oldMid)
+                    || oldMid == 0)
+                    partNode.SetValue("mid", mid, true);
             }
 
             return pidMap;
+        }
+
+        /// <summary>The different mission numbers (<c>mid</c>) on the node's parts, in part order, for a
+        /// log line ("4711", "4711,99", "none"). Pure.</summary>
+        internal static string DescribeMissionNumbers(ConfigNode vesselNode)
+        {
+            var numbers = new List<string>();
+            foreach (ConfigNode partNode in vesselNode.GetNodes("PART"))
+            {
+                string number = partNode.GetValue("mid");
+                if (!string.IsNullOrEmpty(number) && !numbers.Contains(number))
+                    numbers.Add(number);
+            }
+            return numbers.Count == 0 ? "none" : string.Join(",", numbers.ToArray());
         }
 
         /// <summary>The lowest and highest <c>launchID</c> on the node's parts, for a log line
@@ -823,6 +843,25 @@ namespace Parsek
                 }
             }
             return remapCount;
+        }
+
+        /// <summary>
+        /// Carries regenerated part persistentIds (<paramref name="pidMap"/>: old -> new, from
+        /// <see cref="RegeneratePartIdentities"/>) into the target of every strut and fuel line
+        /// (<c>PARTDATA</c> <c>tpersID</c>). Stock <c>CompoundPart.onStartComplete</c> finds the
+        /// target by <c>craftID</c> and <c>missionID</c>, and by this persistentId when the two
+        /// parts are of different launches: a stale one leaves a strut between two docked modules
+        /// loose. A zero value or one the map does not hold is left alone. Returns the values
+        /// rewritten. Pure.
+        /// </summary>
+        internal static int RemapCompoundPartTargets(ConfigNode spawnNode, Dictionary<uint, uint> pidMap)
+        {
+            if (spawnNode == null || pidMap == null || pidMap.Count == 0) return 0;
+            int count = 0;
+            foreach (ConfigNode partNode in spawnNode.GetNodes("PART"))
+                foreach (ConfigNode dataNode in partNode.GetNodes("PARTDATA"))
+                    RemapPidValue(dataNode, "tpersID", pidMap, ref count);
+            return count;
         }
 
         /// <summary>

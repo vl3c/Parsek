@@ -104,6 +104,10 @@ namespace Parsek
             catch (Exception) { return null; }
         }
 
+        /// <summary>The object the game prints its dates with: with <see cref="Calendar"/> it is all
+        /// a kept date text depends on besides its UT.</summary>
+        internal static object FormatterIdentity => ActiveFormatter();
+
         // Out of line so a headless caller compiles without KSPUtil's own initializer.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static IDateTimeFormatter ReadGameFormatterCore() => KSPUtil.dateTimeFormatter;

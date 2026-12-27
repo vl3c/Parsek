@@ -1309,7 +1309,13 @@ class SpecValidationRejectTests(unittest.TestCase):
         # key, rebound and read (KEY-1 / KEY-2).
         # 76 / 4 after SetVesselOrbit, an ADDITION by one: a non-active orbiting vessel moved
         # off its orbit on rails and back (LSD-5, todo LSD5-SEPRATRON-NO-PUSH).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 76)
+        # 77 / 4 after TrackingStationTerminate, an ADDITION by one: a player's Delete in the
+        # Tracking Station (TSD-1 / TSD-2).
+        # 78 / 4 after DifficultySettings, an ADDITION by one: the career's difficulty sliders
+        # through stock's own dialog, or read (DIF-1 to DIF-3).
+        # 79 / 4 after TrackingStationWarpToSpawn, an ADDITION by one: a ghost's popup in the
+        # Tracking Station and its Warp to Spawn button (TSW-1).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 79)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -8252,6 +8258,18 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "InfernalRobotics": 1,
             "KasLinks": 4,
         }),
+        # Both constituents run whole on other lanes (FAR-3, RW-6), so both are pinned whole.
+        "RF-28-refly-one-ship-fly-another-mission-refly-the-other": ("FLIGHT", {
+            "LeafVesselPlacement": 1,
+            "LedgerGroundTruth": 3,
+        }),
+        # 2026-12-27: LadderGhost and ForeignAnchor had no lane; the host has the second
+        # ship in orbit within 2.3 km that the second one needs.
+        "PRB-1-probes-released-one-by-one": ("FLIGHT", {
+            "LeafVesselPlacement": 1,
+            "LadderGhost": 1,
+            "ForeignAnchor": 1,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8268,6 +8286,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
+    # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -8547,6 +8566,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
                     self.assertIsNone(gap, "%s / %s accepts a vacuous batch: %s"
                                       % (sid, category, gap))
 
+    # Categories whose cells compare the lane's OWN save with the live world, so two lanes
+    # that batch one at the same scene prove two different things.
+    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement"}
+
     def test_no_two_members_at_one_scene_share_a_constituent(self):
         # Two lanes batching the same category at the same scene derive the same
         # tally and prove the same thing twice, at the cost of a second boot - the
@@ -8556,6 +8579,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         seen = {}   # {(scene, category): id}
         for sid, (scene, categories) in sorted(self.GROUP.items()):
             for category in sorted(categories):
+                if category in self.READS_THE_LANES_OWN_WORLD:
+                    continue
                 key = (scene, category)
                 self.assertNotIn(
                     key, seen,
@@ -15758,14 +15783,40 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-23-rewatch-ghost-past-section-tail",
         # Kerbin's terrain on a return, in a rewatch on the modded copy: the save comes back as it was.
         "MRW-18-rewatch-return-terrain-steam-mods",
+        # Three visits with a flight committed between them: each return gives back the save it left.
+        "MRW-25-two-rewatches-with-a-flight-between",
+        # A visit while a separation slot is open: the save, its rewind point included, comes back.
+        "MRW-26-rewatch-with-an-open-slot-then-refly",
+        # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
+        "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
+        # A rewatch while a supply route runs: its deliveries of the visit leave with the visit.
+        "MRW-28-rewatch-while-a-route-runs",
+        # A whole Mun mission watched to its own end: the save comes back as it was.
+        "MRW-29-whole-mun-mission-to-its-end",
+        # ] and [ over four released probes, one of them coasting: the save comes back as it was.
+        "MRW-30-probe-carrier-rewatched",
+        # A tug's mission through its dock with a station held back: the save comes back as it was.
+        "MRW-31-rewatch-a-mission-that-docks",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
         "RFF-6-c1-stock-warp-forward",
         "RFF-7-c1-save-load-mid-forward",
         "RFF-8-c1-soak-ten-cycles",
+        # Two played careers in one session: the first one's save is what it was left as.
+        "SWS-2-two-careers-in-one-session",
+        # Five flights in one session: each rewind's replay and the visit give the save back.
+        "SOAK-1-five-flights-in-one-session",
+        # An F9 to a quicksave made before a Rewind to Launch: the career is the quicksave again.
+        "LBR-1-f9-to-a-quicksave-from-before-the-rewind",
+        # Out to the main menu after a Rewind to Launch and back: the career is the one he left.
+        "RWL-1-rewind-then-main-menu-and-back",
+        # A new KSP process in the middle of a replay: the career is the one the old process saved.
+        "RWL-2-restart-in-the-middle-of-a-replay",
+        # A put-back ship flown on and rewound again: money, crew and ship are as after that flight.
+        "RWL-3-put-back-ship-flown-on-then-rewound-again",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -19313,7 +19364,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RadiatorOffToken", "ActivateToken", "ExplodeToken", "ChuteToken",
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
-                  "BreakWheelToken", "TakeDataToken", "CollectAllToken")
+                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -19335,11 +19386,11 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("=> kind != PartActionKind.Unknown && kind != PartActionKind.Undock\n"
                       "                && kind != PartActionKind.Decouple && kind != PartActionKind.ControlFrom\n"
                       "                && kind != PartActionKind.Explode && kind != PartActionKind.Transfer\n"
-                      "                && kind != PartActionKind.TakeData && kind != PartActionKind.CollectAll;",
+                      "                && kind != PartActionKind.TakeData && !IsContainerKind(kind);",
                       text)
         self.assertEqual(tuple(b for b in hlib.PARTACTION_BUTTON_VALUES
                                if b not in ("undock", "decouple", "controlfrom", "explode",
-                                            "transfer", "takedata", "collectall")),
+                                            "transfer", "takedata", "collectall", "takeall")),
                          hlib.PARTACTION_BUTTONS_ACCEPTING_ALL)
         # partPid= (any button) and the transfer-only resource=.
         self.assertIn('internal const string PartPidKey = "%s";' % hlib.PARTACTION_PART_PID_KEY,
@@ -19377,7 +19428,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
         # inherits it) and nothing else on the part, and counts the engine modules for its
         # engine-not-found gate.
         self.assertIn("if (!(module is ModuleEngines)) continue;", applier)
-        self.assertIn("radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind ? containerModules : -1", applier)
+        self.assertIn("radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind || takeAllKind ? containerModules : -1", applier)
         # The servo buttons press the hinge / rotation servo's own KSPAction, the one an
         # action group fires, on those two modules only.
         self.assertIn("if (!TestCommandPartAction.IsServoModuleName(module.moduleName)) continue;",
@@ -19394,7 +19445,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("c.WheelDamage.DamageWheel();", applier)
         self.assertIn("if (!(module is ModuleDeployablePart dp)) continue;", applier)
         self.assertIn("if (!(module is ModuleWheels.ModuleWheelDamage wd)) continue;", applier)
-        self.assertIn("breakKind ? breakModules : collectKind ? containerModules : -1", applier)
+        self.assertIn("breakKind ? breakModules : collectKind || takeAllKind ? containerModules : -1", applier)
         # takedata presses the experiment's own EVA "Take Data" event (unfocused-only, so its
         # guiActive is not read) with an EVA kerbal active; collectall presses the container's
         # own "Collect All" KSPAction; both count the receiving container around the press.
@@ -19403,6 +19454,13 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("module.Actions[TestCommandPartAction.CollectAllActionName]", applier)
         self.assertIn("if (!(module is ModuleScienceContainer container)) continue;", applier)
         self.assertIn("activeNow.FindPartModuleImplementing<ModuleScienceContainer>()", applier)
+        # takeall presses the container's own EVA "Take Data", after the refresh stock runs when
+        # the part menu opens, and asks takedata's question about the active vessel.
+        self.assertIn("if (!(module is ModuleScienceContainer source)) continue;", applier)
+        self.assertLess(applier.index("RefreshScienceContainerMenu(source);"),
+                        applier.index("if (takeAll != null && takeAll.active)"))
+        self.assertIn('GetMethod("updateModuleUI",', applier)
+        self.assertIn("if (kind == PartActionKind.TakeData || takeAllKind)", applier)
         self.assertIn("TestCommandPartAction.DecideScienceMoved(receiverBefore, receiverAfter)", applier)
         pure_rotor = self._source("TestCommands", "TestCommandPartAction.cs")
         self.assertIn('internal const string BreakPanelEventName = "breakPanels";', pure_rotor)
@@ -20097,7 +20155,7 @@ class CrewTransferSourceSyncTests(unittest.TestCase):
 
 
 class CycleVesselSourceSyncTests(unittest.TestCase):
-    """`CycleVessel`. Reads OUTSIDE harness/: the verb, the two arg keys, the two directions,
+    """`CycleVessel`. Reads OUTSIDE harness/: the verb, the three arg keys, the two directions,
     the refusal reasons and the outcome tokens (IN ORDER) of the comment-stripped
     TestCommands/TestCommandCycleVessel.cs, and the seam's hook into the cycle Prefix's own
     body, so the pre-launch validator and a spec's pinned outcome cannot drift from what the
@@ -20115,6 +20173,7 @@ class CycleVesselSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string Verb = "%s";' % hlib.CYCLEVESSEL_VERB, text)
         self.assertIn('internal const string DirectionKey = "%s";' % hlib.CYCLEVESSEL_DIRECTION_KEY, text)
         self.assertIn('internal const string ForceGhostKey = "%s";' % hlib.CYCLEVESSEL_FORCE_GHOST_KEY, text)
+        self.assertIn('internal const string KeyKey = "%s";' % hlib.CYCLEVESSEL_KEY_KEY, text)
         self.assertIn('internal const string DirectionNext = "%s";' % hlib.CYCLEVESSEL_DIRECTIONS[0], text)
         self.assertIn('internal const string DirectionPrev = "%s";' % hlib.CYCLEVESSEL_DIRECTIONS[1], text)
         self.assertEqual(list(hlib.CYCLEVESSEL_REASONS),
@@ -20136,6 +20195,14 @@ class CycleVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("VesselCycleReFlySwitchPatch.RunCycle(previous, report);", applier)
         self.assertIn("FlightGlobals.ForceSetActiveVessel(ghost)", applier)
 
+    def test_the_key_press_is_stocks_own_update(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.CycleVessel.cs")
+        self.assertIn('AccessTools.Method(typeof(VesselSwitching), "Update")', applier)
+        self.assertIn("VesselSwitchingUpdateMethod.Invoke(switcher, null);", applier)
+        patch = self._source("TestCommands", "CycleKeyInputPatch.cs")
+        self.assertIn("[HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKeyDown))]", patch)
+        self.assertIn("ParsekTestCommandAddon.IsArmed(", patch)
+
     def test_the_verb_is_registered_on_every_axis(self):
         verb = hlib.CYCLEVESSEL_VERB
         self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
@@ -20151,6 +20218,11 @@ class CycleVesselSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"direction": "prev"}))
         self.assertEqual([], v(0, {"direction": "next", "forceGhost": "true"}))
         self.assertEqual([], v(0, {"direction": "next", "forceGhost": False}))
+        self.assertEqual([], v(0, {"direction": "next", "key": "true"}))
+        self.assertEqual([], v(0, {"direction": "next", "key": "true", "forceGhost": "false"}))
+        self.assertIn("cyclevessel-key-arg-invalid", v(0, {"direction": "next", "key": "yes"})[0])
+        self.assertIn("cyclevessel-key-arg-invalid",
+                      v(0, {"direction": "next", "key": "true", "forceGhost": "true"})[0])
         self.assertIn("cyclevessel-direction-arg-missing", v(0, {})[0])
         self.assertIn("cyclevessel-direction-arg-invalid", v(0, {"direction": "Next"})[0])
         self.assertIn("cyclevessel-forceghost-arg-invalid",
@@ -20226,6 +20298,179 @@ class CleanVesselSourceSyncTests(unittest.TestCase):
         errs = v(0, {"pid": "1", "guid": g, "vessel": "x"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class TrackingStationTerminateSourceSyncTests(unittest.TestCase):
+    """`TrackingStationTerminate`. Reads OUTSIDE harness/: the verb, the arg key and the
+    refusal and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandTrackingStationTerminate.cs, and the applier's stock presses."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# TrackingStationTerminate tables moved; this mirror is vacuous: %s"
+                        % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_key_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandTrackingStationTerminate.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.TSTERMINATE_VERB, text)
+        self.assertIn('internal const string PidKey = "%s";' % hlib.TSTERMINATE_PID_KEY, text)
+        self.assertEqual(list(hlib.TSTERMINATE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.TSTERMINATE_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.TSTERMINATE_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_presses_stock_controls(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.TrackingStationTerminate.cs")
+        self.assertIn("ts.SetVessel(live, true);", applier)
+        self.assertIn("ts.DeleteButton.onClick.Invoke();", applier)
+        self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+        self.assertNotIn("onVesselTerminated.Fire", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.TSTERMINATE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator_runs_from_validate_spec(self):
+        v = hlib.validate_tracking_station_terminate_step
+        self.assertEqual([], v(0, {"pid": "4000000001"}))
+        self.assertEqual([], v(0, {"pid": "${ship.pid}"}))
+        self.assertIn("tsterminate-pid-arg-missing", v(0, {})[0])
+        for bad in ("0", "abc", "4294967296", "+5"):
+            self.assertIn("tsterminate-pid-arg-invalid", v(0, {"pid": bad})[0])
+        self.assertIn("silently ignored", v(0, {"pid": "1", "vessel": "x"})[0])
+        spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
+        steps = spec["driver"]["steps"]
+        steps.insert(len(steps) - 1, {"cmd": hlib.TSTERMINATE_VERB, "args": {}})
+        errors = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any("tsterminate-pid-arg-missing" in e for e in errors), errors)
+
+
+class TrackingStationWarpToSpawnSourceSyncTests(unittest.TestCase):
+    """`TrackingStationWarpToSpawn`. Reads OUTSIDE harness/: the verb, the arg key and the
+    refusal and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandTrackingStationWarpToSpawn.cs, and the applier's two clicks."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# TrackingStationWarpToSpawn tables moved; this mirror is vacuous: %s"
+                        % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_key_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandTrackingStationWarpToSpawn.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.TSWARP_VERB, text)
+        self.assertIn('internal const string RecKey = "%s";' % hlib.TSWARP_REC_KEY, text)
+        self.assertEqual(list(hlib.TSWARP_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.TSWARP_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.TSWARP_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_clicks_and_never_spawns_or_jumps(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.TrackingStationWarpToSpawn.cs")
+        self.assertIn('AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")', applier)
+        self.assertIn("SpaceTrackingIconClickMethod.Invoke(ts, new object[] { ghost });", applier)
+        self.assertIn("button.OptionInteractableCondition()", applier)
+        self.assertIn("DialogGuiButtonOptionSelectedMethod.Invoke(button, null);", applier)
+        for own in ("TimeJumpManager", "MaterializeSelectedGhost", "SpawnHandoff", "SetVessel("):
+            self.assertNotIn(own, applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.TSWARP_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator_runs_from_validate_spec(self):
+        v = hlib.validate_tracking_station_warp_to_spawn_step
+        self.assertEqual([], v(0, {"rec": "${a.bg0rec}"}))
+        self.assertIn("tswarp-rec-arg-missing", v(0, {})[0])
+        self.assertIn("silently ignored", v(0, {"rec": "x", "pid": "1"})[0])
+        spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
+        steps = spec["driver"]["steps"]
+        steps.insert(len(steps) - 1, {"cmd": hlib.TSWARP_VERB, "args": {}})
+        errors = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any("tswarp-rec-arg-missing" in e for e in errors), errors)
+
+
+class DifficultySettingsSourceSyncTests(unittest.TestCase):
+    """`DifficultySettings`. Reads OUTSIDE harness/: the verb, the arg keys and the refusal
+    and error reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandDifficultySettings.cs, and the applier's use of stock's dialog."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# DifficultySettings tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandDifficultySettings.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.DIFFICULTYSETTINGS_VERB, text)
+        for key in (hlib.DIFFICULTYSETTINGS_MULTIPLIER_KEYS + hlib.DIFFICULTYSETTINGS_SWITCH_KEYS):
+            self.assertIn('internal const string %sKey = "%s";' % (key[0].upper() + key[1:], key), text)
+        self.assertEqual(list(hlib.DIFFICULTYSETTINGS_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.DIFFICULTYSETTINGS_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.DIFFICULTYSETTINGS_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_uses_stock_dialog_and_its_own_gate(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.DifficultySettings.cs")
+        self.assertIn("DifficultyOptionsMenu.Create(", applier)
+        self.assertIn("advanced.Interactible(member, pars)", applier)
+        self.assertIn("TestCommandDifficultySettings.AcceptLabelTag", applier)
+        self.assertNotIn("OnDifficultySettingsDismiss.Fire", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.DIFFICULTYSETTINGS_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator_runs_from_validate_spec(self):
+        v = hlib.validate_difficulty_settings_step
+        self.assertEqual([], v(0, {}))
+        self.assertEqual([], v(0, {"fundsGain": "0.5", "repLoss": "1.3", "crewRespawn": "false"}))
+        self.assertEqual([], v(0, {"scienceGain": "10", "allowNegative": "true"}))
+        for bad in ("0", "0.55", "10.1", "-1", "1e1", "x"):
+            with self.subTest(value=bad):
+                self.assertIn("difficultysettings-multiplier-arg-invalid", v(0, {"fundsGain": bad})[0])
+        for bad in (True, "True", "yes", ""):
+            self.assertIn("difficultysettings-switch-arg-invalid", v(0, {"crewRespawn": bad})[0])
+        self.assertIn("silently ignored", v(0, {"respawnTimer": "1"})[0])
+        spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
+        steps = spec["driver"]["steps"]
+        steps.insert(len(steps) - 1, {"cmd": hlib.DIFFICULTYSETTINGS_VERB, "args": {"repGain": "11"}})
+        errors = hlib.validate_spec(spec, load_registry()).errors
+        self.assertTrue(any("difficultysettings-multiplier-arg-invalid" in e for e in errors), errors)
 
 
 class CheatTeleportSourceSyncTests(unittest.TestCase):
@@ -21011,6 +21256,8 @@ class SoakVerifierWiringTests(unittest.TestCase):
 
     SOAK_ARMED_SPECS = {
         "RFF-8-c1-soak-ten-cycles",
+        # Five different flights in one session: rows and files grow by what a flight adds.
+        "SOAK-1-five-flights-in-one-session",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -25641,13 +25888,13 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections", "goto", "watch"),
+             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):
@@ -26355,6 +26602,49 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                 self.assertEqual(observed, pinned,
                                  "%s: the pinned describe echoes and the states its own "
                                  "steps produce have drifted" % name)
+
+
+class SecondSaveTests(unittest.TestCase):
+    """``fixture.secondSaveTemplate``: the second career of a two-career lane (SWS-2)."""
+
+    OTHER = "fixtures/saves/career-earned-ksc-jeb-home"
+
+    @staticmethod
+    def _load(save):
+        return {"cmd": "LoadGame", "args": {"save": save, "name": "persistent"}}
+
+    def _errors(self, template, *saves):
+        return hlib.validate_second_save({hlib.SECOND_SAVE_KEY: template}, "career-a",
+                                         [self._load(s) for s in saves])
+
+    def test_absent_key_is_silent(self):
+        self.assertEqual([], hlib.validate_second_save({}, "career-a", [self._load("${runSave}")]))
+
+    def test_a_committed_save_that_a_step_loads_is_accepted(self):
+        self.assertEqual("career-a-b", hlib.second_save_name("career-a"))
+        self.assertEqual([], self._errors(self.OTHER, "${runSave}", "career-a-b"))
+
+    def test_a_template_outside_the_committed_saves_is_refused(self):
+        for bad in ("fixtures/local-saves/c1", "fixtures/saves/../x", "fixtures/saves/a/b", "", 3):
+            errs = self._errors(bad, "career-a-b")
+            self.assertEqual(1, len(errs), bad)
+            self.assertIn("must be a committed save", errs[0])
+
+    def test_the_run_saves_own_template_is_refused(self):
+        errs = self._errors("fixtures/saves/career-a", "career-a-b")
+        self.assertEqual(1, len(errs))
+        self.assertIn("run save's own template", errs[0])
+
+    def test_a_second_save_nothing_loads_is_refused(self):
+        errs = self._errors(self.OTHER, "${runSave}")
+        self.assertEqual(1, len(errs))
+        self.assertIn("no LoadGame step has save='career-a-b'", errs[0])
+
+    def test_validate_spec_runs_the_check(self):
+        spec = load_toml(os.path.join(SCENARIOS_DIR, "SWS-2-two-careers-in-one-session.toml"))
+        self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
+        spec["fixture"][hlib.SECOND_SAVE_KEY] = spec["fixture"]["saveTemplate"]
+        self.assertFalse(hlib.validate_spec(spec, load_registry()).ok)
 
 
 class LocalFixtureTemplateTests(unittest.TestCase):

@@ -76,6 +76,8 @@ namespace Parsek
             {
                 clearedMarkerSessionId = marker.SessionId;
                 LogMarkerInvalid(marker, validation.Reason, validation.Details);
+                // The loaded world is the session's: the ships its start took out are not in it.
+                ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: true, sessionEnd: "invalid-marker");
                 scenario.ClearActiveReFlySessionMarker("marker-cleared");
                 // The session-scoped prune hand-over dies with the session it
                 // belonged to (see ReFlyProvisionalRetirement): reaching this

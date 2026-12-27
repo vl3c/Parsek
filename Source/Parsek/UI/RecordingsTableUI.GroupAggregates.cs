@@ -489,7 +489,8 @@ namespace Parsek
             string groupName, string rootBlockKey, List<int> absorbedMembers)
         {
             bool absorbed = absorbedMembers != null;
-            if (!UpdateEnclosingSuppressionCache(lastRootBlockAbsorbedByGroup, groupName, absorbed))
+            if (!UpdateEnclosingSuppressionCache(lastRootBlockAbsorbedByGroup, groupName, absorbed)
+                || !rootBlockLines.Print())
                 return;
             ParsekLog.Verbose("UI", absorbed
                 ? $"Group '{groupName}': the launched vessel's block is drawn as the folder's own rows "

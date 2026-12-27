@@ -482,7 +482,8 @@ namespace Parsek.Tests
             List<RecordingSupersedeRelation> supersedes,
             HashSet<string> universe)
         {
-            var index = EffectiveState.BuildRecordingIdIndex();
+            var index = new Dictionary<string, Recording>(StringComparer.Ordinal);
+            EffectiveState.FillRecordingIdIndex(index);
             long budget = SingleWalkReadBudget(universe.Count, supersedes.Count);
 
             for (int i = 0; i < g.ProbeIds.Count; i++)

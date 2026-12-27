@@ -1493,6 +1493,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "minmus-station-recorded": (
             3421361342,   # `Minmus Station`, as the recorded undock cut it loose
         ),
+        # MINE-18 empties the miner's fuel tank for its own ISRU and fills its two
+        # monopropellant tanks as ballast.
+        "miner-rover-relay": (
+            110406740,    # `Mining Rover RC`, the active vessel
+        ),
         # LSD-19 empties the Depot far enough for the route's whole cargo.
         "depot-route-recorded": (
             3620499050,   # `Depot`, the station round Kerbin
@@ -1535,6 +1540,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # SPW-1 / SPW-3 remove the index-0 asteroid so the Space Center save after the
         # strip focuses the first `Duna Rocket Debris` (1165394793, Kerbin orbit).
         "laythe-park-nerv": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
+        # SPW-13 removes the same asteroid (build_left_ship_stacks.ROCK), as SAT-1 does.
+        "minmus-crossing-stack": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
         ),
         "tylo-park-nerv": (

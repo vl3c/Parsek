@@ -1027,6 +1027,7 @@ namespace Parsek
 
             string sessionId = marker.SessionId;
             CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:merged");
+            ParsekScenario.KeepSessionTreeReplaying(marker, provisional, duringLoad: false, sessionEnd: "merged");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             // The prune's hand-over slot is session-scoped state, so it dies with
             // the marker (dropped by ClearActiveReFlySessionMarker above - the
@@ -3227,13 +3228,11 @@ namespace Parsek
         /// NO merge journal, deliberately. <see cref="MergeJournalOrchestrator"/>'s
         /// checkpoints exist to make a multi-step DURABLE mutation atomic
         /// (migrate → split → rows → tombstones → MergeState flip → RP reap). This
-        /// route writes none of those. Its mutations are clearing the marker and
-        /// re-homing the retired provisional's ledger tags
-        /// (<see cref="Ledger.ClearRecordingTagForRecording"/>), and BOTH are
-        /// crash-safe without a journal: a crash before the next save leaves exactly
-        /// the pre-fix state, which <see cref="LoadTimeSweep"/> already reconciles,
-        /// and the re-home is idempotent (clearing an already-cleared tag is a no-op)
-        /// so re-running it after a crash converges rather than compounding. Opening
+        /// route writes none of those. Its mutations are clearing the marker, dropping the
+        /// retired provisional's crew rows and re-homing its other ledger tags
+        /// (<see cref="Ledger.ClearRecordingTagForRecording"/>), all in memory until the ONE
+        /// save the merge dialog makes after them, so disk holds either the state before the
+        /// merge, with the session still live, or the finished one. Opening
         /// a journal for it would add five synchronous saves and a Begin-rollback
         /// window around a no-op — and the origin split it performs at step 1.5 would
         /// carve HEAD / TIP out of a recording that nothing is going to supersede.
@@ -3340,10 +3339,19 @@ namespace Parsek
             // the same shape PreserveIrreversibleLiveGameplayOnDiscard produces. Accepted
             // exposure: the untagged row becomes eligible for PruneOrphanActionsAfterUT,
             // identical to the exposure the existing discard re-home already accepts.
+            // A crew row says who flew the recording, so it goes with it: untagged it would
+            // hold the crew for a flight that never was.
+            int crewRowsRemoved = string.IsNullOrEmpty(retired.RecordingId)
+                ? 0
+                : Ledger.RemoveWhere(
+                    a => a.Type == GameActionType.KerbalAssignment
+                        && string.Equals(a.RecordingId, retired.RecordingId, StringComparison.Ordinal),
+                    "refly-concluded-no-supersede").Count;
             int tagsCleared = Ledger.ClearRecordingTagForRecording(retired.RecordingId);
 
             ClearPreReFlyAnchorSnapshotsForSession(marker.SessionId);
             CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:concluded-no-supersede");
+            ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: "concluded-no-supersede");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.BumpSupersedeStateVersion();
             ReFlyRevertButtonGate.Apply("SupersedeCommit:concluded-no-supersede");
@@ -3357,6 +3365,7 @@ namespace Parsek
                 $"rows={rowsWritten.ToString(ic)} " +
                 $"tombstones={tombstonesWritten.ToString(ic)} " +
                 $"ledgerTagsCleared={tagsCleared.ToString(ic)} " +
+                $"crewRowsRemoved={crewRowsRemoved.ToString(ic)} " +
                 $"{DescribeSupersedePayload(retired)} — the attempt produced nothing the " +
                 "timeline could play, so the origin stays effective and the session is " +
                 "concluded here rather than left for the load-time sweep");

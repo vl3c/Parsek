@@ -515,6 +515,8 @@ namespace Parsek
             // Hold back every vessel of the rewind's world the committed future uses after the
             // rewind (rewind design 10.13, flight recorder design 12.5 / 20.3), in every scene.
             ApplyRewindVesselHolds(RewindContext.RewindAdjustedUT);
+            RemoveWaitingShipsTheHoldMissed(
+                HighLogic.CurrentGame?.flightState?.protoVessels, RewindContext.RewindSaveInventory);
 
             // The time-axis complement of the holds (todo REWIND-MIRROR-VESSELS-NOT-REMOVED): a
             // vessel of the rewind save that committed history the save does not hold says left

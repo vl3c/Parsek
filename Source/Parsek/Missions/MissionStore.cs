@@ -449,7 +449,8 @@ namespace Parsek
         /// to <paramref name="currentUT"/> so the span clock phases from this moment: every enable
         /// (including the first, and every re-enable after a disable) restarts the looped mission
         /// from the recording's start instead of resuming mid-phase. The same stamp asks for the true
-        /// transfer windows (<see cref="Mission.LoopTrueWindowsFromUT"/>). Disabling only clears the
+        /// transfer windows (<see cref="Mission.LoopTrueWindowsFromUT"/>) and the timing rules of 1.0.7
+        /// (<see cref="Mission.LoopRules107FromUT"/>). Disabling only clears the
         /// target's flag and leaves the stale anchor in place (the next enable overwrites it).
         /// </summary>
         internal static void SetLoopEnabled(Mission target, bool on, double currentUT,
@@ -463,7 +464,7 @@ namespace Parsek
                     out int clearedCrossTree, "SetLoopEnabled");
                 target.LoopPlayback = true;
                 target.LoopAnchorUT = currentUT;
-                target.LoopTrueWindowsFromUT = currentUT;
+                target.LoopTrueWindowsFromUT = target.LoopRules107FromUT = currentUT;
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop ON for '{target.Name}' (tree={target.TreeId}); " +
@@ -489,7 +490,8 @@ namespace Parsek
         /// Mission Rewatch, which goes back on purpose and puts the save back when it ends.
         /// The date today's launch timing counts from (<see cref="Mission.LoopTrueWindowsFromUT"/>) goes
         /// back with it, and a running loop that has none yet, or one older than its switch-on (a build
-        /// that does not know the date switched it on), gets the clock. Returns the number of loops whose
+        /// that does not know the date switched it on), gets the clock; so does
+        /// <see cref="Mission.LoopRules107FromUT"/>. Returns the number of loops whose
         /// start date moved.
         /// </summary>
         internal static int RestampLoopsAheadOfClock(double clockUT, bool rewatchActive, string reason)
@@ -507,8 +509,17 @@ namespace Parsek
                 Mission m = missions[i];
                 if (m == null || !m.LoopPlayback)
                     continue;
-                double timedFromUT = m.LoopTrueWindowsFromUT;
-                if (double.IsNaN(timedFromUT) || timedFromUT < m.LoopAnchorUT || timedFromUT > clockUT)
+                double timedFromUT = m.LoopTrueWindowsFromUT, rulesFromUT = m.LoopRules107FromUT;
+                bool FollowsTheClock(double fromUT) => double.IsNaN(fromUT) || fromUT < m.LoopAnchorUT || fromUT > clockUT;
+                if (FollowsTheClock(rulesFromUT))
+                {
+                    ParsekLog.Info("Mission",
+                        $"the 1.0.7 timing rules (laps before a landing and docked stays left out) hold for '{m.Name}' (tree={m.TreeId}) from " +
+                        $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} on " +
+                        $"(was {rulesFromUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) reason={reason}");
+                    m.LoopRules107FromUT = clockUT;
+                }
+                if (FollowsTheClock(timedFromUT))
                 {
                     ParsekLog.Info("Mission",
                         $"loop launch timing of '{m.Name}' (tree={m.TreeId}) counts from " +

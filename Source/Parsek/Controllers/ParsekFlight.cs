@@ -922,6 +922,7 @@ namespace Parsek
                 + " absorbed; its destroy is no unrecorded departure");
             // It now leaves the world with whatever vessel holds its root part.
             ParsekScenario.NoteUnrecordedDockAbsorption(from, to);
+            ParsekScenario.NoteStockFateVesselMerged(from, to, "couple");
         }
 
         private bool IsDockAbsorption(uint pid)
@@ -1430,6 +1431,8 @@ namespace Parsek
             engine.IsPlacedGroundPart = GroundPartPlacement.IsCommittedPlacedPartMember;
             // A chain seam hands the ended piece's ghost to the next piece (todo SEAM-GHOST-HANDOVER).
             engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
+            // A breakup's ending explodes only the parts no piece carries on.
+            engine.ResolvePartsCarriedOn = BreakupCarriedParts.OfEnding;
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.

@@ -636,7 +636,9 @@ class RealTreeSemanticTests(unittest.TestCase):
         # (the reconcile helpers and their log-once state moved to
         # PostWalkActionReconciler, which leaves the residue): greedy 124,
         # replayed 124. Tightened to 123 with the Route Trim window (measured
-        # 123 on its Debug build merged with main 2026-12-13).
+        # 123 on its Debug build merged with main 2026-12-13). Tightened to 122
+        # when the Recordings tab's kept tree and row texts became plain data
+        # (2026-12-27).
         # History of the same pair: 250 under the text
         # bound 272 (62d9b1b56) and 263 (be2512a0d; W1b deleted the false
         # text edge ReFlyInvokeHold -> Hold, which moved the text residue 9
@@ -647,7 +649,7 @@ class RealTreeSemanticTests(unittest.TestCase):
         # it. Tighten the bound to the measured value in the PR that lowers
         # it; never loosen it, not even for a new type that only splits a
         # residue member.
-        self.assertLessEqual(semantic.ratchet_residue(self.result["semanticMeasure"]), 123)
+        self.assertLessEqual(semantic.ratchet_residue(self.result["semanticMeasure"]), 122)
 
 if __name__ == "__main__":
     unittest.main()

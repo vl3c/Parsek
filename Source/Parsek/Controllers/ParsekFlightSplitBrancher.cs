@@ -2360,6 +2360,8 @@ namespace Parsek
 
         internal void OnCrewBoardVessel(GameEvents.FromToAction<Part, Part> data)
         {
+            // Whatever the recorder state: stock destroys the boarding kerbal's vessel after this.
+            ParsekScenario.NoteStockFateVesselMerged(data.from?.vessel, data.to?.vessel, "board");
             RecorderStateLog.RecState("OnCrewBoardVessel:entry", host.CaptureRecorderState());
             if (host.activeTree == null)
             {

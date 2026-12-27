@@ -92,7 +92,6 @@ steps = [
   { cmd = "UiAction",          args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rf25-empty-recordings" },                expect = "OK" },
   { cmd = "DumpGuiTree",       args = { label = "rf25-empty-recordings" },                expect = "OK" },
-  # The Missions tab must cope with a recording of no length.
   { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
   { cmd = "UiAction",          args = { op = "find", window = "missions", text = "Fly" },  expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rf25-empty-missions" },                   expect = "OK" },
@@ -124,9 +123,9 @@ D14 = ["scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The three injected ones, act 3's attempt with no points (a merge keeps it as a recording of its
-# own, todo EMPTY-REFLY-LEAVES-A-ROW; the load before act 4 keeps what was merged) and act 4's.
-count = { min = 5, max = 5 }
+# The three injected ones and act 4's. Act 3's attempt has no points, and its merge keeps no
+# recording of it (todo EMPTY-REFLY-LEAVES-A-ROW; the load before act 4 keeps what was merged).
+count = { min = 4, max = 4 }
 
 [expectations.rewind]
 # Report-only until a reading run; the log contracts below gate the same facts.
@@ -143,10 +142,10 @@ required  = [
   "rf25-discarded-1-false-true",
   # The offer is drawn again at the Space Center after the discard.
   "rf25-discarded-1-false-true[\\s\\S]*Re-Fly #[0-9]+ \"B9 Upper B\": showing Fly and Seal on a safely ended ship[\\s\\S]*rf25-empty-",
-  # An attempt with no recording replaces nothing and seals nothing. The ship's row then sits in a
-  # closed two-row block, which no seam step opens, so the button itself is not read here:
-  # `SupersedeCommitTests.ReFlyMerge_OfAnAttemptThatRecordedNothing_KeepsFlyOnTheSafeShip` holds it.
-  "rf25-discarded-1-false-true[\\s\\S]*Auto-seal skipped slot=0 [\\s\\S]*rf25-empty-1-false-true",
+  # An attempt with no recording replaces nothing, seals nothing and leaves no row: the ship's own
+  # row is not in a block, and its button is drawn again.
+  "rf25-discarded-1-false-true[\\s\\S]*outcome=concluded-no-supersede [\\s\\S]*Empty Re-Fly attempt concluded [^\\r\\n]*saved=True filesRemoved=True[\\s\\S]*rf25-empty-1-false-true",
+  "rf25-empty-1-false-true[\\s\\S]*Re-Fly #[0-9]+ \"B9 Upper B\": showing Fly and Seal on a safely ended ship[\\s\\S]*rf25-merged-",
   "rf25-empty-1-false-true[\\s\\S]*Added [1-9][0-9]* supersede relations for subtree rooted at [\\s\\S]*Auto-sealed re-fly slot=0 [\\s\\S]*rf25-merged-",
   # The merged slot is closed for good, the crashed booster's is still open.
   "rf25-merged-1-false-true",

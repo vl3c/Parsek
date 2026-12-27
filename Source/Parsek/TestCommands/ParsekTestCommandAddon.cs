@@ -1122,6 +1122,26 @@ namespace Parsek.TestCommands
                 TryCompleteTrackingStationRecover(now);
                 return;
             }
+            // TrackingStationTerminate, in the .TrackingStationTerminate.cs partial: select,
+            // Delete, confirm, each a stock control.
+            if (completionVerb == TestCommandTrackingStationTerminate.Verb)
+            {
+                TryCompleteTrackingStationTerminate(now);
+                return;
+            }
+            // TrackingStationWarpToSpawn, in the .TrackingStationWarpToSpawn.cs partial: the
+            // popup, its button, then the ship and stock's selection.
+            if (completionVerb == TestCommandTrackingStationWarpToSpawn.Verb)
+            {
+                TryCompleteTrackingStationWarpToSpawn(now);
+                return;
+            }
+            // DifficultySettings, in the .DifficultySettings.cs partial: the change's dialog.
+            if (completionVerb == TestCommandDifficultySettings.Verb)
+            {
+                TryCompleteDifficultySettings(now);
+                return;
+            }
             // The Tracking Station route, in the .TrackingStationRoute.cs partial: the stock
             // control pressed once usable, answered once the destination scene settled.
             if (completionVerb == TestCommandTrackingStationRoute.GoVerb
@@ -1475,7 +1495,10 @@ namespace Parsek.TestCommands
             recoverIntoReFlyDialog = false;
             RemoveTsRecoverListeners();
             RemoveKscRecoverListeners();
+            RemoveTsTerminateListener();
             RemoveCleanVesselListeners();
+            // A difficulty dialog left open holds every control lock.
+            ResetDifficultySettingsState();
             // A fly-site click's scene-load listener must never outlive its command either.
             RemoveFlyClickListener();
             // A DriveVessel callback must never outlive its command either: a stale one
@@ -1673,6 +1696,7 @@ namespace Parsek.TestCommands
                 // Far watch: the H7 refusal while a drone exists or the controller runs.
                 FarWatchActive = CameraDroneIdentity.Exists
                     || (flight != null && flight.farWatch != null && flight.farWatch.IsRunning),
+                RewatchRunning = RewatchHooks.CallIsRunning(),
             };
         }
 
@@ -1935,6 +1959,15 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.MenusKey(ParsedCommand cmd) => MenusKeyImpl(cmd);
         // SetVesselOrbit: body in ParsekTestCommandAddon.SetVesselOrbit.cs.
         void ITestCommandExecutor.SetVesselOrbit(ParsedCommand cmd) => SetVesselOrbitImpl(cmd);
+        // TrackingStationTerminate: body + two-phase completion in
+        // ParsekTestCommandAddon.TrackingStationTerminate.cs.
+        void ITestCommandExecutor.TrackingStationTerminate(ParsedCommand cmd) => TrackingStationTerminateImpl(cmd);
+        // DifficultySettings: body + two-phase change completion in
+        // ParsekTestCommandAddon.DifficultySettings.cs.
+        void ITestCommandExecutor.DifficultySettings(ParsedCommand cmd) => DifficultySettingsImpl(cmd);
+        // TrackingStationWarpToSpawn: body + two-phase completion in
+        // ParsekTestCommandAddon.TrackingStationWarpToSpawn.cs.
+        void ITestCommandExecutor.TrackingStationWarpToSpawn(ParsedCommand cmd) => TrackingStationWarpToSpawnImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -2028,6 +2061,9 @@ namespace Parsek.TestCommands
                 case "CheatTeleport": exec.CheatTeleport(cmd); break;
                 case "MenusKey": exec.MenusKey(cmd); break;
                 case "SetVesselOrbit": exec.SetVesselOrbit(cmd); break;
+                case "TrackingStationTerminate": exec.TrackingStationTerminate(cmd); break;
+                case "DifficultySettings": exec.DifficultySettings(cmd); break;
+                case "TrackingStationWarpToSpawn": exec.TrackingStationWarpToSpawn(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
