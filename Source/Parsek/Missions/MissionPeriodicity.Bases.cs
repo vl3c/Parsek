@@ -40,7 +40,8 @@ namespace Parsek
             Dictionary<string, VesselAnchorInfo> anchors,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             uint selfPid, string selfGuid,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, string missionTag, out List<string> taken)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, string missionTag, out List<string> taken,
+            OwnShips ownShips = null)
         {
             taken = new List<string>();
             if (anchors == null || anchors.Count == 0 || memberWindows == null || committed == null)
@@ -48,7 +49,7 @@ namespace Parsek
             var met = new List<MetVessel>();
             foreach (var kv in anchors)
             {
-                if (ResolveAnchorCandidate(kv.Value, selfPid, selfGuid, committed,
+                if (ResolveAnchorCandidate(kv.Value, selfPid, selfGuid, ownShips, committed,
                         out uint pid, out string guid, out _, out _) != AnchorCandidateOutcome.Resolved)
                     continue;
                 MetVessel vessel = met.Find(m => IsSameAnchorIdentity(m.Pid, m.Guid, pid, guid));

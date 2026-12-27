@@ -38,9 +38,9 @@ tier = "operator"
 # `rover-route-recorded`: save UT 979.48, focus rover B pid 313889796, funds 500000,
 # science 100, rep 0, empty ledger). The loop is on tree A 6a2d7247996a43159a7b9f7595de708d
 # (one recording 3582d724892245c8939f6a354baff278, vessel A, Landed ~20 m from rover B, so
-# its ghost is inside the watch range). LX-1's header has the clock: Auto timing
-# self-overlaps the member (30 s launches over a 39.66 s span), so a ghost exists at
-# every instant after the anchor, and WarpToUT 1000 clears any phase-locked anchor.
+# its ghost is inside the watch range). LX-1's header has the clock. One
+# ship at a time (since 2026-12-27) launches at 982.54 and flies until 1023.30; the lane
+# watches it from 1000 to about 1004. The next one leaves at 1027.54.
 #
 # THE FLIGHT:
 #   boot     LoadGame (FLIGHT on rover B), kill pair, settings (verbose + ghostRenderTracing).

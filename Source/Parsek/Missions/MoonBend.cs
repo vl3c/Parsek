@@ -12,7 +12,7 @@ namespace Parsek
     /// longer or shorter (<see cref="MoonLaunch.Way"/>), and past the edge as recorded again. On the way back the other way round. Everything is worked out as if the path
     /// stood still and the moon had moved: the caller turns the result with the rest of the path. Pure.
     /// </summary>
-    internal sealed class MoonBend
+    internal sealed partial class MoonBend
     {
         /// <summary>How far a ship's velocity against the moon may step at the edge of its space, as a share
         /// of it: about 45 degrees.</summary>
@@ -80,6 +80,8 @@ namespace Parsek
             public double EdgeStep;
             /// <summary>How much longer than recorded the coast takes.</summary>
             public double ExtraSeconds;
+            /// <summary>The ship's state at the moon's edge, of a coast with a <see cref="Burn"/> before it.</summary>
+            public Vector3d EdgePosition, EdgeVelocity;
         }
 
         /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
@@ -141,10 +143,19 @@ namespace Parsek
             double sideTurn = moonSideTurnRadians - pathTurnRadians;
             Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
             Vector3d wanted = Turn(moonVelocity, -pathTurnRadians) + Turn(edgeVelocity, sideTurn);
+            Vector3d beforeTheBurn = default;
+            if (Burn != null)
+            {
+                aim.EdgePosition = edge;
+                aim.EdgeVelocity = wanted;
+                if (!Burn.TryFly(aim.EdgePosition, aim.EdgeVelocity, CrossingUT, gravParameter, out edge, out beforeTheBurn))
+                    return false;
+                wanted = beforeTheBurn + Burn.Recorded;
+            }
             Vector3d from = Arrives ? jointPosition : edge, to = Arrives ? edge : jointPosition;
             if (GoesFree)
                 return TryGoFree(edge, wanted, ref aim);
-            if (!UvLambert.Solve(gravParameter, from, to, EndUT - StartUT + way.ExtraSeconds, true,
+            if (!UvLambert.Solve(gravParameter, from, to, EndUT - AimedFromUT + way.ExtraSeconds, true,
                     Vector3d.Cross(jointPosition, jointVelocity), out Vector3d leaving, out Vector3d arriving))
                 return false;
             if (Vector3d.Dot(from, leaving) < 0.0 && Vector3d.Dot(to, arriving) > 0.0
@@ -156,6 +167,9 @@ namespace Parsek
             aim.Velocity = planetTilt?.Inverse().Rotate(leaving) ?? leaving;
             aim.BurnMetersPerSecond = ((Arrives ? leaving : arriving) - jointVelocity).magnitude;
             aim.EdgeStep = ((Arrives ? arriving : leaving) - wanted).magnitude / edgeVelocity.magnitude;
+            // Of the burn that stays only what it takes more than the recorded one is a cost of the aim.
+            if (Burn != null)
+                aim.BurnMetersPerSecond += Math.Max(0.0, (leaving - beforeTheBurn).magnitude - Burn.Recorded.magnitude);
             return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);
         }
 
@@ -169,17 +183,17 @@ namespace Parsek
         // Where the recorded orbit would have come lowest says nothing when the ship was never there: a probe passes Pol on
         // its way down to Jool and its record ends long before.
         private bool GoesTooLow(Vector3d position, Vector3d velocity, double extraSeconds)
-            => !(LowestOn(position, velocity, StartUT, EndUT + extraSeconds)
+            => !(LowestOn(position, velocity, AimedFromUT, EndUT + extraSeconds)
                 >= Math.Min(GroundRadius, 0.9 * LowestOn(jointPosition, jointVelocity, JointUT, EndUT)));
 
-        // The lowest place from StartUT to `untilUT` on the orbit the ship is on at `atUT`.
+        // The lowest place from AimedFromUT to `untilUT` on the orbit the ship is on at `atUT`.
         private double LowestOn(Vector3d position, Vector3d velocity, double atUT, double untilUT)
         {
             if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, atUT, out TwoBodyOrbit orbit))
                 return 0.0;
-            if (BallisticExtrapolator.TryGetNextPeriapsisUT(orbit, StartUT, untilUT, out _))
+            if (BallisticExtrapolator.TryGetNextPeriapsisUT(orbit, AimedFromUT, untilUT, out _))
                 return orbit.PeriapsisRadius;
-            orbit.GetStateAtUT(StartUT, out Vector3d first, out _);
+            orbit.GetStateAtUT(AimedFromUT, out Vector3d first, out _);
             orbit.GetStateAtUT(untilUT, out Vector3d last, out _);
             return Math.Min(first.magnitude, last.magnitude);
         }
@@ -188,16 +202,21 @@ namespace Parsek
         /// of the coast, which no neighbour has: the rest of the recorded coast keeps the epoch of the edge, and the
         /// map check tells which of two orbits is drawn by the epoch (<c>MapRenderProbe</c>, its prior-seed frame).</summary>
         internal bool TryWriteSegment(in Aim aim, string planetName, out OrbitSegment segment)
-            => TryWriteSegment(aim, planetName, 0.0, StartUT, EndUT, out segment);
+            => TryWriteSegment(aim, planetName, 0.0, AimedFromUT, EndUT, out segment);
 
         // `aheadSeconds`: how much further along the coast the ship is than at a recorded instant.
         private bool TryWriteSegment(
             in Aim aim, string planetName, double aheadSeconds, double startUT, double endUT, out OrbitSegment segment)
         {
             segment = default;
-            if (!(endUT > startUT) || !TwoBodyOrbit.TryCreate(
-                    aim.Position, aim.Velocity, gravParameter, StartUT - aheadSeconds, out TwoBodyOrbit orbit))
-                return false;
+            return endUT > startUT && TwoBodyOrbit.TryCreate(
+                    aim.Position, aim.Velocity, gravParameter, AimedFromUT - aheadSeconds, out TwoBodyOrbit orbit)
+                && TryWriteSegment(orbit, planetName, startUT, endUT, out segment);
+        }
+
+        private bool TryWriteSegment(TwoBodyOrbit orbit, string planetName, double startUT, double endUT, out OrbitSegment segment)
+        {
+            segment = default;
             double middleUT = 0.5 * (startUT + endUT);
             orbit.GetStateAtUT(middleUT, out Vector3d position, out Vector3d velocity);
             if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, middleUT, out orbit))
@@ -218,7 +237,9 @@ namespace Parsek
         {
             double changesAt = ChangesAtUT(aim.ExtraSeconds);
             bool one = aim.ExtraSeconds == 0.0;
-            if (!TryWriteSegment(aim, planetName, 0.0, StartUT, one ? EndUT : changesAt, out OrbitSegment segment))
+            if (Burn != null && !TryAddUntilTheBurn(aim, planetName, into))
+                return false;
+            if (!TryWriteSegment(aim, planetName, 0.0, AimedFromUT, one ? EndUT : changesAt, out OrbitSegment segment))
                 return false;
             into.Add(segment);
             if (one)
@@ -239,12 +260,17 @@ namespace Parsek
         /// <summary>Everything but the moon that the answers of <see cref="TryAim"/> and their price are worked out
         /// from. Pure.</summary>
         internal double[] Numbers()
-            => new[]
+        {
+            var numbers = new List<double>
             {
                 Arrives ? 1.0 : 0.0, GoesFree ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, GroundRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
                 jointPosition.x, jointPosition.y, jointPosition.z, jointVelocity.x, jointVelocity.y, jointVelocity.z,
                 edgePosition.x, edgePosition.y, edgePosition.z, edgeVelocity.x, edgeVelocity.y, edgeVelocity.z,
             };
+            if (Burn != null)
+                numbers.AddRange(Burn.Numbers());
+            return numbers.ToArray();
+        }
 
         /// <summary>Turns a vector about the planet's axis (z of the stored element frame).</summary>
         internal static Vector3d Turn(Vector3d v, double radians)
@@ -260,6 +286,7 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
             return (Arrives ? "to" : GoesFree ? "freeFrom" : "from") + " ship=" + Ship.ToString(ic) + " burnUT=" + JointUT.ToString("F1", ic)
                 + " edgeUT=" + CrossingUT.ToString("F1", ic)
+                + (Burn == null ? "" : " keepsBurnUT=" + Burn.UT.ToString("F1", ic) + " of=" + Burn.Recorded.magnitude.ToString("F1", ic) + "m/s")
                 + " burn<=" + DearestBurn.ToString("F1", ic) + "m/s";
         }
     }

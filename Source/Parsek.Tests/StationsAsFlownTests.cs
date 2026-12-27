@@ -354,7 +354,8 @@ namespace Parsek.Tests
             f.Source.Station = StationFor(kind);
             GhostPlaybackLogic.LoopUnitSet set = Build(f, LoopMission());
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(set.UnitsByOwner.Values);
-            Assert.Equal(new[] { D.StationPid }, unit.StationsAsRecorded);
+            Assert.Contains(D.StationPid, unit.StationsAsRecorded);
+            Assert.DoesNotContain(D.StationPid, inPlace.StationsAsRecorded);
             for (double ut = 0.0; ut < 1.0e5; ut += 9000.0)
                 Assert.Equal(GhostPlaybackLogic.NextLoopLaunchUT(inPlace, ut), GhostPlaybackLogic.NextLoopLaunchUT(unit, ut), 0);
             Assert.Contains(logLines, l => l.Contains("inPlace=false class=" + kind));
@@ -392,8 +393,8 @@ namespace Parsek.Tests
                 new List<Mission> { Loop("m1", old.Id), Loop("m2", newer.Id) }, new[] { old, newer }, committed, 30.0,
                 new D.StationBodies { Station = D.LiveStation(raised) });
             Assert.Equal(2, set.Count);
-            Assert.Equal(new[] { D.StationPid }, set.StationsAsRecordedFor(old.RootRecordingId, committed));
-            Assert.Null(set.StationsAsRecordedFor(newer.RootRecordingId, committed));
+            Assert.Contains(D.StationPid, set.StationsAsRecordedFor(old.RootRecordingId, committed));
+            Assert.DoesNotContain(D.StationPid, set.StationsAsRecordedFor(newer.RootRecordingId, committed));
             Assert.Null(set.StationsAsRecordedFor("nobody", committed));
         }
 

@@ -226,7 +226,7 @@ namespace Parsek.Tests
         }
 
         // An interval nobody set: the old loop flew ships side by side, so there is no one run to finish and the
-        // stations' timing begins at the date.
+        // stations' timing begins at the date, as in 1.0.6. An update from 1.0.5 straight to 1.0.7 lands them all first.
         [Fact]
         public void ALoopThatOverlappedItself_TakesTheNewTimingAtOnce()
         {
@@ -239,6 +239,13 @@ namespace Parsek.Tests
             Assert.True(unit.RelaunchSchedule.IsLoopChain);
             Assert.InRange(GhostPlaybackLogic.NextLoopLaunchUT(unit, 40000.0), 40000.0, 40000.0 + 30.0 * 86400.0);
             Assert.True(unit.EarlierRun == null || unit.EarlierRun.UntilUT <= 40000.0 + 0.01);
+            Forget();
+            Clock(f, 40000.0);
+            Mission straight = Loop(f, Stations, 10.0, 40000.0);
+            straight.LoopRules107FromUT = 40000.0;
+            unit = Unit(f, straight);
+            Assert.True(unit.EarlierRun.UntilUT > 40000.0 + 0.9 * (old.SpanEndUT - old.SpanStartUT), "the last ship was not flown to its end");
+            Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(unit, 40000.0) >= unit.EarlierRun.UntilUT - 0.01);
         }
 
         // The station moves in one run and is back, out of step with the recording, in a later one, with no build between:

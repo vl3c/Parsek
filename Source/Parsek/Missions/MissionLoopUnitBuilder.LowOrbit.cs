@@ -126,7 +126,7 @@ namespace Parsek
             var landing = new LandingAfterLaps();
             reason = ReadLanding(
                 landing, run, request.Tree, extraction, request.MemberWindowByIndex, request.Committed, request.Bodies,
-                HiddenAtTheStation(request));
+                HiddenAtTheStation(request), request.Settings.KnowsLoneStands);
             if (reason != null)
                 return null;
             AddDroppedStages(
@@ -218,7 +218,7 @@ namespace Parsek
             bool after = false;
             foreach (int m in rows)
                 after |= request.MemberWindowByIndex[m].EndUT > wait.LeaveUT + 1.0;
-            if (!after || !StandsOnTheGround(rows, wait.LeaveUT, request.Committed))
+            if (!after || !StandsOnTheGround(rows, wait.LeaveUT, request.Committed, request.Settings.KnowsLoneStands))
                 return false;
             foreach (int m in rows)
                 landing.AddStands(m);

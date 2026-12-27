@@ -28,6 +28,8 @@ namespace Parsek
         private const double SameInstantSeconds = 1.0;
         private const double ShortestCoastSeconds = 60.0;
         private const int JointsPerOrbit = 12;
+        // A burn this soon after the moon's edge, as a share of the way home, is flown with the moon.
+        private const double SoonShareOfTheWay = 0.1;
         // A later place is taken only when its burn is this much cheaper. To a moon that is not tilted every place costs next to
         // nothing, and the last digits, which differ from one build to the next, would pick one.
         private const double CheaperMetersPerSecond = 0.1;
@@ -60,6 +62,9 @@ namespace Parsek
             /// <summary>The moon the flight ends at, where the coast to it is its way home (<see cref="MoonTour.EndsAt"/>);
             /// null for every other flight.</summary>
             public string EndsAt;
+            /// <summary>A big burn soon after the moon's edge stays, and the coast after it is aimed
+            /// (<see cref="MoonBend.Burn"/>).</summary>
+            public bool KeepsEarlyBurn;
             /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
             public double? GroundRadius;
         }
@@ -469,8 +474,12 @@ namespace Parsek
             MoonBend best = null;
             int bestGood = 0;
             double bestBurn = double.PositiveInfinity, dearest = 0.0;
+            int nearestOrbit = planetSide;
+            MoonBend.EarlyBurn burn = arrives || !ways.KeepsEarlyBurn ? null
+                : BurnSoonAfterTheEdge(ship, planetSide, crossing.UT, limit.BurnMetersPerSecond, out nearestOrbit);
+            double coastUT = burn?.UT ?? crossing.UT;
             // From the edge outward, as long as the recorded burns between are small ones.
-            for (int i = planetSide; i >= 0 && i < ship.Count && ship[i].AtPlanet; i += arrives ? -1 : 1)
+            for (int i = nearestOrbit; i >= 0 && i < ship.Count && ship[i].AtPlanet; i += arrives ? -1 : 1)
             {
                 bool asked = false, any = false;
                 OrbitSegment s = ship[i].Segment;
@@ -486,13 +495,13 @@ namespace Parsek
                     double jointUT = !double.IsNaN(onlyAtUT) ? onlyAtUT : arrives
                         ? s.startUT + share * (s.endUT - s.startUT) : s.endUT - share * (s.endUT - s.startUT);
                     if ((arrives ? jointUT < nearest : jointUT > nearest)
-                        || Math.Abs(crossing.UT - jointUT) < ShortestCoastSeconds)
+                        || Math.Abs(coastUT - jointUT) < ShortestCoastSeconds)
                         continue;
                     asked = true;
                     ship[i].Orbit.GetStateAtUT(jointUT, out Vector3d jointPosition, out Vector3d jointVelocity);
                     var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
                         jointPosition, jointVelocity, edgePosition, edgeVelocity)
-                        { ClearRadius = clearRadius, GroundRadius = ways.GroundRadius ?? double.PositiveInfinity, Moon = moon.Name, Limit = limit };
+                        { ClearRadius = clearRadius, GroundRadius = ways.GroundRadius ?? double.PositiveInfinity, Moon = moon.Name, Limit = limit, Burn = burn };
                     if (!bend.TryAim(0.0, 0.0, moonPosition, moonVelocity, out MoonBend.Aim aim)
                         || !limit.Allow(aim))
                         continue;
@@ -528,6 +537,36 @@ namespace Parsek
             if (best != null)
                 best.DearestBurn = dearest;
             return best;
+        }
+
+        // The last burn dearer than `dearMetersPerSecond` that a ship makes soon after it left the moon, with the smaller ones before
+        // it; `after` is the orbit it is burned onto. Null without one.
+        private static MoonBend.EarlyBurn BurnSoonAfterTheEdge(
+            List<ShipOrbit> ship, int planetSide, double edgeUT, double dearMetersPerSecond, out int after)
+        {
+            after = planetSide;
+            int last = planetSide;
+            while (last + 1 < ship.Count && ship[last + 1].AtPlanet)
+                last++;
+            double soonUT = edgeUT + SoonShareOfTheWay * (ship[last].Segment.endUT - edgeUT);
+            var uts = new List<double>();
+            var burns = new List<Vector3d>();
+            for (int k = planetSide + 1; k <= last; k++)
+            {
+                double at = ship[k].Segment.startUT;
+                if (at > soonUT || at - ship[k - 1].Segment.endUT > MaxEdgeGapSeconds)
+                    break;
+                ship[k - 1].Orbit.GetStateAtUT(at, out _, out Vector3d before);
+                ship[k].Orbit.GetStateAtUT(at, out _, out Vector3d then);
+                uts.Add(at);
+                burns.Add(then - before);
+                if ((then - before).magnitude > dearMetersPerSecond)
+                    after = k;
+            }
+            if (after == planetSide)
+                return null;
+            int count = after - planetSide;
+            return new MoonBend.EarlyBurn(uts.GetRange(0, count), burns.GetRange(0, count));
         }
 
         // Whether the ship does nothing more than coast after it left the moon, for less than a lap, and is still coasting at the end: laps may be left out, or
