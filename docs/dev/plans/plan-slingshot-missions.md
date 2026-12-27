@@ -273,6 +273,9 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   elements cannot tell: a small bend beside the cut gives the halves other numbers and is joined all the same.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
   shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- A stage the ship drops on an arc falls from the ship there, on an orbit of its own (`StageOnAnArc`): off the same side and as
+  fast as recorded, and only where something was recorded or predicted for it: a hole stays a hole. It is gone when the clock
+  waits or leaves something out, because the ship is on another part of its arc then.
 - A launch holds orbits and no samples. Wherever it has no orbit, or a predicted one, a ghost is placed on a view of the
   same launch that has the recording's samples and sections in it (`ReaimedTrajectory.DrawnSourceAt`), so a climb, a
   landing and a stay are drawn, a part dropped beside its ship is not taken for one with nothing recorded, and a stage

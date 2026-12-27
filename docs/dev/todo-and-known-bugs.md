@@ -70,9 +70,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOOP-STAGE-DROPPED-ROUND-THE-SUN-NOT-DRAWN: a stage dropped on the way between planets is never seen in a loop past planets [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+## ~~LOOP-STAGE-DROPPED-ROUND-THE-SUN-NOT-DRAWN: a stage dropped on the way between planets is never seen in a loop past planets~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; FIXED 2026-12-27, computed]
 
-- Missions 35, 44, 46 and 51: one stage each. Likely (read, not proved): `TourPath.Of` hands out the path of the launch without sections, and `DebrisRelativePlaybackPolicy` draws no dropped stage without them.
+- Missions 35, 44 and 46: one stage each, dropped round the Sun and recorded for 10 s beside the ship.
+- Cause: between two planets a launch draws only the aimed arcs, and only the ship's own recordings fly them. `TourPath.Of` gave the stage a path that was over before it began, or, before a burn long after the planet's edge (44), one with no orbit in it. The coverage rule for dropped stages then retires it, which is right: nothing said where it is.
+- Fix: such a stage gets an orbit of its own on the launch (`StageOnAnArc`): off the same side of the ship and as fast as recorded, from the ship's place on the arc. The arc is a coast, so where the ship burned away from the stage in the recording the two part more slowly in the loop. The coverage rule is not changed: the orbit holds only the stretches that were recorded or predicted, so a hole in the recording stays one, and a stage whose samples do not say how it came off stays away. It is gone when the clock waits or jumps, because the ship is on another part of its arc then.
+- The recorded offsets hold a jump of 147 to 318 m in the first second, about a physics frame at the ship's speed. The speed is the middle one of the steps of the first 3 s, which leaves it out.
+- Tests: `TourDrawingTests.AStageDroppedRoundTheSun_FallsFromTheShipOnItsArc`, `AHoleInAStage_StaysAHoleOnAnArc`, `TheOrbitThroughAState_PassesThroughIt`.
+- Mission 51 was an error of the check: the ship that dropped the stage was destroyed with it, its flight is over then, and the game plays the predicted fall on in the wait for the next launch. `ReplayProbe.DroppedStage` takes that clock from the engine now (`GhostPlaybackEngine.TryComputeRiderSpanClock`).
 
 ---
 

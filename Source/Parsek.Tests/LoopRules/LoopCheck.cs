@@ -637,6 +637,11 @@ namespace Parsek.Tests.LoopRules
                     Say("A8", CheckVerdict.Accepted, launch, stage, "dropped stage not drawn", "it falls off in a stretch this launch leaves out, see A2", recorded: rec.StartUT);
                     continue;
                 }
+                if (f.UnitOf(rec.LoopSyncParentIdx).Launches.LeavesOutDroppedStage(i, at.Cycle))
+                {
+                    Say("A8", CheckVerdict.Accepted, launch, stage, "dropped stage not drawn", "after its changed laps it would come down beside its place", recorded: rec.StartUT);
+                    continue;
+                }
                 const int Looks = 9;
                 int drawn = 0, looked = 0;
                 string none = null;

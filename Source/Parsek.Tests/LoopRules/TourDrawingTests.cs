@@ -204,6 +204,118 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // ------------------------------------------------------------------ dropped on the way between planets
+
+        // catches: a stage dropped on the way between two planets never drawn, because what was recorded of it lies on the
+        // recorded way (missions 35, 44 and 46 of the career). It falls behind the ship as recorded, and one step of its samples
+        // holds a jump of a physics frame at the ship's speed.
+        [Fact]
+        public void AStageDroppedRoundTheSun_FallsFromTheShipOnItsArc()
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-duna-and-back");
+            f.PutInStore();
+            Recording ship = f.Committed.First(r => r.OrbitSegments.Any(IsRoundTheSun));
+            OrbitSegment way = ship.OrbitSegments.First(IsRoundTheSun);
+            double from = way.startUT + 20000.0, to = from + 10.0;
+            var beside = new List<TrajectoryPoint>();
+            var places = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 50; i++)
+            {
+                double ut = from + i * 0.2;
+                Vector3d at = world.OrbitPos(way, ut), ahead = world.OrbitVel(way, ut);
+                TrajectoryPoint place = OnTheOrbit(way, ut), offset = On("Sun", ut, 0.0, 0.0, -1.0 - 2.5 * (ut - from) - (i > 0 ? 150.0 : 0.0));
+                place.rotation = TrajectoryMath.PureLookRotation(OverTheGround("Sun", ahead, ut), OverTheGround("Sun", at, ut));
+                offset.rotation = Still;
+                places.Add(place);
+                beside.Add(offset);
+            }
+            var stage = new Recording
+            {
+                RecordingId = "stage", VesselName = "Stage", VesselPersistentId = 779u, RecordedVesselGuid = Guid.NewGuid().ToString("N"),
+                IsDebris = true, ParentAnchorRecordingId = ship.RecordingId, StartBodyName = "Sun", TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = from, ExplicitEndUT = to, Points = new List<TrajectoryPoint>(places),
+            };
+            stage.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Relative, source = TrackSectionSource.Background,
+                startUT = from, endUT = to, anchorRecordingId = ship.RecordingId, sampleRateHz = 5f,
+                frames = beside, bodyFixedFrames = places, checkpoints = new List<OrbitSegment>(),
+            });
+            LoopFlight flight = LoopedWith(f, ship, stage);
+
+            int its = flight.Committed.FindIndex(r => r.RecordingId == "stage"), carrier = flight.Committed.FindIndex(r => r.RecordingId == ship.RecordingId);
+            flight.Committed[its].LoopSyncParentIdx = carrier;
+            var probe = new ReplayProbe(flight);
+            foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
+            {
+                double dropped = WhenAt(flight, launch, carrier, from);
+                for (double after = 0.1; after < 9.9; after += 0.7)
+                {
+                    var shown = new List<ProbeGhost>();
+                    probe.DroppedStage(its, dropped + after, shown);
+                    ProbeGhost falls = Assert.Single(shown), flies = Only(probe, carrier, dropped + after), then = Only(probe, carrier, dropped + after + 60.0);
+                    string when = after.ToString("F1", IC) + " s after";
+                    Assert.True(falls.Placed, "not drawn " + when + ": " + falls.Reason);
+                    double behind = -Vector3d.Dot(falls.Pos - flies.Pos, (then.Pos - flies.Pos).normalized), off = (falls.Pos - flies.Pos).magnitude;
+                    output.WriteLine(when + ": " + behind.ToString("F2", IC) + " m behind, " + off.ToString("F2", IC) + " m off");
+                    Assert.InRange(behind, 1.0 + 2.5 * after - 0.5, 1.0 + 2.5 * after + 0.5);
+                    Assert.InRange(off, behind - 0.01, behind + 0.5);
+                }
+                Assert.True((world.OrbitPos(way, from) - Only(probe, carrier, dropped).Pos).magnitude > 1e8, "the arc is the recorded way");
+            }
+        }
+
+        // A stage is retired where nothing was recorded of it (the coverage rule), and an orbit of the launch over such a hole
+        // would draw it there.
+        [Fact]
+        public void AHoleInAStage_StaysAHoleOnAnArc()
+        {
+            TrackSection Beside(double from, double to, double sampledTo) => new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative, startUT = from, endUT = to,
+                bodyFixedFrames = new List<TrajectoryPoint> { On("Sun", from, 0.0, 0.0, 0.0), On("Sun", sampledTo, 0.0, 0.0, 0.0) },
+            };
+            var stage = new Recording { RecordingId = "stage", IsDebris = true };
+            stage.TrackSections.AddRange(new[] { Beside(100.0, 110.0, 109.5), Beside(110.3, 120.0, 114.0), Beside(125.0, 130.0, 130.0) });
+            stage.OrbitSegments.Add(new OrbitSegment { bodyName = "Sun", startUT = 130.0, endUT = 200.0, isPredicted = true });
+            stage.OrbitSegments.Add(new OrbitSegment { bodyName = "Sun", startUT = 300.0, endUT = 400.0 });
+            Assert.Equal(new[] { new KeyValuePair<double, double>(100.0, 114.0), new KeyValuePair<double, double>(125.0, 200.0) },
+                Parsek.Reaim.StageOnAnArc.Recorded(stage));
+        }
+
+        // Near an apsis and near the plane of the planets the angles of an orbit have to be good for more than an arc cosine gives.
+        [Theory]
+        [InlineData(0.0, 0.0)]
+        [InlineData(1e-6, 1e-7)]
+        [InlineData(0.3, 0.02)]
+        [InlineData(3.0, 1e-4)]
+        public void TheOrbitThroughAState_PassesThroughIt(double fromLowest, double tilt)
+        {
+            const double Mu = 1.1723328e18, Lowest = 13.5e9;
+            foreach (double ecc in new[] { 0.21, 1.4 })
+            {
+                double anomaly = ecc > 1.0 ? fromLowest * 0.5 : fromLowest, r = Lowest * (1.0 + ecc) / (1.0 + ecc * Math.Cos(anomaly)),
+                    s = Math.Sqrt(Mu / (Lowest * (1.0 + ecc)));
+                Vector3d Tilted(double x, double y) => new Vector3d(x * 0.6 - y * 0.8 * Math.Cos(tilt), x * 0.8 + y * 0.6 * Math.Cos(tilt), y * Math.Sin(tilt));
+                Vector3d p = Tilted(r * Math.Cos(anomaly), r * Math.Sin(anomaly)), v = Tilted(-s * Math.Sin(anomaly), s * (ecc + Math.Cos(anomaly)));
+                Assert.True(Parsek.Reaim.StageOnAnArc.TryOrbit(p, v, Mu, 5e7, out OrbitSegment orbit));
+                Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, Mu, out BallisticExtrapolator.TwoBodyOrbit back));
+                back.GetStateAtUT(5e7, out Vector3d at, out Vector3d speed);
+                Assert.True((at - p).magnitude < 0.01, "off by " + (at - p).magnitude.ToString("R", IC) + " m, e " + ecc.ToString(IC));
+                Assert.True((speed - v).magnitude < 1e-4, "off by " + (speed - v).magnitude.ToString("R", IC) + " m/s, e " + ecc.ToString(IC));
+            }
+        }
+
+        private static bool IsRoundTheSun(OrbitSegment s) => s.bodyName == "Sun" && s.endUT - s.startUT > 1e6;
+
+        // A direction in the game's axes over the ground: x through longitude 0, y up the pole.
+        private Vector3 OverTheGround(string body, Vector3d v, double ut)
+        {
+            Vector3d zero = world.SurfaceOffset(body, 0.0, 0.0, 0.0, ut).normalized;
+            v = v.normalized;
+            return new Vector3((float)(v.x * zero.x + v.y * zero.y), (float)v.z, (float)(v.y * zero.x - v.x * zero.y));
+        }
+
         private static bool IsRoundDuna(OrbitSegment s) => s.bodyName == "Duna" && s.eccentricity < 0.9 && s.endUT - s.startUT > 1000.0;
 
         // How far the launch turns what was flown then, 0 to 360.

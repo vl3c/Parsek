@@ -239,9 +239,11 @@ namespace Parsek.Tests.LoopRules
             Turn(i);
             if (!unit.MemberIndices.Contains(parent))
                 return;
-            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
-                unit, live, rec.StartUT, rec.EndUT, out double loopUT, out long cycle, out _);
-            if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
+            // Past the end of the flight a predicted fall plays on until the next launch.
+            IPlaybackTrajectory drawn = Trajectory(i, live, GhostPlaybackLogic.PrimaryCopyCycle);
+            if (!GhostPlaybackEngine.TryComputeRiderSpanClock(unit, i, drawn, live, GhostPlaybackLogic.DebrisHasLoopFall(unit, drawn),
+                    out double loopUT, out long cycle, out bool waits, out bool falls, out _)
+                || (waits && !falls) || !(loopUT >= rec.StartUT && loopUT <= rec.EndUT))
                 return;
             shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,
                 GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(parent, live, loopUT, units, i),

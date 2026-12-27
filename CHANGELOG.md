@@ -74,6 +74,8 @@ Not released yet.
   wherever the main ship is by then. (LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT)
 - **In such a mission a ship no longer vanishes for months, or flashes to the other side of a**
   **planet** while it flies beside another one. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
+- **In such a mission a stage dropped between two planets is now seen falling away.**
+  (LOOP-STAGE-DROPPED-ROUND-THE-SUN-NOT-DRAWN)
 
 ## 1.0.6
 

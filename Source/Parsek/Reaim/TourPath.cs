@@ -81,7 +81,7 @@ namespace Parsek.Reaim
             if (!drawn.TryGetValue(member, out KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory> made)
                 || !ReferenceEquals(made.Key, recorded))
                 drawn[member] = made = new KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>(recorded,
-                    Of(recorded, tour.LineUntilUT(member), tour.PlacesOf(member))
+                    DroppedOnAnArc(recorded) ?? Of(recorded, tour.LineUntilUT(member), tour.PlacesOf(member))
                         // No part in the launch: over before it begins.
                         ?? new ReaimedTrajectory(recorded, Clock, new List<OrbitSegment>(), new List<PartEvent>(),
                             recorded.StartUT, recorded.StartUT - 1.0));
@@ -129,6 +129,31 @@ namespace Parsek.Reaim
             for (int i = 0; i < coasts.Length; i++)
                 flown = coasts[i]?.TrajectoryOf(flown, launch.Aim.TurnDeg[i]) ?? flown;
             return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until);
+        }
+
+        // A stage has to be gone before the clock waits: the ship flies on along its arc then, and the stage would stand.
+        private const double BeforeAWaitSeconds = 1e-3;
+
+        // A stage the ship dropped between two planets, null for every other recording. It falls for as long as the ship is on
+        // the same orbit: past a cut or a wait that is another one, at another recorded time.
+        private ReaimedTrajectory DroppedOnAnArc(IPlaybackTrajectory stage)
+        {
+            double from = stage.StartUT;
+            // A piece can reach past the planet's edge, up to the burn for the next one: that is on the arc too.
+            if (!stage.IsDebris || stage.LoopSyncParentIdx < 0 || IsTurned(from) || !(from <= tour.LineUntilUT(stage.LoopSyncParentIdx)))
+                return null;
+            bool IsRoundTheRoot(OrbitSegment s) => string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal);
+            List<OrbitSegment> arcs = launch.Segments.Where(s => IsRoundTheRoot(s) && from >= s.startUT && from < s.endUT).ToList(),
+                way = plan.Recorded.Where(IsRoundTheRoot).OrderBy(s => Math.Max(s.startUT - from, from - s.endUT)).ToList();
+            if (arcs.Count == 0 || way.Count == 0)
+                return null;
+            double until = Math.Min(stage.EndUT, arcs[0].endUT);
+            foreach (LoopInsert wait in launch.Timing.Inserts ?? new List<LoopInsert>())
+                if (wait.AtUT >= from)
+                    until = Math.Min(until, wait.AtUT - BeforeAWaitSeconds);
+            List<OrbitSegment> falls = StageOnAnArc.Of(stage, way[0], arcs[0], until, tour.Bodies.Find(plan.Root));
+            return falls.Count == 0 ? null
+                : new ReaimedTrajectory(stage, Clock, falls, EventsOf(stage.PartEvents), from, falls[falls.Count - 1].endUT);
         }
 
         private List<OrbitSegment> SegmentsOf(string recordingId, List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)
