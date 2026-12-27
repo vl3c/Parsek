@@ -35120,7 +35120,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-12 (T-33): first flown, armed and green, 2026-12-24_0232.
     # RACE-13a, RACE-13b (T-34): first flown together, armed and green, 2026-12-24_0555.
     # RACE-30 to RACE-32, both halves of each: first flown 2026-12-27; RACE-30 and RACE-32 green.
-    # RACE-43 (R7-12): authored 2026-12-27, never flown.
+    # RACE-43 (R7-12): first flown and green 2026-12-27.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-36-beside-a-friends-station.toml",
                              "RACE-37-beside-a-friends-lander.toml",
