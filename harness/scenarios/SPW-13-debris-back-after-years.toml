@@ -1,0 +1,166 @@
+schema = 1
+id = "SPW-13-debris-back-after-years"
+tier = "operator"
+# =====================================================================================
+# SPW-13: A STAGE LEFT IN ORBIT IS STILL THERE 35 YEARS LATER. AUTHORED 2026-12-27, NOT FLOWN YET.
+# (Todo SPAWN-CARRY-LONG-GAP, archived v13; fixed 2026-12-17 with xUnit only.)
+#
+# WHAT THE PLAYER DOES. Leaves two stages and the ship itself in a Kerbin orbit that crosses
+# Minmus' orbit, rewinds to the launch, and comes past the end of that flight decades later. All
+# three must be there as real ships, once each, where their orbits lead after every meeting with
+# Minmus on the way.
+#
+# WHAT COULD BREAK. The spawn follows each orbit through the moons' spheres to the date of the
+# spawn (`EscapeTrajectoryTerminal.ResolveAtUT`). It once stopped at 8 sphere changes or at
+# 16384 search samples, refused the orbit, and the ship never came back.
+#
+# THE HOST is `minmus-crossing-stack` (harness/tools/build_left_ship_stacks.py): GS-2's crewed
+# Kerbal X on a 24.1 x 52.2 Mm orbit near Minmus' plane, UT 416.91. Two decouplers are fired: the
+# core one leaves a controlled probe, the one under the heat shield a stage with no command part.
+#
+# WHERE THE NUMBERS COME FROM. 35 years of 9.2 million s. The mod's own carry was run headless
+# over 60 starts jittered by 0.5 m/s: all 60 had a ship then, 54 had changed sphere 8 times or
+# more. So with three ships at least one is past the old bound in about 999 flights of 1000.
+# Where each one ends is chaotic, so no body is pinned, and LeafVesselPlacement is not run (it
+# compares with the orbit at the recording's end, which a carried ship has left).
+#
+# THE CLOCK. The seam's TimeJump is flight only, so the lane loads the rewound save on a landed pad
+# clamp (SAT-1's road) and jumps from there. Then a save, a load of it, and the same ships read
+# again: no second copy.
+#
+# READ ON THE FIRST FLIGHT: the recordings count (window 3 to 4: SAT-1 read no extra row, ASR-9
+# sometimes one).
+#
+# FAST-LANE CHECKLIST: 1 reuse: no committed host leaves a stage on a moon-crossing orbit.
+# 2 explicit UTs. 3 dwells: 5 s after each decouple, 10 s after the jump. 4-5 none. 6 every step
+# answers. 7 count window above. 8 operator until measured. 9 flight_efficiency.py after the first
+# green flight. Wall time estimate: 3 minutes.
+# =====================================================================================
+description = "Two stages and the crewed ship are left on a Kerbin orbit that meets Minmus again and again; after a Rewind to Launch the clock jumps 35 years ahead and all three must be there as real ships, once each, on orbits followed through every meeting (at least one through 8 sphere changes or more, where the spawn once gave up). A save and a load later they are the same three ships. Host minmus-crossing-stack. Todo SPAWN-CARRY-LONG-GAP."
+instanceProfile = "stock-minimal"
+tags = ["SPW-13", "spawn", "end-spawn", "debris", "controlled-child", "minmus", "soi", "time-jump",
+        "rewind-to-launch", "crewed", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+# By construction from gs2-orbital-stack. Nothing is launched, so no shared-ships row.
+saveTemplate       = "fixtures/saves/minmus-crossing-stack"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167: untracked, so stock drops it once its 58 hours are up. Removed as in SAT-1.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  # The core: a controlled child ("Kerbal X Probe").
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, label = "core", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${core.ut+5}", maxRate = "1" },           expect = "OK", budget = 120 },
+  # The upper stage under the heat shield: no command part, so debris.
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2833781794" }, label = "upper", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${upper.ut+5}", maxRate = "1" },          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                 expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "spw13-rewound" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "spw13-rewound", focusPid = "1682860232" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "spw13-jump" },                         expect = "OK" },
+  # 35 years of 9.2 million s.
+  { cmd = "TimeJump",       args = { ut = "322000000" },                             expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "322000010", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "spw13-there" },                        expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.bg0rec},${a.bg1rec}" }, label = "r1", expect = "OK" },
+  # ---- the same ships after a save and a load ----
+  { cmd = "SaveGame",       args = { name = "spw13-spawned" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "spw13-spawned", focusPid = "1682860232" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "322000025", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "spw13-reloaded" },                     expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.bg0rec},${a.bg1rec}" }, label = "r2", expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "(?s)partaction applied button=decouple [^\\r\\n]*partId=[0-9]+ event=Decouple newPid=[1-9].*?partaction applied button=decouple [^\\r\\n]*partId=[0-9]+ event=Decouple newPid=[1-9].*?listhandles kind=active count=2 .*?committree committed=true",
+  "(?s)committree committed=true.*?invokerewindtolaunch complete rec=[0-9a-f]{32} .*?loadgame focus pid=1682860232 idx=[0-9]+ name='Kerbal X Debris' .*?MISSIONMARK label=spw13-jump .*?timejump complete reachedUT=3220000[0-9]{2}",
+  # Each ship's orbit is followed to the date of the spawn, and the ship is placed.
+  "(?s)MISSIONMARK label=spw13-jump .*?Closed terminal orbit carried through patched conics: rec=[\\w-]+ vessel=\"Kerbal X\" terminalBody=Kerbin [^\\r\\n]*carried=True child=\\w+ resolved=True body=\\w+ soiTransitions=[0-9]+ spawnUT=3220000[0-9]{2}\\..*?Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\) pid=[1-9][0-9]* [^\\r\\n]*terminal=Orbiting.*?MISSIONMARK label=spw13-there ",
+  "(?s)MISSIONMARK label=spw13-jump .*?Closed terminal orbit carried through patched conics: rec=[\\w-]+ vessel=\"Kerbal X Probe\" terminalBody=Kerbin [^\\r\\n]*carried=True child=\\w+ resolved=True body=\\w+ soiTransitions=[0-9]+ spawnUT=3220000[0-9]{2}\\..*?Orbital vessel spawn for #[0-9]+ \\(Kerbal X Probe\\) pid=[1-9][0-9]* [^\\r\\n]*terminal=Orbiting.*?MISSIONMARK label=spw13-there ",
+  "(?s)MISSIONMARK label=spw13-jump .*?Closed terminal orbit carried through patched conics: rec=[\\w-]+ vessel=\"Kerbal X Debris\" terminalBody=Kerbin [^\\r\\n]*carried=True child=\\w+ resolved=True body=\\w+ soiTransitions=[0-9]+ spawnUT=3220000[0-9]{2}\\..*?Orbital vessel spawn for #[0-9]+ \\(Kerbal X Debris\\) pid=[1-9][0-9]* [^\\r\\n]*terminal=Orbiting.*?MISSIONMARK label=spw13-there ",
+  # At least one of them past the 8 sphere changes the carry once stopped at.
+  "Closed terminal orbit carried through patched conics: rec=[\\w-]+ vessel=\"Kerbal X[^\"]*\" [^\\r\\n]*resolved=True body=\\w+ soiTransitions=(?:[89]|[1-9][0-9]+) spawnUT=3220000",
+  # The game's own list: both stages live, before and after the reload.
+  "(?s)MISSIONMARK label=spw13-there .*?readvesselresources complete vessels=2 missing=0 .*?MISSIONMARK label=spw13-reloaded .*?readvesselresources complete vessels=2 missing=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The two refusals of the todo, and the one they end in.
+  "soi-transition-cap-before-spawn",
+  "child-encounter-search-incomplete-before-spawn",
+  "terminal-orbit-resolution-failed",
+  "closed terminal orbit refused for rec=",
+  "terminal orbit cannot spawn safely",
+  # A second copy, at the jump or at the reload.
+  "(?s)vessel spawn for #[0-9]+ \\(Kerbal X\\) .*?vessel spawn for #[0-9]+ \\(Kerbal X\\) ",
+  "(?s)vessel spawn for #[0-9]+ \\(Kerbal X Probe\\) .*?vessel spawn for #[0-9]+ \\(Kerbal X Probe\\) ",
+  "(?s)vessel spawn for #[0-9]+ \\(Kerbal X Debris\\) .*?vessel spawn for #[0-9]+ \\(Kerbal X Debris\\) ",
+  "readvesselresources complete vessels=[0-9]+ missing=[1-9]",
+  "readvesselresources complete [^\\r\\n]*uidCollisions=[1-9]",
+  "Spawn ABANDONED",
+  "Vessel spawn failed",
+  "Spawn-death detected",
+  "invokerewindtolaunch (?:refused|failed)",
+  "partaction (?:rejected|error)",
+  "timejump (?:refused|timeout|no-flight-instance)",
+  "warptout refused",
+]
+
+# REPORT-ONLY until the first flight. The four "Kerbal X Debris" of the fixture are launch clamps
+# on the pad.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Orbiting = { min = 3, max = 4 }, Destroyed = { max = 0 } }
+spawnedVessels = { min = 3, max = 3 }
+vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 1, "Kerbal X Debris" = 5 }
+
+[runtime]
+# Three loads and the rewind 2640; TimeJump 360; the other 28 steps 120 to 180 each.
+budgetSeconds = 6600
+# The reload focuses pad debris: the stock KSC declutter would delete it (SPW-4).
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+# About 1 start in 60 ends on Minmus or the Mun on the way, which is a fair refusal: read the
+# refusal's reason before calling a red of this lane a defect.
+policy = "once"
+
+[expectedFail]
+bugId = ""

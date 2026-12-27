@@ -2282,6 +2282,24 @@ def _inject_postcondition_missing(save_dir: str, preset: str) -> List[str]:
     return missing
 
 
+def _stage_second_save(template_abs: str, target: str, saves_dir: str,
+                       logger: HarnessLogger) -> bool:
+    """Copy a two-career lane's second save into place (over a previous run's copy), with
+    the two craft folders stock makes for every save. False = INVALID(staging)."""
+    if not _is_strictly_inside(target, saves_dir) or not os.path.isdir(template_abs):
+        logger.error("Stage", "second save: template %s missing, or target %s outside saves/; "
+                              "aborting pre-boot (INVALID staging)" % (template_abs, target))
+        return False
+    if os.path.isdir(target):
+        shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(template_abs, target)
+    for facility_dir in ("VAB", "SPH"):
+        os.makedirs(os.path.join(target, "Ships", facility_dir), exist_ok=True)
+    logger.info("Stage", "stage second save=%s template=%s"
+                % (os.path.basename(target), os.path.basename(template_abs)))
+    return True
+
+
 def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                   logger: HarnessLogger) -> Tuple[bool, str, str]:
     """Stage the scenario's fixture. Returns (ok, run_save_name, subkind); subkind
@@ -2400,6 +2418,14 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # drive root - an UnauthorizedAccessException no player can reach.
     for facility_dir in ("VAB", "SPH"):
         os.makedirs(os.path.join(target_save, "Ships", facility_dir), exist_ok=True)
+
+    # (2d) the second save of a two-career lane (hlib.SECOND_SAVE_KEY), staged beside the
+    # run save as `<runSave>-b`. Nothing else in the pipeline reads it.
+    second_template = fixture.get(hlib.SECOND_SAVE_KEY)
+    if second_template and not _stage_second_save(
+            os.path.join(HARNESS_ROOT, second_template),
+            os.path.join(saves_dir, hlib.second_save_name(run_save_name)), saves_dir, logger):
+        return False, run_save_name, "staging"
 
     # (3) inject synthetic recordings when requested (recording OFF by construction).
     #
@@ -2526,6 +2552,35 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                                   "staging) save=%s" % (ex, run_save_name))
             return False, run_save_name, "staging"
         logger.info("Stage", "rewindPointClock patched rp=%s %s" % (rp_id, clock_note))
+
+    # `[[fixture.rewindPointDamage]]`: the staged save's POINT node and / or the point's
+    # own quicksave.
+    for damage in savepatch.declared_rewind_point_damage(fixture):
+        rp_id = damage["rp"]
+        jobs = []
+        if damage.get("corrupted"):
+            jobs.append((os.path.join(target_save, "persistent.sfs"),
+                         savepatch.apply_rewind_point_corrupted, rp_id))
+        if damage.get("missingPart"):
+            jobs.append((os.path.join(target_save, "Parsek", "RewindPoints", rp_id + ".sfs"),
+                         savepatch.apply_rewind_point_missing_part, damage["missingPart"]))
+        for path, apply, arg in jobs:
+            if not _is_strictly_inside(path, saves_dir) or not os.path.isfile(path):
+                logger.error("Stage", "rewindPointDamage: staged save %s has no plain %s; "
+                                      "aborting pre-boot (INVALID staging)"
+                             % (run_save_name, os.path.basename(path)))
+                return False, run_save_name, "staging"
+            try:
+                with open(path, "rb") as fh:
+                    text = fh.read().decode("utf-8")
+                text, note = apply(text, arg)
+                with open(path, "wb") as fh:
+                    fh.write(text.encode("utf-8"))
+            except (savepatch.LiveStatePatchError, OSError, UnicodeDecodeError) as ex:
+                logger.error("Stage", "rewindPointDamage: %s; aborting pre-boot (INVALID "
+                                      "staging) save=%s" % (ex, run_save_name))
+                return False, run_save_name, "staging"
+            logger.info("Stage", "rewindPointDamage patched rp=%s %s" % (rp_id, note))
 
     # (4) stage craft files.
     craft = fixture.get("craft", []) or []

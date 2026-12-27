@@ -129,8 +129,7 @@ id = "MRW-8-rewatch-next-ship"
 # S5 / S6 the crash path (MRW-9), the other-planet pick, the player's [ ] or pause menu
 # during the count, a Profile jump during the count, warp during the count, a target gone at
 # the jump. The crew hatch half of the lock (no seam op clicks a hatch) is xUnit and the
-# in-game `MissionRewatch` category, which no lane runs: an isolated test batch is greyed in
-# a rewatch (`isolatedTests=rewatch`), so it cannot run inside the visit.
+# in-game `MissionRewatch` category, which MRW-21 runs inside its visit.
 #
 # RE-FLIGHT RISKS (written before the pitch-over first flew; it flew as expected on
 # `2026-12-11_0038` and `_0053`, the pod landed ~290 m east): where the pod comes down

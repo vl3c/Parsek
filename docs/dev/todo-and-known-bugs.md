@@ -598,7 +598,7 @@ Left by bugs that are fixed and archived (small)
 - S12-G5: "Recording discarded - idle on pad" can still be lost.
 - S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.
 - S8-G2, second half, needs the owner's decision (plan row 32): a linked route still waits for a partner that is held by a full or empty station.
-- S7-G1: no committed fixture has a stop that receives stored parts only; no lane pauses a route between two stops.
+- S7-G1: no committed fixture has a stop that receives stored parts only. The pause between two stops has a lane since 2026-12-27, RVR-32-pause-between-two-stops, first flight owed.
 - No lane finds the lost ship of S2-G1 in a save that holds an older copy of it, nor a base that loses its last piece; X1-G1 has no lane in orbit; S4-G4 and S4-G5 have unit tests only.
 
 Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included); write his answers there and here.

@@ -231,6 +231,10 @@ tags = ["ledger", "B10", "R1", "R2"] # free-text selectors + regression ids
 # first LoadGame step MUST target that same save (see the ${runSave} note in
 # [driver] below); spec validation rejects a mismatch.
 saveTemplate    = "fixtures/saves/fresh-career"
+# secondSaveTemplate (optional, lane SWS-2): a second committed save, staged as
+# saves/<runSaveName>-b/ for a lane that leaves one career for another. A LoadGame step
+# must load it (save = "<runSaveName>-b"). Every verifier reads the run save only.
+# secondSaveTemplate = "fixtures/saves/career-earned-ksc-jeb-home"
 # injectedRecordings: v1 value set is exactly "none" | "all-synthetic".
 #   "none"          = no injection.
 #   "all-synthetic" = inject the 8 synthetic recordings via inject-recordings.ps1

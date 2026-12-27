@@ -15,6 +15,7 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
+`minmus-crossing-stack`, `mun-fall-target-stack`, `root-autostrut-stack`,
 `satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
@@ -750,6 +751,25 @@ trajectory that leaves an SOI without a burn. Built and drift-gated by
 `harness/lib/test_mun_escape_probe_stack.py`, which also re-derives the exit time from the
 committed elements and checks SOI-3's WarpToUT target against it; no `AddOns/` and no
 `Ships/VAB` overlay (the lane launches nothing). Host of `SOI-3-bg-probe-mun-exit-on-rails`.
+
+## minmus-crossing-stack, mun-fall-target-stack, root-autostrut-stack (GAME Mode = SANDBOX, derived)
+
+Three saves with the crewed `Kerbal X` stack of `gs2-orbital-stack`, UT 416.91, each changed
+only in the lines named here. Built and drift-gated by
+`harness/tools/build_left_ship_stacks.py` (`--check`) and
+`harness/lib/test_left_ship_stacks.py`; no `AddOns/`, no `Ships/`.
+
+* `minmus-crossing-stack` (host of `SPW-13`): the stack on a closed Kerbin orbit, periapsis
+  radius 24.1 Mm, apoapsis radius 52.2 Mm, half a degree off Minmus' plane, so it meets
+  Minmus again and again over the years. The first meeting is 1.8 million s ahead. The
+  elements were picked by running the mod's own spawn carry over 60 starts jittered by 0.5
+  m/s: 35 years later all 60 still had a ship and 54 had changed sphere 8 times or more.
+* `mun-fall-target-stack` (host of `ASR-12`): `mun-escape-probe-stack` with the save's
+  asteroid (pid 1490391000) on a closed Mun orbit that hits the surface: apoapsis 200 km up
+  at the save's UT, impact near UT 1450. The lane moves the ship beside it with
+  `PlaceBeside`.
+* `root-autostrut-stack` (host of `DKN-12`): the stack with `autostrutMode = Heaviest` on its
+  root part, the command pod, and the asteroid 1 km behind it on the same orbit.
 
 ## gs2-orbital-stack-career-station (GAME Mode = CAREER, 1 VESSEL + 1 asteroid, derived from gs2-orbital-stack + fresh-career)
 

@@ -1,0 +1,138 @@
+schema = 1
+id = "RVR-32-pause-between-two-stops"
+tier = "operator"
+# WHAT THE PLAYER DOES. He runs a supply route with two stops: a rover loads at B and drives on
+# to A. While it drives between them he presses Pause, and quicksaves. The rover delivers at A
+# and the route stops. Then he loads the quicksave and lets the same time pass again.
+#
+# THE RULE (routes design 6.6, owner 2026-12-16 "runs finish"): a run that has left its first
+# stop finishes, and the route pauses after the last one.
+#
+# WHAT COULD BREAK (todo S7-G1: no lane pauses a route between two stops):
+#   - Pause stops the run at once, as before 2026-12-23: B has paid 154.4 and A never gets the
+#     cargo. The route reads Active between its stops, not InTransit, so only
+#     `RouteOrchestrator.IsRunUnderWay` in `TryPause` tells it from an idle one;
+#   - the order is taken at the wrong stop, or never, and a second run leaves;
+#   - the load forgets the order (`RouteLoadReconcile.RestorePlayerStateFromSave`,
+#     pauseAfterRun) and the route runs on for ever, or it delivers a second time.
+#
+# HOST: rover-relay-c-recorded, RVR-27's flight and its measured numbers: from the press of
+# Activate the pickup at B is at +44.4 s and the delivery at A at +116.0 s (IR-12 measured the
+# same two times after an Activate). B 200 -> 45.6, A 200 -> 400. A next run would load at B at
+# about +160 s and find B short, so by +400 s a route that did not stop reads dispatched=2 or
+# skipped=1 and more.
+#
+# FIRST FLIGHT: recordings 10 is RVR-27's reading; the window allows one more for a file the
+# loaded quicksave's own recorder may leave behind.
+# FAST LANE: jumps to explicit times only, one boot, one reload, no waits; RVR-27 plus a load.
+description = "Pause pressed while a two-stop relay route drives from B to A: the run finishes (A 200 -> 400), the route pauses after it and sends no second run; a quicksave made in between brings the pause order back, and the same run finishes once more after the load."
+instanceProfile = "stock-minimal"
+tags = ["RVR-32", "logistics", "route", "multi-stop", "route-pause", "quickload", "sandbox",
+        "recorded-fixture", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "RVR32 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "RVR32 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr32-on" }, label = "act",       expect = "OK" },
+  # Loaded at B, driving to A.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+65}" },                     expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  # THE PAUSE, and the F5.
+  { cmd = "RouteCommand", args = { action = "pause", route = "RVR32 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr32-asked" },                   expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",     args = { name = "quicksave" },                      expect = "OK", budget = 120 },
+  # The run reaches A.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+125}" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr32-arrived" },                 expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  # Two more run lengths: nothing leaves.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+400}" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr32-quiet" },                   expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  # THE F9, back between the two stops (IR-1's load and settle).
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                   expect = "OK" },
+  { cmd = "RecordingState",                                                   expect = "OK" },
+  { cmd = "RecordingState",                                                   expect = "OK" },
+  { cmd = "RecordingState",                                                   expect = "OK" },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr32-reloaded" },                expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "TimeJump",     args = { ut = "${act.ut+400}" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr32-again" },                   expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=activate route=\\S+ name='RVR32 Relay' match=name statusBefore=Paused status=Active",
+  "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=200 tankAfter=45\\.[56][0-9]* ",
+  # THE PAUSE is taken as an order: the route still runs.
+  "TryPause: route=[0-9a-f]{8} Active with a run under way - armed PauseAfterCurrentCycle",
+  "routecommand complete action=pause route=\\S+ name='RVR32 Relay' match=name statusBefore=Active status=Active",
+  "(?s)MISSIONMARK label=rvr32-asked (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR32 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* sendOnce=false pauseAfter=true [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=0 paused=0 resumed=1 ",
+  # THE RUN FINISHES, and the route stops after it.
+  "(?s)MISSIONMARK label=rvr32-asked (?:(?!MISSIONMARK label=rvr32-arrived ).)*Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400 ",
+  "(?s)MISSIONMARK label=rvr32-asked (?:(?!MISSIONMARK label=rvr32-arrived ).)*ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause [^\\r\\n]*armedBy=pause-after-cycle ",
+  "(?s)MISSIONMARK label=rvr32-arrived (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR32 Relay' status=Paused completed=1 skipped=0 [^\\r\\n]* sendOnce=false pauseAfter=false [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=1 paused=1 resumed=1 ",
+  "(?s)MISSIONMARK label=rvr32-quiet (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR32 Relay' status=Paused completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=1 paused=1 resumed=1 ",
+  # THE LOAD: back between the stops, the order still given.
+  "(?s)MISSIONMARK label=rvr32-reloaded (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR32 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* sendOnce=false pauseAfter=true [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=0 paused=0 resumed=1 ",
+  "(?s)MISSIONMARK label=rvr32-reloaded (?:(?!MISSIONMARK label=rvr32-again ).)*Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400 ",
+  "(?s)MISSIONMARK label=rvr32-again (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR32 Relay' status=Paused completed=1 skipped=0 [^\\r\\n]* pauseAfter=false [^\\r\\n]* dispatched=1 debited=[0-9]+ pickedUp=1 delivered=1 paused=1 resumed=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused)",
+  "BLOCKED kind=",
+  "cycle=cycle-1 ",
+  # B is loaded from once: the reloaded run is past it.
+  "(?s)Origin debit: route=.*Origin debit: route=",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 2, max = 2 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame x2 and TimeJump x4 at 660 each = 3960; 34 other steps at 120-180 = 4260; sum 8220.
+budgetSeconds = 8400
+
+[retry]
+policy = "none"

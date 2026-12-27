@@ -1,0 +1,226 @@
+schema = 1
+id = "MRW-29-whole-mun-mission-to-its-end"
+# =====================================================================================
+# MRW-29: A WHOLE MUN MISSION, LAUNCH TO MOONWALK, WATCHED TO ITS END ON A COMMITTED SAVE.
+#
+# WHAT THE PLAYER DOES: flies a Kerbal X from the pad to the Mun, lands, walks out, plants a
+# flag, waits, boards, leaves for the Space Center (autoMerge commits); then Rewatch from the
+# launch: two Profile jumps, a third over the transfer burn, a warp over the capture and the
+# descent burn, a warp over the landing, `]` onto the walking kerbal and 1x to the end.
+#
+# WHAT COULD BREAK, AND WHERE: the mission is about 18 recordings on one line, and the camera
+# goes from one to the next at every seam, most of them under warp (todos
+# REWATCH-STUCK-ON-SKIPPED-PIECE, REWATCH-ENDS-AT-A-WARPED-UNDOCK, WATCH-BOARD-FOLLOWS-AT-ONCE;
+# RewatchSession.Jump / .NextShip / .EndApproach). A camera left behind ends the visit early,
+# loses the watch or cancels the jump; each is forbidden, and a step pressed after an early end
+# is refused. MRW-14 to MRW-17 watch such missions only on the owner's own save.
+#
+# HOST AND FLIGHT: b2-lko-craft and B13's mission as KSS-1 flies it, with one new parameter:
+# `surfaceCommitEnabled = false`. B13 commits by itself on the ground, so an EVA after it is a
+# different, resumed recording; here the 30 s landed dwell ends the mission with the recorder
+# running and the whole flight is one uncommitted tree until the Space Center exit.
+#
+# NUMBERS: KSS-1's splits, from its start at UT 34.5: 213 ascent exit, 301 circularization,
+# 1873 and 4896 transfer burn, about 21593 capture, 21774 descent burn, 23004 touchdown. The
+# visit's targets are taken from `rw.startUT` before the transfer and from the EVA (`ex.ut`,
+# about 45 s after touchdown) near the Mun, so a transfer planned a little later moves them too.
+# Recordings: B13's 15 to 16 plus the lander during the walk, Jeb, and the boarded lander.
+# READ ON THE FIRST FLIGHT: that count, and the end line's UT against `bd.ut+45`.
+#
+# NOT COVERED: the return to Kerbin (MRW-14), another ship at the end (MRW-8, MRW-9).
+#
+# FAST-LANE CHECKLIST: a pad flight, because a rewatch needs the launch's own save and a start
+# in Mun orbit has no ascent, transfer or SOI change to watch; waits are explicit UTs; dwells
+# are the walk's 30 s, the boarded 25 s and the visit's last leg, all at 1x; retry `once` as
+# KSS-1 (a mission can flake; a Parsek red is never retried away). Expected wall: 23 to 27 min
+# (KSS-1 took 1279 s on 2026-11-17, plus the walk and the visit).
+# =====================================================================================
+# Budget: load 240 + mission 5000 + the walk 660 + exit and two saves 360 + start 420 + three
+# jumps 900 + three warps 1020 + the watched walk 420 + small steps; runtime 9400.
+tier = "operator"
+description = "A whole Mun mission in a Mission Rewatch on a committed save: b2-lko-craft flies B13's Mun landing without its own commit, Jeb plants a flag and boards, the Space Center exit commits the tree; the rewatch goes from the launch through every recording by jumps and warps, steps to the walking kerbal, follows him back aboard and ends by itself at the mission's end; the save is put back, careerCompare clean."
+instanceProfile = "stock-minimal"
+tags = ["MRW-29", "rewatch", "far-watch", "watch-mode", "eva", "board", "flag", "mun", "landing",
+        "mechjeb", "cross-soi", "chain", "warp", "crewed", "sandbox", "save-compare", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b2-lko-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b13_mun_landing"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" },              expect = "OK", budget = 240 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "autoMerge",          value = "true" },           expect = "OK" },
+  # Before the launch, whose save the rewatch loads: the visit's flag line is Verbose.
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 5000 },
+  # ---- the moonwalk, in the same recording ----
+  { cmd = "MissionMark", args = { label = "mrw29-walk" },                                  expect = "OK" },
+  { cmd = "EvaExit",     args = { release = "true" },                     label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "${ex.ut+10}", maxRate = "1" },                     expect = "OK", budget = 60 },
+  { cmd = "PlantFlag",                                                    label = "fl",    expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",    args = { ut = "${fl.ut+20}", maxRate = "1" },                     expect = "OK", budget = 90 },
+  { cmd = "EvaBoard",                                                     label = "bd",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "${bd.ut+25}", maxRate = "1" },                     expect = "OK", budget = 90 },
+  # The whole flight is still one running recording: this exit's auto-commit commits it.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" },                   label = "c0",    expect = "OK" },
+  { cmd = "MissionMark", args = { label = "mrw29-rows-before-${c0.count}" },               expect = "OK" },
+  { cmd = "SaveGame",    args = { name = "mrw29-ref" },                                    expect = "OK", budget = 120 },
+
+  # ---- the visit ----
+  { cmd = "MissionMark", args = { label = "mrw29-visit" },                                 expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "start", tree = "latest" },        label = "rw",    expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",    args = { ut = "${rw.startUT+20}", maxRate = "1" },                expect = "OK", budget = 90 },
+  { cmd = "Rewatch",     args = { op = "jump", to = "next" },             label = "j1",    expect = "OK", budget = 300 },
+  # Past the ascent and the circularization burn, then the parking orbit at 100x.
+  { cmd = "Rewatch",     args = { op = "jump", ut = "${rw.startUT+400}" }, label = "j2",   expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "${rw.startUT+1700}", maxRate = "100" },            expect = "OK", budget = 300 },
+  # Over the transfer burn, the coast and the Mun's sphere of influence, by the Profile's warp.
+  { cmd = "Rewatch",     args = { op = "jump", ut = "${ex.ut-2100}" },    label = "j3",    expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "mrw29-at-the-mun" },                            expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "status" },                                         expect = "OK" },
+  # Over the capture and the descent burn at 100x, over the landing at 50x.
+  { cmd = "WarpToUT",    args = { ut = "${ex.ut-700}", maxRate = "100" },                  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "${ex.ut-25}", maxRate = "50" },                    expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",    args = { ut = "${ex.ut+4}", maxRate = "1" },                      expect = "OK", budget = 120 },
+  # ] from the lander to the walking kerbal; the watch follows him through the flag and aboard.
+  { cmd = "MissionMark", args = { label = "mrw29-step" },                                  expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "probe", check = "nextkey" },                       expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",    args = { ut = "${bd.ut-10}", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw29-flag" },                            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "mrw29-last-leg" },                              expect = "OK" },
+  # 1x over the boarding and the mission's end (10 to 25 s after it: the commit may trim the
+  # quiet tail), the count, the leave, the put-back; it completes at the Space Center, whose
+  # clock is the return point's (about bd.ut+26).
+  { cmd = "WarpToUT",    args = { ut = "${bd.ut+45}", maxRate = "1" },                     expect = "OK", budget = 240 },
+  { cmd = "ListHandles", args = { kind = "committed" },                   label = "c1",    expect = "OK" },
+  { cmd = "MissionMark", args = { label = "mrw29-rows-after-${c1.count}" },                expect = "OK" },
+  { cmd = "SaveGame",    args = { name = "mrw29-after" },                                  expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[driver.missionParams]
+targetApoapsisMeters       = 80000
+targetPeriapsisMeters      = 80000
+apoErrorMeters             = 5000
+periErrorMeters            = 5000
+ascentTimeoutSeconds       = 420
+circularizeTimeoutSeconds  = 300
+targetBodyName             = "Mun"
+homeBodyName               = "Kerbin"
+transferMinApoapsisMeters  = 10000000
+courseCorrectPeriapsisMeters = 250000
+maxCorrectionDvMps         = 300
+correctionTriggerAltsMeters = [0, 6000000]
+planTimeoutSeconds         = 300
+planRetrySeconds           = 10
+transferBurnTimeoutSeconds = 4000
+coastTimeoutSeconds        = 400000
+flybyTimeoutSeconds        = 300000
+coastWarpFactor            = 6
+flybyWarpFactor            = 5
+flybyMaxWarpFactor         = 6
+nodeArrivalMarginSeconds   = 15
+planWarpFactor             = 2
+soiLeadSeconds             = 30
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 10000
+captureEnabled             = true
+capturePlanTimeoutSeconds  = 300
+captureBurnTimeoutSeconds  = 60000
+parkMinPeriapsisMeters     = 15000
+parkMaxApoapsisMeters      = 2000000
+parkMaxEccentricity        = 0.25
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 60
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 600
+commitTimeoutSeconds       = 300
+landingEnabled             = true
+descentTimeoutSeconds      = 2200
+landingTouchdownSpeedMps   = 0.5
+landingDeployGears         = true
+landingDeployChutes        = false
+landingRcsAdjustment       = false
+landingProgressWindowSeconds = 900
+landingProgressMinDropMeters = 5000
+landedSituations           = ["LANDED", "SPLASHED"]
+landedMaxVerticalSpeedMps  = 1.0
+landedMaxHorizontalSpeedMps = 0.5
+landedDwellSeconds         = 30
+landedDebounceFrames       = 3
+landedTimeoutSeconds       = 600
+landedSurfaceClassMark     = false
+# The settled lander is handed over with its recording running: the moonwalk goes on with it.
+surfaceCommitEnabled       = false
+
+[dimensionsCovered]
+D1  = ["auto-record-launch"]
+D4  = ["exo-ballistic", "cohesive-cross-body-coast"]
+D14 = ["kerbin", "mun", "warp-rails", "warp-high", "scene-flight", "scene-ksc", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw29-ref", candidate = "mrw29-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings]
+# B13's 15 to 16 and the walk's three; exact after the first flight.
+count = { min = 18, max = 19 }
+
+[expectations.logContracts]
+required = [
+  # The flight is one tree: landed, walked, flagged, boarded, and committed by the exit alone.
+  "MISSIONMARK label=mrw29-walk [\\s\\S]*?Tree branch created: type=EVA[\\s\\S]*?Flag event captured \\(foreground recorder pid=[0-9]+\\)[\\s\\S]*?evaboard complete kerbal=Jebediah Kerman boardedPid=[0-9]+[\\s\\S]*?full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='[^']*' recordings=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=mrw29-visit ",
+  "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
+  # Three jumps, each arrived with less than a second of error, then the watch still on a ghost at the Mun.
+  "(?s)MISSIONMARK label=mrw29-visit .*?\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+(?:.*?\\[Rewatch\\] Jump arrived row=[^\\n]* errS=-?0\\.[0-9]+ ){3}.*?MISSIONMARK label=mrw29-at-the-mun .*?\\[TestCommands\\] rewatch status state=Watching [^\\n]*watching=true",
+  # ] moves the camera from the lander to the kerbal, and the flag is planted again beside him.
+  "(?s)MISSIONMARK label=mrw29-step .*?\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\] .*?rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=(?!\\1\\b)[0-9]+ dialog=closed state=Watching.*?Spawned flag vessel: '[^'\\r\\n]*' by '[^'\\r\\n]*' [^\\n]* on Mun.*?MISSIONMARK label=mrw29-last-leg ",
+  # The boarding: from the kerbal's own recording to the one of the lander he boarded.
+  "Tree merge created: type=Board, bp=[0-9a-f]+, parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=mrw29-last-leg [\\s\\S]*follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  # The end, by itself, after the last mark: the landed end, five numbers at 1x, the put-back.
+  "(?s)MISSIONMARK label=mrw29-last-leg .*?\\[Rewatch\\] End approach: the watched line ends at endUT=[0-9]+\\.[0-9] line=[0-9a-z_]+ watched=[0-9a-z_]+ \\(ends-landed\\); now=[0-9]+\\.[0-9], at 1x: Ending starts [45]\\.[0-9] s before the end.*?\\[Rewatch\\] Ending reason=MissionEnded.*?\\[Rewatch\\] Ending countdown 5 .*?\\[Rewatch\\] Ending countdown 1 .*?\\[Rewatch\\] Ending countdown done: [5-9]\\.[0-9] s counted at 1x warpDrops=0; leaving reason=MissionEnded.*?\\[Rewatch\\] Leave reason=MissionEnded.*?\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True .*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return.*?MISSIONMARK label=mrw29-rows-after-",
+  "MISSIONMARK label=mrw29-rows-before-([0-9]+) [\\s\\S]*MISSIONMARK label=mrw29-rows-after-\\1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Ghost-only auto-commit",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Jump follow gave up",
+  "Lost watch not found again",
+  "end-hold-expired",
+  # No countdown to another ship: the kerbal's boarding hands the watch on at once.
+  "\\[Rewatch\\] NextShip countdown",
+  "\\[Rewatch\\] Leave reason=(?!MissionEnded\\b)",
+  "\\[Rewatch\\] Ending reason=(?!MissionEnded\\b)",
+  "\\[Rewatch\\] End approach: the watched line ends [^\\n]*overshot",
+  "\\[WatchEnd\\] watch end countdown: start",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+  # Nothing records the drone in the visit's flight.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?Auto-record started.*?\\[Rewatch\\] Leave reason",
+]
+
+[runtime]
+budgetSeconds = 9400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

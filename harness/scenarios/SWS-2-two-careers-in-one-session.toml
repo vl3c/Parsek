@@ -1,0 +1,226 @@
+schema = 1
+id = "SWS-2-two-careers-in-one-session"
+# =====================================================================================
+# SWS-2: TWO PLAYED CAREERS IN ONE SESSION, THROUGH THE MAIN MENU BOTH WAYS.
+#
+# In gameplay terms: the player has career A open, with its flights, a looping mission and a ship
+# that can still be re-flown. He quits to the main menu, opens career B, flies and commits something
+# there, quits, looks at B again, and goes back to A without restarting the game. B must hold
+# nothing of A, A nothing of B, and A must be exactly as he left it, its slot still working.
+#
+# WHAT COULD BREAK. Everything Parsek keeps in statics outlives the save: recordings, ledger, rewind
+# points, supersede rows, missions and their loop units, folders. The main-menu transition and
+# DetectSaveFolderChange (ParsekScenario.SessionReset.cs) must clear all of it, both ways. PR #2344
+# found three statics that did not. The ids that collide are there on purpose: both careers hold a
+# recorded Jumping Flea, with the same craft-baked persistentId.
+#
+# WHAT IS NEW. SWS-1's second save is an EMPTY sandbox made by NewGame and its way back skips the
+# menu, so a leak OUT of the second save, or into one with recordings of its own, had no lane. The
+# harness could stage one save only; `fixture.secondSaveTemplate` (this lane) stages a second
+# committed one as `<runSave>-b`.
+#
+# WHAT PROVES IT: B's own counts and pools (2 recordings, no rewind point, science 111.60) after
+# A, then the same pools and 3 recordings when B is read back from its file; careerCompare of A
+# before and after; A's rewind point with the same slots open, its loop unit with the same anchor and
+# cadence; no id of the other career in either; the slot opens a Re-Fly from its quicksave, which
+# is then discarded; LedgerGroundTruth on A.
+#
+# HOSTS: A = cs-career-mun4 (34 recordings; RW-6's pad split and stash make the open slot), B =
+# career-earned-ksc-jeb-home (RW-29's on this install: 2 recordings, no vessels). A's loop is its
+# first mission, a Kerbin hop. The stand is blown up before the commit: stock may drop a ship that
+# reads FLYING on the pad deck (RW-11) on the way through the menu.
+#
+# NUMBERS READ ON THE FIRST FLIGHT: A's recordings count.
+#
+# FAST-LANE CHECKLIST: 1 SWS-1 has one career. 2 two short WarpToUT waits. 3-5 n/a. 6 `none`:
+# deterministic. 7 above. 8-9 owed. Verifiers read A only: the lane ends in it.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "Two played careers in one session: cs-career-mun4, with 34 recordings, a looping mission and a Re-Fly slot open on a fresh pad split, is left for the main menu; a second career with recordings of its own is loaded, holds nothing of the first, flies and commits a mission, is quit and read back unchanged; then the first is loaded again: the career save, the rewind point, the loop's anchor and cadence are what they were, no id of the other career appears, the slot still opens a Re-Fly (discarded), and LedgerGroundTruth closes it."
+instanceProfile = "stock-tree"
+tags = ["SWS-2", "career", "ledger", "save-switch", "main-menu", "refly", "refly-discard", "stash",
+        "unfinished-flights", "mission-loop", "save-compare", "editor", "ground-truth",
+        "ingame-batch", "timeline-ops", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+secondSaveTemplate = "fixtures/saves/career-earned-ksc-jeb-home"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 5 x 300 LoadGame + 3 x (120 GoToEditor + 180 LaunchFromEditor) + 2 x 180
+# StartRecording + 2 x 120 CommitTree + 4 x 120 warps + 3 x 120 main menu + 60 marker recover + 4 x
+# 120 SaveGame + 540 RunTests + 300 InvokeRewind + 300 discard = 5520.
+steps = [
+  # ---- career A: a pad split with an open slot, a mission set to loop ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+10}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreSphere.v2", pid = "${dec.newPid}" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTankSmallFlat", pid = "${dec.newPid}" },  expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler", pid = "${dec.newPid}" },    expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "StashSlot",      args = { rp = "${h0.rp0}", slot = "0" },                       expect = "OK" },
+  { cmd = "MissionConfig",  args = { tree = "fc1ad3c0a1984f36bce1cde9ce519d87", loop = "true" }, expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h1",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sws2-slots-left-${h1.rp0}-${h1.rp0slot0open}-${h1.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "sws2-a-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sws2-a-left" },                              expect = "OK" },
+
+  # ---- A -> main menu -> career B ----
+  { cmd = "ExitToMainMenu",                                                                expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "cs-career-mun4-b", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sws2-b-loaded" },                            expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },                              expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "430" },                                         expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sws2-b-flown" },                             expect = "OK" },
+
+  # ---- B out through the main menu and read back from its own file ----
+  { cmd = "ExitToMainMenu",                                                                expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "cs-career-mun4-b", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sws2-b-reloaded" },                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },                              expect = "OK" },
+  # The main menu is reached from FLIGHT only, so a second, unrecorded launch leaves B.
+  { cmd = "KscMarkerRecover", args = { pid = "${b.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "sws2-b-left" },                              expect = "OK" },
+
+  # ---- B -> main menu -> A ----
+  { cmd = "ExitToMainMenu",                                                                expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sws2-a-back" },                              expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h2",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sws2-slots-back-${h2.rp0}-${h2.rp0slot0open}-${h2.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "sws2-a-after" },                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sws2-a-checked" },                           expect = "OK" },
+
+  # ---- A in flight, on its own ship: the ground truth, then the slot opens and is let go ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "sws2-a-after", focusPid = "${a.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "MissionMark",    args = { label = "sws2-refly" },                               expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+8}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sws2-discarded" },                           expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["discard-rollback"]
+D5  = ["controlled-decoupled-child"]
+D8  = ["funds", "ground-truth-harness"]
+D9  = ["rewind-to-separation", "unfinished-flights-stash"]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the ship and the stand; the discarded attempt leaves none. READ ON THE FIRST FLIGHT.
+count = { min = 36, max = 37 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the host's 5 trees plus the split's, none of B's.
+committedTrees = { min = 6, max = 6 }
+
+[expectations.rewind]
+# Report-only until the first green flight: A's one point, no merge.
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { min = 0, max = 0 }
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "sws2-a-ref", candidate = "sws2-a-after" } ]
+# The host save itself (MRW-26's reading): 5 kerbals, 3 Mun debris and the ship, 22 milestones.
+minCompared = { kerbals = 5, vessels = 4, milestones = 22 }
+
+[expectations.logContracts]
+required = [
+  # ---- A has an open slot and a live loop ----
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 [\\s\\S]*?stashslot complete rp=\\1 slot=0 [\\s\\S]*?missionconfig applied: mission='[^'\\r\\n]*' tree=fc1ad3c0a1984f36bce1cde9ce519d87 loop=True [^\\r\\n]*unitBuilt=True [\\s\\S]*?MISSIONMARK label=sws2-a-left ut=",
+
+  # ---- each way goes through the main menu and is a cold load of the other folder ----
+  "MISSIONMARK label=sws2-a-left ut=(?:(?!MISSIONMARK label=sws2-b-loaded )[\\s\\S])*?exittomainmenu complete scene=MAINMENU (?:(?!MISSIONMARK label=sws2-b-loaded )[\\s\\S])*?Save folder changed to 'cs-career-mun4-b' (?:(?!MISSIONMARK label=sws2-b-loaded )[\\s\\S])*?Load classified: early=Cold refined=Cold ",
+  "MISSIONMARK label=sws2-b-left ut=(?:(?!MISSIONMARK label=sws2-a-back )[\\s\\S])*?exittomainmenu complete scene=MAINMENU (?:(?!MISSIONMARK label=sws2-a-back )[\\s\\S])*?Save folder changed to 'cs-career-mun4' (?:(?!MISSIONMARK label=sws2-a-back )[\\s\\S])*?Load classified: early=Cold refined=Cold ",
+
+  # ---- THE CLAIM, 1: B holds its own two recordings and nothing of A ----
+  "MISSIONMARK label=sws2-b-loaded ut=(?:(?!MISSIONMARK label=sws2-b-flown )[\\s\\S])*?listhandles kind=committed count=2 (?:(?!MISSIONMARK label=sws2-b-flown )[\\s\\S])*?listhandles kind=rewindpoints count=0 ",
+  # Its commit's walk has B's science, not A's 20.17, and B's file gives the same pools back.
+  "MISSIONMARK label=sws2-b-loaded ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=111\\.60 rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sws2-b-flown ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=111\\.60 rep=\\2 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sws2-b-reloaded ut=",
+  "MISSIONMARK label=sws2-b-reloaded ut=(?:(?!MISSIONMARK label=sws2-b-left )[\\s\\S])*?listhandles kind=committed count=3 (?:(?!MISSIONMARK label=sws2-b-left )[\\s\\S])*?listhandles kind=rewindpoints count=0 ",
+
+  # ---- THE CLAIM, 2: A is what it was: the recordings, the rewind point and slots, the loop, the pools ----
+  "listhandles kind=committed count=(3[67]) (?:(?!MISSIONMARK label=sws2-a-left )[\\s\\S])*?MISSIONMARK label=sws2-a-left ut=[\\s\\S]*?MISSIONMARK label=sws2-a-back ut=(?:(?!MISSIONMARK label=sws2-a-checked )[\\s\\S])*?listhandles kind=committed count=\\1 ",
+  "listhandles kind=rewindpoints count=1 [\\s\\S]*?MISSIONMARK label=sws2-slots-left-(rp_[0-9a-f]{32}-true-(?:true|false)) ut=[\\s\\S]*?MISSIONMARK label=sws2-a-back ut=(?:(?!MISSIONMARK label=sws2-a-checked )[\\s\\S])*?listhandles kind=rewindpoints count=1 (?:(?!MISSIONMARK label=sws2-a-checked )[\\s\\S])*?MISSIONMARK label=sws2-slots-back-\\1 ut=",
+  "missionconfig applied: mission='[^'\\r\\n]*' tree=fc1ad3c0a1984f36bce1cde9ce519d87 loop=True [^\\r\\n]*phaseAnchorUt=(\\S+) [^\\r\\n]*overlapCadenceSeconds=(\\S+) [\\s\\S]*?MISSIONMARK label=sws2-b-left ut=(?:(?!MISSIONMARK label=sws2-refly )[\\s\\S])*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=fc1ad3c0a1984f36bce1cde9ce519d87 [^\\r\\n]*overlapCadence=\\2 [^\\r\\n]*phaseAnchor=\\1(?![0-9.])",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sws2-a-left ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sws2-a-back ut=",
+
+  # ---- the slot still opens from its quicksave, and the discard gives it back ----
+  "stashslot complete rp=(rp_[0-9a-f]{32}) slot=0 [\\s\\S]*?MISSIONMARK label=sws2-refly ut=(?:(?!MISSIONMARK label=sws2-discarded )[\\s\\S])*?Invocation complete: sess=\\S+ rp=\\1 slot=0 (?:(?!MISSIONMARK label=sws2-discarded )[\\s\\S])*?reflyrevert complete choice=discard target=launch scene=SPACECENTER sess=\\S+ rp=\\1 rpKept=true ",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # ---- A in B: its looped mission, its open slot, a loop drawn ----
+  "MISSIONMARK label=sws2-b-loaded ut=(?:(?!MISSIONMARK label=sws2-b-left )[\\s\\S])*fc1ad3c0a1984f36bce1cde9ce519d87",
+  "MISSIONMARK label=sws2-b-loaded ut=(?:(?!MISSIONMARK label=sws2-b-left )[\\s\\S])*listhandles kind=rewindpoints count=[1-9]",
+  "MISSIONMARK label=sws2-b-loaded ut=(?:(?!MISSIONMARK label=sws2-b-left )[\\s\\S])*Loop units live at UT=[0-9.]+ scene=[A-Za-z]+: live=[1-9]",
+  # ---- B in A: its tree and its two recordings ----
+  "MISSIONMARK label=sws2-a-back ut=[\\s\\S]*(?:5eb172ab29034ccbbac497ce6406c149|1d611e7533a64508ae6f3b305a51615e|5436a7e8840b4c5885afcbaedc9dc037)",
+  "SetLoopEnabled: loop OFF",
+  "result: hardFailures=[1-9]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "loadgame rejected ",
+  "exittomainmenu refused",
+  "stashslot (?:refused|rejected)",
+  "missionconfig (?:rejected|error)",
+  "invokerewind refused",
+  "reflyrevert (?:rejected|error)",
+]
+
+[runtime]
+budgetSeconds = 6300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

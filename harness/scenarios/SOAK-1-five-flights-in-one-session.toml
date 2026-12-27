@@ -1,0 +1,322 @@
+schema = 1
+id = "SOAK-1-five-flights-in-one-session"
+# =====================================================================================
+# SOAK-1: AN EVENING OF PLAY IN ONE SESSION: FIVE FLIGHTS, TWO REWINDS, AN F9 AND A REWATCH.
+#
+# In gameplay terms: one career, one KSP process, no restart. The player flies five short flights
+# from the pad, commits and recovers each, rewinds two of them, takes a bad launch back with F9 and
+# rewatches a hop. After the fifth the game is as light as after the second, every control still
+# answers, and the career is what the game itself holds.
+#
+# WHAT COULD BREAK. Every other lane does one or two of these and quits, so what a round leaves
+# behind (a ghost, a vessel, a file, a store row, a lock) never meets the next round. RFF-8 soaks one
+# operation, ten times; this one soaks the mix.
+#
+# ROUNDS: 1 hop; 2 pad flight and Rewind to Launch; 3 F5 on the pad, 8 s of burn, F9 with the
+# recorder running, hop; 4 pad flight and Rewind to Launch; 5 pad flight and a Rewatch of round 3's
+# hop. Each ends at the Space Center, the pad free, with a save and a MemoryProbe. Two hops, not
+# five: a hop is 155 s at 1x and the lane has to stay under 20 minutes.
+#
+# WHAT PROVES IT: the soak row (counts equal in rounds 2-5, growth per round under a limit); the
+# career save after each rewind's replay and after the visit equals the one before it; the committed
+# list is the same length each time; each round's warp at 100x and launch go through, which stock
+# refuses while a lock is left over; LedgerGroundTruth at the end. A leftover CAMERA or window lock
+# is not read: no seam verb lists the lock stack.
+#
+# THE GROWTH LIMITS. A flight adds rows and files by design, so those are slopes, not equalities.
+# Memory and object limits are RFF-8's green ones (its cycle adds no flight). READ ON THE FIRST FLIGHT.
+#
+# HOST: cs-career-mun4 (UT 185734, 34 recordings, 3 Mun debris). Launches are over 60 s apart, outside
+# the duplicate-rollout window (RW-4). A rewind lands ~15 s before the launch.
+#
+# FAST-LANE CHECKLIST: 1 no lane mixes the operations. 2 explicit-UT WarpToUT only. 3 the visit
+# stays 20 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed. Estimate 15 to 18 minutes.
+#
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# =====================================================================================
+tier = "operator"
+description = "One session, five flights: on cs-career-mun4 the player flies five Jumping Fleas in a row, committing and recovering each, with a Rewind to Launch after the second and the fourth, an F5 on the pad and an F9 out of the burn in the third, and a Mission Rewatch after the fifth. A MemoryProbe after each round checks that vessels, ghosts, rewind points and supersede rows stay equal and that rows, files and memory grow only by what a flight adds; each rewind's replay and the visit give the career save back as it was, every round's warp and launch still go through, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["SOAK-1", "soak", "memory", "career", "ledger", "rewind", "rewind-to-launch", "quickload",
+        "f5-f9", "rewatch", "far-watch", "recover", "save-compare", "editor", "ground-truth",
+        "ingame-batch", "kerbin", "timeline-ops", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: the step budgets sum to 10980 (loads, rewinds and the visit at 300, launches at
+# 180, hops at 240, the rest at 120 or 60, RunTests 540).
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "MemoryProbe", args = { label = "soak1-base" }, expect = "OK" },
+
+  # ---- round 1: a hop ----
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r1-start" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "v1", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${ig1.ut+50}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "PartAction", args = { button = "chute", part = "parachuteSingle" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${ig1.ut+155}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${v1.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe", args = { label = "soak1-round1" }, expect = "OK" },
+
+  # ---- round 2: a pad flight, Rewind to Launch, its replay crossed ----
+  { cmd = "WarpToUT", args = { ut = "186100", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r2-start" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "v2", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186125", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${v2.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "soak1-ref2" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2l", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r2-left-${c2l.count}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "soak1-r2-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186200", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "soak1-back2" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2b", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r2-back-${c2b.count}" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe", args = { label = "soak1-round2" }, expect = "OK" },
+
+  # ---- round 3: F5 on the pad, a burn, F9 with the recorder running, then the hop ----
+  { cmd = "WarpToUT", args = { ut = "186300", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r3-start" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "v3", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186325", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r3-f5" }, expect = "OK" },
+  { cmd = "PartAction", args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ab3", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${ab3.ut+8}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r3-f9" }, expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a3", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r3-resumed-${a3.activeRec}" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186345", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig3", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${ig3.ut+50}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "PartAction", args = { button = "chute", part = "parachuteSingle" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${ig3.ut+155}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${v3.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe", args = { label = "soak1-round3" }, expect = "OK" },
+
+  # ---- round 4: a pad flight and the second Rewind to Launch ----
+  { cmd = "WarpToUT", args = { ut = "186700", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r4-start" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "v4", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186725", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${v4.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "soak1-ref4" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c4l", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r4-left-${c4l.count}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "soak1-r4-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186800", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "soak1-back4" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c4b", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r4-back-${c4b.count}" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe", args = { label = "soak1-round4" }, expect = "OK" },
+
+  # ---- round 5: a pad flight, then a Rewatch of round 3's hop ----
+  { cmd = "WarpToUT", args = { ut = "186900", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-r5-start" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "v5", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186925", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${v5.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "soak1-ref5" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c5l", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r5-left-${c5l.count}" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-visit" }, expect = "OK" },
+  { cmd = "Rewatch", args = { op = "start", tree = "${a3.tree}" }, label = "w", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${w.startUT+20}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "Rewatch", args = { op = "stop" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "soak1-visit-out" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "soak1-back5" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c5b", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "soak1-r5-back-${c5b.count}" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe", args = { label = "soak1-round5" }, expect = "OK" },
+
+  # ---- the check: warp, an unrecorded launch, the ground truth ----
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "187100", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "soak1-check" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "187130" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "ground-truth-harness"]
+D9  = ["rewind-to-launch", "rewind-to-launch-repeat"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, a hop's one or two (CPR-1's landing cut) twice, three pad flights. READ ON THE FIRST FLIGHT.
+count = { min = 39, max = 41 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the host's 5 trees and one for each round.
+committedTrees = { min = 10, max = 10 }
+
+[expectations.careerCompare]
+gating = true
+pairs = [
+  { reference = "soak1-ref2", candidate = "soak1-back2" },
+  { reference = "soak1-ref4", candidate = "soak1-back4" },
+  { reference = "soak1-ref5", candidate = "soak1-back5" },
+]
+# The host save itself: 5 kerbals, 3 Mun debris, 22 milestones; every flown ship is recovered.
+minCompared = { kerbals = 5, vessels = 3, milestones = 22 }
+
+[expectations.soak]
+gating = true
+probes = "soak1-round"
+warmup = 1
+minProbes = 5
+# Nothing a round flies stays in the world: 3 Mun debris, no ghost, no separation, no Re-Fly.
+counts = [
+  "vessels", "ghostMapVessels", "ghostStates",
+  "rewindPoints", "supersedes", "retirements", "tombstones", "rewindPointsFiles",
+]
+
+# Max least-squares slope per round, over rounds 2-5. READ ON THE FIRST FLIGHT, all of them.
+[expectations.soak.growth]
+# One tree a round, one recording and a second one for round 3's landing. 1.01: float headroom.
+trees = 1.01
+recordings = 2
+# What a flight books: the rollout, the recovery, the crew row, the hop's records.
+ledgerActions = 15
+gameStateEvents = 30
+milestones = 3
+baselines = 3
+contractSnapshots = 1
+mapStateEntries = 1
+# Files of a flight: its trajectory, two snapshots, a kept version each; its launch save.
+recordingsFiles = 16
+parsekSavesFiles = 2
+gameStateFiles = 3
+# A launch save is as large as persistent.sfs (402 KB on this host).
+parsekBytes = 1500000
+persistentBytes = 131072
+# RFF-8's green limits.
+gcBytes = 8000000
+unityAllocated = 16000000
+textureMemory = 4000000
+# RFF-8 holds these at 1 a cycle without an editor visit or a launch in it.
+gameObjectsAll = 20
+meshes = 20
+materials = 20
+textures = 20
+logRateKeys = 60
+logOnChangeKeys = 60
+
+[expectations.logContracts]
+required = [
+  # ---- five launches, commits and recoveries, each before the next round ----
+  "MISSIONMARK label=soak1-r1-start ut=(?:(?!MISSIONMARK label=soak1-r2-start )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea (?:(?!MISSIONMARK label=soak1-r2-start )[\\s\\S])*?committree committed=true(?:(?!MISSIONMARK label=soak1-r2-start )[\\s\\S])*?kscrecover complete pid=2905720181 ",
+  "MISSIONMARK label=soak1-r2-start ut=(?:(?!MISSIONMARK label=soak1-r3-start )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea (?:(?!MISSIONMARK label=soak1-r3-start )[\\s\\S])*?committree committed=true(?:(?!MISSIONMARK label=soak1-r3-start )[\\s\\S])*?kscrecover complete pid=2905720181 ",
+  "MISSIONMARK label=soak1-r3-start ut=(?:(?!MISSIONMARK label=soak1-r4-start )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea (?:(?!MISSIONMARK label=soak1-r4-start )[\\s\\S])*?committree committed=true(?:(?!MISSIONMARK label=soak1-r4-start )[\\s\\S])*?kscrecover complete pid=2905720181 ",
+  "MISSIONMARK label=soak1-r4-start ut=(?:(?!MISSIONMARK label=soak1-r5-start )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea (?:(?!MISSIONMARK label=soak1-r5-start )[\\s\\S])*?committree committed=true(?:(?!MISSIONMARK label=soak1-r5-start )[\\s\\S])*?kscrecover complete pid=2905720181 ",
+  "MISSIONMARK label=soak1-r5-start ut=(?:(?!MISSIONMARK label=soak1-visit )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea (?:(?!MISSIONMARK label=soak1-visit )[\\s\\S])*?committree committed=true(?:(?!MISSIONMARK label=soak1-visit )[\\s\\S])*?kscrecover complete pid=2905720181 ",
+
+  # ---- the two rewinds, the F9 and the visit happened ----
+  "MISSIONMARK label=soak1-r2-left-[0-9]+ ut=(?:(?!MISSIONMARK label=soak1-r2-rewound )[\\s\\S])*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=soak1-r2-rewound ut=1860[89][0-9]\\.",
+  "MISSIONMARK label=soak1-r4-left-[0-9]+ ut=(?:(?!MISSIONMARK label=soak1-r4-rewound )[\\s\\S])*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=soak1-r4-rewound ut=186(?:6[89]|70)[0-9]\\.",
+  "MISSIONMARK label=soak1-r3-f9 ut=(?:(?!MISSIONMARK label=soak1-r3-resumed-)[\\s\\S])*?allowLiveRecorder=quickload recorderLive=true playerLoad=true(?:(?!MISSIONMARK label=soak1-r3-resumed-)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b(?:(?!MISSIONMARK label=soak1-r3-resumed-)[\\s\\S])*?RestoreActiveTreeFromPending: resumed recording tree '[^'\\r\\n]*' activeRec='([0-9a-f]+)' vessel='Jumping Flea' [\\s\\S]*?MISSIONMARK label=soak1-r3-resumed-\\1 ut=1863[23][0-9]\\.",
+  "MISSIONMARK label=soak1-visit ut=(?:(?!MISSIONMARK label=soak1-visit-out )[\\s\\S])*?\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin (?:(?!MISSIONMARK label=soak1-visit-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=soak1-visit-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\r\\n]* verified=True (?:(?!MISSIONMARK label=soak1-visit-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+
+  # ---- the committed list is as long after each of them as before ----
+  "MISSIONMARK label=soak1-r2-left-([1-9][0-9]*) ut=[\\s\\S]*?MISSIONMARK label=soak1-r2-back-\\1 ut=",
+  "MISSIONMARK label=soak1-r4-left-([1-9][0-9]*) ut=[\\s\\S]*?MISSIONMARK label=soak1-r4-back-\\1 ut=",
+  "MISSIONMARK label=soak1-r5-left-([1-9][0-9]*) ut=[\\s\\S]*?MISSIONMARK label=soak1-r5-back-\\1 ut=",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # ---- a lock left over by the round before: at a warp, past a 1x wait, at a launch ----
+  "warptout refused reason=",
+  "\\A(?:(?!MISSIONMARK label=soak1-visit )[\\s\\S])*warptout 1x wait ignores TIMEWARP lock holders=[^\\r\\n]*Parsek",
+  "launchfromeditor refused",
+  # ---- a recovered ship comes back from a replay ----
+  "Vessel spawned for #[0-9]+ \"Jumping Flea\"",
+  "OnVesselRolloutSpending: skipping duplicate rollout",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "invokerewindtolaunch refused",
+  "result: hardFailures=[1-9]",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+]
+
+[runtime]
+budgetSeconds = 11700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
