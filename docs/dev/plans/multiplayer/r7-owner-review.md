@@ -487,7 +487,7 @@ person's part, as far as that goes: three new pairs of lanes, flown by the paral
 
 ### The three pairs
 
-All six halves are `operator`, on `stock-tree`. RACE-30 and RACE-32 are green (2026-12-27); RACE-31 flew once, red on patterns that are corrected.
+All six halves are `operator`, on `stock-tree`. All three are green (2026-12-27).
 
 | Pair | What happens | Folder |
 |---|---|---|
