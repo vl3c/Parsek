@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
+  (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
 - **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.

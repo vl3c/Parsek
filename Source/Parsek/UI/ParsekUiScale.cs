@@ -122,6 +122,27 @@ namespace Parsek
             return raw;
         }
 
+        /// <summary>
+        /// The rect a content-sized window (the main window) hands to <see cref="Window"/>:
+        /// height zero on the Layout pass alone, so Unity fits the window to its content, and
+        /// the stored rect on every other pass.
+        ///
+        /// <para>Zero on every pass would blink the window. Unity (UnityPlayer.dll of KSP
+        /// 1.12.5, GUIWindows.cpp) takes the rect a window call passes unless the window is
+        /// marked as moved, and that call clears the mark; the fit after a Layout pass sets it
+        /// only when it changes the rect. An input event that a window uses (the wheel over a
+        /// scroll view, a click on a button) is handed to the windows before the scripts, and
+        /// then no script gets it, so that event's Layout has no window call after it. The next
+        /// Layout meets the mark, keeps the fitted height, changes nothing and leaves no mark,
+        /// and the Repaint after it takes the passed rect as it is.</para>
+        /// </summary>
+        internal static Rect ContentSizedRequest(Rect stored, EventType eventType)
+        {
+            if (eventType == EventType.Layout)
+                stored.height = 0f;
+            return stored;
+        }
+
         /// <summary>A physical screen length in scaled-root units.</summary>
         internal static float ToScaled(float physical, float scale)
         {

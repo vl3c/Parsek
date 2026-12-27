@@ -21,6 +21,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~MAIN-WINDOW-BLINKS-WHILE-SCROLLING: the main Parsek window appears and disappears while the player scrolls in another Parsek window~~ [FOUND 2026-12-27 by the owner while playing 1.0.6; GUI, visual, medium; FIXED 2026-12-27, unit tests; the ESC-1 cell is not flown yet]
+
+The two hosts of the main window (`ParsekFlight`, `ParsekKSC`) set its height to zero before every window call, so that it
+always fits its buttons. Unity takes that zero as it is unless the fit of the Layout pass has just changed the window, and a
+wheel turn or click that another window uses breaks that: Unity hands such an event to the windows first and then to no
+script, so its Layout is followed at once by the next one, which finds the window already fitted and changes nothing. The
+Repaint then paints the main window with height zero, for one frame per event. Read from the machine code of KSP's
+UnityPlayer.dll (GUIWindows.cpp, GUIManager.cpp). The other windows hand over their real height. It is older than the
+scrolling work of 1.0.6 (PRs 3838, 3847, 3854), which did not change it.
+
+**Fix:** `ParsekUiScale.ContentSizedRequest` asks for height zero on the Layout pass alone. Tests: a model of Unity's window
+record in `ParsekUiScaleTests` over every mix of up to three events a frame (the old way blinks in it, the new way never), and
+the in-game cell `MainWindowBlinkImguiTest` in lane ESC-1.
+
 ## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
 - Seen: `stash-refused recordingAction:MilestoneKindAchieved:act_...` where the flight's lab earning is what seals the slot (`2026-12-27_0144`). On 2026-11-24 the same lanes read `ScienceLabEarning`.
