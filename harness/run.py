@@ -6942,7 +6942,7 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
         if not name.endswith(hlib.PARTPARITY_RESULTS_DIR_SUFFIX):
             continue
         path = os.path.join(RESULTS_DIR, name)
-        if not os.path.isdir(path):
+        if not os.path.isdir(path) or _is_link(path):
             continue
         try:
             mtime = os.path.getmtime(path)
@@ -6997,10 +6997,14 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
                        + (" ..." if len(whole + thinned) > 5 else "")))
 
 
+def _is_link(path: str) -> bool:
+    return os.path.islink(path) or getattr(os.path, "isjunction", lambda _p: False)(path)
+
+
 def _read_sweep_pictures(sweep_root: str
                          ) -> List[Tuple[str, "Optional[partparity.SweepPictures]"]]:
     """``(label dir, its verdicts)`` for each label of one ``*_partparity`` dir; None where
-    the verdicts file is missing or unreadable."""
+    the verdicts file is missing or unreadable, and for a link (nothing goes behind one)."""
     out = []
     for label in sorted(os.listdir(sweep_root)):
         label_dir = os.path.join(sweep_root, label)
@@ -7011,6 +7015,8 @@ def _read_sweep_pictures(sweep_root: str
                       encoding="utf-8") as fh:
                 doc = json.load(fh)
         except (OSError, ValueError):
+            doc = None
+        if _is_link(label_dir):
             doc = None
         out.append((label_dir, partparity.read_sweep_pictures(doc)))
     return out

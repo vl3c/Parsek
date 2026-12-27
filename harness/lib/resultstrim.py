@@ -12,7 +12,8 @@ A run is touched only when EVERY one of these holds; anything unknown keeps it:
   (``KEEP_DAYS_NOT_PASS`` when its verdict is not PASS);
 * its result JSON is readable in the machine-wide results archive;
 * no document cites it (``citation_stamps``) and no ``<runId>.keep`` file marks it;
-* its scenario spec is readable and does not fly a save of the owner's (``spec_keeps_run``).
+* its archived log shows that it flew committed fixture saves only, never a copy of the
+  owner's own save (``flew_committed_saves``).
 
 Result files, logs, contact sheets and sidecars are never touched. Of the part comparison
 pictures only those of green parts go, by the rule run.py's own retention uses
@@ -44,6 +45,9 @@ PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg")
 _RUN_ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{4})_([A-Za-z0-9.-]+)(?:_run\d+)?(?:_a\d+)?$")
 _DIR_RE = re.compile(r"^(?P<run>.+?)_(?P<kind>save(?:-[a-z0-9]+)?|shots|partparity)$")
 _CITATION_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[_ T](\d{2}):?(\d{2})")
+# run.py's stage lines: ``stage [second ]save=<leaf> template=<harness-relative path>``.
+_STAGE_RE = re.compile(r"\[Stage\] stage (?:second )?save=\S* template=(\S*)")
+_FIXTURE_RE = re.compile(r"^fixtures/saves/([^/\\]+)$")
 # The same shape for ``git grep -E``.
 CITATION_GREP = "20[0-9]{2}-[0-9]{2}-[0-9]{2}[_ T][0-9]{2}:?[0-9]{2}"
 # Part comparison lanes: their loose pictures stay, no verdict says which part they show.
@@ -53,8 +57,7 @@ REASON_RECENT = "recent"
 REASON_CITED = "cited"
 REASON_MARKED = "marked keep"
 REASON_NOT_ARCHIVED = "not archived"
-REASON_PRIVATE = "flew the owner's own save"
-REASON_NO_SPEC = "no scenario spec here"
+REASON_PRIVATE = "flew a save that is not committed"
 REASON_OK = "ok"
 
 
@@ -73,13 +76,13 @@ def run_scenario(run_id: str) -> Optional[str]:
     return m.group(2) if m else None
 
 
-def spec_keeps_run(spec_text: Optional[str]) -> Optional[str]:
-    """Why a run stays because of its scenario spec, None when it need not. A spec that names
-    the operator-local saves anywhere flew a copy of the owner's own save, which exists in no
-    committed fixture; without the spec nobody can tell."""
-    if spec_text is None:
-        return REASON_NO_SPEC
-    return REASON_PRIVATE if "local-saves" in spec_text else None
+def flew_committed_saves(harness_log: Optional[str], spec_text: Optional[str],
+                         committed: Iterable[str]) -> bool:
+    """True when every save the run's log says it staged is one of the ``committed`` fixture
+    names. False with no stage line, and when the spec names the operator-local saves."""
+    templates = _STAGE_RE.findall(harness_log or "")
+    names = [m.group(1) if m else None for m in (_FIXTURE_RE.match(t) for t in templates)]
+    return bool(names) and set(names) <= set(committed) and "local-saves" not in (spec_text or "")
 
 
 def split_bulky_dir(name: str) -> Optional[Tuple[str, str]]:
