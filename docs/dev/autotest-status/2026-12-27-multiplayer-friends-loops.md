@@ -15,4 +15,4 @@ flight can show.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-43-friends-loop | operator by the calibration discipline (stock-tree) | AUTHORED 2026-12-27, never flown (multiplayer R7-12). Three launches of a friend's looped hop in one place of the flight scene, the ship under way gone at the date the loop was turned off, a looped ship to an orbit at its first launch and ten launches later with the same vessel on the map, and in the Tracking Station; none a vessel, touchable or a relay | D19 rival-loops |
+| RACE-43-friends-loop | operator by the calibration discipline (stock-tree) | LIVE-PROVEN 2026-12-27 on f998d1ba08, first flight, 229 s (multiplayer R7-12); RACE-4 and RACE-3 green with it on 2de90d1a7a. Three launches of a friend's looped hop in one place of the flight scene, the ship under way gone at the date the loop was turned off, a looped ship to an orbit at its first launch and ten launches later with the same vessel on the map, and in the Tracking Station; none a vessel, touchable or a relay | D19 rival-loops |
