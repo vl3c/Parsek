@@ -489,9 +489,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Cost of a copy* (mono, in the tests): 0.03 to 0.5 ms, 0.57 ms the longest, for 1,442 samples; one a frame at most.
 - *What a flight left beside its loop:* two vessels on the map with one recording id; the loop's lines say `loop=true`. A craft that a flight left on its way out of a moon's reach is gone
   at its edge (design 7.7), so the store's `leftovers=` is more than the map has later on.
-- *Lanes:* `RACE-44-friends-mun-loop` LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run 2026-12-27_0850), its two pictures of the map changed since and not flown.
-  `RACE-45-thirty-loops` flown once on the same build: 0.18 to 0.53 ms a frame, 93.5 ms the longest while the first 16 ships were built; red by counts the lane had wrong, put right,
-  not flown again. *Not proven yet:* how it looks.
+- *Lanes:* `RACE-44-friends-mun-loop` LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run 2026-12-27_0850), with its two pictures of the map on d9c884bf6d (run 2026-12-27_1152).
+  `RACE-45-thirty-loops` LIVE-PROVEN 2026-12-27 on d9c884bf6d (run 2026-12-27_1148). On its first flight, red by counts the lane had wrong: 0.18 to 0.53 ms a frame, 93.5 ms the
+  longest while the first 16 ships were built.
 - *Proof:* `LoopRules/LaunchListTests.Drawn`, `RivalListedLaunchTests`, `RivalStoreBuildTests`, `Race44LaneLogTests`, `Race45LaneLogTests`.
 
 **As built, between planets** (2026-12-27; pull request 2, part C; design 6.1 `LOOPS`, 7.7)

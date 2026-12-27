@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # THREE FRIENDS WITH TEN LOOPS EACH: WHAT THIRTY LOOPS COST A FRAME
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.7, 15.6). AUTHORED 2026-12-27, flown once on
-# 50e6feb9b3: thirty loops at the cost below, and red by two counts that the lane had wrong (put right since; not flown again).
+# docs/dev/design-competitive-multiplayer.md 7.7, 15.6). LIVE-PROVEN 2026-12-27 on
+# d9c884bf6d (run 2026-12-27_1148). Its first flight, on 50e6feb9b3, was red by two counts that the lane had wrong.
 #
 # WHAT IT PROVES. Dan joins a race in which Ada, Bela and Cora loop ten missions each (`fixtures/race/thirty-loops`): twelve
 # hops that leave every 600 s, twelve ships to an orbit that leave once a turn of Kerbin, and six flights past the Mun

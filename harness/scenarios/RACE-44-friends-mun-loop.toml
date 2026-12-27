@@ -5,7 +5,7 @@ tier = "operator"
 # A FRIEND'S LOOP TO THE MUN FLIES IN THIS PLAYER'S GAME, LAUNCH BY LAUNCH
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md; design
 # docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-27 on 50e6feb9b3 (run
-# 2026-12-27_0850). Its picture was too close to Kerbin to show the Mun; the two pictures of the map are new since and not flown.
+# 2026-12-27_0850), and with its two pictures of the map on d9c884bf6d (run 2026-12-27_1152).
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/friend-mun-loop`) and is in a flight of his own. Her flight past
 # the Mun (28000 s) is looped, and her standing tells fifteen launches, one each 51007.2 s from 73007.2 s on, each turned
