@@ -530,6 +530,7 @@ name = "Parsek.RewindInvoker"
 reason = "the starter of a Re-Fly"
 [type.fields]
 automationShipMissing = "test-hook: the armed command seam's fault for lane RF-31, taken by the next Re-Fly"
+recalculationOfFailedReFly = "process: the recalculation a failed Re-Fly owes, run or dropped by that failure's own way out"
 
 [[type]]
 name = "Parsek.DiscardReFlyLoadIntent"

@@ -305,6 +305,8 @@ namespace Parsek.Tests
             Assert.Equal(GameBefore, File.ReadAllText(PersistentPath));
             Assert.Equal("before", File.ReadAllText(Path.ChangeExtension(PersistentPath, ".loadmeta")));
             Assert.Equal(1, sceneLoads);
+            // catches: the ships launched since the separation booked as a loss of funds in the dropped world (lane RF-31, run 2026-12-27_2337).
+            Assert.Equal(0, recalculations);
             Assert.Equal(0, saveAttempts); // the failed Re-Fly's world is not saved over it
             // As a quit without saving: the flight is dropped, not committed, and the load is Cold.
             Assert.True(NoSaveSceneExit.IsArmedFor(GameScenes.SPACECENTER));
@@ -336,6 +338,7 @@ namespace Parsek.Tests
             RunToTheEnd("never ready", noShip: true);
             Assert.Equal(1, sceneLoads);
             Assert.Equal(1, saveAttempts);
+            Assert.Equal(1, recalculations);
             Assert.False(NoSaveSceneExit.IsArmedFor(GameScenes.SPACECENTER));
             Assert.False(SaveFileLoadIntent.IsArmed);
             Assert.Equal(RewindInvoker.ShipDidNotLoadMessage, Assert.Single(SettledSceneNotices.TakePending()).Text);
@@ -432,6 +435,7 @@ namespace Parsek.Tests
         [InlineData("restore throws", "Rewind failed: reconcile error (injected)")]
         public void ReFlyWhoseStripOrRestoreFails_UsesTheSameExit(string failure, string expectedMessage)
         {
+            bool gameBeforeIsSaved = ReFlyReturnSave.FilePath != null;
             WatchTheFailureExit();
             // The overload that does the work: Release inlines the short one into callers an earlier test compiled.
             if (failure == "strip throws")
@@ -458,7 +462,7 @@ namespace Parsek.Tests
             RewindInvoker.ConsumePostLoad();
 
             Assert.StartsWith(expectedMessage, Assert.Single(Messages));
-            Assert.Equal(1, recalculations);
+            Assert.Equal(gameBeforeIsSaved ? 0 : 1, recalculations);
             Assert.False(RewindInvokeContext.Pending);
             if (failure == "restore throws")
                 return;
