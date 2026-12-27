@@ -77,6 +77,26 @@ namespace Parsek.Tests
             Assert.Equal("_EmissiveColor", owned[material]);
         }
 
+        // A part's second deploy clip (a lamp beside a hatch) writes its own colours.
+        [UnityEntryFact]
+        public void SiblingDeployClipColour_IsSharedWithTheReentryGlow()
+        {
+            var material = Alive<Material>();
+            var first = new DeployableGhostInfo { partPersistentId = 1u };
+            var second = new DeployableGhostInfo
+            {
+                partPersistentId = 1u,
+                colors = new List<DeployableColorState>
+                    { new DeployableColorState { material = material, property = "_EmissiveColor" } },
+            };
+            first.clips = second.clips = new List<DeployableGhostInfo> { first, second };
+            var state = new GhostPlaybackState
+            {
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { [1u] = first },
+            };
+            Assert.Equal("_EmissiveColor", GhostPlaybackLogic.CollectGhostOwnedMaterials(state)[material]);
+        }
+
         // A copy the reentry glow made would leave a pulsing engine's nozzle glow and lasers frozen.
         [Fact]
         public void PulseEngineColours_AreSharedWithTheReentryGlow()

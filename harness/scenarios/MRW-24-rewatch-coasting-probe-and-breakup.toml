@@ -29,7 +29,8 @@ id = "MRW-24-rewatch-coasting-probe-and-breakup"
 #   1. The second ] loads the Laythe probe at its end, enters its watch, and the watch is still on it
 #      ten seconds later while it coasts.
 #   2. The reentry effects are built and lit for the pieces and for the debris, and no build is skipped.
-#   3. op=stop restores the folder.
+#   3. The first two endings of the break-up leave out the parts their next piece carries on.
+#   4. op=stop restores the folder.
 #
 # TIMING: 72.7 million seconds between the parts, in three jumps (the verb's own limit; the shape and
 # the budgets of a private flight of 2026-12-26 on this mission). Fast-lane checklist: one host, about
@@ -105,6 +106,9 @@ required = [
   "\\[Rewatch\\] Jump arrived row=event:c6f18a070ad24f9d88156ebafb131ce0:Breakup:223112654\\.96 ",
   "MISSIONMARK label=mrw24-breakup [\\s\\S]*Lazy reentry build fired for ghost #([0-9]+) \"Poll 1 - Fly-By Probe\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\1 \"[\\s\\S]*Lazy reentry build fired for ghost #(?!\\1 )([0-9]+) \"Poll 1 - Fly-By Probe\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\2 \"",
   "MISSIONMARK label=mrw24-breakup [\\s\\S]*Lazy reentry build fired for ghost #([0-9]+) \"Poll 1 - Fly-By Probe Debris\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\1 \"",
+  # 3. The first two steps of the break-up explode only the parts their next piece does not have
+  # (todo BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP; written 2026-12-27, not flown yet).
+  "MISSIONMARK label=mrw24-breakup [\\s\\S]*Breakup ending: rec=1f78f54f[0-9a-f]* [^\\n]* carriedParts=8;[\\s\\S]*Breakup ending: rec=e5c6c9ac[0-9a-f]* [^\\n]* carriedParts=6;",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",

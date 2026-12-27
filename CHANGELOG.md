@@ -22,6 +22,14 @@ Not released yet.
   planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
 - **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long
   after the recording's end that is. (SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS)
+- **A ship that breaks up piece by piece no longer explodes whole at every step:** only the parts it
+  really lost explode. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
+- **The far watch camera no longer stops for a moment while a fast ship flies on** where one of its
+  recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
+- **The windows of a replayed mod pod no longer shine white** while it burns through the air.
+  (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
+- **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
+  (GHOST-STOWED-LAMP-LENS-LIT)
 
 ---
 

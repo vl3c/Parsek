@@ -257,6 +257,16 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Does another recording take over the ship of <paramref name="row"/> where its recording ends?</summary>
+        internal static bool GoesOn(int row)
+        {
+            OfRows.FindRows();
+            for (int k = 0; k < OfRows.links.Count; k++)
+                if (OfRows.links[k].From == row)
+                    return OfRows.links[k].Successors != null;
+            return false;
+        }
+
         /// <summary><see cref="Stamp"/> for the flags of every row of the scene.</summary>
         internal static void StampRows(TrajectoryPlaybackFlags[] rowFlags)
         {

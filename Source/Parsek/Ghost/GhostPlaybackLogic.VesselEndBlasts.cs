@@ -19,7 +19,9 @@ namespace Parsek
         /// the ghost (<paramref name="logicalPartIds"/>) whose position resolves, each with stock's
         /// power (its prefab potential plus the speed term at <paramref name="surfaceSpeedMps"/>,
         /// <see cref="StockPartExplosionPower"/>). Pure: positions and potentials come from the
-        /// delegates. Returns the number of present parts skipped for having no position.
+        /// delegates. A part of <paramref name="carriedOnPids"/> flies on in another recording
+        /// (<see cref="BreakupCarriedParts"/>) and is left out. Returns the number of present parts
+        /// skipped for having no position.
         /// </summary>
         internal static int CollectVesselEndBlastParts(
             ConfigNode snapshot,
@@ -31,7 +33,8 @@ namespace Parsek
             List<Vector3d> positions,
             List<double> powers,
             ICollection<uint> waterDeathPids = null,
-            List<uint> inWaterPids = null)
+            List<uint> inWaterPids = null,
+            ICollection<uint> carriedOnPids = null)
         {
             int skipped = 0;
             if (snapshot == null || logicalPartIds == null || logicalPartIds.Count == 0 || positionOf == null)
@@ -46,6 +49,8 @@ namespace Parsek
                 if (pidStr == null
                     || !uint.TryParse(pidStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint pid)
                     || pid == 0 || !logicalPartIds.Contains(pid) || !seen.Add(pid))
+                    continue;
+                if (carriedOnPids != null && carriedOnPids.Contains(pid))
                     continue;
                 Vector3d? pos = positionOf(pid);
                 if (!pos.HasValue)
@@ -131,10 +136,11 @@ namespace Parsek
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryPlayVesselEndBlasts(
-            GhostPlaybackState state, ConfigNode snapshot, float vesselLength, bool audioPaused, string context)
+            GhostPlaybackState state, ConfigNode snapshot, float vesselLength, bool audioPaused, string context,
+            HashSet<uint> carriedOnPids = null)
         {
             return TryPlayVesselEndBlasts(state, snapshot, vesselLength, audioPaused, context,
-                out bool _, out double _, out bool _);
+                out bool _, out double _, out bool _, carriedOnPids);
         }
 
         /// <summary>
@@ -143,11 +149,14 @@ namespace Parsek
         /// Center): <paramref name="fxMongerQueued"/> says whether FXMonger took at least one part
         /// blast (it then plays stock's sound), <paramref name="loudestPower"/> is the strongest
         /// planned blast (<see cref="VesselEndBlastLoudestPower"/>), 0 when nothing was drawn.
+        /// <paramref name="onlyWater"/>: no blast and no sound, every part left is in the water or
+        /// flies on in a piece of the breakup (<paramref name="carriedOnPids"/>).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryPlayVesselEndBlasts(
             GhostPlaybackState state, ConfigNode snapshot, float vesselLength, bool audioPaused, string context,
-            out bool fxMongerQueued, out double loudestPower, out bool onlyWater)
+            out bool fxMongerQueued, out double loudestPower, out bool onlyWater,
+            HashSet<uint> carriedOnPids = null)
         {
             fxMongerQueued = false;
             loudestPower = 0.0;
@@ -161,7 +170,7 @@ namespace Parsek
             var inWater = new List<uint>();
             int skipped = CollectVesselEndBlastParts(snapshot, state.logicalPartIds,
                 pid => ResolveVisibleGhostPartPosition(ghost, pid), null, speed, pids, positions, powers,
-                state.splashWaterDeathPids, inWater);
+                state.splashWaterDeathPids, inWater, carriedOnPids);
             if (inWater.Count > 0)
                 ParsekLog.Info("SplashFx", FormatVesselEndWaterDeathLine(context, inWater, positions.Count));
             if (positions.Count == 0 && inWater.Count > 0)
@@ -169,6 +178,16 @@ namespace Parsek
                 // Every part left is in the water: the ending is the splash alone, never the
                 // caller's single length-sized blast, nor its explosion sound.
                 onlyWater = true;
+                return true;
+            }
+            if (positions.Count == 0 && carriedOnPids != null && carriedOnPids.Count > 0)
+            {
+                // The pieces have every part that was left: the ship fell apart and lost nothing
+                // here, so not the caller's single length-sized blast either.
+                onlyWater = true;
+                ParsekLog.VerboseRateLimited("ExplosionFx", $"vessel-end-all-carried-{context}",
+                    $"End explosion for {context}: none, every part left flies on in a piece " +
+                    $"(carriedParts={carriedOnPids.Count.ToString(CultureInfo.InvariantCulture)})", 10.0);
                 return true;
             }
             if (positions.Count == 0)

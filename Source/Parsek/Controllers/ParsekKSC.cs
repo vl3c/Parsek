@@ -3043,10 +3043,12 @@ namespace Parsek
             // as FXMonger merges; the length-sized single blast only when no part resolves.
             // Owner ruling 2026-11-28 (SCR-1) with Q2 (a): a part lost in the water draws nothing here.
             JudgeKscWaterDeaths(recIdx, rec, state, double.MaxValue, destroyedEnd: true);
+            HashSet<uint> carriedOn = BreakupCarriedParts.OfEnding(rec);
             bool perPartBlasts = GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(rec),
                 vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower,
-                out bool onlyWater);
-            ParsekLog.Info("KSCGhost", GhostPlaybackLogic.FormatKscEndingLine(recIdx, vesselName, vesselLength, onlyWater));
+                out bool onlyWater, carriedOn);
+            ParsekLog.Info("KSCGhost", GhostPlaybackLogic.FormatKscEndingLine(recIdx, vesselName, vesselLength, onlyWater,
+                allCarriedOn: onlyWater && carriedOn != null && !(state.splashWaterDeathPids?.Count > 0)));
             if (perPartBlasts)
             {
                 power = loudestPower;
