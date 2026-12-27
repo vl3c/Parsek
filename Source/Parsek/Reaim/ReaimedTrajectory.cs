@@ -353,8 +353,16 @@ namespace Parsek.Reaim
             return !double.IsNaN(aimedBurnUT);
         }
 
-        // The launch side, or, on a tour, near any of its planets.
-        private bool IsOnBorrowedStretch(double ut) => tour != null ? tour.TurnAt(ut) != null : ut < launchSideEndUT;
+        // The launch side, or, on a tour, near any of its planets, and on the ground of one.
+        private bool IsOnBorrowedStretch(double ut) => tour != null ? tour.TurnAt(ut) != null || StandsOnTheGround(ut) : ut < launchSideEndUT;
+
+        // A ship that was left on a planet stands there while the tour is between two others.
+        private bool StandsOnTheGround(double ut)
+        {
+            int s = TrajectoryMath.FindTrackSectionForUT(inner?.TrackSections, ut);
+            return s >= 0 && inner.TrackSections[s].referenceFrame == ReferenceFrame.Absolute
+                && inner.TrackSections[s].environment == SegmentEnvironment.SurfaceStationary;
+        }
 
         private bool DrawsRecordedLaunchAt(double ut)
         {

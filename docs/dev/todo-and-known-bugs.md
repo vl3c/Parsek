@@ -43,10 +43,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT: the map shows the landed ships of a loop hundreds of km from where they stand [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, map, medium; OPEN]
+## ~~LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT: the map shows the landed ships of a loop hundreds of km from where they stand~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, map, medium; FIXED 2026-12-27, computed]
 
 - Mission 48, every ship and instrument on Duna from recorded 111950000 to the end: 561 km off on the first launch, 417 and 306 km on the next two. The flight view has them on the metre.
-- Likely (read, not proved): the map turns a ship on the ground by the planet's turn over the laps left out (`GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds`, through `ParsekFlightMapMarkers.TryResolvePrimaryHead` and `GhostMapPlacementResolver.ResolvePlacementShiftSeconds`), and the flight view's branch for the ground does not.
+- Cause: a launch past planets turns each part of the flight near a planet by its own turn. Between two parts there is none, and the map then turned the ground under a ship back by the whole time since it was recorded (`LoopTurnBack.WithLaunchSideTurn`). The flight view has no samples there and fell back on `Recording.SurfacePos`, which is not turned. The laps left out play no part.
+- Two more cases of the same, found with the fix: while the tour is at another planet, the flight view and the map both turned the ship with that planet's part (hundreds of km); and a ship without a `SurfacePos` was not drawn in flight between two parts.
+- Fix: near a planet that no part of the flight is at then, a sample stands on its ground (`LaunchCutClock.IsLeftBehind`), and the launch's window hands out the recorded stand there (`ReaimedTrajectory.StandsOnTheGround`). Tests: `TourDrawingTests.AShipLeftOnTheGround_StandsThere_WhereverTheTourIs`.
 
 ---
 

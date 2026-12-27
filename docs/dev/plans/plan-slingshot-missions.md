@@ -258,6 +258,8 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- A ship that was left on the ground stands there for the rest of the launch, in flight and on the map: near a planet that no
+  piece of the flight is at then, a ground-fixed sample is not turned at all (`LaunchCutClock.IsLeftBehind`).
 - What was recorded relative to another ship of the flight, such as the last minutes of a lander that comes back to its waiting
   mother ship, is drawn from the ship's own ground-fixed samples (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), which take the
   turn. The other ship's recorded pose does not when that ship was recorded as an orbit: the lander was drawn up to hundreds

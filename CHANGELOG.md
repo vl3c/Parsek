@@ -70,6 +70,8 @@ Not released yet.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
+- **In a looped mission past other planets, a lander left behind stays in its place on the map,**
+  wherever the main ship is by then. (LOOP-MAP-LANDED-SHIP-OFF-AFTER-A-CUT)
 
 ## 1.0.6
 

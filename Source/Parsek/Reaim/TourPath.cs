@@ -39,7 +39,7 @@ namespace Parsek.Reaim
             foreach (TourLaunch.TurnedPart part in launch.Parts)
                 turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg,
                     part.Moon, part.AtTheMoon));
-            Clock = LaunchCutClock.OfTour(turns.ToArray());
+            Clock = LaunchCutClock.OfTour(turns.ToArray(), name => TourPlan.PlanetOf(name, plan.Root, tour.Bodies));
         }
 
         /// <summary>True when it is made of the same rows of the committed list as <paramref name="other"/>. Pure.</summary>
