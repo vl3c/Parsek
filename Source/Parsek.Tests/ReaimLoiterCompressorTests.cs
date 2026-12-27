@@ -198,11 +198,11 @@ namespace Parsek.Tests
         private static ReaimLoiterCompressor.LoiterRun OneRun(List<OrbitSegment> segs, bool asFlown)
             => Assert.Single(ReaimLoiterCompressor.DetectRuns(segs, Mu, lapsAsFlown: asFlown));
 
-        // How far along its orbit the ship jumps where all laps but one are left out: the part of a lap by which it is
-        // then further on than at the start of the run, each orbit counted with its own period.
-        private static double JumpMeters(List<OrbitSegment> segs, ReaimLoiterCompressor.LoiterRun run)
+        // How far along its orbit the ship jumps where some laps from the start of the run are left out, all but one when no
+        // number is given: the part of a lap by which it is then further on, each orbit counted with its own period.
+        private static double JumpMeters(List<OrbitSegment> segs, ReaimLoiterCompressor.LoiterRun run, long leftOut = -1)
         {
-            double at = run.StartUT + (run.WholeRevs - 1) * run.PeriodSeconds, laps = 0.0;
+            double at = run.StartUT + (leftOut < 0 ? run.WholeRevs - 1 : leftOut) * run.PeriodSeconds, laps = 0.0;
             for (int k = 0; k < segs.Count; k++)
             {
                 double until = Math.Min(at, k + 1 < segs.Count ? segs[k + 1].startUT : segs[k].endUT);
@@ -228,7 +228,9 @@ namespace Parsek.Tests
             Assert.Equal(PeriodOf(a + 0.0104), before.PeriodSeconds);
             Assert.True(JumpMeters(segs, before) > 300.0);
             Assert.Equal(3394, run.WholeRevs);
-            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
+            // A launch may leave out any number of them.
+            foreach (long n in new long[] { 1, 100, 1000, 2000, 3392, 3393 })
+                Assert.InRange(JumpMeters(segs, run, n), 0.0, 1.0);
             Assert.InRange(Math.Abs(run.PeriodSeconds - t), 0.0, 1e-6);
             Assert.Equal(before.StartUT, run.StartUT);
             Assert.Equal(before.EndUT, run.EndUT);
@@ -256,47 +258,37 @@ namespace Parsek.Tests
             Assert.InRange(JumpMeters(segs, run), 0.0, 0.01);
         }
 
+        // Runs whose orbit really changed on the way. The mean lap is right for all laps but one and wrong for fewer: with a
+        // change half way, 25 laps of 100 would be left out 8 km beside the place they were left out at before.
         [Theory]
-        [InlineData(1.0002)]
-        [InlineData(0.9998)]
-        public void DetectRuns_OrbitChangesSlowly_LandsWhereItWas(double step)
+        [InlineData("a little larger, twenty times")]
+        [InlineData("a little smaller, twenty times")]
+        [InlineData("70 m larger half way")]
+        [InlineData("smaller for the last ten laps")]
+        public void DetectRuns_NoOneLengthFitsEveryPartOfTheRun_KeepsTheLapOfTheFirstOrbit(string shape)
         {
-            // Twenty orbits of ten laps, each a little larger (or smaller) than the one before. Neither the first nor
-            // the longest of them has the right lap.
             var segs = new List<OrbitSegment>();
-            double ut = 1000.0, a = LkoA;
-            for (int k = 0; k < 20; k++, a *= step)
+            void Fly(double laps, double a)
             {
-                double until = ut + 10.02 * PeriodOf(a);
-                segs.Add(Seg("Kerbin", ut, until, a));
-                ut = until;
+                double from = segs.Count == 0 ? 1000.0 : segs[segs.Count - 1].endUT;
+                segs.Add(Seg("Kerbin", from, from + laps * PeriodOf(a), a));
             }
-
-            ReaimLoiterCompressor.LoiterRun before = OneRun(segs, asFlown: false), run = OneRun(segs, asFlown: true);
-
-            Assert.True(JumpMeters(segs, before) > 100000.0);
-            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
-            // What reads the run may ask for all of its laps: they fit in it.
-            Assert.True(run.WholeRevs * run.PeriodSeconds <= run.EndUT - run.StartUT + 1e-3);
-            Assert.InRange(run.WholeRevs, 199, 200);
-        }
-
-        [Fact]
-        public void DetectRuns_LastLapsAreTheShortOnes_NamesNoMoreLapsThanTheRunHolds()
-        {
-            // 40 laps, then 10.01 on an orbit 4% smaller: 50 laps as long as the first ones are more than was flown.
-            double t = PeriodOf(LkoA), low = PeriodOf(LkoA * 0.96);
-            var segs = new List<OrbitSegment>
+            if (shape.EndsWith("twenty times"))
+                for (int k = 0; k < 20; k++)
+                    Fly(10.02, LkoA * Math.Pow(shape.Contains("larger") ? 1.0002 : 0.9998, k));
+            else
             {
-                Seg("Kerbin", 0.0, 40.0 * t, LkoA),
-                Seg("Kerbin", 40.0 * t, 40.0 * t + 10.01 * low, LkoA * 0.96),
-            };
+                bool late = shape.EndsWith("ten laps");
+                Fly(late ? 40.0 : 50.0, LkoA);
+                Fly(late ? 10.01 : 50.01, late ? LkoA * 0.96 : LkoA + 70.0);
+            }
 
             ReaimLoiterCompressor.LoiterRun run = OneRun(segs, asFlown: true);
 
-            Assert.Equal(49, run.WholeRevs);
-            Assert.True(run.WholeRevs * run.PeriodSeconds <= run.EndUT - run.StartUT + 1e-3);
-            Assert.InRange(JumpMeters(segs, run), 0.0, 1.0);
+            Assert.True(JumpMeters(segs, run) > ReaimLoiterCompressor.KeptLapMissMeters);
+            Assert.Equal(OneRun(segs, asFlown: false), run);
+            if (!shape.EndsWith("twenty times"))
+                Assert.InRange(JumpMeters(segs, run, 25), 0.0, 0.01);
         }
 
         [Fact]
@@ -367,6 +359,15 @@ namespace Parsek.Tests
             Assert.Equal(first, LapIn(default(UnitTiming).AsOf106(), false));
             Assert.Equal(first, LapIn(UnitTiming.Earlier(), false));
             Assert.Equal(first, LapIn(default(UnitTiming), true));
+
+            // Between planets one that already ran at the update keeps them until it is switched on again.
+            bool Keeps() => MissionLoopUnitBuilder.KeepsItsLaps(new LaunchPlanRequest { Mission = mission, Settings = LaunchSettings.For(mission) });
+            Assert.False(Keeps());
+            mission.LoopAnchorUT = 1000.0;
+            mission.LoopRules107FromUT = 5000.0;
+            Assert.True(Keeps());
+            mission.LoopAnchorUT = 5000.0;
+            Assert.False(Keeps());
         }
 
         [Fact]

@@ -808,7 +808,9 @@ namespace Parsek
             double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnWindows(bool stationsRecordedAgain) => WithSeams(WithDrawnTails(
                 launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex, stationsRecordedAgain), committed);
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = DrawnWindows(stationsRecordedAgain: launch.Parted == null);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = DrawnWindows(
+                // A supply route flies to the real one and holds without it, so there is none to draw in its place.
+                stationsRecordedAgain: launch.Parted == null && settings.ReadsStationsAsFlown);
             if (launch.Parted != null)
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
                     ship.MemberWindows = WithSeams(WithDrawnTails(

@@ -170,6 +170,45 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(severalAtOnce, several);
         }
 
+        // catches: three ships on their way to Jool, of which two were gone at the first load after the update, because a lap
+        // counted a millisecond longer moved every launch by a third of a second.
+        [Fact]
+        public void EveryShipBetweenPlanets_FliesOnThoughItsLapsWereCountedOnAnOrbitItLeft()
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, new[] { Stop.Orbit("Kerbin", 100e3, 400), Stop.Orbit("Jool", 2000e3, 2) });
+            f.Name = "waits, then Jool";
+            // The wait begins with an orbit the ship left again at once, 20 cm higher.
+            Recording waits = f.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Kerbin" && s.endUT - s.startUT > 100.0 * 1958.0));
+            int at = waits.OrbitSegments.FindIndex(s => s.bodyName == "Kerbin" && s.endUT - s.startUT > 100.0 * 1958.0);
+            OrbitSegment left = waits.OrbitSegments[at], stayed = left;
+            left.endUT = stayed.startUT = left.startUT + 0.76;
+            left.semiMajorAxis += 0.2;
+            waits.OrbitSegments[at] = stayed;
+            waits.OrbitSegments.Insert(at, left);
+            f.PutInStore();
+            double lasts = f.Tree.Recordings.Values.Max(r => r.EndUT) - f.Tree.Recordings.Values.Min(r => r.StartUT);
+
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            double onUT = l.Mission.LoopAnchorUT, takes = GhostPlaybackLogic.PlayedSpanSeconds(At(l, onUT, onUT, onUT).Unit);
+            LoopFlight old = AsItWas(l, false, onUT, 1e12);
+            // Switched on today its laps are counted on the orbit it stayed on.
+            Assert.InRange(Math.Abs(takes - GhostPlaybackLogic.PlayedSpanSeconds(old.Unit)), 0.1, 1.0);
+
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + 0.4 * lasts;
+            LoopFlight now = At(l, onUT, loadUT, loadUT);
+            Func<double, List<double>> before = Ships(old), after = Ships(now);
+            Assert.True(before(loadUT).Count > 1, before(loadUT).Count + " ships");
+            for (double dt = 1.0; dt < 2.0 * lasts; dt += lasts / 23.0)
+            {
+                List<double> was = before(loadUT + dt), are = after(loadUT + dt);
+                was.Sort();
+                are.Sort();
+                Assert.True(was.Count == are.Count && !was.Where((p, i) => Math.Abs(p - are[i]) > 0.001).Any(), string.Format(IC,
+                    "{0:F0} s after the load [{1}] are [{2}]", dt, string.Join(", ", was.Select(p => p.ToString("F1", IC))), string.Join(", ", are.Select(p => p.ToString("F1", IC)))));
+            }
+        }
+
         // catches: a loop that launches as it always did and is handed over all the same: it would wait for a run to end, and
         // skip the launch it has while that one flies.
         [Theory]

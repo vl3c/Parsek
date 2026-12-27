@@ -487,7 +487,7 @@ namespace Parsek
                 double pTarget = bodyInfo.OrbitPeriod(plan.TargetBody);
 
                 List<ReaimLoiterCompressor.LoiterRun> freeLaps =
-                    LapsEveryShipLetsChange(request, supportedMemberIndex, transferSegments);
+                    LapsEveryShipLetsChange(request, supportedMemberIndex, transferSegments, lapsAreSaved: KeepsItsLaps(request));
                 List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
                     ? moonCuts
                     : WithTheStaysOwn(KeepOneLapEach(freeLaps), plan.KeptLeg);
@@ -550,7 +550,7 @@ namespace Parsek
                     // VesselLaunchIdentity.RecordingsShareLaunch members, the M4b pattern).
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
                         ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter,
-                            lapsAsFlown: request.Settings.CountsLapsAsFlown);
+                            lapsAsFlown: !KeepsItsLaps(request));
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
                         WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.

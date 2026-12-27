@@ -166,36 +166,44 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// Counts the laps of the run <paramref name="first"/>..<paramref name="last"/> as they were flown, each orbit
-        /// with its own period. The first orbit may be one the ship left again at once: a centimetre off, over
-        /// thousands of laps it adds up to hundreds of metres, by which the ship then jumps where they are left out.
-        /// All laps but the last (what a launch leaves out) take as long as flown, so the ship goes on from the
-        /// same place of its orbit. A mean over all of them would be off where only the last one differs, and the
-        /// period of the longest orbit where the orbit changes slowly. Changes nothing where the first orbit's
-        /// period is right within <see cref="KeptLapMissMeters"/>. Pure.
+        /// Counts the laps of the run <paramref name="first"/>..<paramref name="last"/> on the orbits they were flown on, for
+        /// a wait whose first orbit is one the ship left again at once: a centimetre off, over thousands of laps it adds up
+        /// to hundreds of metres, by which the ship then jumps where they are left out. The lap is the time in which all
+        /// laps but the last were really flown, divided by their number.
+        /// A launch may leave out any number of laps, all with this one length, so it is taken only where it is right within
+        /// <see cref="KeptLapMissMeters"/> between any two places of the run. Where the orbit really changed on the way no one
+        /// length is, and the first orbit's stays; so it does where it is right itself. Pure.
         /// </summary>
         private static void CountAsFlown(
             IReadOnlyList<OrbitSegment> segs, int first, int last, double mu, ref double lapSeconds, ref long wholeRevs)
         {
-            double metersPerSecond = 2.0 * Math.PI * segs[first].semiMajorAxis / lapSeconds;
-            double missSeconds = SecondsOfLaps(segs, first, last, mu, wholeRevs - 1) - (wholeRevs - 1) * lapSeconds;
-            if (!(Math.Abs(missSeconds) * metersPerSecond > KeptLapMissMeters))
+            double missSeconds = KeptLapMissMeters * lapSeconds / (2.0 * Math.PI * segs[first].semiMajorAxis);
+            if (!(Math.Abs(SecondsOfLaps(segs, first, last, mu, wholeRevs - 1) - (wholeRevs - 1) * lapSeconds) > missSeconds))
                 return;
-
-            double runSeconds = segs[last].endUT - segs[first].startUT;
             long flown = (long)Math.Floor(LapsFlown(segs, first, last, mu) + 1e-6);
-            double lap = LapOf(flown);
-            // Where the last laps are the short ones, that many of the longer ones are more than the run holds.
-            while (flown > 1 && flown * lap > runSeconds + 1e-6 * lap)
-                lap = LapOf(--flown);
+            if (flown < 2)
+                return;
+            double lap = SecondsOfLaps(segs, first, last, mu, flown - 1) / (flown - 1);
+            if (WorstMissSeconds(segs, first, last, mu, lap) > missSeconds)
+                return;
             lapSeconds = lap;
             wholeRevs = flown;
+        }
 
-            double LapOf(long laps)
+        // How far the run is ahead of laps of one length at most, less how far behind: the most that a stretch of whole laps
+        // of that length, from anywhere in the run to anywhere, misses by. It only turns where the orbit changes.
+        private static double WorstMissSeconds(IReadOnlyList<OrbitSegment> segs, int first, int last, double mu, double lapSeconds)
+        {
+            double laps = 0.0, least = 0.0, most = 0.0;
+            for (int k = first; k <= last; k++)
             {
-                long leftOut = Math.Max(1L, laps - 1);
-                return SecondsOfLaps(segs, first, last, mu, leftOut) / leftOut;
+                double untilUT = OnOrbitUntilUT(segs, k, last);
+                laps += (untilUT - segs[k].startUT) / OrbitalPeriod(segs[k].semiMajorAxis, mu);
+                double off = untilUT - segs[first].startUT - laps * lapSeconds;
+                least = Math.Min(least, off);
+                most = Math.Max(most, off);
             }
+            return most - least;
         }
 
         // Until when the ship is on an orbit of the run: the start of the next one. A gap between them counts with the first.

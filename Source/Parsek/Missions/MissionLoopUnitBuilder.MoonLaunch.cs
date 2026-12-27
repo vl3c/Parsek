@@ -172,7 +172,8 @@ namespace Parsek
             in LaunchPlanRequest request, in MoonLaunchShape shape, int memberIndex, List<OrbitSegment> segments, bool keepsItsParking,
             ClimbToStation climb)
         {
-            List<GhostPlaybackLogic.LoopCut> cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
+            List<GhostPlaybackLogic.LoopCut> cuts = KeepOneLapEach(LapsEveryShipLetsChange(
+                request, memberIndex, segments, lapsAreSaved: KeepsItsLaps(request)));
             double moonExitUT = shape.MoonExitUT;
             string outerMoon = shape.OuterMoon;
             // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
