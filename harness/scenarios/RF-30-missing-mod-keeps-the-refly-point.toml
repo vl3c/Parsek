@@ -25,7 +25,7 @@ tier = "operator"
 description = "A save with the old lasting corrupted mark on two Re-Fly points loses the marks at load; the point with a part no install has is refused by name and stays unmarked, the other one re-flies and merges."
 instanceProfile = "stock-minimal"
 tags = ["RF-30", "refly", "refly-gate", "missing-mod", "rewind", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-recorded"

@@ -24,7 +24,7 @@ id = "SOAK-1-five-flights-in-one-session"
 # is not read: no seam verb lists the lock stack.
 #
 # THE GROWTH LIMITS. A flight adds rows and files by design, so those are slopes, not equalities.
-# Memory and object limits are RFF-8's green ones (its cycle adds no flight). READ ON THE FIRST FLIGHT.
+# Memory and object limits are RFF-8's green ones, except the two below (its cycle adds no flight).
 #
 # HOST: cs-career-mun4 (UT 185734, 34 recordings, 3 Mun debris). Launches are over 60 s apart, outside
 # the duplicate-rollout window (RW-4). A rewind lands ~15 s before the launch.
@@ -37,14 +37,14 @@ id = "SOAK-1-five-flights-in-one-session"
 # unpaid, below), and materials (28.9 a round) and gcBytes (12.4 MB) grew past RFF-8's limits. SOAK-2
 # flies the same five flights with nothing recorded and grew as fast (26.8 materials, 11.6 MB), so
 # recording does not leave them; the two limits now sit above both runs.
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0556`, 731 s).
 # =====================================================================================
 tier = "operator"
 description = "One session, five flights: on cs-career-mun4 the player flies five Jumping Fleas in a row, committing and recovering each, with a Rewind to Launch after the second and the fourth, an F5 on the pad and an F9 out of the burn in the third, and a Mission Rewatch after the fifth. A MemoryProbe after each round checks that vessels, ghosts, rewind points and supersede rows stay equal and that rows, files and memory grow only by what a flight adds; each rewind's replay and the visit give the career save back as it was, every round's warp and launch still go through, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["SOAK-1", "soak", "memory", "career", "ledger", "rewind", "rewind-to-launch", "quickload",
         "f5-f9", "rewatch", "far-watch", "recover", "save-compare", "editor", "ground-truth",
-        "ingame-batch", "kerbin", "timeline-ops", "pending-flight"]
+        "ingame-batch", "kerbin", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -214,11 +214,11 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's 34, a hop's one or two (CPR-1's landing cut) twice, three pad flights. READ ON THE FIRST FLIGHT.
+# The host's 34, a hop's one or two (CPR-1's landing cut) twice, three pad flights. 41 when green.
 count = { min = 39, max = 41 }
 
 [expectations.recordings.structure]
-# Report-only until the first green flight: the host's 5 trees and one for each round.
+# Report-only: the host's 5 trees and one for each round.
 committedTrees = { min = 10, max = 10 }
 
 [expectations.careerCompare]
@@ -245,7 +245,7 @@ counts = [
   "rewindPoints", "supersedes", "retirements", "tombstones", "rewindPointsFiles",
 ]
 
-# Max least-squares slope per round, over rounds 2-5. READ ON THE FIRST FLIGHT, all of them.
+# Max least-squares slope per round, over rounds 2-5.
 [expectations.soak.growth]
 # One tree a round, one recording and a second one for round 3's landing. 1.01: float headroom.
 trees = 1.01
