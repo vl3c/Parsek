@@ -117,7 +117,7 @@ namespace Parsek.Tests.Race
             RaceTold told = Told(world.Board());
             world = new BoardFixture { NoRetakes = true };
             world.ReachedSince(other, Landing, 39 * 21600, 2).ReachedSince(late, Landing, 19 * 21600, 5).Saw(late, 5, other, 2);
-            Assert.Equal(new[] { said }, Since(told, world.Board()).Messages);
+            Assert.Equal(new[] { said }, Texts(Since(told, world.Board())));
         }
 
         // M10. The day is the same, so the time of day says who was first.
