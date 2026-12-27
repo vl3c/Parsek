@@ -612,7 +612,8 @@ namespace Parsek
         /// Locates the latest FundsChanged(VesselRecovery) event within the recovery
         /// epsilon window. When <paramref name="skipConsumed"/> is true, events whose
         /// dedup fingerprint is already consumed are ignored by
-        /// <see cref="LedgerRecoveryFundsPairing"/>.
+        /// <see cref="LedgerRecoveryFundsPairing"/>, and so is one whose fingerprint
+        /// <paramref name="skipKey"/> names.
         /// </summary>
         private static bool TryFindRecoveryFundsEvent(
             IReadOnlyList<GameStateEvent> events,
@@ -620,7 +621,8 @@ namespace Parsek
             bool skipConsumed,
             RecoveredVesselIdentity preferredIdentity,
             out GameStateEvent matched,
-            out string dedupKey)
+            out string dedupKey,
+            Func<string, bool> skipKey = null)
         {
             return LedgerRecoveryFundsPairing.TryFindRecoveryFundsEvent(
                 events,
@@ -628,7 +630,8 @@ namespace Parsek
                 skipConsumed,
                 preferredIdentity,
                 out matched,
-                out dedupKey);
+                out dedupKey,
+                skipKey);
         }
 
         internal static int PendingRecoveryFundsCountForTesting =>

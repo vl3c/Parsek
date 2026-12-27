@@ -119,11 +119,32 @@ namespace Parsek
         /// booked at once, and its events are filed under no flight, so the flight's commit
         /// check does not count them. A vessel the flight records keeps the flight's tag, and
         /// its commit books it.
+        /// <para>Never during a Re-Fly: what stock pays during an attempt belongs to the
+        /// attempt (<see cref="ReFlyAwardTagging"/>). A cancelled attempt loads its rewind
+        /// point again, where the clamps still stand and stock pays them again, and Discard and
+        /// Retry remove only the rows tagged to the attempt, so an untagged row would stay and
+        /// add up with every cancelled attempt.</para>
         /// </summary>
         internal static bool DecideOutsideTheFlight(
-            bool isFlightScene, bool recordedByLiveTree, bool recordedByPendingTree)
+            bool isFlightScene, bool recordedByLiveTree, bool recordedByPendingTree, bool reFlySessionLive)
         {
-            return isFlightScene && !recordedByLiveTree && !recordedByPendingTree;
+            return isFlightScene && !recordedByLiveTree && !recordedByPendingTree && !reFlySessionLive;
+        }
+
+        /// <summary><see cref="DecideOutsideTheFlight"/> over the live scene, trees and Re-Fly
+        /// session.</summary>
+        internal static bool IsOutsideTheFlight(RecoveredVesselIdentity identity, uint pid)
+        {
+            bool inFlight = ReFlyAwardTagging.IsInFlight();
+            bool live = ParsekFlight.LiveTreeRecordsVessel(identity, pid);
+            bool pending = ParsekScenario.HasPendingLedgerRecordingForVessel(identity, pid);
+            bool reFly = ReFlyAwardTagging.IsSessionLive();
+            bool outside = DecideOutsideTheFlight(inFlight, live, pending, reFly);
+            if (!outside && reFly && DecideOutsideTheFlight(inFlight, live, pending, reFlySessionLive: false))
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Recovery of a vessel no recording owns stays with the Re-Fly attempt: {0} pid={1}",
+                    identity.FormatForLog(), pid));
+            return outside;
         }
 
         /// <summary>
@@ -173,11 +194,7 @@ namespace Parsek
                 return false;
             }
 
-            bool outsideTheFlight = DecideOutsideTheFlight(
-                HighLogic.LoadedScene == GameScenes.FLIGHT,
-                ParsekFlight.LiveTreeRecordsVessel(identity, pid),
-                ParsekScenario.HasPendingLedgerRecordingForVessel(identity, pid));
-            Open(identity, pid, route, outsideTheFlight);
+            Open(identity, pid, route, IsOutsideTheFlight(identity, pid));
             return true;
         }
 

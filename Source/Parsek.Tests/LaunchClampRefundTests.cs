@@ -93,14 +93,125 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(true, false, false, true)]
-        [InlineData(true, true, false, false)]
-        [InlineData(true, false, true, false)]
-        [InlineData(false, false, false, false)]
-        public void OutsideTheFlight_OnlyInFlight_AndOnlyWithNoRecordingOfIt(
-            bool flight, bool live, bool pending, bool expected)
+        [InlineData(true, false, false, false, true)]
+        [InlineData(true, true, false, false, false)]
+        [InlineData(true, false, true, false, false)]
+        [InlineData(false, false, false, false, false)]
+        [InlineData(true, false, false, true, false)]
+        public void OutsideTheFlight_OnlyInFlight_WithNoRecordingOfIt_AndNoReFly(
+            bool flight, bool live, bool pending, bool reFly, bool expected)
         {
-            Assert.Equal(expected, RecoveryDispatchScope.DecideOutsideTheFlight(flight, live, pending));
+            Assert.Equal(expected, RecoveryDispatchScope.DecideOutsideTheFlight(flight, live, pending, reFly));
+        }
+
+        private static ReFlySessionMarker StartReFly()
+        {
+            var marker = new ReFlySessionMarker
+            {
+                SessionId = "sess-clamps",
+                TreeId = "tree-clamps",
+                ActiveReFlyRecordingId = LiveRec,
+                OriginChildRecordingId = "rec-origin",
+                RewindPointId = "rp-clamps",
+            };
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+            {
+                RewindPoints = new List<RewindPoint>(),
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                LedgerTombstones = new List<LedgerTombstone>(),
+                ActiveReFlySessionMarker = marker,
+            });
+            // A row the attempt did earn, so the test sees that the cancel removes rows at all.
+            Ledger.AddAction(new GameAction
+            {
+                UT = UT - 10.0,
+                Type = GameActionType.FundsEarning,
+                RecordingId = LiveRec,
+                FundsAwarded = 77f,
+                FundsSource = FundsEarningSource.ContractComplete,
+            });
+            return marker;
+        }
+
+        // Stock pays the clamps of every attempt, because each one loads the rewind point again.
+        // MUTATION NOTE: dropping the Re-Fly test from DecideOutsideTheFlight leaves one untagged
+        // refund for each cancelled attempt.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ACancelledReFly_LeavesNoRefundOfItsClamps(bool retry)
+        {
+            ReFlyAwardTagging.InFlightProviderForTesting = () => true;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                ReFlySessionMarker marker = StartReFly();
+                bool outside = RecoveryDispatchScope.IsOutsideTheFlight(Clamp(100), 100);
+                Assert.False(outside);
+                GameStateEvent evt = CleanOneClamp(100, 5000.0 + attempt, outside);
+                Assert.Equal(LiveRec, evt.recordingId);
+
+                if (retry)
+                    MergeDialog.RepairSessionBeforeRetry(ParsekScenario.Instance, marker, "test-retry");
+                else
+                    MergeDialog.PruneActiveReFlyAttemptOwnedTopology(marker, "test-discard");
+
+                Assert.Empty(RecoveryRows());
+                Assert.DoesNotContain(Ledger.Actions, a => a.RecordingId == LiveRec);
+            }
+            Assert.Contains(logLines, l => l.Contains("[RecoveryScope]") && l.Contains("stays with the Re-Fly attempt"));
+        }
+
+        [Fact]
+        public void WithNoReFly_TheLiveDecisionBooksTheClampAtOnce()
+        {
+            ReFlyAwardTagging.InFlightProviderForTesting = () => true;
+            bool outside = RecoveryDispatchScope.IsOutsideTheFlight(Clamp(100), 100);
+            Assert.True(outside);
+            CleanOneClamp(100, 5000.0, outside);
+            Assert.True(string.IsNullOrEmpty(Assert.Single(RecoveryRows()).RecordingId));
+        }
+
+        // Dropped debris of the same name whose recording ends recovered at the clamps' moment.
+        private static List<GameAction> CommitRecoveredNamesake()
+        {
+            var rec = new Recording
+            {
+                RecordingId = "rec-namesake",
+                VesselName = "Station Lab Debris",
+                TerminalStateValue = TerminalState.Recovered,
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = UT - 60.0, funds = 5000.0 });
+            rec.Points.Add(new TrajectoryPoint { ut = UT, funds = 5200.0 });
+            RecordingStore.AddCommittedInternal(rec);
+            return LedgerOrchestrator.CreateVesselCostActions(rec.RecordingId, UT - 60.0, UT)
+                .Where(a => a.FundsSource == FundsEarningSource.Recovery && a.Type == GameActionType.FundsEarning)
+                .ToList();
+        }
+
+        // MUTATION NOTE: dropping the skip books the clamp's 200 a second time; dropping the
+        // booked branch lets the points' fallback book it.
+        [Fact]
+        public void ACommitOfARecoveredNamesake_DoesNotTakeAClampsBookedRefund()
+        {
+            CleanOneClamp(100, 5000.0, outsideTheFlight: true);
+            Assert.Empty(CommitRecoveredNamesake());
+            Assert.Contains(logLines, l => l.Contains("already has its own row"));
+        }
+
+        [Fact]
+        public void ACommitOfARecoveredNamesake_StillTakesItsOwnPayout_BesideABookedClamp()
+        {
+            var own = new GameStateEvent
+            {
+                ut = UT,
+                eventType = GameStateEventType.FundsChanged,
+                key = LedgerOrchestrator.VesselRecoveryReasonKey,
+                valueBefore = 4000.0,
+                valueAfter = 4650.0
+            };
+            GameStateRecorder.Emit(ref own, "FundsChanged");
+            CleanOneClamp(100, 5000.0, outsideTheFlight: true);
+            Assert.Equal(650f, Assert.Single(CommitRecoveredNamesake()).FundsAwarded);
         }
 
         [Theory]

@@ -187,7 +187,10 @@ namespace Parsek.Patches
     /// inside that one call. A probe leaving a planet on its own while another ship is flown is
     /// therefore filed under no flight. A vessel the flight records (its own ship or a
     /// background member) keeps the flight's tag, and so does a loaded one
-    /// (<see cref="GameStateRecorder.IsVesselEventOutsideTheFlight"/>).
+    /// (<see cref="GameStateRecorder.IsVesselEventOutsideTheFlight"/>). During a Re-Fly every
+    /// milestone stays with the attempt: a Discard or Retry goes back to before it and removes
+    /// only the attempt's rows, so an untagged one would stay in a timeline where the ship has
+    /// not reached it yet.
     /// </summary>
     internal static class ProgressVesselScope
     {
@@ -231,6 +234,13 @@ namespace Parsek.Patches
                     GameStateRecorder.HasLiveRecorder(), RecoveryDispatchScope.IsOpen,
                     loaded, GameStateRecorder.IsLiveFlightVessel(pid)))
                 return false;
+            if (ReFlyAwardTagging.IsSessionLive())
+            {
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "{0} of unloaded vessel '{1}' pid={2} stays with the Re-Fly attempt",
+                    node, vesselName ?? "", pid));
+                return false;
+            }
             GameStateRecorder.EnterClockCauseScope(string.Format(CultureInfo.InvariantCulture,
                 "{0} of unloaded vessel '{1}' pid={2}, which the live flight does not record",
                 node, vesselName ?? "", pid));
