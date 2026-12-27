@@ -279,7 +279,10 @@ STANDING = _allowed(STANDING=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     # When and how often a looped mission leaves; never what it carries or why it waits.
     LOOPS=_allowed(LOOP=_allowed("kind tree firstUT everyS startUT fromUT untilUT",
-                                 SHIP=_allowed("recordingId startUT endUT drawnUntilUT"))),
+                                 SHIP=_allowed("recordingId startUT endUT drawnUntilUT"),
+                                 # Told launch by launch: which part of a shared flight when, and its turn.
+                                 WAY=_allowed("", SHIP=_allowed("recordingId part")),
+                                 LAUNCH=_allowed("ut turn way orbit"))),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
     DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, DEBUG_COMPLETION=_allowed("id ut"),
                         MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),

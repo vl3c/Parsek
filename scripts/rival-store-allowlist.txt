@@ -10,6 +10,7 @@
 # stands for every file that begins like it. A line that no file needs is red.
 Source/Parsek/RaceWorld/RivalStore.cs declares them
 Source/Parsek/RaceWorld/RivalFlight.cs declares them
+Source/Parsek/RaceWorld/RivalFlight.Launch.cs the same class: one launch of a looped flight
 Source/Parsek/RaceWorld/RivalLaneFrame.cs declares them; which flights a frame plays and opens
 Source/Parsek/RaceWorld/RivalFlightLoader.cs reads a rival's files into them
 Source/Parsek/RaceWorld/RivalFlightLoader.Payload.cs reads a rival's files into them

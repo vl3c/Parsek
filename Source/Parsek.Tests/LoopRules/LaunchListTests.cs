@@ -14,7 +14,7 @@ namespace Parsek.Tests.LoopRules
     /// round the Sun, looped, through the exporter, the rows and the file, read back as the own game draws them.
     /// </summary>
     [Collection("Sequential")]
-    public class LaunchListTests : IDisposable
+    public partial class LaunchListTests : IDisposable
     {
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;

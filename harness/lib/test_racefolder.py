@@ -949,6 +949,8 @@ class WriterSourceSyncTests(unittest.TestCase):
         at = {"node": ("STANDING",)}
         written = set()
         for line in text.splitlines():
+            if re.match(r"\s+(?:internal|private) static ", line):
+                at["node"] = ("STANDING",)
             made = re.search(r"ConfigNode (\w+) = (?:(\w+)\.AddNode|new ConfigNode)\((?:\w+\.)?(Node\w+)\)", line)
             if made and made.group(3) != "NodeStanding":
                 at[made.group(1)] = at[made.group(2) or "node"] + (consts[made.group(3)],)
@@ -958,6 +960,8 @@ class WriterSourceSyncTests(unittest.TestCase):
             # A row that came in as a parameter is written for several nodes; the names above cover it.
             if re.search(r"static void (?:WriteOrbit|AddNames|AddMarks)\(", line):
                 at.pop("row", None)
+            if "static void AddLaunches(" in line:
+                at["row"] = ("STANDING", "LOOPS", "LOOP")
             if "static void WriteMilestone(" in line:
                 at["row"] = ("STANDING", "MILESTONES", "M")
             if value and value.group(1) in at:

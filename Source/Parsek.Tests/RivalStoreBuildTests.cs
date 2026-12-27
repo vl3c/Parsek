@@ -128,6 +128,36 @@ namespace Parsek.Tests
             Assert.EndsWith(" loopShips=1 notLooped[no-flight]=2 notLooped[not-shared:same]=1 keptOut[files-on-their-way]=1", BuiltLine());
         }
 
+        /// <summary>A loop that tells its launches is drawn too, unless a launch flies an orbit this install cannot.</summary>
+        [Theory]
+        [InlineData("Kerbin", 700000, true)]
+        [InlineData("Gael", 700000, false)]
+        [InlineData("Kerbin", 0.001, false)]
+        public void ALoopThatListsItsLaunches_HasShipsToo(string body, double sma, bool drawn)
+        {
+            ana.Says(s =>
+            {
+                var loop = new StandingLoop { TreeId = s.Recordings.Single(r => r.Id == "same").TreeId, FromUT = 1000 };
+                var way = new StandingLoopWay();
+                foreach (string id in new[] { "a3", "same" })
+                {
+                    var ship = new StandingLoopWayShip { RecordingId = id };
+                    ship.Parts.Add(new StandingLoopPart { RecordedUT = 110, Seconds = 30, Orbit = id == "same" ? 0 : -1 });
+                    way.Ships.Add(ship);
+                }
+                loop.LoopWays.Add(way);
+                var launch = new StandingLoopLaunch { UT = 1000, TurnDegrees = 30 };
+                launch.Orbits.Add(new OrbitSegment { bodyName = body, semiMajorAxis = sma, eccentricity = 0.1 });
+                loop.Launches.Add(launch);
+                s.Loops.Add(loop);
+            });
+            new RivalCacheBuilder(ana, bo).WriteTo(folder);
+            RivalStore store = Build();
+            Assert.Equal(drawn ? new[] { "a3", "same" } : new string[0], store.LoopShips.Select(s => s.AsFlown.Header.RecordingId).OrderBy(id => id));
+            Assert.EndsWith(drawn ? " loopShips=2" : " notLooped[orbit]=1", BuiltLine());
+            Assert.All(store.LoopShips, s => Assert.Equal((1000.0, 1030.0), (s.At(0).StartUT, s.At(0).EndUT)));
+        }
+
         private static StandingLoop Loop(Standing s, string missionOf, double fromUT, double? untilUT, params string[] ships)
         {
             var loop = new StandingLoop

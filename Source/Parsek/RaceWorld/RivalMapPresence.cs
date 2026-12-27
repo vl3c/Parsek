@@ -532,8 +532,8 @@ namespace Parsek
                 }
                 ghost.BodyName = s.bodyName;
                 ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
-                    "map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1}", pid, s.bodyName, s.semiMajorAxis,
-                    s.eccentricity, s.startUT));
+                    "map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1} lan={5:F2}", pid, s.bodyName, s.semiMajorAxis,
+                    s.eccentricity, s.startUT, s.longitudeOfAscendingNode));
             }
 
             public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style)

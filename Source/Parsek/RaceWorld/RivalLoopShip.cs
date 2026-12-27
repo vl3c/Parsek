@@ -22,7 +22,8 @@ namespace Parsek
     /// <summary>
     /// One recording that a rival flies again and again, or did for some time (<see cref="StandingLoop"/>), and which
     /// of its flights a date asks for. The date is the viewer's own, so it answers the same for a rival who is
-    /// behind in time or has stopped playing: a loop round one planet flies on. Pure; none of the player's own
+    /// behind in time or has stopped playing: a loop round one planet flies on, one that lists its launches up to the
+    /// last of them. Pure; none of the player's own
     /// loop code is asked, because the row says all there is to know.
     /// </summary>
     internal sealed class RivalLoopShip
@@ -36,6 +37,10 @@ namespace Parsek
         {
             internal StandingLoop Loop;
             internal StandingLoopShip Shown;
+            /// <summary>Of a loop that lists its launches: this ship in each way, null where it does not fly, and when each
+            /// launch is over, the ship's part of it or the whole.</summary>
+            internal StandingLoopWayShip[] WayShips;
+            internal double[] Over;
         }
 
         // In order of date, no two at one date: one mission has one loop at a time.
@@ -52,11 +57,34 @@ namespace Parsek
         internal void Add(StandingLoop loop, StandingLoopShip ship, double drawnUntilUT)
         {
             ship.DrawnUntilUT = drawnUntilUT;
-            int at = rows.Count;
-            while (at > 0 && rows[at - 1].Loop.FromUT > loop.FromUT)
-                at--;
-            rows.Insert(at, new Row { Loop = loop, Shown = ship });
+            Add(new Row { Loop = loop, Shown = ship });
         }
+
+        /// <param name="loop">One that lists its launches.</param>
+        internal void AddListed(StandingLoop loop)
+        {
+            string id = AsFlown.Header.RecordingId;
+            var row = new Row { Loop = loop, WayShips = new StandingLoopWayShip[loop.LoopWays.Count], Over = new double[loop.Launches.Count] };
+            var seconds = new double[row.WayShips.Length];
+            for (int i = 0; i < row.WayShips.Length; i++)
+            {
+                row.WayShips[i] = loop.LoopWays[i].Ships.Find(s => s.RecordingId == id);
+                seconds[i] = row.WayShips[i] != null ? LastOf(row.WayShips[i]).UntilSeconds : loop.LoopWays[i].Seconds;
+            }
+            for (int i = 0; i < row.Over.Length; i++)
+                row.Over[i] = loop.Launches[i].UT + seconds[loop.Launches[i].Way];
+            Add(row);
+        }
+
+        private void Add(Row row)
+        {
+            int at = rows.Count;
+            while (at > 0 && rows[at - 1].Loop.FromUT > row.Loop.FromUT)
+                at--;
+            rows.Insert(at, row);
+        }
+
+        private static StandingLoopPart LastOf(StandingLoopWayShip ship) => ship.Parts[ship.Parts.Count - 1];
 
         /// <summary>The flight that is under way at a date, else the next one, else none.</summary>
         internal RivalLaunch At(double ut)
@@ -69,6 +97,13 @@ namespace Parsek
                 double from = Math.Max(ut, loop.FromUT);
                 if (from >= until)
                     continue;
+                if (loop.IsListed)
+                {
+                    int next = NextListed(rows[i], from);
+                    if (next >= 0 && loop.Launches[next].UT + rows[i].WayShips[loop.Launches[next].Way].Parts[0].AfterSeconds < until)
+                        return ListedLaunch(i, next);
+                    continue;
+                }
                 double first = loop.FirstUT + (ship.StartUT - loop.StartUT), stay = ship.DrawnUntilUT - ship.StartUT;
                 double number = Math.Max(0.0, Math.Ceiling((from - first - stay) / loop.EverySeconds));
                 if (Math.Abs(loop.FirstUT + number * loop.EverySeconds - loop.StartUT) < SameDateSeconds)
@@ -78,6 +113,49 @@ namespace Parsek
                     return LaunchOf(i, number, start);
             }
             return new RivalLaunch { Row = -1, StartUT = double.PositiveInfinity, EndUT = double.PositiveInfinity };
+        }
+
+        // The first launch with this ship in it that is not over at the date, -1 for none. No launch is over after a later one.
+        private static int NextListed(Row row, double ut)
+        {
+            int low = 0, high = row.Over.Length;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (row.Over[middle] < ut)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            for (; low < row.Over.Length; low++)
+            {
+                StandingLoopLaunch launch = row.Loop.Launches[low];
+                StandingLoopWayShip ship = row.WayShips[launch.Way];
+                if (ship != null && !(Math.Abs(launch.UT + ship.Parts[0].AfterSeconds - ship.Parts[0].RecordedUT) < SameDateSeconds))
+                    return low;
+            }
+            return -1;
+        }
+
+        private RivalLaunch ListedLaunch(int row, int number)
+        {
+            StandingLoop loop = rows[row].Loop;
+            StandingLoopLaunch launch = loop.Launches[number];
+            StandingLoopWayShip ship = rows[row].WayShips[launch.Way];
+            StandingLoopPart first = ship.Parts[0], last = LastOf(ship);
+            double start = launch.UT + first.AfterSeconds, end = launch.UT + last.UntilSeconds;
+            // As for the other kind: a ship that does not get to the end of its recording has none of its ending.
+            bool ends = !last.Stands && last.RecordedUT + last.Seconds > AsFlown.Header.EndUT - WholeSeconds;
+            double from = Math.Max(start, loop.FromUT), until = Math.Min(end, loop.UntilUT ?? double.PositiveInfinity);
+            return new RivalLaunch
+            {
+                Exists = true, Row = row, Number = number, StartUT = start, EndUT = until,
+                Move = new RivalMove
+                {
+                    ShownFromUT = from > start || first.RecordedUT > AsFlown.Header.StartUT + WholeSeconds ? from : double.NegativeInfinity,
+                    ShownUntilUT = until < end || !ends ? until : double.PositiveInfinity, Told = launch, Flies = ship,
+                },
+            };
         }
 
         private RivalLaunch LaunchOf(int row, double number, double start)

@@ -48,8 +48,8 @@ namespace Parsek
         /// </summary>
         internal const int MaxLoopShipsPerRival = 300;
         internal const string NotLoopedNoFlight = "no-flight";
-        /// <summary>A loop with a list of its launches.</summary>
-        internal const string NotLoopedListed = "listed";
+        /// <summary>A launch flies an orbit this install cannot: round a body it lacks, or past what stock computes with.</summary>
+        internal const string NotLoopedOrbit = "orbit";
         internal const string NotLoopedUnplayable = "unplayable";
 
         private readonly List<RivalLoopShip> loopShips = new List<RivalLoopShip>();
@@ -214,31 +214,60 @@ namespace Parsek
             // At the limit a loop that has ended gives way to one that flies.
             foreach (StandingLoop loop in standing.Loops.OrderByDescending(l => l.UntilUT ?? double.PositiveInfinity))
             {
-                // Read, and not drawn yet: its flight shows once.
                 if (loop.IsListed)
                 {
-                    Count(notLooped, NotLoopedListed, 1);
+                    if (!CanFly(loop, bodies))
+                    {
+                        Count(notLooped, NotLoopedOrbit, 1);
+                        continue;
+                    }
+                    foreach (string id in loop.LoopWays.SelectMany(w => w.Ships).Select(s => s.RecordingId).Distinct())
+                        ShipOf(id)?.AddListed(loop);
                     continue;
                 }
                 foreach (StandingLoopShip row in loop.Ships)
                 {
-                    if (!ships.TryGetValue(row.RecordingId, out RivalLoopShip ship))
-                    {
-                        string without = !flown.TryGetValue(row.RecordingId, out RivalFlight flight) ? NotLoopedNoFlight
-                            : !flight.Playable ? NotLoopedUnplayable
-                            : ships.Count == MaxLoopShipsPerRival ? NotLeftTooMany : null;
-                        if (without != null)
-                        {
-                            Count(notLooped, without, 1);
-                            continue;
-                        }
-                        ships[row.RecordingId] = ship = new RivalLoopShip(flight);
-                        loopShips.Add(ship);
-                    }
-                    ship.Add(loop, row, row.DrawnUntilUT > row.EndUT
+                    RivalLoopShip ship = ShipOf(row.RecordingId);
+                    ship?.Add(loop, row, row.DrawnUntilUT > row.EndUT
                         ? RivalLeftover.DrawnOnUntilUT(ship.AsFlown.Header, row.DrawnUntilUT, bodies) : row.DrawnUntilUT);
                 }
             }
+
+            RivalLoopShip ShipOf(string recordingId)
+            {
+                if (ships.TryGetValue(recordingId, out RivalLoopShip ship))
+                    return ship;
+                string without = !flown.TryGetValue(recordingId, out RivalFlight flight) ? NotLoopedNoFlight
+                    : !flight.Playable ? NotLoopedUnplayable
+                    : ships.Count == MaxLoopShipsPerRival ? NotLeftTooMany : null;
+                if (without != null)
+                {
+                    Count(notLooped, without, 1);
+                    return null;
+                }
+                ships[recordingId] = ship = new RivalLoopShip(flight);
+                loopShips.Add(ship);
+                return ship;
+            }
+        }
+
+        // The orbits of the recordings are looked at when their files are opened; these come with the standing.
+        private static bool CanFly(StandingLoop loop, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            foreach (StandingLoopLaunch launch in loop.Launches)
+                foreach (StandingLoopWayShip ship in loop.LoopWays[launch.Way].Ships)
+                    foreach (StandingLoopPart part in ship.Parts)
+                    {
+                        if (part.Orbit < 0)
+                            continue;
+                        OrbitSegment orbit = launch.Orbits[part.Orbit];
+                        orbit.startUT = part.RecordedUT;
+                        orbit.endUT = part.RecordedUT + part.Seconds;
+                        UnrecordedCoastBridge.BridgeBody? body = bodies(orbit.bodyName);
+                        if (!body.HasValue || !StockOrbitLimits.CanSolve(orbit, body.Value.Rotation.GravParameter))
+                            return false;
+                    }
+            return true;
         }
 
         private void Add(RivalFlightHeader header, StandingRecording row, string cacheDir, RivalPayloadFiles here, IRaceFolder folder)
