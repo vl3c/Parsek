@@ -37,10 +37,6 @@ namespace Parsek
         private int groundHoldReadyTicks;
         private int groundHoldTicks;
 
-        // Ticks in a row the ground was not where the ship rests on it, and whether stock was
-        // asked to build it anew (once per watch).
-        private int groundOffTicks;
-        private bool groundRebuilt;
         private readonly FarWatchGroundSettle groundSettle = new FarWatchGroundSettle();
         // The wait ended on ground the ship is far from: the placement then has no upper bound.
         private bool groundAsItIs;
@@ -142,61 +138,36 @@ namespace Parsek
 
         /// <summary>
         /// One tick of the wait for the ground, in the teardown and in the hold after it: the
-        /// ticks in a row the ship could have been released. Starts over without ground, and on
-        /// ground the ship is far from its rest height on until that ground is known to be right
-        /// (<see cref="FarWatchGroundSettle"/>).
+        /// ticks in a row the ship could have been released. The reads, the step
+        /// (<see cref="FarWatchGroundSettle.Count"/>), and what it asks for.
         /// </summary>
         private int CountReadyTicks(int readyTicks, bool hitGround, Vessel v, double restHeight)
         {
-            if (!hitGround)
-            {
-                groundOffTicks = 0;
-                groundSettle.Restart();
-                return 0;
-            }
-            switch (StepGround(v, restHeight))
-            {
-                case FarWatchGroundVerdict.Right:
-                    return readyTicks + 1;
-                case FarWatchGroundVerdict.SettleAsItIs:
-                    groundAsItIs = true;
-                    return HoldTicksAfterTerrain;
-                default:
-                    return 0;
-            }
-        }
-
-        private FarWatchGroundVerdict StepGround(Vessel v, double restHeight)
-        {
             var pick = new FarWatchGroundPick(restHeight, shipRestOnTerrain);
-            bool packed = v.loaded && v.packed;
-            if (packed && v.Landed && !v.Splashed && FarWatchHandbackGround.IsRestHeight(restHeight))
-                pick = ReadGround(v, restHeight);
-            double now = pick.Height;
-            FarWatchGroundPlacement kind = FarWatchHandbackGround.DecidePlacement(true, v.Landed, v.Splashed, packed,
-                restHeight, now).Kind;
-            bool off = FarWatchHandbackGround.IsOffItsGround(kind);
-            int before = groundOffTicks;
-            groundOffTicks = off ? groundOffTicks + 1 : 0;
-            FarWatchGroundFixStep step = FarWatchHandbackGround.DecideGroundFix(off, groundOffTicks, terrainAlign.Failed, groundRebuilt);
-            if (step == FarWatchGroundFixStep.Realign)
-                terrainAlign.Clear();
-            else if (step == FarWatchGroundFixStep.Rebuild)
+            var kind = FarWatchGroundPlacement.NoGroundHit;
+            if (hitGround)
             {
-                groundRebuilt = true;
-                RebuildGroundCore(v.mainBody);
-                terrainAlign.Clear();
-                groundSettle.Restart();
+                bool packed = v.loaded && v.packed;
+                if (packed && v.Landed && !v.Splashed && FarWatchHandbackGround.IsRestHeight(restHeight))
+                    pick = ReadGround(v, restHeight);
+                kind = FarWatchHandbackGround.DecidePlacement(true, v.Landed, v.Splashed, packed, restHeight, pick.Height).Kind;
             }
-            if (step == FarWatchGroundFixStep.Realign || step == FarWatchGroundFixStep.Rebuild || (!off && before > 0))
-                ParsekLog.Info(Tag, FarWatchHandbackGround.FormatGroundMismatchLine(step, kind, v.persistentId,
-                    restHeight, now, off ? groundOffTicks : before));
-            FarWatchGroundVerdict verdict = groundSettle.Step(kind, now, pick.OnTerrain, shipRestOnTerrain,
-                terrainAlign.Checked || groundRebuilt || !v.mainBody.rotates);
-            if (verdict == FarWatchGroundVerdict.SettleAsItIs)
-                ParsekLog.Info(Tag, FarWatchHandbackGround.FormatGroundSettledLine(v.persistentId, restHeight, now,
+            readyTicks = groundSettle.Count(readyTicks, HoldTicksAfterTerrain, hitGround, kind, pick.Height, pick.OnTerrain,
+                shipRestOnTerrain, terrainAlign.Checked, terrainAlign.Failed, hitGround && v.mainBody.rotates);
+            if (groundSettle.LineTicks > 0)
+                ParsekLog.Info(Tag, FarWatchHandbackGround.FormatGroundMismatchLine(groundSettle.Fix, kind, v.persistentId,
+                    restHeight, pick.Height, groundSettle.LineTicks));
+            if (groundSettle.Fix == FarWatchGroundFixStep.Rebuild)
+                groundSettle.Rebuilt(RebuildGroundCore(v.mainBody));
+            if (groundSettle.Fix == FarWatchGroundFixStep.Realign || groundSettle.Fix == FarWatchGroundFixStep.Rebuild)
+                terrainAlign.Clear();
+            if (groundSettle.Verdict == FarWatchGroundVerdict.SettleAsItIs)
+            {
+                groundAsItIs = true;
+                ParsekLog.Info(Tag, FarWatchHandbackGround.FormatGroundSettledLine(v.persistentId, restHeight, pick.Height,
                     shipRestOnTerrain, pick.OnTerrain, groundSettle.StillTicks, groundSettle.ThereTicks));
-            return verdict;
+            }
+            return readyTicks;
         }
 
         /// <summary>
@@ -261,21 +232,28 @@ namespace Parsek
 
         /// <summary>
         /// Stock's own full rebuild of the body's ground, the one it runs for a body the active
-        /// vessel left and came back to (<c>PQSMod_CelestialBodyTransform.OnPreUpdate</c>).
+        /// vessel left and came back to (<c>PQSMod_CelestialBodyTransform.OnPreUpdate</c>). False when
+        /// it did not start: no active sphere, one with a parent (<c>PQS.ResetAndWait</c> returns
+        /// at once), or it threw.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RebuildGroundCore(CelestialBody body)
+        private static bool RebuildGroundCore(CelestialBody body)
         {
             try
             {
                 PQS sphere = body != null ? body.pqsController : null;
-                if (sphere != null && sphere.isActiveAndEnabled)
+                if (sphere != null && sphere.isActiveAndEnabled && sphere.parentSphere == null)
+                {
                     sphere.ResetAndWait();
+                    return true;
+                }
+                ParsekLog.Warn(Tag, "ground rebuild not started: no active sphere of its own");
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn(Tag, "ground rebuild threw " + ex.GetType().Name + ": " + ex.Message);
             }
+            return false;
         }
 
         /// <summary>
@@ -295,7 +273,7 @@ namespace Parsek
             ParsekLog.Warn(Tag, string.Format(ic,
                 "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3} offTicks={4}",
                 spawned ? "spawned vessel" : "ship", teardownTicks, v.persistentId,
-                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic), groundOffTicks));
+                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic), groundSettle.OffTicks));
         }
 
         /// <summary>One physics tick while Idle: the vessel kept on rails for want of ground under it.</summary>
@@ -311,7 +289,7 @@ namespace Parsek
             if (active && terrainAlign.Tick())
             {
                 groundHoldReadyTicks = 0;
-                groundSettle.Restart();
+                groundSettle.TilesTurned();
             }
             groundHoldReadyTicks = CountReadyTicks(groundHoldReadyTicks,
                 active && RaycastGroundUnder(v, groundHoldRestHeight, out hit), v, groundHoldRestHeight);

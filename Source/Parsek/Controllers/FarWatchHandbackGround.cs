@@ -68,7 +68,7 @@ namespace Parsek
     {
         /// <summary>The ground is where it was: nothing to do.</summary>
         None,
-        /// <summary>The first tick: the kept ground is checked against the body once more.</summary>
+        /// <summary>The first such tick of a watch: the kept ground is checked against the body once more.</summary>
         Realign,
         /// <summary>It could not be checked: stock builds the ground anew, once per watch.</summary>
         Rebuild,
@@ -104,53 +104,144 @@ namespace Parsek
         /// <summary>Ticks (5 s) for a ship that stood on something else, or whose terrain is not what was
         /// found: a runway or a base may still be on its way.</summary>
         internal const int OtherTicks = 250;
-        /// <summary>Ticks (10 s) after which ground that is there without a break is taken although it moves.</summary>
+        /// <summary>Ticks (10 s) after which ground that is there without a break is taken although it
+        /// moves. Twice that while a tile may still be tilted.</summary>
         internal const int MaxTicks = 500;
 
         internal int StillTicks { get; private set; }
+        /// <summary>Ticks in a row with ground: the one bound of the wait. Only missing ground (a full
+        /// rebuild takes it away too) starts it over; no realign, no turned tile and no height does.</summary>
         internal int ThereTicks { get; private set; }
-        private double reference = double.NaN;
+        /// <summary>Ticks in a row the ship was not at its rest height.</summary>
+        internal int OffTicks { get; private set; }
+        internal FarWatchGroundVerdict Verdict { get; private set; }
+        /// <summary>What the caller has to do about the ground after this tick.</summary>
+        internal FarWatchGroundFixStep Fix { get; private set; }
+        /// <summary>The ticks the mismatch line tells this tick; 0 = no line. At most four lines per watch.</summary>
+        internal int LineTicks { get; private set; }
 
-        /// <summary>No ground this tick, or tiles were turned or built: the count starts over.</summary>
-        internal void Restart()
+        private double reference = double.NaN;
+        private bool tilesTurned;
+        private bool realigned;
+        private bool rebuildAsked;
+        private bool rebuilt;
+        private bool lineOpen;
+
+        /// <summary>A new watch.</summary>
+        internal void Reset()
         {
-            StillTicks = ThereTicks = 0;
+            Missing();
+            OffTicks = LineTicks = 0;
+            Verdict = FarWatchGroundVerdict.Wait;
+            Fix = FarWatchGroundFixStep.None;
+            tilesTurned = realigned = rebuildAsked = rebuilt = lineOpen = false;
+        }
+
+        private void Missing()
+        {
+            ThereTicks = 0;
+            Moved();
+        }
+
+        private void Moved()
+        {
+            StillTicks = 0;
             reference = double.NaN;
         }
 
-        /// <summary>
-        /// One tick with ground under the ship. <paramref name="tiltRuledOut"/>: the kept tiles
-        /// were checked or built anew, or the body does not turn. Without it, and without a surface
-        /// in the root's own column, the wait has no end: a release there throws the ship or drops it
-        /// through the planet (FW-30: 29.6 km).
-        /// </summary>
-        internal FarWatchGroundVerdict Step(FarWatchGroundPlacement kind, double heightNow, bool foundTerrain,
-            bool restOnTerrain, bool tiltRuledOut)
+        /// <summary>Tiles were turned this tick: their colliders follow with the next physics step.</summary>
+        internal void TilesTurned()
         {
+            tilesTurned = true;
+            Moved();
+        }
+
+        /// <summary>The answer to <see cref="FarWatchGroundFixStep.Rebuild"/>: whether stock really started it.</summary>
+        internal void Rebuilt(bool started)
+        {
+            rebuilt = started;
+            if (started)
+                Missing();
+        }
+
+        /// <summary>
+        /// One tick of the wait; returns the ticks in a row the ship could have been released.
+        /// Without ground (<paramref name="hitGround"/> false, or no surface in the root's own
+        /// column) the wait has no end: a release there drops the ship through the planet (FW-30:
+        /// 29.6 km). With ground it always has one (<see cref="ThereTicks"/>).
+        /// <para>A tile is known not to be tilted when the last pass over them read them all
+        /// (<paramref name="tilesChecked"/>), after a full rebuild, or on a body that does not
+        /// turn. Tiles that could not be read (<paramref name="checkFailed"/>), and those never
+        /// read by the bound, are built anew once.</para>
+        /// </summary>
+        internal int Count(int readyTicks, int needed, bool hitGround, FarWatchGroundPlacement kind, double heightNow,
+            bool foundTerrain, bool restOnTerrain, bool tilesChecked, bool checkFailed, bool bodyTurns)
+        {
+            bool turned = tilesTurned;
+            tilesTurned = false;
+            Verdict = FarWatchGroundVerdict.Wait;
+            Fix = FarWatchGroundFixStep.None;
+            LineTicks = 0;
+            if (!hitGround)
+            {
+                OffTicks = 0;
+                Missing();
+                return 0;
+            }
             bool far = FarWatchHandbackGround.IsOffItsGround(kind);
             bool placeable = far || kind == FarWatchGroundPlacement.Placed || kind == FarWatchGroundPlacement.WithinTolerance;
-            if (!placeable)
-                return FarWatchGroundVerdict.Right;
-            bool otherKind = foundTerrain != restOnTerrain;
-            if (!FarWatchHandbackGround.IsSurface(heightNow) || (far && !tiltRuledOut))
+            bool surface = !placeable || FarWatchHandbackGround.IsSurface(heightNow);
+            bool tiltRuledOut = tilesChecked || rebuilt || !bodyTurns;
+            if (surface)
+                ThereTicks++;
+            else
+                Missing();
+
+            int offBefore = OffTicks;
+            OffTicks = far ? OffTicks + 1 : 0;
+            Fix = FarWatchHandbackGround.DecideGroundFix(far, realigned,
+                checkFailed || (!tiltRuledOut && ThereTicks >= MaxTicks), rebuildAsked);
+            if (Fix == FarWatchGroundFixStep.Realign)
             {
-                Restart();
-                return FarWatchGroundVerdict.Wait;
+                realigned = true;
+                tiltRuledOut = false;
             }
-            ThereTicks++;
-            if (Math.Abs(heightNow - reference) <= StillMeters)
+            else if (Fix == FarWatchGroundFixStep.Rebuild)
+                realigned = rebuildAsked = true;
+            if (Fix == FarWatchGroundFixStep.Realign || Fix == FarWatchGroundFixStep.Rebuild)
+            {
+                lineOpen = true;
+                LineTicks = OffTicks;
+            }
+            else if (!far && lineOpen)
+            {
+                lineOpen = false;
+                LineTicks = Math.Max(1, offBefore);
+            }
+            if (!surface || Fix == FarWatchGroundFixStep.Rebuild)
+                return 0;
+
+            if (far && !tiltRuledOut)
+                Moved();
+            else if (Math.Abs(heightNow - reference) <= StillMeters)
                 StillTicks++;
             else
             {
                 reference = heightNow;
                 StillTicks = 1;
             }
-            if (!far && !otherKind)
-                return FarWatchGroundVerdict.Right;
-            int needed = restOnTerrain && foundTerrain ? TerrainTicks : OtherTicks;
-            return StillTicks >= needed || ThereTicks >= MaxTicks
-                ? FarWatchGroundVerdict.SettleAsItIs
-                : FarWatchGroundVerdict.Wait;
+            bool right = !placeable || (!far && foundTerrain == restOnTerrain);
+            int still = restOnTerrain && foundTerrain ? TerrainTicks : OtherTicks;
+            int limit = tiltRuledOut && !turned ? MaxTicks : 2 * MaxTicks;
+            if (ThereTicks >= limit || (!right && StillTicks >= still))
+            {
+                Verdict = FarWatchGroundVerdict.SettleAsItIs;
+                return needed;
+            }
+            if (!right)
+                return 0;
+            Verdict = FarWatchGroundVerdict.Right;
+            return readyTicks + 1;
         }
     }
 
@@ -217,7 +308,8 @@ namespace Parsek
     /// watch kept unloaded comes back 0.06 to 0.12 m above where it rested. Stock's one ground
     /// snap, <c>Vessel.CheckGroundCollision</c> inside the first <c>GoOffRails</c> (decompiled
     /// 1.12.5), leaves any error under 0.1 m in place and is skipped outright for a LANDED vessel
-    /// whose stored PQS levels equal the body's, so the ship free-falls the gap. Before the
+    /// of several parts whose stored PQS levels equal the body's (one of a single part is checked),
+    /// so the ship free-falls the gap. Before the
     /// release the packed ship is put back at the height over the ground it rested at when the
     /// watch began (the root part's signed height), and a PRELAUNCH ship is
     /// kept PRELAUNCH over the reload with stock's own spawn flag (<c>Vessel.vesselSpawning</c>,
@@ -229,8 +321,9 @@ namespace Parsek
         /// <summary>A gap this small is not written (millimetres of float noise in the ray).</summary>
         internal const double PlacementToleranceMeters = 0.005;
         /// <summary>A larger gap is not the reload offset: the ground is not as it was, or stock raised the
-        /// ship at the load (<see cref="FarWatchGroundSettle"/>). Stock's own ground check does not answer it either: <c>Vessel.GoOffRails</c> skips it for a LANDED ship
-        /// whose stored PQS levels equal the body's.</summary>
+        /// ship at the load (<see cref="FarWatchGroundSettle"/>). Stock's own ground check does not
+        /// answer it: <c>Vessel.GoOffRails</c> skips it for a LANDED ship of several parts whose
+        /// stored PQS levels equal the body's.</summary>
         internal const double PlacementMaxMeters = 0.5;
 
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
@@ -377,16 +470,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// What this tick does about it; <paramref name="offTicks"/> counts this tick. A passed
-        /// check says the tiles are right, so only one that failed asks for the rebuild, at once.
+        /// What this tick does about it: one more check of the tiles per watch, and one full
+        /// rebuild when they cannot be checked. A passed check says they are right.
         /// </summary>
-        internal static FarWatchGroundFixStep DecideGroundFix(bool off, int offTicks, bool checkFailed, bool rebuilt)
+        internal static FarWatchGroundFixStep DecideGroundFix(bool off, bool realigned, bool cannotCheck, bool rebuildAsked)
         {
             if (!off)
                 return FarWatchGroundFixStep.None;
-            if (checkFailed && !rebuilt)
+            if (cannotCheck && !rebuildAsked)
                 return FarWatchGroundFixStep.Rebuild;
-            return offTicks <= 1 ? FarWatchGroundFixStep.Realign : FarWatchGroundFixStep.Wait;
+            return realigned ? FarWatchGroundFixStep.Wait : FarWatchGroundFixStep.Realign;
         }
 
         /// <summary>How far over the root a surface still counts as the one the ship stands on: the deepest

@@ -413,8 +413,9 @@ namespace Parsek
         /// and "Acquire (dockee)" are (<c>ModuleDockingNode.st_acquire</c>, whose fixed update
         /// applies the magnet). "PreAttached" is the resting state of a port built onto its
         /// neighbour in the editor: <c>lateFSMStart</c> starts there whenever something is
-        /// attached to the port's docking node, and it stays there for the vessel's whole life
-        /// until the player presses Undock.
+        /// attached to the port's docking node, and it stays there until the player presses Undock
+        /// (<c>on_undock</c>) or that part is decoupled or taken off (<c>on_preattachedDecouple</c>,
+        /// <c>on_construction_Detach</c>).
         /// </summary>
         internal static bool IsDockingCaptureState(string portState)
         {

@@ -823,9 +823,7 @@ namespace Parsek
             terrainReadyTicks = 0;
             teardownTicks = 0;
             terrainAlign.Clear();
-            groundOffTicks = 0;
-            groundRebuilt = false;
-            groundSettle.Restart();
+            groundSettle.Reset();
             groundAsItIs = false;
             returnUT = double.NaN;
             returnCause = FarWatchReturnCause.None;
@@ -1163,7 +1161,7 @@ namespace Parsek
             if (terrainAlign.Tick())
             {
                 terrainReadyTicks = 0;
-                groundSettle.Restart();
+                groundSettle.TilesTurned();
             }
 
             if (state == FarWatchState.Teardown)
