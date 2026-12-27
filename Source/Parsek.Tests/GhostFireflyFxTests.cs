@@ -244,6 +244,17 @@ namespace Parsek.Tests
         // --- the picture comparison ---
 
         [Fact]
+        public void ViewAwayFrom_LooksFromTheSideWithThePlanetBehindTheCamera()
+        {
+            Vector3 view = FireflyGhostCompare.ViewAwayFrom(Vector3.up, Vector3.forward, new Vector3(3e5f, -4e5f, 0f));
+            Assert.Equal(-1.0, (double)view.x, 5);
+            Assert.Equal(0.0, (double)view.y, 5);
+            Assert.Equal(0.0, (double)view.z, 5);
+            // Straight below a standing ship: no side is better than another.
+            Assert.Equal(Vector3.forward, FireflyGhostCompare.ViewAwayFrom(Vector3.up, Vector3.forward, Vector3.down * 6e5f));
+        }
+
+        [Fact]
         public void AddedLight_ComparesTheTwoHalves()
         {
             // 4 x 1: the real ship's half rises by 100 on one pixel, the ghost's by 50 on both.
