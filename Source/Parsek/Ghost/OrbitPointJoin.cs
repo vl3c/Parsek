@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -13,6 +14,9 @@ namespace Parsek
         public bool PastEnd;
         /// <summary>The recording that takes the ship over later, null when none is known.</summary>
         public Recording Next;
+        /// <summary>The recorded points are drawn moved onto the stored orbit (a Re-Fly's render anchors), so near
+        /// a planet the orbit stays where it is stored: moved to the points as recorded it would miss them.</summary>
+        public bool PointsMoved;
     }
 
     /// <summary>
@@ -25,9 +29,15 @@ namespace Parsek
     /// before it (<see cref="StartOffset"/>) and at the first one after it (<see cref="EndOffset"/>), and by a
     /// share of both between them.
     ///
+    /// <para>Near a planet the two lie a few metres apart for another reason (todo
+    /// REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT): a point is the place of the ship's root part, a stored orbit the path of
+    /// its centre of mass (stock <c>OrbitDriver</c> reads <c>Vessel.CoMD</c>, and puts a ship on rails with its root
+    /// <c>rotation * localCoM</c> away from the orbit). A coasting ship keeps its attitude to the orbit, so that
+    /// distance is one offset along the orbit's axes, and the same join takes it.</para>
+    ///
     /// <para>The offsets are kept along the orbit's own axes (radial, forward, normal), so they turn with the
-    /// ship and never add up to a drift, as a changed orbit would. Drawing only: a recorded orbit, an anchor pose, a
-    /// spawn and the map's orbit line stay as they are. Pure over the recording.</para>
+    /// ship and never add up to a drift, as a changed orbit would. A recorded orbit, a spawn and the map's orbit line
+    /// stay as they are; the pose of an anchor on its orbit is moved with its ghost (<see cref="AnchorOrbitJoins"/>). Pure over the recording.</para>
     /// </summary>
     internal struct OrbitPointJoin
     {
@@ -39,8 +49,12 @@ namespace Parsek
         /// <see cref="RecordedEndOrbit"/> takes a stored orbit for the one the last points fly.</summary>
         internal const double PastEndMaxMeters = RecordedEndOrbit.SameOrbitMaxMeters;
 
-        /// <summary>Below this limit there is nothing to see: close to a planet or a moon a recorded coast is drawn
-        /// exactly as before.</summary>
+        /// <summary>How far a ship's root part may lie from its centre of mass: added to the angle's share. The
+        /// largest gap near a planet or a moon in the career this was measured on is 28 m (942 joins).</summary>
+        internal const double ShipReachMeters = 50.0;
+
+        /// <summary>Below this limit there is nothing to see. Only reached without the ship's reach
+        /// (<see cref="OrbitJoinRequest.PointsMoved"/>): close to a planet or a moon nothing is joined then.</summary>
         internal const double MinLimitMeters = 1.0;
 
         /// <summary>The nearest point may lie this long before or after the orbit.</summary>
@@ -54,6 +68,9 @@ namespace Parsek
         internal string StartNote, EndNote;
 
         internal bool Active => HasStart || HasEnd;
+
+        /// <summary>The larger of the two offsets, in metres; 0 when nothing is joined.</summary>
+        internal double LargestMeters => Math.Max(HasStart ? StartOffset.magnitude : 0.0, HasEnd ? EndOffset.magnitude : 0.0);
 
         /// <summary>The offset along the orbit's axes at <paramref name="ut"/>.</summary>
         internal Vector3d OffsetAt(double ut)
@@ -110,6 +127,7 @@ namespace Parsek
             if (!maybe.HasValue || !TrajectoryMath.BoundaryFrame.IsUsable(maybe.Value.Rotation))
                 return false;
             TrajectoryMath.BoundaryFrame.BodyRotation body = maybe.Value.Rotation;
+            double reach = request.PointsMoved ? 0.0 : ShipReachMeters;
 
             // The orbits a loop draws behind its recording are past its end too (LoopTails).
             bool pastEnd = request.PastEnd
@@ -120,7 +138,7 @@ namespace Parsek
                 // A recording that ends on an orbit of its own goes on as that one was drawn.
                 join.HasStart = TryFindPoint(sections, endUT, segment, before: true, out TrajectoryPoint last,
                         out OrbitSegment lastOrbit, out join.StartNote)
-                    && TryMeasure(last, lastOrbit, body, endUT - last.ut <= MaxSampleGapSeconds,
+                    && TryMeasure(last, lastOrbit, body, reach, endUT - last.ut <= MaxSampleGapSeconds,
                         out join.StartOffset, out join.StartNote);
                 join.StartUT = endUT;
                 join.EndNote = "no-next";
@@ -129,7 +147,7 @@ namespace Parsek
                     && TryFindPoint(request.Next.TrackSections, request.Next.TrackSections[0].startUT, segment, before: false,
                         out TrajectoryPoint next, out _, out join.EndNote))
                 {
-                    join.HasEnd = TryMeasure(next, segment, body, false, out join.EndOffset, out join.EndNote);
+                    join.HasEnd = TryMeasure(next, segment, body, reach, false, out join.EndOffset, out join.EndNote);
                     join.EndUT = next.ut;
                 }
                 return true;
@@ -137,11 +155,11 @@ namespace Parsek
 
             join.HasStart = TryFindPoint(sections, segment.startUT, segment, before: true, out TrajectoryPoint from,
                     out OrbitSegment fromOrbit, out join.StartNote)
-                && TryMeasure(from, fromOrbit, body, false, out join.StartOffset, out join.StartNote);
+                && TryMeasure(from, fromOrbit, body, reach, false, out join.StartOffset, out join.StartNote);
             join.StartUT = from.ut;
             join.HasEnd = TryFindPoint(sections, segment.endUT, segment, before: false, out TrajectoryPoint to,
                     out OrbitSegment toOrbit, out join.EndNote)
-                && TryMeasure(to, toOrbit, body, false, out join.EndOffset, out join.EndNote);
+                && TryMeasure(to, toOrbit, body, reach, false, out join.EndOffset, out join.EndNote);
             join.EndUT = to.ut;
             return true;
         }
@@ -217,7 +235,7 @@ namespace Parsek
         // How far the point lies from the orbit, along the orbit's axes there. False beyond the limit: then the two
         // are not one coast, and the jump is the recording's.
         private static bool TryMeasure(TrajectoryPoint point, OrbitSegment orbit,
-            TrajectoryMath.BoundaryFrame.BodyRotation body, bool pastEnd, out Vector3d offset, out string note)
+            TrajectoryMath.BoundaryFrame.BodyRotation body, double reach, bool pastEnd, out Vector3d offset, out string note)
         {
             offset = Vector3d.zero;
             note = "unusable";
@@ -232,7 +250,7 @@ namespace Parsek
                 return false;
             Vector3d off = place - position;
             double meters = off.magnitude;
-            double limit = position.magnitude * MaxAngleRad;
+            double limit = position.magnitude * MaxAngleRad + reach;
             if (limit < MinLimitMeters)
                 limit = 0.0;
             if (pastEnd && limit < PastEndMaxMeters)
@@ -243,6 +261,48 @@ namespace Parsek
                 return false;
             offset = new Vector3d(Vector3d.Dot(off, radial), Vector3d.Dot(off, forward), Vector3d.Dot(off, normal));
             return true;
+        }
+    }
+
+    /// <summary>The joins of the orbits that ships recorded beside them are placed from (an anchor on rails). Such a pose
+    /// is asked for several times a frame, so the last join of each recording is kept with its sections.</summary>
+    internal static class AnchorOrbitJoins
+    {
+        private sealed class Entry
+        {
+            internal int Sections = -1;
+            internal double LastUT;
+            internal OrbitSegment Segment;
+            internal bool PointsMoved;
+            internal OrbitPointJoin Join;
+        }
+
+        private static readonly ConditionalWeakTable<List<TrackSection>, Entry> entries =
+            new ConditionalWeakTable<List<TrackSection>, Entry>();
+
+        /// <summary>The join of <paramref name="segment"/>; an inactive one when the body is not known yet.</summary>
+        internal static OrbitPointJoin Of(Recording rec, OrbitSegment segment, bool pointsMoved,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            List<TrackSection> sections = rec?.TrackSections;
+            if (sections == null || sections.Count == 0)
+                return default(OrbitPointJoin);
+            Entry e = entries.GetOrCreateValue(sections);
+            // A recording that is still being flown grows.
+            double lastUT = sections[sections.Count - 1].endUT;
+            if (e.Sections == sections.Count && e.LastUT == lastUT && e.PointsMoved == pointsMoved
+                && e.Segment.startUT == segment.startUT && e.Segment.endUT == segment.endUT && e.Segment.epoch == segment.epoch
+                && e.Segment.semiMajorAxis == segment.semiMajorAxis)
+                return e.Join;
+            if (!OrbitPointJoin.TryBuild(segment, new OrbitJoinRequest { Rec = rec, PointsMoved = pointsMoved }, bodies,
+                    out OrbitPointJoin join))
+                return default(OrbitPointJoin);
+            e.Sections = sections.Count;
+            e.LastUT = lastUT;
+            e.Segment = segment;
+            e.PointsMoved = pointsMoved;
+            e.Join = join;
+            return join;
         }
     }
 }

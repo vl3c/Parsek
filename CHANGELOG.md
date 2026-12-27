@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
+  planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**

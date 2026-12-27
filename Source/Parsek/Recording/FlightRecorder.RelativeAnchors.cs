@@ -1359,7 +1359,7 @@ namespace Parsek
                 pendingTree: PendingTreeSlot.HasPendingTree ? PendingTreeSlot.PendingTree : null,
                 absoluteWorldPositionResolver: ResolveRecordedPointWorldPosition,
                 bodyWorldRotationResolver: ResolveRecordedPointBodyWorldRotation,
-                orbitalCheckpointPoseResolver: ParsekFlight.TryResolveOrbitalCheckpointAnchorPose);
+                orbitalCheckpointPoseResolver: ParsekFlight.TryResolveRootCheckpointAnchorPose);
         }
 
         private static Vector3d ResolveRecordedPointWorldPosition(TrajectoryPoint point)
