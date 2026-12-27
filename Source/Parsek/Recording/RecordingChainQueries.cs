@@ -109,6 +109,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A linked old tip whose kept ending never happened: a predicted crash or touchdown the
+        /// player flew on from. Its row shows no ending; a flown one (in orbit, landed) is still
+        /// where the ship stood at the row's end.
+        /// </summary>
+        internal static bool EndingWasFlownPast(Recording rec)
+        {
+            return rec != null && rec.TerminalStateValue.HasValue
+                && (rec.TerminalPredicted || rec.TerminalStateValue == TerminalState.Destroyed)
+                && IsLinkedOldTip(rec);
+        }
+
+        /// <summary>
         /// Returns true if this recording is a mid-chain segment (not the last in its chain).
         /// Mid-chain ghosts should hold at their final position instead of being despawned.
         /// Inside a <see cref="CommittedChainIndexScope"/> the answer comes from its index
