@@ -33,7 +33,9 @@ scrolling work of 1.0.6 (PRs 3838, 3847, 3854), which did not change it.
 
 **Fix:** `ParsekUiScale.ContentSizedRequest` asks for height zero on the Layout pass alone. Tests: a model of Unity's window
 record in `ParsekUiScaleTests` over every mix of up to three events a frame (the old way blinks in it, the new way never), and
-the in-game cell `MainWindowBlinkImguiTest` in lane ESC-1.
+the in-game cell `MainWindowBlinkImguiTest` in lane ESC-1. Its first flight (`2026-12-27_1405`) crashed the game before it
+measured anything: the cell called Unity's `Internal_MoveWindow` from a coroutine, where there is no window list. It calls it
+inside OnGUI now, after a window call of the same pass.
 
 ## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
