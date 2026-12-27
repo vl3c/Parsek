@@ -78,7 +78,7 @@ namespace Parsek.Reaim
         private static OrbitSegment? FallOf(IPlaybackTrajectory stage, OrbitSegment recordedWay, OrbitSegment arc, TourBody root)
         {
             double from = stage.StartUT;
-            if (!TryPlaces(stage.TrackSections, from, out List<TrajectoryPoint> beside, out List<TrajectoryPoint> places)
+            if (!TryPlaces(stage.TrackSections, from, root.Name, out List<TrajectoryPoint> beside, out List<TrajectoryPoint> places)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(recordedWay, root.Mu, out TwoBodyOrbit flown)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(arc, root.Mu, out TwoBodyOrbit drawn))
                 return null;
@@ -114,8 +114,9 @@ namespace Parsek.Reaim
             return orbit;
         }
 
-        // The stage's first samples beside the ship it came off, and the same ones over the ground.
-        private static bool TryPlaces(List<TrackSection> sections, double from, out List<TrajectoryPoint> beside, out List<TrajectoryPoint> places)
+        // The stage's first samples beside the ship it came off, and the same ones over the ground of the root. None when it came
+        // off at a planet that the tour leaves out: they are over another ground.
+        private static bool TryPlaces(List<TrackSection> sections, double from, string root, out List<TrajectoryPoint> beside, out List<TrajectoryPoint> places)
         {
             beside = new List<TrajectoryPoint>();
             places = new List<TrajectoryPoint>();
@@ -123,7 +124,8 @@ namespace Parsek.Reaim
             if (s < 0 || sections[s].referenceFrame != ReferenceFrame.Relative || sections[s].frames == null || sections[s].bodyFixedFrames == null)
                 return false;
             List<TrajectoryPoint> frames = sections[s].frames, over = sections[s].bodyFixedFrames;
-            for (int i = 0; i < frames.Count && i < over.Count && frames[i].ut <= from + PartingSeconds && frames[i].ut == over[i].ut; i++)
+            for (int i = 0; i < frames.Count && i < over.Count && frames[i].ut <= from + PartingSeconds && frames[i].ut == over[i].ut
+                && string.Equals(over[i].bodyName, root, StringComparison.Ordinal); i++)
             {
                 beside.Add(frames[i]);
                 places.Add(over[i]);

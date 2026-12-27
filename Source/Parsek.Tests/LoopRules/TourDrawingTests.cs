@@ -216,35 +216,8 @@ namespace Parsek.Tests.LoopRules
             f.PutInStore();
             Recording ship = f.Committed.First(r => r.OrbitSegments.Any(IsRoundTheSun));
             OrbitSegment way = ship.OrbitSegments.First(IsRoundTheSun);
-            double from = way.startUT + 20000.0, to = from + 10.0;
-            var beside = new List<TrajectoryPoint>();
-            var places = new List<TrajectoryPoint>();
-            for (int i = 0; i <= 50; i++)
-            {
-                double ut = from + i * 0.2;
-                Vector3d at = world.OrbitPos(way, ut), ahead = world.OrbitVel(way, ut);
-                TrajectoryPoint place = OnTheOrbit(way, ut), offset = On("Sun", ut, 0.0, 0.0, -1.0 - 2.5 * (ut - from) - (i > 0 ? 150.0 : 0.0));
-                place.rotation = TrajectoryMath.PureLookRotation(OverTheGround("Sun", ahead, ut), OverTheGround("Sun", at, ut));
-                offset.rotation = Still;
-                places.Add(place);
-                beside.Add(offset);
-            }
-            var stage = new Recording
-            {
-                RecordingId = "stage", VesselName = "Stage", VesselPersistentId = 779u, RecordedVesselGuid = Guid.NewGuid().ToString("N"),
-                IsDebris = true, ParentAnchorRecordingId = ship.RecordingId, StartBodyName = "Sun", TerminalStateValue = TerminalState.Orbiting,
-                ExplicitStartUT = from, ExplicitEndUT = to, Points = new List<TrajectoryPoint>(places),
-            };
-            stage.TrackSections.Add(new TrackSection
-            {
-                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Relative, source = TrackSectionSource.Background,
-                startUT = from, endUT = to, anchorRecordingId = ship.RecordingId, sampleRateHz = 5f,
-                frames = beside, bodyFixedFrames = places, checkpoints = new List<OrbitSegment>(),
-            });
-            LoopFlight flight = LoopedWith(f, ship, stage);
-
-            int its = flight.Committed.FindIndex(r => r.RecordingId == "stage"), carrier = flight.Committed.FindIndex(r => r.RecordingId == ship.RecordingId);
-            flight.Committed[its].LoopSyncParentIdx = carrier;
+            double from = way.startUT + 20000.0;
+            LoopFlight flight = LoopedWithAStage(f, ship, StageOff(ship, way, from), out int its, out int carrier);
             var probe = new ReplayProbe(flight);
             foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
             {
@@ -262,6 +235,115 @@ namespace Parsek.Tests.LoopRules
                     Assert.InRange(off, behind - 0.01, behind + 0.5);
                 }
                 Assert.True((world.OrbitPos(way, from) - Only(probe, carrier, dropped).Pos).magnitude > 1e8, "the arc is the recorded way");
+            }
+        }
+
+        // Ten seconds of a stage that falls behind the ship on "way", as recorded from "from" on.
+        private Recording StageOff(Recording ship, OrbitSegment way, double from)
+        {
+            var beside = new List<TrajectoryPoint>();
+            var places = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 50; i++)
+            {
+                double ut = from + i * 0.2;
+                Vector3d at = world.OrbitPos(way, ut), ahead = world.OrbitVel(way, ut);
+                TrajectoryPoint place = OnTheOrbit(way, ut), offset = On(way.bodyName, ut, 0.0, 0.0, -1.0 - 2.5 * (ut - from) - (i > 0 ? 150.0 : 0.0));
+                place.rotation = TrajectoryMath.PureLookRotation(OverTheGround(way.bodyName, ahead, ut), OverTheGround(way.bodyName, at, ut));
+                offset.rotation = Still;
+                places.Add(place);
+                beside.Add(offset);
+            }
+            var stage = new Recording
+            {
+                RecordingId = "stage", VesselName = "Stage", VesselPersistentId = 779u, RecordedVesselGuid = Guid.NewGuid().ToString("N"),
+                IsDebris = true, ParentAnchorRecordingId = ship.RecordingId, StartBodyName = way.bodyName, TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = from, ExplicitEndUT = from + 10.0, Points = new List<TrajectoryPoint>(places),
+            };
+            stage.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Relative, source = TrackSectionSource.Background,
+                startUT = from, endUT = from + 10.0, anchorRecordingId = ship.RecordingId, sampleRateHz = 5f,
+                frames = beside, bodyFixedFrames = places, checkpoints = new List<OrbitSegment>(),
+            });
+            return stage;
+        }
+
+        private LoopFlight LoopedWithAStage(ForgedFlight f, Recording ship, Recording stage, out int its, out int carrier)
+        {
+            LoopFlight flight = LoopedWith(f, ship, stage);
+            its = flight.Committed.FindIndex(r => r.RecordingId == stage.RecordingId);
+            carrier = flight.Committed.FindIndex(r => r.RecordingId == ship.RecordingId);
+            flight.Committed[its].LoopSyncParentIdx = carrier;
+            return flight;
+        }
+
+        // catches: a stage that falls on into the space of the next planet gone from its edge on, where every other stage is drawn.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(45.0)]
+        public void AStageDroppedBeforeAPlanet_FallsOnThere(double laterThanTheShip)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-duna-and-back");
+            f.PutInStore();
+            Recording ship = f.Committed.First(r => r.OrbitSegments.Any(IsRoundTheSun));
+            OrbitSegment way = ship.OrbitSegments.First(IsRoundTheSun);
+            OrbitSegment there = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Duna").OrderBy(s => s.startUT).First();
+            double from = way.endUT - 20000.0, edge = there.startUT + laterThanTheShip;
+            Assert.InRange(there.startUT - way.endUT, -0.1, 0.1);
+            Recording stage = StageOff(ship, way, from);
+            way.startUT = from + 10.0;
+            there.startUT = way.endUT = edge;
+            there.endUT = edge + 5000.0;
+            way.isPredicted = there.isPredicted = true;
+            stage.OrbitSegments.AddRange(new[] { way, there });
+            stage.ExplicitEndUT = there.endUT;
+            stage.TerminalStateValue = TerminalState.Destroyed;
+            LoopFlight flight = LoopedWithAStage(f, ship, stage, out int its, out int carrier);
+
+            var probe = new ReplayProbe(flight);
+            foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
+            {
+                double dropped = WhenAt(flight, launch, carrier, from);
+                foreach (double ut in new[] { from + 1.0, from + 11.0, from + 10000.0, edge - 0.5, edge + 0.5, edge + 2500.0, edge + 4999.0 })
+                {
+                    var shown = new List<ProbeGhost>();
+                    probe.DroppedStage(its, dropped + ut - from, shown);
+                    string when = "launch " + launch.Cycle.ToString(IC) + ", " + (ut - edge).ToString("F1", IC) + " s from the edge";
+                    ProbeGhost falls = Assert.Single(shown);
+                    Assert.True(falls.Placed, "not drawn, " + when + ": " + falls.Reason);
+                    var ships = new List<ProbeGhost>();
+                    for (int i = 0; i < flight.Committed.Count; i++)
+                        if (i != its && flight.Unit.MemberIndices.Contains(i))
+                            probe.Member(i, dropped + ut - from, ships);
+                    double off = ships.Where(s => s.Placed).Min(s => (s.Pos - falls.Pos).magnitude);
+                    output.WriteLine(when + ": " + off.ToString("F1", IC) + " m off the ship");
+                    Assert.InRange(off, 0.0, 200e3);
+                }
+            }
+        }
+
+        // catches: a stage dropped at a planet the tour leaves out, a weak pass, put on the arc by samples over that planet's
+        // ground as if they were over the Sun's.
+        [Fact]
+        public void AStageDroppedInAPassThatIsLeftOut_IsNotPutOnTheArc()
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-past-duna-jool");
+            f.PutInStore();
+            Recording ship = f.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Duna"));
+            OrbitSegment pass = ship.OrbitSegments.First(s => s.bodyName == "Duna");
+            double from = 0.5 * (pass.startUT + pass.endUT);
+            LoopFlight flight = LoopedWithAStage(f, ship, StageOff(ship, pass, from), out int its, out int carrier);
+            var probe = new ReplayProbe(flight);
+            foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
+            {
+                Assert.True(((Parsek.Reaim.TourPath)flight.Unit.PathOf(launch.Cycle)).FliesAnArcAt(ship.RecordingId, from), "the pass is flown");
+                double dropped = WhenAt(flight, launch, carrier, from);
+                for (double after = 0.1; after < 9.9; after += 0.7)
+                {
+                    var shown = new List<ProbeGhost>();
+                    probe.DroppedStage(its, dropped + after, shown);
+                    Assert.DoesNotContain(shown, s => s.Placed);
+                }
             }
         }
 

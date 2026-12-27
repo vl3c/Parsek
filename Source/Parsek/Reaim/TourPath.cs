@@ -81,7 +81,7 @@ namespace Parsek.Reaim
             if (!drawn.TryGetValue(member, out KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory> made)
                 || !ReferenceEquals(made.Key, recorded))
                 drawn[member] = made = new KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>(recorded,
-                    DroppedOnAnArc(recorded) ?? Of(recorded, tour.LineUntilUT(member), tour.PlacesOf(member))
+                    DroppedOnAnArc(member, recorded) ?? Of(recorded, tour.LineUntilUT(member), tour.PlacesOf(member))
                         // No part in the launch: over before it begins.
                         ?? new ReaimedTrajectory(recorded, Clock, new List<OrbitSegment>(), new List<PartEvent>(),
                             recorded.StartUT, recorded.StartUT - 1.0));
@@ -115,11 +115,12 @@ namespace Parsek.Reaim
         /// <summary>
         /// <paramref name="recorded"/> as this launch flies it. Up to <paramref name="lineUntilUT"/>
         /// (<c>MissionTour.LineUntilUT</c>) it is the ship's own line, which flies the arcs; a ship that is left then
-        /// stays at that planet. Null when it is not of the line and none of it is flown near a planet. Pure.
+        /// stays at that planet. Null when it is not of the line and none of it is flown near a planet. With
+        /// <paramref name="fromUT"/> only what comes after that. Pure.
         /// </summary>
-        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT, TourShipPlaces places = null)
+        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT, TourShipPlaces places = null, double? fromUT = null)
         {
-            double from = recorded.StartUT, until = recorded.EndUT;
+            double from = fromUT ?? recorded.StartUT, until = recorded.EndUT;
             if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
             List<OrbitSegment> segments = SegmentsOf(recorded.RecordingId, recorded.OrbitSegments, places, lineUntilUT, from, until);
@@ -135,8 +136,9 @@ namespace Parsek.Reaim
         private const double BeforeAWaitSeconds = 1e-3;
 
         // A stage the ship dropped between two planets, null for every other recording. It falls for as long as the ship is on
-        // the same orbit: past a cut or a wait that is another one, at another recorded time.
-        private ReaimedTrajectory DroppedOnAnArc(IPlaybackTrajectory stage)
+        // the same orbit: past a cut or a wait that is another one, at another recorded time. Where it goes on into the space
+        // of the next planet it is drawn there as every other stage: as it was flown, turned with that part of the flight.
+        private ReaimedTrajectory DroppedOnAnArc(int member, IPlaybackTrajectory stage)
         {
             double from = stage.StartUT;
             // A piece can reach past the planet's edge, up to the burn for the next one: that is on the arc too.
@@ -148,12 +150,46 @@ namespace Parsek.Reaim
             if (arcs.Count == 0 || way.Count == 0)
                 return null;
             double until = Math.Min(stage.EndUT, arcs[0].endUT);
+            ReaimedTrajectory there = AtTheNextPlanet(member, stage, out double arrivesUT, out double thereFromUT);
+            // It may cross the edge a while after the ship.
+            if (there != null && arcs[0].endUT >= arrivesUT - TrajectoryMath.EdgeHoleSeconds)
+                until = Math.Max(until, thereFromUT);
             foreach (LoopInsert wait in launch.Timing.Inserts ?? new List<LoopInsert>())
                 if (wait.AtUT >= from)
                     until = Math.Min(until, wait.AtUT - BeforeAWaitSeconds);
             List<OrbitSegment> falls = StageOnAnArc.Of(stage, way[0], arcs[0], until, tour.Bodies.Find(plan.Root));
-            return falls.Count == 0 ? null
-                : new ReaimedTrajectory(stage, Clock, falls, EventsOf(stage.PartEvents), from, falls[falls.Count - 1].endUT);
+            if (falls.Count == 0)
+                return null;
+            if (there != null)
+                falls = TrajectoryMath.CloseEdgeHoles(falls.Concat(there.OrbitSegments).ToList());
+            return new ReaimedTrajectory(there?.Inner ?? stage, Clock, falls, EventsOf(stage.PartEvents), from,
+                there?.EndUT ?? falls[falls.Count - 1].endUT);
+        }
+
+        // What a stage dropped on the way to a planet is drawn on there, from "thereFromUT" on, null when nothing of it was
+        // recorded or predicted there. The ship arrives at "arrivesUT".
+        private ReaimedTrajectory AtTheNextPlanet(int member, IPlaybackTrajectory stage, out double arrivesUT, out double thereFromUT)
+        {
+            arrivesUT = thereFromUT = double.NaN;
+            int next = 0;
+            while (next < plan.Pieces.Count && !(plan.FromUT(next) > stage.StartUT))
+                next++;
+            if (next == plan.Pieces.Count || !(plan.FromUT(next) < stage.EndUT))
+                return null;
+            arrivesUT = plan.FromUT(next);
+            ReaimedTrajectory there = Of(stage, tour.LineUntilUT(member), tour.PlacesOf(member), arrivesUT);
+            if (there == null)
+                return null;
+            double begins = there.OrbitSegments.Count > 0 ? there.OrbitSegments[0].startUT : double.PositiveInfinity;
+            foreach (TrackSection s in stage.TrackSections ?? new List<TrackSection>())
+            {
+                List<TrajectoryPoint> places = s.referenceFrame == ReferenceFrame.Relative ? s.bodyFixedFrames : s.frames;
+                if (s.endUT > arrivesUT && s.startUT < there.EndUT && places != null && places.Count > 0
+                    && !string.Equals(places[places.Count - 1].bodyName, plan.Root, StringComparison.Ordinal))
+                    begins = Math.Min(begins, Math.Max(arrivesUT, s.startUT));
+            }
+            thereFromUT = begins;
+            return double.IsInfinity(begins) ? null : there;
         }
 
         private List<OrbitSegment> SegmentsOf(string recordingId, List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)

@@ -380,8 +380,9 @@ namespace Parsek
 
         private Func<string, string> planetOf;
 
-        /// <summary>True on a tour for a body near a planet that no part of the flight is at then: only a ship that was left
-        /// there is placed over its ground, and it stands where it was left. Pure.</summary>
+        /// <summary>True on a tour for a body near a planet that no part of the flight is at then. A sample over its ground
+        /// takes no turn there: right for a ship that stands on it, the one that is drawn from samples then. A sample above the
+        /// ground would stay over its spot too; nothing here asks what the ship was doing. Pure.</summary>
         internal bool IsLeftBehind(string bodyName, double recordedUT)
             => planetOf?.Invoke(bodyName) is string planet && PieceTurnAt(recordedUT)?.IsAt(planet) != true;
 
