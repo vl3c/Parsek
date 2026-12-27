@@ -234,6 +234,12 @@ namespace Parsek
         /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait or turn off
         /// keeps the turn it was brought up with, and one that stays up when they land keeps the later one.</summary>
         internal virtual LoopPathTurn PathTurnOf(string recordingId) => PathTurn;
+        /// <summary>False while the launch in the air is flown where it was recorded, on a schedule that turns only those of its
+        /// launches it gains by (<see cref="TurnedAfterDock"/>).</summary>
+        internal virtual bool TurnsItsPathAt(double ut) => true;
+        /// <summary>True when that launch comes to its dock at <paramref name="dockUT"/> on a path turned on the way
+        /// (<see cref="MissionRelaunchSchedule.ComesTurnedToDock"/>).</summary>
+        internal virtual bool ComesTurnedToDock(double ut, double dockUT) => false;
 
         /// <summary>How the launch up at <paramref name="ut"/> brings the parts of its path together, with the head
         /// at recorded time <paramref name="loopUT"/>; the default for one flown as recorded, and for a
@@ -399,11 +405,13 @@ namespace Parsek
             long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
         {
             offsetSeconds = LaunchUT(launch) - spanStartUT;
-            turnedSeconds = schedule.PathTurn == null ? 0.0 : offsetSeconds;
+            // A path that turns after its first dock comes to that one as recorded.
+            bool asRecorded = schedule.PathTurn == null || schedule.LadderAfterDock != null;
+            turnedSeconds = asRecorded ? 0.0 : offsetSeconds;
             leftoverSeconds = double.NaN;
             return (schedule.TryGetTurnAtMeeting(launch, ref turnedSeconds)
                     || (!schedule.LaunchRetimesCoastToStation(launch)
-                        && (schedule.PathTurn == null || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
+                        && (asRecorded || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
                 && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
         }
 
@@ -449,6 +457,8 @@ namespace Parsek
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
         internal override LoopPathTurn PathTurnOf(string recordingId) => schedule.PathTurnOf(recordingId);
+        internal override bool TurnsItsPathAt(double ut) => schedule.TurnsItsPathAt(ut);
+        internal override bool ComesTurnedToDock(double ut, double dockUT) => schedule.ComesTurnedToDock(ut, dockUT);
         internal override LoopPathTurn.Wait PathWait(double ut, double loopUT, int member)
             => schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch)
                 ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT), member) : default(LoopPathTurn.Wait);

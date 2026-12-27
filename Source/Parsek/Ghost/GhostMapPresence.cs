@@ -1483,8 +1483,9 @@ namespace Parsek
         {
             if (mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
                 return default(LoopTurnBack);
+            double liveUT = CurrentUTNow();
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
-                index, PlaybackRows.All, mapLoopUnits);
+                index, PlaybackRows.All, mapLoopUnits, liveUT);
             double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
                 index, PlaybackRows.All, mapLoopUnits);
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
@@ -1492,7 +1493,6 @@ namespace Parsek
                 return default(LoopTurnBack);
             if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, PlaybackRows.All, mapLoopUnits))
                 return new LoopTurnBack { ConicsTurned = true };
-            double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
                 ReplayOffsetSeconds = loopEpochShiftSeconds,

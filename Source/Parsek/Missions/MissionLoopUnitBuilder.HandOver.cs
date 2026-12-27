@@ -429,8 +429,10 @@ namespace Parsek
                 return true;
             double offsetSeconds = launchUT - flying.SpanStartUT;
             TurnedStationsLaunch flew = TurnedWithStations(flying), flies = TurnedWithStations(unit);
+            TurnedAfterDock flewOn = flying.RelaunchSchedule?.LadderAfterDock, fliesOn = unit.RelaunchSchedule?.LadderAfterDock;
             return flew != null && flies != null ? TurnedStationsLaunch.TurnAlike(flew, flies, offsetSeconds, SameTurnRadians)
-                : flew == null && flies == null && MoonTurn.TurnAlike(MoonOf(flying), MoonOf(unit), offsetSeconds, SameTurnRadians);
+                : flewOn != null && fliesOn != null ? TurnedAfterDock.TurnAlike(flewOn, fliesOn, offsetSeconds, SameTurnRadians)
+                : flewOn == null && fliesOn == null && flew == null && flies == null && MoonTurn.TurnAlike(MoonOf(flying), MoonOf(unit), offsetSeconds, SameTurnRadians);
         }
 
         // Further than this from its place a station is not one the ship moves across to in its last minutes (metres).
@@ -575,7 +577,7 @@ namespace Parsek
 
         // Whether the path of its launches, or the part of it at a moon, goes with the stations it meets.
         private static bool TurnsWithStations(in GhostPlaybackLogic.LoopUnit unit)
-            => TurnedWithStations(unit) != null || MoonOf(unit)?.MeetsStations == true;
+            => TurnedWithStations(unit) != null || unit.RelaunchSchedule?.LadderAfterDock != null || MoonOf(unit)?.MeetsStations == true;
 
         private static MoonTurn MoonOf(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.LadderGrid as MoonTurn ?? (unit.RelaunchSchedule?.LadderGrid as LowOrbitMeeting)?.Moon;
