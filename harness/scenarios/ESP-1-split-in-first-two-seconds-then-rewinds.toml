@@ -1,0 +1,181 @@
+schema = 1
+id = "ESP-1-split-in-first-two-seconds-then-rewinds"
+tier = "operator"
+# =====================================================================================
+# ESP-1: A SHIP DROPPED ABOUT ONE SECOND AFTER THE RECORDING STARTED, THEN TWO REWINDS.
+# The player starts recording and at once lets a small ship go. Both ships fly on and are
+# committed. Then he picks a time between the start and the split in the Timeline and presses
+# Warp to time; later he presses Rewind to Launch. Each time both ships must replay and stand
+# in orbit once at the end.
+# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+#
+# WHAT COULD BREAK. A recording is history (no ghost, no ship at its end) unless the clock was
+# seen at most 2 s after its start (`PlaybackScopeTracker`, ActivationToleranceSeconds). Here
+# the two starts are about 1.2 s apart, so both sit inside one tolerance window, and the first
+# rewind lands on the launch (15 s early) and then jumps to a time between the starts
+# (`WarpToTimeConsumer` -> `TimeJumpManager.ExecuteForwardJump`). A jump that does not note the
+# clock before it moves leaves the lab as history; a strip that keeps the old ship leaves it
+# standing beside its own recording (`RewindSpawnScope`).
+# WHY NOT THE OTHERS. SPW-13 has a split at the start of a recording, but its only rewind comes
+# after a 35 year jump and lands before both. RW-5, RW-11, RW-25, RF-26 split on the pad, where
+# the dropped stand leaves no ship to come back. No lane lands between a start and a split.
+#
+# HOST: `lab-lko-tender-rcs` (SWL-1's, SWL-4's, RF-29's), UT 355.83, science mode: the crewed
+# lab LABX Orbital Lab (pid 2200110055) with a tender on a docking port, about 95 km up.
+# NUMBERS. Read off RF-29's log: a 1x WarpToUT answers about 0.21 s early, the undock runs 0.20
+# s after it, the start is at UT 357.15 when nothing waits. So: start at 359.0 to 359.3, undock
+# at 360.1 to 360.5, UT 360 between them, the split 0.8 to 1.5 s after the start. The Space
+# Center leaves ships that end in orbit alone (`ShouldSpawnAtKscEnd`), so both come back in the
+# Tracking Station, as in DKN-11, whose shape after the rewind this is. The Timeline takes whole
+# minutes: Y1 D1 0:06 is UT 360. The end at 620 is DKN-11's, so the ships have drifted apart.
+# FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has this split committed; (2)
+# explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) two
+# recordings; (8) operator until flown; (9) owed.
+# =====================================================================================
+description = "A tender is undocked about a second after the recording of its lab started and both are committed; a Timeline warp back to a time between the start and the split, and then a Rewind to Launch, each take both ships out of the world and each puts both back exactly once in the Tracking Station, on their recorded orbits."
+instanceProfile = "stock-minimal"
+tags = ["ESP-1", "early-separation", "undock", "rewind", "rewind-to-launch", "timeline-warp",
+        "end-spawn", "tracking-station", "leaf-placement", "kerbin", "science-mode",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # ---- the start, and the split about a second later ----
+  { cmd = "WarpToUT",       args = { ut = "359.2", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "360.3", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # activeRec = the lab, bg0rec = the tender.
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "620", maxRate = "50" },                   expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "esp1-committed" },                     expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 120 },
+  # ---- 1: back to UT 360, after the start and before the split ----
+  { cmd = "UiAction",       args = { op = "complexity", mode = "advanced" },         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                 expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "6", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "esp1-landed" },                        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "365", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # Neither ship is in the world while its recording plays.
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2200110055", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "MissionMark",    args = { label = "esp1-between" },                       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "640", maxRate = "50" },                   expect = "OK", budget = 240 },
+  { cmd = "GoToTrackingStation",                                                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "655", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "esp1-back1" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "esp1-read1" },                         expect = "OK" },
+  # ---- 2: Rewind to Launch, with both ships of the first replay standing ----
+  { cmd = "LeaveTrackingStation",                                                    expect = "OK", budget = 120 },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "esp1-rewound" },                       expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2200110055", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "MissionMark",    args = { label = "esp1-gone2" },                         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "640", maxRate = "50" },                   expect = "OK", budget = 240 },
+  { cmd = "GoToTrackingStation",                                                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "655", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "esp1-back2" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec},${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "esp1-read2" },                         expect = "OK" },
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the lab's and the tender's. SWL-4's step A commits the same two.
+count = { min = 2, max = 2 }
+
+# Report-only until the first green flight.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+spawnedVessels = { min = 2, max = 2 }
+vesselNames    = { "LABX Orbital Lab" = { min = 1, max = 1 }, "LABX Orbital Lab Probe" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # --- the split is inside the first 2 s: the start at 359, the undock at 360 ---
+  "(?s)Captured rewind save at UT 359\\.[0-9]+: vessel \"LABX Orbital Lab\" in ORBITING .*?partaction applied button=undock pid=2200110055 part='dockingPort3' [^\\r\\n]*newName='LABX Orbital Lab Probe' vessels=1->2 [^\\r\\n]* ut=360\\.[0-9]+",
+  "SEPARATION emitted: ut=360\\.[0-9]+ type=JointBreak splitCause=UNDOCK decouplerPartId=[0-9]+ controlledChildren=1 debris=0 ",
+  # --- 1: the Timeline press goes through the launch and on to UT 360 ---
+  "(?s)MISSIONMARK label=esp1-committed .*?uiaction warp pressed window=timeline date=Y1 D1 0:06 targetUT=360\\.0 plan=rewind rewindKind=launch inFlight=false.*?Consuming pending warp: forward jump now=34[3-9]\\.[0-9] -> target=360\\.0 .*?MISSIONMARK label=esp1-between ",
+  "(?s)MISSIONMARK label=esp1-landed .*?readvesselresources complete vessels=2 missing=2 .*?MISSIONMARK label=esp1-between ",
+  # THE SUBJECT: both ships are back, whether their start or their split was behind the landing.
+  "(?s)MISSIONMARK label=esp1-between (?:(?!MISSIONMARK label=esp1-back1 ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=[1-9]",
+  "(?s)MISSIONMARK label=esp1-between (?:(?!MISSIONMARK label=esp1-back1 ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=[1-9]",
+  "(?s)MISSIONMARK label=esp1-back1 (?:(?!MISSIONMARK label=esp1-read1 ).)*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 ",
+  # --- 2: Rewind to Launch takes both out again, and the end brings both back ---
+  "(?s)MISSIONMARK label=esp1-read1 .*?Rewind-to-Launch initiated to UT .*?MISSIONMARK label=esp1-rewound ut=34[3-9]\\.",
+  "(?s)MISSIONMARK label=esp1-rewound (?:(?!MISSIONMARK label=esp1-gone2 ).)*?readvesselresources complete vessels=2 missing=2 ",
+  "(?s)MISSIONMARK label=esp1-gone2 (?:(?!MISSIONMARK label=esp1-back2 ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=[1-9]",
+  "(?s)MISSIONMARK label=esp1-gone2 (?:(?!MISSIONMARK label=esp1-back2 ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=[1-9]",
+  "(?s)MISSIONMARK label=esp1-back2 (?:(?!MISSIONMARK label=esp1-read2 ).)*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 ",
+  "LeafPlacement summary: scene=TRACKSTATION compared=2 ok=2 bad=0 absent=0 duplicate=0 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=TRACKSTATION",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error)",
+  "warptout refused",
+  "Single-controllable split: no RP",
+  # A ship put back a second time in one replay.
+  "(?s)MISSIONMARK label=esp1-between (?:(?:(?!MISSIONMARK label=esp1-rewound ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=){2}",
+  "(?s)MISSIONMARK label=esp1-between (?:(?:(?!MISSIONMARK label=esp1-rewound ).)*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=){2}",
+  "(?s)MISSIONMARK label=esp1-gone2 (?:.*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab\" pid=){2}",
+  "(?s)MISSIONMARK label=esp1-gone2 (?:.*?Tracking-station handoff spawned #[0-9]+ \"LABX Orbital Lab Probe\" pid=){2}",
+  # The old ship taken for the recording's own end.
+  "Tracking-station handoff skipped duplicate spawn for #[0-9]+ \"LABX ",
+  "Tracking-station handoff resolved #[0-9]+ \"LABX [^\\r\\n]*without spawning a vessel",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# The load and the two rewinds 300 each, the batch 300, three rails waits 240, the start 180, the
+# other waits, the commit, the scene changes and the save 120 each.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
