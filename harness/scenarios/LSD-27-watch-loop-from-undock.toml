@@ -1,0 +1,133 @@
+schema = 1
+id = "LSD-27-watch-loop-from-undock"
+tier = "operator"
+# =====================================================================================
+# LSD-27: A LOOPED MISSION TRIMMED TO START AT AN UNDOCK BELONGS TO THE SHIP, NOT TO THE STATION
+# IT LEAVES, AND A WATCH THAT REACHES THE END OF A RUN ASKS FOR THE SHIP (todo
+# LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, point 5).
+#
+# NOT FLOWN YET. Authored 2026-12-27 on branch local/lanes.
+#
+# THE FIXTURE AND THE LOOP: LSD-23's (flown green 2026-12-24), `station-direct-recorded`, tree
+# 52781a54: the tug leaves Station A (pid 2710512000) at UT 1044.95, docks with Station B
+# (pid 2710513000) at 2674.77, leaves it at 2680.83, and the recording ends at 7350.07.
+#
+# WHAT IS DIFFERENT FROM LSD-23: that lane takes out Station A's whole row, so A's own recording
+# after the undock (5570d438) is out too and only the tug starts there. Here the two intervals
+# BEFORE the undock are unticked one by one (`key=leg:`), as a player trims a start: both halves
+# are in and start at the same instant. A's half stands first in the committed list, and before
+# 2026-12-27 it was taken for the ship.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station B.  2. The two intervals before the undock out.
+#   3. The loop, 20000 s, and its first launch at 59762.79 (LSD-23's).
+#   4. To launch + 1660, past the undock from B (+ 1635.88), and the watch on the tug's last
+#      recording (ce896972).
+#   5. 50x to launch + 6290, then 1x over the end of the run (+ 6305.12) and the 3 s hold.
+#
+# WHAT IT READS: the build names the ship and the station (`timed by the ship 'LSD5 Tug'`), the
+# unit's owner is that row, and the watch's hold at the end asks for the same row. The next launch
+# is 58717.82 s after the first, so no copy flies when the hold ends: the line reads `not spawned
+# yet` (FW-6 and FW-14 read it so in flight) and the watch ends. Either form of that line passes.
+#
+# A RED: no `timed by the ship` line and `owner=` another row = the station is taken for the ship
+# again (or the game holds no snapshot to tell the halves apart by). The watch's own steps missing
+# (`enterwatchmode`, `the watched line ended`) = the lane did not get to the end, not this fix.
+#
+# THE NUMBERS: `FirstShipTests.LaneLsd27_TrimmedToTheUndock_IsTimedByTheTug` builds the loop from
+# this file's own keys and reads the build's lines with this file's patterns.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-23's host and loop.  2 explicit-UT waits only.
+#   3 minimal dwells: 5 s for the tug's ghost before the watch, 30 s at 1x over the end.
+#   4 the wait for the launch is one instant fast-forward; the rest at 50x (92 to 107 km).
+#   5 no coast lead needed (no burn).  6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 7..7.  8 tier operator (expected wall about 5 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-27 (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH point 5), NOT FLOWN YET: on station-direct-recorded the tug's mission is trimmed to its undock from Station A, looped, and its last ship watched to the end of the run: the loop is timed by the tug and not by the station it leaves, and the watch asks for the tug when the run ends."
+instanceProfile = "stock-minimal"
+tags = ["LSD-27", "missions", "loop-playback", "station", "undock", "leg-trim", "watch-mode"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-direct-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  # LOAD-BEARING: the lines that name the ship and the owner are Verbose.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },        expect = "OK" },
+  # 2: the start trimmed to the undock from Station A.
+  { cmd = "UiAction",          args = { op = "complexity", mode = "advanced" },           expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                   expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },               expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "select", window = "missions", key = "leg:e6c11e6cd03545399e7608354c127c08", include = "false" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "select", window = "missions", key = "leg:e6c11e6cd03545399e7608354c127c08@dock1", include = "false" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "missions" },              expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "main" },                  expect = "OK" },
+  # 3: the loop and its first launch.
+  { cmd = "MissionConfig",     args = { tree = "52781a5417d44142ac0c3067fa74c7ae", loop = "true", unit = "sec", intervalSeconds = "20000" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "52781a5417d44142ac0c3067fa74c7ae" }, label = "slp", expect = "OK", budget = 300 },
+  # 4: past the undock from Station B, and the watch.
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+1600}", maxRate = "50" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+1655}", maxRate = "10" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+1660}", maxRate = "1" },   expect = "OK", budget = 60 },
+  { cmd = "EnterWatchMode",    args = { rec = "ce896972ebf4447ca5a03d73f00bf72a" },       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd27-watch" },                          expect = "OK" },
+  # 5: the end of the run.
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+6290}", maxRate = "50" },  expect = "OK", budget = 400 },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+6320}", maxRate = "1" },   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd27-end" },                            expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D11 = ["leg-trim", "zero-drift-schedule", "station-phase-lock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# PHC-1's committed tree; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  # 2. THE TRIM.
+  "\\[Mission\\] Mission '[^'\\r\\n]*' interval 'e6c11e6cd03545399e7608354c127c08' included=False",
+  "\\[Mission\\] Mission '[^'\\r\\n]*' interval 'e6c11e6cd03545399e7608354c127c08@dock1' included=False",
+  # 3. THE SHIP: named by the build, and the owner of the loop; both halves are in (five members).
+  "MissionLoopUnit: mission='[^'\\r\\n]*' starts at the undock ut=1044\\.9: timed by the ship 'LSD5 Tug' index=[0-9]+ and not by the station 'Station A' it leaves, rule=dock-partner-outside-the-flight",
+  "(?s)timed by the ship 'LSD5 Tug' index=([0-9]+) and not by the station .*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=52781a5417d44142ac0c3067fa74c7ae members=5 [^\\r\\n]*span=\\[1044\\.9[0-9]*,7350\\.0[0-9]*\\] [^\\r\\n]*overlaps=no owner=\\1 scheduled=yes ",
+  # The launch is LSD-23's: the ship's place in the list moves none.
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=52781a5417d44142ac0c3067fa74c7ae loops between its stations: start=2710512000 destination=2710513000 firstLaunch=5976[0-9]\\.[0-9]{2} spacing=20000\\.00s ",
+  "startloopplayback complete: mission='[^'\\r\\n]*' tree=52781a5417d44142ac0c3067fa74c7ae relaunchUt=5976[0-9]\\.",
+  # 5. THE END OF THE RUN: the watched tug's line ends, and the hold asks for the ship's row.
+  "(?s)MISSIONMARK label=lsd27-watch (?:(?!MISSIONMARK label=lsd27-end ).)*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=ce896972ebf4447ca5a03d73f00bf72a cycle=[0-9]+ terminal=Orbiting ",
+  "(?s)timed by the ship 'LSD5 Tug' index=([0-9]+) and not by the station .*?MISSIONMARK label=lsd27-watch .*?unit watch: the watched line ended, holding at its end owner=\\1 member #.*?Overlap: hold ended, (?:restarted mission watch on|mission) through-line root #\\1 .*?MISSIONMARK label=lsd27-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "uiaction rejected",
+  "uiaction error",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "enterwatchmode (?:rejected|timeout)",
+  "warptout refused",
+  "timed by the ship 'Station A'",
+]
+
+[runtime]
+# A LoadGame (300 s), the loop's fast-forward and about 180 s of warp.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"

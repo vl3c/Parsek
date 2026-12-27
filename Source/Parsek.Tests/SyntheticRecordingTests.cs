@@ -14185,6 +14185,95 @@ namespace Parsek.Tests
                 });
         }
 
+        // ---------------------------------------------------------------------------------
+        // open-tail preset (SGH-5-ship-flies-to-its-recordings-end): two committed single-recording
+        // trees on eva2-lko-crewed whose ships fly on the focused Kerbal X's own orbit, 40 m ahead
+        // of it and 40 m behind, and whose last sample was taken 2.58 s before the recording ends, as in
+        // `mun-orbit-recorded` (todo GHOST-STANDS-STILL-AT-A-SECTION-END). The Coast one flew the
+        // orbit on rails first, the Stretch one has samples only. Today's recorder takes a last
+        // sample when it stops, and the recorded fixtures with such an end all load after it, so
+        // no lane can replay one. A ghost-visual snapshot and no vessel snapshot: nothing spawns.
+        // ---------------------------------------------------------------------------------
+
+        internal const string OpenTailCoastId = "sgh5-open-tail-coast";
+        internal const string OpenTailStretchId = "sgh5-open-tail-stretch";
+        internal const double OpenTailEndOffsetSeconds = 60.0;
+        /// <summary>Between the last sample and the end (<c>mun-orbit-recorded</c>: 21742.54 to 21745.12).</summary>
+        internal const double OpenTailSeconds = 2.58;
+        internal const double OpenTailSampleSeconds = 3.0;
+        /// <summary>How long before its end the Coast ship leaves the rails.</summary>
+        internal const double OpenTailSampledSeconds = 35.58;
+
+        /// <summary>The Kerbal X's orbit, 40 m ahead (Coast) or behind (Stretch).</summary>
+        internal static OrbitSegment OpenTailOrbit(string id, double startUT, double endUT)
+        {
+            OrbitSegment orbit = SpawnRoomCoast(startUT);
+            orbit.endUT = endUT;
+            orbit.meanAnomalyAtEpoch = ChainTipDockKerbalXMna + (id == OpenTailCoastId ? 5.7e-5 : -5.7e-5);
+            return orbit;
+        }
+
+        internal static RecordingBuilder OpenTailRecording(string id, double baseUT)
+        {
+            double endUT = baseUT + OpenTailEndOffsetSeconds;
+            bool coasts = id == OpenTailCoastId;
+            double sampledUT = coasts ? endUT - OpenTailSampledSeconds : baseUT;
+            OrbitSegment orbit = OpenTailOrbit(id, baseUT, sampledUT);
+            string name = coasts ? "Open Tail Coast" : "Open Tail Stretch";
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            var b = new RecordingBuilder(name).WithRecordingId(id).WithRecordedVesselGuid(guid);
+
+            var sections = new List<TrackSection>();
+            if (coasts)
+                sections.Add(ProfileSectionsMapOnRails(orbit));
+            var frames = new List<TrajectoryPoint>();
+            for (double ut = sampledUT; ut < endUT - OpenTailSeconds - 1e-3; ut += OpenTailSampleSeconds)
+                frames.Add(ProfileSectionsMapConicPoint(orbit, ut));
+            frames.Add(ProfileSectionsMapConicPoint(orbit, endUT - OpenTailSeconds));
+            TrackSection tail = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, frames);
+            tail.endUT = endUT;
+            sections.Add(tail);
+            AddProfileSectionsMapSorted(b, sections);
+
+            // Keeps the load-time tail trim off the coast (OuterPlanetsFixture's shape).
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, endUT, "sgh5-keep-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", orbit.semiMajorAxis, orbit.eccentricity, orbit.inclination,
+                orbit.longitudeOfAscendingNode, orbit.argumentOfPeriapsis, orbit.meanAnomalyAtEpoch, orbit.epoch);
+            b.WithGhostVisualSnapshot(VesselSnapshotBuilder.ProbeShip(name, ScenarioWriter.DeriveVesselPersistentId(id))
+                .WithLaunchGuid(guid));
+            return b;
+        }
+
+        /// <summary>
+        /// Injects ONLY the two <see cref="OpenTailRecording"/> trees (the <c>open-tail</c> preset
+        /// behind <c>SGH-5-ship-flies-to-its-recordings-end</c>), no RewindPoint sidecar. Authored
+        /// against <c>eva2-lko-crewed</c>'s focused Kerbal X, so a target save at any other UT is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("open-tail-fixture")]
+        public void InjectOpenTail()
+        {
+            InjectSingleSubjectPreset("open-tail-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        "open-tail is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingAsTree(OpenTailRecording(OpenTailCoastId, baseUT));
+                    writer.AddRecordingAsTree(OpenTailRecording(OpenTailStretchId, baseUT));
+                },
+                content =>
+                {
+                    Assert.Contains("persistentId = "
+                        + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
+                    Assert.Contains(OpenTailCoastId, content);
+                    Assert.Contains(OpenTailStretchId, content);
+                });
+        }
+
         [Trait("Category", "Manual")]
         [InjectTargetFact("test career")]
         public void InjectAllRecordings()

@@ -1,0 +1,116 @@
+schema = 1
+id = "SGH-5-ship-flies-to-its-recordings-end"
+# =====================================================================================
+# A SHIP IN SPACE FLIES ON TO THE END OF ITS RECORDING, THOUGH ITS LAST SAMPLE LIES 2.6 SECONDS BEFORE IT.
+# AUTHORED 2026-12-27, NOT FLOWN YET (todo GHOST-STANDS-STILL-AT-A-SECTION-END).
+#
+# WHAT WAS WRONG: a recording's last section can end 1 to 3 s after its last sample (about 40 recordings of the committed
+# fixtures). The ghost stood still at that sample until the recording ended, up to 6 km behind its ship. Now it goes on along
+# the orbit it coasted in on, else along its last stretch, and is held where that ends.
+#
+# WHY A MADE-UP FLIGHT: the fixtures with such an end (`mun-orbit-recorded`, `depot-route-recorded` and the others) all load
+# after it and carry no launch save, so nothing in them can be replayed once, and today's recorder takes a last sample when it
+# stops. The preset `open-tail` (`SyntheticRecordingTests.OpenTailRecording`) copies the end of `mun-orbit-recorded`: samples
+# every 3 s, the last one 2.58 s before the end.
+#
+# HOST: `eva2-lko-crewed`, as RSC-3 and SPW-12: the player sits in the Kerbal X, 102 km over Kerbin, clock 421.19. The two made-up
+# ships fly on the Kerbal X's own orbit, so the real ship is the measure:
+#   - Open Tail Coast, 40 m ahead: on rails to UT 445.61, then samples. It goes on along that orbit.
+#   - Open Tail Stretch, 40 m behind: samples only. It goes on along its last stretch.
+# Both have their last sample at 478.61 and end at 481.19. Nothing spawns (no vessel snapshot) and nothing loops.
+#
+# THE JUDGE is `[GhostNearVessel]`, one line per ghost and frame with its place beside the nearest real ship, written only
+# within 500 m. The Kerbal X makes 2.2 km/s, so a ghost that stands still is 500 m away after 0.23 s: a line from later in the
+# gap can only come from a ghost that flies on. `SectionEndFramesTests.TheShipOfLaneSgh5_...` flies both with no game: 20 to
+# 80 m from the Kerbal X all the way to the end, where one that stands on its last sample is over 4 km behind.
+#
+# WHAT IT PROVES, for both ships: drawn beside the Kerbal X before the last sample, in the middle of the gap and in the last
+# 0.4 s of the recording, never 200 m off in the gap, and the end is placed past the last sample (`Endpoint past the last sample`).
+# A RED MEANS: at a `sample` of the gap or at the forbidden one, the ghost stands still (or goes the wrong way) after its last
+# sample; at `Endpoint past the last sample`, it steps back to it in the moment the recording ends; at the samples from
+# before the gap, the lane itself is wrong (the ghosts are not where the preset puts them).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the host and seat of RSC-3; its recording has one sample and no such end. 2 explicit-UT waits only.
+#   3 dwell at 1x: 22 s over the end.        4 the 39 s before at up to 10x.   5 no burn, no SOI.
+#   6 fail fast: retry "none".               7 windows: exact recording count.
+#   8 tier: operator; expected wall about 120 s.   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "Two made-up ships (preset open-tail) on the orbit of the player's own ship, replayed once to the end of their recordings, whose last sample lies 2.6 s before it: both stay beside the real ship to the last frame, one along the orbit it coasted in on, one along its last stretch (todo GHOST-STANDS-STILL-AT-A-SECTION-END)."
+instanceProfile = "stock-minimal"
+tags = ["SGH-5", "ghost-visual", "injected-recordings", "low-orbit", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "open-tail"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sgh5-loaded-count-${c0.count}" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "460", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "468", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The last 13 s of both recordings (last sample 478.61, end 481.19), measured each frame.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sgh5-near-the-end" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "484", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sgh5-past-the-end" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The two injected flights: nothing is recorded.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=sgh5-loaded-count-2 ",
+  # Open Tail Coast: before its last sample, in the middle of the gap, in its last 0.4 s, and at the end.
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-coast vesselPid=(?:3620499050|2614652043) packed=(?:True|False) ut=47[67]\\.[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?1?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-coast vesselPid=(?:3620499050|2614652043) packed=(?:True|False) ut=4(?:79\\.[5-9]|80\\.[0-4])[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?1?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-coast vesselPid=(?:3620499050|2614652043) packed=(?:True|False) ut=4(?:80\\.[89]|81\\.[01])[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?1?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?Endpoint past the last sample: recordingId=sgh5-open-tail-coast index=[0-9]+ lastSampleUT=478\\.61 endUT=481\\.19",
+  # Open Tail Stretch: before its last sample, in the middle of the gap, in its last 0.4 s, and at the end.
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-stretch vesselPid=(?:3620499050|2614652043) packed=(?:True|False) ut=47[67]\\.[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?1?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-stretch vesselPid=(?:3620499050|2614652043) packed=(?:True|False) ut=4(?:79\\.[5-9]|80\\.[0-4])[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?1?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-stretch vesselPid=(?:3620499050|2614652043) packed=(?:True|False) ut=4(?:80\\.[89]|81\\.[01])[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?1?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=sgh5-near-the-end (?:(?!MISSIONMARK label=sgh5-past-the-end ).)*?Endpoint past the last sample: recordingId=sgh5-open-tail-stretch index=[0-9]+ lastSampleUT=478\\.61 endUT=481\\.19",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[GhostNearVessel\\] line budget reached",
+  # In the gap: 200 m or more along the way from the real ship.
+  "\\[GhostNearVessel\\] sample ghostRec=sgh5-open-tail-(?:coast|stretch) [^\\r\\n]* ut=4(?:78\\.[7-9]|79\\.|80\\.)[0-9]+ [^\\r\\n]* alongM=-?[2-9][0-9]{2}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
