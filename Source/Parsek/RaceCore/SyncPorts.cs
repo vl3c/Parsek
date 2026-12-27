@@ -218,7 +218,7 @@ namespace Parsek
         /// <summary>The board at the race's end; null while the race goes on.</summary>
         internal RaceFinal Final;
         /// <summary>The race's screen messages, for one poster to say.</summary>
-        internal readonly List<string> Messages = new List<string>();
+        internal readonly List<RaceMessage> Messages = new List<RaceMessage>();
         /// <summary>What the player knows once <see cref="Messages"/> are said; null when this run could not tell.</summary>
         internal RaceTold Told;
     }

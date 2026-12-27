@@ -28,8 +28,8 @@ Not released yet.
   one per 1,000 funds stock pays, 75, 50 and 25% for 2nd to 4th place. (MP-SPACE-RACE-WINDOW)
 - **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
-- **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
-  one from them, also after you were away. (MP-RACE-MESSAGES)
+- **In a multiplayer game, a message says when a friend reaches a milestone for the first time,**
+  or takes a first from you, in their color, also after you were away. (MP-RACE-MESSAGES)
 - **When a multiplayer game's end date has passed, the Space Race window and a message name the
   winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**

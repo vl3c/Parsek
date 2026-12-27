@@ -503,8 +503,11 @@ namespace Parsek
         /// </summary>
         internal void Post(SyncResult result)
         {
-            foreach (string message in result.Messages)
-                SettledSceneNotices.Post(message, MessageSeconds, scene => scene != GameScenes.MAINMENU, () => ParsekLog.Info(Tag, "Message posted: " + message));
+            foreach (RaceMessage message in result.Messages)
+            {
+                SettledSceneNotices.Post(message.ForScreen(), MessageSeconds, scene => scene != GameScenes.MAINMENU,
+                    () => ParsekLog.Info(Tag, "Message posted: " + message.ForLog()));
+            }
             result.Messages.Clear();
             if (result.Told == null)
                 return;

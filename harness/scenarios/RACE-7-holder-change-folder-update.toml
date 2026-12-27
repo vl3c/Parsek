@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL TAKES OVER A FIRST THIS PLAYER HOLDS, AND THE GAME SAYS SO ONCE (multiplayer T-32,
 # docs/dev/plans/multiplayer/test-and-harness.md; design docs/dev/design-competitive-multiplayer.md
-# 7.13). LIVE-PROVEN ON ITS FIRST FLIGHT, 2026-12-24_0311 (58 s).
+# 7.8, 7.13). LIVE-PROVEN ON ITS FIRST FLIGHT, 2026-12-24_0311 (58 s); the part "first time" and the colors
+# are of 2026-12-26 (R7-10) and have not flown.
 #
 # WHAT IT PROVES, in a running Space Center and with nobody flying:
 #   start over Ada takes their own seat again from the committed folder `holder-gen1`, with an empty
@@ -13,8 +14,11 @@ tier = "operator"
 #              orbit of Kerbin, at 3200, and Bela the first to space.
 #   taken over Bela's part of the folder becomes that of `holder-gen2`, as a sync program brings a newer
 #              share: Bela has been in orbit at 1200. "Sync now" is pressed, and the board has Bela on both rows with both
-#              points, `Holder changed:` is in the log once and one message is on the screen.
+#              points, `Holder changed:` is in the log once and one message is on the screen, in Bela's color. It was
+#              also Bela's first orbit, and that is not said beside it.
 #   told once  A second look at the same folder says nothing.
+#   first time Bela's part becomes that of `holder-gen3`: a landing on the Mun, where Ada never was. One message
+#              says so with the day and the place, in Bela's color.
 #   not shared Ada's save writes no standing in the whole lane.
 #   isolation  The raceParse row (armed): Ada's save holds nothing of Bela outside its race directory.
 #
@@ -37,14 +41,14 @@ tier = "operator"
 #     (SettledSceneNotices).
 #
 # TO LOOK AT after the flight: `race7-taken`, the board with Bela on both rows, and the message if it
-# is still up (10 s).
+# is still up (10 s); `race7-first`, the message "Bela: Mun Landing, day 4 (1st)" (the one before may still be over it): is the green easy to read?
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane changes a folder under a running game;
 # (2)-(5) no waits, burns or coasts; (6) every step is deterministic, retry none; (7) recordings {0,0}:
 # the save the lane was staged with stays as it was; (8) operator, as every race lane; (9)
-# flight_efficiency.py is owed after a flight. EXPECTED 60 to 75 s: one boot, one load, one new game.
+# flight_efficiency.py is owed after a flight. EXPECTED 65 to 80 s: one boot, one load, one new game.
 # =====================================================================================
-description = "A rival takes over a first while the Space Center is open (multiplayer T-32): Ada starts over in the race of the folder holder-gen1 and still holds the first orbit of Kerbin; the folder becomes holder-gen2, where Bela was there earlier; after Sync now the board has Bela, one message says so, and a second look says nothing."
+description = "A rival takes over a first while the Space Center is open (multiplayer T-32): Ada starts over in the race of the folder holder-gen1 and still holds the first orbit of Kerbin; the folder becomes holder-gen2, where Bela was there earlier; after Sync now the board has Bela, one message says so, and a second look says nothing. Then the folder becomes holder-gen3, and one message in Bela's color tells of the first landing on the Mun."
 instanceProfile = "stock-tree"
 tags = ["race", "RACE-7", "career", "new-game", "board"]
 
@@ -83,6 +87,16 @@ steps = [
   { cmd = "UiAction",          args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
   { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
   { cmd = "MissionMark",       args = { label = "race7-again" },                             expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "spacerace" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "main" },                     expect = "OK" },
+
+  # ---- Bela lands on the Mun, where Ada never was ----
+  { harness = "raceFolder",    args = { op = "replace", from = "fixtures/race/holder-gen3", path = "players/p_22222222222222222222222222222222" } },
+  { cmd = "UiAction",          args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race7-first" },                             expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race7-first" },                             expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
 ]
 
@@ -99,7 +113,7 @@ count = { min = 0, max = 0 }
 [expectations.race]
 gating = true
 
-# Report-only until its reading runs (T-21): the folder at the end is holder-gen2 as it was laid there.
+# Report-only until its reading runs (T-21): the folder at the end is holder-gen3 as it was laid there.
 [expectations.race.structure]
 gating = false
 players = 2
@@ -117,10 +131,10 @@ changedFiles = 0
 mirrorDiffs = 0
 [[expectations.race.structure.player]]
 slot = 1
-standings = 2
-latestSeq = 2
-latestComplete = 2
-links = 1
+standings = 3
+latestSeq = 3
+latestComplete = 3
+links = 2
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -139,17 +153,22 @@ required = [
 
   # ---- taken over: one change, one message, and the board ----
   "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceSync\\] Sync now requested\\s[\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=2 flights=2 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
-  "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=1200\\s[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=93 held=2\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
+  "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=1200\\s[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=93 held=2\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20 color=#4FA83A\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
   "MISSIONMARK label=race7-before ut=[\\s\\S]*?listhandles board player index=0 id=p_1{32} name='Ada' seq=1 points=18\\.00 held=0\\s[\\s\\S]*?listhandles board player index=1 id=p_2{32} name='Bela' seq=2 points=40\\.00 held=2\\s[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_2{32} names='Bela' ut=1200 points=24\\.00 marks=''\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
 
   # ---- the second look ----
   "MISSIONMARK label=race7-taken ut=[\\s\\S]*?\\[RaceSync\\] Sync now requested\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race7-again ut=",
+
+  # ---- the first landing: told although Ada never held it ----
+  "MISSIONMARK label=race7-again ut=[\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=3 flights=3 [\\s\\S]*?\\[RaceBoard\\] First reached: milestone=Mun/Landing player=p_2{32} ut=70200 place=1\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela: Mun Landing, day 4 \\(1st\\) color=#4FA83A\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Landing holders=p_2{32} names='Bela' ut=70200 [\\s\\S]*?MISSIONMARK label=race7-first ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # Told once, of this one row, and of nothing before the folder changed.
-  "\\[RaceBoard\\] Holder changed: [\\s\\S]*\\[RaceBoard\\] Holder changed: ",
-  "\\[RaceSync\\] Message posted: [\\s\\S]*\\[RaceSync\\] Message posted: ",
+  # Told once of each of the two rows, and of nothing before the folder changed.
+  "\\[RaceBoard\\] Holder changed: [\\s\\S]*\\[RaceBoard\\] Holder changed: [\\s\\S]*MISSIONMARK label=race7-again ut=",
+  "MISSIONMARK label=race7-again ut=[\\s\\S]*\\[RaceBoard\\] Holder changed: [\\s\\S]*\\[RaceBoard\\] Holder changed: ",
+  "\\[RaceSync\\] Message posted: [\\s\\S]*\\[RaceSync\\] Message posted: [\\s\\S]*MISSIONMARK label=race7-again ut=",
+  "MISSIONMARK label=race7-again ut=[\\s\\S]*\\[RaceSync\\] Message posted: [\\s\\S]*\\[RaceSync\\] Message posted: ",
   "\\[RaceSync\\] Message posted: [\\s\\S]*MISSIONMARK label=race7-before ut=",
   # A new save that nothing was done in shares nothing.
   "\\[RaceSync\\] exported seq=",
