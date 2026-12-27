@@ -13,15 +13,11 @@ namespace Parsek
     // on the way, is told by the dates like any wait; a ship that flies its way faster or slower is not.
     internal sealed partial class LaunchStretchReader
     {
-        internal const string StartStation = "starts-at-a-station";
         internal const string Base = "station-on-the-ground";
         internal const string Hurries = "faster-or-slower-to-its-station";
         internal const string AlongItsOrbit = "led-along-the-station's-orbit";
         internal const string StaysLong = "stays-long-at-its-station";
         internal const string PlaceUnknown = "no-place-beside-the-station";
-
-        /// <summary>A docked ship is written out many times a second, so that it does not shake beside its station.</summary>
-        internal const double LongestStaySeconds = 1800.0;
 
         private IStationGeometrySource Stations => bodies as IStationGeometrySource;
 
@@ -40,12 +36,8 @@ namespace Parsek
 
         private static string WhyNoStationIsSaid(in GhostPlaybackLogic.LoopUnit unit)
         {
-            if (unit.Launches.TryGetStartStation(out _, out _, out _))
-                return StartStation;
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.IsStartDock && !plan.AsRecorded)
-                    return StartStation;
-                else if (plan.FramesAlongOrbit)
+                if (plan.FramesAlongOrbit)
                     return AlongItsOrbit;
             return unit.LeavesOutBases ? Base : null;
         }
@@ -70,8 +62,6 @@ namespace Parsek
             Recording rec = rows[index];
             if (Math.Abs(GhostPlaybackLogic.DockedHoldUT(unit, index, plan, ut, loopUT) - plan.DockUT) > SameSeconds)
                 look = Refuse(look, Hurries, rec, plan.DockUT);
-            else if (plan.DockedHoldEndUT - plan.DockUT > LongestStaySeconds)
-                look = Refuse(look, StaysLong, rec, plan.DockUT);
             else
             {
                 look.AtStation = SideOf(index, plan, plan.DockUT);
@@ -184,9 +174,9 @@ namespace Parsek
 
         // ------------------------------------------------------------------ on the way out
 
-        // The flight's own ships are told by their recordings, and the station of an approach by its plan. Any other may be a
-        // vessel of the game that nobody asked about.
-        private bool IsBesideAKnownShip(int index, in TrackSection section)
+        // The flight's own ships are told by their recordings, and a station that one of them flies to by its plan. Any other may
+        // be a vessel of the game that nobody asked about.
+        private bool IsBesideAKnownShip(in TrackSection section)
         {
             if (Stations == null)
                 return false;
@@ -194,7 +184,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(anchor))
                 return tree != null && tree.Recordings.ContainsKey(anchor);
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.CarrierIndex == index && plan.StationPid == section.anchorVesselId)
+                if (plan.StationPid == section.anchorVesselId)
                     return true;
             return false;
         }
@@ -231,6 +221,13 @@ namespace Parsek
             if (station.VesselPersistentId == 0u || Array.IndexOf(unit.StationsAsRecorded ?? new uint[0], station.VesselPersistentId) >= 0
                 || !Stations.ReadStationOrbit(station.VesselPersistentId, station.RecordedVesselGuid).Found)
                 return false;
+            // One that cannot stand where the recording had it is read further along its orbit, where no friend sees it.
+            StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
+            if (phase.IsSet && phase.Pid == station.VesselPersistentId && Math.Abs(phase.LeadSeconds(at, ut)) >= LoopTurnBack.MinSeconds)
+            {
+                Refuse(default(ShownAt), AlongItsOrbit, rec, at);
+                return false;
+            }
             double since = StationLeaveBlend.StretchStartUT(sections, s, tree.Recordings);
             (int, string) key = (index, "leave " + since.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             if (!sides.TryGetValue(key, out ReadSide read))
@@ -328,6 +325,24 @@ namespace Parsek
                 if (!LaunchSide.TryThin(dates, of.Value.At, of.Value.AtStation.Places))
                     Refuse(default(ShownAt), PlaceUnknown, rows[index], rows[index].StartUT);
             }
+            // How long a ship stays docked goes by the launch.
+            if (BesideSamples(stretches, bodies.GravParameter) > 0.9 * LoopStationAnchor.MostBesideSamples)
+                Refuse(default(ShownAt), StaysLong, rows[index], stretches.FindLast(s => s.AtStation != null).RecordedUT);
+        }
+
+        /// <summary>How many samples a friend's game writes the ship out with where it is beside a station: many a second, so that
+        /// the two do not shake. On its way there on its own path it has those of its recording.</summary>
+        internal static double BesideSamples(List<LaunchStretch> stretches, Func<string, double> gravParameter)
+        {
+            double samples = 0.0;
+            foreach (LaunchStretch stretch in stretches)
+                if (stretch.AtStation != null)
+                {
+                    OrbitSegment orbit = stretch.AtStation.StationOrbit;
+                    double ownPath = stretch.Stands || double.IsNaN(stretch.AtStation.ComesFromUT) ? 0.0 : Math.Max(0.0, stretch.AtStation.ComesFromUT - stretch.RecordedUT);
+                    samples += Math.Max(0.0, stretch.Seconds - ownPath) / LoopStationAnchor.BesideStepSeconds(orbit.semiMajorAxis * (1.0 - orbit.eccentricity), gravParameter(orbit.bodyName));
+                }
+            return samples;
         }
     }
 }

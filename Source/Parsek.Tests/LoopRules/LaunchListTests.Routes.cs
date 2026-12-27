@@ -39,6 +39,10 @@ namespace Parsek.Tests.LoopRules
             "mun-station-duna-station", "kerbin-duna-station-and-back", "minmus-station-duna-station", "ike-station-kerbin-station",
             "ike-tilted-station-kerbin-station", "mun-tilted-station-duna-station", "gilly-station-kerbin-station",
             "bop-station-three-laps-kerbin-station", "pol-station-duna-station", "bop-station-duna-station", "mun-station-ground-duna-station",
+            // From a station to another one round the same planet or its moons.
+            "station-direct-recorded", "station-phasing-recorded", "kerbin-two-stations", "kerbin-two-stations-down", "kerbin-two-stations-tilted", "mun-two-stations", "mun-low-two-stations",
+            "mun-two-stations-tug", "kerbin-station-mun-station", "kerbin-station-low-mun-station", "kerbin-station-mun-ground-mun-station", "kerbin-station-mun-ground-kerbin-station",
+            "mun-station-mun-ground-kerbin-station", "mun-station-kerbin-station", "kerbin-station-minmus-station",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -142,11 +146,13 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-station")]
         [InlineData("kerbin-ground-orbit-station")]
         [InlineData("kerbin-ground-mun-station")]
+        [InlineData("mun-two-stations")]
+        [InlineData("kerbin-station-mun-station")]
+        [InlineData("station-phasing-recorded")]
         public void TheShipOfARoute_DocksWithTheStationTheViewerSees(string name)
             => InASave(name, () => TheShipDocks_WithTheStationTheViewerSees(name));
 
         [Theory]
-        [InlineData("station-direct-recorded", LaunchStretchReader.StartStation)]
         [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
         [InlineData("rover-relay-recorded", PlainLoops.HidesParts)]
         [InlineData("mun-base-mun-station", "station-on-the-ground")]

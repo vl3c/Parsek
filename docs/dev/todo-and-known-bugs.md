@@ -983,8 +983,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   `RaceCore/LoopDepartures.cs`).
 - Built too (part 5, 2026-12-27): launches turned into the tilted orbit of a station (Mun, Minmus, Duna, Jool; `tilt` in a `LAUNCH`). With it 75 of the 167 routes that the committed
   and forged flights offer are told, and each of their launches but about one of twenty to a station round Kerbin that meets it up to 3 s early or late (`launch left out:`
-  `faster-or-slower-to-its-station`). Open: 41 routes that start at a station, 30 with a station on the ground, 13 that hide parts, 6 led along the station's orbit, 2 tours.
-- Open: loops that start at a station (7 committed) or are led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-46 (a ship docks
+  `faster-or-slower-to-its-station`). Open: see part 6.
+- Built too (part 6, 2026-12-27): loops and routes that start at a station. 90 of the 167 routes and 51 of the 76 committed loops are told. Open: 39 routes with a station on the ground,
+  27 that hide parts, 6 led along the station's orbit, 3 whose ship flies faster or slower to its station at every launch (`bdock-origin-redock`, `bdock-redock-transfer`, `bdock-station-flown`), 2 tours.
+- Open: loops whose ship flies faster or slower to its station (5 committed) or is led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-46 (a ship docks
   with its friend's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.

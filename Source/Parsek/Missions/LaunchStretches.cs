@@ -643,7 +643,7 @@ namespace Parsek
                     // A dropped stage has the ship it fell from.
                     if (drawn.ParentAnchorRecordingId != null)
                         return null;
-                    if (!IsBesideAKnownShip(index, section))
+                    if (!IsBesideAKnownShip(section))
                         return BesideAnother;
                     anchoredShift = shift;
                     shift = turn.BodyFixedShiftFor(body);

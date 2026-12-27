@@ -46,9 +46,15 @@ namespace Parsek.Tests.LoopRules
             return flown;
         }
 
-        private Drawn FlyBeside(string fixture, Action<StandingLoop> change = null)
+        private Drawn FlyBeside(string fixture, Action<StandingLoop> change = null, Action stationsMove = null)
         {
             Fly(fixture);
+            if (stationsMove != null)
+            {
+                stationsMove();
+                At(Set(), flight.NowUT);
+                source = Source();
+            }
             Share(flight.NowUT);
             // One of the few launches there are between planets is under way when a third is wanted.
             if (rows[0].IsListed && rows.Any(r => r.Launches.Count < DrawnLaunches))
@@ -112,7 +118,7 @@ namespace Parsek.Tests.LoopRules
                     RivalLaunch launch = ship.At(from);
                     dates.AddRange(Enumerable.Range(0, 5).Select(k => launch.StartUT + (k + 0.37) * (launch.EndUT - launch.StartUT) / 5));
                 }
-                if (stationSeen != null)
+                if (stationSeen.Count > 0)
                     dates.AddRange(DockedDates(loop, n));
                 foreach (double ut in dates.OrderBy(d => d))
                     for (int i = 0; i < all.Count; i++)

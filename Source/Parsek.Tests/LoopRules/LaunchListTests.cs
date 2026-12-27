@@ -402,7 +402,6 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("jool-fast-trip-recorded", LaunchStretchReader.Tour)] // each launch is searched for
         [InlineData("ike-station-recorded", LaunchStretchReader.AlongItsOrbit)]
-        [InlineData("station-direct-recorded", LaunchStretchReader.StartStation)]
         [InlineData("tylo-orbit-recorded", LaunchStretchReader.Overlaps)]
         public void ALoopThatCannotBeSaid_IsLeftOut_AndNoLaunchOfItIsAskedFor(string fixture, string why)
         {
