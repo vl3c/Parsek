@@ -28,14 +28,14 @@ id = "MRW-27-rewatch-after-rewind-to-launch"
 # FAST-LANE CHECKLIST: 1 RW-4 recovers V at once and never watches. 2 explicit-UT WarpToUT only. 3 the
 # visit stays 20 s past the start. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0500`, 364 s).
 # =====================================================================================
 tier = "operator"
 description = "A Mission Rewatch inside a rewound timeline: on cs-career-mun4 a Jumping Flea hops, lands and is recovered at 186300, a second one is flown from the Runway before that, and the player rewinds to the second launch, which holds the first ship back for its recovery. He rewatches the first mission and returns: the career save is what it was, the next flight restores the hold and shows the ship as a ghost, its recovery crosses and takes it away, and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["MRW-27", "rewatch", "far-watch", "watch-mode", "career", "ledger", "rewind", "rewind-to-launch",
         "claimed-vessel", "ghost-hold", "recover", "save-compare", "editor", "ground-truth",
-        "ingame-batch", "kerbin", "timeline-ops", "pending-flight"]
+        "ingame-batch", "kerbin", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

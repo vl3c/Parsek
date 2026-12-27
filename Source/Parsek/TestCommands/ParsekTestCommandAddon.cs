@@ -1673,6 +1673,7 @@ namespace Parsek.TestCommands
                 // Far watch: the H7 refusal while a drone exists or the controller runs.
                 FarWatchActive = CameraDroneIdentity.Exists
                     || (flight != null && flight.farWatch != null && flight.farWatch.IsRunning),
+                RewatchRunning = RewatchHooks.CallIsRunning(),
             };
         }
 

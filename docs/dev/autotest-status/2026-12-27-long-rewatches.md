@@ -10,7 +10,8 @@ Mun with the recorder still running, so the walk, the flag and the boarding belo
 
 Changed: `MRW-21-rewatch-science-station-links-loaded` runs the in-game category `MissionRewatch` inside
 its visit (the test runner now takes no baseline and clears no ghost while a rewatch runs). Its row stays
-in `../autotest-status.md`; the re-flight is owed.
+in `../autotest-status.md`; the re-flight is owed: on `2026-12-27_0504` the command seam refused the batch
+(`far-watch-active`), so it now lets RunTests through while a rewatch runs.
 
 Read on the first flights: the recordings counts (windows of two values), the end of each probe's
 recording in MRW-30 and the UT at which MRW-29's visit ends by itself.
