@@ -149,6 +149,23 @@ namespace Parsek
         /// (<see cref="IsListHidden"/>).</summary>
         public GhostIconGroupVisibility Visibility;
 
+        /// <summary>The body of the conic the ghost flies while its line is held off
+        /// (<see cref="IsOnHeldConic"/>), null on every other frame: the vessel's own orbit is then
+        /// the carrier of its pose, not its path.</summary>
+        public CelestialBody PathBody;
+        public double PathSemiMajorAxis;
+        public double PathEccentricity;
+
+        /// <summary>This record with the conic the ghost flies.</summary>
+        internal GhostIconPlacement WithPathConic(CelestialBody body, double semiMajorAxis, double eccentricity)
+        {
+            GhostIconPlacement r = this;
+            r.PathBody = body;
+            r.PathSemiMajorAxis = semiMajorAxis;
+            r.PathEccentricity = eccentricity;
+            return r;
+        }
+
         /// <summary>The lower-case mode tokens the diagnostics write (the map geometry dump's
         /// <c>icon.mode</c>, the render composition manifest's <c>iconMode</c>).</summary>
         internal const string ModeTokenConic = "conic";
@@ -399,6 +416,17 @@ namespace Parsek
                 && rule != GhostStockLineRule.HeldUnderground
                 && rule != GhostStockLineRule.HeldFadedOut
                 && rule != GhostStockLineRule.Carrier;
+        }
+
+        /// <summary>
+        /// PURE: is a Placed ghost still on its own conic, only its line being held off (faded out,
+        /// or under the ground with no clip)? On any other Placed frame it follows recorded points,
+        /// a tail or a carrier, and the conic put aside is one it has left.
+        /// </summary>
+        internal static bool IsOnHeldConic(GhostIconMode mode, GhostStockLineRule rule)
+        {
+            return mode == GhostIconMode.Placed
+                && (rule == GhostStockLineRule.HeldFadedOut || rule == GhostStockLineRule.HeldUnderground);
         }
 
         /// <summary>

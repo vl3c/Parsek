@@ -86,6 +86,9 @@ namespace Parsek
             /// <summary>The recorded-clock instant the pose is for (the head UT or the sample
             /// UT).</summary>
             public double SampleUT;
+
+            /// <summary>The recording the pose is of (its playback row's id).</summary>
+            public string RecordingId;
         }
 
         void Awake()
@@ -607,11 +610,15 @@ namespace Parsek
             GhostIconMode intended = GhostIconPlacement.ResolveMode(
                 conicBranch, conicShown, d.Terminal, pose.Kind, writerAccepted: true);
             bool accepted = intended == GhostIconMode.Placed
-                && GhostIconPlacedWriter.TryWrite(v, pid, pose.Body, pose.BodyRelative, ut);
+                && GhostIconPlacedWriter.TryWrite(v, pid, pose.Body, pose.BodyRelative, ut,
+                    pose.RecordingId, pose.SampleUT);
             GhostIconPlacement record = BuildRecord(
                 pid, frame, ut, d.Reason, d.LineActive, conicShown, d.Terminal, pose, accepted, lineRule);
             if (record.Mode != GhostIconMode.Placed)
                 GhostIconPlacedWriter.ReleaseIfHeld(v, pid);
+            else if (GhostIconPlacement.IsOnHeldConic(record.Mode, lineRule)
+                && GhostIconPlacedWriter.TryGetHeldConic(pid, out GhostIconPlacedWriter.Elements held))
+                record = record.WithPathConic(held.Body, held.SemiMajorAxis, held.Eccentricity);
             if (record.Mode == GhostIconMode.Conic && d.RevealPending)
                 RevealOnConic(renderer, pid, d.Reason, ut);
 
@@ -766,6 +773,7 @@ namespace Parsek
                     pose.Body = headPlacement.Body;
                     pose.BodyRelative = headPlacement.BodyRelative;
                     pose.SampleUT = head.HeadUT;
+                    pose.RecordingId = rec.RecordingId;
                     return pose;
                 }
             }
@@ -871,6 +879,7 @@ namespace Parsek
             pose.Body = placement.Body;
             pose.BodyRelative = placement.WorldPos - placement.Body.position;
             pose.SampleUT = sampleUT;
+            pose.RecordingId = rec.RecordingId;
             return pose;
         }
 

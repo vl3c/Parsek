@@ -651,6 +651,139 @@ namespace Parsek.Tests
             Assert.Equal(0.0, GhostIconPlacedWriter.FiniteDifferenceVelocity(true, true, a, 12.0, b, 12.0).magnitude);
         }
 
+        // One frame of the writer's velocity decision, headless: what TryWrite does with its state.
+        private sealed class WriterMotion
+        {
+            public bool HasPose;
+            public object Body;
+            public string Rec;
+            public Vector3d Position;
+            public Vector3d Velocity;
+            public bool Measured;
+            public double UT;
+            public double SampleUT;
+
+            public Vector3d Step(object body, string rec, Vector3d position, double ut, double sampleUT,
+                Vector3d frameVelocity = default(Vector3d))
+            {
+                GhostIconPlacedWriter.VelocityStep step = GhostIconPlacedWriter.ClassifyVelocityStep(
+                    HasPose, ReferenceEquals(Body, body), Rec == rec, ut - UT, sampleUT - SampleUT);
+                Velocity = GhostIconPlacedWriter.NextVelocity(step, Position, UT, Velocity, Measured,
+                    position, ut, frameVelocity, out bool measured);
+                HasPose = true;
+                Body = body;
+                Rec = rec;
+                Position = position;
+                Measured = measured;
+                UT = ut;
+                SampleUT = sampleUT;
+                return Velocity;
+            }
+        }
+
+        /// <summary>
+        /// Two drawn frames in one physics tick leave the clock where it was: the ghost keeps the
+        /// velocity it had, so its carrier orbit is the same on both and is never nudged (todo
+        /// GHOST-MAP-SITUATION-FLIPS-WHILE-ITS-LINE-IS-FADED: at zero velocity every such frame got a
+        /// fall to the ground, and the situation went back and forth with it).
+        /// </summary>
+        [Fact]
+        public void PlacedVelocity_KeepsTheLastOne_OnAFrameWithNoPhysicsTick()
+        {
+            var body = new object();
+            var motion = new WriterMotion();
+            var axis = new Vector3d(0, 1, 0);
+            const double speed = 9500.0;
+            motion.Step(body, "rec", new Vector3d(6_100_000.0, 0, 0), 1000.0, 50.0);
+            for (int tick = 1; tick <= 5; tick++)
+            {
+                double t = tick * 0.02;
+                var position = new Vector3d(6_100_000.0, 0, speed * t);
+                for (int frame = 0; frame < 3; frame++)
+                {
+                    Vector3d v = motion.Step(body, "rec", position, 1000.0 + t, 50.0 + t);
+                    Assert.Equal(speed, v.z, 3);
+                    GhostIconPlacedWriter.ComputeSeedVelocity(position, v, axis, out bool nudged);
+                    Assert.False(nudged);
+                }
+            }
+        }
+
+        [Fact]
+        public void PlacedVelocity_DoesNotSurviveAJumpABodyOrARecording()
+        {
+            var a = new object();
+            var p0 = new Vector3d(700_000.0, 0, 0);
+            var p1 = new Vector3d(700_000.0, 0, 44.0);
+            WriterMotion Moving()
+            {
+                var m = new WriterMotion();
+                m.Step(a, "rec", p0, 100.0, 40.0);
+                Assert.Equal(2200.0, m.Step(a, "rec", p1, 100.02, 40.02).z, 3);
+                return m;
+            }
+
+            // The clock went back (a rewind), with and without the recorded clock.
+            Assert.Equal(0.0, Moving().Step(a, "rec", p0, 90.0, 30.0).magnitude);
+            // The loop starts again: the live clock goes on, or stands still, and the recorded one goes back.
+            Assert.Equal(0.0, Moving().Step(a, "rec", p0, 100.04, 10.0).magnitude);
+            Assert.Equal(0.0, Moving().Step(a, "rec", p0, 100.02, 10.0).magnitude);
+            // A cut wait: the recorded clock jumps ahead of the live one.
+            Assert.Equal(0.0, Moving().Step(a, "rec", p0, 100.04, 9000.0).magnitude);
+            // Another body, another recording, on a frame with no tick and on one with.
+            Assert.Equal(0.0, Moving().Step(new object(), "rec", p1, 100.02, 40.02).magnitude);
+            Assert.Equal(0.0, Moving().Step(a, "other", p1, 100.02, 40.02).magnitude);
+            Assert.Equal(0.0, Moving().Step(a, "other", p1, 100.04, 40.04).magnitude);
+            // A dropped velocity is not kept by the next frame either.
+            WriterMotion dropped = Moving();
+            dropped.Step(a, "rec", p0, 100.04, 10.0);
+            Assert.Equal(0.0, dropped.Step(a, "rec", p0, 100.04, 10.0).magnitude);
+            // A jump ahead of both clocks (a warp, a time jump) measures anew: what was kept is gone.
+            Assert.Equal(1.0, Moving().Step(a, "rec", p1 + new Vector3d(0, 0, 3600.0), 3700.02, 3640.02).z, 6);
+        }
+
+        [Fact]
+        public void PlacedVelocity_FrameVelocityIsAddedOnce()
+        {
+            var a = new object();
+            var frame = new Vector3d(0, 0, 175.0);
+            var m = new WriterMotion();
+            Assert.Equal(175.0, m.Step(a, "rec", new Vector3d(600_000.0, 0, 0), 10.0, 1.0, frame).z, 6);
+            Assert.Equal(175.0, m.Step(a, "rec", new Vector3d(600_000.0, 0, 0), 10.0, 1.0, frame).z, 6);
+            Assert.Equal(675.0, m.Step(a, "rec", new Vector3d(600_000.0, 0, 10.0), 10.02, 1.02, frame).z, 6);
+            Assert.Equal(675.0, m.Step(a, "rec", new Vector3d(600_000.0, 0, 10.0), 10.02, 1.02, frame).z, 6);
+        }
+
+        [Fact]
+        public void TheWriter_StepsItsVelocityThroughTheTwoRules_WithTheRowAndTheRecordedClock()
+        {
+            string writer = SourceScanText.ReadCode(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "GhostIconPlacedWriter.cs"));
+            string body = writer.Substring(writer.IndexOf("internal static bool TryWrite(", StringComparison.Ordinal));
+            Assert.Contains("ut - state.UT, sampleUT - state.SampleUT", body);
+            Assert.Contains("state.VelocityMeasured = measured;", body);
+            Assert.Contains("NextVelocity(", body);
+            string pass = SourceScanText.ReadCode(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "GhostIconPlacementPass.cs"));
+            Assert.Equal(2, Regex.Matches(pass, @"pose\.RecordingId = rec\.RecordingId;").Count);
+            Assert.Contains("WithPathConic(held.Body, held.SemiMajorAxis, held.Eccentricity)", pass);
+        }
+
+        /// <summary>
+        /// Held off its line, a ghost still flies the conic put aside: the record carries it, and
+        /// only then (on any other Placed frame the conic is one the ghost has left).
+        /// </summary>
+        [Fact]
+        public void HeldLine_TheGhostIsOnTheConicPutAside()
+        {
+            Assert.True(GhostIconPlacement.IsOnHeldConic(GhostIconMode.Placed, GhostStockLineRule.HeldFadedOut));
+            Assert.True(GhostIconPlacement.IsOnHeldConic(GhostIconMode.Placed, GhostStockLineRule.HeldUnderground));
+            Assert.False(GhostIconPlacement.IsOnHeldConic(GhostIconMode.Placed, GhostStockLineRule.NotAsked));
+            Assert.False(GhostIconPlacement.IsOnHeldConic(GhostIconMode.Placed, GhostStockLineRule.Carrier));
+            Assert.False(GhostIconPlacement.IsOnHeldConic(GhostIconMode.Conic, GhostStockLineRule.HeldShortPiece));
+            Assert.False(GhostIconPlacement.IsOnHeldConic(GhostIconMode.Fallback, GhostStockLineRule.HeldFadedOut));
+        }
+
         [Fact]
         public void Reseed_NonFiniteElements_RollBackToTheLastGoodOrbit()
         {

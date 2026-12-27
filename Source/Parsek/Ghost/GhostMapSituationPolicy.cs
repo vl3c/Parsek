@@ -60,6 +60,20 @@ namespace Parsek
                 : Vessel.Situations.ORBITING;
         }
 
+        /// <summary>
+        /// PURE: the situation on a conic given by its two shape elements: the one a ghost flies
+        /// while the placement pass holds its line off and its vessel carries another orbit
+        /// (<see cref="GhostIconPlacement.PathBody"/>).
+        /// </summary>
+        internal static Vessel.Situations ResolveOnConic(
+            bool insideAtmosphere, double semiMajorAxis, double eccentricity,
+            double sphereOfInfluence, double bodyRadius, bool bodyHasAtmosphere, double atmosphereDepth)
+        {
+            return Resolve(insideAtmosphere, eccentricity,
+                semiMajorAxis * (1.0 + eccentricity), sphereOfInfluence,
+                semiMajorAxis * (1.0 - eccentricity) - bodyRadius, bodyHasAtmosphere, atmosphereDepth);
+        }
+
         /// <summary>The situations a ghost must never hold or announce.</summary>
         internal static bool IsSurfaceSituation(Vessel.Situations s)
         {
@@ -197,6 +211,9 @@ namespace Parsek
             bool poseBodyHasAtmosphere = false;
             double poseAltitude = double.NaN;
             double poseAtmosphereDepth = 0.0;
+            CelestialBody pathBody = null;
+            double pathSma = double.NaN;
+            double pathEcc = double.NaN;
             if (!atCreate
                 && GhostIconPlacement.TryGetLatest(v.persistentId, out GhostIconPlacement placement)
                 && placement.HasPose && (object)placement.Body != null
@@ -206,10 +223,18 @@ namespace Parsek
                 poseBodyHasAtmosphere = placement.Body.atmosphere;
                 poseAltitude = placement.Altitude;
                 poseAtmosphereDepth = placement.Body.atmosphereDepth;
+                pathBody = placement.PathBody;
+                pathSma = placement.PathSemiMajorAxis;
+                pathEcc = placement.PathEccentricity;
             }
             bool insideAtmosphere = GhostIconPlacement.ResolveInsideAtmosphere(
                 havePose, poseBodyHasAtmosphere, poseAltitude, poseAtmosphereDepth,
                 havePose ? false : IsInsideAtmosphereByOrbit(orbit, body));
+            // Held off its line, the ghost still flies the conic put aside: its vessel's orbit is the
+            // carrier of the pose, or that conic, by who wrote it last.
+            if ((object)pathBody != null)
+                return ResolveOnConic(insideAtmosphere, pathSma, pathEcc, pathBody.sphereOfInfluence,
+                    pathBody.Radius, pathBody.atmosphere, pathBody.atmosphereDepth);
             return Resolve(insideAtmosphere, orbit.eccentricity, orbit.ApR,
                 body.sphereOfInfluence, orbit.PeA, body.atmosphere, body.atmosphereDepth);
         }
