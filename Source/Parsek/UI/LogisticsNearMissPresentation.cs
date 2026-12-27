@@ -16,8 +16,7 @@ namespace Parsek
         public string TreeId;
         public string Name;
         public RouteAnalysisStatus Status;
-        public bool NotSealed;
-        public int ReflyableCount;
+        public bool NotFinished;
         public string RejectDetail;
     }
 
@@ -41,7 +40,7 @@ namespace Parsek
     /// </summary>
     internal sealed class NearMissGroup
     {
-        /// <summary>Stable key: the status name, or "NotSealed".</summary>
+        /// <summary>Stable key: the status name, or "NotFinished".</summary>
         public string Key;
         /// <summary>The short reason the group line opens with.</summary>
         public string ShortReason;
@@ -71,20 +70,20 @@ namespace Parsek
         /// <summary>How many characters of names the group line previews.</summary>
         internal const int PreviewMaxChars = 60;
 
-        /// <summary>The grouping key: the not-sealed gate is answered before the status.</summary>
-        internal static string GroupKey(RouteAnalysisStatus status, bool notSealed)
+        /// <summary>The grouping key: the not-finished gate is answered before the status.</summary>
+        internal static string GroupKey(RouteAnalysisStatus status, bool notFinished)
         {
-            return notSealed ? "NotSealed" : status.ToString();
+            return notFinished ? "NotFinished" : status.ToString();
         }
 
         /// <summary>
         /// The short reason a group line opens with, one per reject clause
         /// (<see cref="LogisticsRejectClauses"/>); the full sentence stays on the rows.
         /// </summary>
-        internal static string ShortReason(RouteAnalysisStatus status, bool notSealed)
+        internal static string ShortReason(RouteAnalysisStatus status, bool notFinished)
         {
-            if (notSealed)
-                return "Not finished yet";
+            if (notFinished)
+                return "Still being flown";
             switch (status)
             {
                 case RouteAnalysisStatus.MissingRouteProof: return "Did not end with an undocking";
@@ -108,9 +107,9 @@ namespace Parsek
         /// end with an undocking" / "Docked vessel not identified", so an opened group of them
         /// shows its missions alone. Every other clause carries advice or a count.
         /// </summary>
-        internal static bool ReasonAddsToShort(RouteAnalysisStatus status, bool notSealed)
+        internal static bool ReasonAddsToShort(RouteAnalysisStatus status, bool notFinished)
         {
-            if (notSealed)
+            if (notFinished)
                 return true;
             return status != RouteAnalysisStatus.MissingRouteProof
                 && status != RouteAnalysisStatus.MissingEndpointProof;
@@ -164,16 +163,16 @@ namespace Parsek
             for (int i = 0; i < count; i++)
             {
                 NearMissInput nm = inputs[i];
-                string key = GroupKey(nm.Status, nm.NotSealed);
+                string key = GroupKey(nm.Status, nm.NotFinished);
                 if (!byKey.TryGetValue(key, out NearMissGroup g))
                 {
-                    g = new NearMissGroup { Key = key, ShortReason = ShortReason(nm.Status, nm.NotSealed) };
+                    g = new NearMissGroup { Key = key, ShortReason = ShortReason(nm.Status, nm.NotFinished) };
                     byKey[key] = g;
                     firstIndex[g] = i;
                     groups.Add(g);
                 }
                 string reason = LogisticsRejectPresentation.DescribeNearMiss(
-                    nm.Status, nm.NotSealed, nm.ReflyableCount, nm.RejectDetail);
+                    nm.Status, nm.NotFinished, nm.RejectDetail);
                 g.Members.Add(new NearMissMember
                 {
                     TreeId = nm.TreeId,
@@ -182,7 +181,7 @@ namespace Parsek
                     Tooltip = LogisticsRoutePresentation.CapToStrip(reason, tooltipMaxChars),
                 });
                 if (g.Members.Count == 1)
-                    addsByGroup[g] = ReasonAddsToShort(nm.Status, nm.NotSealed);
+                    addsByGroup[g] = ReasonAddsToShort(nm.Status, nm.NotFinished);
             }
 
             groups.Sort((a, b) =>

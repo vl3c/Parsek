@@ -556,7 +556,7 @@ the updates below record how each verb arrived.
 > create or operate a supply route, so every committed route fixture in the suite is a
 > HARVEST of a hand-flown session (`fixtures/saves/depot-route-recorded`, the suite's only
 > committed Active route, exists for exactly this reason - see the B27 amendment on
-> roadmap G1). The cause is a chain of two: route candidacy requires a FULLY SEALED tree
+> roadmap G1). The cause was a chain of two: route candidacy required a FULLY SEALED tree until 2026-12-27
 > (`RouteCandidateFinder.IsTreeFullySealed` - every recording at `MergeState.Immutable`),
 > and an automated profile ending on a flight-class terminal leaves `CommittedProvisional`
 > members behind BY DESIGN, so no automated mission produces a sealed tree; and sealing is
@@ -1624,7 +1624,7 @@ and is not.** `TrySeal` never seals the recording it is handed - it flips that r
 slot's EFFECTIVE chain+supersede tip. A tree can carry a member that is not its own slot's
 tip and stays `CommittedProvisional` for good (`TreeCommitService.CommitTree` demotes both a
 qualifying HEAD and a chain tip, and the optimizer split copies the state onto the new tip),
-so the pass, like `RouteCandidateFinder.IsTreeFullySealed`, reads every member through its
+so the pass, like `RouteCandidateFinder.IsTreeFullySealed` (a report since 2026-12-27, no longer the route gate), reads every member through its
 own effective tip (`EffectiveState.ResolveMemberSealState`): a split chain head of a sealed
 slot reads sealed and is neither listed nor counted as remaining (todo
 SEAL-LEAVES-SPLIT-CHAIN-HEAD-PROVISIONAL; before that fix it read open, and AST-3's run
@@ -1708,7 +1708,7 @@ picking.
 | REJECTED | `interval-arg-invalid` | `interval=` present and not a finite positive double |
 | REJECTED | `unknown-tree` | no committed tree carries that id |
 | REJECTED | `candidate-dismissed` | the candidate was dismissed in the Logistics window |
-| REJECTED | `tree-not-sealed` | not every recording is Immutable - run `SealSlot` first |
+| REJECTED | `tree-not-finished` | a recording is not committed, or a Re-Fly of the flight is running (until 2026-12-27 `tree-not-sealed`: an open Re-Fly slot refused too) |
 | REJECTED | `candidate-ineligible <RouteAnalysisStatus>` | route analysis rejected the tree |
 | REJECTED | `candidate-already-promoted` | a stored route already claims the source recording |
 | REJECTED | `route-build-rejected <builderReason>` | `RouteBuilder` declined (nothing was stored); e.g. `source-no-longer-eligible`, `endpoint-missing`. NOT `interval-below-transit`: the funnel passes `allowIntervalBelowTransit: true`, so a short interval is CLAMPED rather than refused |
@@ -1750,9 +1750,9 @@ the args it is `candidate-ineligible <RouteAnalysisStatus>` as before. The gate 
 op=target window=routetrim mission=`); the seam never picks one.
 
 **The create refusals are walked in `RouteCandidateFinder.DeriveCandidates`' OWN gate
-order** (dismissed -> sealed -> eligible -> already-promoted) so the token names the FIRST
-gate that closed and a lane's fix is the right one: `tree-not-sealed` wants an earlier
-`SealSlot` step, `candidate-ineligible` means the FLIGHT did not produce a promotable
+order** (dismissed -> finished -> eligible -> already-promoted) so the token names the FIRST
+gate that closed and a lane's fix is the right one: `tree-not-finished` wants the
+flight merged or discarded first, `candidate-ineligible` means the FLIGHT did not produce a promotable
 supply run and is a fixture question. The analysis status rides as a compound tail
 (`candidate-ineligible%20MissingRouteProof` on the wire, the `refly-gate` shape) so a lane
 learns WHY the analysis rejected rather than merely that it did; the harness classifies off

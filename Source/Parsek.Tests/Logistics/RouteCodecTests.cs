@@ -204,6 +204,7 @@ namespace Parsek.Tests.Logistics
             Route defaults = BuildFullyPopulatedRoute();
             var sparseNode = new ConfigNode("ROUTE");
             defaults.SerializeInto(sparseNode);
+            Assert.Null(sparseNode.GetValue("lastUsedUndockUT"));
             Assert.Null(sparseNode.GetValue("sendOnceArmed"));
             Assert.Null(sparseNode.GetValue("createdUT"));
 
@@ -217,6 +218,7 @@ namespace Parsek.Tests.Logistics
         public void RoundTrip_FullyPopulated()
         {
             Route original = BuildFullyPopulatedRoute();
+            original.LastUsedUndockUT = 1234.5678901234567;
 
             var node = new ConfigNode("ROUTE");
             original.SerializeInto(node);
@@ -284,6 +286,7 @@ namespace Parsek.Tests.Logistics
             // Backing-mission definition (Phase 1)
             Assert.Equal(original.BackingMissionTreeId, roundTripped.BackingMissionTreeId);
             Assert.Equal(original.RecordedDockUT, roundTripped.RecordedDockUT);
+            Assert.Equal(original.LastUsedUndockUT, roundTripped.LastUsedUndockUT);
             Assert.Equal(original.DockMemberRecordingId, roundTripped.DockMemberRecordingId);
             Assert.Equal(original.LoopAnchorUT, roundTripped.LoopAnchorUT);
             Assert.Equal(original.LastObservedLoopCycleIndex, roundTripped.LastObservedLoopCycleIndex);
@@ -365,6 +368,7 @@ namespace Parsek.Tests.Logistics
             Assert.Null(roundTripped.BackingMissionTreeId);
             Assert.Null(roundTripped.DockMemberRecordingId);
             Assert.Equal(-1.0, roundTripped.RecordedDockUT);
+            Assert.Equal(-1.0, roundTripped.LastUsedUndockUT);
             Assert.Equal(-1.0, roundTripped.LoopAnchorUT);
             Assert.Equal(-1L, roundTripped.LastObservedLoopCycleIndex);
             Assert.False(roundTripped.IsLoopRoute);

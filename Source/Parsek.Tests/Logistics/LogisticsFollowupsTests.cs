@@ -34,12 +34,12 @@ namespace Parsek.Tests.Logistics
 
         private static NearMissInput Miss(string id, string name,
             RouteAnalysisStatus status = RouteAnalysisStatus.MissingRouteProof,
-            bool notSealed = false, int reflyable = 0, string detail = null)
+            bool notFinished = false, string detail = null)
         {
             return new NearMissInput
             {
-                TreeId = id, Name = name, Status = status, NotSealed = notSealed,
-                ReflyableCount = reflyable, RejectDetail = detail,
+                TreeId = id, Name = name, Status = status, NotFinished = notFinished,
+                RejectDetail = detail,
             };
         }
 
@@ -58,7 +58,7 @@ namespace Parsek.Tests.Logistics
                 Miss("t2", "Probe", RouteAnalysisStatus.NoDeliveryManifest),
                 Miss("t3", "Kerbal X"),
                 Miss("t4", "Duna Supply 1"),
-                Miss("t5", "Lander", notSealed: true, reflyable: 2),
+                Miss("t5", "Lander", notFinished: true),
             };
             List<NearMissGroup> groups = LogisticsNearMissPresentation.Group(inputs, StripBudget);
 
@@ -67,10 +67,10 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, groups[0].Members.Count);
             Assert.Equal("Did not end with an undocking (3): Kerbal X, Kerbal X [2], Duna Supply 1",
                 groups[0].HeaderText);
-            // Equal sizes keep input order: NoDeliveryManifest came before NotSealed.
+            // Equal sizes keep input order: NoDeliveryManifest came before NotFinished.
             Assert.Equal("NoDeliveryManifest", groups[1].Key);
-            Assert.Equal("NotSealed", groups[2].Key);
-            Assert.Equal("Not finished yet (1): Lander", groups[2].HeaderText);
+            Assert.Equal("NotFinished", groups[2].Key);
+            Assert.Equal("Still being flown (1): Lander", groups[2].HeaderText);
             int total = 0;
             foreach (NearMissGroup g in groups) total += g.Members.Count;
             Assert.Equal(inputs.Count, total);

@@ -28,6 +28,7 @@ C:loadedTree.Recordings.TryGetValue
 A:clone
 C:Recording.DeepClone
 C:RecordingSidecarStore.ClearSidecarLoadFailure
+C:CommittedCopyIsOnDisk
 C:clone.MarkFilesDirty
 C:loadedTree.AddOrReplaceRecording
 A:splicedRecordings
