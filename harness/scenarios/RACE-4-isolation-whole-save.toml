@@ -16,6 +16,9 @@ tier = "operator"
 # names what differs between any two sessions, each entry with its reason. What is left over is something a
 # rival did to the player's own game.
 #
+# Since R7-12 (2026-12-27) the mission of her station is looped as well, a launch each turn of Kerbin from 22549 s on:
+# in the second session its ship flies again three times and is in orbit at the last reading. NOT FLOWN SINCE.
+#
 # WHY ONE RACE SAVE AND NOT TWO. Two joins give two player ids, two sites and two rosters; from one save
 # everything but the rivals starts out equal.
 #
@@ -45,7 +48,7 @@ tier = "operator"
 # (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each warp; (6) retry none; (7) recordings
 # {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
 # =====================================================================================
-description = "One session played twice from one save, without rivals and with them (multiplayer T-27): the Tracking Station, a ship on the runway and warps across every event of a rival's three flights leave the same save both times."
+description = "One session played twice from one save, without rivals and with them (multiplayer T-27): the Tracking Station, a ship on the runway and warps across every event of a rival's three flights and of her loop leave the same save both times."
 instanceProfile = "stock-tree"
 tags = ["race", "RACE-4", "career", "new-game", "tracking-station", "editor", "rivals", "isolation"]
 
@@ -141,7 +144,9 @@ required = [
   # ---- the second: she is there, in the Tracking Station and in the flight ----
   "MISSIONMARK label=race4-without ut=[\\s\\S]*?racecommand online: changed=true\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},3,3,9/9\\s[\\s\\S]*?MISSIONMARK label=race4-synced ut=",
   "MISSIONMARK label=race4-synced ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-station pid=\\d+ [\\s\\S]*?MISSIONMARK label=race4-station ut=",
-  "MISSIONMARK label=race4-station ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=[1-3]\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-lander player=p_111111 body=Mun [\\s\\S]*?MISSIONMARK label=race4-with ut=",
+  # Launch 2 of the station's loop left at 65648 s. In a fast clock the line of the one before may be the only one.
+  "MISSIONMARK label=race4-station ut=[\\s\\S]*?\\[RivalLane\\] lane built flights=3 [^\\n]*loopShips=1\\s[\\s\\S]*?\\[RivalLane\\] loop ship player=p_1{32} rec=ada-station launch=[12] [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-station/again player=p_111111 body=Kerbin [\\s\\S]*?MISSIONMARK label=race4-with ut=",
+  "MISSIONMARK label=race4-station ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=[1-4]\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-lander player=p_111111 body=Mun [\\s\\S]*?MISSIONMARK label=race4-with ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

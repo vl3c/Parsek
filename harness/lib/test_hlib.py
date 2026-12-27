@@ -11528,6 +11528,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-26-no-retakes-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RACE-25's flight in the race folder `campaign-noretakes`, whose house rule is No retakes: Bob's earlier dates are marked seen first and Ana keeps both rows (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0434",
         "RACE-27-refly-seen-by-rival.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `cs-career-mun4` (stock-tree) with the committed folder `campaign-rival`: Ana shares a flight, flies it again in a Re-Fly, during which nothing is shared, and Cora's game has the replacement after the merge (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0415",
         "RACE-42-saves-need-parsek.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a save of the game has the lock on the disk, stock refuses it with Parsek's readers off, and with them it opens from the Load window, with F9 and from the main menu (multiplayer R7-11). LIVE-PROVEN 2026-12-27 (98 s)",
+        "RACE-43-friends-loop.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-loops`: a friend's looped hop leaves three times and is gone when the loop was turned off, and a looped ship to an orbit is there at each launch, after a warp over ten of them too (multiplayer R7-12). AUTHORED 2026-12-27; owed: the first flight",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
         "RACE-36-beside-a-friends-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the committed race folder `friend-nearby`: a teleport puts the player 300 m behind a rival's station and the in-game cell RaceRivalBeside watches it, before and over the end of its flight. AUTHORED 2026-12-27; owed: the first flight",
@@ -34507,7 +34508,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-36-beside-a-friends-station.toml",
                          "RACE-37-beside-a-friends-lander.toml", "RACE-38-back-after-weeks.toml",
                          "RACE-39-shared-pad-new-suit.toml", "RACE-40-science-game.toml",
-                         "RACE-41-game-ends-in-flight.toml",
+                         "RACE-41-game-ends-in-flight.toml", "RACE-43-friends-loop.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -34800,6 +34801,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
     SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
                             "RACE-6-two-saves-in-turn.toml": 2, "RACE-8-export-self-heal-offline.toml": 1,
                             "RACE-2-import-generator-folder.toml": 1, "RACE-3-rival-ghosts-flight.toml": 1,
+                            "RACE-43-friends-loop.toml": 1,
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
@@ -35118,12 +35120,13 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-12 (T-33): first flown, armed and green, 2026-12-24_0232.
     # RACE-13a, RACE-13b (T-34): first flown together, armed and green, 2026-12-24_0555.
     # RACE-30 to RACE-32, both halves of each: authored 2026-12-26, never flown.
+    # RACE-43 (R7-12): authored 2026-12-27, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-36-beside-a-friends-station.toml",
                              "RACE-37-beside-a-friends-lander.toml",
                              "RACE-38-back-after-weeks.toml",
                              "RACE-39-shared-pad-new-suit.toml", "RACE-40-science-game.toml",
-                             "RACE-41-game-ends-in-flight.toml",
+                             "RACE-41-game-ends-in-flight.toml", "RACE-43-friends-loop.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",

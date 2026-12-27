@@ -16,6 +16,8 @@ tier = "operator"
 #   70505 s   Ada Lander stands on the Mun
 #   rewound   the player rewinds to his own launch, launches again and warps to 1305 s: the station is
 #             there again, and the exchange has taken nothing of Ada's away.
+# Since R7-12 her station's mission is looped too, from 22549 s on, so at the readings after that one more of her ships is in
+# orbit; RACE-43 is about loops, and nothing here reads it.
 # In every reading no ghost is a vessel, has a collider or is a node of the network.
 #
 # WHAT IT DOES NOT PROVE. The rivals are too far away to be drawn (50 km): how they look is RACE-23's and
