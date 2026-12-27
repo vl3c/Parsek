@@ -549,6 +549,8 @@ namespace Parsek.Tests.LoopRules
             return drawnFirst ? hi : lo;
         }
 
+        internal const string AfterTheUndock = "another mission's station stands there itself: nothing of it is drawn after the seconds recorded at the undock (The ship is always drawn)";
+
         // Left out because the real vessel is there: docked with it, or a piece that is that vessel.
         private (bool, string) StandsThereItself(Ship ship, double launchMiddle, double ut)
         {
@@ -563,6 +565,14 @@ namespace Parsek.Tests.LoopRules
                 if (f.World.TryFindStation(rec.VesselPersistentId, rec.RecordedVesselGuid, out _) && IsAStop(rec))
                     return (true, "a station recorded in the flight is left out while the real one is there (The ship is always drawn)");
             }
+            // WithDrawnTails gives another mission's station no tail, because the real one stands there. It is not accepted before a
+            // later recording of it in this flight, nor when the real one is gone: then nothing of it is to be seen.
+            Recording end = f.Committed[ship.Own.OrderBy(f.EndOf).Last()];
+            bool IsThere(uint pid, string guid) => f.World.TryFindStation(pid, guid, out _);
+            if (ut > ship.Own.Max(f.EndOf) && MissionLoopUnitBuilder.StationsOfOtherMissions(f.Trip(), f.Tree, f.Windows(), f.Committed)
+                    .Exists(s => MissionPeriodicity.IsSameAnchorIdentity(s.Pid, s.Guid, end.VesselPersistentId, end.RecordedVesselGuid)
+                        && (IsThere(end.VesselPersistentId, end.RecordedVesselGuid) || IsThere(s.Pid, s.Guid))))
+                return (true, AfterTheUndock);
             return (false, "");
         }
 

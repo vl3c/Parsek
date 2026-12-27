@@ -38,7 +38,7 @@ for another one has a single user today, so step 1 first proves it on docked, la
 | A5 Speed and direction at an edge | reported above 300 m/s or 10 degrees and held against the rule for that case |
 | A6 Other jumps | over 100 m |
 | A7 Flight time | more than 20% off the recorded one, waits not counted |
-| A8 Always drawn | not drawn at some moment between launch and the end of the flight, or drawn after a crash, recovery, dock or boarding |
+| A8 Always drawn | not drawn at some moment between launch and the end of the flight, or drawn after a crash, recovery, dock or boarding; allowed: a station of another mission after the seconds recorded at an undock, while the real one is there and no later recording of it follows |
 | A9 Flight view and map | they put the ship more than 100 m or 0.1% of the distance to the body's centre apart |
 | A10 Through a planet | the drawn path goes below the ground |
 
