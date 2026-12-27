@@ -136,7 +136,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - **The save after it was fixed already** by SAVE-FREEZE-MANY-RECORDINGS (PR 3833, 1.0.6; the owner's game was an older build): the stamps are still cleared, but a load stamps the files it reads itself (`StampFilesReadByLoad`), so the next save opens none of them. `RewatchReturnReadTests` pins it for the return.
 - **The load: nothing is kept across the visit.** Keeping the recordings in memory is not provably safe: a visit outside the Space Center drops the ship snapshots of past flights, a snapshot is a tree anyone may change without a trace, and the snapshots are nearly all of the cost. Skipping only the hash of a file whose length and time did not change would save about 2% (0.35 of 15 ms a recording).
 - What it costs, measured over the 1038 recordings of the committed saves (mono on a busy Linux box, 15 ms a recording): snapshots 13.9, trajectory 0.5, hashes 0.35, smoothing cache 0.2, header 0.07. In a snapshot stock's `ConfigNode.Parse` is three quarters: `PreFormatConfig` searches each line three times by the culture's rules.
-- **Fix:** the return reads every file as before, with every check, and takes the snapshot's text apart with `ConfigNodeTextReader` (`SnapshotQuickRead`, open only for a load of cold reason `rewatch-return`). It reads only plain text whose meaning leaves no choice and gives stock's own tree; anything else (3% of the committed snapshots, a trade mark sign in an experiment's title) goes to stock. Snapshots 13.9 s before, 4.2 s after for the 1038 recordings, a third of the garbage collections. The log says `Snapshot texts read after the rewatch: quick=<n> stock=<m>`.
+- **Fix:** the return reads every file as before, with every check, and takes the snapshot's text apart with `ConfigNodeTextReader` (`SnapshotQuickRead`; since LOAD-SLOW-MANY-SAVES in every cold load). It reads only plain text whose meaning leaves no choice and gives stock's own tree; anything else (3% of the committed snapshots, a trade mark sign in an experiment's title) goes to stock. Snapshots 13.9 s before, 4.2 s after for the 1038 recordings, a third of the garbage collections. The log says `Snapshot texts read after the rewatch: quick=<n> stock=<m>`.
 - Every other load still reads with stock's parser; opening it for them is one line and a decision of its own (LOAD-SLOW-MANY-SAVES).
 
 ---
@@ -175,13 +175,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open~~ [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; FIXED 2026-12-27, not flown yet: MWS-1, `passMsMax`]
+## ~~LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open~~ [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; FIXED 2026-12-27, flown in MWS-1: 3 to 37 ms, before 155]
 
 - MWS-1: `passMsMax` 128 to 162 in every 5 s window, everything else at 17 ms. The first fix (less memory a pass, below) did not change it: 155 / 160 / 154 with `passGcs=0`, so it was never the game's memory clean-up.
 - **Cause: the Rewatch buttons added up the size of the whole save folder.** At the Space Center every mission bar asks the rewatch entry gate on every draw, and the gate wants free disk space for a copy of the save. `RewatchSession.RefreshDiskFacts` kept the answer for 5 s, then read the size of every file of the folder (`RewatchReturnPoint.FolderBytes`) inside one pass: thousands of files in a career of 551 recordings. The first of these reads was also part of the slow first pass (up to 235 ms).
 - Fixed: `RewatchDiskFacts` reads the folder in steps, at most one a frame, each stopping after 1 ms; the buttons see the last whole size meanwhile. A pressed Rewatch still reads the whole folder at once (a size younger than 5 s stands). Until the first whole size is there the button allows a rewatch the disk may not have room for; what is counted so far already refuses, and the start checks again.
 - Headless, 550 recordings (1650 files) on a fast Linux disk: 8.5 to 12 ms in one pass before, at most 3 ms a pass now (`MissionsWindowFrameCostProbe.MeasureRewatchDiskCheck`). The longest single step is the list of names of one folder.
-- To read in the next flight: `[Rewatch] Save folder size read in steps: files= ms= stepMsMax=` says what the read costs there; `rowMsMax` on the `Missions tab:` line (the slowest single row) says whether a pass that is still slow is slow in one row or outside the rows, the opening passes too.
+- MWS-1 on the fix (run `2026-12-27_0551`): `passMsMax` 37 / 25 / 2.7 while scrolling, 86 at the first draw (before 237). The folder has 4,427 files, 217 ms in 153 steps, the longest 30 ms: listing the names of the folder with all recordings is one step and cannot be split.
 - The first fix stays, for memory: the Recordings tab took about 970 KB a pass, the Timeline 33 KB, the Kerbals window 5 KB (LLS-1). The tab keeps its tree (`RecordingsTableUI.TreeModel`) and both windows keep their row texts, each beside the exact values it was made of (`InputSnapshot`), compared one by one on every pass, so nothing shows late. Cell options are made once (`KeptGUILayout`), and the dock graph's 10 KB signature is written only when one of its parts moved (`RecordingsTreeModelTests`, `RecordingRowTextsTests`).
 - Left: Unity's own memory for each control, about 470 bytes for each drawn row's Re-Fly cell, and one stop of about 130 ms whenever the game does run its clean-up (a heap of 2.4 GB).
 
@@ -220,12 +220,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; the save files FIXED 2026-12-27, not flown yet: a lane that starts the game twice on one save; the recordings open]
+## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; FIXED 2026-12-27, not flown yet: any lane that loads a save with recordings for the reader, one that starts the game twice on one save for the list; open: the idea below]
 
 - `OnLoad` 12.3 s at the first load of a run, 13.0 and 6.3 s at two loads from disk later, 4.4 s entering the Tracking Station with a commit.
 - First load: 5.6 s read the 648 recordings (8.6 ms each), 6.1 s read all 92 save files of the career to see which kept file versions they still name (`ParsekFileCollector.ScanReferrers`). The second part is remembered while the game runs (1.4 s with 7 changed saves), not between runs.
 - **The save files, fixed:** what each save names is kept in `Parsek/save-references.cache` beside its length and write time, and the next run of the game reads only the saves that changed. No file is deleted on that list's word: before a deletion every save is read as before, so a first load that has a rewind point or rewind save to delete, or an expired quarantined file at most once a week, still pays for the reading. Rules: `design-load-restores-the-save.md` 4.5. Measured on a made-up folder of 92 saves with 648 recordings (mono): 3.1 s, then 0.05 s.
-- **The recordings, open.** About nine tenths of a recording's 8.6 ms is the text of its two ship snapshots, most of that in stock's `ConfigNode.Parse` (REWATCH-RETURN-READS-EVERY-RECORDING has the figures). The reader that fix added gives stock's own tree in a third of the time; opening it for every cold load is one line (`SnapshotQuickRead.BeginColdLoad`) once the rewatch return has shown it in the game.
+- **The recordings, fixed:** about nine tenths of a recording's 8.6 ms is the text of its two ship snapshots, most of that in stock's `ConfigNode.Parse`. Every cold load now takes them apart with the reader of REWATCH-RETURN-READS-EVERY-RECORDING, which gives stock's own tree in a third of the time and hands the rest to stock; MRW-24 showed it in the game (836 read by it, 142 by stock). The log says `Snapshot texts read in a cold load:`.
 - Another idea, not decided: read the recordings of finished flights only when something needs their path.
 
 ---
@@ -382,13 +382,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END~~: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104; FIXED 2026-12-27, one of its two seams flown in FFL-104, the other owed there; low]
+## ~~FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END~~: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104; FIXED 2026-12-27, flown green in FFL-104; low]
 
 - What was seen: run `2026-12-26_0040`, launch 1, at 10x: `maxGhostDevM` rose from 0.5 m to 591.2 m as the followed recording ended (36.8 km over Moho, 1,508 m/s). The log has `follow past the recording end: drone hold=BodyFixed` and the re-key to the next recording 0.017 s later. Launch 0 crossed the same change with 0.7 m.
 - Cause (from the code): the watch goes over to the next recording in a frame's update. When two physics ticks fall in the frame in which the recording ends, the second one finds the clock past the end with the watch still on the old recording and holds the drone fixed to the ground. The first tick on the next recording then restarts the velocity sample and writes nothing. Two ticks at 10x are 0.4 s, 603 m. With one tick in that frame no hold is taken (launch 0).
 - Fixed: where another recording takes the ship over (`SeamCarryTable.GoesOn`) the drone coasts on its last follow state until the watch goes over (`FarWatchController.CoastOverSeam`), and the velocity carries over. If the watch has not gone over after two frames and 1 s of game time, the hold comes as before, at the ghost. The log says `at a seam: the drone coasts on` and `follow over the seam`.
 - FFL-104 (run `2026-12-27_0203`) read 592.5 and 591.1 m: the drone coasted over the docking seam, but not over the two places where the optimizer cut one flight into pieces. There the next piece starts at the very end of the one before, so there is nothing to carry and `GoesOn` said no. It now says yes there too (`seamless=` on the `Seams between recordings` line).
-- To read in FFL-104: those two lines where launch 1 had the hold, and `maxGhostDevM` under 100 m on both launches; then tighten the lane's bound.
+- FFL-104 on the fix (run `2026-12-27_0545`): 69.3 and 68.9 m, `seamless=3`. The lane now fails at 1,000 m.
 
 ---
 
@@ -608,7 +608,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS~~: the windows of a mod pod shone white while its ghost burned [FILED 2026-12-25 from PP-73's pictures; FIXED 2026-12-27, seen in PP-73's picture of `2026-12-27_0157`: dark windows, a red hull; ghost visuals, low]
+## ~~GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS~~: the windows of a mod pod shone white while its ghost burned [FILED 2026-12-25 from PP-73's pictures; FIXED 2026-12-27, flown green in PP-73, seen in its picture: dark windows, a red hull; ghost visuals, low]
 
 - What the player sees: during a replayed reentry the cabin windows of Bluedog's Apollo pod are lit bright white (`firefly-apollo-entry.png`). The same with stock-style flames, since the glow is older than Firefly's flames.
 - Cause: the ghost's heat glow raised `_EmissiveColor`, which lights what the material's own emissive map (`_Emissive`; stock `PartReader` reads the two together) marks, and the pod's map is its windows. Stock heats a hull through `_TemperatureColor` (decompiled `Part.temperatureRenderer`, `PhysicsGlobals.TemperaturePropertyID`), never through the emissive colour. Pods whose cabin light is a colour changer were left alone already.

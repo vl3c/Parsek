@@ -40,7 +40,7 @@ Not released yet.
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
   in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
-- **A ghost in orbit no longer stops for the last seconds of its recording** and falls behind.
+- **A ghost in orbit no longer stands still for the last seconds of its recording.**
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
@@ -50,7 +50,7 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
-- **The first load after starting KSP is faster** in a career with many save files.
+- **Loading a career with many recordings or save files is faster,** most of all the first time.
   (LOAD-SLOW-MANY-SAVES)
 - **The Recordings tab opens faster in a long career,** and opens all its folders without a long
   stop. (RECORDINGS-TAB-SLOW-FIRST-FRAME)
