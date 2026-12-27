@@ -674,7 +674,8 @@ side after the undock is named, never expanded, when it belongs to another missi
   as the result of a phase that shows no orbit: a suborbital flight, an aircraft flight, an aborted
   ascent, an atmospheric flyby (`reached 85 km`; owner decision 2026-11-22), from the frame points
   at the per-section maximum. A flyby of a body shows its closest approach instead
-  (`closest 10 km`, `ProfilePhase.ClosestAltitude`; owner report 2026-12-27: its maximum altitude is
+  (`closest 10 km`, `ProfilePhase.ClosestAltitude`; owner decision 2026-12-27, which replaces
+  the one of 2026-11-22 for a flyby of a body: its maximum altitude is
   only where the sphere of influence begins): the lowest recorded point over that body, and the low
   point of each orbit it flew on rails or has predicted ahead when that stretch passes through it.
   The Summary's bodies include the ones passed in a flyby.

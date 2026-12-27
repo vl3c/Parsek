@@ -8,7 +8,7 @@ only, no new control. A flight whose last orbit ahead leaves its body reads `Esc
 `Suborbital`: the Missions rows and summary line, the Log (`End: Escaping`), the Profile (`End:
 Escaping Sun`, `ends Escaping Sun`), the Recordings Status cell, its hover and its folder
 (`Escaping`, `Escaping Sun`), the Timeline (`Spawn: X (Escaping Sun)`, `Ends escaping Sun.`). A
-fly-by phase of the Profile reads `closest 10 km`, not `reached <height>`; the Missions summary line's
+fly-by phase of the Profile reads `closest 10 km`, not `reached <height>` (owner decision 2026-12-27, replacing 2026-11-22); the Missions summary line's
 bodies go on to the one the last orbit is around.
 
 SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (todo
