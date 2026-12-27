@@ -7593,6 +7593,71 @@ def verdicts_document(sweep: SweepResult, run_id: str) -> Dict[str, Any]:
     return doc
 
 
+# --- which pictures of an old sweep may go (owner rule: only those of green parts) --------
+
+PICTURE_SUFFIXES: Tuple[str, ...] = (".png", ".jpg", ".jpeg")
+# Written into a label dir before its green pictures go: a viewer site is never built from
+# such a sweep (tools/parity_regen.py ``sweep_candidates``).
+THINNED_MARKER = "green-pictures-removed.txt"
+
+
+@dataclass(frozen=True)
+class SweepPictures:
+    """What one verdicts document says about its sweep's pictures."""
+    part_of: Dict[str, str]             # case id -> part
+    flagged_parts: FrozenSet[str]       # a part with any case that is not plainly green
+    # False for an invalid sweep: its flags count, its own pictures all stay.
+    trusted: bool = True
+
+
+def read_sweep_pictures(doc: Any) -> Optional[SweepPictures]:
+    """A ``partparity-verdicts.json`` as ``SweepPictures``; None when it cannot name every
+    red and yellow part of its sweep. Plainly green is a pass with no reason, no page state,
+    no owner flag, no recompute mismatch and no finding of the regression gate (a drift can
+    red an armed lane on a case that passed)."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
+        return None
+    special = set(doc.get("pageStates") or ()) | set(doc.get("ownerFlagged") or ())
+    # A mismatch line is ``<caseId> <why>``.
+    special |= {str(m).split(" ")[0] for m in (doc.get("recompute") or {}).get("mismatches") or ()}
+    gate = doc.get("gate") or {}
+    special |= {str(f.get("caseId")) for key in ("reds", "unmeasured") for f in gate.get(key) or ()}
+    part_of: Dict[str, str] = {}
+    flagged = set()
+    for case in doc["cases"]:
+        if not isinstance(case, dict) or not case.get("caseId") or not case.get("part"):
+            return None
+        cid, part = str(case["caseId"]), str(case["part"])
+        part_of[cid] = part
+        if case.get("verdict") != VERDICT_PASS or case.get("reasons") or cid in special:
+            flagged.add(part)
+    return SweepPictures(part_of, frozenset(flagged), doc.get("invalidSubkind") is None)
+
+
+def select_green_pictures(names: Sequence[str], sweep: SweepPictures,
+                          flagged_elsewhere: Collection[str] = ()) -> List[str]:
+    """The pictures of one sweep dir that may go: ``<caseId>.<...>.png`` of a part flagged
+    neither in this sweep nor in ``flagged_elsewhere``, and those of the built-in control cases,
+    which show no part. A picture of no known case stays."""
+    if not sweep.trusted:
+        return []
+    out = []
+    for name in names:
+        stem = name if name.lower().endswith(PICTURE_SUFFIXES) else ""
+        # A case id may hold dots (``decoupler.0--basic--0106ee70``): longest prefix first.
+        while "." in stem:
+            stem = stem.rsplit(".", 1)[0]
+            if stem in ALL_CONTROL_IDS:
+                out.append(name)
+                break
+            part = sweep.part_of.get(stem)
+            if part is not None:
+                if part not in sweep.flagged_parts and part not in flagged_elsewhere:
+                    out.append(name)
+                break
+    return sorted(out)
+
+
 def detail_record(row: RowResult) -> Dict[str, Any]:
     """The result JSON's ``detail.partParity`` (compact: the per-case list stays in
     the verdicts file)."""

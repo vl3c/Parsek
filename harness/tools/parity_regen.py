@@ -52,6 +52,7 @@ if LIB_DIR not in sys.path:
     sys.path.insert(0, LIB_DIR)
 
 import parityregen as pr  # noqa: E402
+import partparity as pp  # noqa: E402
 
 SCENARIOS_DIR = os.path.join(HARNESS_ROOT, "scenarios")
 DURATIONS_FILE = os.path.join(HARNESS_ROOT, "coverage", "duration.json")
@@ -132,6 +133,8 @@ def sweep_candidates(roots: Sequence[str]) -> List[pr.SweepCandidate]:
                 path = os.path.join(run_dir, label)
                 if not os.path.isfile(os.path.join(path, pr.MANIFEST_FILE)):
                     continue
+                if os.path.isfile(os.path.join(path, pp.THINNED_MARKER)):
+                    continue   # its green pictures are gone: a site from it would lose them
                 out.append(pr.SweepCandidate(run, label, path,
                                              pr.manifest_complete(read_manifest(path))))
     return out
