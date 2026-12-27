@@ -183,11 +183,9 @@ namespace Parsek
 
             GUI.color = prevColor;
 
-            // Interact: the vessel's head recording's Fly + Seal (the only interval key
-            // that IS a real recording id - same resolution the first interval row had in the
-            // staircase), or a blank cell.
-            // The run the row ends on carries it (MissionVesselRow.InteractHeadId): across an
-            // own-side undock that is the ship's own post-undock run, not the launch head.
+            // Interact: Fly + Seal of the recording the ship came out of its last separation in
+            // (MissionVesselRow.InteractHeadId), the one the Recordings tab shows them on; or a
+            // blank cell.
             if (TryResolveCommittedRecording(row.InteractHeadId ?? row.OwnerHeadId,
                     out int reFlyIdx, out Recording reFlyRec))
                 DrawInteractReFly(reFlyRec, reFlyIdx);
@@ -358,10 +356,10 @@ namespace Parsek
         /// Only an interval whose key is a bare recording id can resolve a recording (a later
         /// interval's key is <c>&lt;head&gt;/segN</c> or <c>&lt;key&gt;@dockM</c>), and on an
         /// ordinary row that id IS the vessel row's Interact target, so its Fly / Seal would
-        /// repeat the button one line up: those draw blank. A row stitched across an own-side
-        /// undock ends on its own post-undock head while its launch interval keeps the launch
-        /// head, a different recording no other row of the mission offers (Kerbal X #4 and
-        /// Duna Supply 1 on <c>interbody-route-recorded</c>), so that interval keeps its cell.
+        /// repeat the button one line up: those draw blank. A row whose ship undocked asks for
+        /// its own post-undock recording while its launch interval keeps the launch head, a
+        /// different recording no other row of the mission offers (Kerbal X #4 and Duna Supply 1
+        /// on <c>interbody-route-recorded</c>), so that interval keeps its cell.
         /// Pure.
         /// </summary>
         internal static bool IntervalRowDrawsReFly(MissionVesselRow row, MissionCompositionNode interval)

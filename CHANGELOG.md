@@ -8,6 +8,17 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
+  the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
+- **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
+  stays. (EMPTY-REFLY-LEAVES-A-ROW)
+- **The Missions tab offers Fly and Seal on a ship that let another one undock,** as the Recordings
+  tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
+- **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
+  (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+
+---
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch

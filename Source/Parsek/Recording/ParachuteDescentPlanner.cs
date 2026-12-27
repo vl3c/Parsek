@@ -56,6 +56,11 @@ namespace Parsek
         public double OpenChuteDragFull;
         // Which sums those are: stock, realchute-area, mixed (NaN) or "-"; null when unset.
         public string OpenChuteDragSource;
+        // Seconds until the canopies still opening are full, and the open chutes' summed drag
+        // over them at even times, the first OpenChuteDragNow (ParachuteOpening.SampleSum);
+        // null when none is opening.
+        public double OpeningSeconds;
+        public double[] OpeningDrag;
         // Air density (kg/m^3) at the vessel and at the ground under it; zero or NaN unread.
         public double DensityAtAltitude;
         public double DensityAtTouchdown;
@@ -72,6 +77,8 @@ namespace Parsek
         public double Phase2Rate;
         public double SwitchAltitude;
         public double SwitchUT;
+        // Seconds the canopies still needed to open to full; 0 when none was opening.
+        public double OpeningSeconds;
         public string RateSource;
         // The descent rate under fully open canopies the ground is met at, whether it was
         // estimated from measurements (false: DefaultFullCanopyDescentRate) and whether the
@@ -100,7 +107,9 @@ namespace Parsek
     /// scaled to terminal speed, to fully open chutes and to the air at the ground.
     /// Fully deployed: the trajectory descends at the measured rate, not clamped (below
     /// <see cref="MinDescentRate"/> it is not descending yet and takes
-    /// <see cref="DefaultFullCanopyDescentRate"/>).
+    /// <see cref="DefaultFullCanopyDescentRate"/>). While canopies are still opening to full
+    /// the measured rate is the half open one: the trajectory slows down over the opening to
+    /// the full-canopy rate (<see cref="DescendWhileOpening"/>).
     /// Semi-deployed: the current rate (clamped to
     /// <see cref="MaxSemiDeployedDescentRate"/>, <see cref="DefaultSemiDeployedDescentRate"/>
     /// when not descending) down to the chutes' full-deploy altitude, then the full-canopy
@@ -170,13 +179,16 @@ namespace Parsek
             string rateSource;
             double ut = input.StartUT;
             double altitude = input.Altitude;
+            bool opening = false;
             FullCanopyRateEstimate landing = EstimateFullCanopyRate(input);
             if (input.Canopy == ParachuteCanopyState.Deployed)
             {
                 // The trajectory keeps the measured rate; the touchdown is judged on the
                 // estimate at the ground.
                 rate1 = ResolveDeployedRate(input.VerticalSpeed, out rateSource);
-                rate2 = rate1;
+                opening = SlowsWhileOpening(input, landing, rate1);
+                rate2 = opening ? landing.Rate : rate1;
+                if (opening) rateSource = "measured-opening";
             }
             else
             {
@@ -194,8 +206,10 @@ namespace Parsek
                 else
                 {
                     // Already under the full-deploy altitude: the canopy opens now.
-                    rate1 = rate2;
-                    rateSource = "semi-below-deploy-altitude";
+                    rate1 = ResolveSemiDeployedRate(input.VerticalSpeed, out rateSource);
+                    opening = SlowsWhileOpening(input, landing, rate1);
+                    if (!opening) rate1 = rate2;
+                    rateSource = opening ? "semi-opening" : "semi-below-deploy-altitude";
                 }
             }
 
@@ -206,8 +220,15 @@ namespace Parsek
                 ut = switchUT;
                 altitude = switchAltitude;
             }
+            if (opening)
+            {
+                DescendWhileOpening(input, rate1, rate2, touchdownAltitude, points, ref ut, ref altitude);
+                switchUT = ut;
+                switchAltitude = altitude;
+            }
             double touchdownUT = ut + (altitude - touchdownAltitude) / rate2;
-            points.Add(MakePoint(input, touchdownUT, touchdownAltitude, rate2));
+            if (altitude > touchdownAltitude)
+                points.Add(MakePoint(input, touchdownUT, touchdownAltitude, rate2));
 
             bool survives = landing.Rate <= MaxSafeLandingRate;
             plan = new ParachuteDescentPlan
@@ -231,10 +252,61 @@ namespace Parsek
                 Phase2Rate = rate2,
                 SwitchAltitude = switchAltitude,
                 SwitchUT = switchUT,
+                OpeningSeconds = opening ? input.OpeningSeconds : 0.0,
                 RateSource = rateSource,
                 Points = points,
             };
             return true;
+        }
+
+        /// <summary>Pure: canopies are still opening and will slow the descent from
+        /// <paramref name="rateNow"/>.</summary>
+        private static bool SlowsWhileOpening(
+            ParachuteDescentInput input, FullCanopyRateEstimate landing, double rateNow)
+        {
+            double[] drag = input.OpeningDrag;
+            return landing.Measured
+                && landing.Rate < rateNow
+                && drag != null && drag.Length > 1
+                && IsPositiveFinite(input.OpeningSeconds)
+                && IsPositiveFinite(drag[0])
+                && drag[drag.Length - 1] > drag[0];
+        }
+
+        /// <summary>
+        /// Pure: the descent over the seconds the canopies take to open, one point for each
+        /// drag sample. The speed follows the terminal-speed law on the open canopies' drag
+        /// (v ~ 1 / sqrt(D)), scaled to run from <paramref name="rateNow"/> to
+        /// <paramref name="fullRate"/>. A ship that reaches the ground first ends there: the
+        /// touchdown is judged on the full canopies' rate all the same (owner ruling Q11).
+        /// </summary>
+        private static void DescendWhileOpening(
+            ParachuteDescentInput input, double rateNow, double fullRate, double touchdownAltitude,
+            List<TrajectoryPoint> points, ref double ut, ref double altitude)
+        {
+            double[] drag = input.OpeningDrag;
+            int steps = drag.Length - 1;
+            double dt = input.OpeningSeconds / steps;
+            double endFactor = Math.Sqrt(drag[0] / drag[steps]);
+            double rate = rateNow;
+            for (int i = 1; i <= steps; i++)
+            {
+                double share = (Math.Sqrt(drag[0] / drag[i]) - endFactor) / (1.0 - endFactor);
+                double nextRate = fullRate + (rateNow - fullRate) * share;
+                double mean = 0.5 * (rate + nextRate);
+                double nextAltitude = altitude - mean * dt;
+                if (nextAltitude <= touchdownAltitude)
+                {
+                    ut += (altitude - touchdownAltitude) / mean;
+                    altitude = touchdownAltitude;
+                    points.Add(MakePoint(input, ut, altitude, nextRate));
+                    return;
+                }
+                ut += dt;
+                altitude = nextAltitude;
+                rate = nextRate;
+                points.Add(MakePoint(input, ut, altitude, rate));
+            }
         }
 
         /// <summary>The full-canopy descent rate a touchdown is judged on, and what it read.</summary>
@@ -398,7 +470,7 @@ namespace Parsek
                 "rate2={5:F2} switchAlt={6} switchUT={7} rateSource={8} points={9} " +
                 "landingRate={10:F2} landingRateMeasured={11} safeRate={12:F1} outcome={13} " +
                 "landingSource={14} terminalFactor={15:F3} terminal={16} chuteDragFactor={17:F3} " +
-                "densityFactor={18:F3} density={19}",
+                "densityFactor={18:F3} density={19} openingSeconds={20:F2}",
                 plan.Terminal,
                 plan.TouchdownUT,
                 plan.TouchdownAltitude,
@@ -418,7 +490,8 @@ namespace Parsek
                 plan.TerminalSpeedState ?? "-",
                 plan.ChuteDragFactor,
                 plan.DensityFactor,
-                plan.DensityRead ? "read" : "unread");
+                plan.DensityRead ? "read" : "unread",
+                plan.OpeningSeconds);
         }
 
         private static double ResolveRootOffset(double rootHeight)

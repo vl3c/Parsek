@@ -45,11 +45,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT: a flight that goes on from a committed one logs an error about missing science that is not missing [FILED 2026-12-26 from the owner's Duna flight; career log only, no value changes, low; OPEN]
+## ~~FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT~~: a flight that goes on from a committed one logs an error about missing science that is not missing [FIXED 2026-12-27, not flown yet: unit tests only; a career lane that goes on from a committed flight with sent science would show it; FILED 2026-12-26 from the owner's Duna flight; career log only, no value changes, low; OPEN]
 
-- Seen (`logs/flights/steam-2026-12-26_1644/KSP.log` on the owner's PC, 16:30:14): `Earnings reconciliation (sci): store delta=104.1 vs ledger emitted delta=0.0` and an ERROR dump, for the recording 97621382 of "Duna 6 - RL Probe". The check after the ledger walk in the same frame found no mismatch, and the science total stood right.
-- Cause: the flight went on from the committed recording, so its tree was committed a second time. The recording's three transmissions (32.9, 21.9 and 49.3) were already in the ledger, so this commit added no row for them. `ReconcileEarningsWindow` still counts their events on the one side and only the rows of this commit on the other.
-- Way out: count an event whose row is already in the ledger for the same recording on both sides, or skip a recording that this commit kept whole.
+- What was wrong: a flight that goes on from a committed recording commits it a second time. The recording's three transmissions were already in the ledger, so this commit filed no row for them, while `ReconcileEarningsWindow` still counted their events. The log then said 104.1 science was missing. The values were right all along.
+- Fix (`FoldAlreadyFiledScienceRows`): the check also counts the science rows an earlier commit of the SAME recording filed, each only beside its own event (same recording, same reason, same moment), and with the amount the row credits. An event with no row, a row of another recording and a row with another amount still log the error.
+- Left as it is: the money and reputation half of the check. A second commit whose recording completed a contract or a milestone could log the same kind of false line; no log shows one.
 
 ---
 
@@ -68,19 +68,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## EMPTY-REFLY-LEAVES-A-ROW: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
+## ~~EMPTY-REFLY-LEAVES-A-ROW~~: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FIXED 2026-12-27, not flown yet: RF-25; FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
 
-- After such a merge the Recordings tab shows a closed block, `<ship> (2)`, with the ship's own row (and its `Fly`) inside and a recording with no points beside it. Its span runs from UT 0 to the merge. The attempt replaced nothing, and the Rewind Point and `Fly` stay.
-- Cause: `PruneZeroPointLeaves` takes the empty attempt out of the tree, and `MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree` puts it back 0.2 s later, because the attempt is still in the committed list. It also gets one crew row in the ledger, for UT 0 to the merge.
-- Fix: conclude a retired empty attempt through `SupersedeCommit.ConcludeRetiredProvisional`, as when it is missing from the committed list, instead of the journaled merge. That changes which steps the merge runs, so it waits for the version after 1.0.6. Then RF-25 expects four recordings and can read the button after act 3.
+- What was wrong: `RewindInvoker` puts the attempt into the committed list at its start. The scene-exit prune takes an empty one out of the tree only, so the journaled merge found it in the list, wrote it back into the tree and committed it, with a crew row from UT 0 to the merge. Its awards, if it had any, were not filed.
+- Fix: `MergeDialog.DetachEmptyReFlyAttempt` takes the pruned attempt off the list and out of the trees right after the tree commit, and the session is concluded by `SupersedeCommit.ConcludeRetiredProvisional`, which now also removes the crew rows. One save follows, then the attempt's files go. The Rewind Point and `Fly` stay. An attempt with points, a branch of its own or a second recording takes the journaled merge as before.
+- A crash before the save loads the save from before the merge, with the Re-Fly still live and nothing lost, as after any crash during a Re-Fly; a crash after it loads the finished state. A marker without its attempt is cleared by the load-time sweep. Unit tests: `ReFlyEmptyAttemptMergeTests`.
+- A row that an older version already left in a save stays: a committed recording is not changed.
+- To fly: RF-25 (four recordings, the button after act 3), then S4.1, RFQ-1, RFQ-2, RF-16, MC-7 and S4.4, whose counts are one lower.
 
 ---
 
-## MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
+## ~~MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY~~: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FIXED 2026-12-27, not flown yet: RF-25, whose pictures of the Missions tab show it; FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
 
-- Seen on the injected B9 split: the upper stage is drawn on the launch's row, `B9 Stack`, and that row asks for the buttons of the launch's first recording (`MissionVesselRow.InteractHeadId`), which is no slot of the Rewind Point. The Recordings tab has the ship's own row and shows both buttons.
-- Not affected: a launch that keeps its recording through the separation, also when it was cut in pieces. An undock at another mission's station already hands the row to the ship's own run. By the code a crashed main ship of this shape has the same gap.
-- To decide: point the row at the run it ends on, and check first which real separations record this way.
+- Which separations record this way (`ParsekFlightSplitBrancher`, `BackgroundRecorder.SplitDetection.cs`): every UNDOCK. It ends the recording and gives each half a new one, and the Rewind Point lists those two, so a mother ship that let its lander go had no `Fly` on its Missions row. That is common, not the rare shape this entry took it for. A decouple or a break-up keeps the recording, so an ordinary staging was right, except when an EVA, a boarding or a dock had already moved the ship to a new recording before it. The injected B9 split has the undock's shape.
+- Fix: the row asks for the recording the ship was in as it came out of its last separation (`MissionVesselRowBuilder.ResolveInteractHeadId`), which is the one the Rewind Point lists and the one whose row in the Recordings tab has the buttons. Both tabs ask the same function what to draw, so a safely ended ship shows `Fly` and `Seal`, a crashed one its `Fly` and `Seal`. When two ships of one mission dock, the row that ends there does not take the buttons of the ship that goes on.
 
 ---
 
@@ -579,12 +580,13 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## CHUTE-LANDING-ESTIMATE-WHILE-OPENING: a stage left in the seconds its canopies open to full is predicted to crash [FILED 2026-12-25 from RCH-1 `2026-12-25_0158`; OPEN; recordings, low]
+## ~~CHUTE-LANDING-ESTIMATE-WHILE-OPENING~~: a stage left in the seconds its canopies open to full is predicted to crash [FIXED 2026-12-27, not flown yet: RCH-1 (RealChute) shows the new numbers in its `Chute descent predicted:` lines; a stock lane needs a stage left in the seconds after its full opening; FILED 2026-12-25 from RCH-1 `2026-12-25_0158`; OPEN; recordings, low]
 
-- Seen: at the full opening of a RealChute canopy the prediction read `canopy=Deployed startAlt=1006.7 verticalSpeed=-207.55 terminal=Destroyed`; the ship landed at 9 m/s. The prediction is only an ending when Parsek stops watching the ship in those seconds, so an abandoned stage then ends as a crash where it would have landed. RCH-1's own recording is right.
-- Cause, by code reading: `ParachuteDescentPlanner.EstimateFullCanopyRate` scales the measured fall speed by open area now over full area, and `ParachuteProtoModuleRead.TryReadRealChuteCanopyArea` counts a DEPLOYED canopy as fully open at once. RealChute grows its drag from the half open area to the full one over `deploymentSpeed` seconds (6 on the Mk16; `Parachute.UpdateParachute`, decompiled), so the first second's 207 m/s is taken as the landing speed. With the half open area (0.8 m against 20.7 m across) the same estimate gives about 8 m/s.
-- Stock chutes are counted the same way (`OpenChuteTally.AccumulateChuteDrag` takes `fullyDeployedDrag` as soon as the state is DEPLOYED); check in the decompiled `ModuleParachute` how its drag grows before deciding for them.
-- Fix idea: while a canopy is opening, read its drag now as the share it has reached (time since its full event over its opening time), and let the predicted path slow down over that time instead of keeping the measured speed to the ground. The planner's rules are owner rulings (Q4, Q11, 2026-11-21), which this keeps: the landing speed is still the full canopies' speed.
+- What was wrong: both chute kinds say DEPLOYED at the full-deploy event and grow the drag after it, and Parsek counted the full drag at once. So the half open speed of that second read as the landing speed.
+- RealChute (source, `Parachute.DragDeployment`): t seconds into an opening of T seconds the area is `exp(t - T) * t / T` of the way from the half open one to the full one. It is no straight line: half the time gives 2.5% of it. `deploymentSpeed` is T (6 s on the Mk16) and `time` is t, both saved and public. At the event itself `time` still holds the half open canopy's time for one physics step; `currentArea` of the loaded part tells that.
+- Stock (decompiled `ModuleParachute.FixedUpdate`) does the same: `Lerp(semiDeployedDrag, fullyDeployedDrag, animTime ^ deploymentCurve)`, the drag cubes with it. `animTime` is saved, so an unloaded stage is read too.
+- Fix (`ParachuteOpening`): a canopy that is still opening counts the drag it has reached, so RCH-1's 207.55 m/s now reads as a landing at about 8 m/s. The predicted path slows down over the rest of the opening in four steps and then comes down at the full canopies' speed. The rulings stand: the landing is judged on that speed (Q11) and the stage ends `Landed` or `Splashed` (Q4), also when the ground comes before the canopy is full.
+- Not changed: a canopy opening to HALF still counts as half open at once. A stock and a RealChute canopy open on one ship still read no drag.
 
 ---
 
@@ -720,11 +722,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
+## ~~DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED~~: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FIXED 2026-12-27, not flown yet: unit tests only; FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
 
-- While the live flight holds the dock, `PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree` keeps the crash and touchdown checks off the partner. Discarding the flight drops that evidence. When the partner was the vessel the dock merged away, no vessel carries its launch guid any more, and with a `StockHeldVesselUT` the touchdown check ends in `StockDeleted` (Destroyed, crew dead) although the craft is part of the docked ship.
-- It could happen before at the next commit or FLIGHT entry; since the owner trigger it can come about 2.5 s after the discard.
-- To do first: check in the decompiled dock code which of the two vessels keeps its `Vessel.id`, then show it with a test or a lane.
+- It could happen, and not only after a discard: also when the flight that docked recorded nothing. Stock (decompiled, 1.12.5): `ModuleDockingNode.DockToVessel` couples the port of the ship that is not dominant (`Vessel.GetDominantVessel`: the higher vessel type, then the heavier, then the higher id) to the other, and `Part.Couple` moves its parts over and destroys its `Vessel`, with the `Vessel.id`. An undock gives the piece a new id (`Part.Undock`, `Guid.NewGuid`). So a partner that was absorbed is never seen by its launch guid again, and the fate check ended in `StockDeleted`. The same held for a kerbal under a predicted ending who boards a ship.
+- It reaches further than the entry said: a predicted final orbit (a probe left coasting) runs through the same check, and that is the common ship to dock with.
+- Fix: the couple and boarding events stamp the merged vessel's predicted endings (`Recording.MergedAwayUT`, key `mergedAwayUT`, written only when set), whatever the recorder does. The check then answers `MergedIntoAnotherShip` and leaves the recording as committed; the end spawn stays refused, so no second copy appears beside the merged ship. A rewind or quickload to before the merge forgets the stamp.
+- Tests: `PredictedTouchdownStockFateTests` (`DiscardedDock_AbsorbedCraft_IsNotReadAsStockDeleted` and four beside it), `RecordingCutAndJoinFieldTests`.
+- Left: a ship with a predicted crash that another ship catches before it crashes, in a flight that is then dropped, still ends as the crash. A recording that was wrongly turned to Destroyed by an older version stays so. A lane would dock with a coasting probe that a committed flight left, discard, and read the probe's ending.
 
 ---
 

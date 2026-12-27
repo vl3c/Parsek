@@ -185,7 +185,7 @@ namespace Parsek.Tests
                 "VesselSpawned", "SpawnedVesselPersistentId")
             .Add("goes with the ending in a join; the cut copies it and only a row with an ending reads it",
                 CutFate.BothHalves, JoinFate.LaterWhenSet,
-                "StockHeldVesselUT")
+                "StockHeldVesselUT", "MergedAwayUT")
             .Add("where the vessel split next; moved to the later half when that split is after the cut",
                 CutFate.FirstHalf, JoinFate.Later,
                 "ChildBranchPointId")
@@ -411,6 +411,7 @@ namespace Parsek.Tests
                     to.TerminalStateValue = TerminalState.Landed; Copy(to, from, "SpawnedVesselPersistentId"); break;
                 case "MergeState":
                 case "StockHeldVesselUT":
+                case "MergedAwayUT":
                 case "GroundScienceClusterNode": to.TerminalStateValue = TerminalState.Landed; break;
                 case "RecoveredCrewNames": to.TerminalStateValue = TerminalState.Recovered; break;
                 case "TerminalPredicted":

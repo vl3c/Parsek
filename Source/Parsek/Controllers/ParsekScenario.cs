@@ -1652,6 +1652,37 @@ namespace Parsek
         {
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return;
+            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
+                CollectStockFateBookkeepingRecordings(), loadedWorldUT, kind.ToString());
+        }
+
+        /// <summary>
+        /// <c>onPartCouple</c> or <c>onCrewBoardVessel</c>, whatever the recorder state:
+        /// <paramref name="absorbed"/> (the event's <c>from</c> vessel) stops being a vessel of its
+        /// own now. Its predicted endings note it (<see cref="PredictedTouchdownStockFate.NoteMergedAway"/>).
+        /// Never throws.
+        /// </summary>
+        internal static void NoteStockFateVesselMerged(Vessel absorbed, Vessel into, string how)
+        {
+            if (absorbed == null || into == null || ReferenceEquals(absorbed, into) || absorbed.id == Guid.Empty)
+                return;
+            try
+            {
+                PredictedTouchdownStockFate.NoteMergedAway(
+                    CollectStockFateBookkeepingRecordings(),
+                    absorbed.id.ToString("N", CultureInfo.InvariantCulture),
+                    Planetarium.GetUniversalTime(), how, into.vesselName);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(PredictedTouchdownStockFate.LogTag,
+                    $"Merged vessel not noted: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>Every recording in memory the stock-held and merged-away stamps can sit on.</summary>
+        private static List<Recording> CollectStockFateBookkeepingRecordings()
+        {
             var recordings = new List<Recording>(RecordingStore.CommittedRecordings);
             for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
             {
@@ -1662,8 +1693,7 @@ namespace Parsek
             RecordingTree pending = PendingTreeSlot.PendingTree;
             if (pending?.Recordings != null)
                 recordings.AddRange(pending.Recordings.Values);
-            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
-                recordings, loadedWorldUT, kind.ToString());
+            return recordings;
         }
 
         private void OnLoadFlowPlainRewind(OnLoadContext ctx)

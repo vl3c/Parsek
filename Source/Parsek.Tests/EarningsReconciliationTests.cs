@@ -3294,6 +3294,114 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (sci)"));
         }
 
+        // A flight that goes on from a committed recording commits it again: the science
+        // events are still in the store, the rows already in the ledger.
+        private static GameAction FiledTransmission(double ut, float science, string recordingId)
+        {
+            return new GameAction
+            {
+                UT = ut,
+                Type = GameActionType.ScienceEarning,
+                RecordingId = recordingId,
+                SubjectId = "crewReport@DunaInSpaceHigh" + ut.ToString("F0", CultureInfo.InvariantCulture),
+                Effective = true,
+                ScienceAwarded = science,
+                EffectiveScience = science,
+                Method = ScienceMethod.Transmitted,
+                StartUT = 100f,
+                EndUT = 900f
+            };
+        }
+
+        private static List<GameStateEvent> TwoTransmissions(string recordingId)
+        {
+            return new List<GameStateEvent>
+            {
+                MakeKeyedScienceChanged(200, 100, 132.9, "ScienceTransmission", recordingId),
+                MakeKeyedScienceChanged(300, 132.9, 154.8, "ScienceTransmission", recordingId)
+            };
+        }
+
+        [Fact]
+        public void Reconcile_SecondCommit_ScienceRowsAlreadyInTheLedger_NoWarn()
+        {
+            var events = TwoTransmissions("rec-duna");
+            Ledger.AddAction(FiledTransmission(200, 32.9f, "rec-duna"));
+            Ledger.AddAction(FiledTransmission(300, 21.9f, "rec-duna"));
+
+            LedgerOrchestrator.ReconcileEarningsWindow(
+                events, new List<GameAction>(), 100, 900, "rec-duna");
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (sci)"));
+            Assert.Contains(logLines, l => l.Contains("counted 2 science row(s) totalling 54.8")
+                && l.Contains("rec-duna"));
+        }
+
+        [Fact]
+        public void Reconcile_SecondCommit_OneRecoveryEventPaysSeveralFiledRows_NoWarn()
+        {
+            var events = new List<GameStateEvent>
+            {
+                MakeKeyedScienceChanged(800, 10, 18, "VesselRecovery", "rec-duna")
+            };
+            GameAction first = FiledTransmission(800, 5f, "rec-duna");
+            GameAction second = FiledTransmission(800, 3f, "rec-duna");
+            first.Method = second.Method = ScienceMethod.Recovered;
+            second.SubjectId = "mysteryGoo@DunaSrfLanded";
+            Ledger.AddAction(first);
+            Ledger.AddAction(second);
+
+            LedgerOrchestrator.ReconcileEarningsWindow(
+                events, new List<GameAction>(), 100, 900, "rec-duna");
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (sci)"));
+        }
+
+        // The real mismatches a second commit must still report: an event with no row, a row
+        // of another recording, a row that credits another amount, a row of another reason.
+        [Theory]
+        [InlineData("no-row")]
+        [InlineData("other-recording")]
+        [InlineData("other-amount")]
+        [InlineData("other-reason")]
+        [InlineData("other-moment")]
+        public void Reconcile_SecondCommit_ARealScienceMismatchStillWarns(string kind)
+        {
+            var events = TwoTransmissions("rec-duna");
+            Ledger.AddAction(FiledTransmission(200, 32.9f, "rec-duna"));
+            GameAction second = FiledTransmission(300, 21.9f, "rec-duna");
+            switch (kind)
+            {
+                case "other-recording": second.RecordingId = "rec-other"; break;
+                case "other-amount": second.EffectiveScience = 5f; break;
+                case "other-reason": second.Method = ScienceMethod.Recovered; break;
+                case "other-moment": second.UT = 350; break;
+            }
+            if (kind != "no-row") Ledger.AddAction(second);
+
+            LedgerOrchestrator.ReconcileEarningsWindow(
+                events, new List<GameAction>(), 100, 900, "rec-duna");
+
+            Assert.Contains(logLines, l => l.Contains("Earnings reconciliation (sci)"));
+        }
+
+        [Fact]
+        public void Reconcile_FirstCommit_ItsOwnRowInTheLedgerIsCountedOnce()
+        {
+            var events = TwoTransmissions("rec-duna");
+            var rows = new List<GameAction>
+            {
+                FiledTransmission(200, 32.9f, "rec-duna"),
+                FiledTransmission(300, 21.9f, "rec-duna")
+            };
+            Ledger.AddActions(rows);
+
+            LedgerOrchestrator.ReconcileEarningsWindow(events, rows, 100, 900, "rec-duna");
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (sci)"));
+            Assert.DoesNotContain(logLines, l => l.Contains("that an earlier commit"));
+        }
+
         [Fact]
         public void Reconcile_ScienceWindow_CollapsedLargeUtPersistedSpan_UsesReconstructedWindowForCommitMatch()
         {
