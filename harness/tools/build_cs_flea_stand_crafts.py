@@ -4,9 +4,10 @@
 tails and the zero-force decoupler; all of it applies here unchanged).
 
     CS Flea Two Pods      KD-2: the Jumping Flea plus a stand whose top is a SECOND Mk1 pod
-                          instead of the Stayputnik. Two crewed control sources, so stock's
-                          default crew fills both, and the pad decouple leaves two ships with
-                          one kerbal each.
+                          instead of the Stayputnik. Stock seats a crew in the first
+                          one only (KerbalRoster.DefaultCrewForVessel stops after the first
+                          control part), so the lane seats the second kerbal with the crew
+                          dialog; the pad decouple then leaves two ships with one kerbal each.
     CS Flea Probe Antenna CS-8: the CS Flea Probe with the Communotron 16-S of
                           `CS Flea Antenna.craft` on the booster, so the landed Flea can
                           TRANSMIT (the pod's own antenna is internal and cannot).

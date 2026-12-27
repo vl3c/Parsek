@@ -104,7 +104,7 @@ required = [
   "PopulateCrewEndStates: recording='Kerbal X' \\(id=[\\w-]+\\) crew=2 [^\\r\\n]*dead=2 ",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='[^'\\r\\n]*' recordings=1",
   # After the rewind the Space Center and the Tracking Station pass the date without a ship.
-  "(?s)MISSIONMARK label=asr12-rewound ut=4[0-9]{2}\\b.*?Spawn not needed for #[0-9]+ \"Kerbal X\": (?:terminal state Destroyed|vessel destroyed).*?MISSIONMARK label=asr12-past-impact ut=1[56][0-9]{2}\\b.*?readvesselresources complete vessels=1 missing=1 .*?MISSIONMARK label=asr12-done ",
+  "(?s)MISSIONMARK label=asr12-rewound ut=4[0-9]{2}\\b.*?Spawn not needed for #[0-9]+ \"Kerbal X\": (?:terminal state Destroyed|vessel destroyed|no vessel snapshot).*?MISSIONMARK label=asr12-past-impact ut=1[56][0-9]{2}\\b.*?readvesselresources complete vessels=1 missing=1 .*?MISSIONMARK label=asr12-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

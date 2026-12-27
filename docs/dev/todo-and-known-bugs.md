@@ -95,6 +95,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN: a kerbal who dies in a flight that never left the pad is alive again after a rewind, but the reputation loss is charged a second time [FOUND 2026-12-27 by lane KD-2's first flight; career, low, rare; read from the code, the rewind half not flown; OPEN]
+
+- Seen (`2026-12-27_0450`): a pod blown up on the pad with Jebediah aboard. The recording is thrown away (`tree idle on pad`, nothing moved 30 m), the kerbal stays dead and the 10 reputation stay lost, as stock left them. That part is right: a thrown-away flight leaves the world as it is.
+- The loss is kept as an untagged `StockPoolAdjustment` row at the time of the discard (the rule for money the ledger does not know, game actions design 3.13). A later rewind to before the crash brings the kerbal back alive, since no recording holds his death, while the row stays ahead of the clock and takes the 10 reputation again when the clock reaches it (`committed-value-rule-implementation.md` 2.4, known limits).
+- Ways out: do not throw away a flight in which a kerbal died (a veto beside `TreeMovesHeldKerbalForIdle` in `ParsekFlight.PadEvidence.cs`, and in the pad-failure rule), so that the death and its loss both belong to the flight; or drop such a row together with the death on a rewind. The first changes what a failed launch on the pad leaves in the Missions list, so it is the owner's choice.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.

@@ -4,8 +4,8 @@ id = "KD-2-two-kerbals-die-apart"
 # KD-2: TWO KERBALS DIE AT DIFFERENT MOMENTS OF ONE FLIGHT, ONE ON A SHIP NOT FLOWN.
 #
 # In gameplay terms: a craft with two capsules drops one of them on the pad. The kerbal in the
-# dropped one dies while the player sits in the other; half a minute later the flown kerbal dies
-# too. The flight is committed, rewound to its launch and played forward: each death must take its
+# dropped one dies while the player sits in the other; half a minute later the flown ship lifts off
+# and its kerbal dies too. The flight is committed, rewound to its launch and played forward: each death must take its
 # own reputation at its own moment, no more and no less than KSP took.
 #
 # WHAT COULD BREAK (todos ONE-DEATH-PENALTY-PER-FLIGHT and BACKGROUND-DEATH-NO-PENALTY-ROW, both
@@ -16,12 +16,15 @@ id = "KD-2-two-kerbals-die-apart"
 # which must end within 5 s of the death (KerbalDeathRepPenalty.DeathToEndToleranceSeconds).
 #
 # WHY THESE STEPS. `PartAction explode pid=` is stock's Part.explode on any loaded ship (CI-13 and
-# RVC-1 use it on a ship not flown), so both deaths come at known moments and no hop is needed. The
+# RVC-1 use it on a ship not flown), so both deaths come at known moments. The
 # dropped ship is blown up whole within a second or two, or its recording would not end at the death.
 #
 # HOST cs-career-mun4 (RW-7's): reputation 115.00, crew respawn on after 7200 s (both deaths stay
-# inside it). CRAFT `CS Flea Two Pods` (tools/build_cs_flea_stand_crafts.py): stock's default crew
-# fills both capsules (KerbalRoster.DefaultCrewForVessel).
+# inside it). CRAFT `CS Flea Two Pods` (tools/build_cs_flea_stand_crafts.py). Stock seats a crew in the
+# first control part only (KerbalRoster.DefaultCrewForVessel stops after it; the first flight launched
+# with crew=1), so Bob is put into the second capsule with the crew dialog. The flown ship lights its
+# booster before the last death: a flight that stayed within 30 m of the pad is thrown away
+# (`idle on pad`, the first flight), and nothing would be left to rewind to.
 #
 # NUMBERS READ ON THE FIRST FLIGHT: the size of the two losses (KD-1 measured 9.99 near zero
 # reputation; the curve at 115 is not measured), the recordings count (the flown ship's break-up
@@ -47,8 +50,8 @@ craft = []
 
 [driver]
 kind = "seam"
-# Budget arithmetic: 300 LoadGame + 7 x 120 warps + 2 x (120 GoToEditor + 180 LaunchFromEditor) + 180
-# StartRecording + 120 exit + 300 rewind + 4 x 120 SaveGame + 540 RunTests = 3360.
+# Budget arithmetic: 300 LoadGame + 8 x 120 warps + 120 StockScreen + 60 KscAction + 2 x (120 GoToEditor + 180 LaunchFromEditor) + 180
+# StartRecording + 120 exit + 300 rewind + 4 x 120 SaveGame + 540 RunTests = 3660.
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
@@ -60,6 +63,8 @@ steps = [
 
   # ---- the flight: two capsules, one left standing beside the other ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Two Pods" },       expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Bob Kerman" },      expect = "OK", budget = 60 },
   { cmd = "LaunchFromEditor",                                     label = "f",             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
@@ -72,7 +77,9 @@ steps = [
   { cmd = "MissionMark",    args = { label = "kd2-first-death" },                          expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "${d1.ut+30}", maxRate = "1" },                  expect = "OK", budget = 120 },
 
-  # ---- the second death, on the flown ship ----
+  # ---- the second death, on the flown ship, a few hundred metres up ----
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${f.pid}" }, label = "lift", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${lift.ut+6}", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${f.pid}" }, label = "d2", expect = "OK" },
   { cmd = "MissionMark",    args = { label = "kd2-second-death" },                         expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "${d2.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
@@ -126,6 +133,7 @@ required = [
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
 
   # ---- each capsule has its own kerbal; the first dies on the ship not flown, the second on the flown one ----
+  "launchfromeditor start ship=CS Flea Two Pods parts=11 site=LaunchPad crew=2 ",
   "launchfromeditor complete scene=FLIGHT vessel=CS Flea Two Pods pid=([0-9]+) [\\s\\S]*?partaction applied button=decouple pid=\\1 part='radialDecoupler' partId=[0-9]+ event=Decouple newPid=([1-9][0-9]*) [\\s\\S]*?partaction applied button=explode pid=\\2 part='mk1pod\\.v2' [\\s\\S]*?partaction applied button=explode pid=\\2 part='radialDecoupler' [\\s\\S]*?MISSIONMARK label=kd2-first-death ut=[\\s\\S]*?partaction applied button=explode pid=\\1 part='mk1pod\\.v2' [\\s\\S]*?MISSIONMARK label=kd2-second-death ut=",
 
   # ---- THE CLAIM, 1: the first loss goes to the ship its kerbal died on, and each ship has its own ----
