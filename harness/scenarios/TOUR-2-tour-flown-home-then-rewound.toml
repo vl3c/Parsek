@@ -59,7 +59,7 @@ schema = 1
 # window; (8) wall about 1150 s (CS-4 860 s, plus a rewind, one more editor visit and about
 # 1900 s of rails time), so operator; (9) run tools/flight_efficiency.py after the first green.
 #
-# STATUS: AUTHORED 2026-12-27. NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1142`, 982 s).
 # =====================================================================================
 id = "TOUR-2-tour-flown-home-then-rewound"
 tier = "operator"
@@ -67,7 +67,7 @@ description = "A tour is flown to the end and rewound: on cs-career-mun4 the pla
 instanceProfile = "stock-tree"
 tags = ["TOUR-2", "tourist", "contracts", "contract-complete", "career", "kerbals", "ledger", "rewind",
         "rewind-to-launch", "editor", "mechjeb", "orbit", "reentry", "recovery", "auto-commit",
-        "ground-truth", "ingame-batch", "timeline-ops", "pending-flight"]
+        "ground-truth", "ingame-batch", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
