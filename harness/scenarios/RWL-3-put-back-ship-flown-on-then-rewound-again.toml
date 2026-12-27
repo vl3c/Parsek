@@ -202,7 +202,8 @@ forbidden = [
   "switchclick (?:rejected|refused|failed)",
   # A's own end put a ship back although a later flight uses it, or the last end put back two.
   "(?s)MISSIONMARK label=rwl3-rewound-(?:(?!MISSIONMARK label=rwl3-between ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
-  "(?s)MISSIONMARK label=rwl3-rewound-(?:.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]){2}",
+  # One return writes two of these lines, so this one asks for a second ship.
+  "(?s)MISSIONMARK label=rwl3-rewound-.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=([1-9][0-9]*)\\b.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=(?!\\1\\b)[1-9]",
 ]
 
 [runtime]

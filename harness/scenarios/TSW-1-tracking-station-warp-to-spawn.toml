@@ -29,12 +29,11 @@ tier = "operator"
 # 496, give or take 1 s. The tender may be cut shorter; when it is back is not pinned, only that
 # it is, once. The press comes at 405, on the coast. promisedUT is read from the recording before the
 # press, landedUT from the clock right after it.
-# The Fly click at the end comes after the save, so the recording it takes up is not in the
-# count.
+# The Fly click at the end takes the lab up in a new recording, and the quit saves it: the third.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) ESP-1 has both ships back in the Tracking Station, but
 # its two replays already count spawns by mark; (2) explicit-UT waits; (3) 5 s before the press, 9 s
-# after it; (4)(5) no burn, the coast at 10x as ESP-2 flew it; (6) no retry; (7) two recordings;
+# after it; (4)(5) no burn, the coast at 10x as ESP-2 flew it; (6) no retry; (7) three recordings;
 # (8) operator until flown; (9) owed.
 # READ ON THE FIRST FLIGHT: the lab's ghost has a map vessel at 405 (else `tswarp rejected`), and
 # its promisedUT.
@@ -110,8 +109,8 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-
 allowedAnomalies = []
 
 [expectations.recordings]
-# DERIVED: the lab's and the tender's; a switch resumes a recording, it never starts one.
-count = { min = 2, max = 2 }
+# DERIVED: the lab's, the tender's and the one the Fly click at the end starts.
+count = { min = 3, max = 3 }
 
 # Report-only until the first green flight.
 [expectations.recordings.structure]

@@ -178,7 +178,8 @@ forbidden = [
   "exittomainmenu refused",
   # A back before its time, or twice.
   "(?s)MISSIONMARK label=rwl2-rewound (?:(?!MISSIONMARK label=rwl2-still-flying ).)*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]",
-  "(?s)MISSIONMARK label=rwl2-still-flying (?:.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=[1-9]){2}",
+  # One return writes two of these lines, so this one asks for a second ship.
+  "(?s)MISSIONMARK label=rwl2-still-flying .*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=([1-9][0-9]*)\\b.*?(?:Tracking-station handoff spawned #[0-9]+ \"Jumping Flea\"|[Vv]essel spawn for #[0-9]+ \\(Jumping Flea\\)|Chain tip spawn complete: #[0-9]+ \"Jumping Flea\") pid=(?!\\1\\b)[1-9]",
   # The ghost due in the new process and not drawn, with no reason given.
   "(?s)MISSIONMARK label=rwl2-a ut=.*?startrecording recordingId=([0-9a-f]{8})[0-9a-f]{24} .*?MISSIONMARK label=rwl2-back-(?:(?!MISSIONMARK label=rwl2-still-flying ).)*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:missing:",
 ]
