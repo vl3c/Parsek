@@ -188,6 +188,49 @@ namespace Parsek.Tests
             Assert.Equal("9001 9001 9001 7", MissionNumbersAfterSpawn(9001, null, "0", "junk", "7"));
         }
 
+        // CompoundPart.onStartComplete, the flight branch: the first part that has the target's
+        // craftID and the link's own missionID, or the target's persistentId.
+        private static int StockLinkTarget(ConfigNode vessel, int link)
+        {
+            ConfigNode[] parts = vessel.GetNodes("PART");
+            ConfigNode data = parts[link].GetNode("PARTDATA");
+            return System.Array.FindIndex(parts, p =>
+                p.GetValue("cid") == data.GetValue("tgt") && p.GetValue("mid") == parts[link].GetValue("mid")
+                || data.GetValue("tpersID") != "0" && p.GetValue("persistentId") == data.GetValue("tpersID"));
+        }
+
+        [Theory]
+        [InlineData("7 8", "102", 1)]      // a strut across two docked modules
+        [InlineData("7 0", "102", 1)]      // to a part that came out of an inventory
+        [InlineData("7 7", "0", 1)]        // within one launch, as built in the editor
+        [InlineData("7 8", "0", -1)]       // no target known: stock finds none before the spawn either
+        [InlineData("7 8", "999", -1)]     // a target that is not on this ship
+        public void PutBackShip_KeepsItsStrutsAndFuelLines(string mids, string targetPid, int expected)
+        {
+            ConfigNode node = ShipWithMissionNumbers(mids.Split(' '));
+            ConfigNode[] parts = node.GetNodes("PART");
+            parts[0].AddValue("cid", "11");
+            parts[1].AddValue("cid", "12");
+            ConfigNode data = parts[0].AddNode("PARTDATA");
+            data.AddValue("tgt", "12");
+            data.AddValue("tpersID", targetPid);
+            Assert.Equal(expected, StockLinkTarget(node, 0));
+
+            uint fresh = 5000;
+            Dictionary<uint, uint> pidMap = VesselSnapshotOps.RegeneratePartIdentities(node, () => fresh++, () => fresh++, 9001);
+            int rewritten = VesselSnapshotOps.RemapCompoundPartTargets(node, pidMap);
+
+            Assert.Equal(expected, StockLinkTarget(node, 0));
+            Assert.Equal(targetPid == "102" ? 1 : 0, rewritten);
+        }
+
+        [Fact]
+        public void RemapCompoundPartTargets_NothingToRemap_ReturnsZero()
+        {
+            Assert.Equal(0, VesselSnapshotOps.RemapCompoundPartTargets(null, new Dictionary<uint, uint> { { 1u, 2u } }));
+            Assert.Equal(0, VesselSnapshotOps.RemapCompoundPartTargets(ShipWithMissionNumbers("7"), new Dictionary<uint, uint>()));
+        }
+
         [Fact]
         public void DescribeMissionNumbers_ListsEachOnce()
         {

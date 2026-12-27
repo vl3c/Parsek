@@ -846,6 +846,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Carries regenerated part persistentIds (<paramref name="pidMap"/>: old -> new, from
+        /// <see cref="RegeneratePartIdentities"/>) into the target of every strut and fuel line
+        /// (<c>PARTDATA</c> <c>tpersID</c>). Stock <c>CompoundPart.onStartComplete</c> finds the
+        /// target by <c>craftID</c> and <c>missionID</c>, and by this persistentId when the two
+        /// parts are of different launches: a stale one leaves a strut between two docked modules
+        /// loose. A zero value or one the map does not hold is left alone. Returns the values
+        /// rewritten. Pure.
+        /// </summary>
+        internal static int RemapCompoundPartTargets(ConfigNode spawnNode, Dictionary<uint, uint> pidMap)
+        {
+            if (spawnNode == null || pidMap == null || pidMap.Count == 0) return 0;
+            int count = 0;
+            foreach (ConfigNode partNode in spawnNode.GetNodes("PART"))
+                foreach (ConfigNode dataNode in partNode.GetNodes("PARTDATA"))
+                    RemapPidValue(dataNode, "tpersID", pidMap, ref count);
+            return count;
+        }
+
+        /// <summary>
         /// Carries regenerated part flightIDs (<paramref name="uidMap"/>: old -> new, from
         /// <see cref="RegeneratePartIdentities"/>) into every stock external command seat's
         /// <c>occupantID</c>. Stock <c>KerbalSeat.OnSave</c> writes the seated kerbal's part

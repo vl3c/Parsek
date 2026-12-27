@@ -350,6 +350,9 @@ namespace Parsek
             if (pidMap.Count > 0)
                 roboticsPatched = VesselSnapshotOps.PatchRoboticsReferences(spawnNode, pidMap);
 
+            // Struts and fuel lines name a part of another launch by persistentId.
+            int linkTargetsRemapped = VesselSnapshotOps.RemapCompoundPartTargets(spawnNode, pidMap);
+
             // Dock records name parts by flightID: carry the regenerated uids into them, and
             // into the dock-absorb rows, so an undock of the spawned stack is recognized.
             int dockRefsRemapped = VesselNameSpawn.RemapDockRecordUids(spawnNode, uidMap);
@@ -369,7 +372,8 @@ namespace Parsek
                 $" scienceDataRemapped={scienceDataRemapped}" +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
-                $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}");
+                $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +
+                $" linkTargetsRemapped={linkTargetsRemapped}");
             return uidMap;
         }
 
