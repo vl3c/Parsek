@@ -124,10 +124,12 @@ namespace Parsek
 
     /// <summary>
     /// One mission a player flies in a loop (<c>LOOP</c>, design 6.1, 7.7), from <see cref="FromUT"/> up to
-    /// <see cref="UntilUT"/>. Launch number n (from 0) leaves at <see cref="FirstUT"/> + n x
-    /// <see cref="EverySeconds"/> and shows the flown flight from <see cref="StartUT"/> on. A changed loop is a
-    /// new row, and the one before it keeps the date of the change, so an old date shows what flew then.
-    /// Nothing in it moves with the clock: a row is shared once, never once for each launch.
+    /// <see cref="UntilUT"/>. A changed loop is a new row, and the one before it keeps the date of the change, so an
+    /// old date shows what flew then. Of two kinds. The plain one is the flown flight again: launch number n (from 0)
+    /// leaves at <see cref="FirstUT"/> + n x <see cref="EverySeconds"/> and shows it from <see cref="StartUT"/> on. The
+    /// listed one (<see cref="IsListed"/>) says each launch by itself (<see cref="Launches"/>), in one of a few
+    /// <see cref="Ways"/>, and leaves the plain one's four fields empty. A plain row is shared once; a listed one again
+    /// when its launches run low (<see cref="LoopLaunches"/>), never once for each launch.
     /// </summary>
     internal sealed class StandingLoop
     {
@@ -140,6 +142,24 @@ namespace Parsek
         /// <summary>When it was turned off, changed or deleted; null while it flies.</summary>
         internal double? UntilUT;
         internal readonly List<StandingLoopShip> Ships = new List<StandingLoopShip>();
+        internal readonly List<StandingLoopWay> Ways = new List<StandingLoopWay>();
+        /// <summary>In order of date, one over before the next leaves.</summary>
+        internal readonly List<StandingLoopLaunch> Launches = new List<StandingLoopLaunch>();
+
+        internal bool IsListed => Launches.Count > 0;
+
+        /// <summary>The first launch it tells of.</summary>
+        internal double FirstLaunchUT => IsListed ? Launches[0].UT : FirstUT;
+
+        /// <summary>Every recording it shows.</summary>
+        internal IEnumerable<string> RecordingIds()
+        {
+            foreach (StandingLoopShip ship in Ships)
+                yield return ship.RecordingId;
+            foreach (StandingLoopWay way in Ways)
+                foreach (StandingLoopWayShip ship in way.Ships)
+                    yield return ship.RecordingId;
+        }
 
         internal static int Compare(StandingLoop a, StandingLoop b)
         {
@@ -156,5 +176,64 @@ namespace Parsek
         internal double EndUT;
         /// <summary>How long the ship is drawn on where its recording left it: <see cref="EndUT"/>, or later.</summary>
         internal double DrawnUntilUT;
+    }
+
+    /// <summary>
+    /// One launch of a listed loop (<c>LAUNCH</c>): at <see cref="UT"/> + s the ships are where <see cref="Way"/> says for
+    /// s, all turned by <see cref="TurnDegrees"/> eastward about the axis of the body they are at.
+    /// </summary>
+    internal sealed class StandingLoopLaunch
+    {
+        internal double UT;
+        internal double TurnDegrees;
+        /// <summary>Which of <see cref="StandingLoop.Ways"/>.</summary>
+        internal int Way;
+        /// <summary>Orbits this launch flies in place of recorded ones, which the parts of the way name by their place here.
+        /// They are read at the recorded dates too; their first and last dates are not told.</summary>
+        internal readonly List<OrbitSegment> Orbits = new List<OrbitSegment>();
+    }
+
+    /// <summary>How launches fly (<c>WAY</c>): which recordings, and which part of each when. Many launches share one.</summary>
+    internal sealed class StandingLoopWay
+    {
+        internal readonly List<StandingLoopWayShip> Ships = new List<StandingLoopWayShip>();
+
+        /// <summary>From the launch until nothing of it is drawn any more.</summary>
+        internal double Seconds
+        {
+            get
+            {
+                double seconds = 0.0;
+                foreach (StandingLoopWayShip ship in Ships)
+                    seconds = System.Math.Max(seconds, ship.Parts[ship.Parts.Count - 1].UntilSeconds);
+                return seconds;
+            }
+        }
+    }
+
+    /// <summary>One recording of a way (<c>SHIP</c>). Between two parts, and outside them, it is not drawn.</summary>
+    internal sealed class StandingLoopWayShip
+    {
+        internal string RecordingId;
+        internal readonly List<StandingLoopPart> Parts = new List<StandingLoopPart>();
+    }
+
+    /// <summary>
+    /// For <see cref="Seconds"/> from <see cref="AfterSeconds"/> after the launch on, the ship is where its recording had it
+    /// round its body from <see cref="RecordedUT"/> on: in space, not over the ground, and turned.
+    /// </summary>
+    internal struct StandingLoopPart
+    {
+        internal double AfterSeconds;
+        internal double RecordedUT;
+        internal double Seconds;
+        /// <summary>Beside the turn of the launch.</summary>
+        internal double TurnDegrees;
+        /// <summary>It stays at <see cref="RecordedUT"/> and goes round with the ground, from the turn it begins with on.</summary>
+        internal bool Stands;
+        /// <summary>Which of the launch's orbits it flies in place of the recording; -1 for the recording itself.</summary>
+        internal int Orbit;
+
+        internal double UntilSeconds => AfterSeconds + Seconds;
     }
 }

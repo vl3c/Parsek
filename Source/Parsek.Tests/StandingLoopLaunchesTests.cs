@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Parsek.Tests.Generators;
+using Xunit;
+using static Parsek.Tests.Generators.StandingBuilder;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The loops of a standing that list their launches (multiplayer R7-12; design 6.1): read back to the last digit, a wrong
+    /// one dropped alone, and passed over by a build that knows plain loops only.
+    /// </summary>
+    public class StandingLoopLaunchesTests
+    {
+        private static Standing Read(byte[] bytes)
+        {
+            Standing standing;
+            string reason;
+            Assert.True(StandingCodec.TryRead(bytes, out standing, out reason), reason);
+            return standing;
+        }
+
+        private static byte[] With(params Action<ConfigNode>[] rows)
+        {
+            ConfigNode file = Node();
+            ConfigNode loops = file.GetNode("STANDING").AddNode("LOOPS");
+            foreach (Action<ConfigNode> row in rows)
+                row(loops);
+            return Bytes(file);
+        }
+
+        /// <summary>Two launches of one way: the ship on its way out as recorded, then on an orbit of the launch's own, then
+        /// waiting on the ground; and a dropped stage.</summary>
+        private static Action<ConfigNode> Listed(string from = "2000", string until = "", Action<ConfigNode> change = null)
+        {
+            return loops =>
+            {
+                ConfigNode row = loops.AddNode("LOOP");
+                row.AddValue("kind", "listed");
+                row.AddValue("tree", TreeId);
+                row.AddValue("fromUT", from);
+                row.AddValue("untilUT", until);
+                ConfigNode way = row.AddNode("WAY");
+                ConfigNode ship = way.AddNode("SHIP");
+                ship.AddValue("recordingId", RecId(1));
+                ship.AddValue("part", "0 10.25 100.5 0 -");
+                ship.AddValue("part", "100.5 110.75 1000 0 0");
+                ship.AddValue("part", "1100.5 1110.75 50 -12.5 stands");
+                ConfigNode stage = way.AddNode("SHIP");
+                stage.AddValue("recordingId", RecId(2));
+                stage.AddValue("part", "290 300 20 0 -");
+                foreach (string at in new[] { "2000.5", "78511.795550203766" })
+                {
+                    ConfigNode launch = row.AddNode("LAUNCH");
+                    launch.AddValue("ut", at);
+                    launch.AddValue("turn", "-161.81897363612165");
+                    launch.AddValue("way", "0");
+                    launch.AddValue("orbit", "Kerbin 25461697.473852672 0.95272807375115343 24.357678121316603 65.720480827424041 11.516826253518882 2.5162303370687873 170969.68711349694");
+                }
+                change?.Invoke(row);
+            };
+        }
+
+        private static string Text(StandingLoop l)
+        {
+            return FormattableString.Invariant($"{l.TreeId} {l.FromUT:R} {l.UntilUT:R}: ")
+                + string.Join("; ", l.Ways.Select(w => string.Join(", ", w.Ships.Select(s => s.RecordingId.Substring(30) + string.Concat(s.Parts.Select(p =>
+                    FormattableString.Invariant($" [{p.AfterSeconds:R} {p.RecordedUT:R} {p.Seconds:R} {p.TurnDegrees:R} {p.Stands} {p.Orbit}]")))))))
+                + " | " + string.Join(", ", l.Launches.Select(n => FormattableString.Invariant($"{n.UT:R} {n.TurnDegrees:R} {n.Way}")
+                    + string.Concat(n.Orbits.Select(o => FormattableString.Invariant(
+                        $" {o.bodyName} {o.semiMajorAxis:R} {o.eccentricity:R} {o.inclination:R} {o.longitudeOfAscendingNode:R} {o.argumentOfPeriapsis:R} {o.meanAnomalyAtEpoch:R} {o.epoch:R}")))));
+        }
+
+        [Fact]
+        public void EveryNumber_IsRead()
+        {
+            Standing s = Read(With(Listed()));
+            Assert.Empty(s.LoopsPassedOver);
+            StandingLoop loop = Assert.Single(s.Loops);
+            Assert.True(loop.IsListed);
+            const string orbit = " Kerbin 25461697.473852672 0.95272807375115343 24.357678121316603 65.720480827424041 11.516826253518882 2.5162303370687873 170969.68711349694";
+            Assert.Equal(TreeId + " 2000 : 01 [0 10.25 100.5 0 False -1] [100.5 110.75 1000 0 False 0] [1100.5 1110.75 50 -12.5 True -1], 02 [290 300 20 0 False -1]"
+                + " | 2000.5 -161.81897363612165 0" + orbit + ", 78511.795550203766 -161.81897363612165 0" + orbit, Text(loop));
+            Assert.Equal(1150.5, loop.Ways[0].Seconds);
+            Assert.Equal(6, StandingCodec.LoopRows(loop));
+        }
+
+        [Fact]
+        public void ItComesBackAsWritten_OnEveryPc()
+        {
+            Standing s = Read(With(Listed("2000", "3000"), Listed("3000", change: r => r.GetNodes("LAUNCH")[1].SetValue("orbit",
+                "Planet Nine -1E+17 1.5 0.1 0 1E-300 -2.5 1000000000.3"))));
+            Assert.Empty(s.LoopsPassedOver);
+            Assert.Equal("Planet Nine", s.Loops[1].Launches[1].Orbits[0].bodyName);
+            byte[] bytes = StandingCodec.Write(s, 1);
+            Standing back = Read(bytes);
+            Assert.Equal(s.Loops.Select(Text), back.Loops.Select(Text));
+            Assert.Equal(StandingCodec.Digest(s), StandingCodec.Digest(back));
+            StandingDigestTests.UnderOddCulture(() =>
+            {
+                Assert.Equal(bytes, StandingCodec.Write(s, 1));
+                Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+            });
+        }
+
+        /// <summary>
+        /// The build before this one reads the kind first and passes over every kind but "even", whatever else the row holds.
+        /// This one does the same with a kind it does not know, by the same line.
+        /// </summary>
+        [Fact]
+        public void ABuildThatDoesNotKnowTheKind_DropsThatLoopAlone()
+        {
+            Standing s = Read(With(Listed("2000", "3000", r => r.SetValue("kind", "listed-too")), l => AddLoop(l, "3000")));
+            Assert.Equal(new[] { "unknown-kind:listed-too" }, s.LoopsPassedOver);
+            Assert.False(Assert.Single(s.Loops).IsListed);
+            Assert.Equal(2, s.Recordings.Count);
+        }
+
+        [Theory]
+        [InlineData("", "tree", "../x", "unsafe-id:tree")]
+        [InlineData("", "fromUT", "NaN", "bad-number:fromUT")]
+        [InlineData("", "untilUT", "1999", "bad-value:untilUT")]
+        [InlineData("WAY/SHIP", "recordingId", "0000000000000000000000000000000f", "not-shared:0000000000000000000000000000000f")]
+        [InlineData("WAY/SHIP", "recordingId", "00000000000000000000000000000002", "duplicate:SHIP")]
+        [InlineData("WAY/SHIP", "part", "0 NaN 100.5 0 -", "bad-number:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 Infinity 0 -", "bad-number:part")]
+        [InlineData("WAY/SHIP", "part", "0 10,25 100.5 0 -", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "-1 10.25 100.5 0 -", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 0 0 -", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 -5 0 -", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.6 0 -", "bad-value:part")] // into the next one
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 361 -", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 -1", "bad-value:part")]
+        [InlineData("WAY/SHIP", "part", "0 10.25 100.5 0 1", "bad-value:orbit")] // an orbit the launches do not have
+        [InlineData("LAUNCH", "ut", "", "missing:ut")]
+        [InlineData("LAUNCH", "ut", "NaN", "bad-number:ut")]
+        [InlineData("LAUNCH", "ut", "78000", "bad-value:ut")] // still under way when the next one leaves
+        [InlineData("LAUNCH", "ut", "90000", "bad-value:ut")] // after the next one
+        [InlineData("LAUNCH", "turn", "-400", "bad-value:turn")]
+        [InlineData("LAUNCH", "way", "1", "bad-value:way")]
+        [InlineData("LAUNCH", "way", "-1", "bad-value:way")]
+        [InlineData("LAUNCH", "orbit", "Kerbin 25461697 0.95 24 65 11 2.5", "bad-value:orbit")]
+        [InlineData("LAUNCH", "orbit", "Kerbin 25461697 0.95 24 65 11 2.5 NaN", "bad-number:orbit")]
+        [InlineData("LAUNCH", "orbit", "Kerbin -25461697 0.95 24 65 11 2.5 100", "bad-value:orbit")]
+        [InlineData("LAUNCH", "orbit", "Kerbin 25461697 1.5 24 65 11 2.5 100", "bad-value:orbit")]
+        [InlineData("LAUNCH", "orbit", "Kerbin 25461697 -0.5 24 65 11 2.5 100", "bad-value:orbit")]
+        public void OneWrongValue_CostsThatLoopAlone(string path, string key, string value, string why)
+        {
+            Standing s = Read(With(Listed("2000", "3000", row =>
+            {
+                foreach (string name in path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries))
+                    row = row.GetNode(name);
+                row.SetValue(key, value, true);
+            }), Listed("3000")));
+            Assert.Equal(new[] { why }, s.LoopsPassedOver);
+            Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
+        }
+
+        [Theory]
+        [InlineData("WAY", "missing:LAUNCH")]
+        [InlineData("LAUNCH", "missing:LAUNCH")]
+        [InlineData("WAY/SHIP", "missing:SHIP")]
+        [InlineData("WAY/SHIP/part", "missing:part")]
+        public void ARowWithNothingToShow_IsPassedOver(string path, string why)
+        {
+            Standing s = Read(With(Listed(change: row =>
+            {
+                string[] names = path.Split('/');
+                for (int i = 0; i + 1 < names.Length; i++)
+                    row = row.GetNode(names[i]);
+                row.RemoveNodes(names[names.Length - 1]);
+                row.RemoveValues(names[names.Length - 1]);
+            })));
+            Assert.Equal(new[] { path == "WAY" ? "bad-value:way" : why }, s.LoopsPassedOver);
+        }
+
+        [Fact]
+        public void MoreThanTheMost_IsPassedOver()
+        {
+            Action<ConfigNode, int> launches = (row, count) =>
+            {
+                for (int i = 2; i < count; i++)
+                {
+                    ConfigNode last = row.GetNodes("LAUNCH")[1].CreateCopy();
+                    last.SetValue("ut", (78511.795550203766 + 2000.0 * i).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    row.AddNode(last);
+                }
+            };
+            Assert.Equal(StandingCodec.MaxLoopLaunches, Read(With(Listed(change: r => launches(r, StandingCodec.MaxLoopLaunches)))).Loops.Single().Launches.Count);
+            Assert.Equal(new[] { "bad-value:ut" }, Read(With(Listed(change: r => launches(r, StandingCodec.MaxLoopLaunches + 1)))).LoopsPassedOver);
+            Assert.True(LoopLaunches.MostAhead + LoopLaunches.MostPast < StandingCodec.MaxLoopLaunches);
+            Assert.Equal(new[] { "bad-value:part" }, Read(With(Listed(change: r =>
+            {
+                ConfigNode stage = r.GetNode("WAY").GetNodes("SHIP")[1];
+                for (int i = 1; i <= StandingCodec.MaxLoopParts; i++)
+                    stage.AddValue("part", (290 + 20 * i) + " 300 20 0 -");
+            }))).LoopsPassedOver);
+        }
+
+        /// <summary>Of a plain and a listed loop of one mission only one can fly at a date.</summary>
+        [Fact]
+        public void TheTwoKinds_ShareTheDates()
+        {
+            Standing s = Read(With(l => AddLoop(l, "2000", "3000"), Listed("2999", "4000"), Listed("3000"), l => AddLoop(l, "9000")));
+            Assert.Equal(new[] { "loops-overlap", "loops-overlap" }, s.LoopsPassedOver);
+            Assert.Equal(new[] { false, true }, s.Loops.Select(l => l.IsListed));
+        }
+    }
+}

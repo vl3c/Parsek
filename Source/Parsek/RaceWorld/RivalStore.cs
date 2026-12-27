@@ -48,6 +48,8 @@ namespace Parsek
         /// </summary>
         internal const int MaxLoopShipsPerRival = 300;
         internal const string NotLoopedNoFlight = "no-flight";
+        /// <summary>A loop with a list of its launches.</summary>
+        internal const string NotLoopedListed = "listed";
         internal const string NotLoopedUnplayable = "unplayable";
 
         private readonly List<RivalLoopShip> loopShips = new List<RivalLoopShip>();
@@ -211,6 +213,13 @@ namespace Parsek
             var ships = new Dictionary<string, RivalLoopShip>(StringComparer.Ordinal);
             // At the limit a loop that has ended gives way to one that flies.
             foreach (StandingLoop loop in standing.Loops.OrderByDescending(l => l.UntilUT ?? double.PositiveInfinity))
+            {
+                // Read, and not drawn yet: its flight shows once.
+                if (loop.IsListed)
+                {
+                    Count(notLooped, NotLoopedListed, 1);
+                    continue;
+                }
                 foreach (StandingLoopShip row in loop.Ships)
                 {
                     if (!ships.TryGetValue(row.RecordingId, out RivalLoopShip ship))
@@ -229,6 +238,7 @@ namespace Parsek
                     ship.Add(loop, row, row.DrawnUntilUT > row.EndUT
                         ? RivalLeftover.DrawnOnUntilUT(ship.AsFlown.Header, row.DrawnUntilUT, bodies) : row.DrawnUntilUT);
                 }
+            }
         }
 
         private void Add(RivalFlightHeader header, StandingRecording row, string cacheDir, RivalPayloadFiles here, IRaceFolder folder)
