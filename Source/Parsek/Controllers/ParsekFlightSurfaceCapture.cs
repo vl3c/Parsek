@@ -565,7 +565,8 @@ namespace Parsek
             if (verdict != ForeignInventoryTransferVerdict.Adopt
                 && verdict != ForeignInventoryTransferVerdict.AppendToMember)
             {
-                ParsekLog.Verbose("Flight", ForeignInventoryTransfer.FormatSkipLog(
+                ParsekLog.VerboseRateLimited("Flight", "foreign-inventory-skip-" + verdict + "-" + changedPid,
+                    ForeignInventoryTransfer.FormatSkipLog(
                     verdict, changedPid, activePid, partNameAfter, slot));
                 return;
             }
