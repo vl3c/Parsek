@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
+            KeepsFarBurns = MeetsMoonsBesideTheGround = !timing.IsOf106 && !mission.IsRouteOwned;
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -83,6 +83,10 @@ namespace Parsek
         /// Off for the launches of 1.0.6, and for a supply route: its deliveries are counted by launches it has no
         /// date to change from.</summary>
         internal readonly bool KeepsFarBurns;
+
+        /// <summary>A flight past other planets that touches the ground of one of them is aimed at the moon there that comes round
+        /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>). Off as <see cref="KeepsFarBurns"/> is.</summary>
+        internal readonly bool MeetsMoonsBesideTheGround;
 
         /// <summary>A loop whose interval nobody set sends its next ship when the last one has ended. Off, it sends one
         /// every 10 s or up to 20 at once, as before 1.0.7. A route's owner always sets the interval.</summary>

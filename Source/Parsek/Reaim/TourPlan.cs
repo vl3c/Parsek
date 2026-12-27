@@ -410,6 +410,31 @@ namespace Parsek.Reaim
                 && !moon.StandsAlikeAllRound ? moon.Name : null;
         }
 
+        /// <summary>
+        /// The one moon that <paramref name="piece"/> comes to or leaves on a flight that touches the ground of its planet, where that
+        /// moon goes round with the ground (Ike): it is then never further from the turned path than its stretched orbit takes it, which
+        /// the coasts to and from it can make up for. Null for any other piece: a moon at its own pace is where the ground does not say.
+        /// </summary>
+        internal string MoonBesideTheGround(int piece, ITourBodies bodies)
+        {
+            TourPiece at = Pieces[piece];
+            string moon = null;
+            bool ground = false;
+            foreach (TourTie tie in at.Ties)
+            {
+                if (tie.Ground && tie.Body == at.Planet)
+                    ground = true;
+                else if (tie.IsExact || (moon != null && moon != tie.Body))
+                    return null;
+                else
+                    moon = tie.Body;
+            }
+            if (!ground || moon == null || at.Station != null || piece == 0 && LowOrbit != null)
+                return null;
+            TourBody body = bodies.Find(moon), planet = bodies.Find(at.Planet);
+            return body != null && planet != null && body.Parent == at.Planet && OrbitArrivalTurn.KeepsItsSide(body.LapSeconds, planet.DaySeconds) ? moon : null;
+        }
+
         /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
         internal bool PassesAMoonAtHome { get; private set; }
 
