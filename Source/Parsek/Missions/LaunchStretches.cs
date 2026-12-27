@@ -179,11 +179,11 @@ namespace Parsek
             foreach (int index in ShownRows())
             {
                 var ship = new LaunchShip { RecordingId = rows[index].RecordingId };
-                List<Part> parts = ReadParts(index, clock);
+                List<ShownPart> parts = ReadParts(index, clock);
                 if (refusal != null)
                     return drawn;
                 JoinLaps(parts);
-                foreach (Part part in parts)
+                foreach (ShownPart part in parts)
                     AddTo(ship.Stretches, part);
                 if (ship.Stretches.Count == 0)
                     continue;
@@ -259,7 +259,7 @@ namespace Parsek
         // ------------------------------------------------------------------ one recording
 
         /// <summary>How the game draws a recording at one date.</summary>
-        private struct Look
+        private struct ShownAt
         {
             internal double UT;
             internal bool IsDrawn;
@@ -273,16 +273,16 @@ namespace Parsek
             internal double GroundTurn => TurnDegrees - (UT - RecordedUT) * DegreesPerSecond;
         }
 
-        private struct Part
+        private struct ShownPart
         {
-            internal Look From;
+            internal ShownAt From;
             internal double FromUT, UntilUT;
             internal bool Stands;
         }
 
-        private List<Part> ReadParts(int index, List<ClockPart> clock)
+        private List<ShownPart> ReadParts(int index, List<ClockPart> clock)
         {
-            var parts = new List<Part>();
+            var parts = new List<ShownPart>();
             List<double> changes = RecordedChanges(rows[index]);
             for (int c = 0; c < clock.Count && refusal == null; c++)
             {
@@ -336,7 +336,7 @@ namespace Parsek
             }
         }
 
-        private void Split(int index, double fromUT, in Look first, double untilUT, in Look last, List<Part> parts)
+        private void Split(int index, double fromUT, in ShownAt first, double untilUT, in ShownAt last, List<ShownPart> parts)
         {
             if (refusal != null)
                 return;
@@ -345,12 +345,12 @@ namespace Parsek
                 refusal = TooManyParts;
                 return;
             }
-            Look middle = LookAt(index, 0.5 * (fromUT + untilUT));
+            ShownAt middle = LookAt(index, 0.5 * (fromUT + untilUT));
             bool stands;
             if (IsSame(first, middle, out stands) && IsSame(middle, last, out bool stillStands) && stands == stillStands)
             {
                 if (first.IsDrawn)
-                    parts.Add(new Part { From = first, FromUT = fromUT, UntilUT = untilUT, Stands = stands });
+                    parts.Add(new ShownPart { From = first, FromUT = fromUT, UntilUT = untilUT, Stands = stands });
                 return;
             }
             if (untilUT - fromUT < EdgeSeconds)
@@ -359,7 +359,7 @@ namespace Parsek
             Split(index, middle.UT, middle, untilUT, last, parts);
         }
 
-        private bool IsSame(in Look a, in Look b, out bool stands)
+        private bool IsSame(in ShownAt a, in ShownAt b, out bool stands)
         {
             stands = false;
             if (a.IsDrawn != b.IsDrawn)
@@ -385,9 +385,9 @@ namespace Parsek
 
         // ------------------------------------------------------------------ what the game says
 
-        private Look LookAt(int index, double ut)
+        private ShownAt LookAt(int index, double ut)
         {
-            var look = new Look { UT = ut };
+            var look = new ShownAt { UT = ut };
             Recording rec = rows[index];
             double at;
             if (refusal != null || !TrySampleUT(index, rec, ut, out at) || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
@@ -415,7 +415,7 @@ namespace Parsek
             return look;
         }
 
-        private Look Refuse(Look look, string why, Recording rec, double at)
+        private ShownAt Refuse(ShownAt look, string why, Recording rec, double at)
         {
             refusal = refusal ?? string.Format(CultureInfo.InvariantCulture, "{0}:{1}@{2:F1}", why, rec.RecordingId, at);
             return look;
@@ -533,11 +533,11 @@ namespace Parsek
         /// More laps on a closed orbit are the recorded lap again and again on the clock; the ship flies on round the
         /// same orbit, so they are one part with the date running on.
         /// </summary>
-        private void JoinLaps(List<Part> parts)
+        private void JoinLaps(List<ShownPart> parts)
         {
             for (int i = 0; i + 1 < parts.Count;)
             {
-                Part a = parts[i], b = parts[i + 1];
+                ShownPart a = parts[i], b = parts[i + 1];
                 double apart = (b.FromUT - RecordedAtStart(b)) - (a.FromUT - RecordedAtStart(a));
                 double lap = a.From.On.HasValue ? LapSeconds(a.From.On.Value) : double.NaN;
                 if (a.Stands || b.Stands || !b.From.On.HasValue || !a.From.On.HasValue || !IsSameOrbit(a.From.On.Value, b.From.On.Value)
@@ -559,9 +559,9 @@ namespace Parsek
                 ? 2.0 * Math.PI * Math.Sqrt(orbit.semiMajorAxis * orbit.semiMajorAxis * orbit.semiMajorAxis / bodies.GravParameter(orbit.bodyName))
                 : double.NaN;
 
-        private static double RecordedAtStart(in Part part) => part.Stands ? part.From.RecordedUT : part.From.RecordedUT - (part.From.UT - part.FromUT);
+        private static double RecordedAtStart(in ShownPart part) => part.Stands ? part.From.RecordedUT : part.From.RecordedUT - (part.From.UT - part.FromUT);
 
-        private static void AddTo(List<LaunchStretch> stretches, in Part part)
+        private static void AddTo(List<LaunchStretch> stretches, in ShownPart part)
         {
             var next = new LaunchStretch
             {
