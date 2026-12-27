@@ -109,6 +109,9 @@ namespace Parsek.TestCommands
                     payload = TestCommandBoardReadback.BuildPayload(
                         RaceRuntime.Current?.Board, RaceSession.Current?.Manifest);
                     break;
+                case ListHandlesKind.RaceTimeline:
+                    payload = TestCommandRaceTimelineReadback.BuildPayload(SpaceRaceViewNow(), Planetarium.GetUniversalTime());
+                    break;
                 default:
                     payload = TestCommandListHandles.BuildActivePayload(GatherActiveRow());
                     break;
@@ -139,10 +142,21 @@ namespace Parsek.TestCommands
             List<string> boardLines = TestCommandBoardReadback.LogLines(payload, kind);
             for (int i = 0; i < boardLines.Count; i++)
                 ParsekLog.Info(Tag, boardLines[i]);
+            List<string> raceTimelineLines = TestCommandRaceTimelineReadback.LogLines(payload, kind);
+            for (int i = 0; i < raceTimelineLines.Count; i++)
+                ParsekLog.Info(Tag, raceTimelineLines[i]);
             SetExecResult("OK", payload, null);
         }
 
         // ----- live walks -----
+
+        /// <summary>What the Space Race window shows when it is opened; null without a board.</summary>
+        private static SpaceRaceView SpaceRaceViewNow()
+        {
+            RaceRuntime race = RaceRuntime.Current;
+            return race?.Board == null || race.Session.Manifest == null ? null
+                : RaceBoardPresentation.Build(race.Board, race.Session.Manifest, race.Session.Link.PlayerId, race.IsRivalShown, race.Final, true);
+        }
 
         /// <summary>
         /// The Timeline built from the live stores through the window's own builder

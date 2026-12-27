@@ -50,7 +50,7 @@ namespace Parsek
             routeHistoryUI = new StructureListWindowUI(ui, routeHistory: true);
             missionProfileUI = new MissionProfileWindowUI(ui, StructureListWindowUI.BuildProfileRequest);
             routeTrimUI = new RouteTrimWindowUI(ui, logisticsUI.CreateRouteFromTrimWindow, logisticsUI.OnRouteTrimmed);
-            spaceRaceUI = new SpaceRaceWindowUI(ui);
+            spaceRaceUI = new SpaceRaceWindowUI(ui, timelineUI);
         }
 
         /// <summary>The FLIGHT scene's ParsekUI with its windows.</summary>

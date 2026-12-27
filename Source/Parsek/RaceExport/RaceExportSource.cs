@@ -136,6 +136,7 @@ namespace Parsek
             Reading reading = Read();
             prepared = null;
             RacePublicNames names = reading.Names;
+            Dictionary<string, double> firstStarts = FirstStarts(reading.Visible);
             var recordings = new List<PublicRecording>();
             var trees = new List<PublicTree>();
             var notReady = new List<PublicTreeNotReady>();
@@ -158,7 +159,7 @@ namespace Parsek
                 Dictionary<string, List<StandingMark>> uncounted = null;
                 if (reason == null && !reading.Uncounted.TryGetValue(tree, out uncounted))
                     uncounted = Uncounted(tree);
-                List<PublicRecording> rows = flights.ConvertAll(rec => Public(rec, tree, names, MarksOf(uncounted, rec)));
+                List<PublicRecording> rows = flights.ConvertAll(rec => Public(rec, tree, names, MarksOf(uncounted, rec), LaunchSiteOf(rec, tree, firstStarts)));
                 if (reason != null)
                 {
                     notReady.Add(new PublicTreeNotReady
@@ -275,7 +276,7 @@ namespace Parsek
             return PublicPayloadJob.From(source, hash);
         }
 
-        private PublicRecording Public(Recording rec, RecordingTree tree, RacePublicNames names, StandingMark[] uncounted)
+        private PublicRecording Public(Recording rec, RecordingTree tree, RacePublicNames names, StandingMark[] uncounted, string launchSite)
         {
             string ghostHash, precName, ghostName;
             bool ghostFromVessel = GhostSource(rec, out ghostHash);
@@ -284,7 +285,8 @@ namespace Parsek
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
                 names.OfVessel(rec, rec.VesselName), rec.ParentAnchorRecordingId != null,
                 rec.PrecHash, precName, ghostHash, ghostFromVessel, ghostName,
-                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration, Tools(rec), uncounted);
+                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration, Tools(rec), uncounted,
+                launchSite == null ? null : names.Of(launchSite));
         }
 
         /// <summary>

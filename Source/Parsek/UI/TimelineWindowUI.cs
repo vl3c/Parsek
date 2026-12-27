@@ -1079,6 +1079,17 @@ namespace Parsek
             WarpToTimeController.RequestWarp(warpYear, warpDay, warpHour, warpMinute, flight, inFlight);
         }
 
+        bool ITimelineWindow.CanAskForWarp =>
+            !WarpToTimeRequest.HasPending && !WarpToTimeRequest.HasDeferredKscWarp && !RewatchHooks.CallIsRunning();
+
+        void ITimelineWindow.AskForWarp(double ut)
+        {
+            int day, hour, minute;
+            WarpToTimeMath.SplitFromFirstYear(ParsekTimeFormat.Calendar, ut, out day, out hour, out minute);
+            ParsekFlight flight = parentUI.Flight;
+            WarpToTimeController.RequestWarp(1, day, hour, minute, flight, parentUI.InFlightMode && flight != null);
+        }
+
         /// <summary>The seam press refusal: the button would be drawn greyed, so a player
         /// could not click it. Same spelling as the Real Spawn Control row refusal.</summary>
         internal const string WarpToTimeRefusalButtonDisabled = "warp-button-disabled";

@@ -18,6 +18,8 @@ tier = "operator"
 #              gave it. It never enters his own list of recordings (`kind=committed` stays 0).
 #   milestone  Stock pays Ana the first orbit of Kerbin during the flight. Her own board and then Bob's
 #              have the row, with her id and the same date.
+#   timeline   Bob's Timeline tab has her launch, with the ship and the launch site, and the orbit flown
+#              with that ship (`kind=racetimeline`, R7-07); both are gone with the flight.
 #   held back  Ana loads her save from before the flight. Looking around takes nothing back:
 #              `reason=withdrawal`, and she still shares the flight.
 #              (The seam's own LoadGame meets no load rule. A player cannot get here with F9 or Load since
@@ -65,8 +67,9 @@ tier = "operator"
 #   - no `applied=true` for the upgrade: the preset's funds. Easy starts with 250000; the upgrade costs
 #     150000 at most.
 #
-# TO LOOK AT after the flight: `race6-b-space-race`, the Space Race window over Bob's real board, the first
-# picture of it that is no made-up state. The row `Orbit` under Kerbin has Ana's day with a `!`, and no color.
+# TO LOOK AT after the flight: the Space Race window over Bob's real board. `race6-b-ranking` and
+# `race6-b-timeline`: Ana's column first, `Jumping Flea launch` with the milestones on one day. In
+# `race6-b-space-race`, the Milestones tab, the row `Orbit` under Kerbin has Ana's day with a `!`, and no color.
 #
 # WHAT OTHER LANES HOLD: the other player's ghost in flight, a held first with its points and the ledger against
 # stock's own save are RCB-1's and RCA-2's (two flown careers over one folder); a first that changes hands is
@@ -143,9 +146,14 @@ steps = [
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
   { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
   { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "racetimeline" },                              expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race6-b-has-it" },                           expect = "OK" },
   { cmd = "UiAction",         args = { op = "open", window = "main" },                       expect = "OK" },
   { cmd = "UiAction",         args = { op = "open", window = "spacerace" },                  expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race6-b-ranking" },                         expect = "OK" },
+  { cmd = "UiAction",         args = { op = "tab", window = "spacerace", tab = "timeline" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race6-b-timeline" },                        expect = "OK" },
+  { cmd = "UiAction",         args = { op = "tab", window = "spacerace", tab = "milestones" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race6-b-space-race" },                      expect = "OK" },
   { cmd = "DumpGuiTree",      args = { label = "race6-b-space-race" },                       expect = "OK" },
 
@@ -163,6 +171,7 @@ steps = [
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
   { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
   { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "racetimeline" },                              expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race6-b-lost-it" },                          expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
 ]
@@ -231,6 +240,9 @@ required = [
   "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=(\\d+) flights=([1-9]\\d*) [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\1,\\2,\\3,([1-9]\\d*)/\\4\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
   "\\[Race\\] Create: raceId=\\S+ playerId=(p_[0-9a-f]{32}) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?rivals=1 rival1=\\1,\\2,\\3,[\\s\\S]*?listhandles kind=board [^\\n]* players=2 [\\s\\S]*?listhandles board player index=\\d id=\\1 name='Ana' seq=\\2 [\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
 
+  # ---- the Timeline tab has her launch with its ship and site, and the orbit flown with it; the date scores nothing ----
+  "MISSIONMARK label=race6-a-back ut=[\\s\\S]*?listhandles kind=racetimeline count=[1-9]\\d* [^\\n]* players=2 launches=1 milestones=[1-9]\\d*\\s[\\s\\S]*?listhandles racetimeline event index=0 day=\\d+ player=(p_[0-9a-f]{32}) what=launch id=\\S+ place=0 points=0\\.00 ship='Jumping Flea' site='(?!none')[^'\\n]+'\\s[\\s\\S]*?listhandles racetimeline event index=\\d+ day=\\d+ player=\\1 what=milestone id=Kerbin/Orbit place=0 points=0\\.00 ship='Jumping Flea' site='none'\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
+
   # ---- Ana looks into the older save: held back, still shared; and she has Bob now ----
   "MISSIONMARK label=race6-b-has-it ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=withdrawal\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bob joined the game\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 rival1=p_[0-9a-f]{32},1,0,0/0\\s[\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race6-a-looked ut=",
 
@@ -240,6 +252,7 @@ required = [
 
   # ---- Bob's save has her newer share, without the flight and its milestone ----
   "ownSeq=(\\d+) ownFlights=0 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-played-on ut=[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=\\1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\2,\\1,0,0/0\\s[\\s\\S]*?listhandles kind=board count=0 [^\\n]* players=2 held=0\\s[\\s\\S]*?listhandles board player index=\\d id=\\2 name='Ana' seq=\\1 [\\s\\S]*?MISSIONMARK label=race6-b-lost-it ut=",
+  "MISSIONMARK label=race6-a-played-on ut=[\\s\\S]*?listhandles kind=racetimeline count=0 [^\\n]* players=2 launches=0 milestones=0\\s[\\s\\S]*?MISSIONMARK label=race6-b-lost-it ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

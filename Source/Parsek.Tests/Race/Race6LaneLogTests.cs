@@ -107,6 +107,7 @@ namespace Parsek.Tests.Race
             Sync();
             ListHandles(ListHandlesKind.Committed);
             ListHandles(ListHandlesKind.Board);
+            ListHandles(ListHandlesKind.RaceTimeline);
             Label("race6-b-has-it");
 
             // The save from before the flight holds no flight.
@@ -123,6 +124,7 @@ namespace Parsek.Tests.Race
             Sync();
             ListHandles(ListHandlesKind.Committed);
             ListHandles(ListHandlesKind.Board);
+            ListHandles(ListHandlesKind.RaceTimeline);
             Label("race6-b-lost-it");
             session.Sync.Stop();
             Assert.Equal(new[] { "Bob joined the game", "1 shared flight left the game" }, messages);
@@ -161,7 +163,7 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheExchangeWrites()
         {
             Assert.Empty(Reds(Played));
-            Assert.Equal(13, Patterns("required").Length);
+            Assert.Equal(15, Patterns("required").Length);
             Assert.DoesNotContain(SharedPath, Played);
             // The flight scene had shared it into the own mirror; the Space Center copies it out.
             Assert.Matches("MISSIONMARK label=race6-a-on-pad[\\s\\S]*?exported seq=2 flights=1 [\\s\\S]*?state=Held reason=in-flight[\\s\\S]*?copied out seq=2 ", Played);
@@ -212,6 +214,10 @@ namespace Parsek.Tests.Race
         [InlineData("Bob's board has another date", "(a-flew ut=[\\s\\S]*?Kerbin/Orbit [^\n]*@)41.25", "${1}42.25")]
         [InlineData("Bob's board has no row", "(a-flew ut=[\\s\\S]*?)listhandles board row [^\n]*Kerbin/Orbit", "$1")]
         [InlineData("the row outlives the flight", "kind=board count=0 ", "kind=board count=2 ")]
+        [InlineData("the launch is not told apart", ".*racetimeline event .* what=launch .*\n", "")]
+        [InlineData("the launch has no site", " site='LaunchPad'", " site='none'")]
+        [InlineData("the milestone has no ship", "(what=milestone id=Kerbin/Orbit .* ship=)'Jumping Flea'", "$1'none'")]
+        [InlineData("the launch outlives the flight", "kind=racetimeline count=0 ", "kind=racetimeline count=1 ")]
         [InlineData("the board has no Ana", ".*board player .*'Ana'.*\n", "")]
         [InlineData("a rewatch does not freeze", ".*Freeze: on reason=rewatch.*\n", "")]
         [InlineData("the exchange goes on in a rewatch", ".*stopped, reason=frozen:rewatch.*\n", "")]

@@ -33552,6 +33552,29 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
             self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
         self.assertEqual("board", self.consts["BoardKindToken"])
 
+    def test_the_race_timeline_log_line_prefix_facts_and_keys_are_byte_equal(self):
+        """kind=racetimeline's lines are written by `TestCommandRaceTimelineReadback`, a sibling
+        file (multiplayer R7-06); read it as code the same way."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesRaceTimeline.cs")
+        self.assertTrue(os.path.isfile(path), "the race timeline read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_LOG_PREFIX, consts["LogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_FACTS,
+                         (consts["PlayerFact"], consts["EventFact"]))
+        self.assertEqual(hlib.LISTHANDLES_RACETIMELINE_WHAT,
+                         (consts["LaunchWhat"], consts["MilestoneWhat"]))
+        for name, want in (("PlayerLogLineKeys", hlib.LISTHANDLES_RACETIMELINE_PLAYER_LOG_KEYS),
+                           ("EventLogLineKeys", hlib.LISTHANDLES_RACETIMELINE_EVENT_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("racetimeline", self.consts["RaceTimelineKindToken"])
+
     def test_the_route_log_line_prefix_and_keys_are_byte_equal(self):
         self.assertEqual(hlib.LISTHANDLES_ROUTE_LOG_PREFIX,
                          self.consts["RouteLogLinePrefix"])

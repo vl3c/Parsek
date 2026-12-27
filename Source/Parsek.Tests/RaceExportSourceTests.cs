@@ -1844,5 +1844,52 @@ namespace Parsek.Tests
                 + state.Trees.Sum(t => t.Bytes.Length) + " bytes: " + snapshot.ToString("F1") + " ms");
             Assert.True(snapshot < 1000, snapshot.ToString("F1") + " ms");
         }
+
+        // ------------------------------------------------------------------ which flights begin at a launch (R7-07)
+
+        private static Recording FromPad(string id, double start, string guid = null, string site = "LaunchPad")
+        {
+            Recording rec = Rec(id, start, start + 10);
+            rec.LaunchSiteName = site;
+            rec.StartSituation = "Prelaunch";
+            rec.RecordedVesselGuid = guid;
+            return rec;
+        }
+
+        private static string Launches()
+        {
+            EffectiveState.ResetCachesForTesting();
+            return string.Join(" ", Snapshot().Recordings.Where(r => r.LaunchSite != null).Select(r => r.Id + ":" + r.LaunchSite).OrderBy(t => t, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void AFlightFromALaunchSite_SaysWhichOne_AndItsLaterPartsDoNot()
+        {
+            Recording debris = FromPad("d", 10), child = FromPad("c", 10), kerbal = FromPad("e", 10);
+            debris.IsDebris = true;
+            child.ParentBranchPointId = "bp";
+            kerbal.EvaCrewName = "Val";
+            AddTree("t-a", FromPad("a", 10), FromPad("a2", 20), debris, child, kerbal);
+            AddTree("t-b", FromPad("b", 30, site: null));
+            AddTree("t-air", Rec("air", 40, 50));
+            Assert.Equal("a:LaunchPad b:" + RaceExportSource.UnnamedSite, Launches());
+        }
+
+        [Fact]
+        public void AReFlyCopiesItsLaunchSite_AndIsNoLaunch()
+        {
+            // The fork starts at the rewind point of the flight it was cut from.
+            AddTree("t-a", FromPad("a", 10), FromPad("fork", 14));
+            Assert.Equal("a:LaunchPad", Launches());
+        }
+
+        [Fact]
+        public void AShipFlownOnFromThePadLater_IsTheSameLaunch()
+        {
+            AddTree("t-a", FromPad("a", 10, "0f8fad5bd9cb469fa16570867728950e"));
+            AddTree("t-b", FromPad("b", 30, "0F8FAD5BD9CB469FA16570867728950E"));
+            AddTree("t-c", FromPad("c", 40, "7c9e6679742540de944be07fc1f90ae7"));
+            Assert.Equal("a:LaunchPad c:LaunchPad", Launches());
+        }
     }
 }

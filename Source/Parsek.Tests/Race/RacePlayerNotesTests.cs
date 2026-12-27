@@ -12,7 +12,7 @@ namespace Parsek.Tests.Race
     /// </summary>
     public class RacePlayerNotesTests
     {
-        private const string Start = "Shared just now. Tick to see Ana's flights, from the next scene on.";
+        private const string Start = "Synced just now. Tick to see Ana's flights, from the next scene on.";
         private static readonly DateTime Now = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
 
         /// <summary>The header block of Ana on Bogdan's PC, with what the import says of them.</summary>

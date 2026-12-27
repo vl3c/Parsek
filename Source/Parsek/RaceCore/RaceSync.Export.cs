@@ -244,6 +244,7 @@ namespace Parsek
                 {
                     Id = rec.Id, TreeId = rec.TreeId, StartUT = rec.StartUT, EndUT = rec.EndUT,
                     Prec = rec.PrecName, Ghost = rec.GhostName, FormatVersion = rec.Format, SchemaGeneration = rec.Generation,
+                    LaunchSite = rec.LaunchSite,
                 };
                 row.Tools.AddRange(rec.Tools);
                 row.Uncounted.AddRange(rec.Uncounted);
@@ -286,7 +287,7 @@ namespace Parsek
                 if (before.TryGetValue(rec.Id, out was) && was.TreeId == rec.TreeId && was.Prec == rec.PrecName && was.Ghost == rec.GhostName
                     && was.StartUT == rec.StartUT && was.EndUT == rec.EndUT)
                     other |= NameOf(latest.VesselNames, rec.Id) != rec.VesselName || !was.Tools.SequenceEqual(rec.Tools)
-                        || !was.Uncounted.SequenceEqual(rec.Uncounted);
+                        || !was.Uncounted.SequenceEqual(rec.Uncounted) || was.LaunchSite != rec.LaunchSite;
                 else
                 {
                     changes.Add(ChangeOf(rec));
