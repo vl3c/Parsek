@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~MAIN-WINDOW-BLINKS-WHILE-SCROLLING: the main Parsek window appears and disappears while the player scrolls in another Parsek window~~ [FOUND 2026-12-27 by the owner while playing 1.0.6; GUI, visual, medium; FIXED 2026-12-27, unit tests; the ESC-1 cell is not flown yet]
+## ~~MAIN-WINDOW-BLINKS-WHILE-SCROLLING: the main Parsek window appears and disappears while the player scrolls in another Parsek window~~ [FOUND 2026-12-27 by the owner while playing 1.0.6; GUI, visual, medium; FIXED 2026-12-27, unit tests and lane ESC-1 `2026-12-27_1418`]
 
 The two hosts of the main window (`ParsekFlight`, `ParsekKSC`) set its height to zero before every window call, so that it
 always fits its buttons. Unity takes that zero as it is unless the fit of the Layout pass has just changed the window, and a
@@ -35,7 +35,8 @@ scrolling work of 1.0.6 (PRs 3838, 3847, 3854), which did not change it.
 record in `ParsekUiScaleTests` over every mix of up to three events a frame (the old way blinks in it, the new way never), and
 the in-game cell `MainWindowBlinkImguiTest` in lane ESC-1. Its first flight (`2026-12-27_1405`) crashed the game before it
 measured anything: the cell called Unity's `Internal_MoveWindow` from a coroutine, where there is no window list. It calls it
-inside OnGUI now, after a window call of the same pass.
+inside OnGUI now, after a window call of the same pass. Green flight `2026-12-27_1418`: in ten frames set up like the one
+after a wheel turn, the main window kept its height (318) every time and a window drawn the old way lost it every time.
 
 ## ~~REFUSAL-NAMES-THE-CREW-KIND-ROW: a refused Stash or Fly names a progress row that pays nothing instead of the earning~~ [FOUND 2026-12-27 by lanes LAB-10 and RF-L1; Re-Fly value gate, log only, low; FIXED 2026-12-27]
 
