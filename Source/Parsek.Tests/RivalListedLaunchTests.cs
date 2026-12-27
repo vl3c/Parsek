@@ -501,6 +501,46 @@ namespace Parsek.Tests
             Assert.Same(orbits, copy.OrbitSegments);
             Assert.False(copy.KeepNear(5050, 0.02));
             Assert.False(copy.KeepNear(off + 1, 0.02));
+            // Before it docks, and once.
+            Assert.True(copy.KeepNear(5080, 0.02));
+            Assert.False(copy.KeepNear(5081, 0.02));
+            Assert.False(copy.KeepNear(5200, 0.02));
+        }
+
+        /// <summary>What is told of a launch counts its flight beside a station alone, so stays take nothing from that, however
+        /// many there are.</summary>
+        [Theory]
+        [InlineData(1, 900, 3100)]
+        [InlineData(3, 900, 1500)]
+        [InlineData(20, 900, 3100)]
+        [InlineData(1, 5000, 3100)]
+        public void AfterItsStays_AShipThatFliesBesideAStation_IsThere(int stays, double dockedFor, double beside)
+        {
+            StandingLoop loop = LongStay();
+            List<StandingLoopPart> parts = loop.LoopWays[0].Ships[0].Parts;
+            StandingLoopPart docked = parts[1];
+            parts.Clear();
+            docked.Seconds = dockedFor;
+            for (int i = 0; i < stays; i++, docked.AfterSeconds += dockedFor)
+                parts.Add(docked);
+            StandingLoopPart flies = docked;
+            flies.Stands = false;
+            flies.Seconds = beside;
+            parts.Add(flies);
+            var side = new LaunchSide { StationOrbit = loop.Launches[0].Orbits[0] };
+            var stretches = parts.Select(p => new LaunchStretch { AtStation = side, Stands = p.Stands, RecordedUT = p.RecordedUT, Seconds = p.Seconds }).ToList();
+            Assert.True(LaunchStretchReader.BesideSamples(stretches, name => RivalFlightFlattenTests.Body(name).Value.Rotation.GravParameter) <= 0.9 * LoopStationAnchor.MostBesideSamples);
+
+            RivalFlight copy = Launch(Flown(), loop);
+            for (double ut = copy.StartUT + 1; ut < copy.EndUT; ut += 97)
+            {
+                copy.KeepNear(ut, 0.02);
+                Assert.False(copy.IsNotDrawnAt(ut), "gone at " + ut);
+                double off = (InSpaceAt(copy, ut, out bool isOnOrbit) - StationOf(loop, ut)).magnitude;
+                Assert.True(!isOnOrbit && Math.Abs(off - 13.0) < 0.1, off + " m from the station at " + ut);
+            }
+            IsInOrder(copy);
+            Assert.InRange(copy.Points.Count, 1, LoopStationAnchor.MostBesideSamples + RivalFlight.MostStaySamples + stays * (RivalFlight.NearSamples + 2));
         }
 
         [Fact]

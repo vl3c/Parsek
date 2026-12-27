@@ -11,23 +11,24 @@ namespace Parsek
     /// </summary>
     internal sealed partial class RivalFlight
     {
-        /// <summary>The most samples a stay is written with at once: a quarter of an hour low over Kerbin.</summary>
+        /// <summary>The most samples the stays of one launch are written with at once: a quarter of an hour low over Kerbin.</summary>
         internal const int MostStaySamples = 6000;
         /// <summary>And as many round the date that is shown, for one that lasts longer.</summary>
         internal const int NearSamples = 3000;
         /// <summary>A clock that is through them in fewer frames than this has none written: nobody sees a few metres then.</summary>
         internal const int FewestNearFrames = 60;
+        private const double MostEarlySeconds = 30.0;
 
-        private sealed class DockedStay
+        private sealed class LongStay
         {
             internal Turned Part;
             internal StandingLoopBeside Beside;
-            internal BesideStation Station;
+            internal BesideStation At;
             internal OrbitSegment Orbit;
             internal double NearFromUT = double.NaN, NearUntilUT = double.NaN;
         }
 
-        private List<DockedStay> stays;
+        private List<LongStay> stays;
 
         /// <summary>
         /// Once a frame: writes the samples round <paramref name="ut"/> where they are wanted and not there. The lists stay the
@@ -39,15 +40,17 @@ namespace Parsek
         {
             for (int i = 0; stays != null && i < stays.Count; i++)
             {
-                DockedStay stay = stays[i];
-                if (!(ut >= stay.Part.FromUT && ut < stay.Part.UntilUT))
+                LongStay stay = stays[i];
+                // A little before it docks: only one ship has its samples written in a frame, and another may dock at the same date.
+                double at = Math.Max(ut, stay.Part.FromUT);
+                if (!(at < stay.Part.UntilUT) || at - ut > MostEarlySeconds)
                     continue;
-                double step = LoopStationAnchor.BesideStepSeconds(stay.Station.Orbit.GetPositionAtUT(ut).magnitude, stay.Station.Turns.GravParameter);
+                double step = LoopStationAnchor.BesideStepSeconds(stay.At.Orbit.GetPositionAtUT(at).magnitude, stay.At.Turns.GravParameter);
                 double lasts = NearSamples * step;
-                if (ut >= stay.NearFromUT && (stay.NearUntilUT >= stay.Part.UntilUT || ut < stay.NearUntilUT - 0.1 * lasts)
+                if (at >= stay.NearFromUT && (stay.NearUntilUT >= stay.Part.UntilUT || at < stay.NearUntilUT - 0.1 * lasts)
                     || !(Math.Abs(frameSeconds) * FewestNearFrames <= lasts))
-                    return false;
-                WriteNear(stay, Math.Max(stay.Part.FromUT, ut - 0.1 * lasts), Math.Min(stay.Part.UntilUT, ut + 0.9 * lasts));
+                    continue;
+                WriteNear(stay, Math.Max(stay.Part.FromUT, at - 0.1 * lasts), Math.Min(stay.Part.UntilUT, at + 0.9 * lasts));
                 return true;
             }
             return false;
@@ -60,14 +63,14 @@ namespace Parsek
             TrajectoryPoint? first = Docked(part, beside, station, part.FromUT), last = Docked(part, beside, station, part.UntilUT);
             if (!first.HasValue || !last.HasValue)
                 return false;
-            var stay = new DockedStay { Part = part, Beside = beside, Station = station, Orbit = station.Elements };
+            var stay = new LongStay { Part = part, Beside = beside, At = station, Orbit = station.Elements };
             bool isKnown = station.ToItsPath.x != 0f || station.ToItsPath.y != 0f || station.ToItsPath.z != 0f || station.ToItsPath.w != 0f;
             PlaceAt(beside.Places, part.RecordedFrom, out _, out Quaternion turned);
             stay.Orbit.orbitalFrameRotation = isKnown ? TrajectoryMath.PureMultiply(station.ToItsPath, turned) : default(Quaternion);
             stay.Orbit.isPredicted = false;
             AddPoint(first.Value);
             AddPoint(last.Value);
-            stays = stays ?? new List<DockedStay>();
+            stays = stays ?? new List<LongStay>();
             stays.Add(stay);
             AddOrbitOf(stay, orbitSegments.Count, part.FromUT, part.UntilUT);
             return true;
@@ -76,7 +79,7 @@ namespace Parsek
         private static TrajectoryPoint? Docked(Turned part, StandingLoopBeside beside, in BesideStation station, double ut)
             => Beside(null, ref part, beside, station, part.RecordedFrom, ut, true, null);
 
-        private int AddOrbitOf(DockedStay stay, int at, double fromUT, double untilUT)
+        private int AddOrbitOf(LongStay stay, int at, double fromUT, double untilUT)
         {
             if (!(untilUT > fromUT))
                 return at;
@@ -87,7 +90,7 @@ namespace Parsek
             return at + 1;
         }
 
-        private void WriteNear(DockedStay stay, double fromUT, double untilUT)
+        private void WriteNear(LongStay stay, double fromUT, double untilUT)
         {
             double from = stay.Part.FromUT, until = stay.Part.UntilUT;
             List<TrajectoryPoint> frames = null;
@@ -98,12 +101,12 @@ namespace Parsek
                 trackSections.RemoveAt(section);
             }
             frames = Emptied(frames, NearSamples + 1);
-            double lasts = untilUT - fromUT, wide = Math.Min(stay.Station.Orbit.GetPositionAtUT(fromUT).magnitude, stay.Station.Orbit.GetPositionAtUT(untilUT).magnitude);
+            double lasts = untilUT - fromUT, wide = Math.Min(stay.At.Orbit.GetPositionAtUT(fromUT).magnitude, stay.At.Orbit.GetPositionAtUT(untilUT).magnitude);
             // Nearer the body on a stretched orbit the steps are shorter; never more than there are at once.
-            int steps = (int)Math.Max(1.0, Math.Min(MostStaySamples, Math.Ceiling(lasts / LoopStationAnchor.BesideStepSeconds(wide, stay.Station.Turns.GravParameter))));
+            int steps = (int)Math.Max(1.0, Math.Min(MostStaySamples, Math.Ceiling(lasts / LoopStationAnchor.BesideStepSeconds(wide, stay.At.Turns.GravParameter))));
             for (int i = 0; i <= steps; i++)
             {
-                TrajectoryPoint? sample = Docked(stay.Part, stay.Beside, stay.Station, i == steps ? untilUT : fromUT + lasts * i / steps);
+                TrajectoryPoint? sample = Docked(stay.Part, stay.Beside, stay.At, i == steps ? untilUT : fromUT + lasts * i / steps);
                 if (sample.HasValue)
                     frames.Add(sample.Value);
             }

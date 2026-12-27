@@ -113,7 +113,7 @@ namespace Parsek
         }
 
         private void AddBeside(RivalFlight flown, Turned part, StandingLoopBeside beside, OrbitSegment? on, StandingLoopLaunch launch, bool isDocked,
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, ref int samplesLeft)
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, FlightOf flights, ref int samplesLeft, ref int staySamplesLeft)
         {
             var dates = new List<double>();
             BesideStation station;
@@ -123,14 +123,18 @@ namespace Parsek
                 isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit ship) && on.Value.bodyName == station.BodyName;
                 station.Aimed = ship;
             }
-            if (isKnown && isDocked && StaySamples(part, station) > Math.Min(MostStaySamples, samplesLeft - 2) && TryAddStay(part, beside, station))
+            if (isKnown && isDocked && StaySamples(part, station) > staySamplesLeft - 3 && TryAddStay(part, beside, station))
                 return;
-            if (!isKnown || !TryFindDates(flown, part, beside, station, isDocked, samplesLeft, dates))
+            // How long it flies beside a station is told of a launch by what is left for that alone (LaunchStretchReader.BesideSamples).
+            if (!isKnown || !TryFindDates(flown, part, beside, station, isDocked, isDocked ? staySamplesLeft : samplesLeft, dates))
             {
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
                 return;
             }
-            samplesLeft -= dates.Count;
+            if (isDocked)
+                staySamplesLeft -= dates.Count;
+            else
+                samplesLeft -= dates.Count;
             var frames = new List<TrajectoryPoint>(dates.Count);
             foreach (double ut in dates)
             {
