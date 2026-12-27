@@ -23,7 +23,8 @@ namespace Parsek
         internal const string AtMostReason = "Already at the most (99)";
         internal const string LeftOutReason = "This part is left out. Tick it to set its spaces";
 
-        internal const float ItemWidth = 250f;
+        // Holds "1x Probodobodyne Experiment Control Station", the longest stock name seen in a delivery.
+        internal const float ItemWidth = 330f;
         internal const float SpacesLabelWidth = 55f;
         internal const float SpacesValueWidth = 28f;
 
