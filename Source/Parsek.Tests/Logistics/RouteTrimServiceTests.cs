@@ -1085,6 +1085,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LastPartialDeliveryCycleId):
                 case nameof(Route.AdoptedEndpointParts):
                 case nameof(Route.OldLaunchCapChecked):
+                case nameof(Route.RunsWhenBack):
                     return RouteTrimFieldClass.Runtime;
                 case nameof(Route.LastHoldKind):
                 case nameof(Route.LastHoldDetail):

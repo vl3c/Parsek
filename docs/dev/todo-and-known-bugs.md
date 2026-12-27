@@ -32,6 +32,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-PAUSED-AFTER-A-REFLY: a running supply route comes back paused after a Re-Fly~~ [FOUND 2026-12-27, FIXED]
+
+- Seen: a route made after the flight, then a Re-Fly of the part after its last undock. The clock goes back to before the route was made, the route sleeps, and when the clock is there again it came back paused, so deliveries stopped until the player noticed.
+- Owner ruling 2026-12-27 22:26: it switches itself back on if it was running before, and stays paused if he had paused it.
+- Fix: the Re-Fly marks a route it puts to sleep while switched on (`Route.RunsWhenBack`, sparse key `runsWhenBack`); `RouteStore.MaterializeDueDormantRoutes` activates it as of its creation UT. The message says whether the route is running or paused.
+- A discarded Re-Fly does the same, also when the route had come back and was running by then. A quickload takes the routes, and the mark, from the save it loads.
+- Known: the plain rewind and a stock revert to before the route was made still bring it back paused (S7-G2, not ruled).
+- Tests: `RouteRewindDormantTests` (every status, a second Re-Fly, a discarded one, missing recordings, the plain rewind, save and load).
+
+---
+
 ## ~~LAUNCH-CLAMP-REFUND-UNLEDGERED: the refund for the launch clamps is not booked, and comes back later as "Kept your earned funds"~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, every launch with clamps, medium; FIXED 2026-12-27, unit tests, not flown]
 
 - Seen: a minute after a launch the game paid 200 for each of four clamps. Parsek wrote no row. At the merge its check missed 800 funds (`missing earning channel`), then the 800 went into a `StockPoolAdjustment` row (`GUARDED DRAWDOWN`) with the message "Kept your earned funds".
@@ -145,7 +156,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: a flight was offered only when all of it was sealed, and a transporter thrown away after the undock leaves a flight that can still be re-flown.
 - Owner ruling 2026-12-27 19:45 (words in `supply-routes-index.md` 5.4): launch to undock is the supply run, finished at the undock and offered at once; what follows stays re-flyable and is no part of the route.
 - Fix: `RouteCandidateFinder.IsTreeFinished` (committed, no Re-Fly running) is the gate. `RewindInvoker.SlotChangesRouteSource` closes Fly only before the last undock the route uses (`RouteLastUndock`, new sparse route key `lastUsedUndockUT`). Seal and Stash no longer mark a recording's files changed: that paused a route made from the flight at the next load. A Re-Fly's load copies committed recordings its rewind point lacks or holds in an older shape (a launch cut later, a booster that ended later); a copy that is on disk as it stands is no longer written again (`ParsekScenario.CommittedCopyIsOnDisk`), which had moved its epoch and stopped the route as SourceChanged.
-- Known: any trip back in time to before the route was made, a Re-Fly of the last part too, puts the route to sleep until the clock is there again, and it comes back paused. That is the rule for every rewind and stays.
+- Known: any trip back in time to before the route was made, a Re-Fly of the last part too, puts the route to sleep until the clock is there again. How it comes back: ROUTE-PAUSED-AFTER-A-REFLY.
 - Tests: `RouteCandidateFinderTests`, `RouteSourceReFlyGateTests`, `RouteLastUndockTests`, `RouteSourceEpochMetadataRewriteTests`, `ReFlyAfterRouteUndockRestoreTests` (the load and the merge).
 
 ---
@@ -1108,7 +1119,7 @@ Left by bugs that are fixed and archived (small)
 
 Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included); write his answers there and here.
 
-- X1-G2 a rewind empties tanks routes had filled; S2-G3 time jumps make no ore, fuel or lab science for ships that are really there (a ship that appears during the jump keeps the ruling of 2026-10-17); ~~S5-G1 a cargo flight is not offered while its tanker could be re-flown~~ (decided and fixed 2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY); S5-G2 your own ship is listed as left behind after a station visit; S9-G1 a loop starts with 20 copies; S9-G2 flying a looped ship again stretches its loop; X1-G3 and X1-G4 alarms across rewinds and jumps; S11-G1 a docked trip is one "Docked" section; S4-G2 and X1-G5 when a stand-in is given and at what level; S7-G2 a route comes back paused; S2-G2 base modules moved 15 m apart; S14-G2 ghost kerbals do not move their limbs; S8-G5 closed tanks; S6-G2 a revert after a test teleport stays off the timeline.
+- X1-G2 a rewind empties tanks routes had filled; S2-G3 time jumps make no ore, fuel or lab science for ships that are really there (a ship that appears during the jump keeps the ruling of 2026-10-17); ~~S5-G1 a cargo flight is not offered while its tanker could be re-flown~~ (decided and fixed 2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY); S5-G2 your own ship is listed as left behind after a station visit; S9-G1 a loop starts with 20 copies; S9-G2 flying a looped ship again stretches its loop; X1-G3 and X1-G4 alarms across rewinds and jumps; S11-G1 a docked trip is one "Docked" section; S4-G2 and X1-G5 when a stand-in is given and at what level; S7-G2 a route comes back paused (decided for a Re-Fly 2026-12-27, ROUTE-PAUSED-AFTER-A-REFLY; open for the plain rewind); S2-G2 base modules moved 15 m apart; S14-G2 ghost kerbals do not move their limbs; S8-G5 closed tanks; S6-G2 a revert after a test teleport stays off the timeline.
 - Low: S1-G2, S2-G4, S4-G3, S5-G4, S5-G7, S8-G4, S9-G3 (the typed period of a window-locked loop cannot be edited), S8-G6 (one drift limit for both checks), S10-G3, S11-G6, S15-G1, X1-G6, X2-G4.
 
 Texts, small: S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.

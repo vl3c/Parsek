@@ -187,6 +187,9 @@ namespace Parsek.Logistics
             // Sparse creation stamp (route-timeline events): -1 = unknown, omit.
             if (route.CreatedUT >= 0.0)
                 node.AddValue("createdUT", route.CreatedUT.ToString("R", ic));
+            // Sparse: only a route a Re-Fly put to sleep while it was running.
+            if (route.RunsWhenBack)
+                node.AddValue("runsWhenBack", route.RunsWhenBack.ToString());
             node.AddValue("completedCycles", route.CompletedCycles.ToString(ic));
             node.AddValue("skippedCycles", route.SkippedCycles.ToString(ic));
             // Sparse dispatch priority (M1): 0 (the floor / default) writes nothing.
@@ -512,6 +515,7 @@ namespace Parsek.Logistics
             TryParseBool(node.GetValue("sendOnceArmed"), out route.SendOnceArmed);
             // Sparse creation stamp (route-timeline events): absent -> -1 (unknown).
             TryParseDoubleWithDefault(node.GetValue("createdUT"), inv, ic, -1.0, out route.CreatedUT);
+            bool.TryParse(node.GetValue("runsWhenBack") ?? "", out route.RunsWhenBack);
             TryParseInt(node.GetValue("completedCycles"), ic, 0, out route.CompletedCycles);
             TryParseInt(node.GetValue("skippedCycles"), ic, 0, out route.SkippedCycles);
             // Sparse dispatch priority: absent -> the floor (0). Clamp on read so a

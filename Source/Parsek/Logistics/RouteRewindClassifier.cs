@@ -684,7 +684,8 @@ namespace Parsek.Logistics
         /// silently swallows or mass-fires cycles. Materializing
         /// <see cref="RouteStatus.Paused"/> matches routes-are-created-Paused
         /// and avoids surprise dispatches into a diverged world; the player's
-        /// re-activation is a recorded RouteResumed timeline event.</para>
+        /// re-activation is a recorded RouteResumed timeline event. A route with
+        /// <see cref="Route.RunsWhenBack"/> is switched on by the caller right after.</para>
         /// </summary>
         internal static Route ResetToFreshForMaterialize(Route route)
         {
@@ -731,6 +732,21 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Whether the player has this route switched on for repeated runs. A route stopped by a
+        /// missing or changed recording or a lost depot answers by the state it recovers to, and a
+        /// single ordered run (Send, or a pause armed for the end of the run) is not switched on.
+        /// Pure.
+        /// </summary>
+        internal static bool IsSwitchedOn(Route route)
+        {
+            if (route == null || route.SendOnceArmed || route.PauseAfterCurrentCycle)
+                return false;
+            bool stopped = RouteStore.IsSourceProblemStatus(route.Status)
+                || route.Status == RouteStatus.EndpointLost;
+            return (stopped ? route.PreMissingStatus : route.Status) != RouteStatus.Paused;
+        }
+
+        /// <summary>
         /// Shared rewind-seam route-store reconciliation, used by BOTH rewind
         /// exits so they cannot drift: the Re-Fly seam
         /// (<c>ReconciliationBundle.Restore(cutoff)</c>, passing the bundle's
@@ -767,7 +783,10 @@ namespace Parsek.Logistics
         /// caller's log lines grep-stable ("ReconciliationBundle"/"Restore"
         /// vs "Rewind"/"OnLoad go-back").
         /// <paramref name="forceDormantRouteIds"/> (null on both rewind exits) is
-        /// handed to <see cref="Classify"/>.</para>
+        /// handed to <see cref="Classify"/>. <paramref name="runningRoutesRunWhenBack"/> (a Re-Fly's
+        /// start and its discard only, owner ruling 2026-12-27) marks each route it puts to sleep while switched on
+        /// (<see cref="IsSwitchedOn"/>) to switch itself on when it comes back; on the other exits
+        /// it comes back Paused. A route already asleep keeps its mark.</para>
         /// </summary>
         internal static void ReconcileStoreAtRewind(
             IReadOnlyList<Route> capturedCommitted,
@@ -776,7 +795,8 @@ namespace Parsek.Logistics
             IReadOnlyList<RouteEvent> keptActions,
             string logTag,
             string logPrefix,
-            ICollection<string> forceDormantRouteIds = null)
+            ICollection<string> forceDormantRouteIds = null,
+            bool runningRoutesRunWhenBack = false)
         {
             Classify(
                 capturedCommitted,
@@ -788,6 +808,21 @@ namespace Parsek.Logistics
 
             int newlyDormant = dormantRoutes.Count - (capturedDormant?.Count ?? 0);
             int reconciled = 0;
+
+            int runWhenBack = 0;
+            if (capturedCommitted != null)
+            {
+                var asleep = new HashSet<Route>(dormantRoutes);
+                for (int i = 0; i < capturedCommitted.Count; i++)
+                {
+                    Route r = capturedCommitted[i];
+                    if (r == null || !asleep.Contains(r))
+                        continue;
+                    r.RunsWhenBack = runningRoutesRunWhenBack && IsSwitchedOn(r);
+                    if (r.RunsWhenBack)
+                        runWhenBack++;
+                }
+            }
 
             // Dormanting hygiene: drop escrow + sever the committed
             // partner's back-reference (RemoveRoute-style); the dormant
@@ -849,6 +884,7 @@ namespace Parsek.Logistics
                     cutoffUT.ToString("R", IC) +
                     $": kept={keptRoutes.Count} (reconciled={reconciled}) " +
                     $"dormant={dormantRoutes.Count} (newly={newlyDormant}" +
+                    (runWhenBack > 0 ? $", runWhenBack={runWhenBack}" : string.Empty) +
                     (forceDormantRouteIds != null && forceDormantRouteIds.Count > 0
                         ? $", createdAfterTheSave={forceDormantRouteIds.Count}"
                         : string.Empty) + ")");
