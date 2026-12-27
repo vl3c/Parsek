@@ -2639,6 +2639,15 @@ This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_res
   owner's switch and does not exist by default; an agent never creates it. A `--slot` child
   never trims. Each trimmed run leaves a line in `results/trim-log.jsonl`.
 
+### Compressed text (`scripts/compress_text.py`)
+
+After a selection `run.py` compresses the text files (saves, logs, dumps over 8 KB) of the last
+day's results in place with Windows' own lossless compression, and `collect-logs.py` does the
+same with its folder. Every program reads them as before: name, date, length and content stay,
+only the space on disk shrinks, to about a seventh. So a folder's size on disk is below the sum
+of its file lengths. Verdict-neutral, below normal priority, not in a `--slot` child, nothing on
+Linux.
+
 ### The run index and lane health (`tools/run_index.py`)
 
 The archive lives on the one machine that flew the runs. `tools/run_index.py`
