@@ -47,7 +47,7 @@ namespace Parsek.Tests.LoopRules
         private const double Hour = 3600.0, Weeks = 1.0e6;
 
         // What the ship flies, with the stay on the ground, and the stop the lander goes to.
-        private static readonly Dictionary<string, (Func<double, Stop[]> Stops, int Lander)> Trips = new Dictionary<string, (Func<double, Stop[]>, int)>
+        internal static readonly Dictionary<string, (Func<double, Stop[]> Stops, int Lander)> Trips = new Dictionary<string, (Func<double, Stop[]>, int)>
         {
             ["Mun"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 3),
             ["Mun, no orbit round Kerbin"] = (stay => S(Pad(), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 2),

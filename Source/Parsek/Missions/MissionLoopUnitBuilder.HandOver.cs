@@ -127,7 +127,8 @@ namespace Parsek
             if (byStations ? SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true
                 : SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT))
                 return true;
-            if (GhostPlaybackLogic.OverlapsItself(before.At(fromUT)) && !GhostPlaybackLogic.OverlapsItself(unit))
+            // Today's timing may send several at once too, on other days: those under way fly to their end first all the same.
+            if (GhostPlaybackLogic.OverlapsItself(before.At(fromUT)))
                 return TryFinishAllShips(mission, Build, default(UnitTiming).AsOf106(), before.At(fromUT), fromUT, out unit, out memberArray);
 
             GhostPlaybackLogic.LoopUnit flying = before.At(fromUT);
@@ -205,7 +206,8 @@ namespace Parsek
             // One that the player gave its interval keeps launching while the ships before it land.
             if (several && unit.LapsLeftOutSeconds > 0.0 && !IsUntouchedInterval(mission) && fromUT >= earlier.PhaseAnchorUT)
                 return TryFinishSeveralRuns(mission, Build, before, earlier, fromUT, ref unit, ref memberArray);
-            if (several && (oneShipSince || (unit.LapsLeftOutSeconds > 0.0 && !GhostPlaybackLogic.OverlapsItself(unit))))
+            // An update from 1.0.5 to 1.0.6 finished no such ships, and the launches it counted from then on are kept.
+            if (several && mission.LoopRules107FromUT <= fromUT)
                 return TryFinishAllShips(mission, Build, before, earlier, fromUT, out unit, out memberArray);
 
             bool underWay = TryGetRunUnderWay(earlier, fromUT, out double lastLaunchUT, out double untilUT);
