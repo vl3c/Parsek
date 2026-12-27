@@ -18,6 +18,8 @@ Not released yet.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
   (LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP)
+- **A ghost ship no longer vanishes for a few seconds** as it coasts away from a ship it left
+  behind. (GHOST-GONE-BEFORE-ITS-COAST)
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
