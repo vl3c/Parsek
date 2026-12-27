@@ -1237,7 +1237,7 @@ There is no silent band. 2.3 km is where rendezvous-distance physics ends, not w
 
 When a loaded vessel's recording leaves physics (goes on rails, ends, is destroyed, is committed) its open Absolute section takes one closing frame at that instant (`BackgroundRecorder.BuildSectionClosingFrame`). With nothing to go on to, playback holds a section's last frame to the section end, so the closing frame is what joins the section to the on-rails conic, the predicted tail or the impact without a hang and a jump.
 
-Replay past an Absolute section's last sample borrows from what follows on the same body: the next sections' samples up to the section's end, or the last sample moved on as the next orbit checkpoint's recorded orbit moves, when that starts less than 8 s after it (`ParsekFlightGhostPositioner.FramesPastSectionEnd`). A surface section borrows no orbit.
+Replay past an Absolute section's last sample borrows from what follows on the same body: the next sections' samples up to the section's end, or the last sample moved on as the next orbit checkpoint's recorded orbit moves, when that starts less than 8 s after it (`ParsekFlightGhostPositioner.FramesPastSectionEnd`). A surface section borrows no orbit. The recording's own last section, when the ship is in space, goes on to the recording's end along the orbit it coasted in on, or, with no such orbit, along its own last stretch for at most 3 s (`TryGoOnToTheRecordingsEnd`), and the ghost is held there and not at the last sample (`GhostPlaybackEngine.EndsPastItsLastSample`). In the air and on the ground the last sample holds.
 
 ### 7.3 Background Part Event Recording
 

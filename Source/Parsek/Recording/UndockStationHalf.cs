@@ -80,6 +80,18 @@ namespace Parsek
             return Make(false, RuleNone, null);
         }
 
+        /// <summary>The same between two recordings an <paramref name="undock"/> left, by what they were when they parted.</summary>
+        internal static Decision DecideRecorded(RecordingTree tree, BranchPoint undock, Recording first, Recording second)
+        {
+            Recording undocked = null;
+            if (undock.ParentRecordingIds != null && undock.ParentRecordingIds.Count > 0)
+                tree.Recordings.TryGetValue(undock.ParentRecordingIds[0] ?? "", out undocked);
+            return Decide(tree, undocked,
+                new Half { Snapshot = first.GhostVisualSnapshot ?? first.VesselSnapshot },
+                new Half { Snapshot = second.GhostVisualSnapshot ?? second.VesselSnapshot },
+                undocked?.StartDockedOriginRootPartUId ?? 0u);
+        }
+
         private static Decision Make(bool secondIsStation, string rule, string dockId)
             => new Decision { SecondIsStation = secondIsStation, Rule = rule, DockBranchPointId = dockId };
 

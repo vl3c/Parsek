@@ -15,8 +15,9 @@ namespace Parsek
         /// </summary>
         internal sealed class EarlierLoopRun
         {
-            internal EarlierLoopRun(in LoopUnit unit, double untilUT, double launchesFromUT)
+            internal EarlierLoopRun(in LoopUnit unit, double untilUT, double launchesFromUT, bool keepsItsShips = false)
             {
+                KeepsItsShips = keepsItsShips;
                 Unit = unit;
                 UntilUT = untilUT;
                 LaunchesFromUT = launchesFromUT;
@@ -34,13 +35,17 @@ namespace Parsek
             /// flies twice.</summary>
             internal double LaunchesFromUT { get; }
 
+            /// <summary>The unit after this run flies the same launches on, by the same numbers, and draws each ship
+            /// where this one does (<see cref="LoopUnit.BeginningLater"/>): no ghost is another run's then.</summary>
+            internal bool KeepsItsShips { get; }
+
             /// <summary><see cref="LoopUnit.WithRowsMoved"/>.</summary>
             internal EarlierLoopRun WithRowsMoved(int by)
-                => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT);
+                => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT, KeepsItsShips);
 
             /// <summary><see cref="LoopUnit.WithRowsOf"/>.</summary>
             internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
-                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices, flightOwnerIndex), UntilUT, LaunchesFromUT);
+                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices, flightOwnerIndex), UntilUT, LaunchesFromUT, KeepsItsShips);
         }
 
         /// <summary>
@@ -73,7 +78,7 @@ namespace Parsek
             foreach (KeyValuePair<int, LoopUnit> kv in current.UnitsByOwner)
             {
                 EarlierLoopRun earlier = kv.Value.EarlierRun;
-                if (earlier != null && previous.UnitsByOwner.TryGetValue(kv.Key, out LoopUnit was)
+                if (earlier != null && !earlier.KeepsItsShips && previous.UnitsByOwner.TryGetValue(kv.Key, out LoopUnit was)
                     && (was.EarlierRun == null || was.EarlierRun.UntilUT < earlier.UntilUT)
                     && was.PhaseAnchorUT == earlier.Unit.PhaseAnchorUT && was.CadenceSeconds == earlier.Unit.CadenceSeconds)
                     handedOver.AddRange(kv.Value.MemberIndices);
@@ -96,8 +101,8 @@ namespace Parsek
         /// its landing clip has played out where that is timed on its own, and its falling pieces are down,
         /// but never past the next launch once the ship itself has arrived. <paramref name="lastLaunchUT"/>
         /// is also given in the pause after a run; NaN before the first. False when nothing is in the air,
-        /// and for a mission that overlaps itself: it has no one run to finish. Pure apart from the
-        /// resolver's cache.
+        /// and for a mission that overlaps itself: it has no one run to finish
+        /// (<c>MissionLoopUnitBuilder.TryFinishSeveralRuns</c>). Pure apart from the resolver's cache.
         /// </summary>
         internal static bool TryGetRunUnderWay(
             in LoopUnit unit, double ut, out double lastLaunchUT, out double endUT)

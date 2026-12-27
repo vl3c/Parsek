@@ -274,6 +274,69 @@ namespace Parsek.Tests
             Assert.Equal(drawnOn ? 900.0 : 200.0, Drawn(windows, recs, 900.0)[0].EndUT);
         }
 
+        // Lane SAT-1: one stage press at UT 420.8 lets go of four satellites, and the flight is committed at UT 900. The commit
+        // cuts the quiet coast of each 10 s after its last event (todo LOOP-RELEASED-SATELLITES-LEAVE-EARLY).
+        // catches: the four gone from the map 10 s into every run, and the carrier alone for the other eight minutes.
+        [Fact]
+        public void SatellitesWhoseCoastTheCommitCut_AreDrawnToTheEndOfTheFlight()
+        {
+            const double split = 420.8, end = 900.0;
+            Recording Coasting(string id, double start, double lastEventUT)
+            {
+                Recording rec = Piece(id, start, end, TerminalState.Orbiting, Orbit(start, end));
+                rec.ChainId = null;
+                rec.ChainIndex = -1;
+                rec.TerminalOrbitBody = "Home";
+                rec.TerminalOrbitSemiMajorAxis = 700000.0;
+                for (double ut = start; ut <= end; ut += 0.1)
+                    rec.Points.Add(new TrajectoryPoint { ut = ut, bodyName = "Home", altitude = 100000.0, rotation = Quaternion.identity });
+                rec.TrackSections.Add(new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                    startUT = start, endUT = end, frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { Orbit(start, end) },
+                });
+                rec.PartEvents.Add(new PartEvent { ut = lastEventUT, partPersistentId = 1u, eventType = PartEventType.LightOn });
+                return rec;
+            }
+            // The carrier is steered to the end, so its recording is not cut.
+            var recs = new List<Recording> { Coasting("carrier", 418.0, end) };
+            var tree = new RecordingTree { Id = "t", RootRecordingId = "carrier" };
+            var parted = new BranchPoint { Id = "split", UT = split, Type = BranchPointType.JointBreak };
+            parted.ParentRecordingIds.Add("carrier");
+            tree.BranchPoints.Add(parted);
+            for (int k = 1; k <= 4; k++)
+            {
+                Recording satellite = Coasting("s" + k, split, split + 0.1);
+                satellite.VesselPersistentId = (uint)k;
+                satellite.ParentBranchPointId = "split";
+                satellite.ParentAnchorRecordingId = "carrier";
+                parted.ChildRecordingIds.Add(satellite.RecordingId);
+                recs.Add(satellite);
+            }
+            recs[0].ChildBranchPointId = "split";
+            foreach (Recording rec in recs)
+                tree.Recordings[rec.RecordingId] = rec;
+            for (int k = 1; k <= 4; k++)
+            {
+                Assert.True(RecordingOptimizer.TrimBoringTail(recs[k], recs));
+                Assert.Equal(split + 0.1 + RecordingOptimizer.DefaultTailBufferSeconds, recs[k].EndUT, 3);
+            }
+
+            var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 1000.0 };
+            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0);
+
+            Assert.Equal(new[] { 0, 1, 2, 3, 4 }, units.UnitsByOwner.Values.Single().MemberIndices.OrderBy(i => i));
+            Assert.Null(TailOf(units, 0));
+            Dictionary<int, Recording> rows = LoopTails.RowsOf(units, recs);
+            for (int k = 1; k <= 4; k++)
+            {
+                Assert.Equal((end, (string)null), TailOf(units, k));
+                Assert.Equal(end, units.UnitsByOwner.Values.Single().MemberEndUT(k, recs[k].EndUT));
+                OrbitSegment on = Assert.Single(rows[k].Tail.Orbits);
+                Assert.Equal((recs[k].EndUT, end, 700000.0), (on.startUT, on.endUT, on.semiMajorAxis));
+            }
+        }
+
         private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Drawn(
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<Recording> recs, double spanEnd,
             params (uint Pid, string Guid)[] stations)

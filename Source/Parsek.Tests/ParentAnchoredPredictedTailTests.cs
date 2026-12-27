@@ -508,6 +508,32 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackLogic.TryGetEarlyDestroyedDebrisExplosionUT(traj, out _));
         }
 
+        // catches: a ship in orbit stepping back onto its last sample when its recording ends (todo
+        // GHOST-STANDS-STILL-AT-A-SECTION-END), and one on the ground drawn anywhere but on its last sample.
+        [Theory]
+        [InlineData(SegmentEnvironment.ExoBallistic, "points@152")]
+        [InlineData(SegmentEnvironment.SurfaceStationary, "point@150")]
+        public void Endpoint_OfAShipInSpace_IsTheRecordingsEnd_NotItsLastSample(SegmentEnvironment environment, string expected)
+        {
+            TrackSection own = AbsoluteSection(110.0, 150.0);
+            own.environment = environment;
+            own.endUT = 152.0;
+            own.frames = new List<TrajectoryPoint> { Pt(110.0), Pt(150.0) };
+            var traj = new MockTrajectory { RecordingId = "ship", VesselName = "Ship", EndUTOverride = 152.0 };
+            traj.Points.AddRange(own.frames);
+            traj.TrackSections.Add(own);
+            var positioner = new RecordingPositioner();
+            try
+            {
+                Invoke("PositionGhostAtRecordingEndpoint", new GhostPlaybackEngine(positioner), 3, traj, LoadedState());
+            }
+            catch (TargetInvocationException)
+            {
+                // After the pose the endpoint reads FlightGlobals, which no test host can load.
+            }
+            Assert.Equal(new[] { expected }, positioner.Calls);
+        }
+
         [Fact]
         public void Endpoint_OnARecordedSegmentPastTheSections_StaysACoverageMiss()
         {

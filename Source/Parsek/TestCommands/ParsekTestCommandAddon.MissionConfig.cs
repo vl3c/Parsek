@@ -151,7 +151,7 @@ namespace Parsek.TestCommands
                 RecordingStore.CommittedTrees);
             if (loopOn && olderClock)
             {
-                mission.LoopTrueWindowsFromUT = todaysClockFromUT;
+                mission.LoopTrueWindowsFromUT = mission.LoopRules107FromUT = todaysClockFromUT;
                 ParsekLog.Info(Tag,
                     $"missionconfig olderClock={olderClockArg} tree={treeArg}: the loop hands over to today's launches at " +
                     (double.IsNaN(todaysClockFromUT) ? "the next load of a save of it" : "that UT"));

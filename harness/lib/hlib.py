@@ -607,6 +607,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # SPW-12-late-spawns-on-the-flown-orbit.
                                         "spawn-late-tail",
+                                        # open-tail: TWO committed single-recording
+                                        # trees on eva2-lko-crewed, "Open Tail
+                                        # Coast" and "Open Tail Stretch", 40 m ahead
+                                        # of and behind the focused Kerbal X on its
+                                        # own orbit, whose last sample lies 2.58 s
+                                        # before their end (UT 481.19). `--filter
+                                        # InjectOpenTail`; the injector refuses a
+                                        # target save at another UT. No RP. Consumer:
+                                        # SGH-5-ship-flies-to-its-recordings-end.
+                                        "open-tail",
                                         # spawn-stack: TWO committed
                                         # single-recording trees, "Stack Probe
                                         # A" and "Stack Probe B", Landed on the

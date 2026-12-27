@@ -357,9 +357,10 @@ namespace Parsek
             //      display + watch target) consumes the IDENTICAL member set + windows this builder
             //      uses, so the UI never ignores the interval-level trims the loop actually applies. With no
             //      exclusions every window spans the whole vessel (no behavior change).
+            double spanStartFloorUT = Math.Max(mission.SpanStartFloorUT, timing.StartUT);
             var memberWindowByIndex = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, mission.ExcludedIntervalKeys, indexById,
-                out int vesselWindowCount, out int skippedNotCommitted, mission.SpanStartFloorUT,
+                out int vesselWindowCount, out int skippedNotCommitted, spanStartFloorUT,
                 mission.RouteHiddenRecordingIds);
 
             // M-MIS-8: merge the included cross-tree PARTNER-JOURNEY members (the docked stretch
@@ -403,6 +404,8 @@ namespace Parsek
                     return cmp;
                 return a.CompareTo(b);
             });
+            if (!timing.EarlierRules)
+                PutTheLeavingShipFirst(memberIndices, memberWindowByIndex, tree, committed, mission.Name);
 
             // 5. Span = [min trimmed start, max trimmed RECORDED end] over the members (owner ruling
             //    2026-11-24): every timing below reads it. A predicted tail is drawn but not timed, so
@@ -421,8 +424,8 @@ namespace Parsek
             //
             //    (a) Span-clock cadence: never shorter than the span so a SINGLE span instance never
             //        truncates. Auto = span; an explicit period is raised to the span when shorter,
-            //        both floored at MinCycleDuration. Consumed by the single-instance scenes (KSC,
-            //        Tracking Station) and the flight engine's no-overlap branch.
+            //        both floored at MinCycleDuration. Consumed by the no-overlap branch of every scene;
+            //        a mission that overlaps itself launches on (b) everywhere, the Space Center too.
             //
             //    (b) Overlap cadence: the TRUE launch-to-launch period (Auto = the GLOBAL auto-loop
             //        interval, same as single recordings - NOT the span; an explicit period kept
@@ -541,7 +544,7 @@ namespace Parsek
                 bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies);
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                    mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
+                    spanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
                     leavesOutBases: !timing.EarlierRules);
                 departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
@@ -558,6 +561,19 @@ namespace Parsek
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
                     !timing.EarlierRules);
+                double firstPassUT = FirstPassLandingStartUT(new LaunchPlanRequest
+                {
+                    Mission = mission, Settings = settings, Tree = tree, Trip = trip, ReadTrip = readTrip, Committed = committed,
+                    MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, SpanStartUT = spanStartUT,
+                    SpanEndUT = spanEndUT, Bodies = bodyInfo, Extraction = extraction,
+                }, timing, out string everyLapBecause);
+                if (!timing.IsTrial)
+                    LogFirstPassLanding(mission, spanStartUT, firstPassUT, everyLapBecause);
+                if (!double.IsNaN(firstPassUT))
+                    return TryBuildMissionUnit(
+                        mission, trees, committed, indexById, autoLoopIntervalSeconds, realBodies, transitedBodyRotationMode,
+                        forceFaithful, dockGraph, allMissions, supersedes, timing.BeginningAt(firstPassUT, firstPassUT - spanStartUT),
+                        out unit, out memberArray);
                 // A route keeps the reading of its destination whatever times it. One that only comes back to its
                 // start station is read by that dock where the moon times it, else as before (UnitTiming.Earlier too).
                 bool onlyComesBack = routeFocus.IsSet && !trip.DestinationFocus.IsSet;
@@ -582,7 +598,7 @@ namespace Parsek
                     bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                        mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
+                        spanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
                         leavesOutBases: !timing.EarlierRules);
                     stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                     stationLock = StationPhaseLock.Apply(
@@ -871,7 +887,8 @@ namespace Parsek
                 windowPathMemberId: launch.ReaimSchedule?.Paths != null ? committed[launch.TransferMemberIndex].RecordingId : null,
                 leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
                     || stationLock.BasesLeftOut > 0,
-                parted: parted);
+                parted: parted,
+                lapsLeftOutSeconds: timing.LapsLeftOutSeconds);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
