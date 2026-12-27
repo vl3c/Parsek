@@ -15768,6 +15768,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-18-rewatch-return-terrain-steam-mods",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
+        # A rewatch while a supply route runs: its deliveries of the visit leave with the visit.
+        "MRW-28-rewatch-while-a-route-runs",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
