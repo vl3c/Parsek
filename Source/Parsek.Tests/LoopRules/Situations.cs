@@ -281,6 +281,10 @@ namespace Parsek.Tests.LoopRules
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
                             && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
                             most = MostDocked(f, audit, undock, w.Body) + undock.UT - w.ReplayUT;
+                        // "About one lap; more stays only where a dock needs it": from then on, until the next station comes by.
+                        LoopEvent dock = undock == null ? null : audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Dock && e.UT > undock.UT);
+                        if (dock != null && w.Where == WaitWhere.Docked && f.Unit.RelaunchSchedule?.LadderGrid is TurnedStationsLaunch)
+                            most = Lap(f, w) + ComesByAgainIn(f, undock, dock);
                         // "Laps until the landing place has turned under the ship", from a tilted or stretched station.
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is GroundWaitArrivalAim ground
                             && ground.LeaveUT > w.ReplayUT && ground.LeaveUT <= undock.UT + 1.0)

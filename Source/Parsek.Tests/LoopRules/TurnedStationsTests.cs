@@ -306,6 +306,201 @@ namespace Parsek.Tests.LoopRules
             Assert.True(waited >= 15, waited + " of 20 launches wait");
         }
 
+        private const double LongStay = 216000.0;
+
+        // A, B for 60 hours, and C or nothing after it.
+        private static Stop[] LongStayAtB(double c = 700, double inc = double.NaN)
+        {
+            var s = new List<Stop> { Stop.Station("A", "Kerbin", 150e3, inc), Stop.Station("B", "Kerbin", 400e3, inc, waitSeconds: LongStay) };
+            s.Add(double.IsNaN(c) ? Stop.Orbit("Kerbin", 1300e3) : Stop.Station("C", "Kerbin", c * 1e3, inc));
+            return s.ToArray();
+        }
+
+        // How long launch `l` stands docked at the recorded stay `dock` to `undock`.
+        private static double DockedSeconds(AuditResult audit, AuditLaunch l, double dockUT, double undockUT)
+            => audit.Launches.Single(x => x.Cycle == l.Cycle).Waits.Where(w => w.Where == WaitWhere.Docked && w.ReplayUT >= dockUT - 1.0 && w.ReplayUT <= undockUT + 1.0)
+                .Sum(w => w.Seconds);
+
+        // catches: a ship that stays docked for 60 hours on every launch (todo LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT); one that is off
+        // before a lap is over, or later than the first pass of the next station after it; one that leaves its station or
+        // comes to the next beside its place, or jumps; and launches that still wait for the run as recorded to be over.
+        [Theory]
+        [InlineData(700, double.NaN)]
+        [InlineData(700, 180.0)]
+        [InlineData(double.NaN, 2.0)]
+        public void ALongDockedStay_IsCutToALap_AndWhatTheNextStationNeeds(double c, double inc)
+        {
+            LoopFlight l = Play(LongStayAtB(c, inc: inc));
+            Assert.True(GridOf(l) != null, string.Join("\n", log.Where(x => x.Contains("recorded places"))));
+            MissionTripStop b = l.Trip().Stops[0];
+            double lap = Lap(b.StationPid), most = lap + (double.IsNaN(c) ? lap : Beat(b.StationPid, l.Trip().Stops[1].StationPid));
+            AuditResult audit = RuleAudit.Run(l, 6);
+            Assert.Equal(6, audit.Launches.Count);
+            Assert.True(audit.Worst(LoopEventKind.Undock) < 1.0 && audit.Worst(LoopEventKind.Dock) < 1.0 && audit.WorstJump < 1.0, audit.Table());
+            foreach (AuditLaunch launch in audit.Launches)
+                Assert.InRange(DockedSeconds(audit, launch, b.DockUT, b.UndockUT), lap - 1.0, most + 1.0);
+            double between = Beat(PidOf(l, 0), b.StationPid);
+            for (int i = 1; i < audit.Launches.Count; i++)
+            {
+                AuditLaunch was = audit.Launches[i - 1], now = audit.Launches[i];
+                Assert.True(now.LaunchUT >= was.EndUT - 1.0, audit.Table());
+                if (double.IsNaN(inc) || inc == 180.0)
+                    Assert.True(now.LaunchUT - between < was.EndUT + 1.0, audit.Table());
+            }
+            Assert.True(l.Unit.CadenceSeconds < LongStay, F(l.Unit.CadenceSeconds));
+        }
+
+        // catches: launches closer together than the player set them, once the run takes less than that.
+        [Fact]
+        public void ThePlayersOwnInterval_HoldsWithDockedTimeLeftOut()
+        {
+            LoopFlight l = Play(LongStayAtB());
+            l.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+            l.Mission.LoopIntervalSeconds = 300000.0;
+            l.Rebuild();
+            Assert.True(GridOf(l) != null, string.Join("\n", log.Where(x => x.Contains("MissionLoopUnit"))));
+            List<LaunchTable.Launch> at = LaunchTable.First(l.Unit, 5);
+            double beat = Beat(PidOf(l, 0), PidOf(l, 1));
+            for (int i = 1; i < at.Count; i++)
+                Assert.InRange(at[i].UT - at[i - 1].UT, 300000.0, 300000.0 + beat + 1.0);
+        }
+
+        // catches: a loop whose ship is in the air when the player updates and jumps, or is back before its time: it finishes the
+        // run it left on, docked for 60 hours, and the launches before it are what they were. The next one is off after a lap.
+        [Theory]
+        [InlineData(0.01)]
+        [InlineData(0.4)]
+        [InlineData(0.98)]
+        public void ALoopThatRanBefore_FinishesItsRun_AndThenStaysDockedForALap(double share)
+        {
+            LoopFlight l = Play(LongStayAtB());
+            double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
+            l.Mission.LoopShorterStaysFromUT = double.MaxValue;
+            l.Rebuild();
+            List<LaunchTable.Launch> old = LaunchTable.First(l.Unit, 4);
+            double now = old[2].UT + share * span;
+            double[] at = Enumerable.Range(0, 40).Select(i => now + i * (1.0 - share) * span / 40.0).ToArray();
+            Vector3d[] was = at.Select(t => PlaceAt(l, t)).ToArray();
+
+            l.Mission.LoopShorterStaysFromUT = double.NaN;
+            RestampAt(l.Mission, now);
+            Assert.Equal(now, l.Mission.LoopShorterStaysFromUT);
+            l = l.Reload(now);
+            Assert.NotNull(GridOf(l));
+            List<LaunchTable.Launch> today = LaunchTable.First(l.Unit, 6);
+            for (int i = 0; i < 4; i++)
+                Assert.Equal(old[i].UT, today[i].UT, 3);
+            for (int i = 0; i < at.Length; i++)
+                Assert.True((PlaceAt(l, at[i]) - was[i]).magnitude < 1.0, "moved at " + F(at[i] - now));
+            Assert.True(today[4].UT - today[3].UT < 0.2 * span && today[3].UT - today[2].UT >= span, string.Join(" ", today.Select(x => F(x.UT))) + " now " + F(now));
+        }
+
+        private static void RestampAt(Mission mission, double clockUT)
+        {
+            MissionStore.ResetForTesting();
+            try
+            {
+                mission.LoopPlayback = true;
+                MissionTrueWindowsTests.Store(mission);
+                MissionStore.RestampLoopsAheadOfClock(clockUT, false, "test");
+            }
+            finally { MissionStore.ResetForTesting(); }
+        }
+
+        // catches: a loop that waits for days after a station was pushed while its ship was up, as long as the recorded run lasts,
+        // though the ship is back after hours; and that ship moved on its way.
+        [Fact]
+        public void AfterAStationIsPushed_TheNextShipLeavesWhenThisOneIsBack()
+        {
+            LoopFlight l = Play(LongStayAtB());
+            LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, third.UT + 100.0, out _, out double endUT));
+            double now = third.UT + 0.3 * (endUT - third.UT);
+            Vector3d was = PlaceAt(l, now);
+            world.PushStationsAlong(60.0, PidOf(l, 0));
+            world.ClockUT = now;
+            l.BuildAgain(now);
+            Assert.NotNull(GridOf(l));
+            Assert.True((PlaceAt(l, now) - was).magnitude < 5.0);
+            double next = LaunchTable.First(l.Unit, 1, now + 1.0)[0].UT;
+            Assert.InRange(next, endUT - 1.0, endUT + 2.0 * Beat(PidOf(l, 0), PidOf(l, 1)));
+        }
+
+        // The flight of LongStayAtB with a second ship let go on the way to B: it stays on that orbit, or burns there some
+        // hours into the docked stay.
+        private LoopFlight PlayWithAMate(bool burns, out double burnUT)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, LongStayAtB());
+            List<BranchPoint> points = f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Dock || b.Type == BranchPointType.Undock).OrderBy(b => b.UT).ToList();
+            BranchPoint dock = points.First(b => b.Type == BranchPointType.Dock && b.UT > points[0].UT + 10.0), undock = points.First(b => b.UT > dock.UT);
+            double letGoUT = 0.5 * (points[0].UT + dock.UT);
+            List<Recording> mate = LandingCompanionTests.LetGo(f, letGoUT);
+            LandingCompanionTests.StayInOrbit(f, mate, letGoUT + 1.0);
+            // By a decoupler: undocked, it would be a port the flight never docked at.
+            f.Tree.BranchPoints.Single(b => b.Id == "bp-mate").Type = BranchPointType.JointBreak;
+            burnUT = dock.UT + 0.1 * (undock.UT - dock.UT);
+            if (burns)
+            {
+                Recording last = mate.Last(m => f.Committed.Contains(m));
+                OrbitSegment on = last.OrbitSegments[last.OrbitSegments.Count - 1], after = on;
+                on.endUT = after.startUT = burnUT;
+                after.semiMajorAxis += 50e3;
+                last.OrbitSegments[last.OrbitSegments.Count - 1] = on;
+                last.OrbitSegments.Add(after);
+                TrackSection track = last.TrackSections[last.TrackSections.Count - 1];
+                track.checkpoints[track.checkpoints.Count - 1] = on;
+                track.checkpoints.Add(after);
+            }
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.True(GridOf(l) != null, string.Join("\n", log.Where(x => x.Contains("MissionLoopUnit"))));
+            return l;
+        }
+
+        // catches: a ship the first one left in orbit before the long stay that jumps along its orbit when docked time is left out.
+        [Fact]
+        public void AShipLeftInOrbit_FliesOnWhileDockedTimeIsLeftOut()
+        {
+            LoopFlight l = PlayWithAMate(false, out _);
+            LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, third.UT + 100.0, out _, out double endUT));
+            Assert.True(endUT - third.UT < 0.5 * LongStay, F(endUT - third.UT));
+            const double step = 20.0;
+            // Nothing up there flies faster than this.
+            double most = 2500.0 * step;
+            Vector3d Centre(double ut) => world.SurfacePos("Kerbin", 90.0, 0.0, -600e3, ut);
+            List<Vector3d> At(double ut) => PlacesAt(l, ut).Select(p => p - Centre(ut)).ToList();
+            List<Vector3d> before = At(third.UT + 1.0);
+            int two = 0;
+            for (double t = third.UT + 1.0 + step; t < endUT - 1.0; t += step)
+            {
+                List<Vector3d> now = At(t);
+                two += now.Count > 1 ? 1 : 0;
+                foreach (Vector3d place in now)
+                    Assert.True(before.Min(x => (x - place).magnitude) < most, "a ship jumps at " + F(t - third.UT) + " of " + F(endUT - third.UT));
+                before = now;
+            }
+            Assert.True(two > 100, two + " steps with both");
+        }
+
+        // catches: docked time left out while another ship of the mission burns, which nobody then sees.
+        [Fact]
+        public void WhileAnotherShipBurns_NoDockedTimeIsLeftOut()
+        {
+            LoopFlight l = PlayWithAMate(true, out double burnUT);
+            int cut = 0;
+            for (int k = 1; k <= 20; k++)
+            {
+                Assert.True(GridOf(l).TryReadLaunch(k, out LowOrbitMeeting.Launch launch));
+                foreach (PathChange c in launch.Changes)
+                {
+                    cut += c.Seconds < 0.0 ? 1 : 0;
+                    Assert.False(c.Seconds < 0.0 && c.AtUT < burnUT, F(c.AtUT) + " " + F(c.Seconds));
+                }
+            }
+            Assert.True(cut > 0, "nothing is left out at all");
+        }
+
         // catches: a launch that comes back from the save without its docked wait, or with one the recording has no place for.
         [Fact]
         public void ALaunch_IsReadBackAsItWasSaved()

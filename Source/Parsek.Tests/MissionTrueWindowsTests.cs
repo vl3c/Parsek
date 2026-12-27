@@ -70,6 +70,38 @@ namespace Parsek.Tests
             Assert.Equal(9000.0, later.LoopTrueWindowsFromUT);
         }
 
+        // catches: a loop of a save from before the date whose run is over sooner than it was started with, a date that moves
+        // with every load, and one an older build's switch-on or a rewind leaves behind.
+        [Fact]
+        public void TheDateDockedStaysAreCutFrom_IsKeptLikeTheOther()
+        {
+            var fresh = new Mission("m", "t", "Station run");
+            Assert.Null(Saved(fresh).GetValue("loopShorterStaysFromUT"));
+            MissionStore.SetLoopEnabled(fresh, true, 5000.25);
+            Assert.Equal(5000.25, fresh.LoopShorterStaysFromUT);
+            Assert.Equal(5000.25, fresh.Clone("copy").LoopShorterStaysFromUT);
+            Mission back = Mission.Load(Saved(fresh));
+            Assert.Equal(5000.25, back.LoopShorterStaysFromUT);
+            Assert.Empty(back.UnknownValues);
+            Assert.Single(Saved(back).GetValues("loopShorterStaysFromUT"));
+
+            ConfigNode node = Saved(fresh);
+            node.RemoveValue("loopShorterStaysFromUT");
+            Mission ran = Mission.Load(node);
+            node = Saved(fresh);
+            node.SetValue("loopAnchorUT", "6000");
+            Mission again = Mission.Load(node);
+            Store(back, ran, again);
+            foreach (double clockUT in new[] { 9000.0, 12000.0 })
+            {
+                Assert.Equal(0, MissionStore.RestampLoopsAheadOfClock(clockUT, false, "test"));
+                Assert.Equal(new[] { 5000.25, 9000.0, 9000.0 }, new[] { back, ran, again }.Select(m => m.LoopShorterStaysFromUT));
+                Assert.Equal(new[] { 5000.25, 5000.25, 9000.0 }, new[] { back, ran, again }.Select(m => m.LoopTrueWindowsFromUT));
+            }
+            MissionStore.RestampLoopsAheadOfClock(8000.0, false, "test");
+            Assert.Equal(8000.0, ran.LoopShorterStaysFromUT);
+        }
+
         // An older build carries the key along and writes its own anchor when the loop is switched on again
         // there: that run was started on the older clock.
         [Fact]
@@ -172,6 +204,10 @@ namespace Parsek.Tests
             a.EarlierCadenceSeconds = 10.0;
             a.EarlierPhaseAnchorUT = 20.0;
             Assert.NotEqual(handed, Signature(a));
+            var b = new Mission("m", "t", "x") { LoopPlayback = true, LoopAnchorUT = 1000.0, LoopShorterStaysFromUT = 1000.0 };
+            Assert.Equal(before, Signature(b));
+            b.LoopShorterStaysFromUT = 2000.0;
+            Assert.NotEqual(before, Signature(b));
         }
     }
 }

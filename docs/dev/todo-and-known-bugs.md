@@ -459,13 +459,15 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT: a looped or supply ship stays docked at a middle station for as long as the player did [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low; OPEN]
+## ~~LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT: a looped or supply ship stays docked at a middle station for as long as the player did~~ [FILED 2026-12-24; looped missions from station to station round one body FIXED 2026-12-27, not flown yet: unit tests only; what stays open is listed below]
 
-- What the player sees: a ship that was docked for 60 hours before it flew on to the next station stays docked for 60 hours on every launch.
-- Rule (section 15 of `route-and-loop-rules.md`): a loop stays about one lap of the station, a route 10 seconds; more only where the next station needs it.
-- Size, loops: `havous-station-long-stay` 242,181 s, `slate-station-long-stay` 230,000 s, `kerbin-station-long-stay` 240,000 s (recorded: 216,000 s); `zore-three-stations` waits 226,772 s in orbit for its third station.
-- Size, routes: `havous-station-long-stay` 11,791 s, `slate-station-long-stay` 6,250 s, `kerbin-station-long-stay` 5,360 s, `zore-three-stations` 26,519 s. A route already leaves out whole laps, so this is what is left.
-- Rows: owner `S5Stay` (`plan-one-launch-planner.md` 4.3 item 6). Stops of a route in orbit are planned in ROUTE-DOCKED-TIME-IN-RUN; loops have no plan of their own yet.
+- What the player saw: a ship that was docked for 60 hours before it flew on to the next station stayed docked for 60 hours on every launch.
+- Wrong: `TurnedStationsLaunch` could only make the docked wait longer than recorded, never shorter.
+- Fixed: such a launch leaves docked time out until one lap of the station is left, then goes with the first pass of the next station. The path goes with the station it leaves, so the ship leaves the real one after any time. Nothing is left out while another ship of the mission does something. Now docked: 5,030 to 13,492 s (`kerbin-station-long-stay`), 5,692 to 19,431 s (`havous-station-long-stay`), 3,960 to 12,482 s (`slate-station-long-stay`), before 216,000 s and more; a launch every 3 to 8 hours, before every 63 to 66.
+- A loop that ran at the update finishes its run as it left and launches the next one by the new times (`Mission.LoopShorterStaysFromUT`, saved as `loopShorterStaysFromUT`).
+- Open, loops: a pair that waits for its stations at their recorded places keeps the stay (`station-stay-recorded` 9,800 s, `station-trio-recorded` 5,890 s), and so does a stay before or after a leg to a moon or planet (rows `S5Stay`).
+- Open, routes: a route already leaves whole laps out, so up to one lap is left, and the laps until the next station is in place (`kerbin-station-long-stay` 5,360 s, `slate-station-long-stay` 6,250 s, `havous-station-long-stay` 11,791 s, `zore-three-stations` 26,519 s). 10 seconds needs a path turned with the station the ship leaves, which `route-and-loop-rules.md` section 3 lists as open for routes.
+- To see it in the game: a lane like FFL-105 with the made-up flight `kerbin-station-long-stay` in place of `kerbin-three-stations` (one lap or more docked at Station B on two launches running, both docks and both undocks beside the real stations).
 
 ---
 
@@ -837,9 +839,9 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT OPEN; logistics and missions, medium]
+## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station 2026-12-27, OPEN for routes; logistics and missions, medium]
 
-- Stops in orbit (step 3 of `docs/dev/plans/plan-route-instant-docks.md`): cut whole station orbits, so the ship meets the station at the same phase, for routes and looped missions (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT is what the player sees).
+- Stops in orbit (step 3 of `docs/dev/plans/plan-route-instant-docks.md`): routes leave whole laps out; the rest under one lap needs a path turned with the station, which the owner has not decided for routes. Looped missions from station to station leave out all but about one lap since 2026-12-27 (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT, which lists what stays open).
 - Kept as recorded, each with its reason in the log: a ground stop between two flights (`flight-before-and-after`), one whose run before it cannot be read (`run-before-unread`), re-aimed routes and station ladders; for looped missions also a mission that ends docked, a stop before a flight on a loop with no launch window, and a loop whose copies overlap (`overlapping-copies`). Rows `BaseStay` of the flight matrices.
 - A stage dropped before a stop and still falling while the docked time is left out jumps ahead in its fall by that time.
 - No flown recording has a ground dock before a launch to a station (LSD-15's fixture is derived), so the docked pair on the ground is not seen there.

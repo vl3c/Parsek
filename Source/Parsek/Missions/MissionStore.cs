@@ -465,7 +465,7 @@ namespace Parsek
                 target.LoopPlayback = true;
                 target.LoopAnchorUT = currentUT;
                 target.LoopTrueWindowsFromUT = currentUT;
-                target.LoopFirstPassFromUT = currentUT;
+                target.LoopFirstPassFromUT = target.LoopShorterStaysFromUT = currentUT;
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop ON for '{target.Name}' (tree={target.TreeId}); " +
@@ -519,8 +519,17 @@ namespace Parsek
                         $"(was {firstPassFromUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) reason={reason}");
                     m.LoopFirstPassFromUT = clockUT;
                 }
-                double timedFromUT = m.LoopTrueWindowsFromUT;
-                if (double.IsNaN(timedFromUT) || timedFromUT < m.LoopAnchorUT || timedFromUT > clockUT)
+                double timedFromUT = m.LoopTrueWindowsFromUT, staysFromUT = m.LoopShorterStaysFromUT;
+                bool FollowsTheClock(double fromUT) => double.IsNaN(fromUT) || fromUT < m.LoopAnchorUT || fromUT > clockUT;
+                if (FollowsTheClock(staysFromUT))
+                {
+                    ParsekLog.Info("Mission",
+                        $"docked stays in orbit of '{m.Name}' (tree={m.TreeId}) are cut from " +
+                        $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} on " +
+                        $"(was {staysFromUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) reason={reason}");
+                    m.LoopShorterStaysFromUT = clockUT;
+                }
+                if (FollowsTheClock(timedFromUT))
                 {
                     ParsekLog.Info("Mission",
                         $"loop launch timing of '{m.Name}' (tree={m.TreeId}) counts from " +

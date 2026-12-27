@@ -66,6 +66,12 @@ namespace Parsek
         // as "loopFirstPassFromUT". NaN = unset, the rule holds from the start. No route needs it.
         public double LoopFirstPassFromUT = double.NaN;
 
+        // The UT from which on this loop's launches leave docked time in orbit out (TurnedStationsLaunch), stamped with
+        // and like the one above. A launch that left before it stays docked as recorded, so a loop that ran when the
+        // player updated finishes its run on the times it left with. NaN = every launch does; saved sparse as
+        // "loopShorterStaysFromUT". Loops alone: never set on a route's backing mission.
+        public double LoopShorterStaysFromUT = double.NaN;
+
         // A route's backing mission only, never saved: the clock its delivery cursors were counted on when
         // it was saved, where the save says. It names the clock a run under way was started with.
         internal double EarlierCadenceSeconds = double.NaN;
@@ -207,7 +213,7 @@ namespace Parsek
         internal static readonly HashSet<string> KnownKeys = new HashSet<string>(StringComparer.Ordinal)
         {
             "id", "treeId", "name", "loopPlayback", "loopIntervalSeconds", "loopTimeUnit", "loopAnchorUT",
-            "loopTrueWindowsFromUT", "loopFirstPassFromUT",
+            "loopTrueWindowsFromUT", "loopFirstPassFromUT", "loopShorterStaysFromUT",
             "collapsed", "selectionSchemaGeneration", "excludedInterval", "foreignDockLink",
             // Retired 2026-11-06 (todo GUI-D6): the coarse per-through-line exclusion nothing ever
             // wrote. Listed so an old save's value is consumed and dropped on the next save rather
@@ -241,6 +247,7 @@ namespace Parsek
             copy.LoopAnchorUT = LoopAnchorUT;
             copy.LoopTrueWindowsFromUT = LoopTrueWindowsFromUT;
             copy.LoopFirstPassFromUT = LoopFirstPassFromUT;
+            copy.LoopShorterStaysFromUT = LoopShorterStaysFromUT;
             copy.EarlierCadenceSeconds = EarlierCadenceSeconds;
             copy.EarlierPhaseAnchorUT = EarlierPhaseAnchorUT;
             copy.Collapsed = Collapsed;
@@ -321,6 +328,9 @@ namespace Parsek
             if (!double.IsNaN(LoopFirstPassFromUT))
                 node.AddValue("loopFirstPassFromUT",
                     LoopFirstPassFromUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!double.IsNaN(LoopShorterStaysFromUT))
+                node.AddValue("loopShorterStaysFromUT",
+                    LoopShorterStaysFromUT.ToString("R", CultureInfo.InvariantCulture));
             node.AddValue("collapsed", Collapsed);
             node.AddValue("selectionSchemaGeneration",
                 (NewerSelectionSchemaGeneration ?? CurrentSelectionSchemaGeneration).ToString(CultureInfo.InvariantCulture));
@@ -375,6 +385,9 @@ namespace Parsek
             if (double.TryParse(node.GetValue("loopFirstPassFromUT"),
                     NumberStyles.Float, CultureInfo.InvariantCulture, out double firstPassFrom))
                 m.LoopFirstPassFromUT = firstPassFrom;
+            if (double.TryParse(node.GetValue("loopShorterStaysFromUT"),
+                    NumberStyles.Float, CultureInfo.InvariantCulture, out double shorterStaysFrom))
+                m.LoopShorterStaysFromUT = shorterStaysFrom;
             if (bool.TryParse(node.GetValue("collapsed"), out bool collapsed))
                 m.Collapsed = collapsed;
 

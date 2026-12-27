@@ -72,7 +72,7 @@ namespace Parsek
                 return null;
             var legs = new List<TurnedStationsLaunch.Leg>();
             double startUT = request.Extraction.UT0;
-            bool Add(StationTurn leaves, in StationLockResult to, in PhaseConstraint station, double lead, double waitUT, out string why)
+            bool Add(StationTurn leaves, in StationLockResult to, in PhaseConstraint station, double lead, double waitUT, double mostCut, out string why)
             {
                 StationOverhead passes = TurnedStationsLaunch.PassesFrom(
                     leaves, to.Meeting, source.ReadStationOrbit(to.Candidate.StationPid, to.Candidate.StationGuid), turning.Value,
@@ -81,12 +81,12 @@ namespace Parsek
                 if (passes != null)
                     legs.Add(new TurnedStationsLaunch.Leg
                     {
-                        From = leaves, To = passes, WaitUT = waitUT, Station = station,
+                        From = leaves, To = passes, WaitUT = waitUT, MostCutSeconds = mostCut, Station = station,
                         DockUT = startUT + station.PhaseOffsetSeconds,
                     });
                 return passes != null;
             }
-            if (!Add(from, met, destination, met.LeadSeconds, double.NaN, out reason))
+            if (!Add(from, met, destination, met.LeadSeconds, double.NaN, 0.0, out reason))
                 return null;
 
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
@@ -107,12 +107,14 @@ namespace Parsek
                 reason = "it has no moment to wait at while docked before it flies on";
                 if (undock < 0 || double.IsNaN(undocks[undock].WaitUT))
                     return null;
-                double waitUT = undocks[undock].WaitUT;
                 from = StationTurn.TryBuild(
                     source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Match.BiasSeconds, left.UndockUT, out reason);
-                if (from == null || !Add(from, next, station, next.LeadSeconds, waitUT, out reason)
-                    || !TryReadShipsBesideTheDock(request, met, waitUT, legs[legs.Count - 1].To.PeriodSeconds, companions, out reason))
+                if (from == null || !Add(from, next, station, next.LeadSeconds, double.NaN, 0.0, out reason))
                     return null;
+                TurnedStationsLaunch.Leg leg = legs[legs.Count - 1];
+                if (!TryReadDockedTime(request, met, undocks[undock], leg.To.PeriodSeconds, companions, ref leg, out reason))
+                    return null;
+                legs[legs.Count - 1] = leg;
                 later.Add(next);
                 met = next;
             }
@@ -126,10 +128,10 @@ namespace Parsek
                 if (from == null)
                     return null;
                 int undock = undocks.FindIndex(u => u.DockUT == last.DockUT);
-                double waitUT = undock >= 0 ? undocks[undock].WaitUT : double.NaN;
-                if (!double.IsNaN(waitUT) && !TryReadShipsBesideTheDock(request, met, waitUT, from.PeriodSeconds, companions, out _))
-                    waitUT = double.NaN;
-                legs.Add(new TurnedStationsLaunch.Leg { From = from, WaitUT = waitUT });
+                var leg = new TurnedStationsLaunch.Leg { From = from, WaitUT = double.NaN };
+                if (undock >= 0 && !double.IsNaN(undocks[undock].WaitUT))
+                    TryReadDockedTime(request, met, undocks[undock], from.PeriodSeconds, companions, ref leg, out _);
+                legs.Add(leg);
             }
             // Rarer than the two are back at their recorded places, or than any loop may stand still: not turned.
             double spacing = Math.Max(request.CadenceSeconds, request.Span);
@@ -138,7 +140,9 @@ namespace Parsek
                 MissionPeriodicity.ToleranceSecondsFor(destination, null) + MissionPeriodicity.LateLimitSecondsFor(destination),
                 spacing));
             TurnedStationsLaunch grid = TurnedStationsLaunch.TryBuild(
-                legs.ToArray(), turning.Value.RotationPeriod, spacing, unturned, companions, out reason);
+                legs.ToArray(), turning.Value.RotationPeriod, spacing, unturned, companions, out reason,
+                request.Span, request.Mission.LoopShorterStaysFromUT - startUT,
+                !(request.Mission.LoopShorterStaysFromUT > request.Mission.LoopAnchorUT), RequestedCadence(request.Mission, 0.0));
             // The turned path goes with this station, so the ship is drawn beside it as it stands: it is named, with no phase
             // to look it up at in the recording.
             if (grid != null)
@@ -148,6 +152,33 @@ namespace Parsek
                     PeriodSeconds = double.NaN, LivePhaseBiasSeconds = double.NaN,
                 };
             return grid;
+        }
+
+        // Where the ship waits while docked before `leg`, and how much of that stay a launch may leave out: all but a lap
+        // of the station, inside the longest part in which no other ship does anything. What stays is split before and after
+        // the cut. False for a ship beside it that has to be somewhere even so.
+        private static bool TryReadDockedTime(
+            in LaunchPlanRequest request, in StationLockResult at, in StationUndock stay, double longestWait,
+            LowOrbitCompanions companions, ref TurnedStationsLaunch.Leg leg, out string reason)
+        {
+            double cut = Math.Max(0.0, Math.Min(stay.MostCutSeconds, stay.UndockUT - stay.DockUT - leg.From.PeriodSeconds));
+            double waitUT = stay.WaitUT - 0.5 * cut;
+            bool alone = TryReadShipsBesideTheDock(request, at, waitUT, Math.Max(longestWait, cut), companions, out reason);
+            if (!alone && cut > 0.0)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.VerboseRateLimited("Mission", "docked-time-kept|" + request.Mission.Id,
+                        $"MissionLoopUnit: mission='{request.Mission.Name}' leaves out none of its docked time from " +
+                        $"{stay.DockUT.ToString("F2", CultureInfo.InvariantCulture)}: {reason}", 60.0);
+                cut = 0.0;
+                waitUT = stay.WaitUT;
+                alone = TryReadShipsBesideTheDock(request, at, waitUT, longestWait, companions, out reason);
+            }
+            if (!alone)
+                return false;
+            leg.WaitUT = waitUT;
+            leg.MostCutSeconds = cut;
+            return true;
         }
 
         // The ground does not turn with a path that turns with a station: a dropped stage that comes down is left out.

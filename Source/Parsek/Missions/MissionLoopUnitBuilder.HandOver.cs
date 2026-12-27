@@ -238,7 +238,7 @@ namespace Parsek
                     now.LaunchesFromUT = FromItsNextOwnWindow(mission, unit, launchUT, overUT);
                     // An interval the player has set runs from the launch of the run that is finished.
                     if (underWay && flying.RelaunchSchedule?.MinSpacingSeconds > 0.0)
-                        now.LaunchesFromUT = Math.Max(now.LaunchesFromUT, launchUT + flying.RelaunchSchedule.MinSpacingSeconds);
+                        now.LaunchesFromUT = Math.Max(now.LaunchesFromUT, launchUT + flying.RelaunchSchedule.SpacingAfterLaunchAt(launchUT));
                     now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(flying, overUT, Math.Max(overUT, now.LaunchesFromUT));
                 }
                 if (!SuppressLogging)
@@ -508,9 +508,11 @@ namespace Parsek
                 sb.Append("FP:").Append(m.LoopFirstPassFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+            var ic = CultureInfo.InvariantCulture;
+            if (m.LoopShorterStaysFromUT > m.LoopAnchorUT)
+                sb.Append("SS:").Append(m.LoopShorterStaysFromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
-            var ic = CultureInfo.InvariantCulture;
             sb.Append("TF:").Append(m.LoopTrueWindowsFromUT.ToString("R", ic));
             if (m.HasEarlierClock)
                 sb.Append('/').Append(m.EarlierCadenceSeconds.ToString("R", ic))

@@ -250,7 +250,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 Items 9 and 10 were decided on 2026-12-23 (21:33Z "sounds good", 21:49Z "35-38 look good"), with the two
 cases added to step 6 below: examples 35 to 38 of the simulator, for loops and routes alike.
 
-Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
+Stops in orbit of a looped mission are a wait like any other: about one lap (item 4; owner, 2026-12-23
+19:16Z). An earlier line here, "stay as recorded apart from item 4 (row L5)", told what was built then.
+Built 2026-12-27 for loops from station to station round one body.
 
 ### 4.4 What steps 6 and 7 hold
 

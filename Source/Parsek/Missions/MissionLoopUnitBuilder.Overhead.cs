@@ -183,8 +183,9 @@ namespace Parsek
             launch.LaterDockLock = legOn != null ? nextLock : default;
             launch.FurtherDockLocks = further.Readings;
             launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
+            // Launches that leave docked time out as they need to follow each other sooner than a recorded run.
             launch.CadenceSeconds = Math.Max(
-                PlayedSpan(stayCuts, span), double.IsNaN(sched.MinIntervalSeconds) ? cadence : sched.MinIntervalSeconds);
+                grid is TurnedStationsLaunch ? 0.0 : PlayedSpan(stayCuts, span), double.IsNaN(sched.MinIntervalSeconds) ? cadence : sched.MinIntervalSeconds);
             launch.OverlapCadenceSeconds = OneShipAtATime(launch.CadenceSeconds, span);
             if (!SuppressLogging)
             {
