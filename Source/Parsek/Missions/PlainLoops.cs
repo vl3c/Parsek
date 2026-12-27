@@ -242,7 +242,7 @@ namespace Parsek
             return turn > 0.0 && Math.Abs(seconds - Math.Round(seconds / turn) * turn) <= TurnToleranceSeconds;
         }
 
-        private static Recording RowOf(IReadOnlyList<Recording> rows, string id)
+        internal static Recording RowOf(IReadOnlyList<Recording> rows, string id)
         {
             for (int i = 0; id != null && i < rows.Count; i++)
             {
@@ -353,7 +353,7 @@ namespace Parsek
                     if (PlainLoops.TryRead(mission, tree, unit, PlaybackRows.WithoutTails, PlannedLoops.Bodies, nowUT, DrawnOn, out loop, out why))
                         loops.Add(loop);
                     else if (why != PlainLoops.Waits && (before.TryGetValue(mission.Id, out list)
-                        || LaunchList.TryMake(mission, tree, unit, units, PlannedLoops.Bodies, nowUT, out list, out why)))
+                        || LaunchList.TryMake(mission, tree, unit, units, PlannedLoops.Bodies, nowUT, DrawnOn, out list, out why)))
                     {
                         lists[mission.Id] = list;
                         there.Add(mission.Id);

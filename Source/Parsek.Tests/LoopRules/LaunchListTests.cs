@@ -35,7 +35,8 @@ namespace Parsek.Tests.LoopRules
 
         private static void Reset()
         {
-            PlaybackRows.ShowTails(null);
+            LoopTails.Show(null);
+            LoopTails.Forget();
             PlannedLoops.Clear();
             MissionStore.ResetForTesting();
             LoopFlight.ResetProduct();
@@ -48,10 +49,16 @@ namespace Parsek.Tests.LoopRules
         private void Fly(string fixture)
         {
             flight = LoopFlight.Fixture(world, fixture);
+            Loop(new string[0]);
+        }
+
+        private void Loop(IEnumerable<string> leftOut)
+        {
             MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
             Mission mission = MissionStore.Missions.First(m => m.TreeId == flight.Tree.Id);
             mission.LoopPlayback = true;
             mission.LoopTimeUnit = LoopTimeUnit.Auto;
+            mission.ExcludedIntervalKeys.UnionWith(leftOut);
             mission.LoopAnchorUT = mission.LoopTrueWindowsFromUT = flight.NowUT;
             flight.Mission = mission;
             Plan();
@@ -62,7 +69,15 @@ namespace Parsek.Tests.LoopRules
         {
             flight.Build();
             Assert.Null(flight.Refusal);
-            PlannedLoops.Note(Set(), world.Bodies, flight.NowUT);
+            At(Set(), flight.NowUT);
+        }
+
+        /// <summary>A frame of the scene at that date, as the hosts have it: a loop whose first launch is to come is not among
+        /// the ones that fly, so its ships are not drawn on past their recordings yet.</summary>
+        private void At(GhostPlaybackLogic.LoopUnitSet units, double nowUT)
+        {
+            PlannedLoops.Note(units, world.Bodies, nowUT);
+            LoopTails.Show(units.LiveAt(nowUT, new List<int>()));
         }
 
         private GhostPlaybackLogic.LoopUnitSet Set()
@@ -72,7 +87,7 @@ namespace Parsek.Tests.LoopRules
         {
             var made = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false)
             {
-                DrawnOn = (rec, until, next) => LoopTails.Of(rec, until, next, out _),
+                DrawnOn = LoopTails.Kept,
             };
             ParsekLog.TestSinkForTesting = log.Add;
             ParsekLog.VerboseOverrideForTesting = true;
@@ -84,7 +99,7 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Looks once a second until nothing is left to read, and shares.</summary>
         private void Share(double nowUT)
         {
-            PlannedLoops.Note(PlannedLoops.Units, world.Bodies, nowUT);
+            At(PlannedLoops.Units, nowUT);
             source.LoopsToken(rows);
             for (int looks = 0; source.Loops().NotRead.Count > 0; looks++)
             {
@@ -145,6 +160,8 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(12, loop.Launches.Count);
             Assert.Equal(ways, loop.LoopWays.Count);
             GhostPlaybackLogic.LoopUnit unit = PlannedLoops.Units.UnitsByOwner.Values.Single();
+            // As the scenes draw them once the loop flies.
+            LoopTails.Show(PlannedLoops.Units);
             foreach (StandingLoopLaunch launch in loop.Launches)
             {
                 long number;
@@ -232,10 +249,64 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(8, rows[0].Launches.Count);
         }
 
+        /// <summary>A flight with a ship that stays in orbit after its recording has ended, while the mission goes on.</summary>
+        private void FlyWithAShipThatStays(string name)
+        {
+            if (name == "minmus-dock-ship-recorded")
+            {
+                Fly(name);
+                return;
+            }
+            ForgedFlight forged = ForgedFlights.Make(world, name);
+            forged.PutInStore();
+            OrbitSegment on = forged.Committed.SelectMany(r => r.OrbitSegments).OrderBy(o => o.startUT).First(o => o.eccentricity < 0.2);
+            ProbeLetGo.Add(world, forged, 0.5 * (on.startUT + on.endUT), 10.0, (p, v, mu) => v * 1.0001, 60.0).Recording.TerminalStateValue = TerminalState.Orbiting;
+            HashSet<string> leftOut = forged.AsLoopMission().ExcludedIntervalKeys;
+            flight = LoopFlight.FromStore(world, name).Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut));
+            Loop(leftOut);
+        }
+
+        /// <summary>The scenes draw such a ship on from the loop's first launch on; what is told of the loop is the same before it,
+        /// after it, in another scene and in another run of the game.</summary>
+        [Theory]
+        [InlineData("kerbin-mun-orbit")]
+        [InlineData("kerbin-mun-and-back")]
+        [InlineData("minmus-dock-ship-recorded")]
+        public void AShipThatStaysInOrbit_IsToldAlike_BeforeAndAfterTheFirstLaunch(string name)
+        {
+            FlyWithAShipThatStays(name);
+            double begins = flight.NowUT;
+            Share(begins);
+            string text = StandingCodec.LoopsText(rows);
+            Assert.True(rows.Count == 1, string.Join("\n", log));
+            StandingLoop row = rows[0];
+            Assert.True(row.Launches[0].UT > begins, "it flies already");
+            Assert.Equal(12, row.Launches.Count);
+            Assert.True(row.LoopWays[0].Ships.Exists(s => s.Parts.Exists(p => p.RecordedUT + p.Seconds > flight.Tree.Recordings[s.RecordingId].EndUT + 0.5)), text);
+            foreach (double after in new[] { -1.0, 1.0, 5000.0, row.LoopWays[0].Seconds - 1.0 })
+            {
+                Share(row.Launches[0].UT + after);
+                Assert.Equal(text, StandingCodec.LoopsText(rows));
+            }
+            flight.NowUT = row.Launches[1].UT + 10.0;
+            Plan();
+            source = Source();
+            Share(flight.NowUT);
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            // The first look of all, with the loop under way.
+            rows = new List<StandingLoop>();
+            source = Source();
+            Share(flight.NowUT);
+            StandingLoop later = Assert.Single(rows);
+            Assert.Equal(row.Launches.Skip(1).Select(l => l.UT), later.Launches.Take(11).Select(l => l.UT));
+            Assert.NotNull(LoopLaunches.GoOn(row, later, flight.NowUT));
+            ThroughAFile(out _);
+        }
+
         /// <summary>Two modules that may not name each other count alike.</summary>
         [Fact]
         public void TheListAndTheRow_CountAlike()
-            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast), (LaunchList.MostAhead, LaunchList.MostPast));
+            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast, StandingCodec.MaxLoopParts), (LaunchList.MostAhead, LaunchList.MostPast, LaunchStretchReader.MostStretches));
 
         /// <summary>A look is a frame of play: it reads for a few milliseconds and leaves the rest to the next.</summary>
         [Fact]

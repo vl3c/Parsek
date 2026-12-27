@@ -452,7 +452,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *One launch that cannot be said* is left out alone (`launch left out:`), and the loop only when none can. The rest is refused as in "As built, the reader".
 - *An older build* drops the row by its kind and shows the flight once.
 - *For the viewer:* draw a ship from `StandingLoop.Launches` and `LoopWays` between `FromUT` and `UntilUT`; the turn is about the axis of the body the ship is at, in space, not over the
-  ground (`LaunchStretch` says it in full); `stands` goes round with the ground; own orbits are read at the recorded dates; parts and launches may touch by 2 ms.
+  ground (`LaunchStretch` says it in full); `stands` goes round with the ground; own orbits are read at the recorded dates; parts may touch by 2 ms and launches by 0.202 s
+  (`LoopLaunches.LaunchSlack`: twice the 0.1 s of a plan made again, one rule for writer and reader). A plan whose next launch leaves before that is another loop.
+- *Ships that stay in orbit* after their recording has ended are read as the loop draws them once it flies (`LaunchList.DrawnRows`, from the built loop), not as the scene has them now:
+  the scenes draw them on from the first launch on, so the same loop was told in two ways, or refused before it (`no-body:`).
 - *Proof:* `StandingLoopLaunchesTests`, `LoopLaunchesTests` (1,000 days three times against a plain list), `LoopRules/LaunchListTests` (17 loops through the file), `RaceSyncExportTests`.
 
 **As built, the launches drawn** (2026-12-27; pull request 2, part B; design 7.7)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -24,6 +25,7 @@ namespace Parsek
         private readonly RecordingTree tree;
         private readonly GhostPlaybackLogic.LoopUnit unit;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
+        private readonly IReadOnlyList<Recording> rows;
         private readonly IBodyInfo bodies;
 
         // The dates looked at, those of launches that cannot be said among them.
@@ -32,12 +34,14 @@ namespace Parsek
         private double restsUntilUT = double.NegativeInfinity;
         private double totalMs, longestMs;
 
-        private LaunchList(Mission mission, RecordingTree tree, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units, IBodyInfo bodies)
+        private LaunchList(Mission mission, RecordingTree tree, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
+            IReadOnlyList<Recording> rows, IBodyInfo bodies)
         {
             this.mission = mission;
             this.tree = tree;
             this.unit = unit;
             this.units = units;
+            this.rows = rows;
             this.bodies = bodies;
         }
 
@@ -52,14 +56,56 @@ namespace Parsek
         internal string Why { get; private set; }
 
         /// <summary>False, with the reason, for a loop none of whose launches can be said; it is asked for none.</summary>
+        /// <param name="drawnOn">As <see cref="PlainLoops.TryRead"/> takes it. The scenes draw a ship on past its recording only
+        /// from its loop's first launch on, and a list is the same whenever it is read.</param>
         internal static bool TryMake(Mission mission, RecordingTree tree, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
-            IBodyInfo bodies, double nowUT, out LaunchList list, out string why)
+            IBodyInfo bodies, double nowUT, Func<Recording, double, Recording, Recording> drawnOn, out LaunchList list, out string why)
         {
             list = null;
-            why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, unit, PlaybackRows.All, nowUT);
+            why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, unit, PlaybackRows.WithoutTails, nowUT);
             if (why == null)
-                list = new LaunchList(mission, tree, unit, units, bodies);
+                list = new LaunchList(mission, tree, unit, units, new DrawnRows(unit, drawnOn), bodies);
             return why == null;
+        }
+
+        /// <summary><see cref="PlaybackRows.WithoutTails"/>, with the members of one loop drawn on as its launches draw them.</summary>
+        private sealed class DrawnRows : IReadOnlyList<Recording>
+        {
+            private readonly Dictionary<int, Recording> tails = new Dictionary<int, Recording>();
+
+            internal DrawnRows(in GhostPlaybackLogic.LoopUnit unit, Func<Recording, double, Recording, Recording> drawnOn)
+            {
+                IReadOnlyList<Recording> rows = PlaybackRows.WithoutTails;
+                foreach (int index in unit.MemberIndices)
+                {
+                    double until;
+                    string next;
+                    if (!unit.TryGetDrawnTail(index, out until, out next))
+                        continue;
+                    Recording drawn = drawnOn?.Invoke(rows[index], until, PlainLoops.RowOf(rows, next));
+                    if (drawn != null)
+                        tails[index] = drawn;
+                }
+            }
+
+            public int Count => PlaybackRows.WithoutTails.Count;
+
+            public Recording this[int index]
+            {
+                get
+                {
+                    Recording drawn;
+                    return tails.TryGetValue(index, out drawn) ? drawn : PlaybackRows.WithoutTails[index];
+                }
+            }
+
+            public IEnumerator<Recording> GetEnumerator()
+            {
+                for (int i = 0; i < Count; i++)
+                    yield return this[i];
+            }
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
         internal int Ahead(double nowUT) => looked.FindAll(ut => ut > nowUT).Count;
@@ -101,7 +147,7 @@ namespace Parsek
                 looked.Add(launchUT);
                 DrawnLaunch drawn;
                 string why;
-                bool said = LaunchStretchReader.TryRead(mission, unit, units, PlaybackRows.All, bodies, launch, nowUT, out drawn, out why);
+                bool said = LaunchStretchReader.TryRead(mission, unit, units, rows, bodies, launch, nowUT, out drawn, out why);
                 if (said && drawn.Ships.Exists(s => !tree.Recordings.ContainsKey(s.RecordingId)))
                 {
                     said = false;
