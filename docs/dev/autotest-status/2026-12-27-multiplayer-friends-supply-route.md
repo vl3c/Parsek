@@ -1,7 +1,7 @@
 # A friend's supply route: the ships that left, and none after the pause (multiplayer R7-12)
 
-`RACE-47` joins a game in which a friend sends a supply route from the pad to her station. First flown 2026-12-27 (run 2026-12-27_1357): the route
-went as described here, one pattern had the player's own share wrong (the teleport earns stock's altitude record); to fly again. The first ship docks
+`RACE-47` joins a game in which a friend sends a supply route from the pad to her station. Green on 318a5b813f (run
+2026-12-27_1422, 357 s). On its first flight (2026-12-27_1357) one pattern had the player's own share wrong: the teleport earns stock's altitude record. The first ship docks
 120 m from the player's own, watched by the in-game cell `RaceRivalDock` of `RACE-46` (picture `rival-dock`). At the date the second would be 10 s
 from the dock no ship is there: it stayed home. The third is 10 s from the dock again. Then the friend's next share is laid in the folder: she paused
 the route while the fourth was under way. In the Tracking Station that one is on the map before the pause and gone after it, and the fifth never comes.
@@ -17,4 +17,4 @@ the flight can show.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-47-friends-supply-route | operator by the calibration discipline (stock-tree) | FLOWN 2026-12-27, red by one pattern of its own, TO FLY AGAIN (multiplayer R7-12). A friend's supply route: its ship docks with her station beside the player's ship, the launch that stayed home is not drawn, the next one is, and after the pause the ship under way is gone and no other comes; none a vessel, touchable or a relay | D19 rival-loops, beside-a-rival |
+| RACE-47-friends-supply-route | operator by the calibration discipline (stock-tree) | LIVE-PROVEN 2026-12-27 (run 2026-12-27_1422, multiplayer R7-12). A friend's supply route: its ship docks with her station beside the player's ship, the launch that stayed home is not drawn, the next one is, and after the pause the ship under way is gone and no other comes; none a vessel, touchable or a relay | D19 rival-loops, beside-a-rival |
