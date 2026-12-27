@@ -799,7 +799,9 @@ captured images next to the run's key log lines (`BATCH_COMPLETE`, every
 `results/index.html` (all runs newest-first, verdict-colored). Self-contained
 static HTML, no external assets; generated failure-isolated at the end of
 every attempt (a sheet failure is a Warn, never a verdict change), and safe on
-every partial input (no KSP.log, no images, malformed result JSON). By hand:
+every partial input (no KSP.log, no images, malformed result JSON). A lane on an
+operator-local fixture keeps no `_shots/KSP.log` (see "Flights on a local fixture are
+kept slim"). By hand:
 
 ```
 python tools/contact_sheet.py                # all sheets + index
@@ -1569,7 +1571,8 @@ Every attempt also copies its PRODUCED SAVE into
 results/<runId>_save/
 ```
 
-before the machine lock is released. It is the whole save directory verbatim -
+before the machine lock is released (a lane on an operator-local fixture keeps only the
+files it changed: "Flights on a local fixture are kept slim"). It is the whole save directory verbatim -
 `persistent.sfs` plus the `Parsek/` sidecar tree (Recordings, Saves, GameState,
 RewindPoints) - and the naming mirrors `*_shots` (the runId already carries the
 scenario id, so it is not spelled twice).
@@ -2544,7 +2547,8 @@ attempt's durable small artifacts to
     <runId>_mission.stdout.log  <stamp>_harness.log.gz  KSP.log.gz  manifest.json
 ```
 
-`KSP.log.gz` is the collected `_shots/KSP.log` gzipped. `<stamp>_harness.log.gz`
+`KSP.log.gz` is the collected `_shots/KSP.log` gzipped (for a lane on an operator-local
+fixture it is the run's only copy). `<stamp>_harness.log.gz`
 is only THIS scenario's block of the per-invocation harness log
 (`hlib.slice_harness_log_for_run`: from after the previous scenario's
 `[Cost] scenario cost` line to this scenario's own, with the invocation's
@@ -2562,7 +2566,9 @@ HEAD, the deployed Parsek.dll sha256 and every file's archived and source size.
 Missing optional files are listed there, not fatal. The copy runs after the
 scenario's `[Cost]` line (so the archived harness log holds its retry and cost
 facts), is built in a dot-prefixed temp dir and renamed into place (re-archiving
-a run id replaces it whole), and is verdict-neutral: a failure is one
+a run id replaces it whole, except an entry of another run or one whose `KSP.log.gz`
+the new copy lacks: a run id has a resolution of one minute, so two worktrees flying
+one lane can share it, and the first keeps the entry), and is verdict-neutral: a failure is one
 `[Warn][Archive]` line. Decisions: `hlib.plan_results_archive` /
 `build_results_archive_manifest`; copy: `run.archive_run_results`.
 
@@ -2572,7 +2578,7 @@ a run id replaces it whole), and is verdict-neutral: a failure is one
 - Back-fill an existing results dir (a surviving snapshot, an old worktree):
   `python tools/archive_results.py --from <results-dir> [--from ...] [--since
   YYYY-MM-DD] [--overwrite] [--dry-run]`. Runs already archived are skipped
-  unless `--overwrite`; nothing in `--from` is touched. Source harness logs may
+  unless `--overwrite`, which counts an entry it may not replace as failed; nothing in `--from` is touched. Source harness logs may
   be plain or `.gz`; each run keeps only its own block, gzipped.
 - Size: about 0.4 MB per run (median 384 KB, max 437 KB over 10 flown runs): the
   2.2 MB KSP.log gzips to about 210 KB, the harness-log block to about 14 KB, and
@@ -3324,6 +3330,48 @@ Two consequences worth knowing BEFORE asking for such a lane:
   20-PNG census is not small). A run whose pictures are worth keeping must be
   COPIED OUT of `results/` - the per-run `_contact.html` / `index.html` survive
   pruning, but they then point at images that are gone.
+
+### Flights on a local fixture are kept slim
+
+A lane on an operator-local fixture stages the owner's whole career (429 MB, 5871 files) and
+changes a few MB of it, so `run.py` keeps only those (`lib/slimrun.py`). It applies to every
+lane whose `fixture.saveTemplate` is under `fixtures/local-saves/`, after the verifier chain
+has read the full files, on a private copy as well as in place; no other lane and no verdict
+changes. `PARSEK_HARNESS_KEEP_FULL=1` keeps everything as for any other lane.
+
+| | PASS | not PASS |
+| --- | --- | --- |
+| produced save, changed files only | `results/<runId>_save/` | `logs/<stamp>_<lane>/saves/<name>/` (outlives the worktree and the retention pass); no `_save` |
+| `KSP.log.gz` | results archive; not archived: `results/<runId>_shots/` | results archive; not archived: `logs/<stamp>_<lane>/` |
+| `Player.log.gz`, test results, ModuleManager logs, git state | - | `logs/<stamp>_<lane>/` |
+| pictures and dumps | `results/<runId>_shots/` | `results/<runId>_shots/` |
+
+- **The save.** A file is left out only when the template holds the same content (sha256 over
+  both, never size and time), under its own path or another one: Parsek moves recordings into
+  `_quarantine`. `persistent.sfs` is always kept. `slim-save.json` beside the kept files names
+  the template and lists every file left out with size and hash. The template is only read,
+  never linked to. A file that cannot be compared or read makes the run keep the whole save.
+- **Put it together again** before giving it to the analyzer, a harvest tool or KSP, since a
+  slim save read as it is looks like one that lost its recordings:
+
+  ```
+  python tools/rebuild_local_save.py <folder with slim-save.json> --out <new folder> [--template DIR]
+  ```
+
+  It checks every file against its hash and writes nothing when one is missing or changed. So
+  the template must still be there: staging the leaf again or removing the worktree takes the
+  unchanged files away, and then `--template` has to name another folder that holds them (the
+  save it was staged from, another worktree's copy).
+- **The log.** Kept whole up to 2 GiB of text (then head and tail). Where a `KSP.log` would have
+  been, `KSP.log.where.txt` names the kept file in its first line; `slimrun.resolve_log(path)`
+  follows it and `slimrun.read_log_text` reads it, as the contact sheet, `gui_mirror.py`,
+  `flight_efficiency.py` and `ledger_audit.py` do. The run's own copy is deleted only when the
+  archive holds the same bytes and the pointer is written. With the archive off or failed, and
+  for a `--hold` run, which is never archived, the log stays with the run, and only a PASS then
+  has it where the retention pass can take it.
+- `tools/mutation_check.py` reads neither: it needs a run kept in full.
+- Measured on `2026-12-27_1556_CLG-1-career-mun-landing-loop-and-rewatch` (15 minutes): a
+  run that did not pass keeps 61 MB (1.55 GB before), a PASS 37 MB (0.6 GB before).
 
 ### Stock copies of an operator-local mission (`tools/build_stock_landing_copy.py`)
 
