@@ -27,6 +27,8 @@ namespace Parsek
         private readonly ParsekFlightGhostPositioner positioner;
         private readonly GhostPlaybackEngine engine;
         private readonly RivalPlaybackPolicy policy;
+        private readonly RivalSeams seams;
+        private readonly Func<int, bool> hasGhost;
         private readonly RivalMapPresence map;
         private readonly RivalFlags plaques;
 
@@ -119,6 +121,9 @@ namespace Parsek
                 engine.MayBuildGhost = slot => room.Take(
                     engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state),
                     leftover: places.IsLoop(slot) || places.Flights[slot].IsLeftoverAt(now));
+                seams = new RivalSeams(places.Flights, places.ShipOf, RecordingSidecarStore.ConfigNodesEquivalent);
+                engine.ResolveSeamHandoverPair = seams.PairOf;
+                hasGhost = slot => engine.TryGetGhostState(slot, out GhostPlaybackState state) && state != null;
                 policy = new RivalPlaybackPolicy(engine);
                 map = new RivalMapPresence(places.Flights, styles, isShown);
                 plaques = new RivalFlags(store.Flags, isShown);
@@ -139,7 +144,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// In the store's order, then the ships that fly again and again (<see cref="RivalPlaces"/>): a slot number of
+        /// In order of time, then the ships that fly again and again (<see cref="RivalPlaces"/>): a slot number of
         /// <see cref="Engine"/> is an index of this list. Empty when the lane could not be built.
         /// </summary>
         internal IReadOnlyList<RivalFlight> Flights => policy != null ? places.Flights : new RivalFlight[0];
@@ -188,6 +193,7 @@ namespace Parsek
                 range.Tick(places.Flights, ut, Time.realtimeSinceStartup, DistanceOfLeftover);
                 opens.Tick(places.Flights, ut, lead, isShown, isNear);
                 RivalLaneFrame.ComputeFlags(places.Flights, ut, lead, isShown, flags, verdicts, isNear);
+                seams.Stamp(ut, flags, hasGhost);
                 int own = host.Engine != null ? host.Engine.CountBuiltGhosts(andBuilding: false) : 0;
                 int rivals = engine.CountBuiltGhosts(andBuilding: true);
                 room.Begin(own + rivals);

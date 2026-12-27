@@ -70,6 +70,14 @@ namespace Parsek
         public double? LeftoverUntilUT;
         /// <summary>The craft's type as its owner sees it, which is its map icon; null when not known.</summary>
         public VesselType? LeftoverType;
+
+        /// <summary>Where the flight goes on in the next one (<see cref="RivalSeams"/>), as on a <c>Recording</c>: the pieces
+        /// of one flight that was cut, and the branch points it began and ended at. Null for none.</summary>
+        public string ChainId;
+        public int ChainIndex;
+        public int ChainBranch;
+        public string ParentBranchPointId;
+        public string ChildBranchPointId;
     }
 
     /// <summary>

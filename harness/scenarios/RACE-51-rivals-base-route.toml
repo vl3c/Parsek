@@ -1,0 +1,159 @@
+schema = 1
+id = "RACE-51-rivals-base-route"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S SUPPLY ROUTE COMES DOWN FROM A STATION TO A BASE BESIDE THIS PLAYER'S LAUNCH PAD, AND GOES BACK UP
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, bases on the ground, and routes that dock more than
+# once"; design docs/dev/design-competitive-multiplayer.md 7.7). NOT FLOWN YET.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-base-route`). Her route goes from a station 150 km over Kerbin to a base
+# and back to the same station. The base stands 314 m north of the launch pad of Dan's own space center, the second of the four, and Dan's
+# ship stands on that pad. Her first ship leaves the station at 115240 s.
+#   115260 s  the ship is as high as its station
+#   117298 s  it comes down to the base: both are drawn in every frame from 100 m on, also where the recording of the landing ends and
+#             the next begins; it lands, docks at 117330 s and stays in one place with the base, without a jump
+#   117600 s  after a warp the two still are in one place. The recording of the stay has the base's parts too; only the ship's are drawn
+#   117925 s  just before it leaves it is still there
+#   117949 s  it is on its way up, and the base has stayed
+#   128305 s  7 s after it docks with the station its run is over: the ship is gone
+#
+# WHAT IT DOES NOT PROVE. That no part of the base is drawn twice: read `race51-docked` by eye once. The dock with the station, which is as the one of
+# RACE-47. The flight is made up: the ship lands without a flame.
+#
+# THE FOLDER. FlownLoopFolders (xUnit) makes the route the game offers of the made-up flight `kerbin-station-kerbin-base-and-back` with the
+# base at that place, and the game's own export shares it.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race51LaneLogTests (xUnit), as RACE-46 has it, with the metres between the ships measured
+# from the folder's own samples and Dan's ship on the pad.
+#
+# PRE-REGISTERED READINGS:
+#   - `fromShip` of the base far from 314: Dan's space center is not where the base was put (the lane's own), or the base is not drawn
+#     where it stands (a product defect).
+#   - the first `RaceRivalDock` skipped or `from=` under 80: the batch began too late or over 90 s too early (the lane's own).
+#   - `blank=` over 0: ship or base is missing for a frame, likely where one recording follows another (RivalSeams). A product defect.
+#   - `docked=` over 1 or `jump=` over 1: the two are placed for different grounds or moments. A product defect.
+#   - `handovers=0`: the cell did not see the landing's recording end; it began after the touchdown (the lane's own). `handovers=1`: the ship
+#     was gone where it docks. A product defect.
+#
+# TIME. One boot, one new game, one launch, a warp of 115000 s on the pad, about 150 s at normal speed: about 300 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a base; the cell is RACE-46's; (2) explicit UTs; (3)-(5) no
+# burns, normal speed only around the readings, a jump to the end; (6) retry none, nothing in it is random; (7) recordings {0,0}: nothing
+# is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first green flight.
+# =====================================================================================
+description = "A rival's supply route to a base on the ground (multiplayer R7-12): Dan joins Ada's race, and her base stands beside his launch pad. Her ship comes down from its station, docks with the base without a jump, stays in one place with it, goes back up and is gone when its run is over; the base stays."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-51", "career", "new-game", "editor", "rivals", "loop", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-base-route"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },              expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },                   expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                           expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race51-joined" },                                   expect = "OK" },
+
+  # ---- on the pad, the base beside it: the ship leaves its station ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },                  expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                       expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "115255" },                                             expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",         args = { ut = "115260", maxRate = "1" },                              expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                           expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race51-leaves" },                                   expect = "OK" },
+
+  # ---- it comes down and docks; the cell takes the picture `rival-dock` with the two 100 m apart ----
+  { cmd = "WarpToUT",         args = { ut = "117255" },                                             expect = "OK", budget = 180 },
+  { cmd = "RunTests",         args = { category = "RaceRivalDock" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",      args = { label = "race51-dock" },                                     expect = "OK" },
+
+  # ---- the middle of the stay, after a warp; the cell finds the two docked ----
+  { cmd = "WarpToUT",         args = { ut = "117600" },                                             expect = "OK", budget = 180 },
+  { cmd = "RunTests",         args = { category = "RaceRivalDock" },                                expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "race51-docked" },                                   expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race51-stays" },                                    expect = "OK" },
+
+  # ---- it leaves, and at the station its run is over ----
+  { cmd = "WarpToUT",         args = { ut = "117920" },                                             expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "117925", maxRate = "1" },                              expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                           expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race51-still-there" },                              expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "117949", maxRate = "1" },                              expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                           expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race51-goes-up" },                                  expect = "OK" },
+  { cmd = "TimeJump",         args = { ut = "128300" },                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "128305", maxRate = "1" },                              expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                           expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race51-over" },                                     expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "race51-with-route" },                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                           expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-loops", "beside-a-rival", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot; one pattern each requires its batch line and the line its cell writes after the last check, which a skipped cell does not write"
+required = [
+
+  # ---- he has the flight with all its files, and the eight ships of its route ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,15,31/31\\s[\\s\\S]*?MISSIONMARK label=race51-joined ut=",
+  "MISSIONMARK label=race51-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=15 unplayable=0 [^\\n]* loopShips=8\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=15 [^\\n]*loopShips=8\\s[\\s\\S]*?MISSIONMARK label=race51-leaves ut=",
+
+  # ---- the base is beside the pad; the ship is at its station ----
+  "MISSIONMARK label=race51-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=580b9f4e4cbb8c04e8a48764411974bd player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=1[34]\\d fromShip=3[01]\\d\\s[\\s\\S]*?MISSIONMARK label=race51-leaves ut=",
+  "MISSIONMARK label=race51-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=1270717b7f8b4c803b9f33a174cd96b9/again player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:1499|1500)\\d\\d fromShip=none\\s[\\s\\S]*?MISSIONMARK label=race51-leaves ut=",
+
+  # ---- it comes down to the base and docks with it, and in the middle of its stay it is in one place with it ----
+  "MISSIONMARK label=race51-leaves ut=[\\s\\S]*?RaceRivalDock OK: ship=99ac30b80ea55f84316fb958b634d73d station=580b9f4e4cbb8c04e8a48764411974bd from=(?:[89]\\d|100) docked=(?:0\\.\\d\\d|1\\.00) frames=\\d+ handovers=2 blank=0 [^\\n]*own=2905720181 away=3[01]\\d\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT\\s[\\s\\S]*?MISSIONMARK label=race51-dock ut=",
+  "MISSIONMARK label=race51-dock ut=[\\s\\S]*?RaceRivalDock OK: ship=67abe3555ce4dfb2851f3e54a035d4e3 station=580b9f4e4cbb8c04e8a48764411974bd from=[01] docked=(?:0\\.\\d\\d|1\\.00) frames=\\d+ handovers=0 blank=0 [^\\n]*own=2905720181 away=3[01]\\d\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT\\s[\\s\\S]*?MISSIONMARK label=race51-stays ut=",
+
+  # ---- just before it leaves it still is; then it is on its way up, and the base is not ----
+  "MISSIONMARK label=race51-stays ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=580b9f4e4cbb8c04e8a48764411974bd player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=1[34]\\d fromShip=3[01]\\d\\s[\\s\\S]*?MISSIONMARK label=race51-still-there ut=",
+  "MISSIONMARK label=race51-stays ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=67abe3555ce4dfb2851f3e54a035d4e3/again player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=1[34]\\d fromShip=3[01]\\d\\s[\\s\\S]*?MISSIONMARK label=race51-still-there ut=",
+  "MISSIONMARK label=race51-still-there ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=580b9f4e4cbb8c04e8a48764411974bd player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=1[34]\\d fromShip=3[01]\\d\\s[\\s\\S]*?MISSIONMARK label=race51-goes-up ut=",
+  "MISSIONMARK label=race51-still-there ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=0b3b3dde69ac0f37c13d22219ee2d7ca/again player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:[89]\\d|1[01]\\d)\\d fromShip=(?:[89]\\d|1[01]\\d)\\d\\s[\\s\\S]*?MISSIONMARK label=race51-goes-up ut=",
+
+  # ---- back at the station its run is over ----
+  "MISSIONMARK label=race51-goes-up ut=(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?listhandles rivalGhost index=\\d rec=580b9f4e4cbb8c04e8a48764411974bd player=p_111111 body=\\w+ alt=-?\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=1[34]\\d fromShip=3[01]\\d\\s(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?MISSIONMARK label=race51-over ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

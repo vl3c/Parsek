@@ -10,8 +10,9 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// A rival's looped ship docking with a station that a flight of his left, seen from the player's own ship near both
-    /// (multiplayer, lanes RACE-46, RACE-47 and RACE-49). The ship of a supply route is over at the dock, as in its owner's game. Like
-    /// <see cref="RaceRivalBeside"/> it only watches what the running race draws.
+    /// (multiplayer, lanes RACE-46, RACE-47, RACE-49 to RACE-51). The ship of a supply route is over at its last dock, as in
+    /// its owner's game, and the recordings of one launch follow one another. Like <see cref="RaceRivalBeside"/> it only
+    /// watches what the running race draws.
     /// </summary>
     public class RaceRivalDock
     {
@@ -23,8 +24,10 @@ namespace Parsek.InGameTests
         private const double DockedSeconds = 4.0;
         private const double PlayerNearMeters = 2000.0;
 
-        /// <summary>No ship comes in faster: a longer way between two frames is a jump. One step on an orbit of Kerbin is 40 m.</summary>
+        /// <summary>No ship comes in faster to a station, no lander faster to a base over its last 100 m: a longer way between two
+        /// frames is a jump. One step on an orbit of Kerbin is 40 m.</summary>
         private const double MaxClosingSpeed = 20.0;
+        private const double MaxLandingSpeed = 60.0;
         private const double MaxOffMeters = 1.0;
 
         [InGameTest(Category = "RaceRivalDock", Scene = GameScenes.FLIGHT,
@@ -50,10 +53,12 @@ namespace Parsek.InGameTests
                 yield break;
             }
 
-            string shipId = lane.Flights[ship].Header.RecordingId, stationId = lane.Flights[station].Header.RecordingId;
+            string shipId = lane.Flights[ship].Header.RecordingId, stationId = lane.Flights[station].Header.RecordingId, firstId = shipId;
+            RivalFlightHeader launch = lane.Flights[ship].Header;
             double from = gap.magnitude, last = from, lastUT = Planetarium.GetUniversalTime(), jump = 0.0, docked = 0.0, away = double.NaN, dockedUT = double.NaN;
-            int frames = 0, blank = 0;
+            int frames = 0, blank = 0, handovers = 0;
             double overUT = lane.Flights[ship].EndUT;
+            double mostSpeed = RivalLeftover.StandsOnGround(lane.Flights[station].Header) ? MaxLandingSpeed : MaxClosingSpeed;
             FlightCamera camera = FlightCamera.fetch;
             float fov = camera.FieldOfView;
             bool pictured = false;
@@ -68,7 +73,21 @@ namespace Parsek.InGameTests
                         Aim(camera, lane, ship, station);
                     yield return new WaitForEndOfFrame();
                     if (Planetarium.GetUniversalTime() >= overUT)
-                        break;
+                    {
+                        // The next recording of the same launch goes on where this one ends, and until it is drawn this one still
+                        // is: a frame with neither counts as blank below. After the last the ship is gone.
+                        if (TryFind(lane, out int next, out int at) && lane.Flights[next].EndUT > overUT)
+                        {
+                            ship = next;
+                            station = at;
+                            shipId = lane.Flights[next].Header.RecordingId;
+                            stationId = lane.Flights[station].Header.RecordingId;
+                            overUT = lane.Flights[next].EndUT;
+                            handovers++;
+                        }
+                        else if (!GoesOn(lane, launch, overUT))
+                            break;
+                    }
                     if (!Is(lane, ship, shipId) || !Is(lane, station, stationId))
                         TryFind(lane, out ship, out station);
                     if (!TryGap(lane, ship, station, out gap, out Vector3d toStation))
@@ -76,14 +95,14 @@ namespace Parsek.InGameTests
                         blank++;
                         continue;
                     }
-                    // The camera takes a few frames to come around.
-                    if (!pictured && frames >= 5)
+                    // The camera takes a few frames to come around. Of a ship that was docked already the lane takes its own.
+                    if (!pictured && from > DockedMeters && frames >= 5)
                     {
                         Picture();
                         pictured = true;
                     }
                     double ut = Planetarium.GetUniversalTime(), apart = gap.magnitude;
-                    jump = Math.Max(jump, Math.Abs(apart - last) - MaxClosingSpeed * (ut - lastUT));
+                    jump = Math.Max(jump, Math.Abs(apart - last) - mostSpeed * (ut - lastUT));
                     last = apart;
                     lastUT = ut;
                     frames++;
@@ -102,9 +121,9 @@ namespace Parsek.InGameTests
             }
 
             string report = string.Format(CultureInfo.InvariantCulture,
-                "ship={0} station={1} from={2:F0} docked={3:F2} frames={4} blank={5} jump={6:F2} own={7} away={8:F0}",
-                shipId, stationId, from, double.IsNaN(dockedUT) ? last : docked, frames, blank, Math.Max(0.0, jump),
-                FlightGlobals.ActiveVessel.persistentId, away);
+                "ship={0} station={1} from={2:F0} docked={3:F2} frames={4} handovers={9} blank={5} jump={6:F2} own={7} away={8:F0}",
+                firstId, stationId, from, double.IsNaN(dockedUT) ? last : docked, frames, blank, Math.Max(0.0, jump),
+                FlightGlobals.ActiveVessel.persistentId, away, handovers);
             ParsekLog.Info("TestRunner", "RaceRivalDock measured: " + report);
             InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
             InGameAssert.IsTrue(frames >= 20, "Enough frames, " + report);
@@ -119,6 +138,19 @@ namespace Parsek.InGameTests
         private static bool Is(ParsekFlightRivalLane lane, int slot, string recordingId)
         {
             return slot >= 0 && slot < lane.Flights.Count && lane.Flights[slot].Header.RecordingId == recordingId;
+        }
+
+        /// <summary>Whether another recording of the same looped mission begins where one ended.</summary>
+        private static bool GoesOn(ParsekFlightRivalLane lane, RivalFlightHeader launch, double overUT)
+        {
+            for (int i = 0; i < lane.Flights.Count; i++)
+            {
+                RivalFlight flight = lane.Flights[i];
+                if (flight.CopyOf != null && flight.Header.PlayerId == launch.PlayerId && flight.Header.TreeId == launch.TreeId
+                    && !flight.Header.IsDebris && Math.Abs(flight.StartUT - overUT) <= SeamCarry.MaxGapSeconds && flight.EndUT > overUT)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The looped ship and the craft left in orbit that stand nearest to one another.</summary>

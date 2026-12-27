@@ -856,7 +856,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   - The lead was 60 s of game time and a flight was opened in one frame; R3W-10 replaced both.
   - The rival engine has a silent diagnostics sink of its own: the ghost counters and the playback budget
     of the Diagnostics tab stay those of the player's engine.
-  - **The two short blanks are said out loud, not closed** (design 7.7, todo MP-RIVAL-SEAM-BLANK).
+  - **The two short blanks are said out loud, not closed** (todo MP-RIVAL-SEAM-BLANK; closed by R7-12, `RivalSeams`).
   - **No `InjectRivalCache`.** The cell makes its rival from what the loaded save shares and picks the
     moment itself, so it needs no race save, no injected folder and no warp, and runs in any save with a
     flown mission. RACE-10 still moves onto the staged race with T-17 and T-48.

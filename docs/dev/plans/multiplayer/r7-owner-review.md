@@ -5,7 +5,7 @@ report. His rulings are in design section 0 (2026-12-26). This plan holds one ta
 building, in the order to build them. He saw the list and let R7-01 to R7-05 start the same evening ("yes, i don't have
 anyone to test with yet"); R7-06 waits for a sketch of the two tabs that he has seen.
 
-The order: first what lets two friends get in and play fairly (R7-01 to R7-05), then what they look at
+The order: first what lets two rivals get in and play fairly (R7-01 to R7-05), then what they look at
 (R7-06 to R7-10), then the lock on the save, then the one large piece (R7-12). The points come early because a
 game that has started keeps its ladder: they have to be final before the first real game.
 
@@ -39,7 +39,7 @@ Owner: "we need to explain it clearly in the first lines of the feature descript
 
 - **Change:** the first lines of the Create page and of the Join page say it: every player needs the same folder,
   kept in step by a program such as Dropbox, OneDrive or Syncthing; the creator shares that folder with the others in
-  that program, and each player types where it is on their own PC. The same text opens a "Play with friends" chapter
+  that program, and each player types where it is on their own PC. The same text opens a "Play Multiplayer" chapter
   in `docs/user-guide.md` and the multiplayer part of the README and of the release notes. The pages also say in one line how
   a first is won: the earliest date in the game holds it, so rewinding and flying earlier wins.
 - **Note:** public text never says "ghost". A folder that no sync program shares cannot be told from one that is,
@@ -318,7 +318,7 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
   - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
     the DLL, and the harness drives KSP through it. A cell turns Parsek's readers off instead. One look by hand on such a copy would still be good.
 
-### R7-12 Friends' loops and supply routes are drawn
+### R7-12 Rivals' loops and supply routes are drawn
 
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Rewritten 2026-12-27 after the look this task asked
 for first. Paths are under `Source/Parsek/`.
@@ -327,17 +327,17 @@ for first. Paths are under `Source/Parsek/`.
 
 - *The own game plans a loop in one place.* `Missions/MissionLoopUnitBuilder.cs:177` (`Build`), called by `Controllers/ParsekFlightPlaybackHost.cs:3022`,
   `ParsekTrackingStation.cs:728` and `ParsekKSC.cs:1283`; routes come in as missions (`Logistics/RouteGhostDriverSelector.cs`). It needs the whole mission, the
-  planets and the live stations, and some launches are searched for seconds (`Missions/ISearchedLaunches.cs`). A friend's PC lacks the stations, so it cannot plan.
+  planets and the live stations, and some launches are searched for seconds (`Missions/ISearchedLaunches.cs`). A rival's PC lacks the stations, so it cannot plan.
 - *The plan is no file.* `LoopUnit` (`Ghost/GhostPlaybackLogic.SpanClock.cs:82`) is built anew in every scene, names recordings by their place in the own list and
   looks at live vessels. A launch is a clock (now to recorded time, `:2361`) plus corrections made while drawing (`Ghost/GhostPlaybackEngine.LoopUnits.cs:250`): waits cut
   or added and a path of its own (`LaunchTimingEntry`, `Missions/MissionPeriodicity.cs:3430`), turns, holds, the approach to a station.
 - *A plain loop needs none of these.* Round one planet, with no station, it leaves on whole turns of the planet (`docs/dev/route-and-loop-rules.md` section 1,
   `Solve` in `Missions/MissionPeriodicity.cs:986`), so each launch is the recorded flight moved in time and nothing else.
-- *The earlier plan was wrong in one point:* the own loop code must not run in the friends' lane. It reads the own game: rows (`SpanClock.cs:3608`), the shared store of
+- *The earlier plan was wrong in one point:* the own loop code must not run in the rivals' lane. It reads the own game: rows (`SpanClock.cs:3608`), the shared store of
   aimed arcs (`:3548`), own missions (`GhostPlaybackLogic.SeatDismount.cs:125`), real vessels by id (`Controllers/ParsekFlightGhostPositioner.Loop.cs:255`). `RivalLaneWiringGateTests.cs:41` already forbids the lane to give its engine loop units.
 - *A flight moved in time needs no loop code.* `RaceWorld/RivalFlight.cs` with later dates gets ghost, icon, orbit line and Tracking Station row from what is there
   (`RivalMapPresence.Decide`). Missing is a place that takes the next launch: the lane (`Controllers/ParsekFlightRivalLane.cs:97`) and the map (`RivalMapPresence.cs:105`)
-  make one place per flight when the scene begins. In the air a friend has an icon and no line, as today.
+  make one place per flight when the scene begins. In the air a rival has an icon and no line, as today.
 - *No stop date is kept.* Switching a loop off only clears its box (`Missions/MissionStore.cs:476`).
 
 **What could be shared, for one loop** (sizes are estimates from the key names and from 1,038 committed trajectory files)
@@ -365,15 +365,15 @@ The second is taken. A standing is written whole at each change (`RaceCore/RaceS
 |---|---|
 | Before the loop's first launch | The flight once, at its date. A loop starts after its flight has ended, so the two never overlap |
 | Loop stopped, changed, deleted | The old launches up to that date, then the new ones or none. A ship under way is gone at that date, as in the owner's game |
-| Friend behind or ahead in game time | The launches of the viewer's date, whatever the friend's clock says (question 1) |
+| Rival behind or ahead in game time | The launches of the viewer's date, whatever the rival's clock says (question 1) |
 | The loop's station moved or is gone | The loop goes on, beside a ghost of the station where it was recorded, as its owner sees it |
 | A route that waits | No ship from the sync on that says it waits, until one leaves again (question 2) |
 | Between two planets | One ship per window, each on its own arc, at most 20 |
 
-A change shows at the next scene, like everything of a friend (design 7.6). They earn nothing, are never relays and cannot be docked to.
+A change shows at the next scene, like everything of a rival (design 7.6). They earn nothing, are never relays and cannot be docked to.
 
-**What it costs:** three friends with ten loops each near one planet are 30 ships, about 150 recordings with their stages. Measured so far: 0.95 ms a frame with 24
-friends' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15 on the map (RACE-38), 0.6 ms for one 73-part ship close by (S11). So:
+**What it costs:** three rivals with ten loops each near one planet are 30 ships, about 150 recordings with their stages. Measured so far: 0.95 ms a frame with 24
+rivals' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15 on the map (RACE-38), 0.6 ms for one 73-part ship close by (S11). So:
 - icon and orbit line for every ship; the ship itself only near the player, in the places parked ships may take (16 of 24, `RaceWorld/RivalGhostRoom.cs`);
 - a loop's files are opened once per scene, not per launch (a big craft takes 40 to 60 ms, spread out; at most 300 opens, `RivalLaneFrame.cs:197`);
 - its map ship stays from launch to launch. In fast warp, where launches pass within a second, one copy per frame is moved on.
@@ -386,31 +386,31 @@ friends' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 1
    Every other loop shows its flight once, as today. Useful alone.
    *Tests:* codec (bad row, limits, `de-DE`, an older reader); same digest after 1,000 launches; each date of the table; the place of a moved flight against the own
    engine's, within 1 m; the isolation gate over the lane's files (`RivalLaneWiringGateTests`), single player byte-identical.
-   *Lanes:* RACE-43, a friend's loop round Kerbin over three launches, a stop, and a warp; RACE-4 with a loop in its folder.
+   *Lanes:* RACE-43, a rival's loop round Kerbin over three launches, a stop, and a warp; RACE-4 with a loop in its folder.
 2. **Launches with cut waits, turns and aimed arcs.** (L to XL, the hard one) Moons, planets, several ships at once. The corrections are worked out while drawing, but what the
    map and the Tracking Station ask is without a scene and gives them all for a flight round one planet and its moons: the clock (`TryComputeUnitLoopUT`), the turn
    (`ResolveSampleLoopTurnBack`), coasts aimed at a moon (`AimedCopyTrajectory`). A launch is a list of stretches for each recording, not one for the ship. The reader comes
    first, in the Missions code, with no change to what is drawn (built, see "As built, the reader"); then planets, launches that overlap, the rows, the exporter and the viewer.
    *Tests:* every committed loop fixture, 50 dates each, shared plan against own ghost within 1 m (10 s after a stage's last sample: 500 m); what the reader cannot say is left out and counted.
-   *Lanes:* RACE-44, a loop to the Mun; RACE-45, three friends with ten loops each, `meanMs` under 5.
-3. **Loops with stations.** (L) The ship is drawn at the friend's station as it stands in the viewer's world, or at its recorded ghost, never at a vessel of the local game.
-   *Tests:* station there, moved, gone; a local vessel with the same id. *Lane:* RACE-46, beside a friend's station while his loop docks.
+   *Lanes:* RACE-44, a loop to the Mun; RACE-45, three rivals with ten loops each, `meanMs` under 5.
+3. **Loops with stations.** (L) The ship is drawn at the rival's station as it stands in the viewer's world, or at its recorded ghost, never at a vessel of the local game.
+   *Tests:* station there, moved, gone; a local vessel with the same id. *Lane:* RACE-46, beside a rival's station while his loop docks.
 4. **Supply routes.** (M) Held launches (`Logistics/RouteLaunchGate.cs`), pause, delete, several stops. *Tests:* a held, a paused and a deleted route; no cargo word in the
    standing. *Lane:* RACE-47, a route to a station whose second ship stays home.
 
 **Three questions, answered for now** (2026-12-27; the owner was asleep and had said "for any particular questions or decisions ask both an Opus xhigh and
 a Fable agent"; both agreed on all three, each is easy to change later, and the owner sees them in the morning)
 
-1. *Your friend stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
+1. *Your rival stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
    moon or another planet for as many launches as his game listed (12: about a month of Mun trips, about 25 years of Duna trips). Not taken: only up to his own date; one year past it.
-2. *A friend's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
+2. *A rival's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
    once it waits, none until one leaves again. A planned ship never stands in the Timeline or in a message. Not taken: only ships that really left, which leaves the sky empty for whoever plays ahead.
-3. *Ten loops of each friend are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a friend hides his loops too. If it is too much, the lines
+3. *Ten loops of each rival are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a rival hides his loops too. If it is too much, the lines
    go first. Not taken: lines only for the ship you point at; icons only near your planet.
 
 **What both second opinions added, for the first pull request**
 
-- *A rewind of the friend.* His game goes back to day 50 and keeps no stop date, so a kept row of days 60 to 100 would show launches that no longer are, and a loop switched on
+- *A rewind of the rival.* His game goes back to day 50 and keeps no stop date, so a kept row of days 60 to 100 would show launches that no longer are, and a loop switched on
   again would fly twice. When his clock goes back, every kept row is cut at that date, and a row that begins after it is dropped.
 - *A ship never disappears where its last recording ends* (the owner, 2026-12-26: a looped ship is always drawn). One that ends in orbit stays on its last orbit until its loop
   takes it away, as in the owner's game (`Ghost/LoopTails.cs`). A loop for which that cannot be said is left out and logged, and shows its flight once.
@@ -529,13 +529,13 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Said now:* 46 of the 76 committed loops (42 before): `bdock`, `bdock-second-dock`, `bdock-relative`, `depot-route`. Refused with reasons of their own:
   `starts-at-a-station` 7, `led-along-the-station's-orbit` 4 (Duna, Ike), `tilted-turn` for `minmus-station` until pull request 5. Also refused, with no committed loop for it: a station on the
   ground, a ship that flies its way faster or slower to meet the station, one docked for over half an hour, no known place beside the station.
-- *Proof:* `LaunchListTests` (partial `.Station`): the friend's ship from the written and read-back standing against the owner's, three launches, 50 dates and more: within 0.12 m.
-  In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the friend has the depot's own.
+- *Proof:* `LaunchListTests` (partial `.Station`): the rival's ship from the written and read-back standing against the owner's, three launches, 50 dates and more: within 0.12 m.
+  In `depot-route` the depot is up to 4.4 m off for some seconds: the own game places it beside a ship that has samples 3 s apart, the rival has the depot's own.
   At the dock within 2 mm of the station the viewer sees, also when that one stands 0.05 degrees further on; one on the other side of the planet is not taken.
 - *Not proven yet:* the game itself, and how it looks when a station's files are opened after its ship's.
 - *Lane:* `RACE-46-friends-station-dock`: green (run 2026-12-27_1351). No committed loop goes to a station and comes home, so its folder is a made-up flight, looped and shared
   by the export itself (`FlownLoopFolders`). The in-game cell `RaceRivalDock` watches the last 100 m and the dock from the player's own ship, which has the station's
-  persistentId: the friend's station was given the one that stock's Jumping Flea is saved with.
+  persistentId: the rival's station was given the one that stock's Jumping Flea is saved with.
 
 **As built, supply routes** (2026-12-27; pull request 4; design 4.3, 7.7)
 
@@ -581,24 +581,24 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *A mistake found on the way,* there for every loop that leaves a station again: read before the first launch, the ship was told as staying beside the station to the end of its recording, while the game
   lets it go over to its own path (95 m off in the last seconds). `TryLookLeaving` asked what the scenes drew then, and asks the row now.
 - *How exact:* each of the 75, three launches, 50 dates: 1 m at most, but 5 m for `depot-route-recorded` (as before) and 7.8 m for `minmus-station-recorded`, where a ship that waits on a parking orbit
-  goes round 7.8 m beside it in the own game and on it for a friend. At the dock within 0.1 m of where the ship was beside its station.
+  goes round 7.8 m beside it in the own game and on it for a rival. At the dock within 0.1 m of where the ship was beside its station.
 - *Lane:* `RACE-49-friends-mun-station`, green on its third flight (2026-12-27_1622): a looped made-up flight to a station round the Mun, beside the player's ship. Its fourth launch is turned by 0.86 degrees; without that turn
-  the ship would be 3000 m from the player instead of 1200 m on its way over. A tilt of many degrees (Minmus, Duna, Jool) no lane sees: the teleport makes level orbits only.
+  the ship would be 3000 m from the player instead of 1200 m on its way over. A tilt of many degrees (Minmus, Duna, Jool) no lane sees; since RACE-50 the teleport can make such orbits.
 
 **As built, a start at a station** (2026-12-27; pull request 6; design 7.7)
 
 - *What was missing:* nothing but the leave to tell it. The reader refused each launch that starts at a station, because the own game may read that station further along its orbit than it stands
-  (`StartStationPhase.LeadSeconds`), where no friend sees it. In every loop and route that is told that lead is 0: the launches leave on whole laps of the station. A launch with a lead of a
+  (`StartStationPhase.LeadSeconds`), where no rival sees it. In every loop and route that is told that lead is 0: the launches leave on whole laps of the station. A launch with a lead of a
   millisecond or more is still left out (`led-along-the-station's-orbit`). Two recorded loops have one, up to 1.75 s (`bdock-redock-transfer`, `station-trio`); they are left out for
   flying faster or slower too.
 - *A ship recorded beside a station that another ship of the flight docks with* is told too, not only beside its own.
 - *Told now:* 90 of the 167 routes (15 new) and 51 of the 76 loops (`station-direct`, `station-phasing` new). Left out: `station-on-the-ground` 39, `hides-parts` 27, `led-along-the-station's-orbit` 6,
   `faster-or-slower-to-its-station` 3, `tour` 2. Many of the 41 that started at a station have another reason too, which is now the one that is given. Five loops that start at a station fly faster or slower to the next one.
 - *A mistake found on the way,* there for every loop that docks: how long a ship stays docked goes by the launch, and the limit of half an hour was held against the plan. With the first station 60 degrees
-  further on, a launch stays docked for 31 minutes, and the friend's ship vanished for the whole stay: its copy has a limit of samples of its own. Both limits are one now
+  further on, a launch stays docked for 31 minutes, and the rival's ship vanished for the whole stay: its copy has a limit of samples of its own. Both limits are one now
   (`LoopStationAnchor.MostBesideSamples`), asked for each launch: a lap docked, up to 1,300 km over Kerbin. Such a copy takes 60 ms once (mono, in the tests).
 - *How exact:* three launches, 50 dates: 0.4 m at most, at the dock within 0.1 m of where the ship was beside its station; the same with the first station moved by 0.6 and 20 degrees, and by 60 for a loop.
-- *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`.
+- *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`. *Lanes:* RACE-50 (green 2026-12-27) and RACE-51 (not flown), both routes that start at a station.
 
 **As built, bases on the ground and docks on the way** (2026-12-27; pull request 7; design 6.1, 7.7)
 
@@ -607,13 +607,15 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   from where the real base would have it. The place compared is the one the game draws by: the base's `vesselTransform` with its attitude over the ground. A ship that lands at a base is drawn
   where it was recorded, wherever the base stands now, and is told so.
 - *A dock on the way:* while the ship is docked there its recording has the station too, and the own game hides the station's parts (the station stands there by itself). A row says which:
-  `HIDES { recordingId ...; parts = <the part numbers of the shared craft> }`, once for the loop, 2,000 parts at most. A launch of the friend's ship then begins with those parts taken away, as an event like any other
+  `HIDES { recordingId ...; parts = <the part numbers of the shared craft> }`, once for the loop, 2,000 parts at most. A launch of the rival's ship then begins with those parts taken away, as an event like any other
   (`InventoryPartRemoved`), so the ghost code knows nothing of it. The recorded flight itself keeps them.
 - *Told now:* 146 of the 167 routes (56 new) and 51 of the 76 loops. Left out: `stays-long-at-its-station` 6, `led-along-the-station's-orbit` 6, `faster-or-slower-to-its-station` 4,
   `beside-another-ship` 2, `tour` 2, and `gilly-base-pol-station`, whose made-up burn from Gilly has an orbit that no reader takes (`trajectory-bad-orbit`).
 - *How exact:* three launches, 50 dates: 0.9 m at most, but 1.9 m for two landers that leave a station low over Duna, where the samples are 2 s apart.
 - *Open:* a base that is driven away while its owner plays does not take back launches already told, before the loops are planned again.
-- *Not proven yet:* the game itself. *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
+- *Lane, not flown:* `RACE-51-rivals-base-route`: a made-up route from a station down to a base and back, the base 314 m from the launch pad the player's ship stands on. The cell of RACE-46 watches the ship come
+  down, dock and stay; it goes on now where one recording of a launch follows another.
+- *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
   `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`.
 
 **As built, long stays docked** (2026-12-27; pull request 8; design 7.7)
@@ -625,7 +627,17 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   the station's middle, and it may be turned another way, since a ghost on an orbit flies nose first. The first frame after a jump in time shows the same.
 - *Nothing new in the file.* `stays-long-at-its-station` is left for a ship that flies BESIDE a station for longer than a lap without docking.
 - *Told now:* 150 of the 167 routes, the four new ones within 7 cm. Two more with a long stay (`kerbin-duna-tilted-station-base`, `duna-station-ike-station-kerbin-station`) turn a body's recording twice in one launch (`tilted-turn`).
-- *Not proven yet:* the game itself. *Proof:* `RivalListedLaunchTests` (`DockedForWeeks_...`, `WithAFastClock_...`, `AfterItsStays_...`, `AShortStay_IsWrittenAtOnce`, `InTheScene_AShipDockedForWeeks_...`), `LoopRules/LaunchListTests` (`ToldRoutes`).
+- *Lane, green 2026-12-27:* `RACE-50-rivals-long-stay`: a made-up route between three stations on orbits tilted by 20 degrees, whose ship stays docked at the second for 34 minutes. The player's ship flies along on the
+  station's own orbit (`CheatTeleport` takes `inc` and `lan`), and the cell of RACE-46 watches the dock, and the two docked after a warp.
+- *Proof:* `RivalListedLaunchTests` (`DockedForWeeks_...`, `WithAFastClock_...`, `AfterItsStays_...`, `AShortStay_IsWrittenAtOnce`, `InTheScene_AShipDockedForWeeks_...`), `LoopRules/LaunchListTests` (`ToldRoutes`).
+
+**As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
+
+- *What was seen:* a rival's ship was gone for some frames wherever one of its recordings ends and the next begins. On a route that is at every landing, dock and undock.
+- *Now* `RivalSeams` tells the rival engine what the player's own lane tells its own: a piece of one craft takes over the ghost as it stands, and at a dock, an undock or an EVA the ending ghost is drawn on until
+  the next ones are built. It reads the chain and the branch points of the shared tree file, so nothing in the files is new and flights shared before gain by it too.
+  A loop has no place for the recording of two docked ships; it is looked through, so a ship leaves its station without a gap as well.
+- *Proof:* `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks` over one list of recordings), `TheShipGoesOn_*` in `Race46/49/50/51LaneLogTests` over the folders of those lanes. *Lane, not flown:* RACE-51 counts every frame without the ship.
 
 ## 5. Two copies in place of a second person
 
@@ -651,7 +663,7 @@ person's part, as far as that goes: three new pairs of lanes, flown by the paral
 | Conflict copies, broken and newer files of the other | lane | RACE-2, from a fixture; the names real programs give: people |
 | KSP killed while it shares or takes in | simulator only | T-02's cut writes. A pair could do it, once the harness can kill one half on purpose |
 | Three or four players in one game, each at their own space center, with a winner at the end date | new game | RACE-34 and RACE-35, below: scripted flights, the players taking turns |
-| Weeks of flights, hundreds of files | lane, not flown | RACE-38: thirty flights of three friends taken in at one look, over a hundred files, from a made-up folder |
+| Weeks of flights, hundreds of files | lane, not flown | RACE-38: thirty flights of three rivals taken in at one look, over a hundred files, from a made-up folder |
 | OneDrive, Dropbox, Google Drive, Syncthing: waiting times, online-only files, files held open | people | step S8 |
 | A folder shared for viewing only, a paused or full sync program | people | S8; the game cannot tell |
 | Two clocks, two operating systems, a network drive whose PC sleeps | people | the owner list of `test-and-harness.md` section 1 |
@@ -799,7 +811,7 @@ defect of that kind.
 - When R7-04 changes the points table: `python tools/build_race_campaign.py` once after the merge. A lane then also expects
   the rows the new table has (such as the return from orbit); Dan wins with either table.
 
-## 6. What friends do in an evening, and the lanes for it
+## 6. What rivals do in an evening, and the lanes for it
 
 The owner, 2026-12-26: "invest in multiplayer polish, writing gameplay tests for it.. follow the plans and roadmap".
 
@@ -810,11 +822,11 @@ The owner, 2026-12-26: "invest in multiplayer polish, writing gameplay tests for
 | Create and join, on the pages, one after the other or at once | RACE-1, RACE-19, RACE-30 |
 | Launch from each one's own space center, come back to it, revert, recover | SITES-1 to SITES-3 |
 | Fly to orbit, to the Mun and back, turn by turn | RCA-1 to RCA-5, RCB-1 to RCB-5, RACE-34, RACE-35 |
-| See a friend's ship climb, stage, reach the orbit, come down | RACE-3, RACE-12, RACE-30 |
+| See a rival's ship climb, stage, reach the orbit, come down | RACE-3, RACE-12, RACE-30 |
 | Take a first from each other, retake one by a rewind, play without retakes | RACE-7, RACE-25, RACE-26, RACE-31 |
-| Rewind or load an older save while a friend's flights are there | RACE-3, RACE-6, RACE-28 |
+| Rewind or load an older save while a rival's flights are there | RACE-3, RACE-6, RACE-28 |
 | Fly a shared flight again in a Re-Fly | RACE-27 |
-| Career contracts, buildings and routes beside a friend's flights | RCI-1 to RCI-9 |
+| Career contracts, buildings and routes beside a rival's flights | RCI-1 to RCI-9 |
 | Three and four players, places 1 to 4, an end date | RACE-34, RACE-35 |
 | Read the board and its marks | RACE-14 |
 | Lose the folder, and have it again; sync programs that are late | RACE-2, RACE-8, RACE-32 |
@@ -824,23 +836,23 @@ The owner, 2026-12-26: "invest in multiplayer polish, writing gameplay tests for
 
 | # | What no lane showed | Now |
 |---|---|---|
-| 1 | My ship beside a friend's in orbit: is it drawn smoothly? All lanes had the friend far away | RACE-36 |
-| 2 | Landing where a friend's lander stands, with a flag beside it, and finding both after a long warp | RACE-37 |
+| 1 | My ship beside a rival's in orbit: is it drawn smoothly? All lanes had the rival far away | RACE-36 |
+| 2 | Landing where a rival's lander stands, with a flag beside it, and finding both after a long warp | RACE-37 |
 | 3 | Coming back after weeks to many flights at once; map and Tracking Station with four players' ships | RACE-38 |
-| 4 | Two players on one launch site at one time, a friend's kerbal outside, a new name and suit in the middle | RACE-39 |
-| 5 | A science game, which the design expects friends to pick: every lane was a career or a sandbox | RACE-40 |
+| 4 | Two players on one launch site at one time, a rival's kerbal outside, a new name and suit in the middle | RACE-39 |
+| 5 | A science game, which the design expects rivals to pick: every lane was a career or a sandbox | RACE-40 |
 | 6 | The end date passes while somebody flies | RACE-41 |
-| 7 | Launching from site 2, 3 or 4 beside a friend who launches from the same one | open; a rule, not a gap: no two players share a site. RACE-39 has the desert pad, the only shared one |
-| 8 | Experiments, reports and recoveries in a science game with a friend, over an evening | open: a science campaign of two, by `racecampaign.py` over CS-1 and CS-2; about 15 minutes of flight. The next one to build |
-| 9 | A friend's kerbal who walks, plants a flag or flies with the jetpack beside mine | open: RACE-39's stands. Needs a recorded walk in a race folder |
-| 10 | A friend's rover or plane passing close to mine on the ground at speed | open: needs a harvested ground drive; RACE-36's cell would watch it as it is |
-| 11 | A rewind to before a friend's flight while that flight is in the air beside me | open: RACE-3 rewinds with the friend far away. A stage more in RACE-36, once it has flown |
+| 7 | Launching from site 2, 3 or 4 beside a rival who launches from the same one | open; a rule, not a gap: no two players share a site. RACE-39 has the desert pad, the only shared one |
+| 8 | Experiments, reports and recoveries in a science game with a rival, over an evening | open: a science campaign of two, by `racecampaign.py` over CS-1 and CS-2; about 15 minutes of flight. The next one to build |
+| 9 | A rival's kerbal who walks, plants a flag or flies with the jetpack beside mine | open: RACE-39's stands. Needs a recorded walk in a race folder |
+| 10 | A rival's rover or plane passing close to mine on the ground at speed | open: needs a harvested ground drive; RACE-36's cell would watch it as it is |
+| 11 | A rewind to before a rival's flight while that flight is in the air beside me | open: RACE-3 rewinds with the rival far away. A stage more in RACE-36, once it has flown |
 | 12 | KSP killed while it shares | open, as in section 5: the harness has no step that kills KSP |
 
 ### How to fly them
 
 Each needs one leased `stock-tree` copy, about 28 minutes in all. RACE-36 first: it is short, and what it reads (is a
-friend's ship steady beside mine?) is what V would see first.
+rival's ship steady beside mine?) is what V would see first.
 
 ```
 python tools/ksp_lease.py claim --owner evening-lanes
@@ -877,7 +889,7 @@ The readings are written in the head of each lane. For V's eye are the pictures 
 
 ## 9. Ruled, nothing to build
 
-- The Watch camera on friends' ships, and friends in the Space Center view: a known limitation for now.
+- The Watch camera on rivals' ships, and rivals in the Space Center view: a known limitation for now.
 - Without an end date a first can be retaken for as long as the players like: it takes effort, and the creator can set an end date.
 - A strict game that refuses changed gameplay mods: a known limitation for now, "we are conservative at the start".
 - (Second place earned nothing for a few hours on 2026-12-26. R7-13 replaces it.)

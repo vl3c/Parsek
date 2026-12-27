@@ -180,6 +180,9 @@ namespace Parsek.Tests
             Assert.Equal(own.StartUT, h.StartUT);
             Assert.Equal(own.EndUT, h.EndUT);
             Assert.Equal(own.IsDebris, h.IsDebris);
+            Assert.Equal((own.ChainId ?? "", own.ChainBranch), (h.ChainId ?? "", h.ChainBranch));
+            Assert.Equal(own.ChainIndex, h.ChainIndex);
+            Assert.Equal((own.ParentBranchPointId ?? "", own.ChildBranchPointId ?? ""), (h.ParentBranchPointId ?? "", h.ChildBranchPointId ?? ""));
             Assert.Equal(!string.IsNullOrEmpty(own.ParentAnchorRecordingId), h.ParentAnchored);
             Assert.Equal(own.TerminalStateValue, h.TerminalStateValue);
             Assert.Equal(own.QuietDestroyedEnd, h.QuietDestroyedEnd);

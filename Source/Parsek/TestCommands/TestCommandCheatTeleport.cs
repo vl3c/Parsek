@@ -48,7 +48,9 @@ namespace Parsek.TestCommands
     /// (<c>cheatteleport-confirm-arg-invalid</c>: there is no dialog to press). The optional
     /// <c>axisUT=</c> says when the ship crosses the direction the orbit's angles are counted from;
     /// without it that is now. With it a lane puts the ship at a known place of the orbit whatever
-    /// the frame the step runs in.</para>
+    /// the frame the step runs in. The optional <c>inc=</c> and <c>lan=</c> (degrees) tilt the orbit; the
+    /// angles are then counted from its ascending node, and <c>axisUT=</c> is when the ship is there. With
+    /// them a lane flies along with a ship whose orbit it knows.</para>
     /// </summary>
     internal static class TestCommandCheatTeleport
     {
@@ -58,6 +60,8 @@ namespace Parsek.TestCommands
         internal const string SmaKey = "sma";
         internal const string ConfirmKey = "confirm";
         internal const string AxisUtKey = "axisUT";
+        internal const string IncKey = "inc";
+        internal const string LanKey = "lan";
         internal const string OrbitOp = "orbit";
         internal const string DirectOrbitOp = "orbit-direct";
 
@@ -77,6 +81,7 @@ namespace Parsek.TestCommands
         internal const string SmaArgInvalidReason = "cheatteleport-sma-arg-invalid";
         internal const string ConfirmArgInvalidReason = "cheatteleport-confirm-arg-invalid";
         internal const string AxisUtArgInvalidReason = "cheatteleport-axisut-arg-invalid";
+        internal const string AngleArgInvalidReason = "cheatteleport-angle-arg-invalid";
         internal const string NoActiveVesselReason = "cheatteleport-no-active-vessel";
         internal const string BodyNotFoundReason = "cheatteleport-body-not-found";
         internal const string SmaBelowSurfaceReason = "cheatteleport-sma-below-surface";
@@ -90,7 +95,7 @@ namespace Parsek.TestCommands
             "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
             "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
             "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
-            "cheatteleport-axisut-arg-invalid",
+            "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
             "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
             "cheatteleport-sma-below-surface", "cheatteleport-refused",
             "cheatteleport-not-intercepted",
@@ -151,6 +156,23 @@ namespace Parsek.TestCommands
                 return AxisUtArgInvalidReason;
             axisUT = parsed;
             return null;
+        }
+
+        /// <summary>Parses the optional <c>inc=</c> (0 to 180) and <c>lan=</c> in degrees, 0 when absent, which only
+        /// <c>op=orbit-direct</c> takes; null on success or the refusal reason.</summary>
+        internal static string ParseAngles(string rawOp, string rawInc, string rawLan, out double inc, out double lan)
+        {
+            inc = lan = 0.0;
+            if (rawInc == null && rawLan == null)
+                return null;
+            bool read = IsDirect(rawOp)
+                && (rawInc == null || double.TryParse(rawInc, NumberStyles.Float, CultureInfo.InvariantCulture, out inc))
+                && (rawLan == null || double.TryParse(rawLan, NumberStyles.Float, CultureInfo.InvariantCulture, out lan))
+                && inc >= 0.0 && inc <= 180.0 && !double.IsNaN(lan) && !double.IsInfinity(lan);
+            if (read)
+                return null;
+            inc = lan = 0.0;
+            return AngleArgInvalidReason;
         }
 
         /// <summary>The mean anomaly at <paramref name="ut"/>, in radians from 0 to a full turn, of a ship on a circular orbit

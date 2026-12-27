@@ -101,6 +101,23 @@ namespace Parsek.Tests
             Assert.Equal(expected, axisUT);
         }
 
+        [Theory]
+        [InlineData("orbit-direct", null, null, true, 0.0, 0.0)]
+        [InlineData("orbit", null, null, true, 0.0, 0.0)]
+        [InlineData("orbit-direct", "12.5", "340", true, 12.5, 340.0)]
+        [InlineData("orbit-direct", "90", null, true, 90.0, 0.0)]
+        [InlineData("orbit-direct", null, "-20", true, 0.0, -20.0)]
+        [InlineData("orbit", "12.5", null, false, 0.0, 0.0)]
+        [InlineData("orbit-direct", "181", "1", false, 0.0, 0.0)]
+        [InlineData("orbit-direct", "NaN", null, false, 0.0, 0.0)]
+        [InlineData("orbit-direct", "1", "far", false, 0.0, 0.0)]
+        public void Angles_OnlyTheDirectOpTakesThem(string op, string rawInc, string rawLan, bool taken, double inc, double lan)
+        {
+            Assert.Equal(taken ? null : "cheatteleport-angle-arg-invalid", TestCommandCheatTeleport.ParseAngles(op, rawInc, rawLan, out double readInc, out double readLan));
+            Assert.Equal(inc, readInc);
+            Assert.Equal(lan, readLan);
+        }
+
         [Fact]
         public void MeanAnomaly_IsZeroAtTheAxisDateAndGoesRoundOnce()
         {
@@ -206,7 +223,7 @@ namespace Parsek.Tests
                 TestCommandCheatTeleport.OpArgMissingReason, TestCommandCheatTeleport.OpArgInvalidReason,
                 TestCommandCheatTeleport.BodyArgMissingReason, TestCommandCheatTeleport.SmaArgMissingReason,
                 TestCommandCheatTeleport.SmaArgInvalidReason, TestCommandCheatTeleport.ConfirmArgInvalidReason,
-                TestCommandCheatTeleport.AxisUtArgInvalidReason,
+                TestCommandCheatTeleport.AxisUtArgInvalidReason, TestCommandCheatTeleport.AngleArgInvalidReason,
                 TestCommandCheatTeleport.NoActiveVesselReason, TestCommandCheatTeleport.BodyNotFoundReason,
                 TestCommandCheatTeleport.SmaBelowSurfaceReason, TestCommandCheatTeleport.RefusedReason,
                 TestCommandCheatTeleport.NotInterceptedReason,

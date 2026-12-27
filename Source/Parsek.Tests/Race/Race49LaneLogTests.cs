@@ -60,6 +60,17 @@ namespace Parsek.Tests.Race
             Assert.True(Reds(Played).Count == 0, string.Join("\n", Reds(Played)) + "\n----\n" + Played);
         }
 
+        /// <summary>The recording of the docked ships has no place in the loop (<see cref="RivalSeams"/>).</summary>
+        [Fact]
+        public void TheShipGoesOn_WhereItLeavesItsStation()
+        {
+            Join("Dan", "fresh-career-d");
+            Sync();
+            Scene(flight: true);
+            Assert.Equal("", GoesOnIn(239499));
+            Assert.Equal("ship=5a24/again>a638/again", GoesOnIn(239501.03));
+        }
+
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
         [InlineData("the loop is not drawn", " loopShips=5", " loopShips=0 notLooped[listed]=1")]

@@ -563,6 +563,21 @@ namespace Parsek.Tests.Race
                 TryPlace(flight, ut, out _, out _);
         }
 
+        /// <summary>The flights that a ship under way goes on in at that date (<see cref="RivalSeams"/>), each with how: its ghost is
+        /// handed on, or drawn on until the next ones are there.</summary>
+        protected string GoesOnIn(double ut)
+        {
+            IReadOnlyList<RivalFlight> flights = DrawnAt(ut);
+            var seams = new RivalSeams(flights, places.ShipOf, RecordingSidecarStore.ConfigNodesEquivalent);
+            var flags = new TrajectoryPlaybackFlags[flights.Count];
+            seams.Stamp(ut, flags, slot => flights[slot].HasPayload && flights[slot].StartUT < ut - 0.02 && flights[slot].EndUT >= ut - 0.02);
+            string Name(int slot) => flights[slot].Header.RecordingId.Substring(0, 4) + (places.IsLoop(slot) ? "/again" : "");
+            return string.Join(" ", Enumerable.Range(0, flights.Count).Where(i => flags[i].isChainSeamSuccessor)
+                .Select(i => "piece=" + Name(i) + "," + GhostSeamHandover.Token(seams.PairOf(i).refusal) + "," + (seams.PairOf(i).predecessorIndex < i ? "after" : "BEFORE"))
+                .Concat(Enumerable.Range(0, flights.Count).Where(i => flags[i].seamSuccessors != null)
+                    .Select(i => "ship=" + Name(i) + ">" + string.Join(",", flags[i].seamSuccessors.Select(Name)))));
+        }
+
         private RivalPlaces places;
         // The real seconds that a lane's warps take, by which the log leaves lines out.
         private double warped;
@@ -607,6 +622,28 @@ namespace Parsek.Tests.Race
         /// <summary>The player's ship is on this orbit, so <see cref="FromShip"/> is measured, for each ship within 100 km.</summary>
         protected OrbitSegment? OwnOrbit;
 
+        /// <summary>The same for a ship that stands at this place of Kerbin.</summary>
+        protected SurfacePosition? OwnGround;
+
+        private static Vector3d OverTheGround(string bodyName, double latitude, double longitude, double altitude, double ut)
+        {
+            double lat = latitude * Math.PI / 180.0;
+            double lon = (longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Body(bodyName).Value.Rotation, ut)) * Math.PI / 180.0;
+            return new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat))
+                * (altitude + RecordingOptimizer.StockBodyFacts(bodyName).Radius);
+        }
+
+        private bool TryOwnPlace(double ut, out string bodyName, out Vector3d at)
+        {
+            at = default(Vector3d);
+            bodyName = OwnOrbit?.bodyName ?? OwnGround?.body;
+            if (OwnOrbit.HasValue)
+                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, RecordingOptimizer.StockBodyFacts(bodyName).GravParameter, ut, out at, out _));
+            else if (OwnGround.HasValue)
+                at = OverTheGround(bodyName, OwnGround.Value.latitude, OwnGround.Value.longitude, OwnGround.Value.altitude, ut);
+            return bodyName != null;
+        }
+
         private readonly HashSet<string> onMap = new HashSet<string>();
         private readonly Dictionary<string, double> orbitOnMap = new Dictionary<string, double>();
         private readonly Dictionary<string, double> ghostAltitudes = new Dictionary<string, double>();
@@ -626,10 +663,7 @@ namespace Parsek.Tests.Race
             if (place.PlaceKind == RivalMapKind.Sample)
             {
                 altitude = place.Sample.altitude;
-                double lat = place.Sample.latitude * Math.PI / 180.0;
-                double lon = (place.Sample.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Body(place.BodyName).Value.Rotation, ut)) * Math.PI / 180.0;
-                at = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat))
-                    * (altitude + RecordingOptimizer.StockBodyFacts(place.BodyName).Radius);
+                at = OverTheGround(place.BodyName, place.Sample.latitude, place.Sample.longitude, altitude, ut);
             }
             else if (place.PlaceKind == RivalMapKind.Orbit)
             {
@@ -640,12 +674,10 @@ namespace Parsek.Tests.Race
             else
                 return false;
             body = place.BodyName;
-            if (OwnOrbit.HasValue)
+            if (TryOwnPlace(ut, out string ownBody, out Vector3d own))
             {
                 FromShip.Remove(flight.Header.RecordingId);
-                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, RecordingOptimizer.StockBodyFacts(OwnOrbit.Value.bodyName).GravParameter, ut,
-                    out Vector3d own, out _));
-                if (body == OwnOrbit.Value.bodyName && (at - own).magnitude < 100000.0)
+                if (body == ownBody && (at - own).magnitude < 100000.0)
                     FromShip[flight.Header.RecordingId] = (at - own).magnitude;
             }
             double orbitStart = place.PlaceKind == RivalMapKind.Orbit ? place.Segment.startUT : double.NaN;

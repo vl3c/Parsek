@@ -966,7 +966,7 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 ---
 
-## MP-FRIENDS-LOOPS: a friend's loops and supply routes fly in the other players' games [BUILT 2026-12-27 in 5 parts, lanes RACE-43 to RACE-48 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
+## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 in 5 parts, lanes RACE-43 to RACE-48 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
 
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
 time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
@@ -976,8 +976,8 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   `notLooped[orbit]` and shows its flight once.
 - Built too (part 2, 2026-12-27): loops from one planet to another, each of the ships that are under way at once with its own row.
 - Found in the own game: in `interbody-route-recorded`, looped, nothing was recorded from the edge of one body to the next, and where the clock
-  waits there (125,000 s in one launch) the ship is drawn on the line between two samples over two bodies, 8.7 million km from Duna. Not changed; a friend is not told such a launch.
-- Built too (part 3, 2026-12-27): loops from the ground to a station in space round Kerbin, told beside the friend's station (`RaceCore/StandingLoopBeside.cs`,
+  waits there (125,000 s in one launch) the ship is drawn on the line between two samples over two bodies, 8.7 million km from Duna. Not changed; a rival is not told such a launch.
+- Built too (part 3, 2026-12-27): loops from the ground to a station in space round Kerbin, told beside the rival's station (`RaceCore/StandingLoopBeside.cs`,
   `RaceWorld/RivalFlight.Beside.cs`).
 - Built too (part 4, 2026-12-27): supply routes, launch by launch while they send ships (`RaceExport/RaceExportSource.Routes.cs`,
   `RaceCore/LoopDepartures.cs`).
@@ -988,8 +988,8 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 7, 2026-12-27): routes to and from bases on the ground, and routes that dock more than once (`HIDES` in a `LOOP`). 146 of the 167 routes are told.
 - Built too (part 8, 2026-12-27): ships that stay docked for long (`RivalFlight.KeepNear`). 150 of the 167 routes are told. Open: 2 routes with two turns at one body (`tilted-turn`), 6 led along the station's orbit, 4 whose ship flies faster or slower to its station at every launch (`bdock-origin-redock`, `bdock-redock-transfer`,
   `bdock-station-flown`, `station-trio`), 2 that fly beside another ship (`station-stay`, a made-up one), 2 tours. A launch from a base that was moved since is left out.
-- Open: loops whose ship flies faster or slower to its station (5 committed) or is led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-46 (a ship docks
-  with its friend's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
+- Open: loops whose ship flies faster or slower to its station (5 committed) or is led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is written and not flown. RACE-46 (a ship docks
+  with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. RACE-45 on d9c884bf6d (thirty loops cost
@@ -1432,30 +1432,38 @@ the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not
 
 ---
 
-## MP-RIVAL-ORBIT-JOIN: a friend's ship far out can jump a few hundred metres where its points end and its orbit begins [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## MP-RIVAL-ORBIT-JOIN: a rival's ship far out can jump a few hundred metres where its points end and its orbit begins [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
 Main joins an orbit to the points recorded beside it (`OrbitPointJoin`, PROBE-JUMPS-300M-FROM-ITS-STAGE), but only for a
-`Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a friend's flight is a `RivalFlight`. Near
+`Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a rival's flight is a `RivalFlight`. Near
 Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m. Fix: let `OrbitJoinRequest` carry an
 `IPlaybackTrajectory` (it reads the sections, the points, the end and the names).
 
 ---
 
-## MP-RIVAL-CONTINUATION-COAST: a friend's ship is not drawn between two of its flights [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## MP-RIVAL-CONTINUATION-COAST: a rival's ship is not drawn between two of its flights [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
 An own ship whose recording ended in orbit coasts on until the recording that takes it over begins (`ContinuationCoast`,
-the policy of the own lane). A friend's ship in orbit is a leftover between its flights: on the map and in the Tracking Station at once, and
+the policy of the own lane). A rival's ship in orbit is a leftover between its flights: on the map and in the Tracking Station at once, and
 near by only once the leftover is built (`RivalLeftover`), so a short blank is possible where one flight ends and the
-next begins. Fix together with MP-RIVAL-SEAM-BLANK, which needs the same link from one flight to the next.
+next begins. The link from one flight to the next is there since MP-RIVAL-SEAM-BLANK (`RivalSeams`).
 
 ---
 
-## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
+## ~~MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat~~ [FIXED 2026-12-27, multiplayer R7-12; found building R3W-07, R3W-09]
 
-The own lane hands the ghost over at both places (`isChainSeamSuccessor`, `isSeatDismountSuccessor`). A
-rival's header names no previous piece, so the next ghost is built over some frames and settles hidden first:
-a short blank, never a wrong picture. Closing it needs the chain id, index and branch of the shared tree file
-(R3E-02) in `RivalFlightHeader`. Design 7.7 says it.
+A rival's ship was gone for a few frames where one recording ends and the next begins: at a cut in the flight, a
+landing, a dock, an undock, an EVA. Its next ghost was built only then and settled hidden first.
+
+**Fix:** `RivalFlightHeader` carries the chain and the branch points of the shared tree file, and `RivalSeams` tells the
+rival engine what the own lane tells its own: a piece of the same craft takes over the ghost (`PairOf`,
+`GhostSeamHandover`), at a dock or an undock the ending ghost is drawn on until the next ones are built
+(`seamSuccessors`, `SeamCarry`). `RivalPlaces` keeps its slots in order of time, so the ending one comes first.
+Looped ships go on in their own launch. A loop has no place for the recording of two docked ships and draws its ship
+through the stay, so that recording is looked through (`GoesOnIn`): the ship leaves its station without a gap too. A pause of over half a second in a chain is still blank (the own lane holds the
+ship there), under a fast warp a dock may be, and a piece that the ghost limits refuse in its first frame blinks (the own
+lane has a bridge). Tests: `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks`), `TheShipGoesOn_*` in
+`Race46/49/50/51LaneLogTests`. Lane: RACE-51 watches a landing and a dock frame by frame.
 
 ---
 
@@ -1821,7 +1829,7 @@ Decided in it:
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
 - **The first page of Create and of Join begins with how to connect and how a first is won** (owner, 2026-12-26;
-  multiplayer R7-02), and so does the user guide's chapter "Play with Friends". Owed on the PC: RACE-21 and RACE-19, with their pictures.
+  multiplayer R7-02), and so does the user guide's chapter "Play Multiplayer". Owed on the PC: RACE-21 and RACE-19, with their pictures.
 - **A pasted folder path corrects itself** (owner, 2026-12-26: "string should auto correct"; multiplayer R7-01):
   quotes, blanks, `file:///` and a separator at the end go, a link to a network folder becomes `\\nas\race`, and the field shows what was taken. Owed on the PC: RACE-9, RACE-21.
 - **A page higher than the screen scrolls, its buttons do not.**
@@ -2429,7 +2437,7 @@ Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests
 
 ## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; in-game cell never flown]
 
-What: two friends who join before either's file has reached the other can get the same space center. At the
+What: two rivals who join before either's file has reached the other can get the same space center. At the
 first look at the shared folder that shows it, the later one (join time, then player id) gets the first free
 one and is told so: `Ana joined at the same moment and has space center 3. Yours is now space center 2, from the
 next scene on.` The numbers are those of the join page. Once he has launched both stay, and each is told once.

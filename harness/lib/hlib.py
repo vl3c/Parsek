@@ -6868,14 +6868,16 @@ CHEATTELEPORT_BODY_KEY = "body"
 CHEATTELEPORT_SMA_KEY = "sma"
 CHEATTELEPORT_CONFIRM_KEY = "confirm"
 CHEATTELEPORT_AXISUT_KEY = "axisUT"
+CHEATTELEPORT_INC_KEY = "inc"
+CHEATTELEPORT_LAN_KEY = "lan"
 CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
 CHEATTELEPORT_DIRECT_OP = "orbit-direct"
-CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm", "axisUT")
+CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm", "axisUT", "inc", "lan")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
-    "cheatteleport-axisut-arg-invalid",
+    "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
     "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
     "cheatteleport-sma-below-surface", "cheatteleport-refused",
     "cheatteleport-not-intercepted",
@@ -7275,7 +7277,8 @@ def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
     non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
-    (``orbit-direct``: 0 only), a finite ``axisUT=`` with ``orbit-direct`` alone, and no other key."""
+    (``orbit-direct``: 0 only), a finite ``axisUT=``, an ``inc=`` of 0 to 180 and a finite
+    ``lan=`` with ``orbit-direct`` alone, and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
     if op is None or str(op) == "":
@@ -7322,6 +7325,18 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
             errors.append("driver.steps[%d].args.%s: %r must be a date, and only op=%s reads it; the seam "
                           "answers REJECTED cheatteleport-axisut-arg-invalid"
                           % (index, CHEATTELEPORT_AXISUT_KEY, axis, CHEATTELEPORT_DIRECT_OP))
+    for key, least, most in ((CHEATTELEPORT_INC_KEY, 0.0, 180.0), (CHEATTELEPORT_LAN_KEY, -1e9, 1e9)):
+        angle = step_args.get(key)
+        if angle is None or "${" in str(angle):
+            continue
+        try:
+            fits = least <= float(str(angle)) <= most
+        except ValueError:
+            fits = False
+        if not fits or str(op) != CHEATTELEPORT_DIRECT_OP:
+            errors.append("driver.steps[%d].args.%s: %r must be degrees (inc: 0 to 180), and only op=%s reads it; "
+                          "the seam answers REJECTED cheatteleport-angle-arg-invalid"
+                          % (index, key, angle, CHEATTELEPORT_DIRECT_OP))
     known = CHEATTELEPORT_ARG_KEYS
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
@@ -17508,6 +17523,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-sma-arg-invalid": "driver-arg",
     "cheatteleport-confirm-arg-invalid": "driver-arg",
     "cheatteleport-axisut-arg-invalid": "driver-arg",
+    "cheatteleport-angle-arg-invalid": "driver-arg",
     "cheatteleport-no-active-vessel": "driver-gate",
     "cheatteleport-body-not-found": "driver-gate",
     "cheatteleport-sma-below-surface": "driver-gate",
@@ -18590,7 +18606,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
-    "cheatteleport-axisut-arg-invalid",
+    "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
     "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
