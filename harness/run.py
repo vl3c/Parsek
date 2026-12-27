@@ -227,6 +227,9 @@ RP_SIDECAR_BY_PRESET = {
     # SPW-12's three probes that burn after their last stored orbit: three committed
     # single-recording trees, no RP.
     "spawn-late-tail": None,
+    # SGH-5's two ships whose last sample lies 2.58 s before their recording ends: two committed
+    # single-recording trees, no RP.
+    "open-tail": None,
     # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
     # single-recording trees, no RP.
     "spawn-stack": None,

@@ -792,6 +792,9 @@ namespace Parsek.Tests
             Assert.True(IndexOrFail(regen, "VesselSnapshotOps.RegeneratePartIdentities(")
                 < IndexOrFail(regen, "VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap)"),
                 "the science data container remap reads the map the per-part pass fills");
+            Assert.True(IndexOrFail(regen, "VesselSnapshotOps.RegeneratePartIdentities(")
+                < IndexOrFail(regen, "VesselSnapshotOps.RemapCompoundPartTargets(spawnNode, pidMap)"),
+                "the strut and fuel line remap reads the map the per-part pass fills");
             IndexOrFail(regen, "VesselNameStore.CopyDockAbsorbsForUidMap(uidMap");
 
             foreach (string sig in new[]

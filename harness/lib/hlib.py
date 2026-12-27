@@ -607,6 +607,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # SPW-12-late-spawns-on-the-flown-orbit.
                                         "spawn-late-tail",
+                                        # open-tail: TWO committed single-recording
+                                        # trees on eva2-lko-crewed, "Open Tail
+                                        # Coast" and "Open Tail Stretch", 40 m ahead
+                                        # of and behind the focused Kerbal X on its
+                                        # own orbit, whose last sample lies 2.58 s
+                                        # before their end (UT 481.19). `--filter
+                                        # InjectOpenTail`; the injector refuses a
+                                        # target save at another UT. No RP. Consumer:
+                                        # SGH-5-ship-flies-to-its-recordings-end.
+                                        "open-tail",
                                         # spawn-stack: TWO committed
                                         # single-recording trees, "Stack Probe
                                         # A" and "Stack Probe B", Landed on the
@@ -909,8 +919,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     RouteCreationService funnel) plus the three row operations, dispatched by an
     #     `action=` arg the way KscAction dispatches its sub-actions:
     #     create / send-once / pause / activate / link / unlink / set-cadence / rescan /
-    #     delete / trim / sections (create also takes the optional trim args
-    #     `start=` / `end=`)
+    #     delete / trim / sections / goto / watch / cancel (create also takes the optional
+    #     trim args `start=` / `end=`)
     #     (ROUTECOMMAND_ACTIONS is the mirrored tuple, pinned against the C# KnownActions).
     # Both SINGLE-PHASE (synchronous state mutation, read-back is a final answer), so
     # neither joins DEFERRED_SEAM_VERBS and both ride the 60 s default budget - which
@@ -1380,6 +1390,20 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
     #     now + dDeg; restore undoes it too).
     "SetVesselOrbit",
+    # ADDITIVE (76 -> 77 implemented, reserved unchanged at 4), lanes TSD-1 / TSD-2:
+    #   TrackingStationTerminate pid=<pid>, issued IN the Tracking Station, TWO-PHASE, 60 s:
+    #     a player's Delete (SetVessel, DeleteButton, the TerminateMission confirm, stock's
+    #     OnVesselDeleteConfirm). OK `pid= vessel= crew= terminated=true ut=`; a greyed
+    #     Delete is the late REJECTED tsterminate-button-locked. World-mutating.
+    "TrackingStationTerminate",
+    # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), lanes DIF-1 to DIF-3:
+    #   DifficultySettings [fundsGain=] [scienceGain=] [repGain=] [fundsLoss=] [repLoss=]
+    #     (0.1 to 10 in 0.1 steps) [crewRespawn=true|false] [allowNegative=true|false],
+    #     FLIGHT or the Space Center, a career. With args TWO-PHASE, 60 s: stock's own
+    #     mid-career DifficultyOptionsMenu, Accept; with none it reads. OK `op=read|set`, the
+    #     seven values, `allowNegativeLock=on|off|none preset=`; a greyed allow-negative
+    #     switch is the late REJECTED difficultysettings-allow-negative-locked.
+    "DifficultySettings",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -2082,6 +2106,10 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
     "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
+    # TrackingStationTerminate destroys a vessel and saves persistent.
+    "TrackingStationTerminate": TAIL_ROLE_WORLD_MUTATING,
+    # DifficultySettings changes the game's parameters (stock state a save captures).
+    "DifficultySettings": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2355,6 +2383,12 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # SetVesselOrbit is `recording` for DriveVessel's reason: it sets up the subject a Parsek
     # claim is about (a station off the orbit a route recorded), never a mission outcome.
     "SetVesselOrbit": POST_MISSION_ROLE_RECORDING,
+    # TrackingStationTerminate is `recording` for KscMarkerRecover's reason: its OK is "stock
+    # fired onVesselTerminated", and the claims are about what Parsek did with it.
+    "TrackingStationTerminate": POST_MISSION_ROLE_RECORDING,
+    # DifficultySettings is `recording`: it sets up (or reads) the career settings a Parsek
+    # claim is about, never a mission outcome.
+    "DifficultySettings": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -4094,13 +4128,13 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the thirteen the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the fourteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections", "goto", "watch")
+    "delete", "trim", "sections", "goto", "watch", "cancel")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
@@ -6898,6 +6932,94 @@ def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
     if extra:
         errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
                       "ignored" % (index, SETVESSELORBIT_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
+# TrackingStationTerminate: mirrored from TestCommands/TestCommandTrackingStationTerminate.cs
+# (TrackingStationTerminateSourceSyncTests). `pid=` REQUIRED; `tsterminate-button-locked` is
+# decided after the select and arrives as a late REJECTED.
+TSTERMINATE_VERB = "TrackingStationTerminate"
+TSTERMINATE_PID_KEY = "pid"
+TSTERMINATE_REASONS: Tuple[str, ...] = (
+    "tsterminate-pid-arg-missing", "tsterminate-pid-arg-invalid",
+    "tsterminate-wrong-scene", "tsterminate-target-is-ghost",
+    "tsterminate-vessel-not-found", "tsterminate-not-owned",
+    "tsterminate-button-locked",
+)
+TSTERMINATE_ERROR_REASONS: Tuple[str, ...] = (
+    "tsterminate-select-failed", "tsterminate-confirm-not-found",
+    "tsterminate-not-terminated", "tsterminate-not-removed",
+    "tsterminate-left-tracking-station", "tsterminate-timeout",
+)
+
+
+def validate_tracking_station_terminate_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``TrackingStationTerminate`` step: ``pid=`` a positive
+    uint (or a ``${label.key}`` handle) REQUIRED, no other key."""
+    errors: List[str] = []
+    raw = step_args.get(TSTERMINATE_PID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "tsterminate-pid-arg-missing"
+                      % (index, TSTERMINATE_PID_KEY, TSTERMINATE_VERB))
+    elif "${" not in str(raw) and not (
+            re.fullmatch(r"[0-9]+", str(raw)) and 0 < int(str(raw)) <= RECOVER_PID_MAX):
+        errors.append("driver.steps[%d].args.%s: %r is not a positive decimal persistentId; the "
+                      "seam answers REJECTED tsterminate-pid-arg-invalid"
+                      % (index, TSTERMINATE_PID_KEY, raw))
+    extra = sorted(str(k) for k in step_args if k != TSTERMINATE_PID_KEY)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, TSTERMINATE_VERB, TSTERMINATE_PID_KEY, ", ".join(extra)))
+    return errors
+
+
+# DifficultySettings: mirrored from TestCommands/TestCommandDifficultySettings.cs
+# (DifficultySettingsSourceSyncTests). Every arg is optional; none at all is a read. A
+# multiplier is a position of stock's slider, 0.1 to 10 in 0.1 steps.
+DIFFICULTYSETTINGS_VERB = "DifficultySettings"
+DIFFICULTYSETTINGS_MULTIPLIER_KEYS: Tuple[str, ...] = (
+    "fundsGain", "scienceGain", "repGain", "fundsLoss", "repLoss")
+DIFFICULTYSETTINGS_SWITCH_KEYS: Tuple[str, ...] = ("crewRespawn", "allowNegative")
+DIFFICULTYSETTINGS_REASONS: Tuple[str, ...] = (
+    "difficultysettings-multiplier-arg-invalid", "difficultysettings-switch-arg-invalid",
+    "difficultysettings-wrong-scene", "difficultysettings-not-career",
+    "difficultysettings-dialog-already-open", "difficultysettings-allow-negative-locked",
+)
+DIFFICULTYSETTINGS_ERROR_REASONS: Tuple[str, ...] = (
+    "difficultysettings-dialog-not-found", "difficultysettings-button-not-found",
+    "difficultysettings-not-applied", "difficultysettings-dialog-not-closed",
+    "difficultysettings-timeout",
+)
+
+
+def _is_difficulty_slider_position(raw) -> bool:
+    text = str(raw)
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", text):
+        return False
+    tenths = round(float(text) * 10.0)
+    return abs(float(text) * 10.0 - tenths) <= 1e-6 and 1 <= tenths <= 100
+
+
+def validate_difficulty_settings_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``DifficultySettings`` step: a multiplier is a slider
+    position, a switch the literal ``true`` or ``false``, and no other key."""
+    errors: List[str] = []
+    for key in DIFFICULTYSETTINGS_MULTIPLIER_KEYS:
+        if key in step_args and not _is_difficulty_slider_position(step_args[key]):
+            errors.append("driver.steps[%d].args.%s: %r is not a slider position (0.1 to 10 in "
+                          "0.1 steps); the seam answers REJECTED "
+                          "difficultysettings-multiplier-arg-invalid" % (index, key, step_args[key]))
+    for key in DIFFICULTYSETTINGS_SWITCH_KEYS:
+        if key in step_args and step_args[key] not in ("true", "false"):
+            errors.append("driver.steps[%d].args.%s: %r is not \"true\" or \"false\"; the seam "
+                          "answers REJECTED difficultysettings-switch-arg-invalid"
+                          % (index, key, step_args[key]))
+    known = DIFFICULTYSETTINGS_MULTIPLIER_KEYS + DIFFICULTYSETTINGS_SWITCH_KEYS
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, DIFFICULTYSETTINGS_VERB, ", ".join(known), ", ".join(extra)))
     return errors
 
 
@@ -11043,6 +11165,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_menus_key_step(i, step_args))
         elif cmd == SETVESSELORBIT_VERB:
             errors.extend(validate_set_vessel_orbit_step(i, step_args))
+        elif cmd == TSTERMINATE_VERB:
+            errors.extend(validate_tracking_station_terminate_step(i, step_args))
+        elif cmd == DIFFICULTYSETTINGS_VERB:
+            errors.extend(validate_difficulty_settings_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -16033,6 +16159,23 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "setvesselorbit-pack-failed": "driver-gate",
     "setvesselorbit-ddeg-arg-invalid": "driver-arg",
     "setvesselorbit-phase-arg-missing": "driver-arg",
+    # TrackingStationTerminate: a malformed arg is the SPEC's fault; the wrong scene, a ghost,
+    # a vessel the world does not hold, an unowned object and a greyed Delete are live states
+    # the press would not act in (TrackingStationTerminateSourceSyncTests).
+    "tsterminate-pid-arg-missing": "driver-arg",
+    "tsterminate-pid-arg-invalid": "driver-arg",
+    "tsterminate-wrong-scene": "driver-gate",
+    "tsterminate-target-is-ghost": "driver-gate",
+    "tsterminate-vessel-not-found": "driver-gate",
+    "tsterminate-not-owned": "driver-gate",
+    "tsterminate-button-locked": "driver-gate",
+    # DifficultySettings: the same split (DifficultySettingsSourceSyncTests).
+    "difficultysettings-multiplier-arg-invalid": "driver-arg",
+    "difficultysettings-switch-arg-invalid": "driver-arg",
+    "difficultysettings-wrong-scene": "driver-gate",
+    "difficultysettings-not-career": "driver-gate",
+    "difficultysettings-dialog-already-open": "driver-gate",
+    "difficultysettings-allow-negative-locked": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -16965,6 +17108,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
     "setvesselorbit-shift-arg-missing",
     "setvesselorbit-ddeg-arg-invalid", "setvesselorbit-phase-arg-missing",
+    "tsterminate-pid-arg-missing", "tsterminate-pid-arg-invalid",
+    "difficultysettings-multiplier-arg-invalid", "difficultysettings-switch-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",

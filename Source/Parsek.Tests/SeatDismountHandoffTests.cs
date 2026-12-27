@@ -199,6 +199,7 @@ namespace Parsek.Tests
             Recording parent = SeatParent();
             GhostPlaybackLogic.BindHeldDismountKerbalPart(state, parent, EvaSplit(parent, out _));
             Assert.Equal(KerbalPid, state.heldDismountKerbalPartPid);
+            Assert.Equal("jeb", state.heldDismountEvaRecordingId);
             Assert.True(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(44.86)));
             Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(44.86, "kerbalEVA", 778u)));
             Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state,
@@ -209,6 +210,7 @@ namespace Parsek.Tests
             Recording early = SeatParent(dismountUT: 40.0);
             GhostPlaybackLogic.BindHeldDismountKerbalPart(state, early, EvaSplit(early, out _));
             Assert.Equal(0u, state.heldDismountKerbalPartPid);
+            Assert.Null(state.heldDismountEvaRecordingId);
             Assert.False(GhostPlaybackLogic.IsHeldDismountEvent(state, Decoupled(40.0)));
         }
 
@@ -235,6 +237,65 @@ namespace Parsek.Tests
             GhostPlaybackLogic.ReleaseHeldDismountKerbalPart(new GhostPlaybackState { heldDismountKerbalPartPid = KerbalPid }, 0);
             GhostPlaybackLogic.ReleaseHeldDismountKerbalPart(new GhostPlaybackState(), 0);
             Assert.DoesNotContain(logLines, l => l.Contains("Seat dismount kerbal part hidden"));
+        }
+
+        // ---- the pod's ghost drawn on past its end (SeamCarry) until his own ghost and the pod's next one are ----
+
+        // Rows: the pod, its next piece, the kerbal on EVA; the first ends at the seam of the other two.
+        private static TrajectoryPlaybackFlags[] SeamFlags(string evaRowId = "jeb")
+        {
+            var flags = new TrajectoryPlaybackFlags[3];
+            flags[0].recordingId = "pod";
+            flags[0].seamSuccessors = new[] { 1, 2 };
+            flags[1].recordingId = "podAfter";
+            flags[2].recordingId = evaRowId;
+            return flags;
+        }
+
+        // catches: SEAT-4 2026-12-27_0608, the kerbal in his seat and beside it while the pod's next ghost settled.
+        [Fact]
+        public void SeatedKerbal_IsTakenOverByHisOwnGhostAlone_NotByThePodsNextOne()
+        {
+            Assert.True(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 0, "jeb", row => row == 2));
+            // His ghost is not up yet (still building, or never built): he stays in the seat.
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 0, "jeb", row => row == 1));
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 0, "jeb", row => false));
+            // A further ship of a loop: its rows carry the recordings' ids with the ship's mark.
+            Assert.True(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(ShipRowId.Of("jeb", 1)), 0, "jeb", row => row == 2));
+        }
+
+        [Fact]
+        public void SeatedKerbal_NoTakeOver_WhereNoneIsHeld_OrHisRowIsNotPlayed()
+        {
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 0, null, row => true));
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 0, "bob", row => true));
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 1, "jeb", row => true));
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(SeamFlags(), 3, "jeb", row => true));
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(null, 0, "jeb", row => true));
+            TrajectoryPlaybackFlags[] skipped = SeamFlags();
+            skipped[2].skipGhost = true;
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(skipped, 0, "jeb", row => true));
+            // His row past the list the flags were made for.
+            TrajectoryPlaybackFlags[] shorter = SeamFlags();
+            Array.Resize(ref shorter, 2);
+            Assert.False(SeamCarry.IsSeatedKerbalTakenOver(shorter, 0, "jeb", row => true));
+        }
+
+        // The ghosts are GameObjects, so the step itself is read from the source: it runs after every row had its
+        // turn, and before the tests that keep a watched pod's ghost and wait for the pod's next one.
+        [Fact]
+        public void Engine_LetsTheSeatedKerbalGo_BeforeItWaitsForTheOtherSuccessors()
+        {
+            string ghost = System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost");
+            string code = SourceScanText.ReadCode(System.IO.Path.Combine(ghost, "GhostPlaybackEngine.SeamCarry.cs"));
+            string step = code.Substring(code.IndexOf("private void HideCarriedGhostsTakenOver(", StringComparison.Ordinal));
+            int asked = step.IndexOf("SeamCarry.IsSeatedKerbalTakenOver(", StringComparison.Ordinal);
+            int release = step.IndexOf("GhostPlaybackLogic.ReleaseHeldDismountKerbalPart(", StringComparison.Ordinal);
+            int watched = step.IndexOf("IsGhostHeld(i)", StringComparison.Ordinal);
+            int allDrawn = step.IndexOf("AreSeamSuccessorsDrawn(", StringComparison.Ordinal);
+            Assert.True(asked >= 0 && asked < release && release < watched && watched < allDrawn,
+                $"asked={asked} release={release} watched={watched} allDrawn={allDrawn}");
         }
 
         private static RecordingTree Tree(Recording parent, Recording child, BranchPointType type, int parents = 1)

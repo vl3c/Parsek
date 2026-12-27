@@ -108,7 +108,8 @@ required = [
   # settle, so the PREDICTED reading (not flown) is longestMissing=0 and longestTwice=0; the
   # pin allows 1 of each for the frame the pod ghost ends on (its part hidden while it is still
   # positioned) and for a replay frame landing exactly on the pod's end UT. The cell itself
-  # fails at 10.
+  # fails at 10. `2026-12-27_0608` read longestTwice=2: the pod ghost, carried past its end until
+  # its next piece is drawn, kept the kerbal too (todo SEAT-DISMOUNT-KERBAL-TWICE).
   "MISSIONMARK label=seat4-handoff ut=[\\s\\S]*?SeatGhostKerbal summary scene=FLIGHT frames=[0-9]+ framesWithKerbal=[1-9][0-9]* once=[1-9][0-9]* twice=[0-9]+ missing=[0-9]+ longestTwice=[0-1] longestMissing=[0-1] kerbals=Jebediah Kerman",
   # The two halves of the fix, PREDICTED (not flown): the pod ghost holds the decoupled kerbal
   # part (GhostPartEventApplyLog outcome), and the EVA ghost spawns with no settle.

@@ -41,12 +41,12 @@ namespace Parsek
         internal bool IsLoopChain => ladder != null && ladder.LoopChain;
 
         /// <summary>Hands the launches of a loop's chain to the next build of <paramref name="missionId"/>
-        /// (<see cref="StationLaunchCommitment"/>). Nothing on every other schedule, and while the build knew no
-        /// clock.</summary>
-        internal void AnnounceLoopChain(string missionId)
+        /// (<see cref="StationLaunchCommitment"/>), under a name of its own for a second chain beside the loop's. Nothing on
+        /// every other schedule, and while the build knew no clock.</summary>
+        internal void AnnounceLoopChain(string missionId, string chain = null)
         {
             if (IsLoopChain && !double.IsNaN(ladderBuildUT))
-                StationLaunchCommitment.Publish(missionId, minSpacing, resolvedStationLaunches, ladder.UT0);
+                StationLaunchCommitment.Publish(missionId, minSpacing, resolvedStationLaunches, ladder.UT0, chain);
         }
 
         /// <summary>The length of an era: from the recording and the player's interval alone, never

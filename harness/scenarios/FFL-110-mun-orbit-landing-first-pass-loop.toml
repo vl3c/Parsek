@@ -1,0 +1,140 @@
+schema = 1
+id = "FFL-110-mun-orbit-landing-first-pass-loop"
+# =====================================================================================
+# A LOOPED SHIP THAT STARTS IN A LOW ORBIT ROUND THE MUN AND LANDS COMES DOWN ON THE FIRST PASS OVER ITS LANDING PLACE, ON THE
+# RECORDED SPOT, ON TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-27, green on its first flight that day. Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md; owner, 2026-12-23): from a level orbit a ship lands within one lap, on the first pass
+# over the landing place. Before, it flew its two recorded laps again on every launch (todo
+# LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS). The loop begins whole laps later in the recording now; nothing is cut or turned.
+#
+# THE FLIGHT IS MADE UP. `mun-orbit-landing` of `ForgedFlights`: two laps 30 km over the Mun, then down to 0 N 40 E. 3 rows, no
+# launch from Kerbin. The preset (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair`. The player stands on the pad.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to. `ReplayLaneSpecTests` flies these steps dry over the unit
+# the real builder makes, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+# Launches 244415.42 and 383399.80, one turn of the Mun (138,984.4 s) apart; touchdown at +1338.4 on both (one lap is 2,716 s;
+# as recorded it came 6,769.5 s after the start).
+#
+# WHAT IT PROVES:
+#   1. The loop begins 5,431 s, two whole laps, later in its recording (`lands on the first pass`, and `span=[105431.04`).
+#   2. On both launches the ship is down 1,338 s after it appears, less than one lap: the marks stand round that time.
+#   3. A far watch goes with it over the last burn and the touchdown, and the drawn ship is where the recording has it
+#      (`maxGhostDevM` under 10 km, as in FFL-107 and FFL-125).
+# A RED MEANS: at `lands on the first pass` or the span, the recorded laps are flown again; at `member #1->#2`, the touchdown
+# comes at another time; at `ghost deviation`, the ship is drawn away from its recorded way down.
+#
+# FIRST-FLIGHT WATCH ITEMS:
+#   - The flight ends 2 s after the touchdown and the camera holds 3 s more (`OverlapExplosionHoldSeconds`), so the far watch is
+#     stopped at once, with no status step before it.
+#   - The landing place stands at the height of the made-up flight, not of the ground, so the end may be drawn on the ground.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recorded flight begins in orbit and lands; host and seat are FFL-107's. 2 explicit-UT waits only.
+#   3 dwells at 1x: 89 s a landing (the far watch takes up to 20 s of them).           4 the rest by TimeJump, from the pad.
+#   5 no burn watched but the landing.         6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 300 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-mun-orbit-landing) that starts in a low orbit round the Mun and lands, looped: on two launches running it comes down on the first pass over its landing place, 1,338 s after it appears and less than one lap, watched from beside it to the touchdown on the recorded spot (todo LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-110", "forged-flight", "player-loop", "loop-playback", "low-orbit", "landing", "far-watch", "mun"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-mun-orbit-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "d82f7091fb1a9ba561a340255081c7fe", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "d82f7091fb1a9ba561a340255081c7fe" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: beside the ship over the last burn (+1282.4 to +1338.4) and the touchdown on the Mun. It ends 2 s after it.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1250}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "d82f7091fb1a9ba561a340255081c7fe", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl110-down0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1339}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl110-landed0" }, expect = "OK" },
+  # "Warp to...": the next launch, one turn of the Mun later.
+  { cmd = "StartLoopPlayback", args = { tree = "d82f7091fb1a9ba561a340255081c7fe" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: beside the ship over the last burn (+1282.4 to +1338.4) and the touchdown on the Mun. It ends 2 s after it.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1250}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "d82f7091fb1a9ba561a340255081c7fe", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl110-down1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1339}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl110-landed1" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["mun", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=d82f7091fb1a9ba561a340255081c7fe loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  # THE PLAN: it begins two whole laps later in its recording, and launches once per turn of the Mun.
+  "MissionLoopUnit: mission='[^']*' lands on the first pass: begins 543[01]\\.[0-9]s of whole laps later, at 10543[01]\\.[0-9]",
+  "Launch plan: mission='[^']*' method=whole-periods refused=\\[",
+  "MissionLoopUnit: mission='[^']*' tree=d82f7091fb1a9ba561a340255081c7fe members=3 [^\\r\\n]*span=\\[105431\\.[0-9]+,10677[12]\\.[0-9]+\\] [^\\r\\n]* cadence=138984\\.[0-9]+ [^\\r\\n]*phaseAnchor=24441[56]\\.",
+  "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # LAUNCH 0: beside it over the last burn and the touchdown, between the marks at +1250 and +1339 of that launch.
+  "(?s)MISSIONMARK label=ffl110-down0 (?:(?!MISSIONMARK label=ffl110-landed0 ).)*?unit watch retarget owner=0 member #0->#1 at loopUT=10671[3-5]\\.[0-9]{2} (?:(?!MISSIONMARK label=ffl110-landed0 ).)*?unit watch retarget owner=0 member #1->#2 at loopUT=106(?:769|77[01])\\.[0-9]{2} ",
+  # LAUNCH 1: beside it over the last burn and the touchdown, between the marks at +1250 and +1339 of that launch.
+  "(?s)MISSIONMARK label=ffl110-down1 (?:(?!MISSIONMARK label=ffl110-landed1 ).)*?unit watch retarget owner=0 member #0->#1 at loopUT=10671[3-5]\\.[0-9]{2} (?:(?!MISSIONMARK label=ffl110-landed1 ).)*?unit watch retarget owner=0 member #1->#2 at loopUT=106(?:769|77[01])\\.[0-9]{2} ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "no coast reaches it",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

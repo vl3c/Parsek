@@ -186,6 +186,7 @@ namespace Parsek.Tests
             { "spawnedAtChainSeam", Decision.Derive },
             { "spawnedAtSeatDismount", Decision.Derive },
             { "heldDismountKerbalPartPid", Decision.Derive },
+            { "heldDismountEvaRecordingId", Decision.Derive },
         };
 
         // Built = never written after the build; Reset = back at its default after
