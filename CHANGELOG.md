@@ -60,6 +60,8 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
+- **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
+  (LEDGER-WALK-LINES-STALL-THE-MERGE)
 - **Loading a career with many recordings or save files is faster,** most of all the first time.
   (LOAD-SLOW-MANY-SAVES)
 - **The Recordings tab opens faster in a long career,** and opens all its folders without a long

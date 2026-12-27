@@ -248,6 +248,8 @@ tombstones    = { max = 0 }
 # 50x, the stash and the rewind) and the ReFlyRevert (a deferred verb, up to 300 s, then the
 # Space Center load). Sum of the step budgets plus the inert steps: about 2,900 s.
 budgetSeconds = 3300
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"
