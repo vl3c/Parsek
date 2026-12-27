@@ -71,7 +71,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-D9  = ["rewind-to-separation", "refly-gate", "merge-journal"]
+D9  = ["rewind-to-separation", "refly-gate"]
 D14 = ["sandbox", "scene-flight", "scene-ksc"]
 
 [expectations]
@@ -80,7 +80,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
 # `2026-12-13_0139` read 4; this window holds on its last 4 PASS runs.
-count = { min = 4, max = 4 }
+# 2026-12-27: one less, computed and not flown yet. The attempt recorded nothing, and such a merge
+# no longer keeps it as a row (todo EMPTY-REFLY-LEAVES-A-ROW).
+count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [
@@ -93,7 +95,7 @@ required = [
   "LoadScene prefix: quit without saving dest=SPACECENTER keeps the usual exit handling \\(rewinding=False reFlyActive=True mergeJournalActive=False\\)",
   "TryAutoDiscardIdleActiveTree: refusing - refly-active sess=.* dest=SPACECENTER",
   "Pre-transition tree merge dialog: .* labels=ReFlyAttempt",
-  "AppendRelations outcome=refused-unflown-provisional",
+  "AppendRelations outcome=refused-unflown-provisional[\\s\\S]*outcome=concluded-no-supersede",
   "answermergedialog choice=merge result=committed",
   "MISSIONMARK label=rfq1-merged-[0-9]+ ut=",
 ]

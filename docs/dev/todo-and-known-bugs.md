@@ -68,11 +68,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## EMPTY-REFLY-LEAVES-A-ROW: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
+## ~~EMPTY-REFLY-LEAVES-A-ROW~~: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FIXED 2026-12-27, not flown yet: RF-25; FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
 
-- After such a merge the Recordings tab shows a closed block, `<ship> (2)`, with the ship's own row (and its `Fly`) inside and a recording with no points beside it. Its span runs from UT 0 to the merge. The attempt replaced nothing, and the Rewind Point and `Fly` stay.
-- Cause: `PruneZeroPointLeaves` takes the empty attempt out of the tree, and `MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree` puts it back 0.2 s later, because the attempt is still in the committed list. It also gets one crew row in the ledger, for UT 0 to the merge.
-- Fix: conclude a retired empty attempt through `SupersedeCommit.ConcludeRetiredProvisional`, as when it is missing from the committed list, instead of the journaled merge. That changes which steps the merge runs, so it waits for the version after 1.0.6. Then RF-25 expects four recordings and can read the button after act 3.
+- What was wrong: `RewindInvoker` puts the attempt into the committed list at its start. The scene-exit prune takes an empty one out of the tree only, so the journaled merge found it in the list, wrote it back into the tree and committed it, with a crew row from UT 0 to the merge. Its awards, if it had any, were not filed.
+- Fix: `MergeDialog.DetachEmptyReFlyAttempt` takes the pruned attempt off the list and out of the trees right after the tree commit, and the session is concluded by `SupersedeCommit.ConcludeRetiredProvisional`, which now also removes the crew rows. One save follows, then the attempt's files go. The Rewind Point and `Fly` stay. An attempt with points, a branch of its own or a second recording takes the journaled merge as before.
+- A crash before the save loads the save from before the merge, with the Re-Fly still live and nothing lost, as after any crash during a Re-Fly; a crash after it loads the finished state. A marker without its attempt is cleared by the load-time sweep. Unit tests: `ReFlyEmptyAttemptMergeTests`.
+- A row that an older version already left in a save stays: a committed recording is not changed.
+- To fly: RF-25 (four recordings, the button after act 3), then S4.1, RFQ-1, RFQ-2, RF-16, MC-7 and S4.4, whose counts are one lower.
 
 ---
 

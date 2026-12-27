@@ -13,6 +13,10 @@ a recording (todo EMPTY-REFLY-LEAVES-A-ROW), so there are five, and it puts the 
 read after that merge. PASS on `2026-12-26_1830` (98 s) with both corrected. In the Missions tab the one `Fly` is the crashed
 booster's (todo MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY).
 
+Changed 2026-12-27, not flown since: an attempt that recorded nothing leaves no recording any more, so the lane expects four and
+reads the button again after act 3. The same merge ends S4.1, RFQ-1, RFQ-2, RF-16, MC-7 and S4.4, whose recording counts went from
+4 to 3; the first five no longer claim D9 `merge-journal`, because that merge opens no journal.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | RF-25-safe-ship-shows-fly | operator by the calibration discipline (stock-minimal; tag `pending-flight`) | **PASS `2026-12-26_1830`** (three acts PASS `2026-12-26_1757`; `2026-12-26_1810` red on two checks of the lane). Fly + Seal on a closed safe slot, the point and the offer after a Discard, no seal by the merge of an attempt that recorded nothing, no offer after a flown merge | D9 rewind-to-separation, refly-gate, revert-during-refly-dialog |

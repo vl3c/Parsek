@@ -10,6 +10,8 @@ Not released yet.
 
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
+- **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
+  stays. (EMPTY-REFLY-LEAVES-A-ROW)
 
 ---
 
