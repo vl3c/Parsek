@@ -1258,10 +1258,7 @@ lastDeleted = "process: the last visit's return result (files deleted)"
 lastVerified = "process: the last visit's return result (re-digest clean)"
 lastReturnColdLoaded = "process: the last visit's return result (the return load read cold reason rewatch-return)"
 lastLeaveReason = "process: the last visit's leave reason"
-diskCheckedReal = "process: the entry gate's disk cache (time of the last folder walk)"
-diskCheckedFolder = "process: the entry gate's disk cache (the folder it walked)"
-diskFreeBytes = "process: the entry gate's disk cache (free bytes)"
-diskFolderBytes = "process: the entry gate's disk cache (folder bytes)"
+diskFacts = "process: the entry gate's disk facts (save folder size and free space), keyed by the save folder's name"
 
 [[type]]
 name = "Parsek.RewatchHooks"

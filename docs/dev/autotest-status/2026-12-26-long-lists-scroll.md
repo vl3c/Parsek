@@ -13,6 +13,8 @@ Readings, average ms a frame (longest), 551 recordings:
 - `2026-12-26_2256`, main 67dcf0f, before the change: Timeline top 49.1 (297.1), Recordings top 58.1 (131.1).
 - Memory a pass, from `passKbAvg` of the first run: Recordings about 970 KB with 2 clean-ups inside its passes, Timeline 33 KB,
   Kerbals 5 KB. The kept tree and row texts of 2026-12-27 are to be read on the next flight.
+- MWS-1 with them: `passMsMax` still 154 to 160 in each 5 s, `passGcs=0`. The cause was the Rewatch buttons' disk check
+  (todo LIST-WINDOW-HITCH-EVERY-5-S); its fix is to be read on the next flight, with the new `rowMsMax`.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
