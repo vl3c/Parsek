@@ -58,6 +58,12 @@ import sys
 import zlib
 from collections import Counter, OrderedDict, defaultdict
 
+_LIB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+
+import slimrun  # noqa: E402  (finds the KSP.log a slim run kept elsewhere)
+
 TREE_SCHEMA = "parsek-gui-tree/1"
 MIRROR_SCHEMA = "parsek-gui-mirror/1"
 # The owner's feedback blob carries its own schema id, because it leaves the page
@@ -2316,9 +2322,13 @@ def scan_shots_dir(path, scenarios_dir, want_colors=True, verbose=False):
     logpath = os.path.join(path, "KSP.log")
     replay = {"captures": {}, "tabs": {}, "windows": []}
     stock_log = None
-    if os.path.isfile(logpath):
-        with open(logpath, "r", encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
+    found = slimrun.resolve_log(logpath)
+    if found is not None:
+        if found == logpath:
+            with open(logpath, "r", encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        else:
+            text = slimrun.read_log_text(found)
         replay = parse_ksp_log(text)
         stock_log = parse_stock_log(text)
     caps = []

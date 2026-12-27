@@ -10,6 +10,8 @@ Not released yet.
 
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
+- **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
+  long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -38,6 +40,8 @@ Not released yet.
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
 - **A looped or route ship leaves a station on a slightly oval or tilted orbit from its side,** and
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
+- **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
+  begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
@@ -84,6 +88,8 @@ Not released yet.
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **A ship that another mod moves to a new orbit while you fly something else** is now replayed on
   its new orbit. (UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
+- **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
+  and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 
 ## 1.0.6
 

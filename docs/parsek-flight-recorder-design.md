@@ -2467,6 +2467,10 @@ For a coasting pair the curve is the world-space cubic Hermite `TrajectoryMath.T
 - **What a Relative section was measured from.** Offsets from a live anchor need the anchor on the curve. Offsets from a ghost anchor (a Re-Fly beside a replayed vessel) were measured from the line, because the recorder resolves a ghost anchor without the curve, so the section keeps the line. `RelativeAnchorCoastArc` reads which one it was from the section's own body-fixed shadow, once per section; while the anchor does not resolve there is no answer and the curve is used, and it asks again after 64 calls, then twice as many each time up to 4096, and at once when a reader's own resolve of that anchor gets through.
 - **Nothing stored changes.** The recorders never ask for the curve and no recording is rewritten.
 
+Where the samples end and an orbit goes on, the ghost goes on from where it was:
+
+- **A predicted orbit after the last sample.** What the sample and the orbit lie apart at the sample's own time fades over 5 to 10 s. Both are placed in space at that time (`ContinuityAnchorInSpace`): a sample is a place over the ground, and the ground has turned since.
+
 ---
 
 ## 16. Data Flow Summary

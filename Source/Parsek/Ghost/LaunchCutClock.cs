@@ -341,7 +341,7 @@ namespace Parsek
                 : turnsAlone ?? (turnsAlone = new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity)
                 {
                     InertialConicBody = InertialConicBody, Turn = Turn, FirstLegTurn = FirstLegTurn, ArrivalTurn = ArrivalTurn,
-                    pieceTurns = pieceTurns, ShiftsNothing = true,
+                    pieceTurns = pieceTurns, planetOf = planetOf, ShiftsNothing = true,
                 });
 
         /// <summary>This clock for committed index <paramref name="index"/>: without <see cref="ArrivalCut"/>
@@ -373,8 +373,18 @@ namespace Parsek
 
         /// <summary>The clock of one launch of a tour: it shifts nothing (the replay offset carries every sample of a
         /// tour, <see cref="LoopTurnBackBodies.DrawnInSpace"/>) and turns each part near a planet by its own turn.</summary>
-        internal static LaunchCutClock OfTour(LaunchSideTurn[] pieceTurns)
-            => new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity) { pieceTurns = pieceTurns };
+        /// <param name="pieceTurns">The turns, in time order.</param>
+        /// <param name="planetOf">The planet a body is or goes round, null for the one the planets go round.</param>
+        internal static LaunchCutClock OfTour(LaunchSideTurn[] pieceTurns, Func<string, string> planetOf)
+            => new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity) { pieceTurns = pieceTurns, planetOf = planetOf };
+
+        private Func<string, string> planetOf;
+
+        /// <summary>True on a tour for a body near a planet that no part of the flight is at then. A sample over its ground
+        /// takes no turn there: right for a ship that stands on it, the one that is drawn from samples then. A sample above the
+        /// ground would stay over its spot too; nothing here asks what the ship was doing. Pure.</summary>
+        internal bool IsLeftBehind(string bodyName, double recordedUT)
+            => planetOf?.Invoke(bodyName) is string planet && PieceTurnAt(recordedUT)?.IsAt(planet) != true;
 
         /// <summary>The window's turn at recorded time <paramref name="recordedUT"/>: <see cref="Turn"/>
         /// before its end, <see cref="ArrivalTurn"/> from its start on, a tour's own for the part flown then, else

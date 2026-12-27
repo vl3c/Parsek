@@ -19245,8 +19245,8 @@ def _is_plain_name(name: str) -> bool:
 def plan_results_archive(run_id: str, present_names: Iterable[str],
                          shots_ksp_log_present: bool,
                          harness_log_name: Optional[str],
-                         partparity_files: Sequence[Tuple[str, str]] = ()
-                         ) -> ResultsArchivePlan:
+                         partparity_files: Sequence[Tuple[str, str]] = (),
+                         kept_ksp_log: bool = False) -> ResultsArchivePlan:
     """Which of a run's artifacts go into its archive dir, and under which names.
 
     ``present_names`` is the results-dir listing (file names; the caller does
@@ -19258,6 +19258,8 @@ def plan_results_archive(run_id: str, present_names: Iterable[str],
     ``partparity_files`` are ``(label, name)`` rows of the run's harvested part
     parity sweeps (``select_partparity_archive_files``); each is archived as
     ``partparity/<label>/<name>``, never reported missing (most lanes sweep none).
+    ``kept_ksp_log`` says a slim run (``slimrun``) left its log gzipped, beside that
+    path or in the archive itself; the shell knows where, and it is copied as it is.
     """
     if not _is_plain_name(run_id or ""):
         return ResultsArchivePlan(run_id, (), (), "invalid run id")
@@ -19281,6 +19283,9 @@ def plan_results_archive(run_id: str, present_names: Iterable[str],
     if shots_ksp_log_present:
         entries.append(ArchiveEntry((run_id + "_shots", "KSP.log"),
                                     RESULTS_ARCHIVE_KSP_LOG_NAME, gzip=True))
+    elif kept_ksp_log:
+        entries.append(ArchiveEntry((run_id + "_shots", RESULTS_ARCHIVE_KSP_LOG_NAME),
+                                    RESULTS_ARCHIVE_KSP_LOG_NAME))
     else:
         missing.append(run_id + "_shots/KSP.log")
     for label, name in partparity_files or ():

@@ -39,6 +39,17 @@ a census reads.
 The leaf name is also the RUN SAVE NAME inside the KSP instance, so it follows the same
 filename-safe rule `validate_spec` applies to `runSaveName`.
 
+## What a flight on one leaves
+
+Only what it changed: `run.py` compares the produced save with the staged folder and keeps the
+files that differ, a manifest of the others, and each log once, gzipped
+(`harness/README.md` -> "Flights on a local fixture are kept slim"). Two consequences here:
+
+- **Leave a staged folder as it is while its runs matter.** `tools/rebuild_local_save.py` takes
+  the unchanged files from it. To stage a newer state of the same save, use another leaf name.
+- `PARSEK_HARNESS_KEEP_FULL=1` keeps whole saves and plain logs, about 0.6 GB for a
+  PASS and 1.5 GB for a run that did not pass.
+
 ## A stock copy of one mission
 
 `harness/tools/build_stock_landing_copy.py --from <leaf> --mission "<name>" --as <out>`
