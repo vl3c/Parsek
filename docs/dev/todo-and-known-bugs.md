@@ -21,6 +21,24 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-PAD-SPLIT-NAN-ORBIT: a Re-Fly of a part released while the ship still stands on the pad opens a flight with no ship~~ DONE 2026-12-27 [FOUND 2026-12-27 by lane MRW-26, run `2026-12-27_0104`; Re-Fly, high for such a flight]
+
+- Seen: a stand probe released from the ship about a second after the flight opened. Fly on its row loaded the flight, stock logged `[OrbitDriver Warning!]: CS Flea Probe had a NaN Orbit and was removed.`, 5817 exceptions followed and the Re-Fly never started (`ConsumePostLoad deferred to onFlightReady`, then `rewind-failed`).
+- Cause: the rewind point stored the probe FLYING with `SMA = NaN`, `ECC = 1`. Both ships were still packed at the split, so stock's `OrbitDriver.TrackRigidbody` keeps the new vessel's starting velocity of zero, and `Orbit.UpdateFromFixedVectors` makes 0/0 of the semi-major axis. On load `ProtoVessel.Load` lets a ship that is not landed follow its orbit, and `OrbitDriver.updateFromParameters` removes one whose position is NaN. When the eccentricity rounds just below 1 the ship loads and then flies west at the ground's speed.
+- Fix: the scrub of the Re-Fly's temporary save (`RewindPointOrbitRepair`, called from `ScrubQuicksaveToSelectedSlotForReFly`) stores such a ship LANDED at the place it was released, when a ship of the same split stands on the ground beside it. Stock holds a LANDED ship there until physics starts and then reads the ground contact again. An orbit made from the position and the ground's speed was the other way: stock keeps a loaded ship packed for at least 25 frames, and a FLYING one falls along its orbit into the pad for that time. Points already stored in players' saves are repaired too, since the stored file is not changed and the repair runs at each Re-Fly.
+- A selected ship with such an orbit and no standing ship beside it is refused before the load (`Rewind failed: could not stage quicksave`), and the game stays as it is.
+- Not exposed: the ship on the pad and the debris of that point; the saves a plain rewind loads (the launch is still in one piece); spawns, which already refuse a non-finite orbit (`VesselSnapshotOps.TryValidateFiniteOrbitMetadata`). A Discard Re-Fly loads the point as stored and stock removes the released part at the Space Center; its recording holds what became of it.
+- Tests: `RewindPointOrbitRepairTests`. Not flown yet with the fix: MRW-26 is the lane.
+
+---
+
+## REFLY-PAD-PART-SINKS-DURING-THE-HOLD: a part released on the pad after physics started may load a little inside the pad on its Re-Fly [FILED 2026-12-27 with REFLY-PAD-SPLIT-NAN-ORBIT; Re-Fly, low; read from stock's code only, not seen; OPEN]
+
+- Such a part is stored FLYING with a good orbit. Stock keeps a loaded FLYING ship packed for 25 frames (`Vessel.PhysicsHoldExpired`) and moves it along that orbit, which is a fall of about 1 to 5 m; a stand on the pad is about 1 m above it.
+- To see it: a lane that lets the part go some seconds after the start, while the ship still stands, and re-flies the part. If it happens, the same repair (LANDED until physics starts) fits, with the stored height above the terrain as the condition.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.

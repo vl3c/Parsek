@@ -8,6 +8,9 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
+  flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch
