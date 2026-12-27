@@ -250,6 +250,11 @@ namespace Parsek
             return loadedAs == LoadKind.Cold || loadedAs == LoadKind.QuickloadFlight;
         }
 
+        private static Recording LoopTailOf(Recording rec, double untilUT, Recording next)
+        {
+            return LoopTails.Of(rec, untilUT, next, out _);
+        }
+
         internal void StartSync(RaceSession session, string saveFolder, bool inFlight, bool loadedSave)
         {
             string key = saveFolder + "|" + session.Link.RaceId + "|" + session.Link.PlayerId;
@@ -258,7 +263,7 @@ namespace Parsek
                 syncMemory = new SyncMemory();
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
-                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf };
+                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf };
                 payloadNodes = content != null ? new PayloadPathNodes(content, session.Link.PartSets) : null;
                 syncKey = key;
             }

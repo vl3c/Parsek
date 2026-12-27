@@ -3034,6 +3034,7 @@ namespace Parsek
             // Before anything reads the units: they name the further ships' rows by their place after the
             // committed list.
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
+            PlannedLoops.Note(builtLoopUnits, bodyInfo, routeSelectUT);
             PlaybackRows.Refresh();
             IReadOnlyList<Recording> rows = PlaybackRows.WithoutTails;
             // M-A7 render-composition PLAN capture (capture point 1). Called every frame so the

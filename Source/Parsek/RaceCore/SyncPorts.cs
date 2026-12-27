@@ -69,6 +69,8 @@ namespace Parsek
         internal string KeptOf;
         /// <summary>The missions that an own standing took back, by id, until the player is told.</summary>
         internal readonly HashSet<string> TakenBack = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary><see cref="IPublicStateSource.LoopsToken"/> of the last run in a scene that had one: a plan made again in the next scene is no news.</summary>
+        internal string SharedLoops;
         /// <summary>What was warned of in this visit of the save, each once.</summary>
         internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The state of the copy to the shared folder as it was last logged.</summary>

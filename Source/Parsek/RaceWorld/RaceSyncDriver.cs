@@ -207,7 +207,8 @@ namespace Parsek
             if (preparing || derive != null || IsAsking)
                 return;
             // The end of a mission and a save can leave the content as it was, and they free what waited for them.
-            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight()
+            string loops = ports.Own.LoopsToken();
+            if (ports.Own.ChangeToken() != sharedToken || loops != null && loops != inputs.Memory.SharedLoops || sharedPending && !ports.Own.HasPendingFlight()
                 || sharedUnsaved && !ports.Own.HasUnsavedFlight())
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
@@ -431,6 +432,7 @@ namespace Parsek
         private void Run()
         {
             sharedToken = ports.Own.ChangeToken();
+            inputs.Memory.SharedLoops = ports.Own.LoopsToken() ?? inputs.Memory.SharedLoops;
             sharedPending = ports.Own.HasPendingFlight();
             if (inputs.Memory.FilesReason != null)
             {

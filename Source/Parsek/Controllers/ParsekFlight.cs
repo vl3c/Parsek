@@ -1671,6 +1671,7 @@ namespace Parsek
             if (inertForGameMode)
                 return; // never subscribed, never became Instance (S9 game-mode gate)
             Instance = null;
+            PlannedLoops.Clear();
             PostPhysicsPoseCache.Clear();
             TimeJumpManager.DropPendingPlacement("scene-change");
             // #267: clear the static restore-reentrancy guard. The restore coroutines

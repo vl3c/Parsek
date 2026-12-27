@@ -96,6 +96,24 @@ namespace Parsek
         internal ICollection<string> FlightIds;
     }
 
+    /// <summary>What the player flies in loops at one moment.</summary>
+    internal sealed class PublicLoops
+    {
+        /// <summary>The game's date.</summary>
+        internal readonly double NowUT;
+        /// <summary>
+        /// The loops that can be shared, their dates of beginning and end not filled in. Null in a scene that plans
+        /// none, such as an editor: that says nothing about what flies.
+        /// </summary>
+        internal readonly IReadOnlyList<StandingLoop> Planned;
+
+        internal PublicLoops(double nowUT, IReadOnlyList<StandingLoop> planned)
+        {
+            NowUT = nowUT;
+            Planned = planned;
+        }
+    }
+
     /// <summary>
     /// Everything the player shares with their rivals, read from the own model at one moment (design
     /// 7.5). Nothing in it changes afterwards, and it holds nothing the design keeps private: no
@@ -117,13 +135,17 @@ namespace Parsek
         internal readonly IReadOnlyList<StandingMark> SaveMarks;
         /// <summary><see cref="Standing.DebugCompletions"/>, in one order.</summary>
         internal readonly IReadOnlyList<StandingDebugCompletion> DebugCompletions;
+        /// <summary>Null when neither the date nor the loops are known now.</summary>
+        internal readonly PublicLoops Loops;
         /// <summary>The last moment any shared flight covers; 0 with none.</summary>
         internal readonly double FrontierUT;
 
         internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees,
             List<PublicMilestone> milestones, List<StandingLeftover> leftovers = null, List<StandingFlag> flags = null,
-            IReadOnlyList<StandingMark> saveMarks = null, IReadOnlyList<StandingDebugCompletion> debugCompletions = null)
+            IReadOnlyList<StandingMark> saveMarks = null, IReadOnlyList<StandingDebugCompletion> debugCompletions = null,
+            PublicLoops loops = null)
         {
+            Loops = loops;
             leftovers = leftovers ?? new List<StandingLeftover>();
             flags = flags ?? new List<StandingFlag>();
             leftovers.Sort(StandingLeftover.Compare);

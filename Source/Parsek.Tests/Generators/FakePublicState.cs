@@ -46,6 +46,9 @@ namespace Parsek.Tests.Generators
         /// <summary>Of any flight; a mission that waits takes its own away, as the real one does.</summary>
         internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
         internal readonly List<StandingFlag> Flags = new List<StandingFlag>();
+        /// <summary>The game's date and what it loops; no date in a scene that knows neither, no list in one that plans none.</summary>
+        internal double? NowUT;
+        internal List<StandingLoop> Loops;
         internal string NotReady;
         /// <summary>
         /// Why a mission cannot be shared now, by its id. Of one that is <c>inert</c> only the ids of its
@@ -92,6 +95,11 @@ namespace Parsek.Tests.Generators
             foreach (Flight f in Flights)
                 token += (ulong)(uint)(f.Id + " " + f.EndUT.ToString("R", CultureInfo.InvariantCulture)).GetHashCode() << 8;
             return token;
+        }
+
+        public string LoopsToken()
+        {
+            return NowUT.HasValue && Loops != null ? StandingCodec.LoopsText(Loops) : null;
         }
 
         public bool HasPendingFlight()
@@ -156,7 +164,7 @@ namespace Parsek.Tests.Generators
             }
             return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList(),
                 Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList(),
-                SaveMarks, DebugCompletions) };
+                SaveMarks, DebugCompletions, NowUT.HasValue ? new PublicLoops(NowUT.Value, Loops) : null) };
         }
 
         /// <summary>The mission and, once all its flights' files are there, their proofs.</summary>
