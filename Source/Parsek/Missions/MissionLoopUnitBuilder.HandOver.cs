@@ -25,7 +25,7 @@ namespace Parsek
 
         /// <summary>
         /// The one door to <see cref="TryBuildMissionUnit"/>: the unit on its own clock
-        /// (<see cref="TryBuildOnItsClock"/>), after the run of a loop that was under way when its
+        /// (<see cref="TryBuildWithShorterStays"/>), after the run of a loop that was under way when its
         /// stations changed its launches (<see cref="FinishesItsRun"/>).
         /// </summary>
         private static bool TryBuildMissionUnitHandingOver(
@@ -73,7 +73,7 @@ namespace Parsek
             }
 
             bool isLoop = !TripTiming.KnowsItsStations(mission);
-            if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
+            if (!TryBuildWithShorterStays(mission, Build, out unit, out memberArray))
             {
                 if (isLoop)
                     StationLaunchCommitment.ForgetRun(mission.Id);
@@ -94,6 +94,61 @@ namespace Parsek
             unit.RelaunchSchedule?.AnnounceLoopChain(mission.Id);
             return true;
         }
+
+        /// <summary>
+        /// The unit on today's timing (<see cref="TryBuildOnItsClock"/>), and for a loop from station to station that
+        /// already ran when its launches began to leave docked time out (<see cref="Mission.LoopShorterStaysFromUT"/>) also the run
+        /// it finishes first, as it left. Every launch after that run is a fresh loop's, which may turn its path where
+        /// this one waited for its stations at their recorded places. A launch announced for later is not flown:
+        /// it would stay docked for all of the recorded time. Both are worked out from saved data alone.
+        /// </summary>
+        private static bool TryBuildWithShorterStays(
+            Mission mission, UnitBuild Build, out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
+        {
+            if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
+                return false;
+            double fromUT = mission.LoopShorterStaysFromUT;
+            // With one date for both, the run at it was on the clock before 1.0.6, and is finished already.
+            if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || !IsTimedByItsStations(unit))
+                return true;
+            bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                => Build(timing.KeepingDockedStays().AsTrial(), out built, out members);
+            bool ran;
+            GhostPlaybackLogic.LoopUnit before;
+            using (ParsekLog.SuppressScope())
+                ran = TryBuildOnItsClock(mission, BuildAsBefore, out before, out _);
+            if (!ran)
+                // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
+                return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
+            if (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)
+                return true;
+
+            GhostPlaybackLogic.LoopUnit flying = before.At(fromUT);
+            bool underWay = TryGetRunUnderWay(flying, fromUT, out double lastLaunchUT, out double untilUT);
+            if (!underWay)
+                untilUT = fromUT;
+            // An interval the player has set runs from the last launch before it.
+            double launchesFromUT = flying.RelaunchSchedule?.MinSpacingSeconds > 0.0
+                ? LaunchesFrom(untilUT, lastLaunchUT, flying.RelaunchSchedule.SpacingAfterLaunchAt(lastLaunchUT)) : untilUT;
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Info("Mission",
+                    $"MissionLoopUnit: mission='{mission.Name}' docked stays hand-over from={fromUT.ToString("F1", ic)} " +
+                    $"finishes={(underWay ? "run-under-way" : "none")} lastEarlierLaunch={lastLaunchUT.ToString("F1", ic)} " +
+                    $"until={untilUT.ToString("F1", ic)} newLaunchesFrom={launchesFromUT.ToString("F1", ic)} " +
+                    $"turnedBefore={TurnsWithStations(flying)} turnedNow={TurnsWithStations(unit)}");
+            }
+            before.RelaunchSchedule?.AnnounceLoopChain(mission.Id, ChainWithStays);
+            return Build(
+                UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, launchesFromUT)),
+                out unit, out memberArray);
+        }
+
+        // The launches of a loop as it was before its docked stays were cut are kept apart from its own.
+        private const string ChainWithStays = "stays";
+
+        private static string ChainOf(in LaunchSettings settings) => settings.KeepsDockedStays ? ChainWithStays : null;
 
         /// <summary>
         /// Today's timing, and for a loop that already ran when that timing began

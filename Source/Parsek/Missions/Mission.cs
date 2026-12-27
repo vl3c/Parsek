@@ -67,9 +67,9 @@ namespace Parsek
         public double LoopFirstPassFromUT = double.NaN;
 
         // The UT from which on this loop's launches leave docked time in orbit out (TurnedStationsLaunch), stamped with
-        // and like the one above. A launch that left before it stays docked as recorded, so a loop that ran when the
-        // player updated finishes its run on the times it left with. NaN = every launch does; saved sparse as
-        // "loopShorterStaysFromUT". Loops alone: never set on a route's backing mission.
+        // and like the one above. Later than LoopAnchorUT means the loop ran before: the run under way then is finished as it
+        // left, and every launch after it is a fresh loop's (MissionLoopUnitBuilder.HandOver). NaN = every launch leaves it out;
+        // saved sparse as "loopShorterStaysFromUT". Loops alone: never set on a route's backing mission.
         public double LoopShorterStaysFromUT = double.NaN;
 
         // A route's backing mission only, never saved: the clock its delivery cursors were counted on when

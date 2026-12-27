@@ -141,8 +141,7 @@ namespace Parsek
                 spacing));
             TurnedStationsLaunch grid = TurnedStationsLaunch.TryBuild(
                 legs.ToArray(), turning.Value.RotationPeriod, spacing, unturned, companions, out reason,
-                request.Span, request.Mission.LoopShorterStaysFromUT - startUT,
-                !(request.Mission.LoopShorterStaysFromUT > request.Mission.LoopAnchorUT), RequestedCadence(request.Mission, 0.0));
+                request.Span, RequestedCadence(request.Mission, 0.0));
             // The turned path goes with this station, so the ship is drawn beside it as it stands: it is named, with no phase
             // to look it up at in the recording.
             if (grid != null)
@@ -161,7 +160,7 @@ namespace Parsek
             in LaunchPlanRequest request, in StationLockResult at, in StationUndock stay, double longestWait,
             LowOrbitCompanions companions, ref TurnedStationsLaunch.Leg leg, out string reason)
         {
-            double cut = Math.Max(0.0, Math.Min(stay.MostCutSeconds, stay.UndockUT - stay.DockUT - leg.From.PeriodSeconds));
+            double cut = request.Settings.KeepsDockedStays ? 0.0 : Math.Max(0.0, Math.Min(stay.MostCutSeconds, stay.UndockUT - stay.DockUT - leg.From.PeriodSeconds));
             double waitUT = stay.WaitUT - 0.5 * cut;
             bool alone = TryReadShipsBesideTheDock(request, at, waitUT, Math.Max(longestWait, cut), companions, out reason);
             if (!alone && cut > 0.0)

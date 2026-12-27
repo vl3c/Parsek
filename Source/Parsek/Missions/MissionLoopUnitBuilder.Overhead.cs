@@ -167,7 +167,7 @@ namespace Parsek
             double cadence = ScheduleSpacing(mission, stayCuts, request.CadenceSeconds), span = request.Span;
             bool fromAnchor = request.Settings.CountsFromItsAnchor;
             double startUT = fromAnchor ? request.Extraction.UT0 : double.NaN, buildUT = BuildClockUT(request);
-            IReadOnlyList<StationCommittedLaunch> pins = keepsChain ? StationLaunchCommitment.For(mission.Id, cadence, startUT) : null;
+            IReadOnlyList<StationCommittedLaunch> pins = keepsChain ? StationLaunchCommitment.For(mission.Id, cadence, startUT, ChainOf(request.Settings)) : null;
             if (pins == null && keepsChain && !fromAnchor && mission.RouteLadderNextSet)
                 pins = new[] { mission.RouteLadderNext };
             if (!StationLadder.TryBuildOverheadSchedule(
@@ -185,7 +185,7 @@ namespace Parsek
             launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
             // Launches that leave docked time out as they need to follow each other sooner than a recorded run.
             launch.CadenceSeconds = Math.Max(
-                grid is TurnedStationsLaunch ? 0.0 : PlayedSpan(stayCuts, span), double.IsNaN(sched.MinIntervalSeconds) ? cadence : sched.MinIntervalSeconds);
+                (grid as TurnedStationsLaunch)?.LetsDockedStaysOut == true ? 0.0 : PlayedSpan(stayCuts, span), double.IsNaN(sched.MinIntervalSeconds) ? cadence : sched.MinIntervalSeconds);
             launch.OverlapCadenceSeconds = OneShipAtATime(launch.CadenceSeconds, span);
             if (!SuppressLogging)
             {

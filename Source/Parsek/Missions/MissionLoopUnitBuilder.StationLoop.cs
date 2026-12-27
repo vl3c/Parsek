@@ -114,7 +114,7 @@ namespace Parsek
                     out FurtherStations further);
                 MissionRelaunchSchedule sched = StationLadder.TryBuildLoopSchedule(
                     stations.Constraints, stations.UT0, request.ReferenceUT, cadence, mission.Id, out reason,
-                    stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0), buildUT: buildUT,
+                    stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0, ChainOf(request.Settings)), buildUT: buildUT,
                     further: further.Legs, undocks: ReadUndocks(request));
                 if (sched != null)
                 {

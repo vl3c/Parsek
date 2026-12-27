@@ -82,10 +82,11 @@ namespace Parsek
         private readonly double[] dockUTs;
         private readonly string bodyName;
         private readonly double daySeconds;
-        // From how much later than recorded on a launch leaves docked time out.
-        private readonly double cutsFromSeconds;
 
         internal override string Name => "station to station";
+
+        /// <summary>True when a launch may stay docked at some station for less than recorded.</summary>
+        internal bool LetsDockedStaysOut => Array.Exists(legs, l => l.MostCutSeconds > 0.0);
 
         /// <summary>The stations after the first one the ship docks with, in the order it does.</summary>
         internal IReadOnlyList<PhaseConstraint> LaterStations { get; }
@@ -99,11 +100,10 @@ namespace Parsek
         /// <summary>The mean time between two launches of one ship, back before it leaves again.</summary>
         internal double MeanGapSeconds { get; private set; }
 
-        private TurnedStationsLaunch(Leg[] legs, double daySeconds, LowOrbitCompanions companions, double cutsFromSeconds)
+        private TurnedStationsLaunch(Leg[] legs, double daySeconds, LowOrbitCompanions companions)
             : base(null, companions)
         {
             this.legs = legs;
-            this.cutsFromSeconds = cutsFromSeconds;
             this.daySeconds = daySeconds;
             docks = legs[legs.Length - 1].To != null ? legs.Length : legs.Length - 1;
             bodyName = legs[0].From.BodyName;
@@ -152,21 +152,19 @@ namespace Parsek
         /// <summary>The launches of a flight over <paramref name="legs"/>, all round one body that turns once in
         /// <paramref name="daySeconds"/>, <paramref name="spacingSeconds"/> apart at least. Null with
         /// <paramref name="reason"/> when they come more rarely than <paramref name="mostGapSeconds"/>, as between
-        /// stations on tilted or stretched orbits, which the turned path fits at a few places alone. Launches that leave less
-        /// than <paramref name="cutsFromSeconds"/> after the recorded one stay docked at least as long as recorded; NaN when
-        /// none does. <paramref name="cutsFromTheStart"/>: none of the loop's own launches does, so how often it launches is read
-        /// with what they leave out. A loop that ran before that is turned, or not, as it was. Pure.</summary>
+        /// stations on tilted or stretched orbits, which the turned path fits at a few places alone. How often they come is
+        /// read with the docked time they leave out. Pure.</summary>
         internal static TurnedStationsLaunch TryBuild(
             Leg[] legs, double daySeconds, double spacingSeconds, double mostGapSeconds, LowOrbitCompanions companions, out string reason,
-            double spanSeconds, double cutsFromSeconds, bool cutsFromTheStart, double askedSpacingSeconds)
+            double spanSeconds, double askedSpacingSeconds)
         {
-            var grid = new TurnedStationsLaunch(legs, daySeconds, companions, cutsFromSeconds) { AskedSpacingSeconds = askedSpacingSeconds };
+            var grid = new TurnedStationsLaunch(legs, daySeconds, companions) { AskedSpacingSeconds = askedSpacingSeconds };
             // The launch at step 0 is the recorded one, which always fits and tells nothing.
             int good = 0, flown = 0;
             double back = double.NegativeInfinity;
             for (int k = 1; k <= StepsProbed; k++)
             {
-                if (!grid.TryReadLaunch(k, cutsFromTheStart, double.NegativeInfinity, out Launch launch))
+                if (!grid.TryReadLaunch(k, out Launch launch))
                     continue;
                 good++;
                 if (launch.LeavesAfterSeconds < back)
@@ -204,20 +202,17 @@ namespace Parsek
             return fits > 0 ? LapsCounted * firstLapSeconds / fits : double.PositiveInfinity;
         }
 
-        internal override bool TryReadLaunch(long step, out Launch launch) => TryReadLaunch(step, true, cutsFromSeconds, out launch);
-
-        private bool TryReadLaunch(long step, bool leavesOut, double fromSeconds, out Launch launch)
+        internal override bool TryReadLaunch(long step, out Launch launch)
         {
             launch = null;
             if (!legs[0].To.TryReadExactPass(step, out double leaves) || !legs[0].From.TakesTheShipAlong(leaves))
                 return false;
-            leavesOut &= !(leaves < fromSeconds);
             var waits = new double[legs.Length];
             double at = leaves;
             for (int i = 1; i < legs.Length; i++)
             {
                 bool fits = true;
-                double mostCut = leavesOut ? legs[i].MostCutSeconds : 0.0;
+                double mostCut = legs[i].MostCutSeconds;
                 if (legs[i].To != null)
                     fits = TryReadWait(legs[i], at, mostCut, out waits[i]);
                 else if (double.IsNaN(legs[i].WaitUT))
