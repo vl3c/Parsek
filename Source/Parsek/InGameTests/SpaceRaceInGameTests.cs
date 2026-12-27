@@ -184,6 +184,7 @@ namespace Parsek.InGameTests
             int wasTab = window.SelectedTabForTesting;
             Rect wasRect = window.WindowRectForTesting;
             int tabs = 0, boards = 0, dates = 0;
+            var cuts = new List<string>();
             try
             {
                 if (!wasOpen)
@@ -209,7 +210,8 @@ namespace Parsek.InGameTests
                         state.Id + " drew " + drawn + " of " + mock.View.Dates.Count + " dates");
                     InGameAssert.IsTrue(Mathf.Abs(window.ColumnsOffForTesting) <= 0.5f,
                         state.Id + " has its columns " + window.ColumnsOffForTesting.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " px off their headers");
-                    InGameAssert.AreEqual(0, window.CutForTesting.Count, state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
+                    if (window.CutForTesting.Count > 0)
+                        cuts.Add(state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
                     foreach (RaceColumn column in RaceColumn.Of(mock.View))
                     {
                         RacePlayerBlock player = mock.View.Players[column.Player];
@@ -221,6 +223,8 @@ namespace Parsek.InGameTests
                     boards++;
                     dates += drawn;
                 }
+                // After the last board, so that one flight names them all.
+                InGameAssert.AreEqual(0, cuts.Count, string.Join("; ", cuts));
                 window.ShowGalleryView(null, null);
                 yield return Drawn(id, true, "the running race again");
                 ui.ToggleSpaceRaceWindow();
