@@ -1,0 +1,161 @@
+# =============================================================================
+# RLH-10: REWIND A STATION'S OWN MISSION AFTER A LATER MISSION DOCKED WITH IT.
+#
+# THE STORY. The player flies a station and commits it. Later a tug docks with it, and that
+# flight is committed too. Then the player rewinds the STATION's mission to its launch. The two
+# flights play again: the station's ghost must wait where its flight left it, the tug's ghost
+# must come to it, and past the docking there must be one real joined ship.
+#
+# WHAT COULD BREAK. The station's recording ends before the docking, and the docking belongs to
+# another tree. If the station's own end spawn is not held for that later flight, a 3-part
+# station appears at UT ~375 and the 6-part one at the end of the tug's flight: the same ship
+# twice. The other way round, a mark that holds both leaves none. The marks are the dock's
+# (`terminal spawn ... superseded by dock-merge continuation`), the chain walker's claim (MERGE)
+# and the coast of the first ghost to the second (`Ghost coasts past its end for the later
+# recording`). DKN-8 rewinds the absorbed ship after a discarded dock; the RLH lanes rewind
+# flights that never met.
+#
+# HOST: `dkn-drift-dock-lko` (UT 355.83): `DKN Station` (2710523000), `DKN Tug` (2710524000)
+# drifting onto it for a contact at about UT 405, `DKN Watcher` (2710522000) 100 m off.
+#
+# THE FLIGHT. The station recorded to UT 375 and committed; the tug recorded from there, docked,
+# to UT 418 and committed; Rewind to Launch of the station's tree (lands about UT 343 at the
+# Space Center); save, load on the watcher, 1x to UT 430 beside the ghosts; read the ships.
+#
+# READING A RED. No dock before `rlh10-docked`: the setup outran the drift; shorten the
+# station's recording, nothing about Parsek.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) DKN's host; no lane there commits two flights;
+# (2) explicit-UT waits; (3) the watched span is 85 s of 1x, the subject; (4)(5) no burn, no
+# coast; (6) no retry, the drift is deterministic; (7) three recordings, read on the first
+# flight; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-27, not flown yet.
+# =============================================================================
+schema = 1
+id = "RLH-10-rewind-the-station-after-a-later-dock"
+tier = "operator"
+description = "RLH-10: a station's mission is committed, then a tug's mission that docks with it; Rewind to Launch of the station's mission, watched from a third ship. The station's ghost must wait for the docking and one real joined ship must stand there past its end: no 3-part station of its own, no tug."
+instanceProfile = "stock-minimal"
+tags = ["RLH-10", "rewind", "dock", "end-spawn", "two-missions", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: the station's own mission ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "375", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh10-station-${c0.count}-${c0.rec0}" },     expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  # ---- 2: the tug's mission, which docks with it ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "rlh10-tug" },                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "418", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                       expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rlh10-docked" },                             expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  # ---- 3: rewind the STATION's mission ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rlh10-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  # ---- 4: watch both flights again from the third ship ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710522000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rlh10-watching" },                           expect = "OK" },
+  # Past the station's own end, before the docking: no real station yet (`found=false`).
+  { cmd = "WarpToUT",       args = { ut = "395", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rlh10-between" },                            expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rlh10-after" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710524000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The station, the tug and the joined ship. 4 if a recorder CommitTree re-takes got two frames
+# in before the stop (ASR-9). Read on the first flight.
+count = { min = 3, max = 4 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 2, max = 2 }
+committedTrees = { min = 2, max = 2 }
+branchPoints   = { Dock = { min = 1, max = 1 } }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "DKN Station" = { min = 1, max = 1 }, "DKN Tug" = { min = 0, max = 0 }, "DKN Watcher" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=rlh10-station-1-",
+  # 2: the tug docks with the committed station.
+  "MISSIONMARK label=rlh10-tug [\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?MISSIONMARK label=rlh10-docked [\\s\\S]*?committree committed=true",
+  # 3: the rewind of the station's own mission.
+  "MISSIONMARK label=rlh10-docked [\\s\\S]*?Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rlh10-rewound ",
+  # 4: the station's ghost goes on past its own end, for the flight that docks with it ...
+  "MISSIONMARK label=rlh10-watching [\\s\\S]*?Ghost coasts past its end for the later recording: #[0-9]+ \"DKN Station\" id=[\\s\\S]*?MISSIONMARK label=rlh10-between ",
+  "MISSIONMARK label=rlh10-between [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=false\\b[\\s\\S]*?MISSIONMARK label=rlh10-after ",
+  # ... and THE JOINED SHIP comes back once, at the end of the tug's flight, all six parts.
+  "MISSIONMARK label=rlh10-between [\\s\\S]*?Chain tip spawn complete: #[0-9]+ \"DKN Station\" pid=[1-9][0-9]*[\\s\\S]*?MISSIONMARK label=rlh10-after ",
+  "MISSIONMARK label=rlh10-after [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Station' loaded=true parts=6[\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Any second real station, and any real tug, after the rewind.
+  "Chain tip spawn complete: [\\s\\S]*Chain tip spawn complete: ",
+  "Chain tip spawn complete: #[0-9]+ \"DKN Tug\"",
+  "MISSIONMARK label=rlh10-watching [\\s\\S]*Chain tip spawn complete: [\\s\\S]*MISSIONMARK label=rlh10-between ",
+  "\\[KSCSpawn\\] Vessel spawned for #",
+  "Chain tip spawn blocked by collision",
+  "Continuation coast ReleaseTakeover(?:Missed|Lost): #[0-9]+ \"DKN Station\"",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# Three loads and the rewind 300 each, two starts 180, the waits, two commits and the saves
+# 120 each; about 150 s of 1x game time.
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
