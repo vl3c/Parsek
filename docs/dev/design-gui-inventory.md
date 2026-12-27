@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (todo
+MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY). No new control: the Missions row of such a ship shows the
+two buttons its own row in the Recordings tab already had.
+
 SURFACE CHANGE 2026-12-27, a failed Re-Fly with no ship (todo REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT):
 one screen message producer joins (3.14, **108** producers, was 107), no window, dialog, overlay or
 control. `Rewind failed: the ship did not load, so the flight was closed` (`RewindInvoker.LeaveFlightWithoutShip`), shown at
@@ -1134,10 +1138,10 @@ expanded `after undock: Depot Station Duna I (mission 'Kerbal X #5') left - (pod
 and the partner's half is a partner row beside it
 (`Depot Station Duna I (mission 'Kerbal X #5')   Undocked (Duna Supply 1) -> Orbiting`); when
 the ship kept the identity, the partner's half is likewise a partner row beside it. A vessel
-row's Interact `Fly` + `Seal` resolves off the run the row ENDS on
-(`MissionVesselRow.InteractHeadId`): across an own-side undock that is the ship's own
-post-undock recording (an Undock is a Re-Fly split, so it is a real slot), and a split partner
-half carries its own leg's. A double-click on one of the mission's own ship rows (both
+row's Interact `Fly` + `Seal` resolves off the recording the ship was in as it came out of its
+last separation (`MissionVesselRow.InteractHeadId`), the one the rewind point lists as its slot:
+after an undock the half's own new recording, on either side of it; after a decouple or a
+break-up the recording that ran through it. A split partner half carries its own leg's. A double-click on one of the mission's own ship rows (both
 modes; owner ruling 2026-12-04) turns its name cell into a text field that renames that SHIP:
 Enter or a click elsewhere commits through the Recordings tab's own vessel name decision
 (`MissionVesselNaming.ApplyRecordingRename` on the row's head recording), Escape cancels, the
@@ -1331,7 +1335,7 @@ then in Career the Funds and Science cells (headers `Funds` / `Sci`; Science mod
 right-aligned in the row's colour: what is spendable at the row's UT
 (`SpendableCurve.SpendableAt`, the ledger's curve installed by every walk), in the short floored
 format of `TimelineResourceColumns.FormatCompact` (`950`, `12.5k`, `1.52m`), blank while it
-repeats the drawn row above except on the first row in view and the first row after the now
+repeats the drawn row above except on the first row that can be read and the first row after the now
 divider (`TimelineResourceColumns.ShouldPrint`; always one Label either way, so Layout and
 Repaint emit the same controls; texts recomputed only when the cached timeline or a curve
 object changes, `RefreshResourceCellsIfStale`), a

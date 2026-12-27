@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -40,6 +41,7 @@ namespace Parsek
             LogRealChuteRead(tally, vessel.loaded, vessel.persistentId);
             ParachuteCanopyState canopy = tally.Canopy;
             string dragSource = tally.CombineDrag(out double dragNow, out double dragFull);
+            double[] openingDrag = tally.SampleOpening(dragNow, out double openingSeconds);
             if (canopy == ParachuteCanopyState.None)
             {
                 declineReason = "no-open-chute";
@@ -80,6 +82,8 @@ namespace Parsek
                 OpenChuteDragNow = dragNow,
                 OpenChuteDragFull = dragFull,
                 OpenChuteDragSource = dragSource,
+                OpeningSeconds = openingSeconds,
+                OpeningDrag = openingDrag,
                 DensityAtAltitude = ReadDensity(body, alt),
                 DensityAtTouchdown = ReadDensity(body, ground),
                 BodyName = body.name,
@@ -146,10 +150,12 @@ namespace Parsek
         /// module persists only state); false when the part or module is not found.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryReadPrefabChuteDrag(string partName, out double semiDrag, out double fullDrag)
+        private static bool TryReadPrefabChuteDrag(
+            string partName, out double semiDrag, out double fullDrag, out double deploymentCurve)
         {
             semiDrag = double.NaN;
             fullDrag = double.NaN;
+            deploymentCurve = double.NaN;
             if (string.IsNullOrEmpty(partName))
                 return false;
             try
@@ -162,12 +168,26 @@ namespace Parsek
                     return false;
                 semiDrag = prefab.semiDeployedDrag;
                 fullDrag = prefab.fullyDeployedDrag;
+                deploymentCurve = prefab.deploymentCurve;
                 return true;
             }
             catch (Exception)
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Seconds a loaded chute's full opening takes: its clip's length over the speed stock
+        /// plays it at (<c>ModuleParachute.PlayDeployAnimation</c>). NaN when there is no clip.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadStockOpeningSeconds(ModuleParachute chute)
+        {
+            AnimationState clip = chute.Anim != null ? chute.Anim[chute.fullyDeployedAnimation] : null;
+            return clip != null && chute.deploymentSpeed > 0f
+                ? clip.length / chute.deploymentSpeed
+                : double.NaN;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -188,7 +208,9 @@ namespace Parsek
                     }
                     ParachuteCanopyState state = Classify(chute.deploymentState);
                     tally.NoteStockChute(state, chute.deployAltitude, part.persistentId,
-                        chute.semiDeployedDrag, chute.fullyDeployedDrag);
+                        chute.semiDeployedDrag, chute.fullyDeployedDrag, chute.animTime,
+                        chute.deploymentCurve,
+                        state == ParachuteCanopyState.Deployed ? ReadStockOpeningSeconds(chute) : double.NaN);
                 }
                 return;
             }
@@ -216,9 +238,11 @@ namespace Parsek
                         module.moduleName, module.moduleValues, out double deployAltitude);
                     double semiDrag = double.NaN;
                     double fullDrag = double.NaN;
+                    double curve = double.NaN;
                     if (state != ParachuteCanopyState.None)
-                        TryReadPrefabChuteDrag(pps.partName, out semiDrag, out fullDrag);
-                    tally.NoteStockChute(state, deployAltitude, pps.persistentId, semiDrag, fullDrag);
+                        TryReadPrefabChuteDrag(pps.partName, out semiDrag, out fullDrag, out curve);
+                    tally.NoteStockChute(state, deployAltitude, pps.persistentId, semiDrag, fullDrag,
+                        ParachuteProtoModuleRead.ReadStockAnimTime(module.moduleValues), curve);
                 }
             }
         }
@@ -266,7 +290,7 @@ namespace Parsek
                     vesselPid, tally.RealChuteModules, tally.RealChuteOpenModules, tally.RealChuteReadFailures),
                 string.Format(CultureInfo.InvariantCulture,
                     "RealChute read: pid={0} source={1} modules={2} openModules={3} openCanopies={4} " +
-                    "unreadCanopies={5} readFailures={6} areaNow={7} areaFull={8}",
+                    "unreadCanopies={5} readFailures={6} areaNow={7} areaFull={8} opening={9}",
                     vesselPid,
                     loaded ? "loaded-reflection" : "proto-node",
                     tally.RealChuteModules,
@@ -275,7 +299,8 @@ namespace Parsek
                     tally.RealChuteUnreadCanopies,
                     tally.RealChuteReadFailures,
                     FormatArea(tally.RealChuteAreaNow, tally.RealChuteOpenModules),
-                    FormatArea(tally.RealChuteAreaFull, tally.RealChuteOpenModules)),
+                    FormatArea(tally.RealChuteAreaFull, tally.RealChuteOpenModules),
+                    tally.RealChuteOpenings.Count),
                 minIntervalSeconds: 30.0);
             if (tally.RealChuteReadFailures > 0)
             {
@@ -379,15 +404,57 @@ namespace Parsek
         public double RealChuteAreaNow;
         public double RealChuteAreaFull;
 
-        /// <summary>A stock (or EVA) chute; its drag NaN when unread.</summary>
+        // The canopies whose drag is still growing after their full-deploy event.
+        public readonly List<ParachuteOpening> StockOpenings = new List<ParachuteOpening>();
+        public readonly List<ParachuteOpening> RealChuteOpenings = new List<ParachuteOpening>();
+
+        // Drag samples over an opening: one descent point each, so few.
+        internal const int OpeningSteps = 4;
+        // A stock chute's opening time when its clip is not read (an unloaded vessel, whose
+        // canopy goes on opening only once it is loaded again): RealChute's own default.
+        internal const double DefaultOpeningSeconds = 6.0;
+
+        /// <summary>
+        /// A stock (or EVA) chute; its drag NaN when unread. A DEPLOYED one whose opening clip
+        /// is not over (<paramref name="animTime"/> below 1) counts the drag it has reached
+        /// (<see cref="ParachuteOpening"/>); with <paramref name="animTime"/> or
+        /// <paramref name="deploymentCurve"/> unread it counts as fully open.
+        /// </summary>
         public void NoteStockChute(
-            ParachuteCanopyState state, double deployAltitude, uint pid, double semiDrag, double fullDrag)
+            ParachuteCanopyState state, double deployAltitude, uint pid, double semiDrag, double fullDrag,
+            double animTime = double.NaN, double deploymentCurve = double.NaN,
+            double openingSeconds = double.NaN)
         {
             Note(state, deployAltitude, pid);
             if (state == ParachuteCanopyState.None)
                 return;
             StockOpen = true;
             AccumulateChuteDrag(state, semiDrag, fullDrag, ref StockDragNow, ref StockDragFull);
+            if (state != ParachuteCanopyState.Deployed || !(animTime >= 0.0) || !(animTime < 1.0)
+                || !(deploymentCurve > 0.0) || !(semiDrag < fullDrag))
+                return;
+            double total = openingSeconds > 0.0 && !double.IsInfinity(openingSeconds)
+                ? openingSeconds
+                : DefaultOpeningSeconds;
+            var opening = new ParachuteOpening
+            {
+                StartDrag = semiDrag,
+                FullDrag = fullDrag,
+                ElapsedSeconds = animTime * total,
+                TotalSeconds = total,
+                StockCurve = deploymentCurve,
+            };
+            StockDragNow += opening.DragIn(0.0) - fullDrag;
+            StockOpenings.Add(opening);
+        }
+
+        /// <summary>The open chutes' summed drag from <paramref name="dragNow"/>
+        /// (<see cref="CombineDrag"/>) until every canopy is full
+        /// (<see cref="ParachuteOpening.SampleSum"/>); null when none is opening.</summary>
+        public double[] SampleOpening(double dragNow, out double seconds)
+        {
+            return ParachuteOpening.SampleSum(
+                RealChuteOpenModules > 0 ? RealChuteOpenings : StockOpenings, dragNow, OpeningSteps, out seconds);
         }
 
         /// <summary>
@@ -411,15 +478,16 @@ namespace Parsek
                 return;
             RealChuteOpenModules++;
             ParachuteProtoModuleRead.TryReadRealChuteCanopyArea(
-                moduleValues, out double areaNow, out double areaFull, out int openCanopies);
+                moduleValues, out double areaNow, out double areaFull, out int openCanopies, RealChuteOpenings);
             RealChuteOpenCanopies += openCanopies;
             RealChuteAreaNow += areaNow;
             RealChuteAreaFull += areaFull;
         }
 
         /// <summary>
-        /// Pure: adds one chute's stock drag to the open chutes' sums, now (fully open: its
-        /// <c>fullyDeployedDrag</c>, semi: its <c>semiDeployedDrag</c>) and fully open. A chute
+        /// Pure: adds one chute's stock drag to the open chutes' sums, now (deployed: its
+        /// <c>fullyDeployedDrag</c>, which <see cref="NoteStockChute"/> lowers while it is
+        /// opening; semi: its <c>semiDeployedDrag</c>) and fully open. A chute
         /// not open (stowed, armed, cut) adds nothing (owner ruling Q10b). An open chute whose
         /// drag is unread poisons both sums with NaN, so the planner falls back.
         /// </summary>

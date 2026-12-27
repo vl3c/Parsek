@@ -1092,6 +1092,7 @@ namespace Parsek.Tests
         private static readonly Regex NameColumnMarker = new Regex(
             @"DrawSortableHeader\([^;]*?SortColumn\.Name\s*,\s*0\s*,\s*true"
             + @"|DrawRecordingNameCell\("
+            + @"|KeptGUILayout\.Fill\b"
             + @"|GUILayout\.ExpandWidth\(\s*true\s*\)",
             RegexOptions.Compiled);
 

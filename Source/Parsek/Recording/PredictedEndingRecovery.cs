@@ -221,6 +221,7 @@ namespace Parsek
             }
             rec.VesselDestroyed = false;
             rec.StockHeldVesselUT = double.NaN;
+            rec.MergedAwayUT = double.NaN;
             rec.ExplicitEndUT = recoveryUT;
             rec.VesselSnapshot = null;
             rec.StampTerminalState(TerminalState.Recovered, context ?? LogTag, recoveredCrew: recoveredCrew);

@@ -311,7 +311,7 @@ namespace Parsek
                     : LoopTiming.DefaultLoopIntervalSeconds;
                 GUI.enabled = false;
                 var globalDisplayUnit = settings != null ? settings.AutoLoopDisplayUnit : LoopTimeUnit.Sec;
-                GUILayout.TextField(ParsekUI.FormatLoopValue(globalVal, globalDisplayUnit) + UnitSuffix(globalDisplayUnit), rowTextFieldFlush, GUILayout.Width(valueBtnW));
+                GUILayout.TextField(ParsekUI.FormatLoopValue(globalVal, globalDisplayUnit) + UnitSuffix(globalDisplayUnit), rowTextFieldFlush, KeptGUILayout.Width(valueBtnW));
                 DisabledHoverEcho.CarryLastControl(false, LoopPeriodDisabledReason(true, true));
                 GUI.enabled = true;
             }
@@ -340,7 +340,7 @@ namespace Parsek
                     bool fieldLocked = RewatchEditLock.BeginGrey(out bool fieldRestore);
                     try
                     {
-                        GUILayout.TextField(displayText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
+                        GUILayout.TextField(displayText, rowTextFieldFlush, KeptGUILayout.Width(valueBtnW));
                     }
                     finally
                     {
@@ -371,7 +371,7 @@ namespace Parsek
                     // Editing: use buffer, track rect for click-outside
                     GUI.SetNextControlName("LoopPeriod_" + ri);
                     bool editLocked = RewatchEditLock.BeginGrey(out bool editRestore);
-                    string newText = GUILayout.TextField(loopPeriodEditText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
+                    string newText = GUILayout.TextField(loopPeriodEditText, rowTextFieldFlush, KeptGUILayout.Width(valueBtnW));
                     RewatchEditLock.EndGrey(editLocked, editRestore);
                     EditFieldClickAway.CaptureLastControl(ref loopPeriodEditRect);
                     if (newText != loopPeriodEditText)
@@ -393,7 +393,7 @@ namespace Parsek
             if (RewatchEditLock.Button("recording-loop-unit",
                     new GUIContent(ParsekUI.UnitLabel(rec.LoopTimeUnit),
                         "Click to cycle the period unit: seconds, minutes, hours, then auto. Auto follows the interval set in Settings > Looping."),
-                    RowButtonFlush, GUILayout.Width(unitBtnW)))
+                    RowButtonFlush, KeptGUILayout.Width(unitBtnW)))
             {
                 var newUnit = CycleRecordingUnit(rec.LoopTimeUnit);
                 rec.LoopTimeUnit = newUnit;

@@ -14,6 +14,8 @@ namespace Parsek.Tests.RealChuteStandIn
         public float preDeployedDiameter = 1f, deployedDiameter = 25f;
         public float deploymentAlt = 700f, cutAlt = -1f;
         public string depState = "STOWED";
+        public float preDeploymentSpeed = 2f, deploymentSpeed = 6f;
+        public double time;
         public double currentArea;
         internal DeploymentStates state = DeploymentStates.NONE;
     }
@@ -325,6 +327,116 @@ namespace Parsek.Tests
             Assert.Equal(TerminalState.Destroyed, result.terminalState);
             Assert.Contains(logLines, l => l.Contains("Chute descent predicted: rec=rec-realchute")
                 && l.Contains("chuteDragSource=realchute-area"));
+        }
+
+        // ------------------------------------------------------------- opening to full
+
+        // RealChute's Parachute.DragDeployment: exp(t - T) * t / T of the way after t seconds.
+        private static double OpeningArea(double pre, double full, double t, double total)
+        {
+            return Area(pre) + (Area(full) - Area(pre)) * Math.Exp(t - total) * t / total;
+        }
+
+        private static OpenChuteTally Tally(Parachute canopy)
+        {
+            Assert.True(RealChuteLiveRead.TryBuildModuleNode(Module(canopy), out ConfigNode node, out _, out _));
+            var tally = new OpenChuteTally();
+            tally.NoteRealChuteModule(node, 31u);
+            return tally;
+        }
+
+        // catches: a canopy counted as fully open from its full-deploy event on, so the half
+        // open speed of that second read as the landing speed (RCH-1: 207.55 m/s, a crash; the
+        // ship landed at 9). The first frame still reads the timer of the half open canopy, and
+        // the area RealChute last pulled with tells it.
+        [Fact]
+        public void Opening_AtTheFullDeployEvent_PredictsTheLandingItFlew()
+        {
+            Parachute canopy = Canopy("DEPLOYED", 700f, 0.8f, 20.7f);
+            canopy.time = 41.3;
+            canopy.currentArea = Area(0.8);
+            OpenChuteTally tally = Tally(canopy);
+            string source = tally.CombineDrag(out double now, out double full);
+            double[] opening = tally.SampleOpening(now, out double seconds);
+            Assert.Equal(Area(0.8), now, 4);
+            Assert.Equal(6.0, seconds, 6);
+            Assert.Equal(full, opening[opening.Length - 1], 4);
+
+            var input = new ParachuteDescentInput
+            {
+                BodyName = "Kerbin",
+                StartUT = 1000.0,
+                Altitude = 1006.7,
+                VerticalSpeed = -207.55,
+                Canopy = tally.Canopy,
+                TerrainAltitude = 70.0,
+                BodyHasOcean = true,
+                InAtmosphere = true,
+                RootHeightAboveLowestPoint = double.NaN,
+                OpenChuteDragNow = now,
+                OpenChuteDragFull = full,
+                OpenChuteDragSource = source,
+                OpeningSeconds = seconds,
+                OpeningDrag = opening,
+            };
+            Assert.True(ParachuteDescentPlanner.TryPlan(input, out ParachuteDescentPlan plan, out _));
+            Assert.Equal(TerminalState.Landed, plan.Terminal);
+            Assert.InRange(plan.LandingRate, 7.9, 8.2);
+            // It slows down over the opening and only then takes the full canopies' speed.
+            Assert.Equal(1006.0, plan.SwitchUT, 6);
+            Assert.InRange(plan.SwitchAltitude, 300.0, 700.0);
+            Assert.Equal((plan.SwitchAltitude - 70.0) / plan.LandingRate,
+                plan.TouchdownUT - plan.SwitchUT, 6);
+        }
+
+        [Fact]
+        public void Opening_ReadsTheAreaReachedSoFar()
+        {
+            Parachute canopy = Canopy("DEPLOYED", 700f, 2f, 20f);
+            canopy.time = 4.0;
+            canopy.currentArea = OpeningArea(2, 20, 4, 6);
+            OpenChuteTally tally = Tally(canopy);
+            Assert.Equal(OpeningArea(2, 20, 4, 6), tally.RealChuteAreaNow, 6);
+            Assert.Equal(Area(20), tally.RealChuteAreaFull, 6);
+            tally.SampleOpening(tally.RealChuteAreaNow, out double seconds);
+            Assert.Equal(2.0, seconds, 6);
+        }
+
+        // catches (mirror): a canopy that is full, or whose timer is not read, called opening.
+        [Fact]
+        public void Opening_IsOverAtTheEnd_AndNeedsItsTimer()
+        {
+            Parachute full = Canopy("DEPLOYED", 700f, 2f, 20f);
+            full.time = 6.5;
+            full.currentArea = Area(20);
+            OpenChuteTally tally = Tally(full);
+            Assert.Equal(Area(20), tally.RealChuteAreaNow, 6);
+            Assert.Null(tally.SampleOpening(tally.RealChuteAreaNow, out double seconds));
+            Assert.Equal(0.0, seconds);
+
+            // A persisted node: no currentArea in it.
+            ConfigNode node = PersistedModule(("DEPLOYED", "700", "2", "20"));
+            var proto = new OpenChuteTally();
+            proto.NoteRealChuteModule(node, 1u);
+            Assert.Equal(Area(20), proto.RealChuteAreaNow, 6);
+            ConfigNode canopy = node.GetNode("PARACHUTE");
+            canopy.AddValue("time", "3");
+            canopy.AddValue("deploymentSpeed", "6");
+            proto = new OpenChuteTally();
+            proto.NoteRealChuteModule(node, 1u);
+            Assert.Equal(OpeningArea(2, 20, 3, 6), proto.RealChuteAreaNow, 6);
+        }
+
+        // A low-deployed canopy opens from nothing over both times; it never counts for less
+        // than a half open one.
+        [Fact]
+        public void Opening_LowDeployed_StartsAtTheHalfOpenArea()
+        {
+            Parachute canopy = Canopy("LOWDEPLOYED", 700f, 2f, 20f);
+            OpenChuteTally tally = Tally(canopy);
+            Assert.Equal(Area(2), tally.RealChuteAreaNow, 6);
+            tally.SampleOpening(tally.RealChuteAreaNow, out double seconds);
+            Assert.Equal(8.0, seconds, 6);
         }
 
         // ------------------------------------------------------------- logging

@@ -989,6 +989,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// What <see cref="RunMerge"/> does around its marker clear, for a session concluded
+        /// without a journal because its attempt recorded nothing: the session's rewind points
+        /// become ordinary ones (they are not reaped: the slot is as flyable as before), the
+        /// ledger is recalculated with the marker gone, the interaction seals the tree commit
+        /// left for later are written, and the deferred optimizer pass runs. In memory only;
+        /// the caller saves once.
+        /// </summary>
+        internal static void SettleAfterConclusionWithoutJournal(
+            ReFlySessionMarker marker, ParsekScenario scenario)
+        {
+            TagRpsForReap(marker, scenario);
+            RecalcAfterMarkerCleared(marker?.SessionId, "refly-concluded-no-supersede");
+            SupersedeCommit.PersistInteractionSeals(scenario, "refly-concluded-no-supersede");
+            RunPostMergeOptimizationPass(scenario, marker?.SessionId, "concluded-no-supersede");
+        }
+
+        /// <summary>
         /// Test seam for <see cref="RecalcAfterMarkerCleared"/>; receives the reason string.
         /// Null = perform the real recalc.
         /// </summary>

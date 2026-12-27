@@ -464,7 +464,7 @@ namespace Parsek
                 "merge-dialog-discard-refly",
                 reFlyDiscard: true);
             ClearPendingFlag();
-            bool durableSaved = SaveDiscardedReFlyStateDurably(sessionId);
+            bool durableSaved = SaveReFlyStateDurably("Discard Re-Fly", sessionId);
 
             ParsekLog.ScreenMessage("Re-Fly attempt discarded", 2f);
             ParsekLog.Info("MergeDialog",
@@ -1650,7 +1650,11 @@ namespace Parsek
             return removed;
         }
 
-        private static bool SaveDiscardedReFlyStateDurably(string sessionId)
+        /// <summary>
+        /// One persistent.sfs save at the end of a Re-Fly that no journal covers. Never throws:
+        /// false means disk still holds the state before the session ended.
+        /// </summary>
+        private static bool SaveReFlyStateDurably(string label, string sessionId)
         {
             var saveFn = RecordingStore.SaveGameForTesting ?? GamePersistence.SaveGame;
             if (RecordingStore.SaveGameForTesting == null)
@@ -1658,14 +1662,14 @@ namespace Parsek
                 if (HighLogic.LoadedScene == GameScenes.LOADING)
                 {
                     ParsekLog.Verbose("MergeDialog",
-                        $"Discard Re-Fly durable save skipped during LOADING sess={sessionId ?? "<no-id>"}");
+                        $"{label} durable save skipped during LOADING sess={sessionId ?? "<no-id>"}");
                     return false;
                 }
                 if (HighLogic.CurrentGame == null
                     || string.IsNullOrEmpty(HighLogic.SaveFolder))
                 {
                     ParsekLog.Verbose("MergeDialog",
-                        $"Discard Re-Fly durable save skipped (no current game/save folder) " +
+                        $"{label} durable save skipped (no current game/save folder) " +
                         $"sess={sessionId ?? "<no-id>"}");
                     return false;
                 }
@@ -1681,18 +1685,18 @@ namespace Parsek
                 if (string.IsNullOrEmpty(result))
                 {
                     ParsekLog.Warn("MergeDialog",
-                        $"Discard Re-Fly durable save returned null sess={sessionId ?? "<no-id>"}");
+                        $"{label} durable save returned null sess={sessionId ?? "<no-id>"}");
                     return false;
                 }
 
                 ParsekLog.Info("MergeDialog",
-                    $"Discard Re-Fly state persisted via persistent.sfs sess={sessionId ?? "<no-id>"}");
+                    $"{label} state persisted via persistent.sfs sess={sessionId ?? "<no-id>"}");
                 return true;
             }
             catch (System.Exception ex)
             {
                 ParsekLog.Warn("MergeDialog",
-                    $"Discard Re-Fly durable save threw sess={sessionId ?? "<no-id>"} " +
+                    $"{label} durable save threw sess={sessionId ?? "<no-id>"} " +
                     $"{ex.GetType().Name}: {ex.Message}");
                 return false;
             }

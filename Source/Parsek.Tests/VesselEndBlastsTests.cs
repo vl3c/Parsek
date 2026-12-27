@@ -407,7 +407,7 @@ namespace Parsek.Tests
             Assert.Contains("vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower,",
                 perPartCall);
             // Owner ruling Q1 (b): an ending left with only parts in the water draws and sounds nothing.
-            Assert.Contains("out bool onlyWater);", perPartCall);
+            Assert.Contains("out bool onlyWater, carriedOn);", perPartCall);
             Assert.Contains("power = loudestPower;", perPartCall);
             Assert.Contains("stockResult = GhostPlaybackLogic.StockExplosionFxResult.StockQueued;", perPartCall);
             Assert.DoesNotContain("VesselLengthPowerDivisor", perPartCall);

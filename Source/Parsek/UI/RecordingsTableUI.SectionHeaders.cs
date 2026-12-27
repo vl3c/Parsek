@@ -43,15 +43,33 @@ namespace Parsek
             return req == null ? null : RecordingSections.BuildForTree(req);
         }
 
+        // Opening every folder builds every tree of the career in one frame, at three Verbose
+        // lines each: past the first few trees of a pass only their number is written.
+        private RecordingSectionMap BuildSectionMapForTable(string treeId)
+        {
+            if (sectionMapLines.Print())
+                return BuildSectionMap(treeId);
+            ParsekLog.EnterVerboseQuiet();
+            try
+            {
+                return BuildSectionMap(treeId);
+            }
+            finally
+            {
+                ParsekLog.ExitVerboseQuiet();
+            }
+        }
+
         /// <summary>
         /// The section grouping of one block's rows (members in drawn order), from the cache when
-        /// neither the lookup's key nor the drawn order moved. A rebuild logs one Verbose line.
+        /// neither the lookup's key nor the drawn order moved. A rebuild logs one Verbose line
+        /// (one count for all past the first 20 of a pass).
         /// </summary>
         private SectionRowGrouping GetBlockSectionGrouping(string blockKey, IReadOnlyList<int> members,
             IReadOnlyList<Recording> committed)
         {
             if (sectionCache == null)
-                sectionCache = new RecordingSectionCache(BuildSectionMap);
+                sectionCache = new RecordingSectionCache(BuildSectionMapForTable);
             if (sectionCache.Sync(CurrentSectionCacheKey()))
                 blockSectionGroupings.Clear();
 
@@ -66,7 +84,8 @@ namespace Parsek
             var copy = new int[members?.Count ?? 0];
             for (int i = 0; i < copy.Length; i++) copy[i] = members[i];
             blockSectionGroupings[key] = new BlockSectionEntry { Members = copy, Grouping = grouping };
-            ParsekLog.Verbose("UI", FormatSectionGroupingLog(key, copy.Length, grouping));
+            if (sectionGroupingLines.Print())
+                ParsekLog.Verbose("UI", FormatSectionGroupingLog(key, copy.Length, grouping));
             return grouping;
         }
 
@@ -290,12 +309,12 @@ namespace Parsek
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
             // The Enable cell's footprint without the checkbox: the row toggle's own rect, so
             // the header's Name text lines up with the rows'.
-            GUILayoutUtility.GetRect(GUIContent.none, rowToggle, GUILayout.Width(ColW_Enable));
-            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
+            GUILayoutUtility.GetRect(GUIContent.none, rowToggle, KeptGUILayout.Width(ColW_Enable));
+            GUILayout.Label("", indexRowStyle, KeptGUILayout.Width(ColW_Index));
             GUILayout.Space(NameColumnLeadGap);
             if (indentPx > 0f) GUILayout.Space(indentPx);
             GUILayout.Label(TreeCaret.InlineEmptySlot + MissionPresentation.EscapeRichText(header),
-                rowSectionHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                rowSectionHeaderLabel, KeptGUILayout.Fill);
             GUILayout.EndHorizontal();
             rowList.EndRow();
         }

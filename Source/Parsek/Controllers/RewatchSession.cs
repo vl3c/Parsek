@@ -109,12 +109,8 @@ namespace Parsek
         /// <summary>Ticks a pressed start waits behind the preparing message (5.2, 11.19), as the restore does.</summary>
         internal const int StartQueueTicks = 2;
 
-        // Disk gate cache: the save folder walk is too slow for the button's every frame.
-        private static float diskCheckedReal = -1000f;
-        private static string diskCheckedFolder;
-        private static long diskFreeBytes = -1;
-        private static long diskFolderBytes;
-        internal const float DiskCheckIntervalSeconds = 5f;
+        // The entry gate's disk facts: reading the save folder is too slow for one frame of the button.
+        private static readonly RewatchDiskFacts diskFacts = new RewatchDiskFacts(RewatchReturnPoint.SaveDirFor);
 
         /// <summary>Test seam: the real-time clock (null = Unity's).</summary>
         internal static Func<float> RealtimeForTesting;
@@ -154,7 +150,7 @@ namespace Parsek
         internal static void InstallHooks()
         {
             RewatchHooks.Install(RequestEnd, RequestEnd, RequestStart,
-                treeId => EvaluateEntryForTree(treeId, out Recording _), IsWatchingMission,
+                treeId => EvaluateEntryForTree(treeId, out Recording _, eachFrame: true), IsWatchingMission,
                 AllowSceneLoad, () => IsActive,
                 () => RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves),
                 () => RewatchDecisions.BlocksRealSpawns(state, restoreQueued),
@@ -419,9 +415,11 @@ namespace Parsek
 
         /// <summary>
         /// The entry gate for a mission's tree (5.1), read live: the button's enabled state and
-        /// hover, and the start's refusal.
+        /// hover, and the start's refusal. <paramref name="eachFrame"/>: a button asks on every
+        /// draw, so the save folder's size is read in steps; a start needs the whole size now.
         /// </summary>
-        internal static RewatchEntryVerdict EvaluateEntryForTree(string treeId, out Recording root)
+        internal static RewatchEntryVerdict EvaluateEntryForTree(string treeId, out Recording root,
+            bool eachFrame = false)
         {
             root = null;
             var inputs = new RewatchEntryInputs();
@@ -461,28 +459,18 @@ namespace Parsek
             if (inputs.SceneIsSpaceCenter && !string.IsNullOrEmpty(folder))
             {
                 inputs.MarkerPresent = RewatchReturnPoint.MarkerExists(RewatchReturnPoint.ReturnPointsRoot(), folder);
-                RefreshDiskFacts(folder);
-                inputs.FreeDiskBytes = diskFreeBytes;
-                inputs.FolderBytes = diskFolderBytes;
+                if (eachFrame)
+                    diskFacts.Step(folder, RealNow(), tickCount);
+                else
+                    diskFacts.ReadWhole(folder, RealNow());
+                inputs.FreeDiskBytes = diskFacts.FreeBytes;
+                inputs.FolderBytes = diskFacts.FolderBytes;
             }
             else
             {
                 inputs.FreeDiskBytes = -1;
             }
             return RewatchDecisions.EvaluateEntry(inputs);
-        }
-
-        private static void RefreshDiskFacts(string folder)
-        {
-            float now = RealNow();
-            if (string.Equals(folder, diskCheckedFolder, StringComparison.Ordinal)
-                && now - diskCheckedReal < DiskCheckIntervalSeconds)
-                return;
-            diskCheckedFolder = folder;
-            diskCheckedReal = now;
-            string saveDir = RewatchReturnPoint.SaveDirFor(folder);
-            diskFolderBytes = Math.Max(0L, RewatchReturnPoint.FolderBytes(saveDir));
-            diskFreeBytes = RewatchReturnPoint.FreeBytes(saveDir);
         }
 
         /// <summary>The mission tree's root recording (the tree's own root, else its earliest committed member).</summary>
@@ -1903,8 +1891,7 @@ namespace Parsek
             state = RewatchState.Idle;
             ApplyEndingWarpLock(false, "cold-load");
             ClearVisit();
-            diskCheckedFolder = null;
-            diskCheckedReal = -1000f;
+            diskFacts.Reset();
         }
 
         private static float RealNow()
@@ -1978,8 +1965,6 @@ namespace Parsek
             lastReturnColdLoaded = false;
             lastLeaveReason = RewatchLeaveReason.Aborted;
             stateEnteredReal = 0f;
-            diskFreeBytes = -1;
-            diskFolderBytes = 0;
             RealtimeForTesting = null;
             RestoreForTesting = null;
             ColdReturnForTesting = null;

@@ -798,7 +798,7 @@ once per process.
 | `_versions/<id><suffix>.incoming.<guid>` | always filed first: hashed and renamed (4.4), then judged as above |
 | head `<id><suffix>` (every kind but the readable mirrors) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
 | readable mirror `<id>.prec.txt`, `<id>_vessel.craft.txt`, `<id>_ghost.craft.txt` at the head position | no referrer and no memory names `id`; deleted at once, never quarantined (owner ruling 2026-12-01) |
-| `_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date (`ParsekFileCollector.QuarantineGraceDays`); an empty dated folder goes with it |
+| `_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date (`ParsekFileCollector.QuarantineGraceDays`; up to 7 more, see "The list between runs of the game"); an empty dated folder goes with it |
 | a readable mirror in `_quarantine` (dated or flat) | still there after the collection's restore step: deleted at once, named or not, whatever its age |
 | `Parsek/RewindPoints/<rp>.sfs` or `<rp>.sfs.gz` | no referrer's and no memory's `REWIND_POINTS` lists `rp` |
 | `Parsek/Saves/parsek_rw_<id>.sfs` or `.sfs.gz` | no referrer and no memory names it as `rewindSave` or `resumeRewindSave` |
@@ -859,10 +859,27 @@ final; and on in-session scene-change loads at the same point, at most once per 
 real time. It never runs inside `OnSave` (KSP writes the save file after `OnSave` returns), during
 a plain rewind, a Re-Fly start or a Discard Re-fly load, or while a merge journal is open.
 
-**Cost.** The scan reads each referrer once per process and re-reads it only when its size or
+**Cost.** The scan reads each referrer once and re-reads it only when its size or
 modification time changes (an in-memory cache keyed by path). The reader is a line scanner that
 tracks node depth inside the `SCENARIO` whose `name = ParsekScenario` and collects the four value
 kinds above; it does not build a `ConfigNode`.
+
+**The list between runs of the game.** After a collection the lists go to
+`Parsek/save-references.cache` (`SaveReferenceListFile`), each beside the save's name, length and
+write time, and the next run of the game takes over those that still match. The rules:
+
+- The file is a derived cache. Missing, damaged, of another version, written by another build of
+  Parsek (what the scanner collects may differ) or for another folder reads as no file: every save
+  is read. It is written only into a `Parsek/` folder that exists, so it never makes a footprint,
+  and a save written less than 10 s before it was read is left out.
+- **Nothing is deleted on its word.** A remembered list may keep a file or let it move into the
+  quarantine, which gives it back. Before the first file goes because nothing names it (an expired
+  quarantined file, a rewind point file, a rewind save), the collection reads every save whose list
+  is remembered and asks again; one that cannot be read stops the deletions of that run.
+- An expired quarantined file waits up to 7 days more for a run that has read every save anyway
+  (`QuarantinePurgeWaitDays`), else each day's first load would read them all for it.
+- A stock revert's pass does not read the saves again for a point file written after the lists were
+  taken over: an earlier run of the game read them, so none of them can name it.
 
 **Disk.** Retained versions accumulate between collections: one set per dirty recording per
 `OnSave`, so mostly the live flight's growing trajectory. A save the player keeps for a long time
@@ -1127,7 +1144,7 @@ From the 1.0 save format these keys are part of the baseline: the `GAME_STATE` n
 | Filing the replaced head | per hashed sidecar rewrite | one read + SHA-1 of the backup, one rename |
 | Hashing on load | per sidecar read | one SHA-1 over bytes already read |
 | Hashing heads not written this process | at hydration (the bytes are already read) | no extra read |
-| Reference scan | each collection | changed referrers only; a line scan |
+| Reference scan | each collection | changed referrers only, also after a restart of the game; a line scan. All of them before a deletion |
 | `GAME_STATE` node | every OnSave and load | 0.3% - 8% of the save |
 
 If the first lane shows F9 noticeably slower than today, a follow-up reuses memory recordings

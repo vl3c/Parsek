@@ -334,7 +334,7 @@ namespace Parsek
             if (GUILayout.Button(
                     new GUIContent("Clear",
                         "Clear the time-range filter so every recording is listed again. Also resets the Timeline window's range sliders."),
-                    GUILayout.Width(50)))
+                    KeptGUILayout.Width(50)))
             {
                 filter.Clear();
                 ParsekWindowSet.Of(parentUI).GetTimelineUI()?.ResetTimeRangeSliders();
@@ -345,6 +345,8 @@ namespace Parsek
 
         private void DrawRecordingsWindow(int windowID)
         {
+            rewindPass = null;
+
             // Breathing room below the title bar — matches Timeline's visual spacing.
             GUILayout.Space(5);
 
@@ -437,6 +439,9 @@ namespace Parsek
             EnsureStatusStyles();
             EnsurePhaseStyles();
             RebuildSortedIndices(committed, now);
+            rowFigures.BeginPass();
+            // More rows kept than recordings: some of them belong to recordings that are gone.
+            if (rowTexts.Count > committed.Count) rowTexts.Clear();
 
             // Cross-link scroll: apply deferred scroll from previous frame's row detection
             if (pendingScrollRowIndex >= 0)
@@ -487,109 +492,10 @@ namespace Parsek
                 // Rebuild if a header click invalidated during this frame
                 RebuildSortedIndices(committed, now);
 
-                // -- Build group tree data --
-                Dictionary<string, List<int>> grpToRecs;
-                Dictionary<string, List<int>> chainToRecs;
-                Dictionary<string, List<string>> grpChildren;
-                List<string> rootGrps;
-                HashSet<string> rootChainIds;
-                BuildGroupTreeData(committed, sortedIndices,
-                    out grpToRecs, out chainToRecs, out grpChildren,
-                    out rootGrps, out rootChainIds, supersedes, retirements);
-
-                // -- Build unified sorted root items --
-                var rootItems = new List<RootDrawItem>();
-
-                // Time-range filter state for skipping non-overlapping items
-                var timeFilter = parentUI.TimeRangeFilter;
-                double? tfMin = timeFilter.MinUT;
-                double? tfMax = timeFilter.MaxUT;
-
-                // Add root groups
-                for (int g = 0; g < rootGrps.Count; g++)
-                {
-                    var desc = new HashSet<int>();
-                    CollectDescendantRecordings(rootGrps[g], grpToRecs, grpChildren, desc);
-
-                    // Group filter: skip if no descendant overlaps the time range
-                    if (timeFilter.IsActive &&
-                        !TimeRangeFilterLogic.DoesAnyRecordingOverlapRange(
-                            committed, desc, timeFilter.MinUT, timeFilter.MaxUT))
-                        continue;
-
-                    rootItems.Add(new RootDrawItem
-                    {
-                        SortKey = GetGroupSortKey(desc, committed, sortColumn, now),
-                        SortName = GetGroupSortName(rootGrps[g], desc, committed, sortColumn),
-                        ItemType = RootItemType.Group,
-                        GroupName = rootGrps[g],
-                        RecIdx = -1
-                    });
-                }
-
-                // Add root chains and standalone recordings from sortedIndices
-                var seenChains = new HashSet<string>();
-                for (int row = 0; row < sortedIndices.Length; row++)
-                {
-                    int ri = sortedIndices[row];
-                    var rec = committed[ri];
-                    if (IsInactiveForDisplay(rec, supersedes, retirements)) continue;
-                    // Skip recordings that belong to groups (drawn inside group trees)
-                    if (rec.RecordingGroups != null && rec.RecordingGroups.Count > 0) continue;
-
-                    if (!string.IsNullOrEmpty(rec.ChainId) && rootChainIds.Contains(rec.ChainId))
-                    {
-                        if (!seenChains.Add(rec.ChainId)) continue;
-                        var members = chainToRecs[rec.ChainId];
-
-                        // Chain filter: show entire chain if any segment overlaps
-                        if (timeFilter.IsActive &&
-                            !TimeRangeFilterLogic.DoesAnyRecordingOverlapRange(
-                                committed, members, tfMin, tfMax))
-                            continue;
-
-                        var firstRec = members.Count > 0 ? committed[members[0]] : null;
-                        string cSortName = sortColumn == SortColumn.LaunchSite
-                            ? (firstRec?.LaunchSiteName ?? "")
-                            : (firstRec != null ? firstRec.VesselName : "");
-                        rootItems.Add(new RootDrawItem
-                        {
-                            SortKey = GetChainSortKey(members, committed, sortColumn, now),
-                            SortName = cSortName,
-                            ItemType = RootItemType.Chain,
-                            ChainId = rec.ChainId,
-                            RecIdx = -1
-                        });
-                    }
-                    else if (string.IsNullOrEmpty(rec.ChainId))
-                    {
-                        // Standalone recording filter
-                        if (timeFilter.IsActive &&
-                            !TimeRangeFilterLogic.DoesRecordingOverlapRange(
-                                rec.StartUT, rec.EndUT, tfMin, tfMax))
-                            continue;
-
-                        string rSortName = sortColumn == SortColumn.LaunchSite
-                            ? (rec.LaunchSiteName ?? "")
-                            : (string.IsNullOrEmpty(rec.VesselName) ? "Untitled" : rec.VesselName);
-                        rootItems.Add(new RootDrawItem
-                        {
-                            SortKey = GetRecordingSortKey(rec, sortColumn, now, row),
-                            SortName = rSortName,
-                            ItemType = RootItemType.Recording,
-                            RecIdx = ri
-                        });
-                    }
-                }
-
-                // Sort root items
-                var col = sortColumn;
-                var asc = sortAscending;
-                rootItems.Sort((a, b) =>
-                    CompareRootItemsForSort(
-                        a.ItemType == RootItemType.Group, a.GroupName, a.SortName, a.SortKey,
-                        b.ItemType == RootItemType.Group, b.GroupName, b.SortName, b.SortKey,
-                        col, asc));
+                TimeRangeFilterState timeFilter = parentUI.TimeRangeFilter;
+                RefreshTree(treeModel, committed, sortedIndices, sortColumn, sortAscending, now,
+                    timeFilter.MinUT, timeFilter.MaxUT, supersedes, retirements);
+                List<RootDrawItem> rootItems = treeModel.RootItems;
 
                 // Unfinished Flights is a virtual group of recordings whose
                 // parent split left a re-flyable crashed, stranded, or stable
@@ -600,7 +506,9 @@ namespace Parsek
                 // call path below). The rootItems loop no longer inserts a
                 // top-level entry for the virtual group. We still log the
                 // render so per-frame membership remains auditable.
-                var unfinishedMembers = UnfinishedFlightsGroup.ComputeMembers();
+                rewindPassStorage.Forget();
+                rewindPass = rewindPassStorage;
+                var unfinishedMembers = UnfinishedFlightsGroup.ComputeMembers(rewindPass);
                 if (unfinishedMembers != null && unfinishedMembers.Count > 0)
                 {
                     ParsekLog.VerboseRateLimited("UnfinishedFlights",
@@ -619,11 +527,11 @@ namespace Parsek
                     {
                         case RootItemType.Group:
                             deleted = DrawGroupTree(item.GroupName, 0, committed, now,
-                                grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes);
+                                unfinishedMembers, supersedes);
                             break;
                         case RootItemType.Chain:
                             deleted = DrawChainBlock(item.ChainId,
-                                chainToRecs[item.ChainId], 0, committed, now, supersedes);
+                                treeModel.Chains[item.ChainId], 0, committed, now, supersedes);
                             break;
                         case RootItemType.Recording:
                             deleted = DrawRecordingRow(item.RecIdx, committed, now, 0f, supersedes);
@@ -634,6 +542,14 @@ namespace Parsek
                     }
                 }
 
+                rewindPass.LogFirstSeenSummary();
+                rewindPassStorage.Forget();
+                rewindPass = null;
+                rewindCellLines.EndPass();
+                enclosingRowLines.EndPass();
+                rootBlockLines.EndPass();
+                sectionGroupingLines.EndPass();
+                sectionMapLines.EndPass();
                 rowList.EndRows();
                 GUILayout.EndVertical();
                 GUILayout.EndScrollView();

@@ -112,8 +112,10 @@ namespace Parsek
         /// Every recording that ends at a seam: its chain's next piece, or the recordings its ending branch point
         /// opens, start within <see cref="MaxGapSeconds"/> of its end. Debris is no successor (a stage is not the
         /// ship going on), and a ship that was destroyed is not carried on.
+        /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
+        /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
         /// </summary>
-        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings)
+        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings, HashSet<int> seamless = null)
         {
             var links = new List<SeamCarryLink>();
             var openedBy = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -139,6 +141,8 @@ namespace Parsek
                 {
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[next]);
                     double pause = startUT - rec.EndUT;
+                    if (pause <= Epsilon && pause >= -MaxGapSeconds)
+                        seamless?.Add(i);
                     if (pause > Epsilon && pause <= MaxStandingPauseSeconds)
                         links.Add(new SeamCarryLink
                         {
@@ -226,6 +230,7 @@ namespace Parsek
         private int count = -1;
         private object ships;
         private List<SeamCarryLink> links = new List<SeamCarryLink>();
+        private readonly HashSet<int> seamless = new HashSet<int>();
 
         private static readonly SeamCarryTable OfRows = new SeamCarryTable();
 
@@ -257,6 +262,18 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Does another recording take over the ship of <paramref name="row"/> where its recording ends?</summary>
+        internal static bool GoesOn(int row)
+        {
+            OfRows.FindRows();
+            if (OfRows.seamless.Contains(row))
+                return true;
+            for (int k = 0; k < OfRows.links.Count; k++)
+                if (OfRows.links[k].From == row)
+                    return OfRows.links[k].Successors != null;
+            return false;
+        }
+
         /// <summary><see cref="Stamp"/> for the flags of every row of the scene.</summary>
         internal static void StampRows(TrajectoryPlaybackFlags[] rowFlags)
         {
@@ -275,10 +292,12 @@ namespace Parsek
             version = stateVersion;
             count = recordings.Count;
             ships = shipRows;
-            links = SeamCarry.BuildLinks(recordings);
+            seamless.Clear();
+            links = SeamCarry.BuildLinks(recordings, seamless);
             ParsekLog.Verbose("SeamCarry", "Seams between recordings: links="
                 + links.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recordings="
-                + count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " seamless="
+                + seamless.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         /// <summary>Writes each seam into the flags of the row that ends at it.</summary>

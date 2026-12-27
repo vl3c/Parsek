@@ -801,6 +801,7 @@ namespace Parsek
             followJumps = 0;
             ghostDevJumpSkips = 0;
             pastEndHeldRecordingId = null;
+            seamCoastRecordingId = null;
             ResetPredictedTailFollow();
             pastEndHoldIndex = -1;
             pastEndHoldTicks = 0;
@@ -1416,11 +1417,11 @@ namespace Parsek
             // On the predicted tail every frame counts: a ghost not drawn there (mesh hidden or
             // its visuals unloaded) is counted, not skipped.
             if (droneFollowWritten && watchingFollowed && pendingWatchEntryIndex < 0
-                && pastEndHeldRecordingId == null && !(resolved && rendered))
+                && pastEndHeldRecordingId == null && seamCoastRecordingId == null && !(resolved && rendered))
                 NotePredictedTailSample(false, 0.0);
             if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
                     pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
-                    pastEndHeldRecordingId != null))
+                    pastEndHeldRecordingId != null || seamCoastRecordingId != null))
             {
                 ghostDevSkips++;
                 return;
@@ -2004,6 +2005,7 @@ namespace Parsek
                     originDistMax, originDistSamples, ghostRecordingId));
             LogPastEndHoldSummary("watch-end");
             pastEndHeldRecordingId = null;
+            seamCoastRecordingId = null;
             if (OnPredictedTail)
                 LogPredictedTailSummary("watch-end");
             ResetPredictedTailFollow();

@@ -282,7 +282,7 @@ namespace Parsek.Tests
                 Path.Combine(RepoRoot(), "Source", "Parsek", "UI")));
             Assert.True(
                 Regex.Matches(missions,
-                    Regex.Escape("GUILayout.BeginHorizontal(GUILayout.MinHeight(CompositionRowMinHeight))")).Count >= 3,
+                    Regex.Escape("GUILayout.BeginHorizontal(KeptGUILayout.MinHeight(CompositionRowMinHeight))")).Count >= 3,
                 "MissionsWindowUI no longer opens its expanded sub-rows as a style-less MinHeight row");
         }
 

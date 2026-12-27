@@ -5877,7 +5877,9 @@ Y2 follow-ups as built (2026-11-28, from a review of the merged ghost FX work; n
   resolves. The Space Center passes its pause flag as flight does, and its overload returns
   whether FXMonger took a part blast and the loudest planned power
   (`VesselEndBlastLoudestPower`): FXMonger plays its own sound then, otherwise the Space
-  Center's one-shot plays at the loudest power. Residual: a Space Center ghost has no surface
+  Center's one-shot plays at the loudest power. Since 2026-12-27 every route leaves out the parts that
+  a piece of the breakup carries on (`BreakupCarriedParts`; none left: no blast and no sound).
+  Residual: a Space Center ghost has no surface
   speed source (`PartExplosionSurfaceSpeed` reads `none`), so its blasts and its destroyed parts
   carry no speed term. The manual preview cannot start in the current tree (`isPlaying` is never
   set and `previewRecording` never assigned), so its branch is wired for parity but unreachable.

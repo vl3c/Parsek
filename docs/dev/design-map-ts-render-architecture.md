@@ -1126,8 +1126,11 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   the same icons, from the pass's decision for this frame (or its own classification when the pass
   has not seen the pid this frame).
 - `Controllers/GhostIconPlacedWriter.cs` places a `Placed` ghost: `UpdateFromStateVectors` at the
-  pose with a finite-difference velocity, nudged 0.5 m/s east when slower than that or radial (so
-  the reseed never divides by zero), rolled back to the last good elements when any reseeded element
+  pose with the velocity between the last pose and this one, nudged 0.5 m/s east when slower than
+  that or radial (so the reseed never divides by zero). On a frame the clock did not move on (no
+  physics tick, a paused game) the last velocity is kept; it is dropped when the clock went back,
+  the body or the recording changed, or the recorded clock jumped under the live one (a loop that
+  starts again, a cut wait), `ClassifyVelocityStep`. The reseed is rolled back to the last good elements when any reseeded element
   is non-finite; the conic it replaced is held aside. At the start of the next pass frame, BEFORE
   the line is classified, the held conic goes back on the vessel (`RestoreHeldConic`; an orbit
   someone else wrote since the reseed is kept and becomes the held conic), so the classifier and
@@ -1170,7 +1173,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   radii but less than 25 semi-major axes away.
 - The situation (`GhostMapSituationPolicy.ResolveForVessel`) reads the record's altitude for the
   inside-atmosphere test when the record has a pose (`GhostIconPlacement.ResolveInsideAtmosphere`),
-  else the orbit's own altitude; it no longer reads `staticPressurekPa`, which stock does not
+  else the orbit's own altitude. While a ghost's line is held off its conic (`HeldFadedOut`,
+  `HeldUnderground`) it reads the shape of the conic put aside, which the record carries
+  (`GhostIconPlacement.PathBody`): the vessel's own orbit is then the carrier of the pose or the
+  conic, by who wrote it last. It no longer reads `staticPressurekPa`, which stock does not
   refresh for an unloaded ghost.
 - The map render tracer reads the record too (`design-map-ts-render-tracer.md` Appendix A,
   `MapRenderProbe.cs`): `polyline-orbit-overlap` does not raise on a `Placed` icon, and a `Placed`

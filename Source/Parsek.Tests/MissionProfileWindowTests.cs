@@ -602,10 +602,10 @@ namespace Parsek.Tests
         [Fact]
         public void InlineEmptySlotLabels_EscapeTheirPlayerText()
         {
-            string rows = Src("UI/RecordingsTableUI.TableRows.cs");
-            Assert.Matches(@"TreeCaret\.InlineEmptySlot\s*\+\s*MissionPresentation\.EscapeRichText\(name\)", rows);
+            string rows = Src("UI/RecordingsTableUI.RowTexts.cs");
+            Assert.Matches(@"TreeCaret\.InlineEmptySlot\s*\+\s*MissionPresentation\.EscapeRichText\(\s*string\.IsNullOrEmpty\(rec\.VesselName\)", rows);
             string vessels = Src("UI/MissionsWindowUI.VesselRows.cs");
-            Assert.Contains("MissionPresentation.EscapeRichText(row.VesselName)", vessels);
+            Assert.Contains("MissionPresentation.EscapeRichText(vesselName)", vessels);
             Assert.Contains("connector + caret + MissionPresentation.EscapeRichText(label)", vessels);
             string docks = Src("UI/MissionsWindowUI.ForeignDocks.cs");
             Assert.Equal(2, CountOccurrences(docks, "+ TreeCaret.InlineEmptySlot"));

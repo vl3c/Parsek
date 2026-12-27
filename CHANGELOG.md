@@ -16,6 +16,38 @@ Not released yet.
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
 - **A Re-Fly whose ship does not load takes you back to the Space Center** instead of leaving you in
   an empty flight. (REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT)
+- **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
+  the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
+- **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
+  stays. (EMPTY-REFLY-LEAVES-A-ROW)
+- **The Missions tab offers Fly and Seal on a ship that let another one undock,** as the Recordings
+  tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
+- **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
+  (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+- **The map shows a ship's burn right after it leaves a station,** also when the station's own
+  recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
+  planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
+- **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long
+  after the recording's end that is. (SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS)
+- **A ship that breaks up piece by piece no longer explodes whole at every step:** only the parts it
+  really lost explode. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
+- **The far watch camera no longer stops for a moment while a fast ship flies on** where one of its
+  recordings ends and the next begins. (FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END)
+- **The windows of a replayed mod pod no longer shine white** while it burns through the air.
+  (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
+- **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
+  (GHOST-STOWED-LAMP-LENS-LIT)
+- **Coming back from a rewatch takes much less time** in a career with many recordings.
+  (REWATCH-RETURN-READS-EVERY-RECORDING)
+- **The first load after starting KSP is faster** in a career with many save files.
+  (LOAD-SLOW-MANY-SAVES)
+- **The Recordings tab opens faster in a long career,** and opens all its folders without a long
+  stop. (RECORDINGS-TAB-SLOW-FIRST-FRAME)
+- **The game no longer stops for a moment every 5 seconds with the Missions window open** in a
+  long career, and the Recordings window stops it less often. (LIST-WINDOW-HITCH-EVERY-5-S)
+- **The Timeline's first readable row always shows Funds and Science,** also when the row above it
+  is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
 
 ## 1.0.6
 

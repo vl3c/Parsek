@@ -30,7 +30,7 @@ namespace Parsek.Tests
         [InlineData(59.9, "59s")]
         public void FormatDuration_Seconds(double seconds, string expected)
         {
-            Assert.Equal(expected, RecordingsTableUI.FormatDuration(seconds));
+            Assert.Equal(expected, ParsekTimeFormat.FormatDuration(seconds));
         }
 
         [Theory]
@@ -40,7 +40,7 @@ namespace Parsek.Tests
         [InlineData(3599, "59m 59s")]
         public void FormatDuration_Minutes(double seconds, string expected)
         {
-            Assert.Equal(expected, RecordingsTableUI.FormatDuration(seconds));
+            Assert.Equal(expected, ParsekTimeFormat.FormatDuration(seconds));
         }
 
         [Theory]
@@ -50,7 +50,7 @@ namespace Parsek.Tests
         [InlineData(86400, "4d")]  // KSP calendar: 6h days → 86400s = 4 days
         public void FormatDuration_Hours(double seconds, string expected)
         {
-            Assert.Equal(expected, RecordingsTableUI.FormatDuration(seconds));
+            Assert.Equal(expected, ParsekTimeFormat.FormatDuration(seconds));
         }
     }
 

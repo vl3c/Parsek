@@ -1279,6 +1279,7 @@ namespace Parsek
                 onLoadInProgress = false;
                 LogSidecarLockSummary(SidecarLockRetry.EndScope());
                 SidecarVersionResolution.End("cold-onload");
+                SnapshotQuickRead.End();
                 KerbalLoadRepairDiagnostics.Reset();
                 // Always capture timing exactly once, even on exception.
                 ctx.LoadedRecordingCount = SafeCommittedRecordingCount();
@@ -1653,6 +1654,37 @@ namespace Parsek
         {
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return;
+            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
+                CollectStockFateBookkeepingRecordings(), loadedWorldUT, kind.ToString());
+        }
+
+        /// <summary>
+        /// <c>onPartCouple</c> or <c>onCrewBoardVessel</c>, whatever the recorder state:
+        /// <paramref name="absorbed"/> (the event's <c>from</c> vessel) stops being a vessel of its
+        /// own now. Its predicted endings note it (<see cref="PredictedTouchdownStockFate.NoteMergedAway"/>).
+        /// Never throws.
+        /// </summary>
+        internal static void NoteStockFateVesselMerged(Vessel absorbed, Vessel into, string how)
+        {
+            if (absorbed == null || into == null || ReferenceEquals(absorbed, into) || absorbed.id == Guid.Empty)
+                return;
+            try
+            {
+                PredictedTouchdownStockFate.NoteMergedAway(
+                    CollectStockFateBookkeepingRecordings(),
+                    absorbed.id.ToString("N", CultureInfo.InvariantCulture),
+                    Planetarium.GetUniversalTime(), how, into.vesselName);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(PredictedTouchdownStockFate.LogTag,
+                    $"Merged vessel not noted: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>Every recording in memory the stock-held and merged-away stamps can sit on.</summary>
+        private static List<Recording> CollectStockFateBookkeepingRecordings()
+        {
             var recordings = new List<Recording>(RecordingStore.CommittedRecordings);
             for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
             {
@@ -1663,8 +1695,7 @@ namespace Parsek
             RecordingTree pending = PendingTreeSlot.PendingTree;
             if (pending?.Recordings != null)
                 recordings.AddRange(pending.Recordings.Values);
-            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
-                recordings, loadedWorldUT, kind.ToString());
+            return recordings;
         }
 
         private void OnLoadFlowPlainRewind(OnLoadContext ctx)
@@ -2435,6 +2466,7 @@ namespace Parsek
             // Recording hydration from here to the end of this OnLoad reads the sidecar
             // versions the save names (design-load-restores-the-save.md 4.4).
             SidecarVersionResolution.BeginColdLoad(node);
+            SnapshotQuickRead.BeginColdLoad(coldReason == LoadReconcilePolicy.ColdReasonRewatchReturn);
 
             // A recording file the collector quarantined goes back before hydration when
             // this save names it (design-load-restores-the-save.md 4.5).

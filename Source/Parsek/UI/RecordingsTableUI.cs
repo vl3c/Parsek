@@ -431,9 +431,9 @@ namespace Parsek
         }
 
         // Root-level draw item for unified sorting of groups, chains, and standalone recordings
-        private enum RootItemType { Group, Chain, Recording, VirtualGroup }
+        internal enum RootItemType { Group, Chain, Recording, VirtualGroup }
 
-        private struct RootDrawItem
+        internal struct RootDrawItem
         {
             public double SortKey;
             public string SortName;
@@ -546,6 +546,32 @@ namespace Parsek
         // mirrors lastCanRewind. Logged once per transition so a tree merge
         // doesn't flood the log with one line per branch every frame.
         private Dictionary<int, bool> lastSuppressedTreeBranch = new Dictionary<int, bool>();
+
+        // The unfinished-flight answers of the table pass being drawn, so a row's Rewind and
+        // Re-Fly cells do not walk the career again; null outside one (the Missions tab draws
+        // the same cells).
+        private EffectiveState.RewindSlotClaims rewindPass;
+        // The texts of the drawn rows, kept between passes.
+        private readonly KeptRowTexts rowFigures = new KeptRowTexts();
+        private readonly Dictionary<Recording, RecordingRowTexts> rowTexts =
+            new Dictionary<Recording, RecordingRowTexts>();
+
+        private RecordingRowTexts GetRowTexts(Recording rec)
+        {
+            if (!rowTexts.TryGetValue(rec, out RecordingRowTexts texts))
+                rowTexts[rec] = texts = new RecordingRowTexts();
+            return texts;
+        }
+
+        private readonly EffectiveState.RewindSlotClaims rewindPassStorage = new EffectiveState.RewindSlotClaims();
+
+        // What the first draw of a row, a folder or a block writes once, by kind: opening the
+        // tab draws every row of the career in one frame.
+        private readonly FirstDrawLines rewindCellLines = new FirstDrawLines("Rewind and Forward cells");
+        private readonly FirstDrawLines enclosingRowLines = new FirstDrawLines("time buttons an enclosing row shows");
+        private readonly FirstDrawLines rootBlockLines = new FirstDrawLines("folders that draw the launched vessel's rows");
+        private readonly FirstDrawLines sectionGroupingLines = new FirstDrawLines("section header rebuilds");
+        private readonly FirstDrawLines sectionMapLines = new FirstDrawLines("trees built for the section headers");
 
         // "Shown once" for the Rewind column: the committed index the nearest DRAWN enclosing
         // row (folder or block) offers R / FF to, or -1. A child whose own button would target

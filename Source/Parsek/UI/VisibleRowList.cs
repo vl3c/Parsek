@@ -41,6 +41,9 @@ namespace Parsek
         private int passCount;
         private double passMsSum;
         private double passMsMax;
+        // The slowest single row: says whether a slow pass was slow in one row or outside them.
+        private double rowMsMax;
+        private double rowStartMs;
         // Memory the passes took, and the clean-ups of the game's memory that ran inside one:
         // each stops the game for as long as the whole heap takes to look through.
         private long passBytesSum;
@@ -57,7 +60,8 @@ namespace Parsek
         /// <summary>True when the last Layout left no row out, so every row's rect is real.</summary>
         internal bool DrewEveryRow => window.DrewEveryRow;
 
-        /// <summary>The row the last <see cref="BeginRow"/> asked about is the topmost one in view.</summary>
+        /// <summary>The row the last <see cref="BeginRow"/> asked about is the topmost one whose
+        /// first line of text can be read.</summary>
         internal bool AtFirstRowInView => window.AtFirstRowInView;
 
         /// <summary>Right after BeginScrollView (and the list's own box), on every event.</summary>
@@ -110,12 +114,16 @@ namespace Parsek
             drawingEditedRow = draw && holdsOpenField;
             if (!drawingEditedRow && window.MustDrawRowMoves && Event.current.type == EventType.Layout)
                 editFieldFocus.Take();
+            if (draw)
+                rowStartMs = passWatch.Elapsed.TotalMilliseconds;
             return draw;
         }
 
         /// <summary>After each drawn row, right after its own group has closed.</summary>
         internal void EndRow()
         {
+            double rowMs = passWatch.Elapsed.TotalMilliseconds - rowStartMs;
+            if (rowMs > rowMsMax) rowMsMax = rowMs;
             if (drawingEditedRow)
             {
                 drawingEditedRow = false;
@@ -174,13 +182,14 @@ namespace Parsek
                     string line = $"{logName}: {counts()} " +
                         $"listed={window.TotalRows} drawn={window.DrawnRows} passes={passCount} " +
                         $"passMsAvg={(passMsSum / passCount).ToString("F2", ic)} " +
-                        $"passMsMax={passMsMax.ToString("F2", ic)} " +
+                        $"passMsMax={passMsMax.ToString("F2", ic)} rowMsMax={rowMsMax.ToString("F2", ic)} " +
                         $"passKbAvg={(passBytesSum / 1024d / passCount).ToString("F1", ic)} passGcs={passGcCount}";
                     passBytesSum = 0;
                     passGcCount = 0;
                     passCount = 0;
                     passMsSum = 0d;
                     passMsMax = 0d;
+                    rowMsMax = 0d;
                     return line;
                 }, 5.0);
         }
