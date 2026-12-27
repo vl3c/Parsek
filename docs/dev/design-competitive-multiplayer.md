@@ -2405,8 +2405,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   How it is built (R3W-11, R3W-12), as rules for the player:
   - The map and the Tracking Station show every leftover from the moment its flight is over, wherever it is.
     Nothing is loaded for that: the mission's file says the last orbit or the last place on the ground.
-  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 150 km on, and a
-    ghost is drawn from 120 km on.
+  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 80 km on, and a
+    ghost is drawn from 50 km on.
   - A craft on its way out of a planet's or moon's reach is shown until it crosses the edge of that reach
     (the sphere of influence) and is gone from there: no shared file says where it goes next. A moon it
     would meet on its orbit is not seen either; its owner's game shows both.
