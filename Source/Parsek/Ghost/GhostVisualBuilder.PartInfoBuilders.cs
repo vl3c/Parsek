@@ -596,6 +596,7 @@ namespace Parsek
                 var sampledStates = SampleLadderStates(prefab, animationGroupDeployAnimName, null);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     prefab, sampledStates, modelNodeTransform, persistentId, partName, "AnimationGroup", logUnresolved: true);
+                if (deployableInfo != null) deployableInfo.poseClip = animationGroupDeployAnimName;
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
@@ -635,6 +636,8 @@ namespace Parsek
                 {
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, stop ?? 1f);
                     CaptureStoppedStartPose(deployableInfo, prefab, standaloneAnimateGenericAnimName, partName, persistentId);
+                    deployableInfo.poseClip = standaloneAnimateGenericAnimName;
+                    deployableInfo.poseClipStop = stop;
                 }
             }
 

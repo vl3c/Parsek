@@ -246,7 +246,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 - The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost.
 - One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for.
-- Karbonite's generator keeps its red lamp and dim vents while it runs (GHOST-STOWED-LAMP-LENS-LIT, same cause).
+- Karbonite's generator keeps its red lamp and dim vents while it runs; expected fixed with GHOST-STOWED-LAMP-LENS-LIT (2026-12-27), to be seen in PP-67.
 - Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -478,12 +478,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## GHOST-STOWED-LAMP-LENS-LIT: the lens of a folded lamp shines on its ghost [FILED 2026-12-25 from PP-75; ghost visuals, low; OPEN]
+## ~~GHOST-STOWED-LAMP-LENS-LIT~~: the lens of a folded lamp shone on its ghost [FILED 2026-12-25 from PP-75; FIXED 2026-12-27, not flown yet: PP-75 and PP-67 would prove it; ghost visuals, low]
 
-- What the player sees: Bluedog's Apollo EVA floodlight, folded and off, has a dark lens; its ghost's lens is white. Deployed it matches (PP-35).
-- Cause: the part's one clip turns the arm and also drives the lens colour. A clip that moves transforms is left to the pose sampling (`skippedMovesTransforms=1`, `colorsWritten=0`), so the folded lens colour is never written and the ghost keeps the model's own. Not from Firefly.
-- Also seen 2026-12-25 (PP-67): Karbonite's generator (`KA.Generator.250.01`), whose `Toggle` clip turns a lever and lights a green lamp and the vents; its ghost turns the lever and keeps the red lamp and the dim vents.
-- Proposed: write the colours of such a clip at rest too, and move them with the pose.
+- What was seen: Bluedog's Apollo EVA floodlight, folded and off, has a dark lens; its ghost's lens was white. Deployed it matches (PP-35).
+- Cause: the part's one clip turns the arm and also drives the lens colour. `SampleAnimationRestState` read no colours of a clip that moves transforms and `ApplyAnimationRestStates` skipped it (`skippedMovesTransforms=1`, `colorsWritten=0`), while the pose sampling writes transforms only.
+- Fixed: where the ghost's deploy info plays that very clip (`DeployableGhostInfo.poseClip`, `FindPoseClipInfo`), the clip's colours are written at rest and move with the pose, up to a saved deploy limit. It covers a `ModuleAnimateGeneric` (one or several on a part) and a `ModuleAnimationGroup`. The build line counts them (`poseClips=`).
+- Left as before: a clip that stock stops at start (the part stands in the model's own colours until it first plays), cargo bay doors, solar panels, gear and ladders whose clip also drives a colour (none seen). A colour runs evenly between the clip's two ends, not by its own keys.
+- To check: Karbonite's generator (`KA.Generator.250.01`, PP-67), whose `Toggle` clip turns a lever and lights a green lamp and the vents. Its part config is not in the repo, so which module plays the clip is not confirmed; it is fixed if it is one of the two above.
 
 ---
 
