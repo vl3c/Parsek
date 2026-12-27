@@ -466,6 +466,15 @@ class RunnerSetterTests(unittest.TestCase):
         self.assertTrue(self.control._ascent.enabled)
         self.assertEqual([], self.lines)
 
+    def test_a_skip_left_on_by_an_earlier_flight_is_turned_off_before_the_engage(self):
+        self.control._ascent = _FakeAscent()
+        self.control._ascent.skip_circularization = True
+        self.control.perform(Action(mlib.ACTION_MJ_ENGAGE_ASCENT))
+        self.assertFalse(self.control._ascent.skip_circularization)
+        self.assertTrue(self.control._ascent.enabled)
+        self.assertTrue(any("from an earlier flight of this KSP copy: turned off" in l
+                            for l in self.lines), self.lines)
+
 
 if __name__ == "__main__":
     unittest.main()
