@@ -938,7 +938,7 @@ namespace Parsek.Tests.Logistics
             }
         }
 
-        private sealed class SlotProbe : IDeliveryCapacityProbe
+        private sealed class SlotProbe : StoredPartsProbe, IDeliveryCapacityProbe
         {
             internal int Slots;
             internal double Fuel;
@@ -946,7 +946,7 @@ namespace Parsek.Tests.Logistics
             public double ProbeResourceFreeCapacity(string resourceName) => resourceName == LF ? Fuel : 0.0;
             public InventorySlotAddress ProbeFirstEmptyInventorySlot() =>
                 Slots > 0 ? new InventorySlotAddress(1, 0, Slots) : InventorySlotAddress.None;
-            public void ConsumeInventorySlot(InventorySlotAddress address) => Slots--;
+            protected override void OnSlotTaken(InventorySlotAddress address) => Slots--;
             public int ProbeInventoryStackableQuantity(InventoryPayloadItem item) => 1;
             public int ProbeInventoryUnitsThatFit(InventoryPayloadItem item, int requestedUnits) => requestedUnits;
             public void ConsumeInventoryCapacity(InventoryPayloadItem item, int units) { }

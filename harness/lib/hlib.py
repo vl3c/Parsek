@@ -919,7 +919,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     RouteCreationService funnel) plus the three row operations, dispatched by an
     #     `action=` arg the way KscAction dispatches its sub-actions:
     #     create / send-once / pause / activate / link / unlink / set-cadence / rescan /
-    #     delete / trim / sections / goto / watch / cancel (create also takes the optional
+    #     delete / trim / sections / goto / watch / cancel / cargo (create also takes the optional
     #     trim args `start=` / `end=`)
     #     (ROUTECOMMAND_ACTIONS is the mirrored tuple, pinned against the C# KnownActions).
     # Both SINGLE-PHASE (synchronous state mutation, read-back is a final answer), so
@@ -3790,7 +3790,7 @@ LISTHANDLES_ROUTE_LOG_KEYS: Tuple[str, ...] = (
     "segment", "pendingStop", "cycleStartUT", "pendingDeliveryUT", "sendOnce", "pauseAfter",
     "origin", "stops", "stopPids", "stopFired", "dispatched", "debited", "pickedUp",
     "delivered", "paused", "resumed", "held", "sources", "sourceIds", "sourceEpochs",
-    "sourceDrift",
+    "sourceDrift", "cargo",
 )
 
 # `ListHandles kind=timeline` (TL-1) writes one summary Info line, `listhandles timeline
@@ -4144,13 +4144,13 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the fourteen the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the fifteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections", "goto", "watch", "cancel")
+    "delete", "trim", "sections", "goto", "watch", "cancel", "cargo")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
@@ -16592,6 +16592,12 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "trim-route-dormant": "driver-gate",
     "trim-source-missing": "driver-gate",
     "trim-breaks-link": "driver-gate",
+    # The cargo settings (`action=cargo`). Arg half: `item=` / `deliver=` / `spaces=` / `stop=`
+    # missing or misspelled, or an item no stop of the route delivers. Gate half: the item
+    # already has the values asked for.
+    "cargo-arg-invalid": "driver-arg",
+    "cargo-item-unknown": "driver-arg",
+    "cargo-unchanged": "driver-gate",
     # The editor scene route. Arg half: the spec named something wrong (a facility, a
     # craft that is not in either Ships folder or the stock craft, a site this editor does
     # not offer). Gate half: the run is in a state the click does not drive - the wrong
@@ -17189,7 +17195,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
     "load-fault-arg-invalid", "load-fault-not-from-main-menu",
-    "cadence-arg-invalid", "cadence-arg-missing",
+    "cadence-arg-invalid", "cadence-arg-missing", "cargo-arg-invalid",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",
     "drivevessel-settle-arg-conflict", "drivevessel-settle-arg-invalid",

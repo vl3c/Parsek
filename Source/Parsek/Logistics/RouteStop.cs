@@ -22,6 +22,14 @@ namespace Parsek.Logistics
         public List<InventoryPayloadItem> InventoryDeliveryManifest;
 
         /// <summary>
+        /// What the player chose for this stop's deliveries: items left out, and how many
+        /// inventory spaces a part type may fill. Null while everything is at its default
+        /// (deliver, one space per part type); read it through <see cref="RouteCargoSettings"/>'s
+        /// static helpers.
+        /// </summary>
+        internal RouteCargoSettings CargoSettings;
+
+        /// <summary>
         /// M3 pickup-direction resource amounts (plan D8): the exact mirror of
         /// <see cref="DeliveryManifest"/> for cargo that flowed FROM this stop's
         /// endpoint ONTO the transport across the connection window (the

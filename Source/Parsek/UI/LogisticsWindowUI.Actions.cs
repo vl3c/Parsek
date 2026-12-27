@@ -32,7 +32,7 @@ namespace Parsek
             bool routeStateMutated =
                 pendingPause != null || pendingCancelSend != null
                 || pendingActivate != null || pendingSendOnce != null
-                || pendingCadenceRoute != null;
+                || pendingCadenceRoute != null || pendingCargoRoute != null;
 
             if (pendingPause != null)
             {
@@ -132,6 +132,16 @@ namespace Parsek
                     $"Logistics: Priority route={ShortId(pendingPriorityRoute.Id)} value={pendingPriorityValue} " +
                     $"result={(changed ? "applied" : "unchanged")}");
             }
+            if (pendingCargoRoute != null)
+            {
+                // RouteCargoConfig logs the change.
+                if (pendingCargoSpaces > 0)
+                    RouteCargoConfig.SetSpaces(
+                        pendingCargoRoute, pendingCargoRow.StopIndex, pendingCargoRow.Item, pendingCargoSpaces);
+                else
+                    RouteCargoConfig.SetDelivers(pendingCargoRoute, pendingCargoRow.StopIndex,
+                        pendingCargoRow.Item, pendingCargoRow.IsPart, pendingCargoDeliver);
+            }
             if (pendingDismissTreeId != null)
             {
                 // M6 candidate intent helper: pure UI-intent mutation (no route /
@@ -185,6 +195,7 @@ namespace Parsek
             if (pendingCreate != null) return "logistics-create-route";
             if (pendingCadenceRoute != null) return "logistics-cadence";
             if (pendingPriorityRoute != null) return "logistics-priority";
+            if (pendingCargoRoute != null) return "logistics-cargo";
             if (pendingDismissTreeId != null) return "logistics-dismiss-candidate";
             if (pendingRestoreTreeId != null) return "logistics-restore-candidate";
             return null;
@@ -204,6 +215,8 @@ namespace Parsek
             pendingCadenceMultiplier = 0;
             pendingPriorityRoute = null;
             pendingPriorityValue = 0;
+            pendingCargoRoute = null;
+            pendingCargoRow = null;
             pendingDismissTreeId = null;
             pendingDismissLabel = null;
             pendingRestoreTreeId = null;

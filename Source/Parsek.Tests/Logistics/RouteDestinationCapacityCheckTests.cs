@@ -17,7 +17,7 @@ namespace Parsek.Tests.Logistics
     public class RouteDestinationCapacityCheckTests
     {
         /// <summary>Same scripted-probe shape as RouteDeliveryPlannerTests.</summary>
-        private sealed class FakeProbe : IDeliveryCapacityProbe
+        private sealed class FakeProbe : StoredPartsProbe, IDeliveryCapacityProbe
         {
             public Dictionary<string, double> ResourceCapacity = new Dictionary<string, double>();
             public List<InventorySlotAddress> SlotQueue = new List<InventorySlotAddress>();
@@ -31,7 +31,7 @@ namespace Parsek.Tests.Logistics
             public InventorySlotAddress ProbeFirstEmptyInventorySlot()
                 => SlotQueue.Count == 0 ? InventorySlotAddress.None : SlotQueue[0];
 
-            public void ConsumeInventorySlot(InventorySlotAddress address)
+            protected override void OnSlotTaken(InventorySlotAddress address)
             {
                 if (SlotQueue.Count > 0 && SlotQueue[0].Equals(address))
                     SlotQueue.RemoveAt(0);

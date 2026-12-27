@@ -24,7 +24,7 @@ namespace Parsek.Tests.Logistics
     {
         private const uint CompositePid = 777u;
 
-        private sealed class FakeProbe : IDeliveryCapacityProbe
+        private sealed class FakeProbe : StoredPartsProbe, IDeliveryCapacityProbe
         {
             public readonly Dictionary<string, double> Free = new Dictionary<string, double>();
 
@@ -32,7 +32,7 @@ namespace Parsek.Tests.Logistics
                 => resourceName != null && Free.TryGetValue(resourceName, out double v) ? v : 0.0;
 
             public InventorySlotAddress ProbeFirstEmptyInventorySlot() => InventorySlotAddress.None;
-            public void ConsumeInventorySlot(InventorySlotAddress address) { }
+            protected override void OnSlotTaken(InventorySlotAddress address) { }
             public int ProbeInventoryStackableQuantity(InventoryPayloadItem item) => 1;
             public int ProbeInventoryUnitsThatFit(InventoryPayloadItem item, int requestedUnits) => 0;
             public void ConsumeInventoryCapacity(InventoryPayloadItem item, int units) { }

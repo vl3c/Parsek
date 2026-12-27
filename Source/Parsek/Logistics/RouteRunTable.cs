@@ -389,6 +389,7 @@ namespace Parsek.Logistics
                 && a.RouteStopIndex == b.RouteStopIndex
                 && a.RouteOriginVesselPid == b.RouteOriginVesselPid
                 && a.RouteSendOnce == b.RouteSendOnce
+                && a.RoutePartsCounted == b.RoutePartsCounted
                 && a.CatchUpUT == b.CatchUpUT
                 && string.Equals(a.RouteId, b.RouteId, StringComparison.Ordinal)
                 && string.Equals(a.RouteEndpointReason ?? "", b.RouteEndpointReason ?? "", StringComparison.Ordinal)
