@@ -69,6 +69,25 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FAR-WATCH-HANDBACK-LOW-SHIP-LOCKED: a low landed ship stays locked for 90 s after a far watch~~ [FOUND 2026-12-27 by the first flight on a copy of the owner's install; far watch, high; FIXED 2026-12-27, not flown]
+
+- A landed one-part ship on Kerbin, whose root rests 0.013 m up, came back from a 40 s far watch at 0.708 m over the ground. That is over the 0.5 m bound, so it was kept on rails with its controls locked for the whole wait (30 s) and the whole hold (60 s), although the ground was right from the first tick.
+- Cause: stock raises it. `Vessel.Load` gives every landed ship `getCorrectedLandedAltitude`, the larger of its saved altitude and the calculated surface (`PQS.GetSurfaceHeight`): 991.23 m became 992.01 m. The game's own first load of that save did it too, before any far watch: 991.26 m in the save, 992.0 m loaded, 991.23 m once it had dropped. The ground a ship stands on is the flat triangles of the deepest tile, and on domed land they lie lower than that surface. No mod and no coarse tile is needed: the height was the same at tick 1, 100 and 1500, while the tiles went from 176 to 256. Any install does it, to any landed ship whose root is lower than the calculated surface at its place: probes, rovers, single parts. A lander's root is some metres up and is never raised, which is why no flight showed it before.
+- Stock lets such a ship drop from there at every load near it (`GoOffRails` skips its ground check for a landed ship on unchanged terrain levels). Parsek puts it on the ground instead.
+- Fix: how far the ship is from the ground says nothing about the ground. Once every kept tile was checked and the ground stands still for 1.5 s, the ship is put at its rest height, up or down, and released (`FarWatchGroundSettle`). A ship that stood on a building or a runway that is not there yet waits 5 s for it; ground that keeps moving 10 s at the most; only tilted ground that cannot be checked yet, or none, has no limit. Stock's full rebuild runs only when the tiles could not be checked, and at once. `design-far-watch.md` 7.2 step 6.
+- The placement line now has `calculatedGroundAltM` (a raised ship has the same `altBeforeM`) and `sideM` (how far from its place along the ground).
+- Tests: `FarWatchGroundMismatchTests`. No committed fixture has such a ship, so the lane is a local one on a private save.
+
+---
+
+## ~~FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT: no far watch from a ship with a docking port built onto another part, or near one~~ [FOUND 2026-12-27 by the same round of flights; far watch, medium; FIXED 2026-12-27, not flown]
+
+- A watch from a landed probe on the Mun was refused with `DockingCapture`, because of a rover of the same mission 85 m away. Both stood still and nothing was docking.
+- Cause: the check took the port state `PreAttached` for a capture. It is the resting state of a port whose docking side was joined to another part in the editor (`ModuleDockingNode.lateFSMStart` starts there), and it lasts until the player presses Undock. So every ship built that way, a lander on its mother ship for one, and every ship with one of those loaded nearby was refused for good, on the ground and in orbit.
+- Fix: only `Acquire` and `Acquire (dockee)`, where the magnet pulls, are a capture (`FarWatchShipSafety.IsDockingCaptureState`). Tests: `FarWatchShipSafetyTests`.
+
+---
+
 ## ~~FAR-WATCH-HANDBACK-GROUND-TILTED: a landed ship is put back in the ground after a far watch and thrown up~~ [FOUND 2026-12-27 by the test flights CLG-2 and CLG-3; far watch, high; FIXED 2026-12-27, flown green in FW-42 `2026-12-27_1948`]
 
 - A lander on the Mun watched a looped ghost in Mun orbit for 220 s. Back at the ship it stood 1.7 m in the ground (rest height 4.108 m, then 2.415 m) and was thrown up at 25 m/s; the same in a second flight, and 0.54 m on Duna after 15 s.
@@ -76,8 +95,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Proof: that tilt times the ship's distance from its tile's centre is the error in all four flights: 220.3 s, 0.571 degrees, 170 m, 1.69 m; 223.0 s, 1.72 m; Duna 15.3 s, 0.54 m; Duna 6.5 s, 0.23 m. When the watch went to another planet or moon the ground was built anew and the ship was right to 0.1 m. The error grows with the time away: an hour on the Mun would be 28 m.
 - The Duna ship that was 0.23 m off was under the 0.5 m bound, so it was lifted onto the tilted ground and its altitude was saved that way until the next hand-back.
 - Stock then let the ship go in the ground: `Vessel.GoOffRails` skips its ground check for a landed ship whose stored terrain levels equal the planet's.
-- Fix: whenever the watch is back in the rotating frame of a planet, tiles that do not have the planet's rotation get it, with stock's own position correction after (`FarWatchTerrainAlign`; line `kept ground turned back to the body`). Second layer: a ship is not released while its ground is over 0.5 m from its rest height (`FarWatchHandbackGround.IsOffItsGround`). The tiles are checked again, after 2 s stock builds the ground anew once, and after 30 s the ship stays on rails where it was saved until the ground is right. After 60 s more on ground that is there and stays off, it is put on that ground and released.
-- A root part that rests about 0.1 m up (a landed probe) comes back a few centimetres under its surface, where stock's ray from the root misses it or reads what is below a runway. The height is therefore signed and read over the whole column of the root (`ReadGroundHeight`), and such a ship is lifted and released. The highest surface within 0.25 m of the rest height counts, so a slab wins over the terrain just under it. No committed fixture has a landed ship with a root that low (the lowest that is no debris, flag or kerbal is over 0.4 m), so this case has unit tests and no lane.
+- Fix: whenever the watch is back in the rotating frame of a planet, tiles that do not have the planet's rotation get it, with stock's own position correction after (`FarWatchTerrainAlign`; line `kept ground turned back to the body`). Second layer: a ship is not released while its ground is over 0.5 m from its rest height (`FarWatchHandbackGround.IsOffItsGround`). How long it waits was changed the same day: FAR-WATCH-HANDBACK-LOW-SHIP-LOCKED.
+- A root part that rests about 0.1 m up (a landed probe) comes back a few centimetres under its surface, where stock's ray from the root misses it or reads what is below a runway. The height is therefore signed and read over the whole column of the root (`ReadGround`), and such a ship is lifted and released. The highest surface within 0.25 m of the rest height counts, so a slab wins over the terrain just under it. No committed fixture has a landed ship with a root that low (the lowest that is no debris, flag or kerbal is over 0.4 m), so this case has unit tests and no lane.
 - Not from here: the exit of a Mission Rewatch loads a save, which builds all ground anew (`PSystemSetup.OnSceneChange`), and a time jump beside the ship does not turn the planet in the rotating frame (`CBUpdate` moves `Planetarium.InverseRotAngle`). A jump or warp during a far watch adds to the time away and is covered.
 - Tests: `FarWatchTerrainAlignTests`, `FarWatchGroundMismatchTests`.
 

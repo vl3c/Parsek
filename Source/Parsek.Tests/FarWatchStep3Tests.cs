@@ -120,6 +120,24 @@ namespace Parsek.Tests
             Assert.Equal("stock text", FarWatchShipSafety.HoverText(v.Reason, "stock text"));
         }
 
+        // catches: every ship with a docking port built onto another part in the editor, and every
+        // ship beside one, refused for good (the owner's Mun probe beside its rover).
+        [Theory]
+        [InlineData("Acquire", true)]
+        [InlineData("Acquire (dockee)", true)]
+        [InlineData("PreAttached", false)]
+        [InlineData("Ready", false)]
+        [InlineData("Docked (docker)", false)]
+        [InlineData("Docked (dockee)", false)]
+        [InlineData("Docked (same vessel)", false)]
+        [InlineData("Disengage", false)]
+        [InlineData("Disabled", false)]
+        [InlineData(null, false)]
+        public void OnlyAPortThatPulls_IsADockingCapture(string state, bool capture)
+        {
+            Assert.Equal(capture, FarWatchShipSafety.IsDockingCaptureState(state));
+        }
+
         [Fact]
         public void DockingCapture_OnShipOrExposed_Refuses()
         {

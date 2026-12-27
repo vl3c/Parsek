@@ -99,13 +99,13 @@ namespace Parsek.Tests
             string dir = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Controllers");
             string main = SourceScanText.ReadCode(Path.Combine(dir, "FarWatchController.cs"));
             string tick = FarWatchSource.Body(main, "internal void Tick()");
-            Assert.Matches(@"if \(terrainAlign\.Tick\(\)\)\s*terrainReadyTicks = 0;[\s\S]*TickTeardown\(\);", tick);
+            Assert.Matches(@"if \(terrainAlign\.Tick\(\)\)\s*\{\s*terrainReadyTicks = 0;[\s\S]*TickTeardown\(\);", tick);
             string reset = FarWatchSource.Body(main, "private void ResetPerWatchState()");
             Assert.Contains("terrainAlign.Clear();", reset);
             Assert.Contains("groundRebuilt = false;", reset);
             string hold = FarWatchSource.Body(SourceScanText.ReadCode(Path.Combine(dir, "FarWatchController.HandbackGround.cs")),
                 "private void TickGroundHold()");
-            Assert.Matches(@"terrainAlign\.Tick\(\)\)\s*groundHoldReadyTicks = 0;[\s\S]*RaycastGroundUnder\(", hold);
+            Assert.Matches(@"terrainAlign\.Tick\(\)\)\s*\{\s*groundHoldReadyTicks = 0;[\s\S]*RaycastGroundUnder\(", hold);
             string align = SourceScanText.ReadCode(Path.Combine(dir, "FarWatchTerrainAlign.cs"));
             Assert.Matches(@"q\.quadTransform\.rotation = rotation;[\s\S]*preciseUpdate\.Invoke\(sphere, null\);", align);
         }
@@ -131,10 +131,24 @@ namespace Parsek.Tests
         /// <summary>The height the controller reads: stock's ray from the root, then every other surface in its column.</summary>
         private static double Read(double rest, double lowerRay, params double[] surfaces)
         {
-            double best = lowerRay >= 0.0 ? lowerRay : double.NaN;
+            var pick = new FarWatchGroundPick(rest, true);
+            if (lowerRay >= 0.0)
+                pick.Add(lowerRay, true);
             foreach (double s in surfaces)
-                best = FarWatchHandbackGround.PickSurface(rest, best, s);
-            return best;
+                pick.Add(s, true);
+            return pick.Height;
+        }
+
+        /// <summary>Ticks on the same ground until the ship is put on it; -1 = never in a minute.</summary>
+        private static int TicksToSettle(double rest, Func<int, double> height, bool foundTerrain = true,
+            bool stoodOnTerrain = true, bool tiltRuledOut = true)
+        {
+            var settle = new FarWatchGroundSettle();
+            for (int tick = 1; tick <= 3000; tick++)
+                if (settle.Step(Kind(rest, height(tick)), height(tick), foundTerrain, stoodOnTerrain, tiltRuledOut)
+                    == FarWatchGroundVerdict.SettleAsItIs)
+                    return tick;
+            return -1;
         }
 
         // catches: the release that threw the ships (too low), its mirror (too high: it falls),
@@ -218,20 +232,95 @@ namespace Parsek.Tests
             Assert.Equal(2.40, Read(2.00, 1.50, 1.50, 2.40), 9);
         }
 
-        // catches: a ship locked for good on ground that is there and stays off, one released
-        // before everything was tried, and one released over no ground.
-        [Fact]
-        public void TheHold_EndsOnGroundThatStaysAsItIs_NeverWithoutGround()
+        // catches: the flown lock (LR-LOCAL-2, a one-part ship on Kerbin): stock's Vessel.Load
+        // raised it 0.78 m to the calculated surface, the ground was right from the first tick, and
+        // the ship was kept on rails for 90 s. Mirror: a ship far under right ground is lifted.
+        [Theory]
+        [InlineData(0.013, 0.708, -0.695)]
+        [InlineData(0.0995, 1.4, -1.3005)]
+        [InlineData(4.108, 2.415, 1.693)]
+        [InlineData(4.108, -28.0, 32.108)]
+        public void OnRightGround_TheShipGoesToItsRestHeight_InASecondAndAHalf(double rest, double now, double delta)
         {
-            const int hold = FarWatchHandbackGround.GroundHoldGiveUpTicks, steady = FarWatchHandbackGround.GroundSteadyTicks;
-            Assert.True(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold, steady, true));
-            Assert.False(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold - 1, steady, true));
-            Assert.False(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold, steady - 1, true));
-            Assert.False(FarWatchHandbackGround.ShouldSettleOnGroundAsItIs(hold, steady, false));
-            Assert.Equal(1.693, FarWatchHandbackGround.PlaceOnGroundAsItIs(4.108, 2.415).DeltaMeters, 9);
-            Assert.Equal(-3.1, FarWatchHandbackGround.PlaceOnGroundAsItIs(0.1, 3.2).DeltaMeters, 9);
-            Assert.Equal(32.108, FarWatchHandbackGround.PlaceOnGroundAsItIs(4.108, -28.0).DeltaMeters, 9);
+            Assert.Equal(FarWatchGroundSettle.TerrainTicks, TicksToSettle(rest, t => now));
+            Assert.True(FarWatchGroundSettle.TerrainTicks <= 100);
+            Assert.Equal(delta, FarWatchHandbackGround.PlaceOnGroundAsItIs(rest, now).DeltaMeters, 9);
+        }
+
+        // catches: a release on tilted tiles, over no ground at all, or on ground still moving.
+        [Fact]
+        public void TiltedOrMissingGround_IsWaitedForWithoutEnd_AndMovingGroundUntilItIsStill()
+        {
+            Assert.Equal(-1, TicksToSettle(4.108, t => 2.415, tiltRuledOut: false));
+            Assert.Equal(-1, TicksToSettle(4.108, t => double.NaN));
             Assert.Equal(FarWatchGroundPlacement.NoGroundHit, FarWatchHandbackGround.PlaceOnGroundAsItIs(4.108, double.NaN).Kind);
+            // It moves for 60 ticks (0.05 m each, so tick by tick it looks still), then stands.
+            int still = TicksToSettle(0.1, t => 1.0 + 0.05 * Math.Min(t, 60));
+            Assert.InRange(still, 60 + FarWatchGroundSettle.TerrainTicks - 2, 60 + FarWatchGroundSettle.TerrainTicks);
+            // One gap and it counts from there.
+            Assert.Equal(40 + FarWatchGroundSettle.TerrainTicks, TicksToSettle(0.1, t => t == 40 ? double.NaN : 1.0));
+        }
+
+        // catches: the controls locked for longer than ten seconds by ground that is there.
+        [Fact]
+        public void GroundThatIsThere_NeverHoldsAShipLongerThanTenSeconds()
+        {
+            Assert.Equal(FarWatchGroundSettle.MaxTicks, TicksToSettle(0.1, t => t % 2 == 0 ? 1.0 : 1.3));
+            // In and out of the bound from tick to tick: no ten good ticks in a row ever come.
+            Assert.InRange(TicksToSettle(0.1, t => t % 2 == 0 ? 0.55 : 0.65), 1, FarWatchGroundSettle.MaxTicks + 1);
+            Assert.True(FarWatchGroundSettle.MaxTicks <= 500 && FarWatchGroundSettle.MaxTicks < FarWatchController.TerrainWaitMaxTicks);
+        }
+
+        // catches: a ship put on the terrain under a runway or a base that is still loading, also
+        // under a slab thinner than the bound, and one held there for good when it never comes.
+        [Theory]
+        [InlineData(2.0, 5.2)]
+        [InlineData(2.0, 2.3)]
+        public void ABuildingThatIsNotBackYet_IsWaitedFor_FiveSeconds(double rest, double terrain)
+        {
+            Assert.Equal(FarWatchGroundSettle.OtherTicks, TicksToSettle(rest, t => terrain, foundTerrain: true, stoodOnTerrain: false));
+            Assert.True(FarWatchGroundSettle.OtherTicks <= 250);
+            // It comes back in the meantime: the ordinary release.
+            var settle = new FarWatchGroundSettle();
+            for (int t = 0; t < 200; t++)
+                Assert.Equal(FarWatchGroundVerdict.Wait, settle.Step(Kind(rest, terrain), terrain, true, false, true));
+            Assert.Equal(FarWatchGroundVerdict.Right, settle.Step(Kind(rest, rest + 0.1), rest + 0.1, false, false, true));
+            // Mirror: only a building is found where the ship stood on terrain.
+            Assert.Equal(FarWatchGroundSettle.OtherTicks, TicksToSettle(rest, t => terrain, foundTerrain: false, stoodOnTerrain: true));
+        }
+
+        // catches: a pipe or a rock that is closer to the rest height taken for the terrain the ship
+        // stood on, after stock raised the ship; and the parts of a base under the ground put
+        // before the ground, for a ship that stood on its floor.
+        [Fact]
+        public void TerrainGoesFirst_OnlyForAShipThatStoodOnIt()
+        {
+            var onTerrain = new FarWatchGroundPick(0.1, true);
+            onTerrain.Add(0.3, false);
+            onTerrain.Add(0.9, true);
+            onTerrain.Add(0.2, false);
+            Assert.True(onTerrain.OnTerrain);
+            Assert.Equal(0.9, onTerrain.Height, 9);
+            var onBase = new FarWatchGroundPick(2.0, false);
+            onBase.Add(5.0, false);
+            onBase.Add(2.3, true);
+            onBase.Add(double.NaN, false);
+            Assert.True(onBase.OnTerrain);
+            Assert.Equal(2.3, onBase.Height, 9);
+            onBase.Add(2.05, false);
+            Assert.False(onBase.OnTerrain);
+        }
+
+        // catches: a splashed, flying or unpacked ship, or the end spawn's vessel (no rest
+        // height), made to wait.
+        [Fact]
+        public void AShipThatIsNotPlaced_NeverWaits()
+        {
+            foreach (FarWatchGroundPlacement kind in new[] { FarWatchGroundPlacement.NotLanded, FarWatchGroundPlacement.NotPacked,
+                FarWatchGroundPlacement.NoRestHeight })
+                Assert.Equal(FarWatchGroundVerdict.Right, new FarWatchGroundSettle().Step(kind, double.NaN, false, true, false));
+            // An ordinary reload offset is released as before, whatever the check of the tiles said.
+            Assert.Equal(FarWatchGroundVerdict.Right, new FarWatchGroundSettle().Step(Kind(4.963, 4.733), 4.733, true, true, false));
         }
 
         // catches: the height read under the center of mass (RaycastGroundUnder) instead of the
@@ -240,15 +329,13 @@ namespace Parsek.Tests
         public void TheHeightRead_IsTheRootsOwnColumn()
         {
             string ground = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.HandbackGround.cs"));
-            string read = FarWatchSource.Body(ground, "private static double ReadGroundHeight(");
+            string read = FarWatchSource.Body(ground, "private FarWatchGroundPick ReadGround(");
             Assert.Matches(@"GetHeightFromTerrain\(true\)[\s\S]*GroundNearAboveMeters, false\)[\s\S]*IsWithinPlacement\([\s\S]*GroundRayStartMeters, true\)", read);
-            string column = FarWatchSource.Body(ground, "private static double PickSurfaceUnder(");
+            string column = FarWatchSource.Body(ground, "private static void AddSurfacesUnder(");
             Assert.Contains("v.vesselTransform.position", column);
-            Assert.Matches(@"!terrainOnly \|\| hits\[i\]\.collider\.GetComponentInParent<PQ>\(\) != null", column);
-            Assert.Contains("ReadGroundHeight(v, restHeight)", FarWatchSource.Body(ground, "private bool StepGroundMismatch("));
-            Assert.Matches(@"if \(near < 0\.0\)\s*shipRestHeight = near;", FarWatchSource.Body(ground, "private void CaptureShipRestHeight()"));
-            string hold = FarWatchSource.Body(ground, "private void TickGroundHold()");
-            Assert.Matches(@"ShouldSettleOnGroundAsItIs\([\s\S]*EndGroundHold\(\);\s*PlaceShipForRelease\(v, restNow, true\);", hold);
+            Assert.Contains("if (!terrainOnly || terrain)", column);
+            Assert.Contains("ReadGround(v, restHeight)", FarWatchSource.Body(ground, "private FarWatchGroundVerdict StepGround("));
+            Assert.Matches(@"if \(near < 0\.0\)\s*\{\s*shipRestHeight = near;\s*shipRestOnTerrain = nearTerrain;", FarWatchSource.Body(ground, "private void CaptureShipRestHeight()"));
         }
 
         // catches: a hold for a ship the placement handles, one afloat, flying or in physics, or
@@ -264,18 +351,35 @@ namespace Parsek.Tests
             Assert.False(FarWatchHandbackGround.IsOffItsGround(Kind(double.NaN, 2.415)));
         }
 
-        // catches: a rebuild before the realign had its chance, one every tick, or none.
+        // catches: a rebuild of ground that was checked and is right, one every tick, or none (or
+        // one after a long wait) when the tiles could not be checked.
         [Fact]
-        public void TheGround_IsRealignedFirst_ThenBuiltAnewOnce()
+        public void TheGround_IsCheckedAgain_AndBuiltAnewOnlyWhenItCouldNotBe()
         {
-            int n = FarWatchHandbackGround.GroundRebuildAfterTicks;
-            Assert.Equal(FarWatchGroundFixStep.None, FarWatchHandbackGround.DecideGroundFix(false, 0, false));
-            Assert.Equal(FarWatchGroundFixStep.Realign, FarWatchHandbackGround.DecideGroundFix(true, 1, false));
-            Assert.Equal(FarWatchGroundFixStep.Wait, FarWatchHandbackGround.DecideGroundFix(true, n - 1, false));
-            Assert.Equal(FarWatchGroundFixStep.Rebuild, FarWatchHandbackGround.DecideGroundFix(true, n, false));
-            Assert.Equal(FarWatchGroundFixStep.Wait, FarWatchHandbackGround.DecideGroundFix(true, n + 1, true));
-            // The rebuild (about 2 s) and ten good ticks after it fit in the wait well before its limit.
-            Assert.True(n + 500 < FarWatchController.TerrainWaitMaxTicks);
+            Assert.Equal(FarWatchGroundFixStep.None, FarWatchHandbackGround.DecideGroundFix(false, 0, true, false));
+            Assert.Equal(FarWatchGroundFixStep.Realign, FarWatchHandbackGround.DecideGroundFix(true, 1, false, false));
+            Assert.Equal(FarWatchGroundFixStep.Wait, FarWatchHandbackGround.DecideGroundFix(true, 2, false, false));
+            Assert.Equal(FarWatchGroundFixStep.Wait, FarWatchHandbackGround.DecideGroundFix(true, 1000, false, false));
+            Assert.Equal(FarWatchGroundFixStep.Rebuild, FarWatchHandbackGround.DecideGroundFix(true, 1, true, false));
+            Assert.Equal(FarWatchGroundFixStep.Rebuild, FarWatchHandbackGround.DecideGroundFix(true, 2, true, false));
+            Assert.Equal(FarWatchGroundFixStep.Wait, FarWatchHandbackGround.DecideGroundFix(true, 3, true, true));
+        }
+
+        // catches: a check that threw or missed a stock member taken for a passed one, or the
+        // result of an old pass kept after the frame turned on.
+        [Fact]
+        public void TheCheck_SaysWhetherItPassed()
+        {
+            string align = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchTerrainAlign.cs"));
+            Assert.Contains("Checked = Failed = false;", FarWatchSource.Body(align, "internal void Clear()"));
+            string tick = FarWatchSource.Body(align, "internal bool Tick()");
+            Assert.Matches(@"if \(!body\.inverseRotation\)\s*\{\s*Clear\(\);", tick);
+            Assert.Matches(@"Failed = false;[\s\S]*PassGuarded\([\s\S]*Checked = !Failed;\s*return turned;", tick);
+            Assert.Matches(@"catch[\s\S]*Failed = true;", FarWatchSource.Body(align, "private bool PassGuarded("));
+            Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(FarWatchSource.Body(align, "private bool Pass("), "Failed = true;").Count);
+            var fresh = new FarWatchTerrainAlign();
+            Assert.False(fresh.Checked);
+            Assert.False(fresh.Failed);
         }
 
         [Fact]
@@ -285,21 +389,32 @@ namespace Parsek.Tests
                 FarWatchHandbackGround.FormatGroundMismatchLine(FarWatchGroundFixStep.Realign, FarWatchGroundPlacement.TooFar, 7, 4.108, 2.415, 1));
             Assert.Equal("ground under the ship is where it was again step=None found=Placed shipPid=7 restHeightM=4.108 heightNowM=4.100 ticks=3",
                 FarWatchHandbackGround.FormatGroundMismatchLine(FarWatchGroundFixStep.None, FarWatchGroundPlacement.Placed, 7, 4.108, 4.1, 3));
+            Assert.Equal("ground under the ship is right but the ship is not at its rest height; it is put there shipPid=7 restHeightM=0.013 heightNowM=0.708 stoodOn=terrain found=terrain stillTicks=75 thereTicks=80",
+                FarWatchHandbackGround.FormatGroundSettledLine(7, 0.013, 0.708, true, true, 75, 80));
         }
 
         // catches: the wait counting ticks on ground that is off, in the teardown or in the hold
-        // (its release puts the ship back in physics just the same).
+        // (its release puts the ship back in physics just the same); a count that lives on over a gap
+        // or over turned tiles; and a settled ship placed under the bound of the ordinary one.
         [Fact]
-        public void BothWaits_StartOverOnSuchGround()
+        public void BothWaits_CountTheSameWay()
         {
             string main = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs"));
-            string teardown = FarWatchSource.Body(main, "private void TickTeardown()");
-            Assert.Matches(@"terrainReadyTicks = hitTerrain \?[^;]*;\s*if \(hitTerrain && StepGroundMismatch\([^;]*\)\)\s*terrainReadyTicks = 0;[\s\S]*DecideTerrainWait\(",
-                teardown);
+            Assert.Matches(@"terrainReadyTicks = CountReadyTicks\(terrainReadyTicks, hitTerrain, tv,[^;]*;\s*FarWatchTerrainStep step = FarWatchHandbackGround\.DecideTerrainWait\(",
+                FarWatchSource.Body(main, "private void TickTeardown()"));
+            const string turned = @"terrainAlign\.Tick\(\)\)\s*\{\s*\w+ = 0;\s*groundSettle\.Restart\(\);";
+            Assert.Matches(turned, FarWatchSource.Body(main, "internal void Tick()"));
+            Assert.Matches(@"groundSettle\.Restart\(\);\s*groundAsItIs = false;", FarWatchSource.Body(main, "private void ResetPerWatchState()"));
             string ground = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.HandbackGround.cs"));
             string hold = FarWatchSource.Body(ground, "private void TickGroundHold()");
-            Assert.Matches(@"if \(!ground\)\s*groundOffTicks = 0;\s*else if \(StepGroundMismatch\([^;]*\)\)\s*ground = false;\s*groundHoldReadyTicks = ground \?", hold);
-            Assert.DoesNotContain(".altitude", FarWatchSource.Body(ground, "private bool StepGroundMismatch("));
+            Assert.Matches(turned, hold);
+            Assert.Matches(@"groundHoldReadyTicks = CountReadyTicks\(groundHoldReadyTicks,\s*active && RaycastGroundUnder\(", hold);
+            string count = FarWatchSource.Body(ground, "private int CountReadyTicks(");
+            Assert.Matches(@"if \(!hitGround\)\s*\{[^}]*groundSettle\.Restart\(\);\s*return 0;", count);
+            Assert.Matches(@"SettleAsItIs:\s*groundAsItIs = true;\s*return HoldTicksAfterTerrain;\s*default:\s*return 0;", count);
+            Assert.Matches(@"terrainAlign\.Checked \|\| groundRebuilt \|\| !v\.mainBody\.rotates\)", FarWatchSource.Body(ground, "private FarWatchGroundVerdict StepGround("));
+            Assert.Matches(@"if \(groundAsItIs && d\.Kind == FarWatchGroundPlacement\.TooFar\)", FarWatchSource.Body(ground, "private void PlaceShipForRelease("));
+            Assert.DoesNotContain(".altitude", FarWatchSource.Body(ground, "private FarWatchGroundVerdict StepGround("));
         }
     }
 }
