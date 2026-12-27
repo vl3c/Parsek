@@ -143,7 +143,7 @@ namespace Parsek.Tests.LoopRules
             int bytes;
             StandingLoop loop = ThroughAFile(out bytes);
             Assert.Equal(12, loop.Launches.Count);
-            Assert.Equal(ways, loop.Ways.Count);
+            Assert.Equal(ways, loop.LoopWays.Count);
             GhostPlaybackLogic.LoopUnit unit = PlannedLoops.Units.UnitsByOwner.Values.Single();
             foreach (StandingLoopLaunch launch in loop.Launches)
             {
@@ -153,7 +153,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(unit.Launches.TryGetActive(launch.UT + 1e-3, out number));
                 Assert.True(LaunchStretchReader.TryRead(flight.Mission, unit, PlannedLoops.Units, PlaybackRows.All, world.Bodies, number, flight.NowUT, out drawn, out why), why);
                 Assert.Equal(drawn.LaunchUT, launch.UT, 6);
-                StandingLoopWay way = loop.Ways[launch.Way];
+                StandingLoopWay way = loop.LoopWays[launch.Way];
                 Assert.Equal(drawn.Ships.Select(s => s.RecordingId).OrderBy(id => id, StringComparer.Ordinal), way.Ships.Select(s => s.RecordingId));
                 foreach (StandingLoopWayShip ship in way.Ships)
                 {
@@ -179,10 +179,10 @@ namespace Parsek.Tests.LoopRules
             }
             // What is written once for all launches: the same row with one launch, less that launch.
             var one = LoopLaunches.CopyWithout(loop, l => l != loop.Launches[0]);
-            var two = LoopLaunches.CopyWithout(loop, l => l != loop.Launches[0] && l != loop.Launches[loop.Ways.Count > 1 ? 2 : 1]);
+            var two = LoopLaunches.CopyWithout(loop, l => l != loop.Launches[0] && l != loop.Launches[loop.LoopWays.Count > 1 ? 2 : 1]);
             Func<StandingLoop, int> size = l => StandingCodec.LoopsText(new List<StandingLoop> { l }).Length;
             int once = 2 * size(one) - size(two);
-            output.WriteLine(FormattableString.Invariant($"{fixture} bytes={bytes} once={once} each={(bytes - once) / 12} ships={loop.Ways[0].Ships.Count} parts={loop.Ways[0].Ships.Sum(s => s.Parts.Count)} orbits={loop.Launches[0].Orbits.Count} ms={ms:F0}"));
+            output.WriteLine(FormattableString.Invariant($"{fixture} bytes={bytes} once={once} each={(bytes - once) / 12} ships={loop.LoopWays[0].Ships.Count} parts={loop.LoopWays[0].Ships.Sum(s => s.Parts.Count)} orbits={loop.Launches[0].Orbits.Count} ms={ms:F0}"));
             output.WriteLine(log.Last(l => l.Contains("loop launches read")));
             Assert.Single(log, l => l.Contains("[INFO][RaceExport] loop shared: tree=" + flight.Tree.Id + " by its launches ships="));
         }
@@ -231,6 +231,11 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(at[7] + 8, rows[0].UntilUT);
             Assert.Equal(8, rows[0].Launches.Count);
         }
+
+        /// <summary>Two modules that may not name each other count alike.</summary>
+        [Fact]
+        public void TheListAndTheRow_CountAlike()
+            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast), (LaunchList.MostAhead, LaunchList.MostPast));
 
         /// <summary>A look is a frame of play: it reads for a few milliseconds and leaves the rest to the next.</summary>
         [Fact]

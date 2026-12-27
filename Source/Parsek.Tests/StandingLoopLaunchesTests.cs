@@ -66,7 +66,7 @@ namespace Parsek.Tests
         private static string Text(StandingLoop l)
         {
             return FormattableString.Invariant($"{l.TreeId} {l.FromUT:R} {l.UntilUT:R}: ")
-                + string.Join("; ", l.Ways.Select(w => string.Join(", ", w.Ships.Select(s => s.RecordingId.Substring(30) + string.Concat(s.Parts.Select(p =>
+                + string.Join("; ", l.LoopWays.Select(w => string.Join(", ", w.Ships.Select(s => s.RecordingId.Substring(30) + string.Concat(s.Parts.Select(p =>
                     FormattableString.Invariant($" [{p.AfterSeconds:R} {p.RecordedUT:R} {p.Seconds:R} {p.TurnDegrees:R} {p.Stands} {p.Orbit}]")))))))
                 + " | " + string.Join(", ", l.Launches.Select(n => FormattableString.Invariant($"{n.UT:R} {n.TurnDegrees:R} {n.Way}")
                     + string.Concat(n.Orbits.Select(o => FormattableString.Invariant(
@@ -83,7 +83,7 @@ namespace Parsek.Tests
             const string orbit = " Kerbin 25461697.473852672 0.95272807375115343 24.357678121316603 65.720480827424041 11.516826253518882 2.5162303370687873 170969.68711349694";
             Assert.Equal(TreeId + " 2000 : 01 [0 10.25 100.5 0 False -1] [100.5 110.75 1000 0 False 0] [1100.5 1110.75 50 -12.5 True -1], 02 [290 300 20 0 False -1]"
                 + " | 2000.5 -161.81897363612165 0" + orbit + ", 78511.795550203766 -161.81897363612165 0" + orbit, Text(loop));
-            Assert.Equal(1150.5, loop.Ways[0].Seconds);
+            Assert.Equal(1150.5, loop.LoopWays[0].Seconds);
             Assert.Equal(6, StandingCodec.LoopRows(loop));
         }
 

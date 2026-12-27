@@ -57,7 +57,7 @@ namespace Parsek.Tests
         public void TwelveAhead_AreFilledUpWhenFourAreLeft_AndTheNewestFortyArePast()
         {
             Assert.Equal("t1 50000.. 0+12", Share(40000, Plan(40000)));
-            Assert.Single(rows[0].Ways);
+            Assert.Single(rows[0].LoopWays);
             int texts = 0;
             string text = StandingCodec.LoopsText(rows);
             for (int launch = 0; launch < 200; launch++)

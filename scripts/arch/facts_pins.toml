@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 412
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -188,23 +188,7 @@ keys = [
     "Parsek.KspStatePatcher::PatchRepeatableRecordNode(ProgressNode,int32,string,bool)",
     "Parsek.LaunchDustInfo::get_dustObject()",
     "Parsek.LaunchShip::TryAt(float64,Parsek.LaunchStretch&)",
-    "Parsek.LaunchStretch::RecordedAt(float64)",
     "Parsek.LaunchStretch::TurnAt(float64,float64)",
-    "Parsek.LaunchStretch::get_UntilUT()",
-    "Parsek.LaunchStretchReader::AddOrbits(System.Collections.Generic.List`1<Parsek.OrbitSegment>,System.Collections.Generic.List`1<float64>)",
-    "Parsek.LaunchStretchReader::AddTo(System.Collections.Generic.List`1<Parsek.LaunchStretch>,Parsek.LaunchStretchReader/ShownPart&)",
-    "Parsek.LaunchStretchReader::GoesOn(Parsek.LaunchStretch&,Parsek.LaunchStretch&)",
-    "Parsek.LaunchStretchReader::JoinLaps(System.Collections.Generic.List`1<Parsek.LaunchStretchReader/ShownPart>)",
-    "Parsek.LaunchStretchReader::LapSeconds(Parsek.OrbitSegment&)",
-    "Parsek.LaunchStretchReader::Read(float64)",
-    "Parsek.LaunchStretchReader::ReadClock(float64,float64)",
-    "Parsek.LaunchStretchReader::ReadParts(int32,System.Collections.Generic.List`1<Parsek.LaunchStretchReader/ClockPart>)",
-    "Parsek.LaunchStretchReader::RecordedAtStart(Parsek.LaunchStretchReader/ShownPart&)",
-    "Parsek.LaunchStretchReader::RecordedChanges(Parsek.Recording)",
-    "Parsek.LaunchStretchReader::ShownRows()",
-    "Parsek.LaunchStretchReader::TryHead(float64,float64&)",
-    "Parsek.LaunchStretchReader::TryRead(Parsek.Mission,Parsek.GhostPlaybackLogic/LoopUnit&,Parsek.GhostPlaybackLogic/LoopUnitSet,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.IBodyInfo,int64,float64,Parsek.DrawnLaunch&,string&)",
-    "Parsek.LaunchStretchReader::WhyNoLaunchIsSaid(Parsek.Mission,Parsek.GhostPlaybackLogic/LoopUnit&,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,float64)",
     "Parsek.Ledger::AddAction(Parsek.GameAction)",
     "Parsek.Ledger::AddActions(System.Collections.Generic.IEnumerable`1<Parsek.GameAction>)",
     "Parsek.Ledger::SaveToFile(string)",

@@ -418,7 +418,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   `LoopRowsTests`, `StandingLoopsTests`, `RaceSyncExportTests` (same digest after 1,000 launches), `RivalLoopShipTests`, `RivalIsolationByteIdentityTests` with a loop.
 - *Not proven yet:* how it looks and what it costs in the game. Lanes `RACE-43-friends-loop` (new) and `RACE-4-isolation-whole-save` (its folder has a loop now); `RACE-3` flies that folder too.
 
-**As built, the reader** (2026-12-27; `Missions/LaunchStretches.cs`, first half of pull request 2; nothing calls it yet)
+**As built, the reader** (2026-12-27; `Missions/LaunchStretches.cs`, first half of pull request 2; called by the exporter, see "As built, launches in the standing")
 
 - *A stretch:* game date, recorded date, length, and a turn about the body's axis of the place the recording had in space (not over the ground). Every moon launch has one.
 - *How:* it knows no rule. It asks the clock and the turn at every date where something may change and halves the time between two that differ.
@@ -429,6 +429,30 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Found:* up to 10 s after its last sample a dropped stage is drawn up to 130 m aside, because the fading offset (`OrbitTailContinuity`) is read over ground that has turned on. Not changed.
 - *Hardest left:* between planets the arc comes from a shared store a scene fills for the running launch (`ReaimPlaybackResolver`), with its own landing and arrival turns; the reader
   has to ask for later launches, each searched for up to seconds. *Proof:* `LoopRules/LaunchStretchesTests`.
+
+**As built, launches in the standing** (2026-12-27; pull request 2, part A: shared, not drawn; design 4.3, 6.1 `LOOPS`, 7.7)
+
+- *The row,* `kind = listed` (`RaceCore/StandingCodec.LoopLaunches.cs`, types in `StandingRows.cs`). In all 17 committed loops of this kind the launches fly alike: the
+  same parts at the same seconds after the launch, all ships turned by one angle, and at most two orbits of the launch's own. So the parts are written once, as a `WAY`:
+
+      LOOP { kind = listed, tree = .., fromUT = 25538.18, untilUT =
+        WAY { SHIP { recordingId = .., part = 0 34.42 21710.7 0 - } SHIP { .. } }
+        LAUNCH { ut = 25538.18, turn = 66.06, way = 0 }
+        LAUNCH { ut = 51041.95, turn = 132.12, way = 0, orbit = Kerbin 25461697.4 0.9527 24.35 65.72 11.51 2.516 170969.6 } }
+
+  A part: seconds after the launch, recorded date, length, degrees beside the launch's turn, then `-` (as recorded), `stands`, or which orbit of the launch.
+- *Size:* 91 to 94 bytes a launch flown as recorded, 241 to 248 with an orbit of its own, about 395 with two; the way once, 0.3 to 2.7 KB. Twelve launches: 1.4 to 6.5 KB.
+- *Rows* (`RaceCore/LoopLaunches.cs`): 12 ahead, filled up when 4 are left, the newest 40 past ones, so a standing for every eighth launch and none between. A launch planned
+  again is the same up to 0.1 s and 0.01 degrees (an orbit: a millionth of its size); a plan made twice comes out the same to the last digit in all 17. More is a changed
+  loop: the old row ends there and a new one begins. Too many rows for a standing cost the launches that have left first.
+- *When they are read:* 12 launches take 9 to 80 ms in all, one at most 7 ms (25 ms for the very first, on mono in the tests). `Missions/LaunchList.cs` reads them one by one, for 5 ms at each
+  look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing is searched for: the loops whose launches are (`tour`) are refused before one is
+  asked for, and a launch that took over 100 ms is the last until the next one has left. The row then has fewer ahead.
+- *One launch that cannot be said* is left out alone (`launch left out:`), and the loop only when none can. The rest is refused as in "As built, the reader".
+- *An older build* drops the row by its kind and shows the flight once; so does this one until part B (`notLooped[listed]`).
+- *For the viewer:* draw a ship from `StandingLoop.Launches` and `LoopWays` between `FromUT` and `UntilUT`; the turn is about the axis of the body the ship is at, in space, not over the
+  ground (`LaunchStretch` says it in full); `stands` goes round with the ground; own orbits are read at the recorded dates; parts and launches may touch by 2 ms.
+- *Proof:* `StandingLoopLaunchesTests`, `LoopLaunchesTests` (1,000 days three times against a plain list), `LoopRules/LaunchListTests` (17 loops through the file), `RaceSyncExportTests`.
 
 ## 5. Two copies in place of a second person
 

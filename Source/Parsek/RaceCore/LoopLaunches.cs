@@ -54,7 +54,7 @@ namespace Parsek
             foreach (StandingLoopLaunch launch in plan.Launches)
             {
                 if (launch.UT < first - NoiseSeconds || (runsLow && launch.UT > last + NoiseSeconds && Ahead(next, nowUT) < MostAhead))
-                    Add(next, plan.Ways[launch.Way], launch);
+                    Add(next, plan.LoopWays[launch.Way], launch);
             }
             if (next.Launches.Count == row.Launches.Count)
                 return row;
@@ -85,7 +85,7 @@ namespace Parsek
             foreach (StandingLoopLaunch launch in row.Launches)
             {
                 if (!leaveOut(launch))
-                    Add(copy, row.Ways[launch.Way], launch);
+                    Add(copy, row.LoopWays[launch.Way], launch);
             }
             return copy;
         }
@@ -93,11 +93,11 @@ namespace Parsek
         /// <summary>Adds a launch at the end, with its way when none of the row's is the same.</summary>
         internal static void Add(StandingLoop row, StandingLoopWay way, StandingLoopLaunch launch)
         {
-            int at = row.Ways.FindIndex(w => IsSameWay(w, way, SameEdgeSeconds, SamePlaceSeconds, SameTurnDegrees));
+            int at = row.LoopWays.FindIndex(w => IsSameWay(w, way, SameEdgeSeconds, SamePlaceSeconds, SameTurnDegrees));
             if (at < 0)
             {
-                at = row.Ways.Count;
-                row.Ways.Add(way);
+                at = row.LoopWays.Count;
+                row.LoopWays.Add(way);
             }
             var added = new StandingLoopLaunch { UT = launch.UT, TurnDegrees = launch.TurnDegrees, Way = at };
             added.Orbits.AddRange(launch.Orbits);
@@ -128,7 +128,7 @@ namespace Parsek
         private static bool IsSameLaunch(StandingLoop row, StandingLoopLaunch a, StandingLoop plan, StandingLoopLaunch b)
         {
             if (Math.Abs(a.UT - b.UT) > NoiseSeconds || !IsSameAngle(a.TurnDegrees, b.TurnDegrees, NoiseDegrees) || a.Orbits.Count != b.Orbits.Count
-                || !IsSameWay(row.Ways[a.Way], plan.Ways[b.Way], NoiseSeconds, NoiseSeconds, NoiseDegrees))
+                || !IsSameWay(row.LoopWays[a.Way], plan.LoopWays[b.Way], NoiseSeconds, NoiseSeconds, NoiseDegrees))
                 return false;
             for (int i = 0; i < a.Orbits.Count; i++)
             {

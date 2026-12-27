@@ -128,7 +128,7 @@ namespace Parsek
     /// old date shows what flew then. Of two kinds. The plain one is the flown flight again: launch number n (from 0)
     /// leaves at <see cref="FirstUT"/> + n x <see cref="EverySeconds"/> and shows it from <see cref="StartUT"/> on. The
     /// listed one (<see cref="IsListed"/>) says each launch by itself (<see cref="Launches"/>), in one of a few
-    /// <see cref="Ways"/>, and leaves the plain one's four fields empty. A plain row is shared once; a listed one again
+    /// <see cref="LoopWays"/>, and leaves the plain one's four fields empty. A plain row is shared once; a listed one again
     /// when its launches run low (<see cref="LoopLaunches"/>), never once for each launch.
     /// </summary>
     internal sealed class StandingLoop
@@ -142,7 +142,7 @@ namespace Parsek
         /// <summary>When it was turned off, changed or deleted; null while it flies.</summary>
         internal double? UntilUT;
         internal readonly List<StandingLoopShip> Ships = new List<StandingLoopShip>();
-        internal readonly List<StandingLoopWay> Ways = new List<StandingLoopWay>();
+        internal readonly List<StandingLoopWay> LoopWays = new List<StandingLoopWay>();
         /// <summary>In order of date, one over before the next leaves.</summary>
         internal readonly List<StandingLoopLaunch> Launches = new List<StandingLoopLaunch>();
 
@@ -156,7 +156,7 @@ namespace Parsek
         {
             foreach (StandingLoopShip ship in Ships)
                 yield return ship.RecordingId;
-            foreach (StandingLoopWay way in Ways)
+            foreach (StandingLoopWay way in LoopWays)
                 foreach (StandingLoopWayShip ship in way.Ships)
                     yield return ship.RecordingId;
         }
@@ -186,7 +186,7 @@ namespace Parsek
     {
         internal double UT;
         internal double TurnDegrees;
-        /// <summary>Which of <see cref="StandingLoop.Ways"/>.</summary>
+        /// <summary>Which of <see cref="StandingLoop.LoopWays"/>.</summary>
         internal int Way;
         /// <summary>Orbits this launch flies in place of recorded ones, which the parts of the way name by their place here.
         /// They are read at the recorded dates too; their first and last dates are not told.</summary>

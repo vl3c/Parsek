@@ -30,7 +30,7 @@ namespace Parsek
 
         private static void AddLaunches(ConfigNode row, StandingLoop loop)
         {
-            foreach (StandingLoopWay way in loop.Ways)
+            foreach (StandingLoopWay way in loop.LoopWays)
             {
                 ConfigNode node = row.AddNode(NodeLoopWay);
                 foreach (StandingLoopWayShip ship in way.Ships)
@@ -74,7 +74,7 @@ namespace Parsek
                 }
                 if (way.Ships.Count == 0)
                     return Refuse(RaceLinkCodec.MissingPrefix + NodeLoopShip, out reason);
-                loop.Ways.Add(way);
+                loop.LoopWays.Add(way);
                 orbits.Add(needs);
             }
             double free = double.NegativeInfinity;
@@ -88,7 +88,7 @@ namespace Parsek
                     return Bad(KeyUT, out reason);
                 if (Math.Abs(launch.TurnDegrees) > 360.0)
                     return Bad(KeyTurn, out reason);
-                if (launch.Way < 0 || launch.Way >= loop.Ways.Count)
+                if (launch.Way < 0 || launch.Way >= loop.LoopWays.Count)
                     return Bad(KeyWay, out reason);
                 foreach (string text in node.GetValues(KeyOrbit))
                 {
@@ -99,7 +99,7 @@ namespace Parsek
                 }
                 if (launch.Orbits.Count != orbits[launch.Way])
                     return Bad(KeyOrbit, out reason);
-                free = launch.UT + loop.Ways[launch.Way].Seconds;
+                free = launch.UT + loop.LoopWays[launch.Way].Seconds;
                 loop.Launches.Add(launch);
             }
             return loop.Launches.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + NodeLoopLaunch, out reason);

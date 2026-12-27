@@ -14,8 +14,6 @@ namespace Parsek
     {
         /// <summary>So many launches ahead of the clock are read.</summary>
         internal const int MostAhead = 12;
-        /// <summary>Read on when so few are left.</summary>
-        internal const int FewAhead = 4;
         /// <summary>So many that have left are kept; behind by more than that it begins anew.</summary>
         internal const int MostPast = 40;
         /// <summary>A launch that took longer than this was searched for.</summary>
