@@ -476,7 +476,7 @@ namespace Parsek.Reaim
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
             Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null, bool parted = false,
-            TourPartings partings = null)
+            TourPartings partings = null, bool lapsAsFlown = false)
         {
             partings = partings ?? new TourPartings();
             var segments = new List<OrbitSegment>();
@@ -591,7 +591,7 @@ namespace Parsek.Reaim
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
                     // To the first piece a ship comes whenever the way on suits, so no stay in it needs another length.
                     // What was flown before a parting is another ship's, so the first piece after one is only where that one is.
-                    TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(piece, run, groundTouches, stations, stands, alone, bodies, partings);
+                    TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(piece, run, groundTouches, stations, stands, alone, bodies, partings, lapsAsFlown);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
                     if (at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
@@ -613,7 +613,7 @@ namespace Parsek.Reaim
                         if (part.Station != null || parted && pieces.Count == 1)
                             continue;
                         double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
-                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies, partings);
+                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies, partings, lapsAsFlown);
                         if (reason != null)
                             return null;
                         // The clock cannot stand at a time a launch leaves out.
@@ -854,7 +854,7 @@ namespace Parsek.Reaim
         // moon stay as recorded: the moon would carry the ship off to another place to leave it from.
         private static TourStay StayIn(TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<TourTie> stations,
-            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies, TourPartings partings)
+            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies, TourPartings partings, bool lapsAsFlown)
         {
             if (!piece.HasEntry || !piece.HasExit)
                 return null;
@@ -868,7 +868,7 @@ namespace Parsek.Reaim
                 }
             if (stay != null || alone == null)
                 return stay;
-            foreach (ReaimLoiterCompressor.LoiterRun laps in ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN))
+            foreach (ReaimLoiterCompressor.LoiterRun laps in ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN, lapsAsFlown: lapsAsFlown))
             {
                 if (!(laps.StartUT > piece.EntryUT))
                     continue;
@@ -1110,7 +1110,7 @@ namespace Parsek.Reaim
 
         private static string ReadTiesAndCuts(TourPiece piece, List<OrbitSegment> run, double lapsFromUT,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations, ITourBodies bodies, TourPartings partings)
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations, ITourBodies bodies, TourPartings partings, bool lapsAsFlown)
         {
             double from = piece.FromUT, until = piece.UntilUT;
             string ground = null;
@@ -1158,7 +1158,7 @@ namespace Parsek.Reaim
             piece.Ties.Sort((a, b) => a.RecordedUT.CompareTo(b.RecordedUT));
 
             foreach (List<OrbitSegment> part in CutAt(run, partings))
-                foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.ComputeCuts(part, n => bodies.Find(n)?.Mu ?? double.NaN))
+                foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.ComputeCuts(part, n => bodies.Find(n)?.Mu ?? double.NaN, lapsAsFlown: lapsAsFlown))
                     if (cut.StartUT >= lapsFromUT && MayCut(piece, run, cut))
                         piece.Cuts.Add(cut);
             return null;

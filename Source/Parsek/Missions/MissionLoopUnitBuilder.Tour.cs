@@ -44,7 +44,8 @@ namespace Parsek
             }
             MissionTour tour = MissionTour.Read(MissionThroughLineBuilder.Build(request.Structure), request.Committed,
                 request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason, stations,
-                request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
+                request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null,
+                lapsAsFlown: !KeepsItsLaps(request));
             if (tour == null)
                 return reason;
             if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)

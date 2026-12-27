@@ -298,6 +298,32 @@ namespace Parsek.Tests
             Assert.All(new[] { plan.Pieces[1], plan.Pieces[2] }, p => Assert.True(p.ComesIn && p.GoesOut && p.TurnsFreely));
         }
 
+        // catches: laps left out on a tour counted with an orbit the ship was on for a second, 5 m off after each of them.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LapsOfATour_AreCountedOnTheOrbitTheyWereFlownOn(bool asFlown)
+        {
+            List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round);
+            OrbitSegment stayed = flown[round], left = Until(stayed, stayed.startUT + 0.76);
+            left.semiMajorAxis += 0.5;
+            flown[round] = From(stayed, left.endUT);
+            flown.Insert(round, left);
+            // The same wait at home, before it leaves: laps of the first piece and of no stay.
+            double mu = bodies.Find("Kerbin").Mu, lapAtHome = ReaimLoiterCompressor.OrbitalPeriod(700000.0, mu), leaves = flown[0].startUT;
+            flown.Insert(0, Orbit("Kerbin", 700000.0, 0.0, leaves - 300.4 * lapAtHome + 0.76, leaves));
+            flown.Insert(0, Orbit("Kerbin", 700000.5, 0.0, leaves - 300.4 * lapAtHome, leaves - 300.4 * lapAtHome + 0.76));
+
+            TourPlan plan = TourPlan.Read(flown, new KeyValuePair<string, double>[0], bodies, double.NegativeInfinity, double.PositiveInfinity,
+                out string reason, alone: (from, until, standing) => true, lapsAsFlown: asFlown);
+
+            Assert.Null(reason);
+            double lap = ReaimLoiterCompressor.OrbitalPeriod(asFlown ? 400000.0 : 400000.5, bodies.Find("Duna").Mu);
+            Assert.InRange(plan.Arcs[1].Stay.LapSeconds - lap, -1e-4, 1e-4);
+            double home = ReaimLoiterCompressor.OrbitalPeriod(asFlown ? 700000.0 : 700000.5, mu);
+            Assert.InRange(Assert.Single(plan.Pieces[0].Cuts).LengthSeconds - 299.0 * home, -0.01, 0.01);
+        }
+
         [Fact]
         public void GroundBeforeTheLaps_TurnsBothHalvesWithIt()
         {
