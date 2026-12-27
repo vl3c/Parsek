@@ -1,9 +1,9 @@
-# Loops near one planet fly one ship at a time: six lanes re-timed, not flown
+# Loops near one planet fly one ship at a time: six lanes re-timed, one set by hand, not flown
 
 No new lane. Since 2026-12-27 a loop whose interval nobody set flies one ship at a time and a flight to a moon is
 turned to where the moon is now (todos LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES, LOOP-OWN-SHIPS-READ-AS-STATIONS). Six
-lanes asked for the old launches. Their patterns and jump times are changed; none has flown since, so each row in
-`../autotest-status.md` says "re-timed, not flown".
+lanes asked for the old launches: their patterns and jump times are changed. A seventh, V8F, needs the copies and now
+sets its interval by hand. None has flown since, so each row in `../autotest-status.md` says so.
 
 Every new planner pattern was read against the lines a headless build of the lane's own fixture writes at the lane's
 own arm time (GS-12: a flight of its shape, because it records its own). The seam times are where the drawn ship
@@ -15,12 +15,16 @@ changes its body in that build.
 - V29M and V30M ask for `reaimed=True`: Bop and Pol have tilted orbits, so each launch is aimed at its moon.
 - V16M, V29M and V30M no longer ask for `skip.orbit-changes-before-seam`: only copies waiting on an earlier leg gave it.
 - GS-12: stage 2 (Auto) asks for one ship at a time (110 s apart). Overlap is tested by stage 3, 5 s set by hand.
+- V8F: the loop is on its recorded timing between planets, with no interval, so it would fly one ship at a time. With 30 s
+  set by hand its planner lines are those of the flight of 2026-12-23 (`overlaps=yes`, a launch every 788199.807250766 s).
 
-Not changed, and shown instead of assumed: LX-1 and LX-2 (anchor 982.54, a ship every 45 s) and SWS-2 (anchor 185813.68,
-every 345 s) give the clock they flew with, at the arm and at every later load time of the lane.
+Not changed: LX-1 and LX-2 (first launch 982.54, cadence 45 s), SWS-2 (185813.68, 345 s) and FW-21 (345 s) keep their first
+launch and their cadence, at the arm and at every later load time of the lane. The spacing of the ships
+is not the same: 45 s instead of a copy every 10 s, and 345 s instead of one every 20 s. No step or pattern of theirs
+asks for a copy: LX-2 watches from 1000 to 1004 the ship that flies until 1023.3.
 
 Only a flight can tell: the lines the map writes (`factory chain ... reaimed=`, the seam and parity summaries, the orbit
 line's body), and in V16M that both `EnterWatchMode` steps are still refused: the ghost is now at Laythe with the real
 ship, about 250 km off by reckoning where the limit is 200 km.
 
-To fly, in this order: V28M, V16M, V16T, V29M, V30M, GS-12, then LX-1, LX-2, SWS-2 as a check.
+To fly, in this order: V28M, V16M, V16T, V29M, V30M, GS-12, V8F, then LX-1, LX-2, SWS-2, FW-21 as a check.

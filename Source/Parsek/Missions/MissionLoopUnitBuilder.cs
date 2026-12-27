@@ -453,8 +453,8 @@ namespace Parsek
                 rawOverlapPeriod, span, GhostPlayback.MaxOverlapMissionInstances);
 
             LaunchSettings settings = LaunchSettings.For(mission, timing);
-            // An interval nobody set asks for no copies: near one planet a loop flies one ship after the other (owner ruling
-            // 2026-12-25). A flight between planets has its windows for that (ShipsFor).
+            // An interval nobody set asks for no copies (owner ruling 2026-12-25): one ship flies after the other, also between
+            // planets on the recorded timing. Several leave there only at the transfer windows of an aimed flight (ShipsFor).
             if (settings.UntouchedFliesOneShip && IsUntouchedInterval(mission) && !UntouchedIntervalAsksForCopies)
                 overlapCadence = cadence;
             // The trip, read once from the final member windows and handed to everything below that
