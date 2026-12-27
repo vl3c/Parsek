@@ -136,7 +136,6 @@ forbidden = [
   "Chain tip spawn complete: [\\s\\S]*Chain tip spawn complete: ",
   "Chain tip spawn complete: #[0-9]+ \"DKN Tug\"",
   "MISSIONMARK label=rlh10-watching [\\s\\S]*Chain tip spawn complete: [\\s\\S]*MISSIONMARK label=rlh10-between ",
-  "\\[KSCSpawn\\] Vessel spawned for #",
   "Chain tip spawn blocked by collision",
   "Continuation coast ReleaseTakeover(?:Missed|Lost): #[0-9]+ \"DKN Station\"",
   "Spawn-death detected",

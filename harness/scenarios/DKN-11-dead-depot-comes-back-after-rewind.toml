@@ -136,7 +136,7 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "partaction refused",
+  "partaction (?:rejected|error)",
   "switchclick rejected",
   # The defect, at both seams (background packing, finalization).
   "Recorded controllable identity lost on go-on-rails",

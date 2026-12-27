@@ -149,7 +149,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "partaction rejected",
   "warptout refused",
-  "stashslot refused",
+  "stashslot (?:refused|rejected)",
   "invokerewind refused",
   "Single-controllable split: no RP",
   "listhandles kind=chains .* evaluated=false",

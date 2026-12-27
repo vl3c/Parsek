@@ -138,7 +138,7 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "partaction refused",
+  "partaction (?:rejected|error)",
   "Quickload resume prep skipped",
   "Single-controllable split: no RP",
   # The abandoned separation, flown or counted again.

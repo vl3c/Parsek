@@ -8560,6 +8560,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
                     self.assertIsNone(gap, "%s / %s accepts a vacuous batch: %s"
                                       % (sid, category, gap))
 
+    # Categories whose cells compare the lane's OWN save with the live world, so two lanes
+    # that batch one at the same scene prove two different things.
+    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement"}
+
     def test_no_two_members_at_one_scene_share_a_constituent(self):
         # Two lanes batching the same category at the same scene derive the same
         # tally and prove the same thing twice, at the cost of a second boot - the
@@ -8569,6 +8573,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         seen = {}   # {(scene, category): id}
         for sid, (scene, categories) in sorted(self.GROUP.items()):
             for category in sorted(categories):
+                if category in self.READS_THE_LANES_OWN_WORLD:
+                    continue
                 key = (scene, category)
                 self.assertNotIn(
                     key, seen,

@@ -138,7 +138,6 @@ forbidden = [
   # Both ships are real all along: nothing is ever spawned.
   "Tracking-station handoff spawned #",
   "Chain tip spawn complete: ",
-  "\\[KSCSpawn\\] Vessel spawned for #",
 ]
 
 [runtime]

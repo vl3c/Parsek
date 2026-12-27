@@ -164,7 +164,7 @@ forbidden = [
   "goeditor rejected",
   "launchfromeditor refused",
   "partaction rejected",
-  "stashslot refused",
+  "stashslot (?:refused|rejected)",
   "invokerewind refused",
   "warptout refused",
   "Single-controllable split: no RP",
