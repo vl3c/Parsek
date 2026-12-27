@@ -2427,6 +2427,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-44-friends-mun-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to the Mun, told launch by launch: climb, coast and Mun over three launches, after a warp over ten, and in the Tracking Station until the last is over |
 | RACE-45-thirty-loops | R7-12 | operator | no (launch) | 200 s expected, red on its first flight 2026-12-27 by counts of the lane, put right | Three friends with ten loops each: all on the map for under 5 ms of a frame, before and after a warp over thousands of launches |
 | RACE-46-friends-station-dock | R7-12 | operator | no (launch) | 240 s expected, not flown | A friend's looped ship docks with the friend's station 120 m from mine and lands at home; my ship has the station's persistentId and is never taken for it |
+| RACE-48-friends-duna-loop | R7-12 | operator | no (launch) | 240 s expected, not flown | A friend's loop to Duna: two ships under way at once, each on the arc of its own launch, at Duna, and gone after the last one listed |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

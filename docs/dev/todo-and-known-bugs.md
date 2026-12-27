@@ -980,7 +980,7 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 3, 2026-12-27): loops from the ground to a station in space round Kerbin, told beside the friend's station (`RaceCore/StandingLoopBeside.cs`,
   `RaceWorld/RivalFlight.Beside.cs`).
 - Open: loops that start at a station (7 committed), are led along the station's orbit (Duna, Ike: 4) or have a tilted moon part (`minmus-station`); the first flight of the lane
-  RACE-46 (a ship docks with its friend's station and comes home).
+  RACE-46 (a ship docks with its friend's station and comes home), and that of RACE-48 (a loop to Duna, two ships at once).
 - Open: loops launched again before they are over round one planet, and tours (part 2), supply routes (part 4). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. Open: its two new pictures, and a green flight of RACE-45 (thirty loops cost

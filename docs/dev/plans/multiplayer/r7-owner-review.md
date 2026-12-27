@@ -512,7 +512,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Refused, with the reason:* 16 `station` (pull request 3); 13 `shorter-than-the-flight`: round one planet, launched again before it is over, so one recording is drawn several times in one ship's row; it takes a
   row for each ship under way, as here; 2 `tour` (each launch is searched for); 2 `tilted-turn` (`minmus-duna`, `minmus-kpark-duna`: a turn about another axis than the body's, which a
   stretch cannot say); 1 `waits-between-two-bodies` (`interbody-route`: the own game draws the ship on a line between two samples over two bodies, 8.7 million km from Duna, so there is no place to tell).
-- *Not proven yet:* how it looks in the game. No lane: RACE-44 flies the same code to the Mun.
+- *Not proven yet:* how it looks in the game.
+- *Lane:* `RACE-48-friends-duna-loop`, authored 2026-12-27, not flown. No committed loop to Duna has two ships under way at once, and one to Duna and back is refused (`tour`), so its folder
+  is a made-up flight that stays there, looped and shared by the export itself (`FlownLoopFolders`). The size and the node of each launch's arc are in the lane's patterns.
 - *Proof:* `LoopRules/LaunchStretchesTests`, `LoopRules/LaunchListTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `RivalStoreBuildTests`.
 
 **As built, stations** (2026-12-27; pull request 3; design 6.1 `LOOPS`, 7.7)

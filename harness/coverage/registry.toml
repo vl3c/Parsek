@@ -871,8 +871,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # (RACE-41-game-ends-in-flight): the end date passes while the player flies.
 # `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.
-# `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop, RACE-45-thirty-loops and
-# RACE-46-friends-station-dock): the looped missions of another player fly again and again in this player's game, until that player turned the loop off, and are right again after a fast warp.
+# `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop, RACE-45-thirty-loops,
+# RACE-46-friends-station-dock and RACE-48-friends-duna-loop): the looped missions of another player fly again and again in this player's game, until that player turned the loop off, and are right again after a fast warp.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",

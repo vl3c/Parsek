@@ -471,7 +471,7 @@ In the order to build them.
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | merged #3882 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | merged #3876 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | merged #3878 |
-| R7-12 | Friends' loops and supply routes are drawn (four pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-4 | - | part 1 of 4 merged #3886, part 2 in review #3888 |
+| R7-12 | Friends' loops and supply routes are drawn (four pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-48, RACE-4 | - | part 1 of 4 merged #3886, part 2 in review #3888 |
 | R7-14 | Small things left over from the review | S | R7-04, R7-10 | - | - | - | - | RACE-7 | - | merged #3889 |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
