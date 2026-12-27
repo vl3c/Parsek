@@ -1069,7 +1069,10 @@ namespace Parsek.Logistics
                 keptEvents,
                 logTag: LogTag,
                 logPrefix: "OnLoad in-session " + kind,
-                forceDormantRouteIds: createdAfterTheSave);
+                forceDormantRouteIds: createdAfterTheSave,
+                // A discard leaves the route as the Re-Fly's start would have: it may have come back
+                // and be running by now, its mark used up.
+                runningRoutesRunWhenBack: kind == LoadKind.DiscardReFly);
 
             int restored = RestoreLoopPositionFromSave(
                 RouteStore.CommittedRoutes, savedRoutes, cutoffUT, loadedSaveUT,

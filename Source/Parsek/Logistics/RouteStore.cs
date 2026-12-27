@@ -780,6 +780,7 @@ namespace Parsek.Logistics
             int droppedOccupied = 0;
             int switchedOn = 0;
             var materializedNames = new List<string>();
+            var back = new List<KeyValuePair<Route, bool>>();
             // Processing order is dormant-list order (= classify order). Two
             // dormant entries sharing one source tree (a deep-rewind sleeper
             // plus a newer dormant twin) resolve first-in-list-wins: the first
@@ -846,8 +847,7 @@ namespace Parsek.Logistics
                     route, route.CreatedUT, RouteOrchestrator.RunningBeforeReFlyReason);
                 if (isOn)
                     switchedOn++;
-
-                PostMaterializeScreenMessage(route, isOn);
+                back.Add(new KeyValuePair<Route, bool>(route, isOn));
             }
 
             if (materialized > 0)
@@ -858,6 +858,10 @@ namespace Parsek.Logistics
                 // its AutoPause:MissingSourceRecording row at the correct
                 // timeline position (route-timeline events).
                 RevalidateSources("dormant-materialize", currentUT);
+                // After the check: a route it stopped is not running.
+                foreach (KeyValuePair<Route, bool> entry in back)
+                    PostMaterializeScreenMessage(
+                        entry.Key, entry.Value && !IsSourceProblemStatus(entry.Key.Status));
                 ParsekLog.Info(Tag,
                     $"Materialize: {materialized} dormant route(s) materialized at " +
                     $"ut={currentUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +

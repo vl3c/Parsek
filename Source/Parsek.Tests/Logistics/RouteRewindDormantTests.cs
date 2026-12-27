@@ -637,6 +637,29 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteStatus.Paused, Assert.Single(RouteStore.CommittedRoutes).Status);
         }
 
+        // catches: a discard after the route came back (its mark used up) bringing it back paused,
+        // while an earlier discard brings it back running.
+        [Theory]
+        [InlineData(800.0, false, true)]
+        [InlineData(950.0, false, true)]
+        [InlineData(950.0, true, false)]
+        public void DiscardedReFly_RouteComesBackAsItWas(double discardUT, bool pausedMeanwhile, bool runsAgain)
+        {
+            RouteStore.InstallRoutesAtRewind(
+                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 500.0);
+            RouteStore.MaterializeDueDormantRoutes(discardUT);
+            if (pausedMeanwhile)
+                Assert.True(RouteOrchestrator.TryPause(Assert.Single(RouteStore.CommittedRoutes), 940.0));
+
+            Assert.Equal(RouteLoadReconcileOutcome.Reconciled, RouteLoadReconcile.ReconcileAtInSessionLoad(
+                LoadKind.DiscardReFly, 500.0, 500.0, new Route[0]));
+            Assert.Equal(runsAgain, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(950.0);
+            Assert.Equal(runsAgain ? RouteStatus.Active : RouteStatus.Paused,
+                Assert.Single(RouteStore.CommittedRoutes).Status);
+        }
+
         [Fact]
         public void SecondReFly_SleepingRouteKeepsItsMark()
         {
