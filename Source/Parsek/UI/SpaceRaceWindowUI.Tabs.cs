@@ -279,7 +279,7 @@ namespace Parsek
             return lineTexts[date] = new LineTexts
             {
                 Name = new GUIContent(Shortened(name, room, cell), SpaceRaceText.DateHover(view, date, SightOf(date), canWarp)),
-                Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? SpaceRaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToShort(), CanWarp = canWarp,
+                Day = RaceText.Day(date.When), PlaceWord = date.PlaceTaken > 0 ? RaceText.PlaceName(date.PlaceTaken) : "", Points = date.Points.ToShort(), CanWarp = canWarp,
             };
         }
 

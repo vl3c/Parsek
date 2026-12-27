@@ -195,7 +195,7 @@ namespace Parsek
         internal static void GainPlace(RaceGain gain, out string before, out string after)
         {
             after = gain.PlaceTaken == 1 && gain.Other != null ? ", " + RaceText.Day(gain.Other.When) : "";
-            before = gain.Other == null ? "nobody has it yet" : gain.PlaceTaken == 1 ? "1st before " : PlaceName(gain.PlaceTaken) + " place, after ";
+            before = gain.Other == null ? "nobody has it yet" : gain.PlaceTaken == 1 ? "1st before " : RaceText.PlaceName(gain.PlaceTaken) + " place, after ";
         }
 
         internal static string GainHover(SpaceRaceView view, RaceGain gain, bool isBack)
@@ -204,7 +204,7 @@ namespace Parsek
             if (gain.Other == null)
                 return name + "The first to do it gets " + all + " points.";
             if (gain.PlaceTaken > 1)
-                return name + "As " + PlaceName(gain.PlaceTaken) + " you get " + gain.Points.ToShort() + " of " + all + " points.";
+                return name + "As " + RaceText.PlaceName(gain.PlaceTaken) + " you get " + gain.Points.ToShort() + " of " + all + " points.";
             RacePoints had = RacePoints.FromWhole(gain.Row.LadderRow.Points) - gain.Points;
             return name + "Be there before " + Name(view.Players[gain.Other.Player]) + "'s " + RaceText.DayAndTime(gain.Other.When) + " and you are 1st: "
                 + all + " points" + (had.IsNone ? "." : " in place of the " + had.ToShort() + " you have.")
