@@ -258,6 +258,16 @@ namespace Parsek
         {
             foreach (StandingLoopLaunch launch in loop.Launches)
                 foreach (StandingLoopWayShip ship in loop.LoopWays[launch.Way].Ships)
+                {
+                    foreach (StandingLoopBeside beside in ship.Besides)
+                    {
+                        OrbitSegment station = launch.Orbits[beside.Orbit];
+                        station.startUT = launch.UT;
+                        station.endUT = launch.UT + ship.Parts[ship.Parts.Count - 1].UntilSeconds;
+                        UnrecordedCoastBridge.BridgeBody? round = bodies(station.bodyName);
+                        if (!round.HasValue || !StockOrbitLimits.CanSolve(station, round.Value.Rotation.GravParameter))
+                            return false;
+                    }
                     foreach (StandingLoopPart part in ship.Parts)
                     {
                         if (part.Orbit < 0)
@@ -269,6 +279,7 @@ namespace Parsek
                         if (!body.HasValue || !StockOrbitLimits.CanSolve(orbit, body.Value.Rotation.GravParameter))
                             return false;
                     }
+                }
             return true;
         }
 

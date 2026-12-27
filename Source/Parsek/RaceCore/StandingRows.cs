@@ -227,6 +227,8 @@ namespace Parsek
     {
         internal string RecordingId;
         internal readonly List<StandingLoopPart> Parts = new List<StandingLoopPart>();
+        /// <summary>The stations it is drawn from for some of the parts.</summary>
+        internal readonly List<StandingLoopBeside> Besides = new List<StandingLoopBeside>();
     }
 
     /// <summary>
@@ -247,6 +249,9 @@ namespace Parsek
         internal bool InSpace;
         /// <summary>Which of the launch's orbits it flies in place of the recording; -1 for the recording itself.</summary>
         internal int Orbit;
+        /// <summary>Which of the ship's <see cref="StandingLoopWayShip.Besides"/> it is drawn from in place of its own path, from 1;
+        /// 0 for none. With <see cref="Stands"/> it is docked there.</summary>
+        internal int Beside;
 
         internal double UntilSeconds => AfterSeconds + Seconds;
     }

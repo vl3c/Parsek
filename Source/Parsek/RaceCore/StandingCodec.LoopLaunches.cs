@@ -45,7 +45,9 @@ namespace Parsek
                     of.AddValue(KeyRecordingId, ship.RecordingId);
                     foreach (StandingLoopPart part in ship.Parts)
                         of.AddValue(KeyPart, string.Join(" ", Number(part.AfterSeconds), Number(part.RecordedUT), Number(part.Seconds), Number(part.TurnDegrees),
-                            part.Stands && !part.InSpace ? PartStands : (part.Stands ? PartHangs : part.Orbit < 0 ? PartAsRecorded : "") + (part.Orbit < 0 ? "" : Number(part.Orbit))));
+                            part.Stands && !part.InSpace ? PartStands : (part.Stands ? PartHangs : part.Orbit < 0 ? PartAsRecorded : "") + (part.Orbit < 0 ? "" : Number(part.Orbit)))
+                            + (part.Beside == 0 ? "" : " " + Number(part.Beside)));
+                    AddBesides(of, ship);
                 }
             }
             foreach (StandingLoopLaunch launch in loop.Launches)
@@ -55,10 +57,13 @@ namespace Parsek
                 node.AddValue(KeyTurn, Number(launch.TurnDegrees));
                 node.AddValue(KeyWay, Number(launch.Way));
                 foreach (OrbitSegment o in launch.Orbits)
-                    node.AddValue(KeyOrbit, string.Join(" ", o.bodyName, Number(o.semiMajorAxis), Number(o.eccentricity), Number(o.inclination),
-                        Number(o.longitudeOfAscendingNode), Number(o.argumentOfPeriapsis), Number(o.meanAnomalyAtEpoch), Number(o.epoch)));
+                    node.AddValue(KeyOrbit, TextOf(o));
             }
         }
+
+        private static string TextOf(OrbitSegment o)
+            => string.Join(" ", o.bodyName, Number(o.semiMajorAxis), Number(o.eccentricity), Number(o.inclination),
+                Number(o.longitudeOfAscendingNode), Number(o.argumentOfPeriapsis), Number(o.meanAnomalyAtEpoch), Number(o.epoch));
 
         private static bool TryReadLoopNumber(ConfigNode row, StandingLoop loop, out string reason)
         {
@@ -128,12 +133,14 @@ namespace Parsek
             StandingRecording rec;
             if (!shared.TryGetValue(ship.RecordingId, out rec) || rec.TreeId != treeId)
                 return Refuse(NotSharedPrefix + ship.RecordingId, out reason);
+            if (!TryReadBesides(node, ship, ref orbits, out reason))
+                return false;
             double free = 0.0;
             foreach (string text in node.GetValues(KeyPart))
             {
                 string[] words = text.Split(' ');
                 var part = new StandingLoopPart { Orbit = -1 };
-                if (words.Length != 5 || ship.Parts.Count == MaxLoopParts)
+                if (words.Length < 5 || words.Length > 6 || ship.Parts.Count == MaxLoopParts)
                     return Bad(KeyPart, out reason);
                 if (!TryReadNumbers(KeyPart, words, 0, 4, out double[] n, out reason))
                     return false;
@@ -146,6 +153,9 @@ namespace Parsek
                 string at = part.InSpace ? words[4].Substring(PartHangs.Length) : words[4];
                 if (words[4] != PartStands && words[4] != PartAsRecorded && words[4] != PartHangs
                     && !(int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopParts))
+                    return Bad(KeyPart, out reason);
+                if (words.Length == 6 && !(int.TryParse(words[5], NumberStyles.None, CultureInfo.InvariantCulture, out part.Beside)
+                    && part.Beside > 0 && part.Beside <= ship.Besides.Count))
                     return Bad(KeyPart, out reason);
                 if (part.AfterSeconds < 0.0 || part.AfterSeconds < free - LoopPartSlack || !(part.Seconds > 0.0) || Math.Abs(part.TurnDegrees) > 360.0)
                     return Bad(KeyPart, out reason);

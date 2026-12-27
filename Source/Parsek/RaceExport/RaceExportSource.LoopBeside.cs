@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    internal sealed partial class RaceExportSource
+    {
+        /// <summary>The flight that left a vessel of the game where it stands, by its id and launch; null for none.</summary>
+        internal delegate string LeftBy(uint vesselPid, string launchGuid);
+
+        private static string LeftByAFlight(uint vesselPid, string launchGuid)
+        {
+            string left = null;
+            double since = double.NegativeInfinity;
+            foreach (StandWindow window in StandWindowQuery.Live())
+            {
+                Recording rec = window.Flight;
+                if (rec.VesselPersistentId != vesselPid || VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, launchGuid) || !(window.FromUT > since))
+                    continue;
+                left = rec.RecordingId;
+                since = window.FromUT;
+            }
+            return left;
+        }
+
+        // The place of the side among those of the ship, from 1; 0 for none.
+        private static int BesideOf(StandingLoopWayShip ship, StandingLoopLaunch launch, List<LaunchSide> told, LaunchSide side, LeftBy leftBy)
+        {
+            if (side == null)
+                return 0;
+            int at = told.IndexOf(side);
+            if (at >= 0)
+                return at + 1;
+            told.Add(side);
+            var beside = new StandingLoopBeside
+            {
+                RecordingId = leftBy(side.StationPid, side.StationGuid), Orbit = OrbitOf(launch, side.StationOrbit),
+                ComesFromUT = Known(side.ComesFromUT), ComesUntilUT = Known(side.ComesUntilUT), LeavesFromUT = Known(side.LeavesFromUT), LeavesUntilUT = Known(side.LeavesUntilUT),
+                Then = side.StationThen, ThenX = side.StationThenOffset.x, ThenY = side.StationThenOffset.y, ThenZ = side.StationThenOffset.z,
+            };
+            foreach (PlaceBeside p in side.Places)
+                beside.Places.Add(new StandingLoopPlace
+                {
+                    RecordedUT = p.RecordedUT, X = p.Offset.x, Y = p.Offset.y, Z = p.Offset.z,
+                    RotationX = p.Rotation.x, RotationY = p.Rotation.y, RotationZ = p.Rotation.z, RotationW = p.Rotation.w,
+                });
+            ship.Besides.Add(beside);
+            return told.Count;
+        }
+
+        private static double? Known(double ut) => double.IsNaN(ut) ? (double?)null : ut;
+    }
+}

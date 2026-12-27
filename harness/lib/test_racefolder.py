@@ -962,6 +962,8 @@ class WriterSourceSyncTests(unittest.TestCase):
                 at.pop("row", None)
             if "static void AddLaunches(" in line:
                 at["row"] = ("STANDING", "LOOPS", "LOOP")
+            if "static void AddBesides(" in line:
+                at["ship"] = ("STANDING", "LOOPS", "LOOP", "WAY", "SHIP")
             if "static void WriteMilestone(" in line:
                 at["row"] = ("STANDING", "MILESTONES", "M")
             if value and value.group(1) in at:

@@ -38,7 +38,7 @@ namespace Parsek.Tests.LoopRules
 
         private sealed class Told
         {
-            internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced;
+            internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced, Beside;
             internal double LongestMs, WorstMetres, WorstFadingMetres;
             internal string Worst;
             internal readonly List<string> Refused = new List<string>();
@@ -58,7 +58,7 @@ namespace Parsek.Tests.LoopRules
                 var watch = Stopwatch.StartNew();
                 // As the exporter asks: beside the store the ghosts are drawn from.
                 using (ReaimPlaybackResolver.Ask(aside))
-                    read = LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why);
+                    read = LaunchStretchReader.TryRead(f.Mission, f.Unit, f.Units, PlaybackRows.All, world.Bodies, launch.Cycle, f.NowUT, out drawn, out why, f.Tree);
                 told.LongestMs = Math.Max(told.LongestMs, watch.Elapsed.TotalMilliseconds);
                 if (!read)
                 {
@@ -91,12 +91,22 @@ namespace Parsek.Tests.LoopRules
                         string what = f.Name + " launch " + launch.Cycle + " " + f.Committed[i].RecordingId + " at " + ut.ToString("R");
                         if (said != ghosts.Count > 0)
                         {
+                            // The very date a stretch begins or ends at.
+                            if (ship != null && ship.Stretches.Exists(x => Math.Abs(x.GameUT - ut) < 1e-3 || Math.Abs(x.UntilUT - ut) < 1e-3))
+                                continue;
                             told.WorstMetres = double.PositiveInfinity;
                             told.Worst = what + (said ? " is not drawn" : " is drawn at " + ghosts[0].ReplayUT.ToString("R"));
                             continue;
                         }
                         if (!said)
                             continue;
+                        // LaunchListTests has these: they are told beside the station.
+                        if (at.AtStation != null)
+                        {
+                            told.Beside++;
+                            Assert.True(ghosts[0].Beside == (at.RecordedAt(ut) > at.AtStation.ComesFromUT || double.IsNaN(at.AtStation.ComesFromUT) ? at.AtStation.StationPid : 0u), what + " is drawn beside " + ghosts[0].Beside);
+                            continue;
+                        }
                         Vector3d place;
                         if (!ghosts[0].Placed || !TryReplay(probe, i, at, ut, out place))
                         {
@@ -119,7 +129,7 @@ namespace Parsek.Tests.LoopRules
                     }
             }
             output.WriteLine(f.Name + " " + LaunchTable.Kind(f.Unit) + " launches=" + told.Launches + " stretches=" + told.Stretches + " ownOrbits=" + told.OwnOrbits
-                + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " worst=" + told.WorstMetres.ToString("F3")
+                + " waits=" + told.Waits + " jumps=" + told.Jumps + " places=" + told.Places + " unplaced=" + told.Unplaced + " beside=" + told.Beside + " worst=" + told.WorstMetres.ToString("F3")
                 + " fading=" + told.WorstFadingMetres.ToString("F1") + " ms=" + told.LongestMs.ToString("F1") + " " + told.Worst);
             return told;
         }
@@ -158,12 +168,11 @@ namespace Parsek.Tests.LoopRules
         // Every loop the reader does not say yet, by the reason it gives for each of the launches. The others are all said.
         private static readonly Dictionary<string, string> Refused = new[]
         {
-            (LaunchStretchReader.Tilted, "minmus-duna minmus-kpark-duna"),
+            (LaunchStretchReader.Tilted, "minmus-duna minmus-kpark-duna minmus-station"),
             (LaunchStretchReader.BetweenBodies, "interbody-route"),
             (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
-            (LaunchStretchReader.Station, "bdock bdock-origin-redock bdock-redock-transfer bdock-relative bdock-second-dock bdock-station-flown "
-                + "depot-route duna-station-ike duna-station-landing duna-two-stations ike-station minmus-station station-direct station-phasing "
-                + "station-stay station-trio"),
+            (LaunchStretchReader.AlongItsOrbit, "duna-station-ike duna-station-landing duna-two-stations ike-station"),
+            (LaunchStretchReader.StartStation, "bdock-origin-redock bdock-redock-transfer bdock-station-flown station-direct station-phasing station-stay station-trio"),
             (LaunchStretchReader.Overlaps, "air-circuit bop-orbit cs-career-mun4 cs-career-mun4-vessel-repair laythe-orbit miner-launch "
                 + "pol-orbit refly-autopilot refly-split-crewed rover-relay rover-relay-c rover-route tylo-orbit"),
         }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);
@@ -181,7 +190,7 @@ namespace Parsek.Tests.LoopRules
         {
             var names = Every().Select(n => (string)n[0]).ToList();
             Assert.Empty(Refused.Keys.Except(names));
-            Assert.Equal("76 loops, 42 said; shorter-than-the-flight 13, station 16, tilted-turn 2, tour 2, waits-between-two-bodies 1",
+            Assert.Equal("76 loops, 46 said; led-along-the-station's-orbit 4, shorter-than-the-flight 13, starts-at-a-station 7, tilted-turn 3, tour 2, waits-between-two-bodies 1",
                 names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
                 + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
         }
@@ -202,7 +211,7 @@ namespace Parsek.Tests.LoopRules
             }
             Assert.Empty(told.Refused);
             Assert.Equal(Launches, told.Launches);
-            Assert.True(told.Places >= Launches * Dates / 2, "only " + told.Places + " places compared");
+            Assert.True(told.Places + told.Beside >= Launches * Dates / 2, "only " + told.Places + " places compared");
             NeverPlaced.TryGetValue(fixture, out int neverPlaced);
             Assert.Equal(neverPlaced, told.Unplaced);
             Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);

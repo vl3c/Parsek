@@ -181,15 +181,16 @@ namespace Parsek
         /// </summary>
         /// <param name="over">The copy it takes the place of, whose lists are written over so that a fast clock
         /// leaves no garbage behind; nobody may read it any more. Null for none.</param>
+        /// <param name="flights">Where a station that the ship docks with is found; null for nowhere.</param>
         /// <param name="number">Of the ship (<see cref="RivalLoopShip.Number"/>): several copies are flown at once then.</param>
-        internal RivalFlight MovedCopy(RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over = null, int number = 0)
+        internal RivalFlight MovedCopy(RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over = null, int number = 0, FlightOf flights = null)
         {
             if (copyOf != null)
                 throw new InvalidOperationException("a copy is made of the flight itself");
-            return new RivalFlight(this, move, bodies, over, number);
+            return new RivalFlight(this, move, bodies, over, number, flights);
         }
 
-        private RivalFlight(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over, int number)
+        private RivalFlight(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over, int number, FlightOf flights)
         {
             double by = move.Seconds;
             bool isTold = move.Flies != null;
@@ -207,7 +208,7 @@ namespace Parsek
                 endUT = flightEndUT = header.EndUT;
                 if (!flown.attached)
                     return;
-                WriteLaunch(flown, move, bodies, over);
+                WriteLaunch(flown, move, bodies, over, flights);
                 ghostVisualSnapshot = flown.ghostVisualSnapshot;
                 missingParts = flown.missingParts;
                 attached = true;

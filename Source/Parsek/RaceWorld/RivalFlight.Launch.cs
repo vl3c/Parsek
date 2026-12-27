@@ -125,7 +125,7 @@ namespace Parsek
         private const int MostTimesFlown = 3;
         private const int AlwaysAllowed = 2000;
 
-        private void WriteLaunch(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over)
+        private void WriteLaunch(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over, FlightOf flights)
         {
             List<StandingLoopPart> parts = move.Flies.Parts;
             points = Emptied(over?.points, flown.points.Count);
@@ -138,6 +138,7 @@ namespace Parsek
             long left = AlwaysAllowed + MostTimesFlown * (2L * flown.points.Count + flown.flownOrbits.Count + flown.flownNotDrawn + flown.trackSections.Count);
             double hangStep = HangStep(move, bodies);
             double drawnUntil = double.NaN;
+            int besideSamples = MostBesideSamples;
             for (int i = 0; i < parts.Count; i++)
             {
                 Turned part = PartOf(move.Told, move.Flies, i, double.IsNaN(drawnUntil) ? double.NegativeInfinity : drawnUntil);
@@ -152,7 +153,10 @@ namespace Parsek
                     notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
                     continue;
                 }
-                if (parts[i].InSpace)
+                if (parts[i].Beside > 0)
+                    AddBeside(flown, part, move.Flies.Besides[parts[i].Beside - 1],
+                        parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, move.Told, parts[i].Stands, bodies, flights, ref besideSamples);
+                else if (parts[i].InSpace)
                     AddHanging(flown, part, parts[i].Orbit >= 0 ? move.Told.Orbits[parts[i].Orbit] : (OrbitSegment?)null, bodies, hangStep);
                 else if (parts[i].Orbit >= 0)
                     AddOwnOrbit(flown, part, move.Told.Orbits[parts[i].Orbit]);

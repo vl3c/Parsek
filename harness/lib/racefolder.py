@@ -281,7 +281,8 @@ STANDING = _allowed(STANDING=_allowed(
     LOOPS=_allowed(LOOP=_allowed("kind tree firstUT everyS startUT fromUT untilUT number",
                                  SHIP=_allowed("recordingId startUT endUT drawnUntilUT"),
                                  # Told launch by launch: which part of a shared flight when, and its turn.
-                                 WAY=_allowed("", SHIP=_allowed("recordingId part")),
+                                 WAY=_allowed("", SHIP=_allowed(
+                                     "recordingId part", BESIDE=_allowed("recordingId orbit comes leaves then at"))),
                                  LAUNCH=_allowed("ut turn way orbit"))),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
     DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, DEBUG_COMPLETION=_allowed("id ut"),
