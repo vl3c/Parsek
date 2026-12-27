@@ -2427,12 +2427,9 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-44-friends-mun-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to the Mun, told launch by launch: climb, coast and Mun over three launches, after a warp over ten, and in the Tracking Station until the last is over |
 | RACE-45-thirty-loops | R7-12 | operator | no (launch) | 200 s expected, green 2026-12-27 | Three friends with ten loops each: all on the map for under 5 ms of a frame, before and after a warp over thousands of launches |
 | RACE-46-friends-station-dock | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's looped ship docks with the friend's station 120 m from mine and lands at home; my ship has the station's persistentId and is never taken for it |
-<<<<<<< HEAD
 | RACE-47-friends-supply-route | R7-12 | operator | no (launch) | 357 s, green 2026-12-27 | A friend's supply route: two of its ships dock with the friend's station, one 120 m from mine; the one that stayed home is not drawn; after the pause the ship under way is gone and no other comes |
 | RACE-48-friends-duna-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to Duna: two ships under way at once, each on the arc of its own launch, at Duna, and gone after the last one listed |
-=======
-| RACE-48-friends-duna-loop | R7-12 | operator | no (launch) | 240 s expected, green 2026-12-27 | A friend's loop to Duna: two ships under way at once, each on the arc of its own launch, at Duna, and gone after the last one listed |
->>>>>>> mp/r7-12-lanes
+| RACE-49-friends-mun-station | R7-12 | operator | no (launch) | 330 s expected, not flown | A friend's looped ship comes over to the friend's station round the Mun in the plane of its orbit, docks 590 m from mine and is gone when the launch is over |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

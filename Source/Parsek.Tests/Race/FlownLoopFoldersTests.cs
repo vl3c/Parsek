@@ -43,6 +43,7 @@ namespace Parsek.Tests.Race
 
         [Theory]
         [InlineData("friend-duna-loop")]
+        [InlineData("friend-mun-station-loop")]
         [InlineData("friend-station-loop")]
         [InlineData("friend-supply-route")]
         [InlineData("friend-supply-route-paused")]
@@ -115,6 +116,29 @@ namespace Parsek.Tests.Race
                 Assert.True(BallisticExtrapolator.TryPropagate(own, grav, at, out Vector3d here, out _));
                 Assert.InRange((there - here).magnitude, 80.0, 250.0);
             }
+        }
+
+        /// <summary>The same of RACE-49, at the Mun: the fourth launch comes to the station where that crosses the equator. The two orbits
+        /// part by 7 m a second there, and the ship is beside its station from 600 s before the dock on.</summary>
+        [Fact]
+        public void ThePlayersShip_IsNearTheStationRoundTheMun_WhenTheShipComesToIt()
+        {
+            const double grav = 6.5138398e10;
+            StandingLoop loop = Told("friend-mun-station-loop").Loops.Single();
+            StandingLoopLaunch launch = loop.Launches[3];
+            OrbitSegment station = launch.Orbits[loop.LoopWays[launch.Way].Ships.SelectMany(s => s.Besides).First().Orbit];
+            Assert.Equal(212563.0, launch.UT, 1);
+            Assert.InRange(Math.Abs(launch.Tilts.Single(t => t.BodyName == "Mun").Degrees), 0.5, 2.0);
+            void Apart(double at, double from, double to)
+            {
+                Assert.True(BallisticExtrapolator.TryPropagate(station, grav, at, out Vector3d there, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(Race49LaneLogTests.Teleported(), grav, at, out Vector3d here, out _));
+                Assert.InRange((there - here).magnitude, from, to);
+            }
+            Apart(238825, 100, 250);
+            Apart(238765, 400, 499);
+            Apart(238885, 400, 499);
+            Apart(238906, 560, 639);
         }
 
         /// <summary>The second launch stayed home and is in no row; the pause ends the row while the fourth is under way.</summary>

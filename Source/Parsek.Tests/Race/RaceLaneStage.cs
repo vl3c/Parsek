@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Parsek.TestCommands;
 using Parsek.Tests.Generators;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -81,6 +82,15 @@ namespace Parsek.Tests.Race
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
                 File.Copy(file, to);
             }
+        }
+
+        /// <summary>The newest standing of the folder's first player, said otherwise: what a defect of the export would share.</summary>
+        internal void Resay(Action<Standing> how)
+        {
+            string file = Directory.GetFiles(Path.Combine(SharedPath, "players", "p_" + new string('1', 32), "standings")).OrderBy(f => f, StringComparer.Ordinal).Last();
+            Assert.True(StandingCodec.TryRead(File.ReadAllBytes(file), out Standing standing, out string reason), reason);
+            how(standing);
+            File.WriteAllBytes(file, StandingCodec.Write(standing, standing.RaceFormat));
         }
 
         public void Dispose()
@@ -393,9 +403,9 @@ namespace Parsek.Tests.Race
             boot.StartSync(session, save, flight, loadedSave);
             if (!flight)
                 return;
-            session.Runtime.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            session.Runtime.SceneReady(GameScenes.FLIGHT, Body);
             RivalStore store = session.Runtime.Rivals;
-            places = new RivalPlaces(store, RivalFlightFlattenTests.Body);
+            places = new RivalPlaces(store, Body);
             ParsekLog.Info(RivalFlight.LogTag, "lane built flights=" + store.Flights.Count + " sharedSpawnBudget=True"
                 + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count : ""));
         }
@@ -538,9 +548,9 @@ namespace Parsek.Tests.Race
             onMap.Clear();
             orbitOnMap.Clear();
             ghostAltitudes.Clear();
-            session.Runtime.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
+            session.Runtime.SceneReady(GameScenes.TRACKSTATION, Body);
             RivalStore store = session.Runtime.Rivals;
-            places = new RivalPlaces(store, RivalFlightFlattenTests.Body);
+            places = new RivalPlaces(store, Body);
             ParsekLog.Info(RivalFlight.LogTag, "station lane built flights=" + store.Flights.Count
                 + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count : ""));
             StationAt(ut);
@@ -571,9 +581,20 @@ namespace Parsek.Tests.Race
             return places.Flights;
         }
 
+        // The ground stands where stock's does: a station seen from beside it is on an orbit, the ship on samples over the ground.
+        private static UnrecordedCoastBridge.BridgeBody? Body(string name)
+        {
+            UnrecordedCoastBridge.BridgeBody? body = RivalFlightFlattenTests.Body(name);
+            if (!body.HasValue)
+                return null;
+            UnrecordedCoastBridge.BridgeBody turned = body.Value;
+            turned.Rotation.InitialRotationDeg = LoopWorld.StockInitialRotationDeg(name);
+            return turned;
+        }
+
         private void Open(RivalFlight flight)
         {
-            Assert.True(RivalFlightLoader.TryLoadPayload(flight, session.Runtime.Rivals.PathsOf(flight), RivalFlightFlattenTests.Body,
+            Assert.True(RivalFlightLoader.TryLoadPayload(flight, session.Runtime.Rivals.PathsOf(flight), Body,
                 name => true, out string reason), flight.RecordingId + ": " + reason);
         }
 
@@ -583,6 +604,9 @@ namespace Parsek.Tests.Race
         /// <summary>The rival ships that stand near enough to be drawn, by recording, with the metres to the player's ship.</summary>
         protected readonly Dictionary<string, double> FromShip = new Dictionary<string, double>();
 
+        /// <summary>The player's ship is on this orbit, so <see cref="FromShip"/> is measured, for each ship within 100 km.</summary>
+        protected OrbitSegment? OwnOrbit;
+
         private readonly HashSet<string> onMap = new HashSet<string>();
         private readonly Dictionary<string, double> orbitOnMap = new Dictionary<string, double>();
         private readonly Dictionary<string, double> ghostAltitudes = new Dictionary<string, double>();
@@ -590,6 +614,7 @@ namespace Parsek.Tests.Race
         /// <summary>Where the flight's own data puts it, over the stock bodies.</summary>
         private bool TryPlace(RivalFlight flight, double ut, out string body, out double altitude)
         {
+            Vector3d at;
             body = null;
             altitude = double.NaN;
             if (ut < flight.StartUT || ut > flight.EndUT)
@@ -599,16 +624,30 @@ namespace Parsek.Tests.Race
             int sample = -1;
             RivalMapPlace place = RivalMapPresence.Decide(flight, ut, true, ref sample);
             if (place.PlaceKind == RivalMapKind.Sample)
+            {
                 altitude = place.Sample.altitude;
+                double lat = place.Sample.latitude * Math.PI / 180.0;
+                double lon = (place.Sample.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Body(place.BodyName).Value.Rotation, ut)) * Math.PI / 180.0;
+                at = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat))
+                    * (altitude + RecordingOptimizer.StockBodyFacts(place.BodyName).Radius);
+            }
             else if (place.PlaceKind == RivalMapKind.Orbit)
             {
                 RecordingOptimizer.BodyFacts facts = RecordingOptimizer.StockBodyFacts(place.BodyName);
-                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, facts.GravParameter, ut, out Vector3d at, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, facts.GravParameter, ut, out at, out _));
                 altitude = at.magnitude - facts.Radius;
             }
             else
                 return false;
             body = place.BodyName;
+            if (OwnOrbit.HasValue)
+            {
+                FromShip.Remove(flight.Header.RecordingId);
+                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, RecordingOptimizer.StockBodyFacts(OwnOrbit.Value.bodyName).GravParameter, ut,
+                    out Vector3d own, out _));
+                if (body == OwnOrbit.Value.bodyName && (at - own).magnitude < 100000.0)
+                    FromShip[flight.Header.RecordingId] = (at - own).magnitude;
+            }
             double orbitStart = place.PlaceKind == RivalMapKind.Orbit ? place.Segment.startUT : double.NaN;
             if (orbitOnMap.TryGetValue(flight.RecordingId, out double before) && place.PlaceKind == RivalMapKind.Orbit && orbitStart != before)
                 ParsekLog.Verbose(RivalFlight.LogTag, string.Format("map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1} lan={5:F2}",
