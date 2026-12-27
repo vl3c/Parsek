@@ -437,5 +437,18 @@ namespace Parsek.Tests
             Assert.False(File.Exists(older));
             Assert.Equal(2, opened.Count);
         }
+
+        [Fact]
+        public void Revert_SeveralPoints_ASaveThatCannotBeReadAgainKeepsThemAll()
+        {
+            AWrongListFromAnEarlierRun(SaveText(Rec("rec-a", HashA), Point("rp-b")));
+            string first = Write(dir, "Parsek/RewindPoints/rp-a.sfs", "x");
+            string named = Write(dir, "Parsek/RewindPoints/rp-b.sfs", "x");
+            ParsekFileCollector.OpenReferrerForTesting = path => throw new IOException("locked");
+
+            Assert.Equal(0, ParsekFileCollector.DeleteRewindPointFilesDroppedByRevert(new[] { "rp-a", "rp-b" }, null));
+            Assert.True(File.Exists(first));
+            Assert.True(File.Exists(named));
+        }
     }
 }

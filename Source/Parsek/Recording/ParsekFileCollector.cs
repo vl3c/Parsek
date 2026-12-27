@@ -606,6 +606,9 @@ namespace Parsek
         /// </summary>
         private static bool WrittenSinceListsWereTaken(string[] paths, Result result)
         {
+            // A save that could not be read again has lost its entry, so its time is no longer counted.
+            if (result.ReadAgainFailed)
+                return false;
             DateTime taken = DateTime.MinValue;
             for (int i = 0; i < result.RememberedPaths.Count; i++)
             {
