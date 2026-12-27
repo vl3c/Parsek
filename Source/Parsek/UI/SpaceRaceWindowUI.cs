@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Parsek
@@ -174,7 +175,7 @@ namespace Parsek
         /// </summary>
         internal float ColumnsOffForTesting { get; private set; }
 
-        /// <summary>The texts of a synthetic board that the last repaint cut off.</summary>
+        /// <summary>The texts of a synthetic board that the last repaint cut off, each with its width and its place's.</summary>
         internal readonly List<string> CutForTesting = new List<string>();
 
         /// <summary>The words of <see cref="SpaceRaceText.DateWord"/> that the last repaint of a synthetic board put on screen.</summary>
@@ -439,7 +440,8 @@ namespace Parsek
             // An empty text has its style's insets for a width.
             if (galleryView != null && !string.IsNullOrEmpty(text.text) && Event.current.type == EventType.Repaint
                 && style.CalcSize(text).x > at.width + 0.5f)
-                CutForTesting.Add(text.text);
+                CutForTesting.Add(text.text + " (" + style.CalcSize(text).x.ToString("F0", CultureInfo.InvariantCulture) + " in "
+                    + at.width.ToString("F0", CultureInfo.InvariantCulture) + ")");
         }
 
         private void NoteDateWord(string word, string shown)

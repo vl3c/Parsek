@@ -7,7 +7,7 @@ namespace Parsek
     /// <summary>Where the players' columns of the Ranking and Timeline tabs stand: one for each seat, taken or not. Pure.</summary>
     internal struct SpaceRaceSeats
     {
-        internal const float Gap = 6f, PlaceWidth = 30f, BoxWidth = 34f, DayWidth = 58f;
+        internal const float Gap = 6f, PlaceWidth = 36f, BoxWidth = 34f, DayWidth = 58f;
 
         /// <summary>Of the first column.</summary>
         internal float Left;
