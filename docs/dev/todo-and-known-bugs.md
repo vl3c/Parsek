@@ -21,6 +21,113 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LAUNCH-CLAMP-REFUND-UNLEDGERED: the refund for the launch clamps is not booked, and comes back later as "Kept your earned funds"~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, every launch with clamps, medium; FIXED 2026-12-27, unit tests, not flown]
+
+- Seen: a minute after a launch the game paid 200 for each of four clamps. Parsek wrote no row. At the merge its check missed 800 funds (`missing earning channel`), then the 800 went into a `StockPoolAdjustment` row (`GUARDED DRAWDOWN`) with the message "Kept your earned funds".
+- Stock (decompiled, KSP 1.12.5): the `FlightState` constructor calls `SetAutoClean("it was debris cluttering up KSC")` on debris landed in the KSC; `ProtoVessel.Clean` fires `onVesselRecovered(this, quick: true)`, and stock's `VesselRecovery` listener pays through `Funding.onVesselRecoveryProcessing` in the same call.
+- Cause: `ParsekScenario.OnVesselRecovered` booked a refund only outside the flight scene. In flight it left it to the commit of the recording that owns the vessel, and no recording owns a clamp. The payout's event was also tagged to the flight, so the flight's commit check counted it.
+- Fix: a recovery inside stock's own dispatch, in the flight scene, of a vessel that neither the live nor the pending tree records (`RecoveryDispatchScope.DecideOutsideTheFlight`) is booked at once as its own `FundsEarning(Recovery)` row at stock's amount. Its events are filed under no flight (the clock-cause scope). The row is untagged, unless a committed recording carries the vessel's launch identity; the name never decides, because clamps are called "<ship> Debris". The four walks are put off one frame and become one.
+- During a Re-Fly nothing is booked at once: the payout stays with the attempt, as before, because Discard and Retry load the rewind point again, where stock pays again, and remove only the attempt's own rows.
+- A commit no longer books a payout that already has another row (`LedgerRecoveryFundsPairing.IsBookedByAnotherRow`): debris recovered at the clamps' moment under the same name would have taken a clamp's refund a second time. The other way round, debris recovered inside stock's dispatch waits for the payout stock sends later in that dispatch and never takes one that is already there.
+- After a rewind to before the launch the row is a future row like any other and pays when the clock reaches it. A revert to launch drops it. Rows already in a save stay as they are.
+- Not covered: a mod that recovers an unrecorded vessel in flight outside stock's dispatch (StageRecovery) is booked as before.
+- Tests: `LaunchClampRefundTests`. No lane flies it yet.
+
+---
+
+## ~~OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT: a milestone of a ship left alone is filed under the flight being flown~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, medium, rare; FIXED 2026-12-27, unit tests, not flown]
+
+- Seen: a probe on rails left Eeloo's sphere while another ship was flown. `Eeloo/Escape` and the milestone it completed, their funds, science and reputation, and a strategy's cut were all tagged to the ship being flown. Dropping or re-flying that flight would have taken the probe's award back.
+- Stock (decompiled, KSP 1.12.5): the progress nodes listen to `onVesselSOIChanged` and `onVesselSituationChange`, which also fire for unloaded vessels, and pay inside the handler. The recorder's `Emit` tags every event with the live recording.
+- Fix: `ProgressSoiChangeScopePatch` (Escape, Flyby) and `ProgressSituationChangeScopePatch` (Flight, Suborbit, Orbit, Landing, Splashdown, Return, ReachSpace) open the clock-cause scope when the vessel is unloaded and the live flight does not record it, by the rule background science already used (`GameStateRecorder.IsVesselEventOutsideTheFlight`). The award is an untagged row at once. A ship the flight records, active or in the background, keeps the tag. So does every milestone during a Re-Fly: a cancelled attempt goes back to before it.
+- Not covered: the world records (altitude, speed, distance, depth), which stock checks for every vessel every frame. An award already saved under the wrong flight stays there.
+- Tests: `ClockCauseScopeTests`. No lane flies it yet.
+
+---
+
+## ~~LEDGER-WALK-LINES-STALL-THE-MERGE: a switch that merges a flight stops the game for 0.5 to 1.1 s~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, grows with the number of ledger rows, medium; FIXED 2026-12-27 (the log lines; the number of walks stays), unit tests, not flown, gain not measured in the game]
+
+- Seen: each silent merge at a switch stopped the game for 0.5 to 1.1 s. A recalculation walks every row of the career and wrote one to three lines for each; those lines were 57% of a 221 MB log and most of the walk's time.
+- Fix: a walk's Verbose lines are off unless `ledgerTracing` is on (`LedgerOrchestrator.RunWalkWithRowLinesGated`), and one line names how many rows it walked without them. Info, Warn and Error lines, the input summary, the patch lines and the closing line still write. `ContractsModule` wrote an Info line per accepted contract, completed contract and paid parameter on every walk: they are Verbose, and one Info line counts them.
+- Readers: a harness lane that reads a row line sets `ledgerTracing = true` under `[runtime]` (new key, staged before KSP starts) or turns it on with `SetSetting`; `LedgerWalkRowReaderTests` holds every lane to it. The offline ledger audit says how many walks printed no rows, and reads SKIP instead of PASS when it had none to judge.
+- The merge's second walk stays. `ParsekFlightMergeFlow.CommitTreeFlight` recalculates again after `LedgerOrchestrator`'s own commit walk, at the same UT. In between, the commit spawns the tree's crewed vessels and swaps the reserved crew, and the roster patch decides on stand-ins from the live vessels, so the second result can differ from the first. When the commit filed no row, the first walk does not run at all and the second is the only one.
+- "Conversion legs follow their cause: walking again" stays too. The first pass decides the shares from a walk in which every leg counts in full; starting from the last walk's shares would change what it decides, and with the lines off the second pass is the cheap part.
+- Tests: `LedgerWalkRowLinesTests`, `RowLinesOffTests` in `harness/lib/test_ledgeraudit.py`.
+
+---
+
+## REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE: a Re-Fly to before stock's clean-up of debris at the Space Center pays the refund again [FILED 2026-12-27 with LAUNCH-CLAMP-REFUND-UNLEDGERED; career, a few hundred funds, low; read from the code, not seen; OPEN]
+
+- A Re-Fly loads a world in which the clamps (or other debris landed at the KSC) still stand. Stock cleans them up and pays again, and the first refund's row is still in the timeline.
+- Only a merged Re-Fly counts both. The attempt's payment is tagged to the attempt and gets no row of its own (`RecoveryDispatchScope.DecideOutsideTheFlight`), so after the merge it comes back as a `StockPoolAdjustment`, as it did before the first refund had a row. Discard and Retry leave nothing of it.
+- A departure note (`UnrecordedDepartures`) would remove such debris from the restored world, but debris is left out of those notes on purpose (`UnrecordedDepartures.SkipReason`), and nothing was checked about stock cleaning up a vessel Parsek holds. Both need a decision.
+
+---
+
+## ~~REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a replayed ship steps 3 to 11 m where recorded points and a recorded orbit meet~~ [FOUND 2026-12-27 in the owner's playtest of a station route; ghosts, visual, medium; FIXED 2026-12-27, unit tests; the in-game cell passed in SGH-4 on 2026-12-27: the ghost at most 0.01 m off its root part, which lies 11.2 m from the centre of mass]
+
+- Seen: at the start and end of every coast near a planet the ghost jumped by a few metres in one frame, 11 m for a station.
+- Cause: a recorded point is the place of the ship's root part (`FlightRecorder.PointCommit`, `v.transform.position`), a recorded orbit the path of its centre of mass (stock `OrbitDriver` reads `Vessel.CoMD` and puts a ship on rails with its root `rotation * localCoM` away). Playback put the root part on the orbit. In that career the gap is the snapshot's `CoM` in length and direction; over its 570 places round Kerbin where a coast meets points it is 1.5 m in the middle and 12.8 m at most, near all bodies 28 m.
+- Fix: `OrbitPointJoin` (todo PROBE-JUMPS-300M-FROM-ITS-STAGE) already draws an orbit moved to its points, but was off where 1e-7 of the distance to the body is under 1 m. Its limit is now that share plus 50 m, the length of a ship. A ship recorded beside a neighbour that was on rails is placed from that neighbour's root part too (`AnchorOrbitJoins`): 19 such stretches in that career, and in the two that could be checked the recorded offset was measured from there (11.2 and 11.0 m). A drawn ghost holds its attitude to its orbit, so the gap is kept as one offset along the orbit's axes: right at both ends of a coast, and in the middle of a long one up to twice the offset from where the ship was (the real ship held its attitude in space). Nothing recorded changes and old recordings are drawn right too.
+- Loops, supply routes, the rewatch and the far watch draw through the same call and are fixed with it. Unchanged: the last stretch to a station and the dock (they stand on the real station), the map, the Tracking Station and the Space Center (a few metres do not show), and every launch that is aimed again (its orbits are not the recorded ones). In a Re-Fly a recording whose points the render anchors move onto the orbit keeps the old rule.
+- Left: where a coast crosses into another sphere of influence its two halves are each joined to their own points, so the metres that differ between them now show at the crossing (26 of 35 crossings in that career over 1 m, 8.9 m at most). An old Re-Fly recorded beside a GHOST on rails was measured from the orbit, not from the root part, and would now be drawn off by that ghost's offset; no such recording was found, and new ones are measured from the root part. Not checked in the game: a neighbour on rails whose recorded orbit holds no attitude is taken to point along its path, and the offset recorded beside it then points hundreds of metres elsewhere (computed for most of those stretches; whether they are drawn that way is open, and older than this fix).
+- Tests: `OrbitPointJoinTests` (made-up ships, and the coasts of three committed station flights).
+
+---
+
+## ~~PLAYTEST-LOG-NOISE-2026-12-27: three log lines that mislead~~ [FOUND 2026-12-27 in the owner's station route playtest; logs only, low; FIXED 2026-12-27]
+
+- `the live copy's data up to the commit end ... differs from the committed row (points 272!=273)` was a false alarm, four times: the resumed recorder samples the ship at the commit end once more. `SplitRuleV4.LiveHeadMismatch` leaves that one sample out; any other difference still warns.
+- `Route window delta` named resources only. It now ends with `transportParts=[...] endpointParts=[...]`, the stored parts each side gained or lost (`RouteProofCapture.FormatRoutePartsDelta`). The part of the line lanes BDOCK-1 and RDK-7 read is unchanged.
+- `Foreign inventory transfer not recorded` came once for every part moved between two slots of the player's own ship. It is rate limited per reason and vessel.
+- Tests: `LiveHeadMismatch_TheResumeSampleAtTheCommitEnd_IsNone`, `FormatRoutePartsDelta_NamesWhatEachSideGainedAndLost`.
+
+---
+
+## ~~VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE: a look at a station whose lab is running is kept as a flight~~ [FOUND 2026-12-27 in the owner's station route playtest; switch segments, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
+- Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
+- Fix: a `ConverterActivated` at the segment's own start does not count when its part has exactly one converter (a lab, a fuel cell), like the seed of a jetpack that was already out. A start or a stop after the segment's start counts, and so does a lab payout. A converter that stops by itself (full tank, no power) keeps the visit too: the event does not say who stopped it. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
+- Known limit: a visit to a running drill (three converters) or ISRU (four) is still kept. The recorder writes one event per part, so a change to another converter of a running part leaves nothing but the seed, and the segment has no end snapshot yet to compare with. `SwitchSegmentNoOpClassifier.CountConvertersOnPart` counts them in the segment's start snapshot; an unknown number keeps the visit.
+- Left, as before this fix: a resume in place (`IsNoOpResumeTail`) reads only what comes after the resume, so there a change to another converter of a running drill or ISRU goes unseen and the resume can be dropped.
+- Tests: `PromotionPartStateTests` (`AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`, `AVisitInWhichARunningConverterStops_IsKept`, `AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept`, `ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot`). No lane visits a running lab and leaves; S0.12 is the same visit without one.
+
+---
+
+## ~~FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING: the row of a ship that flew on says Destroyed~~ [FOUND 2026-12-27 in the owner's station route playtest; Recordings tab, watch of a loop, low; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a depot's row said Destroyed in the Recordings tab while the depot flew on. The row had been committed with a predicted crash, and a later flight went on from its end (a linked old tip, `design-split-rule-v4.md` 5.4).
+- Cause: the row keeps the ending of its commit on purpose, and these readers took it at face value.
+- Fix: the row's Status word, its hover and its sort order ask `RecordingChainQueries.EndingWasFlownPast` (a predicted ending or Destroyed, on a linked old tip) and show the row like any earlier piece. An ending that was flown, such as Orbiting, still shows.
+- Same reading, wrong too, fixed: the camera at the end of a loop copy held for an explosion that is not played instead of going on with the ship (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`); `SeamCarry.BuildLinks` said such a ship does not go on, so the far watch camera held at the seam; `GhostPlaybackLogic.ComesDownBy` refused the arrival shift of a cut parking orbit as if the ship had come down.
+- Left: the Tracking Station ghost popup's `End state` still prints the row's own ending.
+- Tests: `OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast`, `Watch_CrashThatWasFlownPast_GoesOnToTheNextRow`, `GoesOn_AfterAPredictedCrashThatWasFlownPast`, `TheDecisionAtTheTarget_NamesWhyItDeclines`, each with the unchanged version-3 row or a real crash beside it.
+
+---
+
+## ~~PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF: the Mission Profile says a ship has 0 m/s left when its engine was off at the end~~ [FOUND 2026-12-27 in the owner's station route playtest; Mission Profile, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a transporter with 858 m/s after its last burn showed `Left` 0 at its dock and at the end of its flight.
+- Cause: the figure is stock's. `DeltaVStageInfo` (decompiled, KSP 1.12.5) leaves an engine of the current stage out while it is not ignited, so a ship with its engine off reads 0 with full tanks.
+- Fix: `DeltaVSnapshotList.WithoutEngineOffZeros`, called by `MissionPhaseAnalyzer.CorrectEngineOffReadings` on a copy, never on the stored readings. A zero with no burn, staging, dock or other vessel event since the last reading takes that reading. A zero at the start of a stretch that a higher reading follows is unknown. A zero after a burn stays: the tanks can be empty. The build line counts the corrected readings (`dvEngineOff=`).
+- Known limit: a ship flown only with its engine off since its last dock or undock has no other reading and still shows 0.
+- Tests: `MissionPhaseAnalyzerTests` (`EngineOff*`, `TanksBurnedEmpty_LeftStaysZero`, `LastStageDropped_LeftStaysZero`, `OnlyZeroReadings_StayZero`). Lane DV-1 reads the snapshots of an ascent, not the window.
+
+---
+
+## ~~DOCKED-SHIP-READS-AS-DEAD: a ship that docks into another one is counted as a death of its own earlier recording~~ [FOUND 2026-12-27 in the owner's station route playtest; spawn bookkeeping, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: the player flew a committed ship on and docked it to a station. In the frame of the dock the log said `Spawn-death detected for terminal orbit and will not be retried` for the ship's committed row (two rows, two docks).
+- Cause: a dock gives the joined ship the pid of one side, so the other pid is gone. `ParsekPlaybackPolicy.RunSpawnDeathChecks` looks for the pid of each row's spawn claim and had no case for a ship that its own running flight had just docked. The row lost its claim and was marked as never to be put back, and the commit of the docking flight then found no spawned pid to hand on to the joined ship.
+- Effect: none seen in that flight, since both rows have a later piece that owns the ship. The mark is saved, so it can keep the ship from being put back when the docking flight is thrown away; that case is not proven.
+- Second case: a deleted ship's row that already ends Destroyed (a predicted crash, committed while the ship still flew) held a claim too and counted a death.
+- Fix: `ParsekPlaybackPolicy.DockedSpawnClaims.cs`. The claim is kept, with no death and no respawn, while the running or pending flight docked or boarded the ship under another pid (`FindDockedLegOfSpawnClaim`), or while the root part of an absorbed ship stands in a live vessel, which after an undock is the ship itself under its new pid. A row that ends Destroyed gives its claim up without a death.
+- A ship that is really lost is still a death: no dock, a dock that left the ship its pid, a dock before the recording began, a dock of another launch of the same craft, and a docked ship whose root part no vessel holds any more.
+- Tests: `DockedSpawnClaimTests`. No lane docks a flown-on ship from its own running flight; CI-9 and CI-14 forbid the spawn-death line for the ship that is docked to.
+
+---
+
 ## ~~ROUTE-NOT-OFFERED-OPEN-REFLY: a supply flight was not offered as a route, not even in the list of flights that cannot be one yet~~ [FOUND 2026-12-27 by the owner in his career; supply routes, high; FIXED 2026-12-27]
 
 - Seen: launch, dock at a station, move fuel and stored parts, undock, deorbit the transporter. No route offer. The flight stood under "Not finished yet" with a hover that did not say Seal is the way out.
@@ -1285,7 +1392,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 **Replayed ships and the watch**
 
 - REWATCH-SWITCH-TO-COASTING-PROBE-FAILS: a ship switch in a rewatch that fails for another reason comes back with the default view, not the player's (`NoteViewForLostWatch`).
-- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans, and a ship recorded beside one that was on rails.
+- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans.
 - REMOVED-SEPARATOR-EXPLODES-IN-REPLAY: the ship the player flies, when a mod removes it whole.
 - CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps at the start of its next piece.
 - SHIPS-BLINK-AT-DOCK-SEAM: a mission relaunched before it is over still shows the short gap; between two pieces a short pause apart the old ghost can step back for a frame or two. No case seen.

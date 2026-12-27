@@ -310,6 +310,7 @@ namespace Parsek
             int stockDeleted = 0;
             int debrisGone = 0;
             int handedOn = 0;
+            int endedDestroyed = 0;
             int skippedTimelineInactive = 0;
             int staleStampOtherLaunch = 0;
             List<RecordingTree> pickUpSearchTrees = null;
@@ -481,6 +482,23 @@ namespace Parsek
                     continue;
                 }
 
+                // It docked into another ship, which took its pid: a part of that ship, not dead.
+                if (IsSpawnClaimDocked(rec, out string dockEvidence))
+                {
+                    LogDockedSpawnClaimKept(i, rec, dockEvidence);
+                    continue;
+                }
+
+                // Its recording already ends Destroyed: nothing to put back, so no death to count.
+                if (TryClearDestroyedEndingSpawnClaim(rec, out uint destroyedEndOldPid))
+                {
+                    endedDestroyed++;
+                    ParsekLog.Info("Policy",
+                        $"Spawned vessel gone, its recording ends Destroyed: #{i} \"{rec.VesselName}\" " +
+                        $"pid={destroyedEndOldPid} - spawn claim cleared, no spawn death counted, no respawn");
+                    continue;
+                }
+
                 // The persisted death count already reached the cap (an abandon from an
                 // earlier scene, restored with the count): keep it abandoned without
                 // counting the same loss again.
@@ -553,13 +571,14 @@ namespace Parsek
             }
 
             if (detected > 0 || recovered > 0 || terminated > 0 || abandoned > 0 || stockDeleted > 0
-                || debrisGone > 0 || handedOn > 0)
+                || debrisGone > 0 || handedOn > 0 || endedDestroyed > 0)
                 ParsekLog.Info("Policy",
                     $"RunSpawnDeathChecks: {detected} death(s) detected, {abandoned} abandoned, " +
                     $"{recovered} recovered, {terminated} terminated or destroyed (ledger row), " +
                     $"{stockDeleted} deleted by stock (predicted touchdown), " +
                     $"{debrisGone} spawned debris gone, " +
                     $"{handedOn} continued by a later recording, " +
+                    $"{endedDestroyed} with a recording that ends destroyed, " +
                     $"{staleStampOtherLaunch} adoption stamp(s) held by another launch");
             if (skippedTimelineInactive > 0)
                 ParsekLog.VerboseRateLimited("Policy", "spawn-death-skip-timeline-inactive",

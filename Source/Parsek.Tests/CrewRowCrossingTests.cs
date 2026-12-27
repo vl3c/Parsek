@@ -920,8 +920,18 @@ namespace Parsek.Tests
             double[] clocks = { 50, 100, 160, 260, 300, 350, 700 };
             var normalLines = new List<string>();
             var quietLines = new List<string>();
-            List<string> normal = FlyRewatch(false, career, clocks, normalLines);
-            List<string> quiet = FlyRewatch(true, career, clocks, quietLines);
+            // With ledgerTracing on, so only the rewatch scope can turn the row lines off.
+            List<string> normal, quiet;
+            LedgerTrace.ForceEnabledForTesting = true;
+            try
+            {
+                normal = FlyRewatch(false, career, clocks, normalLines);
+                quiet = FlyRewatch(true, career, clocks, quietLines);
+            }
+            finally
+            {
+                LedgerTrace.ForceEnabledForTesting = false;
+            }
             Assert.Equal(normal, quiet);
 
             Assert.Contains(normalLines, l => l.Contains("[VERBOSE][Funds]"));

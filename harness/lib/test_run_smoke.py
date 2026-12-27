@@ -4065,6 +4065,15 @@ class SettingsSidecarResetSmokeTests(unittest.TestCase):
         self.assertEqual([], hlib.settings_sidecar_tracers_on(self._read()))
         self.assertEqual(hlib.render_settings_sidecar_baseline(), self._read())
 
+    def test_a_spec_that_asks_for_ledger_tracing_gets_it_staged_and_reverted(self):
+        spec = _make_spec(self.template, 30, 600)
+        spec["runtime"]["ledgerTracing"] = True
+        ok, _, subkind = run.stage_fixture(spec, self.instance, run.Runtime(), self.logger)
+        self.assertTrue(ok, subkind)
+        self.assertEqual(["ledgerTracing"], hlib.settings_sidecar_tracers_on(self._read()))
+        run.reset_settings_sidecar(self.instance, self.logger, "teardown")
+        self.assertEqual(hlib.render_settings_sidecar_baseline(), self._read())
+
     def test_pass_run_leaves_the_instance_at_the_baseline(self):
         self._contaminate()
         result, _ = self._run("pass")

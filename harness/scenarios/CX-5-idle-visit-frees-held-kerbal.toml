@@ -188,6 +188,8 @@ forbidden = [
 # 120 (~10 s of 1x), Recover 120 (Space Center load + recovery), SaveGame 120, the rest on
 # the default.
 budgetSeconds = 1500
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

@@ -98,7 +98,7 @@ namespace Parsek.Tests
         {
             logLines.Clear();
             var result = new List<GameAction>();
-            object ret = AddRecoveryCost.Invoke(null, new object[] { result, rec.RecordingId, endUT, rec });
+            object ret = AddRecoveryCost.Invoke(null, new object[] { result, rec.RecordingId, endUT, rec, Ledger.Actions });
             sb.Append("== ").Append(label).Append('\n');
             sb.Append("return=").Append((bool)ret ? "True" : "False").Append('\n');
             for (int i = 0; i < result.Count; i++)

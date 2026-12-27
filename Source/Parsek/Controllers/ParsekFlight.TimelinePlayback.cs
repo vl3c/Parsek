@@ -573,7 +573,7 @@ namespace Parsek
                 pendingTree: PendingTreeSlot.HasPendingTree ? PendingTreeSlot.PendingTree : null,
                 absoluteWorldPositionResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverPointWorldPosition,
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
-                orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
+                orbitalCheckpointPoseResolver: TryResolveDrawnCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
                 tryResolveLiveLaunchMatchedAnchorPose: liveAnchorPose ?? LiveLaunchMatchedAnchorFor(focusedRecordingId),
                 coastArcBodies: drawCoastArc ? CoastArcBodies : null);

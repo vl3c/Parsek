@@ -140,6 +140,8 @@ forbidden = [
 [runtime]
 # LoadGame ~300 twice + three 60 s KscAction budgets + SaveGame, under 900.
 budgetSeconds = 900
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"
