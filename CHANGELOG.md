@@ -78,6 +78,8 @@ Not released yet.
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 - **The refund for launch clamps is booked when the game pays it,** without a "Kept your earned
   funds" message later. (LAUNCH-CLAMP-REFUND-UNLEDGERED)
+- **A milestone another ship reaches on its own no longer counts for the flight you are on,** so
+  dropping that flight does not take it away. (OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT)
 
 ## 1.0.6
 

@@ -262,9 +262,11 @@ namespace Parsek
         /// by <c>ContractEarlyFailPatch</c> around <c>Contract.SetState(DeadlineExpired /
         /// OfferExpired)</c>, which applies the penalty, fires the events and runs the
         /// contract's own expiry code inside one call, and by <c>ClockCauseScopePatches</c>
-        /// around a ground station's science submission and a Sentinel detection, inside
-        /// which stock pays the award, its strategy conversions and any contract it
-        /// completes.</summary>
+        /// around a ground station's science submission, a Sentinel detection and a progress
+        /// node a ship outside the flight completes, inside which stock pays the award, its
+        /// strategy conversions and any contract it completes, and by
+        /// <see cref="RecoveryDispatchScope"/> around stock's recovery of a vessel the flight
+        /// does not record.</summary>
         internal static bool InClockCauseScope => clockCauseDepth > 0;
 
         /// <summary>The reason stock files the open ground-station submission's award under

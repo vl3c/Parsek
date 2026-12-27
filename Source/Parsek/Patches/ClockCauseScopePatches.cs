@@ -177,6 +177,146 @@ namespace Parsek.Patches
     }
 
     /// <summary>
+    /// Opens the clock-cause scope around a stock progress node's handler when the vessel it
+    /// names is not one the live flight records (todo
+    /// OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT). Decompiled KSP 1.12.5: stock raises
+    /// <c>onVesselSOIChanged</c> and <c>onVesselSituationChange</c> for unloaded vessels too
+    /// (<c>OrbitDriver</c>'s on-rails SOI transition, <c>Vessel.updateSituation</c>), and each
+    /// node's handler completes the node, pays it (<c>AwardProgressStandard</c>, with its
+    /// strategy conversions) and fires <c>VesselSituation.*</c> (which can complete a contract)
+    /// inside that one call. A probe leaving a planet on its own while another ship is flown is
+    /// therefore filed under no flight. A vessel the flight records (its own ship or a
+    /// background member) keeps the flight's tag, and so does a loaded one
+    /// (<see cref="GameStateRecorder.IsVesselEventOutsideTheFlight"/>).
+    /// </summary>
+    internal static class ProgressVesselScope
+    {
+        internal const string Tag = "ClockCauseScope";
+
+        internal static List<MethodBase> ResolveTargets(Type argument, params KeyValuePair<Type, string>[] handlers)
+        {
+            var targets = new List<MethodBase>();
+            foreach (var handler in handlers)
+            {
+                var method = AccessTools.Method(handler.Key, handler.Value, new[] { argument });
+                if (method != null) targets.Add(method);
+            }
+            if (targets.Count < handlers.Length)
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Progress handler targets resolved {0}/{1} for {2} - a milestone of a ship the live flight " +
+                    "does not record may be filed under that flight.",
+                    targets.Count, handlers.Length, argument.Name));
+            return targets;
+        }
+
+        internal static KeyValuePair<Type, string> Handler(Type node, string method)
+        {
+            return new KeyValuePair<Type, string>(node, method);
+        }
+
+        internal static bool TryEnter(Vessel vessel, MethodBase handler)
+        {
+            if (ReferenceEquals(vessel, null)) return false;
+            // Read before the vessel's name: these handlers run for every vessel's every
+            // situation change, and most find no live recorder or the flight's own ship.
+            if (!GameStateRecorder.HasLiveRecorder()) return false;
+            return TryEnter(vessel.persistentId, vessel.vesselName, vessel.loaded,
+                handler != null && handler.DeclaringType != null ? handler.DeclaringType.Name : "progress node");
+        }
+
+        /// <summary>Headless core: opens the scope when the milestone belongs to no flight.</summary>
+        internal static bool TryEnter(uint pid, string vesselName, bool loaded, string node)
+        {
+            if (!GameStateRecorder.IsVesselEventOutsideTheFlight(
+                    GameStateRecorder.HasLiveRecorder(), RecoveryDispatchScope.IsOpen,
+                    loaded, GameStateRecorder.IsLiveFlightVessel(pid)))
+                return false;
+            GameStateRecorder.EnterClockCauseScope(string.Format(CultureInfo.InvariantCulture,
+                "{0} of unloaded vessel '{1}' pid={2}, which the live flight does not record",
+                node, vesselName ?? "", pid));
+            return true;
+        }
+
+        internal static void Exit(bool entered)
+        {
+            if (entered)
+                GameStateRecorder.ExitClockCauseScope("progress of a vessel the live flight does not record");
+        }
+    }
+
+    /// <summary>The progress nodes that answer a sphere-of-influence change: a planet's Escape
+    /// and Flyby (<see cref="ProgressVesselScope"/>).</summary>
+    [HarmonyPatch]
+    internal static class ProgressSoiChangeScopePatch
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            return ResolveTargetMethodsForTesting();
+        }
+
+        internal static List<MethodBase> ResolveTargetMethodsForTesting()
+        {
+            return ProgressVesselScope.ResolveTargets(
+                typeof(GameEvents.HostedFromToAction<Vessel, CelestialBody>),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodyEscape), "OnSOIEscaped"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodyFlyby), "OnVesselSOIChange"));
+        }
+
+        static void Prefix(
+            GameEvents.HostedFromToAction<Vessel, CelestialBody> __0, MethodBase __originalMethod, out bool __state)
+        {
+            __state = false;
+            if (ParsekGameModeGate.CheckInert("ProgressSoiChangeScopePatch.Prefix")) return; // S9 game-mode gate
+            __state = ProgressVesselScope.TryEnter(__0.host, __originalMethod);
+        }
+
+        static Exception Finalizer(Exception __exception, bool __state)
+        {
+            ProgressVesselScope.Exit(__state);
+            return __exception;
+        }
+    }
+
+    /// <summary>The progress nodes that answer a vessel's situation change (orbit, landing,
+    /// return and the like, <see cref="ProgressVesselScope"/>). FirstLaunch is left out: its
+    /// handler only starts a coroutine on the launched ship, which is loaded.</summary>
+    [HarmonyPatch]
+    internal static class ProgressSituationChangeScopePatch
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            return ResolveTargetMethodsForTesting();
+        }
+
+        internal static List<MethodBase> ResolveTargetMethodsForTesting()
+        {
+            return ProgressVesselScope.ResolveTargets(
+                typeof(GameEvents.HostedFromToAction<Vessel, Vessel.Situations>),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodyFlight), "onVesselSitChange"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodySuborbit), "onVesselSitChange"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodyOrbit), "onVesselSitChange"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodyLanding), "OnVesselSituationChange"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodySplashdown), "OnVesselSituationChange"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.CelestialBodyReturn), "OnVesselSituationChange"),
+                ProgressVesselScope.Handler(typeof(KSPAchievements.ReachSpace), "OnVesselSituationChange"));
+        }
+
+        static void Prefix(
+            GameEvents.HostedFromToAction<Vessel, Vessel.Situations> __0, MethodBase __originalMethod, out bool __state)
+        {
+            __state = false;
+            if (ParsekGameModeGate.CheckInert("ProgressSituationChangeScopePatch.Prefix")) return; // S9 game-mode gate
+            __state = ProgressVesselScope.TryEnter(__0.host, __originalMethod);
+        }
+
+        static Exception Finalizer(Exception __exception, bool __state)
+        {
+            ProgressVesselScope.Exit(__state);
+            return __exception;
+        }
+    }
+
+    /// <summary>
     /// Marks the two stock resource scanners' calls (todo
     /// LEDGER-EVENTS-OF-MOD-BACKGROUND-SOURCES-TAGGED-TO-THE-FLIGHT, the SCANsat half).
     /// Decompiled KSP 1.12.5: <c>ModuleOrbitalSurveyor.CompleteSurvey</c> pays the survey's
