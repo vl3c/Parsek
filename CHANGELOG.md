@@ -8,6 +8,9 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Merging a Re-Fly no longer makes another ship of the same mission disappear,** crew included.
+  (REFLY-MERGE-LOSES-A-SHIP)
+
 ## 1.0.6
 
 ### Watching and Mission Rewatch

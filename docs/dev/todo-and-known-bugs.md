@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-MERGE-LOSES-A-SHIP: after a Re-Fly merge a ship of the same mission that had come back as a real ship is gone for good~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, high; FIXED 2026-12-27]
+
+- Seen: a rover (tender) separates from a crewed lab; the tender is flown on from the Tracking Station, the lab comes back as a real ship (spawned pid 2200110055), then the tender's separation is flown again and merged. The lab, with its kerbal, is in no later world. Evidence on the PC: `automation\results-archive\2026-12-27_0111_SWL-4-dropped-ship-flown-from-ts-then-refly`.
+- Cause: the Re-Fly load clones the committed recordings the rewind save lacks into the loaded session tree (`SpliceMissingCommittedRecordings`), spawn claim included. The strip then removes the lab, and the reconcile after it reset the claim on the committed row only. The merge puts the tree's clone in the row's place: its claim on the removed vessel reads "already spawned", so the merge also judged the lab `canPersist=False` and dropped its snapshot, and the next flight never spawned it. The same happened to a claim released during the session (the invoke hold and the chain ghosting released the committed row only).
+- Fix: `RewindInvoker.ReconcilePostStripSpawnState` runs over the session tree's own copies too (`CollectSessionTreeCopies`), and both flight releases release the copy as well (`VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies`). A ship that survived the strip keeps its claim on both. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.8.
+- Not repaired: a save merged with the bug has already lost the ship's end snapshot.
+
+---
+
 ## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
 
 - Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.
