@@ -329,8 +329,7 @@ namespace Parsek.Tests.LoopRules
             double at = loopUT;
             if (approach.IsActive)
             {
-                approach.KnobShiftSeconds = shift;
-                shift = approach.BodyFixedShiftSeconds;
+                shift = GhostPlaybackEngine.ResolveApproachShiftSeconds(unit, i, live, shift, ref approach);
                 cut = cut?.TurnsAlone;
                 at = approach.PositionUT;
             }

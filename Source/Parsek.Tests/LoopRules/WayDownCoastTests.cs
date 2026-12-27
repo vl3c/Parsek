@@ -279,8 +279,9 @@ namespace Parsek.Tests.LoopRules
         {
             Recording rec = Ship(coasts: true);
             Assert.NotNull(Build(rec, out _));
-            OrbitSegment coast = rec.OrbitSegments[1], first = coast;
-            first.endUT = BurnEnd + 20.0;
+            OrbitSegment coast = rec.OrbitSegments[1];
+            OrbitSegment first = BallisticExtrapolator.CreateSegmentStoredFrame(
+                Orbit(100e3, -30.0, 0.5), "Kerbin", BurnEnd, BurnEnd + 20.0);
             coast.startUT = BurnEnd + 30.0;
             rec.OrbitSegments[1] = first;
             rec.OrbitSegments.Add(coast);

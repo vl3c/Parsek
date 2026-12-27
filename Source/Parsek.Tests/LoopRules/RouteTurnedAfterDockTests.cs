@@ -502,8 +502,10 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a ship that leaves the station it is docked at when that one, or the next, is nudged by less than holds the
         // route (it was drawn by the build it launched with, 900 km off for the rest of its wait), and one that misses a nudged
-        // station it is on its way to. Pushed: 0 the station the flight starts at, then its stops.
+        // station it is on its way to; and the seconds a ship is late at the next one after a nudge of the one before, taken as the
+        // planet's turning on a path that turns with the station (it jumped 1 km onto the port). Pushed: 0 the station the flight starts at, then its stops.
         [Theory]
+        [InlineData("abca", "way0", 1, -600.0, 1.0)]
         [InlineData("abca", "dock0", 1, 60.0, 61.0)]
         [InlineData("abca", "dock0", 2, 300.0, 1.0)]
         [InlineData("abca", "way1", 1, 60.0, 1.0)]
