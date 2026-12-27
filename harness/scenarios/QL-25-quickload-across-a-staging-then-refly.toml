@@ -25,7 +25,7 @@
 # miss; (7) three recordings (the stack, the probe, the attempt), read on the first flight;
 # (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-27, not flown yet.
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0427`, 123 s).
 # =============================================================================
 schema = 1
 id = "QL-25-quickload-across-a-staging-then-refly"
@@ -33,7 +33,7 @@ tier = "operator"
 description = "QL-25: a quicksave, a probe dropped, a player F9 with the recorder running, the probe dropped again 20 s later and the flight committed. The first drop's rewind point must be gone, the committed flight must hold one separation, and the Re-Fly of the probe must start at the second one and merge."
 instanceProfile = "stock-minimal"
 tags = ["QL-25", "quickload", "live-recorder", "rewind", "refly", "rewind-to-separation",
-        "staging", "supersede", "merge-journal", "pending-flight"]
+        "staging", "supersede", "merge-journal", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs2-orbital-stack"
