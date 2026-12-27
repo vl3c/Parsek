@@ -131,6 +131,25 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData(0.0)]
+        [InlineData(0.3)]
+        public void APieceGoneBeforeItsWindowClosed_ExplodesWithTheShip(double splitAfterFirstBreak)
+        {
+            // As the recorder writes it: dated by the window's first break, one sample when it came off.
+            double diesAt = 100 + splitAfterFirstBreak;
+            Recording ship = Rec("ship", 0, diesAt, TerminalState.Destroyed, 1, 2, 3);
+            BranchPoint split = Split("bp", 100, "ship");
+            split.CoalesceWindow = 0.5;
+            split.BreakupDuration = splitAfterFirstBreak;
+            RecordingTree tree = Tree(new[] { split }, ship);
+            Recording piece = ParsekFlight.CreateBreakupChildRecording(tree, split, 42, null, true, "Debris",
+                Rec("shape", 0, 1, TerminalState.Destroyed, 2, 3).GhostVisualSnapshot,
+                new TrajectoryPoint { ut = diesAt, bodyName = "Kerbin" }, 0, "ship");
+            Assert.Single(piece.Points);
+            Assert.Null(BreakupCarriedParts.Find(ship, tree, out _));
+        }
+
+        [Theory]
         // The coalescer dates the split by its first joint break; the ship died later in the same window.
         [InlineData(99.6, true)]
         [InlineData(100.0, true)]

@@ -21,8 +21,10 @@ namespace Parsek
         /// <summary>Room for the physics tick between a window's last break and the vessel's end.</summary>
         internal const double SlackSeconds = 0.1;
 
-        /// <summary>A piece recorded for less than this is gone before its own ghost can be drawn and
-        /// explode, so its parts explode with the ship it broke from.</summary>
+        /// <summary>A piece whose ghost has less than this to be drawn in is gone before it can explode
+        /// by itself, so its parts explode with the ship it broke from. Counted from the piece's first
+        /// sample: its recording starts at the first break of the window, up to half a second before
+        /// the piece came off.</summary>
         internal const double MinPieceSeconds = 0.1;
 
         /// <summary>
@@ -80,7 +82,7 @@ namespace Parsek
 
         private static bool DrawsItself(Recording piece)
         {
-            return piece.EndUT - piece.StartUT >= MinPieceSeconds
+            return piece.EndUT - GhostPlaybackEngine.ResolveGhostActivationStartUT(piece) >= MinPieceSeconds
                 && GhostPlaybackEngine.HasRenderableGhostData(piece);
         }
 
