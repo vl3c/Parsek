@@ -401,6 +401,21 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 
 **Size:** XL (four pull requests). **Depends on:** the final merge of 1.0.6. **PC:** flight.
 
+**As built, pull request 1** (2026-12-27; design 4.3, 6.1 `LOOPS`, 7.7)
+
+- *Which loops:* `Missions/PlainLoops.cs` reads each scene's own loop units and says "plain" with its few numbers, or why not. It stands in Missions, because
+  the exporter may not name the loop code (`scripts/arch/modules.toml`); `RaceExport/RaceExportSource.Loops.cs` turns its answer into rows and logs `loop shared` / `loop not
+  shared: tree= reason=`. `RaceCore/LoopRows.cs` keeps the rows from sync to sync: closes, cuts at a rewind, drops the oldest at the limit.
+- *The block:* `RaceCore/StandingCodec.Loops.cs`. What is passed over is in the store's line, `notLooped[reason]=`.
+- *The viewer:* `RaceWorld/RivalLoopShip.cs` (which launch a date asks for), `RivalFlight.MovedCopy`, `RivalPlaces.cs` (the place that takes the next one),
+  `GhostPlaybackEngine.RestartSlot`; the map vessel is kept for 3 real seconds between two launches. `RivalLaneWiringGateTests` forbids the lane more names than before.
+- *Where the text above was wrong:* a plane or a rover seldom has a plain loop. Without an orbit the shortest loop interval is shorter than the flight, so the own game has several
+  in the air at once, which is for pull request 2; with a longer interval it is shared. A route to a depot is refused by what its last ship does (`end-unclear`), before the dock is asked.
+  A ship in orbit stays until its loop takes it away, which can be before the next launch: the own game hides it then too.
+- *Proof:* `PlainLoopsTests` (committed saves: orbit flights are shared; station, moon and planet trips are refused; each ship within 1 m of where the own loop clock has it),
+  `LoopRowsTests`, `StandingLoopsTests`, `RaceSyncExportTests` (same digest after 1,000 launches), `RivalLoopShipTests`, `RivalIsolationByteIdentityTests` with a loop.
+- *Not proven yet:* how it looks and what it costs in the game. Lanes `RACE-43-friends-loop` (new) and `RACE-4-isolation-whole-save` (its folder has a loop now); `RACE-3` flies that folder too.
+
 ## 5. Two copies in place of a second person
 
 The owner has nobody to play with yet (2026-12-26). Until he has, two copies of KSP on one PC play the second

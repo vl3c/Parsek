@@ -369,7 +369,8 @@ section below still describes today's build, it names the ruling. The tasks are 
   when a rival is involved (Q-14; 7.8, R7-10; built 2026-12-26).
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
 - A friend's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
-  replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12).
+  replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet with no dock are built 2026-12-27;
+  moons, planets, stations and routes come in three more pull requests.
 - Known limitations "for now": the Watch camera on a friend's ship, friends in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
@@ -666,7 +667,8 @@ saves/<save>/Parsek/Race/
 | Vessel and mission names; one that is a kerbal's name goes out as "Kerbal on EVA", and a rescue contract's ship without the kerbal ("Kerbal's Shipwreck"); a name the player typed goes out as typed | The roster, crew assignments, kerbal stats, and kerbal names anywhere but on a flag |
 | Milestone table: ladder milestone id, game date reached, the recording that reached it | Vessel snapshots used for spawning (rivals never spawn) |
 | Leftovers: which flights left a vessel in the world, from when until when | Rewind points, quicksaves, unmerged flights, an open Re-Fly session |
-| Look, display name, site slot | Supply routes and their cargo |
+| Look, display name, site slot | A route's cargo, its stock and money, and why it waits |
+| The plain loops the player flies: which recordings, the first launch, the time between launches, from when until when (7.7) | Every other loop, which shows its flight once; the exporter logs why |
 | Disclosure facts: mod list, difficulty settings and their digest, cheat and debug tool use per flight, whether test tooling ran in the save | Facility levels, tech, anything else of the career |
 | Frontier (latest committed game date) | Anything from a save that is not a race save |
 
@@ -944,6 +946,23 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               while it stands; 7.7). The typed texts keep their line
                               ends: what a cfg value cannot hold is written as % and
                               four hex digits
+  LOOPS { LOOP kind tree firstUT everyS startUT fromUT untilUT
+          { SHIP recordingId startUT endUT drawnUntilUT ... } ... }
+                            - the missions the player flies again and again (7.7,
+                              R7-12): launch n leaves at firstUT + n x everyS and is
+                              the flight from startUT on, moved in time and nothing
+                              else. fromUT and untilUT are the dates between which
+                              the loop flew so (untilUT empty = it still does); a
+                              loop that was changed has one row for each time. SHIP is
+                              one recording with the part that is shown;
+                              drawnUntilUT, when it is there, is how long it stays
+                              where the recording left it. Nothing in it moves with
+                              the clock, so an open loop never makes a new standing.
+                              Optional: a build without it shows the flight once. At
+                              most 2,000 nodes. A row that does not read, names a
+                              recording that is not shared, overlaps one before it or
+                              has a kind this build does not know (the one kind is
+                              "even") is left out alone and counted, never the file
   NAMES { }                                  - mission and vessel names
   DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
@@ -2334,10 +2353,24 @@ Rival ghosts play at the game dates they were recorded, against the local player
   existing ghost guards). A refused click says whose ship it is, such as "Kerbal X is Ana's ghost
   and cannot be flown", never that it is the player's own recording. They are never CommNet relays
   or control points: only the player's own ghosts relay, and a rival's network never changes the
-  player's game (owner, 2026-11-15; 6.4). In today's build they never loop: a rival flight plays once, at its date. The owner
-  ruled on 2026-12-26 that a rival's loops and supply routes are drawn too, as ships, map icons and paths (R7-12).
+  player's game (owner, 2026-11-15; 6.4). A rival's flight plays at its date; a loop of his plays again, below.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
+- **A rival's loops** (owner, 2026-12-26; R7-12, the plain ones built 2026-12-27). A mission the rival loops flies again in the
+  player's game, as ship, map icon and orbit line and in the Tracking Station. The date is always the player's own: a rival who is
+  behind, ahead or has stopped playing has the launches of that date, because a loop round one planet flies on and on.
+  Before the first launch the flight is there once, at its date. A loop that was turned off, changed or deleted has its old
+  launches up to the date the rival's game noticed it, then the new ones or none; a ship under way is gone at that date without an
+  explosion. A ship that ends in orbit or on the ground stays there until its loop takes it away, as in the rival's
+  own game. A change shows at the next scene. When the rival's clock goes back, his loops are cut at that date.
+  - *Which ones:* round one planet, no dock, one ship at a time (a launch leaves after the one before is over), on whole turns of the
+    planet or with no orbit in it. Every other loop, and every supply route, shows its flight once, as before, until the next
+    pull requests of R7-12. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
+    is longer than the flight; at the shortest interval the rival's own game flies several of it at once.
+  - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own
+    (`RivalPlaces`), so everything that draws a flight draws it. The files are opened once per scene. Near the
+    player its ship takes the places left over after the flights that are under way (`RivalGhostRoom`), and in a fast warp one
+    copy a frame is moved on. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
 - **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
   when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
   only then. The player's own ghosts are handed over there without a gap.
@@ -4485,8 +4518,8 @@ What a `RivalFlight` deliberately answers differently from an own recording:
   rival flight has none to give. Its flags are kept beside it for the `RivalFlags` presenter
   (6.4, 7.7).
 - **No loop.** Loop playback anchors to a live vessel of the local game by its id. A rival
-  flight reports loop playback off and no anchor, always. (A rival's loops and routes are to be drawn, owner 2026-12-26:
-  by launch times its owner's game shares, still never by a vessel of the local game; R7-12.)
+  flight reports loop playback off and no anchor, always, a launch of a rival's loop too: it is a copy of the flight at a
+  later date, by the launch times its owner's game shares (7.7, R7-12), never by a vessel of the local game or its loop code.
 - **No segment events.** The part-event code casts the trajectory back to `Recording` in two
   places to read its segment events, and the only ones playback acts on are flag pick-ups,
   which remove real flag vessels and write records into the save. The first draft wanted
