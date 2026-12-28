@@ -565,12 +565,15 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 class ModdedSitesProfileTests(unittest.TestCase):
     """modded-sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, lanes KKS-1 / KSW-1) is stock-minimal
-    plus EXACTLY the two launch-site mods, the library one of them needs and this repository's
-    test sites."""
+    plus EXACTLY the two launch-site mods, the library one of them needs, KSC Enhanced with its
+    three model packs (lanes KSCE-1 / KSCE-2) and this repository's test sites."""
 
     ADDED = [("KerbalKonstructs", "kerbalkonstructs"),
              ("CustomPreLaunchChecks", "customprelaunchchecks"),
-             ("KSCSwitcher", "kscswitcher"), ("ParsekTestLaunchSites", None)]
+             ("KSCSwitcher", "kscswitcher"),
+             ("KSCEnhanced", "kscenhanced"), ("OSSNTR", "stockalikestructures"),
+             ("OrdinaryKonstruction", "ordinarykonstruction"),
+             ("TundraSpaceCenter", "tundraspacecenter"), ("ParsekTestLaunchSites", None)]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:

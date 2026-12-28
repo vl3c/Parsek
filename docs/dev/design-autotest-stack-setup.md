@@ -490,7 +490,10 @@ pinned optional mods, Kerbal Konstructs 1.12.3.0, the CustomPreLaunchChecks libr
 Switcher 2.2.0.0, and one folder of this repository, `ParsekTestLaunchSites`: three Kerbal Konstructs
 pads (near the KSC, on the Mun and on Duna) and a second space center site for KSC Switcher, all small
 configs with no models of their own. KSC Switcher moves nothing until a save names another site, so
-one install serves both lanes. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
+one install serves both lanes. Since 2026-12-28 it also carries KSC Enhanced 2.0.0 and the three model packs
+it needs (lanes KSCE-1 and KSCE-2). Their pins are `seedOnly = true`: DOWNLOAD takes the zip from the shared
+cache and aborts EC-6 on a miss instead of fetching the URL, because the owner wants no session to download
+from that site; seed the cache once per machine from his CKAN folder with `--seed-cache-from`. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50180.
 
 `modded-planes.toml`, `modded-rockets.toml` and `modded-bluedog.toml` (2026-12-22, todo

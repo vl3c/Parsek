@@ -461,6 +461,54 @@ downloadUrl = "https://github.com/KSP-RO/KSCSwitcher/releases/download/v2.2.0.0/
 sha256 = "8f0d506f6683a08ae590411d0d344c92d81ff0190009680ed38769813683e5c0"
 gamedataFolders = ["KSCSwitcher"]
 
+# KSC Enhanced and the three building packs it needs (2026-12-28, todo
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY). Configs, models and textures only, no code. They are published
+# on SpaceDock alone, which the owner does not want sessions to download from, so each is seedOnly:
+# the zip comes from his own CKAN download folder
+# (`provision.py --seed-cache-from "%LOCALAPPDATA%\CKAN\downloads"`), checked against CKAN's
+# recorded digest, and provisioning never fetches the URL. None of their files is committed here.
+[kscenhanced]
+# KSC Enhanced 2.0.0 (MiraZaWitch), MIT: two launch pads, a runway, a helipad and other buildings
+# around the stock space center. 26500 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+seedOnly = true
+downloadUrl = "https://spacedock.info/mod/3654/KSC%20Enhanced/download/2.0.0"
+sha256 = "57ca03660dc9ce855d0e6a2b1b4e84c90c153b5a1f996ed8269da9c06a4144a5"
+gamedataFolders = ["KSCEnhanced"]
+
+[stockalikestructures]
+# Omega's Stockalike Structures 0.0.12: buildings with stock textures. CC-BY-NC-ND-4.0. 8346171 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.0.12"
+seedOnly = true
+downloadUrl = "https://spacedock.info/mod/2061/Omega%27s%20Stockalike%20Structures:%20No%20Textures%20Required/download/0.0.12"
+sha256 = "98bcf208f05939ff5c2e5d0d49c26b8f9a7a308e495c9cfb05037e0e3127b8cf"
+gamedataFolders = ["OSSNTR"]
+
+[ordinarykonstruction]
+# Ordinary Konstruction Co. 0.1.4c: roads, houses and plants. CC-BY-NC-SA-4.0. 20230967 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.1.4c"
+seedOnly = true
+downloadUrl = "https://spacedock.info/mod/2926/Ordinary%20Konstruction%20Co./download/0.1.4c"
+sha256 = "a4e8c99b779d6d3a22589e55f5394e4a5920132dbf6cd8f73cf22bfd2783c380"
+gamedataFolders = ["OrdinaryKonstruction"]
+
+[tundraspacecenter]
+# Tundra's Space Center 2.0.2 (damonvv): launch pads and towers. Restricted licence. 32182440 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.2"
+seedOnly = true
+downloadUrl = "https://spacedock.info/mod/1831/Tundra's%20Space%20Center/download/2.0.2"
+sha256 = "80c38009a505ef8ee2e07515cf9181f96e449e976d59a791a885dc03c84168b6"
+gamedataRoot = "TundrasSpaceCenterV2.0.2/GameData"
+gamedataFolders = ["TundraSpaceCenter"]
+
 [kerbalplanetarybasesystems]
 # Kerbal Planetary Base Systems 1.6.16 (Nils277, now n116-software): base modules, corridors and
 # garages (todo KPBS-BASE-MODULES). CC-BY-NC-4.0, so its files are never committed here. The zip
