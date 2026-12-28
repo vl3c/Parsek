@@ -164,6 +164,9 @@ gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT
 **Only mods with public source** (owner ruling 2026-12-28): a mod that comes only as a closed download is
 not downloaded, tested or supported. The rule and what was checked are in section 1 of the plan above.
 
+The README's table "Not supported yet" is the player's list of every group below and more, with reasons (owner, 2026-12-28:
+"we may support them in the future but not yet"). A mod that gets support leaves it in the same PR.
+
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 

@@ -141,11 +141,17 @@ totals (section 6).
 | Stock base building (EVA construction, inventories, Breaking Ground deployables) | stock | Supported: recorded on flights; any base vessel can be a route stop. |
 | VesselMover (move or spawn a ship anywhere) | 0.25M + 0.04M (Continued + original) | Not supported (owner, 2026-12-16): its moves and free spawns break Parsek's timeline, and probably multiplayer too. Later: detect it and turn it off, or show a message. A README line until then. |
 | HyperEdit | almost none on CKAN | A cheat; same answer as VesselMover. |
+| Hangar (allista) | 0.14M | Not supported yet: a hangar part takes a ship out of the game and brings it back later, the same gap as Kerbal Konstructs hangars (rank 5). |
 | Kerbal Planetary Base Systems | 0.95M | Supported since 2026-12-22 (part mod list, rank 7). |
 | Modular Launch Pads | 0.48M | Part mod (launch towers and clamps), on the part mod list, section 9. In work since 2026-12-28: its swing arms do not move on replays yet. |
 | Kerbal Construction Time | 0.23M (+0.58M with RP-1) | Note only: a career mod that changes when ships launch and keeps its build queue in its own save data; not tried. With RP-1 it is out, as on the part mod list. |
 | Launch Sites Appended | 0.02M | Site pack for Kerbal Konstructs; covered by rank 1. |
 | Real Launch Sites | 0.03M | Site pack for Kerbal Konstructs. No public source found, so not supported (rule of 2026-12-28, section 1). |
+
+The README's table "Not supported yet" (owner, 2026-12-28) names the building and colony mods of ranks 3, 4, 6 and 7 as one
+group: "we may support them in the future but not yet". Ships built with Extraplanetary Launchpads, Simple Construction and
+Konstruction are the exception: his go is of the same day, and the table says they are planned. The PR that builds a
+rank takes its mods out of that table.
 
 ## 6. Overlap with the other lists
 

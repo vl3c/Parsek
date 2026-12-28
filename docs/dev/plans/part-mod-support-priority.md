@@ -180,14 +180,21 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 | Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Left out (owner, 2026-12-16): whole-game overhauls with their own career. |
 | KSP Interstellar Extended | 1.01M | Left out (owner, 2026-12-16): its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
 | BDArmory | 0.99M | Left out (owner, 2026-12-16): combat, outside what Parsek is for. |
+| FMRS (Flight Manager for Reusable Stages) | 0.35M | Not supported: the same job as Re-Fly, done by saving and loading its own copies of the game (`FMRS_Core.save_game_pre_flight`), underneath Parsek's timeline. |
+| Other multiplayer mods: Luna Multiplayer, DarkMultiPlayer | 0.22M / 0.18M | Not supported: ships and time live on a server, which a rewind cannot take back. Parsek's own mode is roadmap Phase 15. |
+| Other supply mods: Routine Mission Manager, Kerbal Space Transport System, Davon Supply Mod, Auto Resupply, Resupply Network | under 0.05M each | Not supported: the same job as supply routes; the ships and cargo they bring do not follow the timeline. |
+| Warp drives and burns in time warp: Alcubierre Warp Drive, Blueshift, FTL Drive, KSP WarpDrive, IXS Warpship, Background Thrust | 0.34M / 0.07M / 0.09M / 0.03M / 0.07M / 0.03M | Not supported: they move the ship or set a new orbit in ways the recorder does not follow (planet plan, rank 9). |
 | Kerbal Powers Armory | 0.02M | Not supported (owner, 2026-12-28): weapons, and it needs BDArmory. |
 | Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
 | Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
 | Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
 | Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
 
-The README names KIS, VesselMover, Kerbal Powers Armory and Kerbal Powers Interstellar as not supported.
-The four groups left out on 2026-12-16 are only noted, here and in `docs/dev/mod-compatibility-notes.md`.
+Since 2026-12-28 the README has a table "Not supported yet" with the reason for each group, on the owner's word: "make sure we
+mention somewhere in the readme in a table why we don't support these and also the interstellar package, other star
+systems, the building spawning / construction mods - we may support them in the future but not yet". So "not supported"
+and "left out" above mean not now, not never; each still waits for his word. A mod that gets support leaves that
+table in the same PR. The rows added with it were read in the mods' source, not flown.
 Kerbal Powers Core, which the other Kerbal Powers mods need, holds only agencies and logos.
 
 ## 6. How a part mod is measured
@@ -255,6 +262,27 @@ downloads (its companion SpaceDust 0.38M).
 
 Not approved by the owner: one whole recorded and replayed mission with a Near Future ship, which no lane
 has flown.
+
+### Picked on 2026-12-28 from the whole CKAN list, not built yet
+
+All 2,422 CKAN entries for KSP 1.12 were sorted that day, by an automatic scan of their public source and a short read of the
+likely ones; nothing was flown. The owner picked these ("yes to all, separate PRs", "yes to all, each one separate"), one PR
+per row:
+
+| Mods | What to look into |
+| --- | --- |
+| Dock Rotate | Turning docking ports on replays, and whether a stock port's own rotation is recorded correctly |
+| Starship Expansion Project, Starship Launch Expansion | Flaps and tower arms |
+| Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
+| Feline Utility Rovers | Its own part motions |
+| Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
+| Flexible Docking | The tube that extends |
+| Kerbal Aircraft Expansion | Only Firespitter modules: one test flight |
+| State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
+| Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
+| Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
+| Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
+| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded |
 
 ## 9. In work since 2026-12-28
 
