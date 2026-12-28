@@ -55,6 +55,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "RunTests",   args = { category = "KerbalAlarmClockSwitch" }, expect = "OK", budget = 240 },
+  # The Tracking Station is entered from the Space Center only.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
   { cmd = "AlarmJump",   args = { vessel = "Kerbal X Probe", clock = "kac" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "chains" }, expect = "OK", budget = 300 },
