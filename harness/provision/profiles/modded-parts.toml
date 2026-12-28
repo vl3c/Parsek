@@ -283,6 +283,18 @@ pin = "impact"
 reason = "Owner request 2026-12-28: Impact! 1.9.2, its gun and its large spectrometer; lanes PP-91 / PP-92."
 
 [[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "2026-12-28: the shader loader Conformal Decals needs; no parts."
+
+[[optionalMods]]
+name = "ConformalDecals"
+required = true
+pin = "conformaldecals"
+reason = "2026-12-28: flags, texts and signs drawn on other parts; the PartOverlays cells, lane PP-51."
+
+[[optionalMods]]
 name = "DockRotate"
 required = true
 pin = "dockrotate"

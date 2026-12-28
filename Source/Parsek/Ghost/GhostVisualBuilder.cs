@@ -374,6 +374,8 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
+                pid => FindGhostPartTransform(build.root, pid));
             AttachJointTurns(build, rec);
             AttachAttitudeAxisTag(build, rec);
 
@@ -1227,6 +1229,11 @@ namespace Parsek
             Quaternion localRot;
             if (TryParseQuaternion(GetPartRotationRaw(partNode), out localRot))
                 partRoot.transform.localRotation = localRot;
+
+            // A decal part's model is the paper it shows in the editor: in flight the decal is drawn on the
+            // part below, which is built by the end of the ghost (GhostDecal.AttachAll).
+            if (GhostDecal.TryMark(partRoot, prefab, partNode, partName, persistentId))
+                return true;
 
             bool added = false;
 
