@@ -124,6 +124,8 @@ namespace Parsek.Tests.LoopRules
                         double off = (place - ghosts[0].Pos).magnitude;
                         if (OffsetFades(f.Committed[i], ghosts[0].ReplayUT))
                         {
+                            // Told on its orbit, the ship stands there here; a rival's game draws it by the positioner, with the offset (LaunchListTests).
+                            off = Math.Max(0.0, off - (at.Orbit.HasValue ? OffsetAtTheLastSample(f, probe, i, at.Orbit.Value) : 0.0));
                             if (off >= told.WorstFadingMetres)
                             {
                                 told.WorstFadingMetres = off;
@@ -152,6 +154,15 @@ namespace Parsek.Tests.LoopRules
         // for first: two replays of one date differ there, a loop or not.
         private static bool OffsetFades(Recording rec, double ut)
             => rec.OrbitSegments.Any(o => ParsekFlightGhostPositioner.ShouldApplyPredictedOrbitTailContinuity(rec, o, ut));
+
+        // How far beside its orbit the last sample is: what the offset begins with.
+        private double OffsetAtTheLastSample(LoopFlight f, ReplayProbe probe, int i, OrbitSegment orbit)
+        {
+            double last = f.Committed[i].Points[f.Committed[i].Points.Count - 1].ut;
+            ProbeGhost was;
+            Assert.True(probe.Recorded(i, last, out was) && was.Body == orbit.bodyName, "the last sample of " + f.Committed[i].RecordingId + " is not placed");
+            return (was.Pos - world.BodyPos(was.Body, last) - world.OrbitPos(orbit, last)).magnitude;
+        }
 
         // What a friend's PC does: the recording as it was, at the recorded date, turned into a station's orbit where the launch is, and one
         // turn about the axis.
