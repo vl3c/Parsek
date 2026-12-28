@@ -1518,7 +1518,7 @@ namespace Parsek
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
-                plumeRcsModules);
+                damagedFilterNames, plumeRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;

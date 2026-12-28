@@ -146,10 +146,31 @@ namespace Parsek
         internal static float NozzleGlowRampEnd(NozzleGlowInfo glow)
             => glow.rampsToLevel ? glow.targetLevel : NozzleGlowRampEnd(glow.targetLevel);
 
+        /// <summary>A switch that comes sooner than this is taken at once: ReStock's
+        /// FXModuleThrottleEffects cross the threshold in one or two physics steps.</summary>
+        internal const double NozzleGlowSwitchAtOnceSeconds = 0.05;
+
+        /// <summary>
+        /// Pure: seconds until the setter's level, on its way from <paramref name="startLevel"/> to
+        /// <paramref name="targetLevel"/>, crosses the threshold and stock's <c>SetScalar</c> turns the
+        /// ramp round. 0 when it is on the target's side already. A slow setter makes the ramp wait:
+        /// Knes engines (<c>responseSpeed</c> 0.002) burn 14 s before the bell begins to warm.
+        /// </summary>
+        internal static double NozzleGlowSwitchDelay(float startLevel, float targetLevel, float approachRate)
+        {
+            if (NozzleGlowRampEnd(startLevel) == NozzleGlowRampEnd(targetLevel)) return 0.0;
+            if (float.IsPositiveInfinity(approachRate)) return 0.0;
+            if (!(approachRate > 0f)) return double.PositiveInfinity;
+            // A target on the threshold is reached when the level snaps onto it.
+            double left = Math.Max(Math.Abs(NozzleGlowRampThreshold - (double)targetLevel), NozzleGlowSettledEpsilon);
+            double delay = Math.Log(Math.Abs((double)startLevel - targetLevel) / left) / approachRate;
+            return delay > NozzleGlowSwitchAtOnceSeconds ? delay : 0.0;
+        }
+
         /// <summary>
         /// Pure: stock's <c>currentRateState</c> (decompiled ModuleColorChanger.FixedUpdate)
-        /// <paramref name="elapsedSeconds"/> after it was <paramref name="startRamp"/>. The switch is
-        /// taken at once: every FXModuleThrottleEffects ReStock ships answers in two physics steps.
+        /// <paramref name="elapsedSeconds"/> after it was <paramref name="startRamp"/>, on its way to
+        /// one end. When it turns round is <see cref="NozzleGlowSwitchDelay"/>.
         /// </summary>
         internal static float ComputeNozzleGlowRamp(
             float startRamp, float end, float ratePerSecond, double elapsedSeconds)
@@ -405,7 +426,10 @@ namespace Parsek
                         // Running already when the line's first row began (an idle engine is seeded
                         // off): that row's snapshot puts the ramp at its end.
                         if (r == 0 && rowEvents[e].ut <= headUT + NozzleGlowSeedSlackSeconds)
+                        {
+                            g.startLevel = g.targetLevel;
                             g.startRamp = NozzleGlowRampEnd(g);
+                        }
                     }
                 }
             }
@@ -599,8 +623,9 @@ namespace Parsek
                 // An event from before the persisted level changes the power, never the level.
                 double at = evt.ut < g.startUT ? g.startUT : evt.ut;
                 if (g.spin != null) g.spin.startPhase = EngineSpinPhaseAt(g, at);
-                g.startLevel = NozzleGlowScalarAt(g, at);
+                // The ramp reads the level it started from, so it is taken first.
                 g.startRamp = NozzleGlowRampAt(g, at);
+                g.startLevel = NozzleGlowScalarAt(g, at);
                 g.startUT = at;
                 g.modulePowers[slot] = power;
                 g.targetLevel = NozzleGlowTarget(g);
@@ -630,17 +655,39 @@ namespace Parsek
         }
 
         internal static float NozzleGlowRampAt(NozzleGlowInfo glow, double ut)
-            => glow.ramps
-                ? ComputeNozzleGlowRamp(glow.startRamp, NozzleGlowRampEnd(glow), glow.rampRate, ut - glow.startUT)
-                : 0f;
+        {
+            if (!glow.ramps) return 0f;
+            double elapsed = ut - glow.startUT;
+            double delay = NozzleGlowRampDelay(glow);
+            if (!(delay > 0.0))
+                return ComputeNozzleGlowRamp(glow.startRamp, NozzleGlowRampEnd(glow), glow.rampRate, elapsed);
+            // Until the switch the ramp runs on to the end it was sent to before.
+            float ramp = ComputeNozzleGlowRamp(
+                glow.startRamp, NozzleGlowRampEnd(glow.startLevel), glow.rampRate, Math.Min(elapsed, delay));
+            return elapsed > delay
+                ? ComputeNozzleGlowRamp(ramp, NozzleGlowRampEnd(glow), glow.rampRate, elapsed - delay)
+                : ramp;
+        }
+
+        private static double NozzleGlowRampDelay(NozzleGlowInfo glow)
+            => glow.rampsToLevel ? 0.0 : NozzleGlowSwitchDelay(glow.startLevel, glow.targetLevel, glow.approachRate);
+
+        /// <summary>Whether the ramp stands at <paramref name="ut"/>, at the end it was last sent to.</summary>
+        private static bool NozzleGlowRampStands(NozzleGlowInfo glow, double ut)
+        {
+            double delay = NozzleGlowRampDelay(glow);
+            float end = delay > 0.0 && ut - glow.startUT <= delay
+                ? NozzleGlowRampEnd(glow.startLevel)
+                : NozzleGlowRampEnd(glow);
+            return NozzleGlowRampAt(glow, ut) == end;
+        }
 
         /// <summary>
         /// Whether the module's own Update writes its ramp at <paramref name="ut"/>: stock's every
         /// frame, KSPCommunityFixes' only while the ramp moves. Without a ramp never (the setter does).
         /// </summary>
         private static bool NozzleGlowRampWrites(NozzleGlowInfo glow, double ut)
-            => glow.ramps && (!glow.settledShowsScalar
-                              || NozzleGlowRampAt(glow, ut) != NozzleGlowRampEnd(glow));
+            => glow.ramps && (!glow.settledShowsScalar || !NozzleGlowRampStands(glow, ut));
 
         /// <summary>
         /// The writer whose value shows, and the value. In one frame every setter writes its level
@@ -736,9 +783,13 @@ namespace Parsek
                 if (circling == null && g.writtenLevel == rest && g.writtenBy == resting && IsNozzleGlowAtRest(g))
                     continue;
                 NozzleGlowInfo writer = ShownNozzleGlow(g, currentUT, out float level);
-                if (NozzleGlowScalarAt(g, currentUT) == g.targetLevel) g.startLevel = g.targetLevel;
-                if (g.ramps && NozzleGlowRampAt(g, currentUT) == NozzleGlowRampEnd(g))
-                    g.startRamp = NozzleGlowRampEnd(g);
+                // Both at once: a ramp still under way needs the level it started from.
+                if (NozzleGlowScalarAt(g, currentUT) == g.targetLevel
+                    && (!g.ramps || NozzleGlowRampAt(g, currentUT) == NozzleGlowRampEnd(g)))
+                {
+                    g.startLevel = g.targetLevel;
+                    if (g.ramps) g.startRamp = NozzleGlowRampEnd(g);
+                }
                 // The clock stands while the ship circles; its engine is off and the nozzle cools.
                 if (circling != null)
                 {

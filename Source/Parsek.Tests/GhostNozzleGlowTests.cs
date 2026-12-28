@@ -314,6 +314,74 @@ namespace Parsek.Tests
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, float.NaN, 5.0));
         }
 
+        // Knes: responseSpeed 0.002 closes 1/1000 of the way a physics step, animRate 0.05.
+        private static NozzleGlowInfo SlowSetter(bool kspcf, float initialState = 0f, bool animState = false)
+            => GhostVisualBuilder.NewThrottleGlow(Pid,
+                new ThrottleGlowDriver { moduleIds = new[] { "colorChanger" }, moduleIndices = new[] { 0 }, responseSpeed = 0.002f },
+                new ThrottleGlowCurve { moduleId = "colorChanger", animRate = 0.05f, useRate = true, animState = animState },
+                initialState, kspcf);
+
+        [Theory]
+        [InlineData(0f, 1f, 13.86)]
+        [InlineData(1f, 0f, 13.86)]
+        [InlineData(0.6f, 0f, 3.64)]
+        [InlineData(0f, 0.3f, 0.0)]
+        [InlineData(0.5f, 1f, 0.0)]
+        public void SwitchDelay_IsWhenTheSettersLevelCrossesHalf(float from, float to, double expected)
+        {
+            float rate = GhostPlaybackLogic.ComputeNozzleGlowRate(0.002f);
+            Assert.InRange(GhostPlaybackLogic.NozzleGlowSwitchDelay(from, to, rate), expected - 0.02, expected + 0.02);
+            // ReStock's setters answer within two physics steps: at once.
+            Assert.Equal(0.0, GhostPlaybackLogic.NozzleGlowSwitchDelay(from, to, GhostPlaybackLogic.ComputeNozzleGlowRate(1f)));
+            Assert.Equal(0.0, GhostPlaybackLogic.NozzleGlowSwitchDelay(from, to, float.PositiveInfinity));
+        }
+
+        [Fact]
+        public void SwitchDelay_ATargetOnTheThresholdIsReached_AndASetterThatNeverMovesNever()
+        {
+            float rate = GhostPlaybackLogic.ComputeNozzleGlowRate(0.002f);
+            Assert.InRange(GhostPlaybackLogic.NozzleGlowSwitchDelay(0f, 0.5f, rate), 100.0, 200.0);
+            Assert.True(double.IsPositiveInfinity(GhostPlaybackLogic.NozzleGlowSwitchDelay(0f, 1f, 0f)));
+        }
+
+        // PP-81 `2026-12-28_2056`, Knes Cora (KSPCommunityFixes installed): 15 s into the burn the
+        // real ramp stood at 0.065. Before the switch the setter's own level shows there.
+        [Theory]
+        [InlineData(false, 10.0, 0.0)]
+        [InlineData(true, 10.0, 0.394)]
+        [InlineData(false, 15.16, 0.065)]
+        [InlineData(true, 15.16, 0.065)]
+        [InlineData(true, 23.86, 0.5)]
+        [InlineData(false, 40.0, 1.0)]
+        public void SlowSetter_TheBellWarmsOnlyAfterTheSwitch(bool kspcf, double burnS, double expected)
+        {
+            foreach (bool frames in new[] { false, true })
+            {
+                NozzleGlowInfo g = SlowSetter(kspcf);
+                GhostPlaybackState state = StateWith(100.0, g);
+                Apply(state, Evt(PartEventType.EngineIgnited, 100.0, 1f));
+                for (double t = 0.5; frames && t < burnS; t += 0.5) GhostPlaybackLogic.UpdateNozzleGlows(state, 100.0 + t);
+                GhostPlaybackLogic.UpdateNozzleGlows(state, 100.0 + burnS);
+                Assert.InRange(g.writtenLevel, expected - 0.003, expected + 0.003);
+            }
+        }
+
+        [Fact]
+        public void SlowSetter_TheBellStaysHotUntilTheSwitchBack()
+        {
+            NozzleGlowInfo g = SlowSetter(false, initialState: 1f, animState: true);
+            g.initialUT = 100.0;
+            GhostPlaybackState state = StateWith(100.0, g);
+            Apply(state, Evt(PartEventType.EngineIgnited, 100.0, 1f));
+            Apply(state, Evt(PartEventType.EngineShutdown, 200.0));
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 213.0);
+            Assert.Equal(1f, g.writtenLevel);
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 223.86);
+            Assert.InRange(g.writtenLevel, 0.497f, 0.503f);
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 300.0);
+            Assert.Equal(0f, g.writtenLevel);
+        }
+
         // PP-9 `2026-11-23_1050`, toroidalAerospike (KSPCommunityFixes installed): at full thrust
         // the real bell stood at 0.62 after 12.4 s, at 30 % at exactly 0.30.
         [Theory]
@@ -757,9 +825,9 @@ namespace Parsek.Tests
                 Apply(state, Evt(i == 0 ? PartEventType.EngineIgnited : PartEventType.EngineThrottle, ut, (i + 1) / 12f));
                 GhostPlaybackLogic.UpdateNozzleGlows(state, ut);
             }
-            // 0.5 is reached by the sixth event, at 120.20.
+            // The sixth event, at 120.20, asks for 0.5; the setter is there one event later (120.24).
             GhostPlaybackLogic.UpdateNozzleGlows(state, 125.2);
-            Assert.Equal((double)0.125f, g[1].writtenLevel, 3);
+            Assert.Equal((double)0.124f, g[1].writtenLevel, 3);
             Assert.Same(g[0], g[1].writtenBy);
         }
 
