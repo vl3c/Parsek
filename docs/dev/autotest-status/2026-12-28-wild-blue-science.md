@@ -1,7 +1,7 @@
 # WBI-1: a Wild Blue laboratory's science across a rewind and a time jump
 
 Todo WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP. New install `modded-wildblue`
-(stock-minimal plus MOLE 1.31.2 and Pathfinder 1.45.1, kRPC port base 50640). New fixture
+(stock-minimal plus MOLE 1.31.2 and Pathfinder 1.45.1, kRPC port base 50800). New fixture
 `lab-lko-wildblue`, built from `lab-lko-science` by `harness/tools/build_lab_lko_wildblue.py`: its
 Mobile Processing Lab also holds the mods' laboratory with 12 science. New test button
 `PartAction button=wildbluetransmit`, and `inspect` reads the laboratory's science and cycle start.
