@@ -115,6 +115,8 @@ namespace Parsek.InGameTests
         public void EverySmokeScreenEngineLightsItsPlumes()
             => OnEveryPart("SmokeScreen plumes", HasSmokeScreenEngine, prefab => LitPlumeProblem(prefab, Category));
 
+        /// <summary>Lit at sea level or in space: RealPlume's ion plume is dark in thick air, as on the
+        /// real engine, and a jet's smoke is dark without air.</summary>
         internal static string LitPlumeProblem(Part prefab, string category)
         {
             double t0 = Planetarium.GetUniversalTime();
@@ -135,8 +137,15 @@ namespace Parsek.InGameTests
                             if (rule.kind != GhostEngineFxRuleKind.SmokeScreen || rule.smokeScreen == null) continue;
                             plumes++;
                             KSPParticleEmitter e = rule.smokeScreen.emitter;
-                            if (info.currentPower > 0f && e != null && e.emit
-                                && e.maxEmission > 0 && e.maxEnergy > 0f) lit++;
+                            bool draws = false;
+                            foreach (GhostEngineAir air in new[] { GhostEngineAir.SeaLevel, new GhostEngineAir() })
+                            {
+                                info.fxAir = air;
+                                GhostPlaybackLogic.ApplyEngineFxRules(info);
+                                draws |= info.currentPower > 0f && e != null && e.emit
+                                         && e.maxEmission > 0 && e.maxEnergy > 0f;
+                            }
+                            if (draws) lit++;
                         }
                 });
             }
