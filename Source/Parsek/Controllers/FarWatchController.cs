@@ -196,6 +196,7 @@ namespace Parsek
         private string ghostShipName;
         private double ghostGroundVertical, ghostGroundHorizontal, prevGroundLat, prevGroundLon, prevGroundAlt;
         private double ghostAltitude, ghostHeight, ghostVUp, ghostSrfSpeedSq, ghostGee, ghostGravity;
+        private Vector3d ghostSurfaceVelocity, ghostGroundRotation, ghostUp;
         private bool ghostHasConic;
         private FarWatchConic ghostConic;
         private Vector3d prevGhostVObt;

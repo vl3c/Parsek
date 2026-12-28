@@ -205,76 +205,6 @@ namespace Parsek.Patches
                 : following ? $"readouts show the watched ship rec={now} vessel='{ship.ShipName}'"
                 : "readouts blank: the camera follows no ship");
         }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool TryReadWatchedShip(out WatchedShipReadings ship)
-        {
-            ship = default(WatchedShipReadings);
-            ParsekFlight flight = ParsekFlight.Instance;
-            return flight != null && flight.FarWatch != null && flight.FarWatch.TryReadWatchedShip(out ship);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static float? WatchedThrottle()
-        {
-            ParsekFlight flight = ParsekFlight.Instance;
-            return flight != null && flight.WatchMode != null ? flight.WatchMode.WatchedShipThrottle() : null;
-        }
-    }
-
-    /// <summary>
-    /// The watched ship's values in the drone's fields for the length of one call of the mod, so
-    /// that the mod's own readouts, units and maximums work on them. The physics tick writes the
-    /// drone's fields again, so nothing of stock ever reads the lent ones.
-    /// </summary>
-    internal struct LentVesselFields
-    {
-        internal Vessel Drone;
-        private double altitude, terrainAltitude, verticalSpeed, horizontalSrfSpeed;
-        private bool landed, splashed;
-        private Vessel.Situations situation;
-        private string vesselName;
-
-        internal static LentVesselFields Lend(Vessel drone, in WatchedShipReadings ship)
-        {
-            var own = new LentVesselFields
-            {
-                Drone = drone,
-                altitude = drone.altitude,
-                terrainAltitude = drone.terrainAltitude,
-                verticalSpeed = drone.verticalSpeed,
-                horizontalSrfSpeed = drone.horizontalSrfSpeed,
-                landed = drone.Landed,
-                splashed = drone.Splashed,
-                situation = drone.situation,
-                vesselName = drone.vesselName,
-            };
-            drone.altitude = ship.Altitude;
-            drone.terrainAltitude = ship.Altitude - ship.HeightAboveSurface;
-            drone.verticalSpeed = ship.VerticalSpeed;
-            drone.horizontalSrfSpeed = ship.HorizontalSpeed;
-            drone.vesselName = ship.ShipName ?? KerbalEngineerWatch.NoNumber;
-            if (ship.OnSurface)
-            {
-                drone.Landed = !ship.OverWater;
-                drone.Splashed = ship.OverWater;
-                drone.situation = ship.OverWater ? Vessel.Situations.SPLASHED : Vessel.Situations.LANDED;
-            }
-            return own;
-        }
-
-        internal void GiveBack()
-        {
-            if (ReferenceEquals(Drone, null)) return;
-            Drone.altitude = altitude;
-            Drone.terrainAltitude = terrainAltitude;
-            Drone.verticalSpeed = verticalSpeed;
-            Drone.horizontalSrfSpeed = horizontalSrfSpeed;
-            Drone.Landed = landed;
-            Drone.Splashed = splashed;
-            Drone.situation = situation;
-            Drone.vesselName = vesselName;
-        }
     }
 
     /// <summary>
@@ -294,7 +224,7 @@ namespace Parsek.Patches
             if (ParsekGameModeGate.CheckInert("KerbalEngineerWatchShipPatch.Prefix")) return; // S9 game-mode gate
             bool droneActive = CameraDrone.IsActive();
             var ship = default(WatchedShipReadings);
-            bool following = droneActive && KerbalEngineerWatch.TryReadWatchedShip(out ship);
+            bool following = droneActive && LentVesselFields.TryRead(out ship);
             KerbalEngineerWatch.Live.NoteShown(droneActive, following, ship);
             // A pending "Switch to Target" changes the active vessel inside the mod's Update.
             if (!following || KerbalEngineerSwitchPatch.IsRequestPending) return;
@@ -326,8 +256,8 @@ namespace Parsek.Patches
             if (ParsekGameModeGate.CheckInert("KerbalEngineerWatchLinePatch.Prefix")) return; // S9 game-mode gate
             if (!CameraDrone.IsActive()) return;
             KerbalEngineerWatch.Source source = KerbalEngineerWatch.Live.SourceOf(__instance.GetType());
-            value = KerbalEngineerWatch.LineText(source, KerbalEngineerWatch.TryReadWatchedShip(out _),
-                source == KerbalEngineerWatch.Source.Throttle ? KerbalEngineerWatch.WatchedThrottle() : null, value);
+            value = KerbalEngineerWatch.LineText(source, LentVesselFields.TryRead(out _),
+                source == KerbalEngineerWatch.Source.Throttle ? LentVesselFields.Throttle() : null, value);
         }
     }
 
@@ -366,7 +296,7 @@ namespace Parsek.Patches
             if (__result) return;
             if (ParsekGameModeGate.CheckInert("KerbalEngineerWatchAccessPatch.Postfix")) return; // S9 game-mode gate
             if (!CameraDrone.IsActive() || !IsInterfaceShown()) return;
-            if (!KerbalEngineerWatch.TryReadWatchedShip(out WatchedShipReadings ship)) return;
+            if (!LentVesselFields.TryRead(out WatchedShipReadings ship)) return;
             Recording rec = ParsekFlight.Instance.FarWatch.WatchedRecording;
             __result = KerbalEngineerWatch.Live.WatchedShipHasAccess(
                 ship.RecordingId, GhostVisualBuilder.GetGhostSnapshot(rec), IsEngineer);

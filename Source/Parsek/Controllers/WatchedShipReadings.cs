@@ -26,6 +26,10 @@ namespace Parsek
         internal bool OnSurface;
         internal bool OverWater;
 
+        /// <summary>World axes, as stock's <c>srf_velocity</c> and <c>obt_velocity</c>.</summary>
+        internal Vector3d SurfaceVelocity;
+        internal Vector3d OrbitalVelocity;
+
         /// <summary>
         /// Pure: the speeds over the ground between two places of one body, <paramref name="dt"/>
         /// game seconds apart. Exactly zero for a ship that stands still, at any warp rate. The
@@ -62,6 +66,19 @@ namespace Parsek
             OnSurface = still || IsOnSurface(environment, hasAtmosphere, HeightAboveSurface, groundVertical);
             VerticalSpeed = OnSurface ? groundVertical : followVertical;
             HorizontalSpeed = OnSurface ? groundHorizontal : followHorizontal;
+        }
+
+        /// <summary>
+        /// Pure: the velocity that goes with the speeds of <see cref="SetMotion"/>, in the direction
+        /// of the follow velocity. <paramref name="groundRotation"/> is the ground's own velocity there.
+        /// </summary>
+        internal void SetVelocity(Vector3d followSurfaceVelocity, Vector3d up, Vector3d groundRotation)
+        {
+            Vector3d sideways = followSurfaceVelocity - up * Vector3d.Dot(followSurfaceVelocity, up);
+            double length = sideways.magnitude;
+            SurfaceVelocity = up * VerticalSpeed;
+            if (length > 0.0) SurfaceVelocity += sideways * (HorizontalSpeed / length);
+            OrbitalVelocity = SurfaceVelocity + groundRotation;
         }
 
         internal static SegmentEnvironment? EnvironmentAt(List<TrackSection> sections, double playbackUT)

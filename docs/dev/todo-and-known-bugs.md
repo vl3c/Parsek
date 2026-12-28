@@ -864,12 +864,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## WATCH-ALTIMETER-READS-THE-CAMERA: in a far watch and a Mission Rewatch stock's altimeter reads too high near the ground [FOUND 2026-12-28 in lane KER-3's pad picture, run `2026-12-28_1709`; low; OPEN]
+## ~~WATCH-ALTIMETER-READS-THE-CAMERA: in a far watch and a Mission Rewatch stock's altimeter reads too high near the ground~~ [FOUND 2026-12-28 in lane KER-3's pad picture, run `2026-12-28_1709`; low; FIXED 2026-12-28, unit tests, lane MRW-32 owes its first flight]
 
-- On the pad in the countdown the altimeter reads about 84 m. The ship stands at 74.6 m there: the same ship on the same pad in the host's save (`b1-pad-craft`) is at 74.58 m, which is what a player flying it sees.
-- Cause: the altimeter reads the active vessel, the camera drone, which is held at least 20 m above the terrain (`FarWatchController.ApplyFloor`, design 6.3): 64.8 m of terrain plus 20. Higher up the drone is at the ship's own place and the altimeter is right. Under time warp the floor grows, up to 1 km, so a landed ship can read up to 1 km too high (by the formula, not seen).
-- The vertical speed gauge should be off in the same places, since the floor takes out the drone's downward speed; not measured. The cabin view's instruments and Kerbal Engineer read the ship and are right.
-- Direction: give the two stock gauges the watched ship's values (`FarWatchController.TryReadWatchedShip`) while they draw, as `KerbalEngineerWatchPatches` does for the mod.
+- On the pad in the countdown the altimeter read about 84 m. The ship stands at 74.6 m there: the same ship on the same pad in the host's save (`b1-pad-craft`) is at 74.58 m, which is what a player flying it sees.
+- Cause: stock's gauges read the active vessel (decompiled 1.12.5: `AltitudeTumbler`, `VerticalSpeedGauge`, `SpeedDisplay`, `NavBall`, `ThrottleGauge`), which is the camera drone. It is held at least 20 m above the terrain (`FarWatchController.ApplyFloor`, design 6.3): 64.8 m of terrain plus 20. Under time warp the floor grows, up to 1 km, so a landed ship could read up to 1 km too high. Higher up the drone is at the ship's own place and all but the throttle were right.
+- Beside it: under the floor the drone has no downward speed, so the vertical speed gauge, the navball speed and the prograde mark lost it in the last metres of a landing. The throttle gauge showed the drone's throttle at any height.
+- Fix (`FarWatchGaugePatches.cs`): while a gauge draws, the drone's fields hold the watched ship's values (`LentVesselFields`, shared with the Kerbal Engineer patches), given back at once. Design: `design-far-watch.md` 12.1.
+- Left as it is: the G-force gauge (a recording has no G-force), the atmosphere gauge (it reads the air at the camera, 20 m off at 1x), the speed against a target, and the flight in a near watch, where the gauges belong to the player's own ship.
+- Tests: `FarWatchGaugeTests`; lane MRW-32 reads the altimeter on the pad and in the climb.
 
 ---
 

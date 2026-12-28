@@ -1,0 +1,90 @@
+schema = 1
+id = "MRW-32-rewatch-gauges-read-the-ship"
+# =====================================================================================
+# MRW-32: STOCK'S OWN GAUGES IN A MISSION REWATCH, FROM THE PAD INTO THE CLIMB.
+# AUTHORED 2026-12-28 (todo WATCH-ALTIMETER-READS-THE-CAMERA; docs/dev/design-far-watch.md 12.1).
+# Never flown.
+#
+# WHY BESIDE KER-3. That lane found the fault in its pad picture: the altimeter stood at 84 m, the
+# camera drone's height, held 20 m over the terrain, with the ship at 74.6 m. Its log line is what
+# the mod Kerbal Engineer reads, not what stock shows. This one needs no mod and gates the number on
+# the altimeter itself, beside the camera's own height.
+#
+# THE HOST. CAM-2's launch, step for step: `b1-pad-craft` (the Jumping Flea on the pad, at 74.58 m
+# in the save), recorded from UT 30 for 40 s with its booster lit, committed by the exit to the
+# Space Center. The rewatch: a picture in the countdown and one 15 s into the climb.
+#
+# NOT COVERED: a ship coming down through the last 20 m (a fifth of a second at 1x), and a landed
+# ship under high warp (unit tests, `FarWatchGaugeTests`).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: CAM-2's host and
+# launch. 2 explicit-UT WarpToUT, in the rewatch keyed on the captured start. 3 dwells: 1x from the
+# countdown to 15 s after the start. 4/5 no burn, no coast. 6 retry "none". 7 no batch. 8 tier
+# operator until flown. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (todo WATCH-ALTIMETER-READS-THE-CAMERA). A recorded Jumping Flea launch, then its Mission Rewatch: stock's altimeter, vertical speed and navball speed show the watched ship on the pad in the countdown and in the climb, not the camera held 20 m over the ground."
+instanceProfile = "stock-minimal"
+tags = ["MRW-32", "far-watch", "rewatch", "stock-minimal", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind  = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  # LOAD-BEARING: `gauges show the watched ship` is Verbose.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  # ---- the launch: a rewatch counts down from 10 s before the start ----
+  { cmd = "WarpToUT",          args = { ut = "30", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "70", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the rewatch ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 420 },
+  { cmd = "MissionMark",       args = { label = "mrw32-countdown" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT-1}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw32-pad" },                             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mrw32-liftoff" },                         expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+15}", maxRate = "1" },          expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw32-climb" },                           expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mrw32-done" },                            expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # On the pad: the ship's own 74.6 m on the altimeter, with the camera about 10 m higher.
+  "(?s)MISSIONMARK label=mrw32-countdown .*?\\[FarWatch\\] gauges show the watched ship: altimeter=74\\.[0-9] mode=ASL shipAlt=74\\.[0-9] shipHeight=[0-9]{1,2}\\.[0-9] vertical=-?0\\.0 (?:Surface speed='0\\.0|Orbit speed='17[0-9]\\.[0-9])m/s' throttle=[0-9.NaN]+ onSurface=True cameraAlt=8[0-9]\\.[0-9] .*?MISSIONMARK label=mrw32-liftoff ",
+  # In the climb: over 100 m up and rising, off the ground.
+  "(?s)MISSIONMARK label=mrw32-liftoff .*?\\[FarWatch\\] gauges show the watched ship: altimeter=[0-9]{3,}\\.[0-9] mode=ASL shipAlt=[0-9]{3,}\\.[0-9] shipHeight=[0-9]{3,}\\.[0-9] vertical=[0-9]{2,}\\.[0-9] (?:Surface|Orbit) speed='[0-9]{2,}\\.[0-9]m/s' throttle=[0-9.NaN]+ onSurface=False .*?MISSIONMARK label=mrw32-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

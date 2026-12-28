@@ -42,8 +42,8 @@ namespace Parsek
             ? PlaybackRows.All[ghostIndex] : null;
 
         /// <summary>
-        /// What the watched ship itself does, for a mod that reads the active vessel, which here is
-        /// the drone (<see cref="Patches.KerbalEngineerWatch"/>). The drone follows the ship but is
+        /// What the watched ship itself does, for stock's gauges and a mod, which read the active
+        /// vessel, here the drone (<see cref="Patches.LentVesselFields"/>). The drone follows the ship but is
         /// held above the ground and never lands. False while the drone follows no ship.
         /// </summary>
         internal bool TryReadWatchedShip(out WatchedShipReadings readings)
@@ -58,6 +58,7 @@ namespace Parsek
             readings.SetMotion(ghostEnvironment, ghostWarpBody != null && ghostWarpBody.atmosphere,
                 ghostGroundVertical, ghostGroundHorizontal,
                 ghostVUp, Math.Sqrt(Math.Max(0.0, ghostSrfSpeedSq - ghostVUp * ghostVUp)));
+            readings.SetVelocity(ghostSurfaceVelocity, ghostUp, ghostGroundRotation);
             readings.OverWater = ghostOverWater;
             return true;
         }
@@ -103,6 +104,9 @@ namespace Parsek
             ghostHeight = alt - terrain;
             ghostVUp = Vector3d.Dot(vSrf, up);
             ghostSrfSpeedSq = vSrf.sqrMagnitude;
+            ghostSurfaceVelocity = vSrf;
+            ghostGroundRotation = vObt - vSrf;
+            ghostUp = up;
             ghostGravity = g;
             ghostLanded = ghostHeight < GhostLandedHeightMeters && Math.Sqrt(ghostSrfSpeedSq) < GhostLandedSpeed;
             if (double.IsNaN(prevGhostVUT) || ut < prevGhostVUT)
