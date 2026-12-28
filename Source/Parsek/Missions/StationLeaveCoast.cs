@@ -23,6 +23,8 @@ namespace Parsek
         private const double SameShapeMeters = 5.0;
         private const double SameShapeMetersPerSecond = 0.05;
         private const double SameShapeRadians = 1e-4;
+        // Pieces of one orbit differ by rounding alone, half a millimetre at most: then the first one counts.
+        private const double AsGoodAMatch = 1e-4;
         // A launch that is aimed on this very coast already starts it where it was recorded.
         private const double SamePlaceMeters = 2000.0;
 
@@ -204,36 +206,41 @@ namespace Parsek
                 return false;
             recorded.First.GetStateAtUT(at, out Vector3d p, out Vector3d v);
             drawn.First.GetStateAtUT(at, out Vector3d q, out Vector3d w);
-            if (IsTurned(p, v, q, w, out turn))
-                return true;
+            double best = Mismatch(p, v, q, w);
+            Vector3d from = p, going = v;
             foreach (OrbitSegment piece in ask.Ship.OrbitSegments)
                 if (piece.startUT < recorded.EndUT && piece.endUT > recorded.StartUT
                     && string.Equals(piece.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(piece, ask.Body.GravParameter, out TwoBodyOrbit orbit))
                 {
                     orbit.GetStateAtUT(at, out Vector3d r, out Vector3d s);
-                    if (!IsTurned(r, s, q, w, out turn))
+                    double miss = Mismatch(r, s, q, w);
+                    if (!(miss < best - AsGoodAMatch))
                         continue;
+                    best = miss;
+                    from = r;
+                    going = s;
                     ofLaterPiece = true;
-                    return true;
                 }
-            return (p - q).magnitude < SamePlaceMeters;
+            if (!(best < 1.0))
+                return (p - q).magnitude < SamePlaceMeters;
+            if (!IsSamePlace(from, going, q, w))
+                turn = TrajectoryMath.AxisTurn.Onto(from, going, q, w);
+            return true;
         }
 
-        // Whether q, w is p, v turned, and by what.
-        private static bool IsTurned(Vector3d p, Vector3d v, Vector3d q, Vector3d w, out TrajectoryMath.AxisTurn turn)
+        // How far q, w is from being p, v turned, as a part of what is allowed; 1 where it is not. A piece a metre higher
+        // is within the limits too, but turned onto it the ship would start as far ahead or behind as its laps left it.
+        private static double Mismatch(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
         {
-            turn = NoTurn;
-            if ((p - q).magnitude < SameShapeMeters && (v - w).magnitude < SameShapeMetersPerSecond)
-                return true;
-            if (Math.Abs(p.magnitude - q.magnitude) < SameShapeMeters && Math.Abs(v.magnitude - w.magnitude) < SameShapeMetersPerSecond
-                && Math.Abs(Vector3d.Dot(p, v) - Vector3d.Dot(q, w)) < SameShapeRadians * p.magnitude * v.magnitude)
-            {
-                turn = TrajectoryMath.AxisTurn.Onto(p, v, q, w);
-                return true;
-            }
-            return false;
+            double miss = Math.Max(Math.Abs(p.magnitude - q.magnitude) / SameShapeMeters, Math.Abs(v.magnitude - w.magnitude) / SameShapeMetersPerSecond);
+            if (!IsSamePlace(p, v, q, w))
+                miss = Math.Max(miss, Math.Abs(Vector3d.Dot(p, v) - Vector3d.Dot(q, w)) / (SameShapeRadians * p.magnitude * v.magnitude));
+            return miss < 1.0 ? miss : 1.0;
         }
+
+        private static bool IsSamePlace(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
+            => (p - q).magnitude < SameShapeMeters && (v - w).magnitude < SameShapeMetersPerSecond;
 
         private static readonly TrajectoryMath.AxisTurn NoTurn = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), 0.0);
 

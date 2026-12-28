@@ -235,14 +235,17 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(leave.JoinUT, 1010.0 + StationApproachCoast.ShortestCoastSeconds, 2510.0);
         }
 
-        // catches: a wait recorded on two orbits, 5.5 laps and then 7 laps 7 m higher, that is drawn turned on the second
-        // one: no coast from the station, or one that starts where only the second orbit would have been.
+        // catches: a wait recorded on two orbits, 5.5 laps and then 7 laps a little higher, that is drawn turned on the
+        // second one: no coast from the station, or one that starts where only the second orbit would have been.
         [Theory]
-        [InlineData(0.0)]
-        [InlineData(0.5)]
-        [InlineData(5.0)]
-        [InlineData(40.0)]
-        public void AWaitOnTwoOrbits_DrawnOnTheSecond_IsStillLeftFromTheStation(double turned)
+        [InlineData(0.0, 7.0)]
+        [InlineData(0.5, 7.0)]
+        [InlineData(5.0, 7.0)]
+        [InlineData(40.0, 7.0)]
+        [InlineData(0.0, 2.0)]
+        [InlineData(5.0, 2.0)]
+        [InlineData(40.0, 0.5)]
+        public void AWaitOnTwoOrbits_DrawnOnTheSecond_IsStillLeftFromTheStation(double turned, double higher)
         {
             const double undock = 1000.0, away = 1010.0, a = 800e3, e = 0.02;
             double top = Math.Sqrt(Mu * (1 - e) / (a * (1 + e))), low = Math.Sqrt(Mu * (1 + e) / (a * (1 - e)));
@@ -251,7 +254,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(TwoBodyOrbit.TryCreate(x * (a * (1 + e)), side * top, Mu, undock, out TwoBodyOrbit first));
             double puff = undock + 5.5 * first.Period;
             first.GetStateAtUT(puff, out Vector3d at, out Vector3d speed);
-            Assert.True(TwoBodyOrbit.TryCreate(at, speed * (1.0 + 7.0 * Mu / (2.0 * a * a * low * low)), Mu, puff, out TwoBodyOrbit second));
+            Assert.True(TwoBodyOrbit.TryCreate(at, speed * (1.0 + higher * Mu / (2.0 * a * a * low * low)), Mu, puff, out TwoBodyOrbit second));
             double end = puff + 7.0 * second.Period;
             var rec = new Recording { RecordingId = "leaver", VesselName = "Leaver", ExplicitStartUT = undock, ExplicitEndUT = end };
             rec.OrbitSegments.Add(BallisticExtrapolator.CreateSegmentStoredFrame(first, "Kerbin", away, puff));
