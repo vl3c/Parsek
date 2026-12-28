@@ -83,6 +83,7 @@ namespace Parsek
                 outcome.TurnedCompanions.Clear();
                 outcome.TurnedRiderIds.Clear();
                 outcome.DeclinedCompanionId = outcome.DeclinedRiderId = null;
+                outcome.NeedsRulesOf107 = false;
             }
             else if (station.HaveCandidate)
                 without = station.Reason ?? station.State.ToString();

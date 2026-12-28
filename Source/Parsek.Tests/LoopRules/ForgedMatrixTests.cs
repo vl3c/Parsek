@@ -235,6 +235,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PastAMoon, Loop, "kerbin-past-mun-duna").Meets(),
             Row(Situations.PastAMoon, Loop, "kerbin-tilted-past-mun-duna").Meets(),
             Row(Situations.PastAMoon, Route, "kerbin-tilted-past-mun-duna").Refused("MissingRouteProof"),
+            Row(Situations.PastAMoon, Loop, "kerbin-climb-past-mun-duna").Meets(),
+            Row(Situations.PastAMoon, Route, "kerbin-climb-past-mun-duna").Refused("MissingRouteProof"),
             Row(Situations.PastAMoon, Route, "kerbin-past-mun-duna").Refused("MissingRouteProof"),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-duna-burn-round-the-sun").Meets(),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-duna-burn-round-the-sun").Refused("MissingRouteProof"),
