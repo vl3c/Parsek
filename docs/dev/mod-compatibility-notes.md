@@ -1082,8 +1082,9 @@ Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod 
 
 ## Rescaled systems (Sigma Dimensions, Rescale!, JNSQ) - not supported yet
 
-Read and computed on 2026-12-28, never flown (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
-`docs/dev/plans/planet-mod-support-priority.md` section 6).
+Read, computed and flown at 2.5 times on 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
+`docs/dev/plans/planet-mod-support-priority.md` section 6). Test install `modded-rescale` with Sigma Dimensions 0.11.7
+at 2.5 times, lanes PP-135 and PP-136, both green: a looped landing on Duna and a flight on the pad.
 
 - Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
   `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the

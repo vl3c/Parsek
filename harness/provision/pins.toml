@@ -1358,6 +1358,19 @@ downloadUrl = "https://github.com/Kopernicus/Kopernicus/releases/download/releas
 sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
 gamedataFolders = ["Kopernicus"]
 
+[sigmadimensions]
+# Sigma Dimensions 0.11.7 (R-T-B's continuation): resizes the planets of any Kopernicus system (todo
+# RESCALED-SYSTEMS-SUPPORT). Its source is public, its licence is All Rights Reserved, so its files are
+# never committed here. Digest from CKAN's metadata, equal to one download of 2026-12-28. The zip also
+# carries SigmaDimensions_BurstPQS.dll, which needs BurstPQS: this pin takes the entries it needs one by
+# one. 60559 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.11.7"
+downloadUrl = "https://github.com/R-T-B/Sigma-Dimensions/releases/download/0.11.7/SigmaDimensions.v0.11.7.zip"
+sha256 = "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"
+gamedataFolders = ["SigmaDimensions/Plugins/SigmaDimensions.dll", "SigmaDimensions/Configs", "SigmaDimensions/Settings.cfg"]
+
 # ---------------------------------------------------------------------------
 # The range mod of modded-range (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # ---------------------------------------------------------------------------
