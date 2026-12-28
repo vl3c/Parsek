@@ -19,13 +19,16 @@ namespace Parsek
         Wing,
         /// <summary>A KSPWheel part with a model for each side of the craft, showing its mirrored one.</summary>
         SidedModel,
+        /// <summary>Decoupler Shroud: a decoupler with a shroud around the engine above it, and the mod's
+        /// own decoupler, which the player sizes.</summary>
+        DecouplerShroud,
     }
 
     /// <summary>
     /// What a saved PART node says about a procedural part. Pure: the mods' module and field names live
     /// here, their methods in <see cref="ProceduralPartCopy"/>. Read from Procedural Parts 2.8.0,
-    /// Procedural Fairings 6.8.1.0 and B9-PWings-Modified 0.46.1 (docs/dev/mod-compatibility-notes.md,
-    /// "Procedural parts"). Every shape is a function of the fields those modules save on the part, so a
+    /// Procedural Fairings 6.8.1.0, B9-PWings-Modified 0.46.1 and Decoupler Shroud 0.9.2
+    /// (docs/dev/mod-compatibility-notes.md, "Procedural Parts" and "Decoupler Shroud"). Every shape is a function of the fields those modules save on the part, so a
     /// recording made before this support carries all of it.
     /// </summary>
     internal static class ProceduralPartShape
@@ -37,6 +40,13 @@ namespace Parsek
         internal const string FairingBaseModuleName = "ProceduralFairingBase";
         internal const string FairingSideModuleName = "ProceduralFairingSide";
         internal const string WingModuleName = "WingProcedural";
+        internal const string ShroudModuleName = "ModuleDecouplerShroud";
+        internal const string DecouplerSizeModuleName = "ModuleDecouplerScaler";
+
+        /// <summary>The object a hidden copy's shroud hangs under. The mod names its own by the game's
+        /// language, so the copy's has a name of ours: the shroud row of <see cref="ModPartModuleTable"/>
+        /// finds it by this.</summary>
+        internal const string ShroudObjectName = "ParsekDecouplerShroud";
 
         internal const string ShapeNameKey = "shapeName";
         internal const string MirroredKey = "isClone";
@@ -60,21 +70,60 @@ namespace Parsek
                 case FairingSideModuleName: return ProceduralPartKind.FairingSide;
                 case WingModuleName: return ProceduralPartKind.Wing;
                 case KspWheelModule.SidedModelModuleName: return ProceduralPartKind.SidedModel;
+                case ShroudModuleName:
+                case DecouplerSizeModuleName: return ProceduralPartKind.DecouplerShroud;
                 default: return ProceduralPartKind.None;
             }
         }
 
-        /// <summary>The kind of a saved part, from the first of its modules that has one.</summary>
+        /// <summary>The kind of a saved part (<see cref="KindOfModules"/>).</summary>
         internal static ProceduralPartKind KindOf(ConfigNode partNode)
         {
             ConfigNode[] modules = partNode?.GetNodes("MODULE");
-            for (int i = 0; modules != null && i < modules.Length; i++)
-            {
-                ProceduralPartKind kind = KindOfModule(modules[i].GetValue("name"));
-                if (kind != ProceduralPartKind.None) return kind;
-            }
-            return ProceduralPartKind.None;
+            return KindOfModules(modules?.Length ?? 0, i => modules[i].GetValue("name"));
         }
+
+        /// <summary>The kind of a part, from the first of its modules that has one. Decoupler Shroud adds its
+        /// module to every decoupler, a procedural one too, so any other kind goes before it.</summary>
+        internal static ProceduralPartKind KindOfModules(int count, Func<int, string> moduleName)
+        {
+            var found = ProceduralPartKind.None;
+            for (int i = 0; i < count; i++)
+            {
+                ProceduralPartKind kind = KindOfModule(moduleName(i));
+                if (kind == ProceduralPartKind.None) continue;
+                if (kind != ProceduralPartKind.DecouplerShroud) return kind;
+                found = kind;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Whether a saved decoupler has a shroud to draw: it is switched on, not hidden (the editor hides it
+        /// while there is nothing to cover) and not thrown off. The mod throws a shroud of two or more shells
+        /// a frame after the decoupler let go of the part above, so a snapshot taken in between
+        /// says it is still there: fired and with nothing on its top node, it counts as thrown.
+        /// </summary>
+        internal static bool ShowsShroud(ConfigNode partNode)
+        {
+            ConfigNode shroud = GhostPartScale.FindModule(partNode, ShroudModuleName);
+            if (!IsTrue(shroud, "shroudEnabled") || IsTrue(shroud, "jettisoned") || IsTrue(shroud, "invisibleShroud"))
+                return false;
+            if (Number(shroud, "segments") < 2f) return true;
+            return !((IsTrue(GhostPartScale.FindModule(partNode, "ModuleDecouple"), "isDecoupled")
+                    || IsTrue(GhostPartScale.FindModule(partNode, "USDecouple"), "isDecoupled"))
+                && (VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(partNode, "top")
+                    || VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(partNode, "InnerNode")));
+        }
+
+        /// <summary>Whether a saved part is the mod's own decoupler with a size of its own.</summary>
+        internal static bool IsSizedDecoupler(ConfigNode partNode) => DecouplerDiameter(partNode) > 0f;
+
+        private static float DecouplerDiameter(ConfigNode partNode)
+            => Number(GhostPartScale.FindModule(partNode, DecouplerSizeModuleName), "diameter");
+
+        private static bool IsTrue(ConfigNode module, string key)
+            => string.Equals(module?.GetValue(key), "True", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Whether a module's saved fields shape a part of this kind, so the hidden copy loads
         /// them and the shape key holds them.</summary>
@@ -88,7 +137,9 @@ namespace Parsek
 
         /// <summary>
         /// Names one built shape: the part and every saved field that shapes it, so two parts with one
-        /// key look the same. Null when no module of <paramref name="kind"/> is saved on the part.
+        /// key look the same. Null when no module of <paramref name="kind"/> is saved on the part, and for a
+        /// decoupler that has neither a shroud to draw nor a size of its own. A part of another kind that
+        /// has a shroud too (<see cref="ShowsShroud"/>) has it in its key.
         /// </summary>
         internal static string ShapeKey(ProceduralPartKind kind, string partName, ConfigNode partNode)
         {
@@ -100,15 +151,18 @@ namespace Parsek
                 return null;
             var key = new StringBuilder(partName).Append('|').Append(kind);
             bool any = false;
+            bool shroud = ShowsShroud(partNode);
             for (int i = 0; i < modules.Length; i++)
             {
                 string moduleName = modules[i].GetValue("name");
-                if (!ShapesPart(kind, moduleName)) continue;
+                if (moduleName == ShroudModuleName ? !shroud : !ShapesPart(kind, moduleName)) continue;
                 any |= KindOfModule(moduleName) == kind;
                 key.Append('|').Append(moduleName);
                 foreach (ConfigNode.Value v in modules[i].values)
                     if (IsShapeField(v.name)) key.Append(';').Append(v.name).Append('=').Append(v.value);
             }
+            // The shroud stays the player's size on a part resized with a resize mod.
+            if (shroud) key.Append("|size=").Append(GhostPartScale.ResolveFactor(partNode).ToString("R", CultureInfo.InvariantCulture));
             return any ? key.ToString() : null;
         }
 
@@ -152,6 +206,10 @@ namespace Parsek
                     reach = Math.Max(Number(wing, "sharedBaseLength"),
                         Math.Max(Number(wing, "sharedBaseWidthRoot") / 2f,
                             Number(wing, "sharedBaseWidthTip") / 2f + Math.Abs(Number(wing, "sharedBaseOffsetTip"))));
+                    break;
+                case ProceduralPartKind.DecouplerShroud:
+                    // The shroud itself touches nothing: the mod gives it no colliders.
+                    reach = DecouplerDiameter(partNode) / 2f;
                     break;
             }
             return reach > 0f && !float.IsInfinity(reach);

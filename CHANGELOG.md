@@ -38,6 +38,8 @@ Not released yet.
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
+  gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.

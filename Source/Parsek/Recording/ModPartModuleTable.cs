@@ -174,6 +174,9 @@ namespace Parsek
         /// <summary>Shroud rows: the config field naming the panels' transform instead of
         /// <see cref="transformName"/>. Null for none.</summary>
         internal string transformField;
+        /// <summary>Shroud rows: the panels are made for the player's choice and most parts have none, so a
+        /// ghost without one is no miss.</summary>
+        internal bool builtPanels;
         /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
         internal ModLampRow[] lamps;
 
@@ -550,6 +553,13 @@ namespace Parsek
             },
             NamedShroudRow("ModuleBdbJettison"),
             NamedShroudRow("ModuleBdbScuppers"),
+            // Decoupler Shroud, on every stack decoupler of an install that has the mod. No presentField: a
+            // decoupler without a shroud would then record one thrown off.
+            new ModPartModuleRow
+            {
+                moduleName = ProceduralPartShape.ShroudModuleName, family = ModPartStateFamily.Shroud,
+                stateField = "jettisoned", transformName = ProceduralPartShape.ShroudObjectName, builtPanels = true,
+            },
             // Tundra Exploration.
             TundraDecouplerRow("ModuleTundraDecoupler"),
             TundraDecouplerRow("ModuleTundraAnchoredDecoupler"),

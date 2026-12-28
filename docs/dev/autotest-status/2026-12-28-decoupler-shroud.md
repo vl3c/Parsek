@@ -1,0 +1,15 @@
+# PP-88 and PP-89: Decoupler Shroud on replays
+
+Branch `claude/project-thread-b0ex35`, todo DECOUPLER-SHROUD-SUPPORT. The mod joins the install
+`modded-procedural` (pin `decouplershroud`, 0.9.2), so that install is provisioned again before the
+flight and PP-49 is flown again: its reshaped sweep now holds a Procedural Parts decoupler with a
+shroud. New fixture `eva2-lko-shroud` (`harness/tools/build_eva2_lko_shroud.py`): `eva2-lko-crewed`
+with a three-shell shroud on Kerbal X's TD-25. New `PartAction button=jettison`, a shroud's own
+Jettison. The DecouplerShroud in-game category has three cells that skip without the mod. Neither lane
+has flown: the batch split of PP-88 and the recording count of PP-89 are pinned on their first green
+flights.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| PP-88-part-parity-decoupler-shroud | operator by the calibration discipline (modded-procedural) | **AUTHORED 2026-12-28, NOT FLOWN.** The mod's Jettison button recorded once on the TD-25; every stock, ReStock+ and mod decoupler beside its ghost in the shroud shapes a player gives it (three shells, one shell with a flag, a 3.75 m ring), report-only; the three DecouplerShroud cells: each decoupler shows its shroud in size and texture and loses it on the event, none when it is switched off, the mod's decoupler in its own diameter | D14 kerbin, sandbox, scene-flight |
+| PP-89-decoupler-shroud-staging-replay | operator by the calibration discipline (modded-procedural) | **AUTHORED 2026-12-28, NOT FLOWN.** Kerbal X recorded through a decouple that throws its shroud, committed, rewound and watched at 20 m from the probe beside it: a ghost of the TD-25 with its shroud, the TD-25 leaving the ghost at the staging, five pictures | D14 kerbin, sandbox, scene-flight |

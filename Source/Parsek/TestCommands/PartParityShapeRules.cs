@@ -39,6 +39,8 @@ namespace Parsek.TestCommands
         private const string Base = ProceduralPartShape.FairingBaseModuleName;
         private const string Side = ProceduralPartShape.FairingSideModuleName;
         private const string Wing = ProceduralPartShape.WingModuleName;
+        private const string Shroud = ProceduralPartShape.ShroudModuleName;
+        private const string Ring = ProceduralPartShape.DecouplerSizeModuleName;
         private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
 
         private const string MirrorKey = "mirrorTexturing";
@@ -77,7 +79,33 @@ namespace Parsek.TestCommands
                 "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
                 "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6", "sharedColorSTSaturation=1", "sharedColorSTBrightness=0.9",
                 "sharedColorSBOpacity=1", "sharedColorSBHue=0.05", "sharedColorSBSaturation=1", "sharedColorSBBrightness=0.9"),
+            // Decoupler Shroud. The mod works the shell count out of segmentIndex (0 = one that stays).
+            Case("shroud-shells", ProceduralPartKind.DecouplerShroud, Shroud, 3.0, ShroudFields(
+                "topWidth=1.25", "botWidth=2.5", "height=2", "segmentIndex=2", "segments=3", "textureName=Striped")),
+            Case("shroud-flag", ProceduralPartKind.DecouplerShroud, Shroud, 3.0, ShroudFields(
+                "topWidth=2.5", "botWidth=2.5", "height=2.5", "vertOffset=0.2", "thickness=0.2", "segmentIndex=0",
+                "segments=1", "textureName=LogoHawk7", "shroudFlagURL=Squad/Flags/default")),
+            Case("wide-ring", ProceduralPartKind.DecouplerShroud, Ring, 4.0, With(Ring + ".diameter=3.75", ShroudFields(
+                "topWidth=3.75", "botWidth=3.75", "height=1", "segmentIndex=1", "segments=2", "textureName=Orange"))),
+            Case("cylinder-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Cylinder.diameter=2.5",
+                With(Prefix + "Cylinder.length=0.4", ShroudFields(
+                    "topWidth=1.5", "botWidth=2.5", "height=1.5", "segmentIndex=1", "segments=2", "textureName=Saturn")))),
         };
+
+        // Without autoDetectSize the mod keeps the sizes as authored.
+        private static string[] ShroudFields(params string[] fields)
+        {
+            var all = new List<string> { Shroud + ".shroudEnabled=True", Shroud + ".autoDetectSize=False" };
+            foreach (string f in fields) all.Add(Shroud + "." + f);
+            return all.ToArray();
+        }
+
+        private static string[] With(string first, string[] rest)
+        {
+            var all = new List<string> { first };
+            all.AddRange(rest);
+            return all.ToArray();
+        }
 
         private static PartParityShapeCase Case(string label, ProceduralPartKind kind, string needs, double size, params string[] fields)
             => new PartParityShapeCase { Label = label, Kind = kind, NeedsModule = needs, SizeMeters = size, Fields = fields };
@@ -135,7 +163,8 @@ namespace Parsek.TestCommands
             => kind == ProceduralPartKind.ProceduralPart ? Tank
                 : kind == ProceduralPartKind.FairingBase ? Base
                 : kind == ProceduralPartKind.FairingSide ? Side
-                : kind == ProceduralPartKind.Wing ? Wing : null;
+                : kind == ProceduralPartKind.Wing ? Wing
+                : kind == ProceduralPartKind.DecouplerShroud ? Shroud : null;
 
         /// <summary>
         /// Writes a shape option into the authored PART node, and for a tank the name its shape goes by in

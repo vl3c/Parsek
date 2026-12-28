@@ -538,6 +538,21 @@ A part whose builder throws logs `ProceduralShape failed part='..'` once per sha
 
 Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
 
+## Decoupler Shroud - shrouds on any decoupler, and a decoupler of any diameter
+Todo DECOUPLER-SHROUD-SUPPORT. Read 2026-12-28 from the source of linuxgurugamer's 0.9.2 (MIT); the DLL of the release decompiles to the same code as that source. It needs ModuleManager and SpaceTuxLibrary.
+
+ModuleManager puts `ModuleDecouplerShroud` on every part with a `ModuleDecouple`, switched off, except heat shields, engine plates and cargo shrouds; the module takes itself off a part with no `top` or `InnerNode` node. The mod's own part carries `ModuleDecouplerScaler` too. Both build on part start from saved fields, so they go through the hidden copy of the section above (`ProceduralPartShape`, `ProceduralPartCopy`), with these differences:
+- **A second step, not a kind of its own only.** A decoupler of Procedural Parts carries the shroud module as well, so the copy is shaped first and the shroud attached after it. A part whose only shaping module is the shroud has kind `DecouplerShroud`. The built line says `shroud=yes`.
+- **No copy without need.** The key is null for a decoupler with no shroud to show and no size of its own, so a ship full of bare decouplers costs nothing.
+- **What runs on the copy.** `getTextureNames`, `generateShroud` and `changeMaterial`. Not `createNewShroudGO`: in flight it renders a drag cube. The shells are built from the meshes and materials those three leave, under an object named `ParsekDecouplerShroud`. The module's material list is then cleared, because its `OnDestroy` would destroy materials the ghosts share.
+- **Whether it still stands** (`ShowsShroud`): switched on, not `jettisoned`, not `invisibleShroud`. In the frame of a staging the snapshot can hold a fired decoupler whose shroud the mod has not thrown yet, so with two or more shells a fired decoupler with an empty top node shows none. A shroud in "Stay" mode (one shell) never leaves its decoupler.
+- **Throwing it.** The mod throws the shells when the part above changes after a decouple, or with its Jettison button; both set `jettisoned`. The table row has no `presentField`: with one, a bare decoupler would record a throw.
+- **Parsek's other rules leave the shells alone**: the switched-off renderer filter, the texture rules of part variants (stock lists the part's materials before the shroud exists), and the splash box, which is the decoupler's.
+
+Known gaps. Loose shells vanish at the throw, as those of stock engine shrouds do. A decoupler that carries a stock `ModuleJettison` as well keeps that one's events, so its Decoupler Shroud stays until the decoupler leaves. A flight recorded before this support holds no throw event: a shroud thrown with the button, or by a decoupler that stays on the recorded ship, stays drawn there. The paint of Textures Unlimited is not drawn, on the shroud or on the ring. A shroud on a decoupler resized with TweakScale is placed as TweakScale Rescaled's source places it; not flown.
+
+**Status:** xUnit-proven (`ProceduralPartShapeTests`, `ModPartModuleTests` over both recorders). In-game cells `DecouplerShroud` (3, FLIGHT) and lanes PP-88 and PP-89 on `modded-procedural`, written 2026-12-28, not flown yet.
+
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
 

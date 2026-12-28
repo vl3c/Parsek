@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays [owner go 2026-12-28 "Build it"; mod support; BUILT 2026-12-28, lanes PP-88 and PP-89 not flown yet]
+
+Before: a replay showed the bare engine or heat shield where the player had built a shroud, because the mod makes its mesh when the part starts and the part prefab has none (it also switches the engine's stock shroud off, which Parsek reads). Its own decoupler of any diameter was drawn at the config's size. No clash with the mod otherwise, by reading its source.
+
+Fix: the hidden copy of PROCEDURAL-PART-SUPPORT also takes a shroud. `ProceduralPartShape` reads the saved fields into the shape key and says whether the shroud still stands; `ProceduralPartCopy.TryAttachShroud` has the mod's own code make the shells and `SizeDecoupler` its ring. Throwing it off is a Shroud row of `ModPartModuleTable` on the module's `jettisoned` field, one `ShroudJettisoned` for each throw. All of it is read from the ship snapshot, so older flights show their shrouds too. Contract: `docs/dev/mod-compatibility-notes.md`, "Decoupler Shroud".
+
+Left: the two flights, PP-49 again (its reshaped sweep holds one more case), and the known gaps listed in that section.
+
+---
+
 ## STRATEGIA-SUPPORT: Strategia / ReStrategia with the career timeline, contract packs first [owner go 2026-12-28 "Full support, contract packs first"; career with mods; IN WORK]
 
 Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 2.14.0.0, and from decompiled stock. Three parts, each with a flown lane:

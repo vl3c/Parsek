@@ -1,0 +1,118 @@
+schema = 1
+id = "PP-88-part-parity-decoupler-shroud"
+tier = "operator"
+# DECOUPLER SHROUD: THE SHROUD AND THE SIZED DECOUPLER ON GHOSTS (todo DECOUPLER-SHROUD-SUPPORT).
+# The mod on the modded-procedural install (harness/provision/profiles/modded-procedural.toml).
+#
+# THE HOST. `eva2-lko-shroud` (harness/tools/build_eva2_lko_shroud.py): Kerbal X in orbit, its
+# TD-25 (pid 2833781794) carrying a shroud of three shells.
+#
+# THE ACTS.
+#   1. The button. Kerbal X is recorded for some seconds and the mod's own Jettison is pressed:
+#      the recorder must write one ShroudJettisoned for the TD-25. The flight is dropped.
+#   2. The sweeps. `pp88` is the mod's own decoupler as placed. `pp88s` (`skins=shaped`) is every
+#      stock, ReStock+ and mod decoupler in each shroud shape of `PartParityShapeRules`: three
+#      shells, one shell with a flag, and for the mod's own part a 3.75 m ring. Each stands beside
+#      its Parsek ghost. The parts of Procedural Parts are PP-49's.
+#   3. The DecouplerShroud in-game cells.
+#
+# WHAT THE LOG PROVES. `ProceduralShape built ... kind=DecouplerShroud shroud=yes`: the mod's own
+# code shaped the shells of a ghost. `ProceduralShape failed` anywhere fails the lane.
+#
+# GATES. The instrument gates gate; the part verdicts are REPORT-ONLY
+# (`[expectations.partParity] gating = false`).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-49's steps, one boot for all
+# three acts. (2) Explicit-UT waits; the long one on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
+# flight_efficiency.py check owed.
+#
+# AUTHORED 2026-12-28, not flown.
+description = "AUTHORED 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): Decoupler Shroud on modded-procedural: the mod's Jettison button is recorded once, every decoupler stands in LKO beside its Parsek ghost in the shroud shapes a player gives it over two PartParitySweep labels (instrument gates gating, part verdicts report-only), then the DecouplerShroud in-game cells."
+instanceProfile = "modded-procedural"
+tags = ["part-parity", "ghost-visual", "modded-procedural", "decoupler-shroud", "ingame-batch", "PP-88"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-shroud"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The part event and per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # (1) The button.
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp88-shroud-on" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "jettison", part = "Decoupler.2" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "434", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp88-shroud-off" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # (2) The sweeps, in FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp88", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp88", op = "run", source = "DecouplerShroud", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Two time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp88s", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp88s", op = "run", source = "Squad,SquadExpansion,ReStockPlus,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp88s", op = "run", source = "Squad,SquadExpansion,ReStockPlus,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # (3) The cells.
+  { cmd = "RunTests",   args = { category = "DecouplerShroud" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the one recording is dropped, every auto-record setting is off and the spawned case
+# vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=jettison pid=[0-9]+ part='Decoupler\\.2' partId=[0-9]+ event=Jettison ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Recorder\\] Part event: ShroudJettisoned 'Decoupler\\.2' pid=2833781794 midx=",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp88 op=run ok=true label=pp88 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp88 elapsed=[0-9.]+s label=pp88 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp88s op=run ok=true label=pp88s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp88s elapsed=[0-9.]+s label=pp88s done=true ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=DecouplerShroud shroud=yes copy=#[0-9]+ ms=",
+  # The split stays open until the first green flight.
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=DecouplerShroud scene=FLIGHT",
+  "PASSED: DecouplerShroudGhostTests\\.EveryDecouplerShowsItsShroudAndLosesIt ",
+  "PASSED: DecouplerShroudGhostTests\\.NoShroudIsDrawnWhenItIsSwitchedOff ",
+  "PASSED: DecouplerShroudGhostTests\\.TheSizedDecouplerHasItsDiameter ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "ProceduralShape failed part=",
+]
+
+[runtime]
+# LoadGame 300, the waits 480, StartRecording 180, two resets of 120 s, the run steps 300 and
+# two of 540 s, the batch 300 come to 2880 s; the rest is the plain steps and the boot.
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
