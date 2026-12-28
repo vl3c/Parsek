@@ -606,6 +606,26 @@ class PinnedModArtifactTests(unittest.TestCase):
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
+    def test_the_frozen_kerbal_pins_are_the_builds_whose_source_was_read(self):
+        # Downloaded 2026-12-28; each hash equals CKAN's recorded digest.
+        want = {
+            "deepfreeze": ("1.33.0.3", "02dce49e33fbf10c92f490358a57927f40909e29f306737a80ca410c1d753893",
+                           ["REPOSoftTech/DeepFreeze"]),
+            "backgroundresources": ("0.18.0.0", "1a69554df40972b26f1bd39abc882e11bece2198a7f47b80313a37dea741d56b",
+                                    ["REPOSoftTech/BackgroundResources"]),
+            "usilifesupport": ("112.0.1", "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b",
+                               ["UmbraSpaceIndustries/LifeSupport", "000_USITools",
+                                "CommunityResourcePack", "CommunityCategoryKit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-cryo.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
         pin = self.pins["kronometer"]

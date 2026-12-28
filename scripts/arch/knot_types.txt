@@ -113,6 +113,7 @@ ForeignInventoryTransfer                core
 FourWays                                cut 1
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
+FrozenCrewKeeper                        core
 FundsModule                             core
 FurtherStations                         cut 1
 GameActionDisplay                       core

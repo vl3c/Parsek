@@ -196,6 +196,13 @@ namespace Parsek
         private string ghostShipName;
         private double ghostGroundVertical, ghostGroundHorizontal, prevGroundLat, prevGroundLon, prevGroundAlt;
         private double ghostAltitude, ghostHeight, ghostVUp, ghostSrfSpeedSq, ghostGee, ghostGravity;
+        private Vector3d ghostSurfaceVelocity, ghostGroundRotation, ghostUp;
+        // The follow tick just run read the ghost; the tick before it did.
+        private bool shipSampled, shipSampledBefore;
+        // Where the ship of shipPlaceRecordingId stands or was last read, before the terrain floor.
+        private string shipPlaceRecordingId;
+        private CelestialBody shipPlaceBody;
+        private double shipPlaceAltitude, shipPlaceHeight;
         private bool ghostHasConic;
         private FarWatchConic ghostConic;
         private Vector3d prevGhostVObt;
@@ -841,6 +848,9 @@ namespace Parsek
             pendingWatchEntryReady = false;
             postTeardownPending = false;
             ghostWarpValid = false;
+            shipSampled = false;
+            shipPlaceRecordingId = null;
+            shipPlaceBody = null;
             ghostWarpBody = null;
             prevGhostVUT = double.NaN;
             warpLimitCause = "none";
@@ -1501,6 +1511,8 @@ namespace Parsek
 
         private void TickFollow()
         {
+            shipSampledBefore = shipSampled;
+            shipSampled = false;
             var committed = PlaybackRows.All;
             // A direct far start enters watch mode after this tick's write (UpdateFollowingEntry).
             if (pendingWatchEntryIndex < 0 && !RekeyToWatchedRecording(committed))
