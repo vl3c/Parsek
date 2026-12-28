@@ -282,6 +282,8 @@ class PinnedModArtifactTests(unittest.TestCase):
             "kspburstcompiler": ("1.7.4.11",
                                  "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"),
             "kopernicus": ("1.12.1-257", "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"),
+            # GitHub's digest, and the hash of the zip compared with its source on 2026-12-28.
+            "spaceweatherdecay": ("3.1.0", "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"),
         }
         for key, (version, sha) in want.items():
             pin = self.pins[key]

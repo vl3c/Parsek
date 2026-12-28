@@ -2242,7 +2242,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-terrain` (stock-minimal
-  plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-strategia` (stock-minimal plus ReStrategia,
+  plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134 only), then `modded-strategia` (stock-minimal plus ReStrategia,
   operator lanes SGA-1 / SGA-2 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).

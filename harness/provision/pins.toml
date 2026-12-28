@@ -1209,6 +1209,17 @@ downloadUrl = "https://github.com/Phantomical/BurstPQS/releases/download/v1.0.36
 sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
 gamedataFolders = ["BurstPQS"]
 
+[spaceweatherdecay]
+# Space Weather and Atmospheric Orbital Decay 3.1.0 (Aebestach, MIT), for lane PP-134 (todo
+# ORBIT-DECAY-MODS-MOVE-REPLAYS). Compared with its source at the tag (c017f342) on 2026-12-28: all
+# 155 methods identical, no network, no Harmony. It needs ClickThroughBlocker. 56335 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.1.0"
+downloadUrl = "https://github.com/Aebestach/SpaceWeatherAndAtmosphericOrbitalDecay/releases/download/v3.1.0/SWAOD.v.3.1.0.zip"
+sha256 = "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"
+gamedataFolders = ["SpaceWeatherAndAtmosphericOrbitalDecay"]
+
 [kspburst]
 # KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite). It shares its folder with the compiler
 # below, so this pin owns the zip's entries one by one. 549580 bytes.

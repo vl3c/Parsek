@@ -580,7 +580,8 @@ that write into the one folder `000_KSPBurst`, so their pins own single entries 
 (`000_KSPBurst/com.unity.burst@1.7.4.zip`). Zips 0.41 GB, nearly all of it the compiler, which KSPBurst
 unpacks into the instance's `PluginData` on the first boot after a provision.
 `test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
-50500. Lanes BPQ-1 and BPQ-2.
+50500. Lanes BPQ-1 and BPQ-2. It also carries Space Weather and Atmospheric Orbital Decay 3.1.0, a guest for lane
+PP-134 (todo ORBIT-DECAY-MODS-MOVE-REPLAYS).
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip

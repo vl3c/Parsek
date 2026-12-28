@@ -1,8 +1,9 @@
 # PP-134: replays on the map beside a mod that lowers and removes ships
 
 Space Weather and Atmospheric Orbital Decay took a replay's marker for a ship (todo ORBIT-DECAY-MODS-MOVE-REPLAYS).
-The lane runs in `modded-terrain`, the smallest modded install. Owed before the first flight: the mod's release
-compared with its source, its pin in `pins.toml` and in that profile.
+The lane runs in `modded-terrain`, the smallest modded install, which carries the mod's 3.1.0 release since today
+(compared with its source, pinned). Lanes BPQ-1 and BPQ-2 share that install and stay on the airless Mun, where the
+mod does nothing.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
