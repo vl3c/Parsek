@@ -42,7 +42,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~ROUTE-SERVES-A-BASE-DRIVEN-AWAY: a supply route goes on delivering to a base or rover on the ground that the player drove away~~ [FOUND 2026-12-28 by reading the code, not seen in the game; supply routes, medium; FIXED 2026-12-28, lane RVR-36 owed]
+## ~~ROUTE-SERVES-A-BASE-DRIVEN-AWAY: a supply route goes on delivering to a base or rover on the ground that the player drove away~~ [FOUND 2026-12-28 by reading the code, not seen in the game; supply routes, medium; FIXED 2026-12-28, lane RVR-36 green (`2026-12-28_2119`)]
 
 - **Should be:** `docs/dev/route-and-loop-rules.md`: a route always meets the real station or base, and holds while it was moved.
 - **Was:** only stations in orbit were checked (`RouteStationOrbitGate`). A base on the ground was found by its identity wherever it stood, so it got its cargo while the ship docked at the old spot. The logistics design said so as built; no ruling of the owner's kept the ground out.

@@ -30,11 +30,11 @@ tier = "operator"
 # keeps its line, and a way back as long as the way out ends within 100 m even when it is 40 degrees
 # off. The first flight never drove: the warp began while A still bounced after the load, stock chose
 # physics warp for a rover that is not still (TimeWarp.Update), and A landed on its roof. Once A
-# stands still stock warps on rails.
+# stands still stock warps on rails. Green so on 2026-12-28_2119: 154 m out, 154 m back, 11 m from its place.
 # =====================================================================================
-description = "A supply route whose destination base, a rover on the ground, is driven more than 100 m from its place after the first delivery holds (one paused message, the next run held at its first dock with stop-1-endpoint-station-off-orbit:LeftItsPlace, no cargo moved), and goes on by itself when the rover is driven back (one resumed message, the next run delivers). Host rover-relay-c-recorded with RVR-22's staged cargo. The hold was seen in flight, the way back not yet."
+description = "A supply route whose destination base, a rover on the ground, is driven more than 100 m from its place after the first delivery holds (one paused message, the next run held at its first dock with stop-1-endpoint-station-off-orbit:LeftItsPlace, no cargo moved), and goes on by itself when the rover is driven back (one resumed message, the next run delivers). Host rover-relay-c-recorded with RVR-22's staged cargo."
 instanceProfile = "stock-minimal"
-tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "live-state", "recorded-fixture", "RVR-36"]
+tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "live-state", "recorded-fixture", "RVR-36", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
