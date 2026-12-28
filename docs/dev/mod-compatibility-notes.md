@@ -162,9 +162,11 @@ itself is refused the same way. If a load still happens, `GhostVesselLoadedInert
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
 ## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier.
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. A committed Mission Control upgrade ahead gives the contract limit of that exact level (`ContractSlotReservation.LimitAfterLevelChange`); the Administration strategy limit still reads the 1..3 tier. Money needs nothing else either: hires, death and recovery reputation go through the game variables it replaces.
 
-**Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
+It changes the number of levels only through a config: its own config keeps stock levels, prices and limits (since 1.1.23; 1.1.22 shipped wrong reputation and hire values). It reads the config once per game start, and a save stores a building's level as a fraction, so adding a config with other level counts to a career moves its buildings to other levels. CKAN marks JNSQ as conflicting with it.
+
+**Status:** Source of 1.1.23.1 read in full (2026-12-28). Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`, `ContractSlotReservationTests`); not run in the game.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.

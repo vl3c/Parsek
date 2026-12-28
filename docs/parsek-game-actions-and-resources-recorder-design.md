@@ -1791,7 +1791,7 @@ The committed slots are protected at the stock control instead, by a forecast ov
 
 - Every contract Active now (counted as stock counts them: Active and not auto-accepted) holds its slot until the earlier of its first committed complete / fail / cancel row after now and its deadline, or throughout when it has neither.
 - Every committed `ContractAccept` ahead adds its contract at its UT, until the earlier of its first committed resolution and its accepted deadline. A stock auto-accept contract is not counted (stock's `GetActiveContractCount` skips it).
-- A deadline frees the slot AT the deadline UT, the rule `ContractsModule.CheckDeadlines` uses (section 8.6). On a UT tie, removals come first, then a committed Mission Control level change (an upgrade raises the limit to stock's limit for the new level, a Rebuild sets it to the lower level's limit), then accepts.
+- A deadline frees the slot AT the deadline UT, the rule `ContractsModule.CheckDeadlines` uses (section 8.6). On a UT tie, removals come first, then a committed Mission Control level change (an upgrade raises the limit to stock's limit for the new level, a Rebuild sets it to the lower level's limit; on a building a mod gave its own number of levels, the limit of that exact level, not of its 1..3 tier), then accepts.
 
 ```
 ContractSlotForecast (derived per query; ContractSlotReservation.Forecast)
