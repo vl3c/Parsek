@@ -83,10 +83,8 @@ namespace Parsek.Tests.LoopRules
                 .Select(l => (Dictionary<string, object>)PartParityJsonReader.Parse(l)).ToList();
             using (LoopWorld world = LoopWorld.From(Bodies(rows)))
             {
-                CareerLoopSweepTests.Load(save, world, out _);
+                CareerLoopSweepTests.Load(save, world, out _, treePrefix);
                 RecordingTree tree = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal));
-                // The parts a ship began with (PartsLeft). The sweep loads them only for a flight that undocks.
-                UndockStationHalfTests.LoadSnapshots(save, tree);
                 WriteFromStore(world, rows, tree.Id, to);
             }
         }

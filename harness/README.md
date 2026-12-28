@@ -1422,11 +1422,12 @@ every install, changes nothing the lane judges, and keeps the lane out of a shar
 ```bash
 dotnet build ../Source/Parsek.Tests -m:2 -p:SkipKspDeploy=true
 python tools/compare_ghost_samples.py --samples results/<runId>_shots/parsek-ghost-samples.jsonl \
-    --log results/<runId>_shots/KSP.log --save <the save folder the run was staged from> --tree <start of the tree id> \
+    --log results/<runId>_shots/KSP.log --save results/<runId>_save --tree <start of the tree id> \
     --out ../../logs/investigations/<topic>
 ```
 
-It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
+Give the save the run left behind: a load can cut a recording in two, and the second half then has a new id every time, which
+only that save shares with the samples. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
 project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
 (`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is

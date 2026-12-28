@@ -38,24 +38,50 @@ namespace Parsek.Tests.LoopRules
             string save = Var("SAVE");
             if (string.IsNullOrEmpty(save))
                 return;
-            if (Var("DRY") is string dry && dry.Length > 0)
-            {
-                using (LoopWorld world = LoopWorld.Stock())
-                using (var samples = new StreamWriter(Var("SAMPLES")))
-                {
-                    Dictionary<string, Mission> missions = CareerLoopSweepTests.Load(save, world, out double now);
-                    RecordingTree flown = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(Var("TREE"), StringComparison.Ordinal));
-                    UndockStationHalfTests.LoadSnapshots(save, flown);
-                    string tree = flown.Id;
-                    LoopFlight looped = Var("ROUTE") == "1" ? Route(world, tree, now) : CareerLoopSweepTests.Looped(world, tree, missions, now);
-                    Assert.Null(looped.Refusal);
-                    LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, looped, samples).Replay().Loop(int.Parse(dry)));
-                }
-                LoopFlight.ResetProduct();
-            }
             using (var to = new StreamWriter(Var("OUT")))
-                GhostExpectations.Write(save, Var("SAMPLES"), Var("TREE"), to);
+                if (Var("DRY") is string dry && dry.Length > 0)
+                    using (var samples = new StreamWriter(Var("SAMPLES")))
+                        samples.Write(Dry(save, Var("TREE"), int.Parse(dry), Var("ROUTE") == "1", to));
+                else
+                    GhostExpectations.Write(save, Var("SAMPLES"), Var("TREE"), to);
         }
+
+        // The samples the calculated flight of a save would give, and what is expected of them, from one load: the next one names the
+        // halves of a recording it cuts in two anew.
+        private static string Dry(string save, string treePrefix, int launches, bool route, TextWriter expected)
+        {
+            var samples = new StringWriter();
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                Dictionary<string, Mission> missions = CareerLoopSweepTests.Load(save, world, out double now, treePrefix);
+                string tree = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal)).Id;
+                LoopFlight looped = route ? Route(world, tree, now) : CareerLoopSweepTests.Looped(world, tree, missions, now);
+                Assert.Null(looped.Refusal);
+                LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, looped, samples).Replay().Loop(launches));
+                GhostExpectations.WriteFromStore(world, Rows(samples), tree, expected);
+            }
+            return samples.ToString();
+        }
+
+        // catches: the halves of a recording that the pass of a load cuts in two (this save has three such cuts) known by one id in
+        // the samples and by another in what is expected of them, and halves whose parts nothing is said of.
+        [Fact]
+        public void TheDrySamples_OfASaveTheLoadCutsAnew_AreTheRecordingsTheExpectationsName()
+        {
+            string save = Path.Combine(FixtureCorpus.HarnessSavesRoot(), MunLanding);
+            var said = new StringWriter();
+            List<Dictionary<string, object>> samples = Rows(new StringWriter(new System.Text.StringBuilder(Dry(save, "0da2", 1, false, said)))), expected = Rows(said);
+            HashSet<string> onFile = new HashSet<string>(RecordingIdsOf(save));
+            List<string> drawn = samples.Where(r => Text(r, "k") == "g").Select(r => Text(r, "id")).Distinct().ToList();
+            Assert.Contains(drawn, id => !onFile.Contains(id));
+            HashSet<string> named = new HashSet<string>(expected.Where(r => Text(r, "k") == "x").Select(r => Text(r, "id")));
+            Assert.All(drawn, id => Assert.Contains(id, named));
+            Assert.All(RecordingStore.CommittedRecordings.Where(r => drawn.Contains(r.RecordingId)), r => Assert.NotNull(GhostExpectations.PartsLeft(r, r.StartUT)));
+            Assert.Equal(drawn.Count, RecordingStore.CommittedRecordings.Count(r => drawn.Contains(r.RecordingId)));
+        }
+
+        private static IEnumerable<string> RecordingIdsOf(string save)
+            => FixtureCorpus.ScenarioNode(save).GetNodes("RECORDING_TREE").SelectMany(t => t.GetNodes("RECORDING")).Select(r => r.GetValue("recordingId"));
 
         // As the lane makes it: created and started at the save's own time.
         private static LoopFlight Route(LoopWorld world, string tree, double now)

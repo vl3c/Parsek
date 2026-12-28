@@ -423,6 +423,14 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual("t2", tool.tree_of(sfs, [SHIP]))
         with self.assertRaises(ValueError):
             tool.tree_of(sfs, [LANDER])
+        # The load cuts a recording of it in two: the second half is in no file.
+        self.assertEqual("t2", tool.tree_of(sfs, [SHIP, LANDER]))
+
+    def test_a_watch_on_a_recording_the_load_names_anew_is_told(self):
+        sfs = "GAME\n{\nSCENARIO\n{\nname = ParsekScenario\nRECORDING_TREE\n{\nid = t\nRECORDING\n{\nrecordingId = %s\n}\n}\n}\n}\n" % SHIP
+        spec = '[driver]\nsteps = [{ cmd = "FarWatch", args = { op = "start", rec = "%s" } }, { cmd = "FarWatch", args = { op = "stop" } }, { cmd = "StopRecording" }]\n'
+        self.assertEqual([], tool.unnamed(sfs, spec % SHIP))
+        self.assertEqual([LANDER], tool.unnamed(sfs, spec % LANDER))
 
     def test_a_mission_whose_launch_save_is_gone_gets_no_rewatch(self):
         sfs = "GAME\n{\nSCENARIO\n{\nname = ParsekScenario\n%s}\n}\n" % "".join(

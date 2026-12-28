@@ -1068,9 +1068,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - On an orbit: the game draws a ghost on the orbit moved from the ship's centre of mass to its root part (`OrbitPointJoin`, PR 3916). That asks for the live bodies, and the test host has none, so the calculated flight and the expected places stayed on the bare orbit. The comparison of run `2026-12-28_1553` called 1.4 to 9 m beside it a fault, and the joins the game had measured were just as long.
 - Fix: `OrbitPointJoin.BodiesForTesting`, set by `LoopWorld.JoinOrbits` for the comparison and for the calculated samples (other loop tests hold a ghost to the bare orbit), and `GhostExpectations.Raw` joins an orbit too.
 - At the end: the game runs the optimizer on every save it loads, which cuts the time a ship only stands at the end of its recording, 99.6 s in `mun-landing-recorded`. The calculated flight of a save did not, so lane CLG-2 asked to stop a watch that had ended with the flight (`2026-12-28_1553` and `_1608`, INVALID).
-- Fix: `CareerLoopSweepTests.Load` runs the same pass.
+- Fix: `CareerLoopSweepTests.Load` runs the same pass. It also cuts recordings in two (three cuts in that save), and a second half has a new id at every load and its ship from the first half. So the craft files are read before the pass, `--dry` takes samples and expectations from one load, a run is compared with the save it left behind, and `make_loop_lane.py` refuses a watch on a recording the save does not hold.
 - Also: a flight whose recording ends in the space of its last planet was read as one that passes that planet, by the way out of its predicted orbit, and its corner on the way in as "not measured" (`LoopCheck.Rules.cs`, `Edges`). It passes nothing there and is held to the rule for a way in.
-- Tests: `GhostExpectationsTests.OnAnOrbit_TheExpectedPlace_IsJoinedToThePointsBesideIt`.
+- Tests: `GhostExpectationsTests.OnAnOrbit_TheExpectedPlace_IsJoinedToThePointsBesideIt`, `TheDrySamples_OfASaveTheLoadCutsAnew_AreTheRecordingsTheExpectationsName`; `test_looplanes.py`.
 
 ---
 

@@ -1,13 +1,16 @@
 """Holds the ghost samples of a run to the recording and to the calculated flight.
 
     python tools/compare_ghost_samples.py --samples RUN_shots/parsek-ghost-samples.jsonl \
-        --save fixtures/local-saves/career-loops --tree 065b796e --log RUN_shots/KSP.log --out DIR
+        --save RUN_save --tree 065b796e --log RUN_shots/KSP.log --out DIR
 
 Two steps. The first runs the operator entry of the C# test project (GhostExpectationsTests), which builds the loop from the
 save and writes DIR/<tree>.expect.jsonl; --expect takes a file it wrote before instead. The second is pure Python
 (lib/ghostcompare.py) and writes DIR/<tree>.compare.txt and .json. --samples can be given more than once, for a replay and a
 loop flown in two runs. The save is only read. Build the test project first (dotnet build Source/Parsek.Tests
 -p:SkipKspDeploy=true), or pass --build.
+
+Give the save the run left behind, not the one it was staged from: where the load cuts a recording in two, the second half has a
+new id at every load, and only the run's own save has the ids of its samples.
 
 Before a flight, --dry 3 --lane scenarios/X.toml shows what that lane would leave unseen: the calculated flight's own samples, cut
 down to the stretches the lane watches.
@@ -68,7 +71,7 @@ def _as_flown(lane, samples, said):
 def main(argv=None, run=subprocess.run):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--samples", action="append", default=[], help="parsek-ghost-samples.jsonl of a run; may be repeated")
-    ap.add_argument("--save", help="the save folder the run was staged from (only read)")
+    ap.add_argument("--save", help="the save folder the run left behind (results/<runId>_save), or with --dry the one to stage (only read)")
     ap.add_argument("--tree", required=True, help="the start of the recording tree id")
     ap.add_argument("--expect", help="an expectation file written before, instead of --save")
     ap.add_argument("--log", action="append", default=[], help="KSP.log of the run, also where only KSP.log.gz or KSP.log.where.txt is; may be repeated")
