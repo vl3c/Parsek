@@ -253,6 +253,22 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
+## TECHNICOLOR-PAINT-ON-REPLAYS: with Technicolor (from the mod Resurfaced), a replay shows the model's own colours, not the paint the player chose [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual, low; OPEN, owner's go 2026-12-28, not started]
+
+- Owner, 2026-12-28: "add support for ReStockPBR if possible". It is possible. It starts after step 1 of Textures Unlimited (the store of shared materials), which waits for the current bug fixes.
+- ReStockPBR makes most stock and ReStock parts paintable. What the mods do: `mod-compatibility-notes.md`, "Resurfaced and Technicolor" and "ReStockPBR".
+- **Rule: a replay shows the paint the ship had.** A recording made before the mod was installed shows the part's default paint, as a real ship from that time does.
+- **Where the paint is.** `ModuleTechnicolor` in the snapshot holds one `COLORZONE_DATA` per zone (`Name`, `PrimarySwatch`, `SecondarySwatch`). The zones' meshes are the `transform` names of the part config's `COLORZONE` nodes (none = every mesh). The colours are the `PRESET_SWATCH` nodes of `TECHNICOLOR_SWATCHES`. All of it is config data, so no call into the mod is needed. Painting is editor only: nothing to record, and old recordings made with the mod gain their paint.
+- **Fix.** For each painted mesh, a copy of its material with the ten `_TC1*` / `_TC2*` values, kept per material and swatch pair and shared by every ghost with that look. After the variant and B9PartSwitch rules and before the early return for carried shrouds (`meshesAndJettisonOnly`), so also before lamps, heat, colour changers and the reentry copies. Those rules leave materials that belong to one ghost (`GhostAssetOwner`): on such a mesh, write the values on that material and keep it out of the shared store, or the store never shares and only grows. Values on the material, not in a property block: `SwitchOffPartRim` and others write whole blocks over it. Names are read as the mod reads them (`ColorZone`, `PartZoneData`, `SwatchLibrary`): no saved data for a zone = the default pair of the part's config; a default the mod does not know = the default of the zone in `TECHNICOLOR_ZONES`; a saved swatch it does not know = its plain default swatch; a zone it does not know is left out. ReStockPBR's own configs contain such names (`porkjetwhite`, `basicMetal`, `parachuteBlue`, zone `shroud`). Where two zones name one mesh, check in the game which wins.
+- **Fairing panels** need the mod's own fairing shader and the config's `FAIRING_TEXTURES`, in the zone `shrouds`.
+- **Together with Textures Unlimited** (its owner's go is of 2026-12-28): the store of shared materials and the parity sweep cases are the same work, with a reader per mod: that mod's look comes from calling its code, this one from config. This reader goes after the B9PartSwitch and variant rules; one of theirs has to go before them. Losket's marks (extra see-through meshes that grow in flight) share only the order: they go on last.
+- **Test install:** a new profile, `modded-restock` plus four pins: Deferred 1.3.5.0, Shabby 0.4.2, Resurfaced v1.3 (without its `0Harmony.dll`) and ReStockPBR 0.0.6 (only its folders `ReStockPBR` and `ReStockPlusPBR`; zip sha256 `e6166a3f70bbecff873fa3a6760f7f675b612e20c54d88eaa1ea048d0084f1be`). An alpha, but a fixed file, so it can be pinned. To settle first: the ReStock of the dev install must be 1.5.1; no profile but `steam-mirror` has Deferred, so check that the parity pictures work under it; the bigger pictures raise the memory of a copy.
+- **Lanes:** one parity sweep over ReStockPBR parts (default paint, picked paint, several zones, paint on a variant, an engine with heat glow, a carried shroud, a fairing), and one short flight watched on replay. Pick no radiator or lamp for the first cases: the mod has open faults there on real ships.
+- Also in that PR: the README's Supported Mods row (alpha, tested with 0.0.6).
+- Size: small after step 1 of Textures Unlimited, plus the test install.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
