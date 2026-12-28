@@ -19,31 +19,35 @@ namespace Parsek.TestCommands
     /// The pure rules of the <c>skins=painted</c> cases (<see cref="TexturesUnlimitedPaint"/>): which parts
     /// have one, what a player's repaint would have saved on it, and how that is read back from the live
     /// part and from the snapshot. A part has one painted case: every texture switch on the last skin it
-    /// offers (packs list the paintable one last) and the last stock variant that names a skin, in three
-    /// colours no pack uses, so a ghost in the default look cannot match.
+    /// offers (packs list the paintable one last) and the last stock variant that names a skin, in magenta,
+    /// yellow and cyan. ReStock Recolour's own colours are red, green and blue, so a ghost that lost the
+    /// player's colours cannot match either. Skins the install does not define are left out: a pack may
+    /// name some that only another pack brings.
     /// </summary>
     internal static class PartParityPaintRules
     {
         internal const string SkinLabel = "paint";
         internal const string Label = "loud";
 
-        /// <summary>Magenta, green and blue: red, green, blue, specular, metallic, detail of the main, second
+        /// <summary>Magenta, yellow and cyan: red, green, blue, specular, metallic, detail of the main, second
         /// and detail colour, as the mod saves them.</summary>
-        internal const string Colours = "1,0,1,0.5,0,1;0,1,0,0.5,0,1;0,0,1,0.5,0,1";
+        internal const string Colours = "1,0,1,0.5,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1";
 
         internal static bool Paints(string moduleName)
             => moduleName == TexturesUnlimitedPaint.SwitchModule || moduleName == TexturesUnlimitedPaint.VariantModule;
 
         /// <summary>What the painted case saves on a part; empty when no module of it can be painted.
         /// <paramref name="variant"/> is the variant the case flies: a <c>TUPartVariant</c> keeps its colours
-        /// only on the variant they were saved for.</summary>
-        internal static List<PartParityPaintField> FieldsOf(ConfigNode partConfig, string variant)
+        /// only on the variant they were saved for. <paramref name="defined"/> says whether the install has a
+        /// texture set.</summary>
+        internal static List<PartParityPaintField> FieldsOf(ConfigNode partConfig, string variant,
+            Func<string, bool> defined)
         {
             var fields = new List<PartParityPaintField>();
             List<ConfigNode> switches = PartParitySkinRules.ModuleNodes(partConfig, TexturesUnlimitedPaint.SwitchModule);
             for (int i = 0; i < switches.Count; i++)
             {
-                string set = LastSet(switches[i]);
+                string set = LastSet(switches[i], defined);
                 if (set == null) continue;
                 Add(fields, TexturesUnlimitedPaint.SwitchModule, i, TexturesUnlimitedPaint.SwitchSetKey, set);
                 Add(fields, TexturesUnlimitedPaint.SwitchModule, i, TexturesUnlimitedPaint.ColoursKey, Colours);
@@ -58,18 +62,21 @@ namespace Parsek.TestCommands
             return fields;
         }
 
-        // The mod lists named sets first, then the ones written out in the module.
-        private static string LastSet(ConfigNode module)
+        // The mod lists named sets first, then the ones written out in the module. One undefined name stops
+        // the whole module (TexturesUnlimitedPaint.SetOfSwitch).
+        private static string LastSet(ConfigNode module, Func<string, bool> defined)
         {
+            string[] named = module.GetValues("textureSet");
+            foreach (string name in named)
+                if (!defined(name)) return null;
             ConfigNode[] own = module.GetNodes("KSP_TEXTURE_SET");
             if (own.Length > 0) return own[own.Length - 1].GetValue("name");
-            string[] named = module.GetValues("textureSet");
             return named.Length > 0 ? named[named.Length - 1] : null;
         }
 
-        /// <summary>The last VARIANT of a part with a <c>TUPartVariant</c> that names a texture set; null when
-        /// there is none.</summary>
-        internal static string PaintedVariantOf(ConfigNode partConfig)
+        /// <summary>The last VARIANT of a part with a <c>TUPartVariant</c> that names a texture set the
+        /// install has; null when there is none.</summary>
+        internal static string PaintedVariantOf(ConfigNode partConfig, Func<string, bool> defined)
         {
             if (PartParitySkinRules.ModuleNodes(partConfig, TexturesUnlimitedPaint.VariantModule).Count == 0) return null;
             string last = null;
@@ -77,7 +84,7 @@ namespace Parsek.TestCommands
                 foreach (ConfigNode v in module.GetNodes("VARIANT"))
                     foreach (ConfigNode info in v.GetNodes("EXTRA_INFO"))
                         foreach (ConfigNode.Value value in info.values)
-                            if (value.name.StartsWith("textureSet", StringComparison.Ordinal)) last = v.GetValue("name");
+                            if (value.name.StartsWith("textureSet", StringComparison.Ordinal) && defined(value.value)) last = v.GetValue("name");
             return last;
         }
 
@@ -85,11 +92,12 @@ namespace Parsek.TestCommands
             => fields.Add(new PartParityPaintField { Module = module, Occurrence = occurrence, Key = key, Value = value });
 
         /// <summary>The painted case of a part, or none.</summary>
-        internal static List<PartParitySkinOption> EnumerateOptions(ConfigNode partConfig, int ordinal)
+        internal static List<PartParitySkinOption> EnumerateOptions(ConfigNode partConfig, int ordinal,
+            Func<string, bool> defined)
         {
             var options = new List<PartParitySkinOption>();
-            string variant = PaintedVariantOf(partConfig);
-            List<PartParityPaintField> fields = FieldsOf(partConfig, variant);
+            string variant = PaintedVariantOf(partConfig, defined);
+            List<PartParityPaintField> fields = FieldsOf(partConfig, variant, defined);
             if (fields.Count > 0)
                 options.Add(new PartParitySkinOption
                 {
@@ -122,6 +130,27 @@ namespace Parsek.TestCommands
                 if (!Same(f.Value, got))
                     return f.Module + "#" + f.Occurrence.ToString(CultureInfo.InvariantCulture) + "." + f.Key + "="
                         + (got ?? "null");
+            }
+            return Label;
+        }
+
+        /// <summary>The proof's value on the ghost: <see cref="Label"/> when the look it wears
+        /// (<see cref="GhostAppliedSkin.paint"/>, null when the paint reached no mesh) holds every authored set
+        /// and colour, else that look.</summary>
+        internal static string GhostReads(IList<PartParityPaintField> fields, string look)
+        {
+            if (fields == null || look == null) return null;
+            foreach (PartParityPaintField f in fields)
+            {
+                string label = (f.Module == TexturesUnlimitedPaint.SwitchModule ? ";set" : ";variantSet")
+                    + f.Occurrence.ToString(CultureInfo.InvariantCulture) + "=";
+                int at = look.IndexOf(label, StringComparison.Ordinal);
+                int open = at < 0 ? -1 : look.IndexOf('[', at), close = open < 0 ? -1 : look.IndexOf(']', open);
+                if (close < 0) return look;
+                at += label.Length;
+                if (f.Key == TexturesUnlimitedPaint.SwitchSetKey && f.Value != look.Substring(at, open - at)) return look;
+                if (f.Key == TexturesUnlimitedPaint.ColoursKey && !Same(f.Value, look.Substring(open + 1, close - open - 1)))
+                    return look;
             }
             return Label;
         }

@@ -23349,7 +23349,7 @@ class PartParityPaintLanesShapeTests(unittest.TestCase):
             "pp143st": ({"states": "all", "skins": "painted"}, 3),
             "pp143fx": ({"fx": "all", "skins": "painted"}, 4)},
     }
-    LOUD = "1,0,1,0.5,0,1;0,1,0,0.5,0,1;0,0,1,0.5,0,1"  # PartParityPaintRules.Colours
+    LOUD = "1,0,1,0.5,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1"  # PartParityPaintRules.Colours
 
     def test_each_lane_sweeps_its_selections_and_forbids_a_failed_paint(self):
         made = "[Parsek][VERBOSE][GhostVisual] GhostPaint made part='%s' pid=3 look=%s meshes=%d ms=1.5 kept=4"

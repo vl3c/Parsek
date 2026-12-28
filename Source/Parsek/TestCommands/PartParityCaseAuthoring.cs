@@ -334,7 +334,8 @@ namespace Parsek.TestCommands
             e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
                 info.partConfig, e.SkinOptions.Count + 1));
             e.SkinOptions.AddRange(PartParityShapeRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
-            e.SkinOptions.AddRange(PartParityPaintRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
+            e.SkinOptions.AddRange(PartParityPaintRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1,
+                set => TexturesUnlimitedPaint.InstallHasSet(prefab, set)));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }

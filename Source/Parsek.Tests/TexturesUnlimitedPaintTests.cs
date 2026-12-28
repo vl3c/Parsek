@@ -109,6 +109,8 @@ namespace Parsek.Tests
 
         // ----- the sweep's painted cases -----
 
+        private static bool Any(string set) => true;
+
         private static ConfigNode PaintableConfig() => Part(
             Module("KSPTextureSwitch", "textureSet", "Hatch_Default", "textureSet", "Hatch_Paint"),
             Module("ModuleLight"),
@@ -124,7 +126,7 @@ namespace Parsek.Tests
         [Fact]
         public void APaintedCase_PaintsEveryModuleOfThePart_AndReadsBack()
         {
-            PartParitySkinOption o = Assert.Single(PartParityPaintRules.EnumerateOptions(PaintableConfig(), 3));
+            PartParitySkinOption o = Assert.Single(PartParityPaintRules.EnumerateOptions(PaintableConfig(), 3, Any));
             Assert.Equal("paint=loud", o.Skin);
             Assert.Equal(3, o.Ordinal);
             Assert.Null(o.PaintedVariant);
@@ -141,14 +143,18 @@ namespace Parsek.Tests
 
             // The mod's own number format reads the same; another colour does not.
             ConfigNode second = part.GetNodes("MODULE")[2];
-            second.SetValue("persistentData", "1.0,0,1,0.50,0,1;0,1,0,0.5,0,1;0,0,1,0.5,0,1");
+            second.SetValue("persistentData", "1.0,0,1,0.50,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1");
             Assert.Equal("loud", PartParitySkinRules.SnapshotSkin(part, proof));
-            second.SetValue("persistentData", "1,1,1,0.5,0,1;0,1,0,0.5,0,1;0,0,1,0.5,0,1");
+            second.SetValue("persistentData", "1,1,1,0.5,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1");
             Assert.StartsWith("KSPTextureSwitch#1.persistentData=1,1,1", PartParitySkinRules.SnapshotSkin(part, proof));
 
             proof.Real = proof.Requested;
-            proof.Ghost = PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin { paint = "tu;set0=Hatch_Paint[]" });
+            string hatch = "tu;set0=Hatch_Paint[" + PartParityPaintRules.Colours + "]", core = ";set1=Core_Paint[" + PartParityPaintRules.Colours + "]";
+            proof.Ghost = PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin { paint = hatch + core });
             Assert.Empty(PartParitySkinRules.GhostFlags(proof));
+            // One module in its plain skin, or in the skin's own colours, is not the paint.
+            foreach (string other in new[] { "", ";set1=Core_Default[" + PartParityPaintRules.Colours + "]", ";set1=Core_Paint[]" })
+                Assert.Equal(hatch + other, PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin { paint = hatch + other }));
             proof.Ghost = PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin());
             Assert.Equal(new[] { PartParitySkinRules.FlagSkinMismatch }, PartParitySkinRules.GhostFlags(proof));
         }
@@ -156,18 +162,32 @@ namespace Parsek.Tests
         [Fact]
         public void APanel_IsPaintedOnTheLastVariantThatNamesASet()
         {
-            PartParitySkinOption o = Assert.Single(PartParityPaintRules.EnumerateOptions(PanelConfig(), 1));
+            PartParitySkinOption o = Assert.Single(PartParityPaintRules.EnumerateOptions(PanelConfig(), 1, Any));
             Assert.Equal("Recolour", PartParitySkinRules.RealVariant(o, "White"));
             Assert.Equal(new[] { "variantName=Recolour", "persistentData=" + PartParityPaintRules.Colours },
                 o.Paint.Select(f => f.Key + "=" + f.Value));
-            Assert.Empty(PartParityPaintRules.EnumerateOptions(Part(Module("ModuleLight")), 1));
-            Assert.Empty(PartParityPaintRules.EnumerateOptions(Part(Module("TUPartVariant")), 1));
+            PartParitySkinProof proof = PartParitySkinRules.NewProof(o, null, null);
+            Assert.Equal("loud", PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin
+                { paint = "tu;variant=Recolour;variantSet0=Panel_Paint[" + PartParityPaintRules.Colours + "]" }));
+            Assert.Empty(PartParityPaintRules.EnumerateOptions(Part(Module("ModuleLight")), 1, Any));
+            Assert.Empty(PartParityPaintRules.EnumerateOptions(Part(Module("TUPartVariant")), 1, Any));
+        }
+
+        [Fact]
+        public void ASkinTheInstallDoesNotDefine_IsNotFlown()
+        {
+            PartParitySkinOption o = Assert.Single(PartParityPaintRules.EnumerateOptions(PanelConfig(), 1, s => s != "Panel_Paint"));
+            Assert.Equal("White", o.PaintedVariant);
+            Assert.Empty(PartParityPaintRules.EnumerateOptions(PanelConfig(), 1, s => false));
+            // One undefined name stops the whole switch, also when it is not the one flown.
+            o = Assert.Single(PartParityPaintRules.EnumerateOptions(PaintableConfig(), 1, s => s != "Hatch_Default"));
+            Assert.All(o.Paint, f => Assert.Equal(1, f.Occurrence));
         }
 
         [Fact]
         public void OnlySkinsPaintedSelectsThePaintedCases()
         {
-            var e = new PartParityPartEntry { Name = "pod", SkinOptions = PartParityPaintRules.EnumerateOptions(PaintableConfig(), 1) };
+            var e = new PartParityPartEntry { Name = "pod", SkinOptions = PartParityPaintRules.EnumerateOptions(PaintableConfig(), 1, Any) };
             List<PartParityCaseKey> keys = PartParitySkinRules.CaseKeys(e);
             int Count(PartParitySkinSelection s)
                 => TestCommandPartParitySweep.SelectCases(keys, new PartParitySweepArgs { Skins = s }).Count;

@@ -1338,7 +1338,9 @@ Todo TEXTURES-UNLIMITED-SUPPORT, version 1.6.4.30 (KSPModStewards), read 2026-12
 
 **Order, as on a live part.** The mod paints in `OnLoad`, so the paint goes on first; B9PartSwitch, which starts in `OnStart`, then finds the painted material's textures. Stock's variant module takes hold of the part's materials when it wakes up, before the paint, so a variant's TEXTURE rules no longer reach a mesh whose material the mod replaced (sets of mode `create`); the ghost skips them there too. Lamps, heat glow, colour changers and reentry come after, each on its own copy.
 
-Known gaps. Procedural Parts, stock fairing panels and B9 Procedural Wings with a set, and parachute canopies, show the default colours. Paint changed in flight (Lazy Painter) shows as it was saved with the recording. On a part with `TUPartVariant`, a variant that names no set shows the part's plain look.
+Known gaps. Procedural Parts, stock fairing panels and B9 Procedural Wings with a set, and parachute canopies, show the default colours. Paint changed in flight (Lazy Painter) shows as it was saved with the recording. On a part with `TUPartVariant`, a variant that names no set shows the part's plain look, and a set of mode `update` (every pack read uses `create`) goes on before the variant's own TEXTURE rules, on a live part after them.
+
+A switch that lists a set the install does not have stops with an error in the mod before it paints, so the part keeps its plain look, live and on the ghost. ReStock Recolour does that on two pylons, and names no existing set for the Making History panels, unless the TURD pack is installed too.
 
 **Status:** xUnit-proven (`TexturesUnlimitedPaintTests`: which set and colours, the look's key). The picture sweeps PP-142 and PP-143 (`skins=painted`, install `modded-paint`) are written and not flown yet.
 

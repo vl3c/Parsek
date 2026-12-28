@@ -616,6 +616,8 @@ base 50620. Lane PP-130.
 `modded-paint.toml` (2026-12-28, todo TEXTURES-UNLIMITED-SUPPORT) is `modded-restock` plus Textures
 Unlimited 1.6.4.30 (the pin of `modded-usi`) and ReStock Recolour 1.00.005, configs and pictures that make
 most ReStock parts paintable: a profile of its own because the pack gives every such part new materials.
+The committed folder `gamedata/ParsekTestPaint` defines the Making History panel sets the pack names but
+leaves to the TURD pack.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base 50740.
 Lanes PP-142 and PP-143.
 

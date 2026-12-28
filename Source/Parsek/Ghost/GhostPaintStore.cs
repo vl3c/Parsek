@@ -144,7 +144,7 @@ namespace Parsek
 
         /// <summary>
         /// Paints a ghost part: every cloned renderer the look changes gets the look's materials. False when
-        /// the look could not be made. <paramref name="replaced"/> receives the ghost's renderers a stock
+        /// the look could not be made or changes nothing on this ghost. <paramref name="replaced"/> receives the ghost's renderers a stock
         /// variant no longer re-skins (<see cref="GhostPaintCopy.MarkReplaced"/>).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -179,7 +179,7 @@ namespace Parsek
                 $"{painted.ToString(CultureInfo.InvariantCulture)} of " +
                 $"{look.Materials.Count.ToString(CultureInfo.InvariantCulture)} painted mesh(es) " +
                 $"({reader.LookKey})", 60.0);
-            return true;
+            return painted > 0;
         }
 
         /// <summary>Pure: a look belongs to one prefab (a procedural part's hidden copy is another one).</summary>

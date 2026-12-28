@@ -3,8 +3,9 @@
 Branch `claude/project-thread-cvvk61`, todo TEXTURES-UNLIMITED-SUPPORT, step 1. On the new install
 `modded-paint` (modded-restock plus Textures Unlimited 1.6.4.30 and ReStock Recolour 1.00.005, kRPC port
 base 50740). A new sweep skin, `skins=painted`, puts every paintable part into its paintable texture set
-in magenta, green and blue, which no pack uses, so a replay in the default look cannot match. Not flown
-yet.
+in magenta, yellow and cyan, so a replay without the set or without the colours cannot match. ReStock
+Recolour names panel sets that only a second pack defines, so a committed test folder (`ParsekTestPaint`)
+defines them. Not flown yet.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

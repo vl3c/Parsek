@@ -452,7 +452,7 @@ namespace Parsek.TestCommands
             if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
                 return applied.proceduralShape ? proof.Requested : null;
             if (PartParityPaintRules.Paints(proof.Module))
-                return applied.paint != null ? proof.Requested : null;
+                return PartParityPaintRules.GhostReads(proof.Paint, applied.paint);
             if (proof.Module == VariantsModule) return applied.variantName;
             if (proof.Module != B9Module || applied.b9Subtypes == null || applied.b9Subtypes.Count == 0)
                 return null;

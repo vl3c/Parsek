@@ -151,9 +151,10 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
 - **A part Textures Unlimited paints** (`KSPTextureSwitch`, `TUPartVariant`): one case, `paint=loud`,
   selected ONLY by `skins=painted`, with `states=` / `fx=` / `motion=` as for `skins=scaled`
   (`PartParityPaintRules`). Every texture switch stands on the last set its config lists, in packs the
-  paintable one, and a variant-driven part on its last variant that names a set, all in magenta, green
-  and blue: colours no pack uses, so a ghost in the default look cannot match. `ghost` is the look's key
-  (`GhostAppliedSkin.paint`).
+  paintable one, and a variant-driven part on its last variant that names a set, all in magenta, yellow
+  and cyan, so a ghost without the set or without the colours cannot match. Sets the install does not
+  define are left out. `ghost` reads `loud` only when the look the builder put on at least one mesh
+  (`GhostAppliedSkin.paint`) holds every authored set and colour, else that look's key.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

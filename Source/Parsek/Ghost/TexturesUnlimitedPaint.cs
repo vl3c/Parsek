@@ -184,13 +184,28 @@ namespace Parsek
             foreach (KeyValuePair<PartModule, TexturesUnlimitedChoice> v in variants)
             {
                 if (v.Value.SetName == null) continue;
-                Type loader = v.Key.GetType().Assembly.GetType(LoaderType, true);
-                string method = v.Value.ModelShader ? FindModelShaderSetMethod : FindSetMethod;
-                MethodInfo find = loader.GetMethod(method, BindingFlags.Static | BindingFlags.Public
-                    | BindingFlags.NonPublic) ?? throw new MissingMethodException(loader.Name, method);
-                object set = find.Invoke(null, new object[] { v.Value.SetName });
+                object set = FindSet(v.Key, v.Value.ModelShader ? FindModelShaderSetMethod : FindSetMethod, v.Value.SetName);
                 if (set != null) Enable(set, model, v.Value.Colours, copy);
             }
+        }
+
+        /// <summary>Whether the install defines a texture set that a config of <paramref name="prefab"/> names.
+        /// The mod logs an error for one it does not have.</summary>
+        internal static bool InstallHasSet(Part prefab, string setName)
+        {
+            foreach (PartModule module in prefab.Modules)
+                if (module != null && (module.moduleName == SwitchModule || module.moduleName == VariantModule))
+                    return FindSet(module, FindSetMethod, setName) != null;
+            return false;
+        }
+
+        // The mod's list of sets, reached through one of its modules.
+        private static object FindSet(PartModule module, string method, string setName)
+        {
+            Type loader = module.GetType().Assembly.GetType(LoaderType, true);
+            MethodInfo find = loader.GetMethod(method, BindingFlags.Static | BindingFlags.Public
+                | BindingFlags.NonPublic) ?? throw new MissingMethodException(loader.Name, method);
+            return find.Invoke(null, new object[] { setName });
         }
 
         private static void Enable(object set, Transform root, string savedColours, GhostPaintCopy copy)
@@ -223,14 +238,20 @@ namespace Parsek
             return true;
         }
 
-        // The prefab's module holds the sets its config offers, written out in the part or named.
+        // The prefab's module holds the sets its config offers, written out in the part or named. With a name
+        // the install has no set for, the mod's module stops with an error before it paints
+        // (TextureSetContainer.getTextureSetNames), so the live part keeps its plain look.
         private static object SetOfSwitch(PartModule module, string setName)
         {
             object container = Field(module, SetListField);
             if (container == null) throw new MissingFieldException(SwitchModule, SetListField);
+            object found = null;
             foreach (object set in (Array)ProceduralPartCopy.FieldOf(container.GetType(), SetListField).GetValue(container))
-                if (set != null && Text(set, "name") == setName) return set;
-            return null;
+            {
+                if (set == null) return null;
+                if (found == null && Text(set, "name") == setName) found = set;
+            }
+            return found;
         }
 
         // KSPTextureSwitch.getModelTransforms.

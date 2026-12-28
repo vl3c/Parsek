@@ -7,9 +7,10 @@ tier = "operator"
 # chose, standing still.
 #
 # THREE LABELS. `pp142` (`skins=painted`) is every part the mod can paint, on its paintable
-# texture set in magenta, green and blue (`PartParityPaintRules`), which no pack uses, so a ghost
-# in the default look cannot pass. `pp142v` is every variant of the Making History panels, whose
-# skin follows the stock variant (`TUPartVariant`). `pp142d` is the pods in the look they come with.
+# texture set in magenta, yellow and cyan (`PartParityPaintRules`), not the pack's own red, green and
+# blue, so a ghost without the set or without the colours cannot pass. `pp142v` is every variant of the Making History panels, whose
+# skin follows the stock variant (`TUPartVariant`); their sets come from the test folder
+# ParsekTestPaint (see its README). `pp142d` is the pods in the look they come with.
 #
 # WHAT THE LOG PROVES. `GhostPaint made` with the painted set and colours: the mod's own code
 # painted the look on a throwaway copy. `GhostPaint failed` anywhere fails the lane.
