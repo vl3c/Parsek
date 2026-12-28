@@ -1094,7 +1094,8 @@ namespace Parsek
         /// <summary>
         /// The active recorder's light poll: ModuleLight on / off and blink edges, and on a part
         /// with no ModuleLight the first toggleable ModuleColorChanger (cabin lights) as
-        /// LightOn / LightOff. The background recorder keeps its own ModuleLight-only loop.
+        /// LightOn / LightOff. A lamp whose module was removed goes dark (<see cref="PollRemovedLamp"/>).
+        /// The background recorder keeps its own ModuleLight-only loop.
         /// <paramref name="eventBuffer"/> is the caller's scratch list for the blink edges.
         /// </summary>
         internal static void PollLights(Vessel v, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
@@ -1163,8 +1164,43 @@ namespace Parsek
                     }
 
                     if (!foundToggleableColorChanger)
-                        continue;
+                        PollRemovedLamp(p, lightsOn, blinkingLights, lightBlinkRates, eventBuffer, ut, sink);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Ends the light of a lit part whose ModuleLight was taken off it in flight, as Dang It!
+        /// does with a failed lamp: no module is left to read "off" from. Only for a part whose
+        /// prefab has the module, because <paramref name="lightsOn"/> also holds parts lit by a
+        /// mod's own module or a colour changer, which never had one.
+        /// </summary>
+        internal static void PollRemovedLamp(Part p, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
+            Dictionary<uint, float> lightBlinkRates, List<PartEvent> eventBuffer, double ut, PartPollSink sink)
+        {
+            uint pid = p.persistentId;
+            if (!lightsOn.Contains(pid) && !blinkingLights.Contains(pid)) return;
+            Part prefab = p.partInfo?.partPrefab;
+            if (prefab == null || prefab.FindModuleImplementing<ModuleLight>() == null) return;
+            if (ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Light)) return;
+            EndLampLight(pid, p.partInfo.name, lightsOn, blinkingLights, lightBlinkRates, eventBuffer, ut, sink);
+        }
+
+        /// <summary>Writes LightOff and LightBlinkDisabled for whichever of the two the part still has.</summary>
+        internal static void EndLampLight(uint pid, string partName, HashSet<uint> lightsOn,
+            HashSet<uint> blinkingLights, Dictionary<uint, float> lightBlinkRates,
+            List<PartEvent> eventBuffer, double ut, PartPollSink sink)
+        {
+            eventBuffer.Clear();
+            var off = FlightRecorder.CheckLightTransition(pid, partName, false, lightsOn, ut);
+            if (off.HasValue) eventBuffer.Add(off.Value);
+            FlightRecorder.CheckLightBlinkTransition(
+                pid, partName, false, 0f, blinkingLights, lightBlinkRates, ut, eventBuffer);
+            for (int e = 0; e < eventBuffer.Count; e++)
+            {
+                sink.Events.Add(eventBuffer[e]);
+                ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{partName}' " +
+                    $"pid={pid} (light module removed){sink.EventSuffix()}");
             }
         }
 
