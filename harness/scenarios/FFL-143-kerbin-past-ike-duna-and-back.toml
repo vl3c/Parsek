@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-143-kerbin-past-ike-duna-and-back"
 # =====================================================================================
 # A LOOPED FLIGHT PAST IKE TO THE GROUND OF DUNA AND BACK MEETS IKE ON EVERY LAUNCH, WITH NO STEP AT ITS EDGE.
-# AUTHORED 2026-12-28, NEVER FLOWN (todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT).
+# AUTHORED 2026-12-28, LIVE-PROVEN the same day: `2026-12-28_0113` PASS at the first attempt (5d86de6c3b) (todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT).
 #
 # In gameplay terms: from the pad to Duna, close past Ike on the way in, down to the ground, and home. The landing sets the day,
 # and a small burn on the way to Ike and one on the way from it make up for where Ike is then. Until 1.0.6 the ship passed up to
@@ -38,7 +38,7 @@ id = "FFL-143-kerbin-past-ike-duna-and-back"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-past-ike-duna-ground-and-back) from the pad close past Ike to the ground of Duna and home, looped for two launches running: Ike is met on both, no step at its edge or at Duna's."
 instanceProfile = "stock-minimal"
-tags = ["FFL-143", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "duna", "there-and-back", "map-render", "ike", "past-a-moon"]
+tags = ["FFL-143", "flown", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "duna", "there-and-back", "map-render", "ike", "past-a-moon"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
