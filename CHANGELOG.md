@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
+  upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
@@ -58,8 +60,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
-- **A supply route to a Duna base meets Ike on the way down too.** A ship under way at the update
-  keeps its path; a route with several ships does until restarted. (ROUTES-KEEP-RULES-OF-1-0-6)
+- **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
+  planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.

@@ -947,6 +947,23 @@ Known gaps, none worth its own code today:
 
 **Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
 
+## KerBalloons Continued - balloons
+Todo KERBALLOONS-SUPPORT, version 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT), read 2026-12-28 from its source; the DLL of the GitHub release decompiles to it. It needs B9PartSwitch, Toolbar Controller, ClickThroughBlocker and SpaceTuxLibrary. All names and rules are in `Recording/KerBalloonModule.cs`.
+
+- The part `universalBalloonHP` carries `ModuleKerBalloon` and two B9PartSwitch modules (size and planet). The module scales the model's `Balloon`, turns `balloonPoint` and `Rope` upright and hides all of them with `Cap` once the balloon is let out or has burst. It fills in 4 s and empties in 2 s of game time.
+- Recorded: one `ModulePoseSet` event when the balloon goes out and one when it goes, from the module's five saved flags. The value 2 carries the share of the full size it was let out from as its fraction; a plain 2 is gone at once: a burst, or a balloon let out after a load (next point).
+- The mod does not save how full a balloon is (`scaleInc`). Let out after the ship was loaded, by a quickload or a scene change, the real balloon vanishes in one physics step in place of emptying over 2 s, and the replay shows the same.
+- Worked out on the ghost each frame, because it follows from where the ghost is: the size, from the air pressure there between the module's saved limits (`minAtmoPressure`, `maxAtmoPressure`, `minScale`, `maxScale`), and the tilt, straight up.
+- The part config names a rope the model does not have. The mod's editor code writes the right name into every craft built with it, so a ship launched from the editor works and one spawned from the bare config throws inside the mod.
+- The planet colours and the folded size are B9PartSwitch subtypes, which ghosts already draw.
+- The other parts (parachutes, service bays, three small instruments) run on stock modules or have nothing that moves.
+- The lift is a force on the loaded part, so the recorded path has it. A balloon ship left behind in the air is taken for falling and ends as a crash, which is also what KSP does with a ship it stops simulating in thick air.
+- A rewind point keeps the module's saved flags like any part's, so a payload that is flown again starts with the balloon as it was.
+
+Known gaps. A balloon still filling at the start of a recording or at a split stands full at once. A fill in physics warp is drawn at the normal pace. The mod's sounds are not on replays.
+
+**Status:** xUnit-proven (`KerBalloonTests`). In-game cells `KerBalloonGhost` (3, FLIGHT, skip without the mod) on the `modded-parts` install, lane BLN-1; the parts beside their ghosts, lane PP-105. Both green 2026-12-28.
+
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.
 
