@@ -383,7 +383,8 @@ namespace Parsek
 
         /// <summary>
         /// Called on every load: with no recovery scope open, no live-event recalc batch can be
-        /// open either, so a batch found open or holding a walk leaked from a scope whose close
+        /// open either (the one other owner, a payment of Kerbin Environmental Institute, never
+        /// loads a game), so a batch found open or holding a walk leaked from a scope whose close
         /// never ran and is reset (<see cref="LiveRecalcBatch.ResetIfLeaked"/>, one Warn). An
         /// open scope owns its batch and is left alone.
         /// </summary>

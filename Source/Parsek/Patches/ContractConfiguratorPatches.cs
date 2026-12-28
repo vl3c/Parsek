@@ -29,7 +29,7 @@ namespace Parsek.Patches
     {
         private const string Tag = "StockUiOverlay";
 
-        internal const string AssemblyName = "ContractConfigurator";
+        internal const string AssemblyName = ContractPackLive.AssemblyName;
         internal const string ContractConfiguratorTypeName = "ContractConfigurator.ContractConfigurator";
         internal const string MissionControlUiTypeName = "ContractConfigurator.Util.MissionControlUI";
 
@@ -302,6 +302,90 @@ namespace Parsek.Patches
             {
                 ParsekLog.WarnRateLimited(Tag, "cc-rebuild-postfix",
                     "Contract Configurator list rebuild postfix threw - rows keep CC's titles (" + ex.Message + ")");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Postfixes on CC's two offer checks, <c>ContractType.MeetBasicRequirements(ConfiguredContract)</c>
+    /// (how many may be open or completed) and <c>MeetExtendedRequirements(ConfiguredContract,
+    /// ContractType)</c> (values that may appear once): a contract CC would offer, or accept on
+    /// its own, is refused while a contract the committed timeline accepts later takes its place
+    /// (<see cref="ContractPackRule"/>). CC generates its contracts itself, so the stock
+    /// generation door (<see cref="ContractTwinGenerationPatch"/>) never sees them. The same checks
+    /// run again on every contract on offer, so an offer from before the rewind leaves too.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class ContractPackOfferPatch
+    {
+        internal const string LimitsMethod = "MeetBasicRequirements";
+        internal const string UniqueValuesMethod = "MeetExtendedRequirements";
+
+        static bool Prepare()
+        {
+            return ContractConfiguratorCompat.IsTypeLoaded(
+                ContractPackLive.ContractTypeTypeName, nameof(ContractPackOfferPatch));
+        }
+
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            Type contractType = ContractConfiguratorCompat.ResolveType(ContractPackLive.ContractTypeTypeName);
+            foreach (string name in new[] { LimitsMethod, UniqueValuesMethod })
+            {
+                MethodInfo method = ResolveCheck(contractType, name);
+                if (method == null)
+                {
+                    ParsekLog.Warn(ContractPackRule.Tag, "Contract Configurator is loaded but ContractType." + name
+                        + " was not found - after a rewind it can offer a contract the timeline accepts later a second time.");
+                    continue;
+                }
+                yield return method;
+            }
+        }
+
+        /// <summary>An instance <c>bool name(ConfiguredContract, ...)</c> on <paramref name="contractType"/>, or null.</summary>
+        internal static MethodInfo ResolveCheck(Type contractType, string name)
+        {
+            MethodInfo method = contractType != null ? AccessTools.Method(contractType, name) : null;
+            if (method == null || method.IsStatic || method.ReturnType != typeof(bool))
+                return null;
+            ParameterInfo[] p = method.GetParameters();
+            return p.Length > 0 && typeof(Contract).IsAssignableFrom(p[0].ParameterType) ? method : null;
+        }
+
+        // Before CC reads its counts of completed contracts.
+        static void Prefix()
+        {
+            if (ParsekGameModeGate.CheckInert("ContractPackOfferPatch.Prefix")) return; // S9 game-mode gate
+            try
+            {
+                ContractPackLive.Instance?.RecountCompletedIfOwed();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(ContractPackRule.Tag, "recount-prefix",
+                    "making Contract Configurator count its completed contracts again threw (" + ex.Message + ")");
+            }
+        }
+
+        static void Postfix(object __instance, Contract __0, MethodBase __originalMethod, ref bool __result)
+        {
+            // Parsek's own contract patch judges the offers itself.
+            if (!__result || __0 == null || GameStateRecorder.IsReplayingActions) return;
+            if (ParsekGameModeGate.CheckInert("ContractPackOfferPatch.Postfix")) return; // S9 game-mode gate
+            ContractPackLive pack = ContractPackLive.Instance;
+            if (pack == null) return;
+            try
+            {
+                ContractPackLive.PackTimeline timeline = KspStatePatcher.ReadPackTimeline(CommittedFutureIndexCache.CurrentUT());
+                __result = __originalMethod.Name == LimitsMethod
+                    ? pack.HasPlace(__instance, __0, timeline)
+                    : pack.HasUniqueValues(__instance, __0, timeline);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(ContractPackRule.Tag, "offer-postfix",
+                    "judging a contract pack's offer threw - Contract Configurator's answer kept (" + ex.Message + ")");
             }
         }
     }

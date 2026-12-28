@@ -203,7 +203,9 @@ namespace Parsek.Tests.LoopRules
             foreach ((int m, double from, double to) in ship.Line)
                 if (ut >= from && ut <= to && probe.Recorded(m, ut, out g))
                     return true;
-            return false;
+            // Between two recordings of the ship the first one's own predicted way is what is drawn.
+            int before = ship.Line.Where(l => l.To < ut).OrderByDescending(l => l.To).Select(l => l.Member).DefaultIfEmpty(-1).First();
+            return before >= 0 && ship.Line.Exists(l => l.From > ut) && probe.Recorded(before, ut, out g);
         }
 
         // ------------------------------------------------------------------ A3

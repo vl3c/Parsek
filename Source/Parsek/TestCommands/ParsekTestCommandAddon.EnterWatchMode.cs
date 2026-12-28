@@ -208,6 +208,16 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            // A Mission Rewatch's far watch lets this verb in for the framing above alone.
+            if (flight.IsFarWatchRunningForWatch)
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "enterwatchmode rejected reason={0} index={1} watched={2}",
+                    TestCommandFarWatch.FarWatchActiveReason, index, flight.WatchedRecordingIndex));
+                SetExecResult("REJECTED", null, TestCommandFarWatch.FarWatchActiveReason);
+                return;
+            }
+
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "enterwatchmode initiated: index={0} recId={1} tree={2} auto={3}",
                 index, recId, treeArg ?? string.Empty, Bool(requestedIndex < 0)));

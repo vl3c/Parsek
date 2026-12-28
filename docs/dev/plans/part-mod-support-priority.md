@@ -180,11 +180,15 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 | Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Left out (owner, 2026-12-16): whole-game overhauls with their own career. |
 | KSP Interstellar Extended | 1.01M | Left out (owner, 2026-12-16): its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
 | BDArmory | 0.99M | Left out (owner, 2026-12-16): combat, outside what Parsek is for. |
+| Kerbal Powers Armory | 0.02M | Not supported (owner, 2026-12-28): weapons, and it needs BDArmory. |
+| Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
+| Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
 | Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
 | Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
 
-The README names KIS and VesselMover as not supported. The four left-out groups are only noted, here
-and in `docs/dev/mod-compatibility-notes.md`.
+The README names KIS, VesselMover, Kerbal Powers Armory and Kerbal Powers Interstellar as not supported.
+The four groups left out on 2026-12-16 are only noted, here and in `docs/dev/mod-compatibility-notes.md`.
+Kerbal Powers Core, which the other Kerbal Powers mods need, holds only agencies and logos.
 
 ## 6. How a part mod is measured
 
@@ -221,11 +225,13 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
 | Kerbal Engineer Redux | 1.94M | DONE 2026-12-25, see below the table |
-| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays and cabins: probably nothing to build, one check together. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank (compatibility notes, "Cockpit mods in the cabin (IVA) view of a Watch") |
+| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button skips the switch rules (todo KAC-JUMP-TO-SHIP-SKIPS-GATES); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
+| Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
+| Dang It! | not looked up | READ 2026-12-28 (compatibility notes, "Dang It!"). Parts fail on the flown ship only; a failed lamp goes dark on replays since (todo LOST-LAMP-STAYS-LIT); two cosmetic gaps open; not flown with Parsek |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
-| Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
+| Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own, so none of them moves on a replay, and a dropped stage under its parachutes is taken for a crash (todo FERRAM-CHUTES-AND-FLAPS) |
 | RealPlume | 1.10M | In work, a job of its own (section 9) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 

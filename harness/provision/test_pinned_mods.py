@@ -267,10 +267,30 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        # modded-nertea takes SystemHeat alone, which Far Future Technologies needs.
-        self.assertEqual({"modded-nertea.toml", "modded-parts.toml"}, holders)
+        # modded-nertea takes SystemHeat alone, which Far Future Technologies needs, and
+        # modded-terrain KSPTextureLoader alone, which BurstPQS needs.
+        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-terrain.toml"}, holders)
+        self.assertEqual(["ksptextureloader"], [
+            o["pin"] for o in _load("profiles/modded-terrain.toml")["optionalMods"] if o.get("pin") in want])
         self.assertEqual(["systemheat"], [
             o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if o.get("pin") in want])
+
+    def test_the_terrain_pins_carry_ckans_digests_and_one_install_holds_them(self):
+        want = {
+            "burstpqs": ("1.0.36", "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"),
+            "kspburst": ("1.7.4.15", "b9c69d8d5161a7856829dd2845a4be2bde9676764caec1da2d4e278db7b47e5d"),
+            "kspburstcompiler": ("1.7.4.11",
+                                 "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"),
+            "kopernicus": ("1.12.1-257", "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"),
+        }
+        for key, (version, sha) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha), (pin["version"], pin["sha256"]), key)
+            self.assertIsNone(provlib.validate_pinned_mod_pin(key, pin))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual({"modded-terrain.toml"}, {
+            n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+            if o.get("pin") in want})
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
@@ -476,6 +496,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                                       ["CustomPreLaunchChecks"]),
             "kscswitcher": ("2.2.0.0", "8f0d506f6683a08ae590411d0d344c92d81ff0190009680ed38769813683e5c0",
                             ["KSCSwitcher"]),
+            # 2026-12-28, hashed in the owner's CKAN download folder.
+            "kscenhanced": ("2.0.0", "57ca03660dc9ce855d0e6a2b1b4e84c90c153b5a1f996ed8269da9c06a4144a5",
+                            ["KSCEnhanced"]),
+            "stockalikestructures": ("0.0.12", "98bcf208f05939ff5c2e5d0d49c26b8f9a7a308e495c9cfb05037e0e3127b8cf",
+                                     ["OSSNTR"]),
+            "ordinarykonstruction": ("0.1.4c", "a4e8c99b779d6d3a22589e55f5394e4a5920132dbf6cd8f73cf22bfd2783c380",
+                                     ["OrdinaryKonstruction"]),
+            "tundraspacecenter": ("2.0.2", "80c38009a505ef8ee2e07515cf9181f96e449e976d59a791a885dc03c84168b6",
+                                  ["TundraSpaceCenter"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -485,6 +514,14 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-sites.toml"}, holders)
+
+    def test_the_ksc_enhanced_packs_are_seeded_never_downloaded(self):
+        seeded = {k for k, pin in self.pins.items() if isinstance(pin, dict) and pin.get("seedOnly")}
+        self.assertEqual({"kscenhanced", "stockalikestructures", "ordinarykonstruction",
+                          "tundraspacecenter"}, seeded)
+        self.assertEqual(seeded, {a.comp for a in provlib.all_pinned_artifacts(self.pins) if a.seed_only})
+        self.assertEqual(seeded, {a.comp for a in provlib.pinned_mod_artifacts(
+            self.pins, _load("profiles/modded-sites.toml")) if a.seed_only})
 
     def test_the_hidden_planet_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
@@ -728,6 +765,19 @@ class PinnedModInstallShellTests(unittest.TestCase):
         self.assertEqual(self.provision._content_tree_hash(self._inst("PR"), ctx), rec["treeHash"])
         self.assertTrue(any("re-hash" in l and "OK" in l for l in ctx.log_lines))
 
+    def test_a_seed_only_pin_comes_from_the_cache_and_is_never_downloaded(self):
+        self.pins["pr"]["seedOnly"] = True
+        art = provlib.pinned_mod_artifacts(self.pins, self.profile)[0]
+        ctx = self._ctx()
+        self.assertIsNone(self.provision._fetch_artifact(ctx, art)[0])
+        self.assertTrue(ctx.aborted)
+        self.assertIn("--seed-cache-from", ctx.abort_reason)
+        self._seed(self.zip)
+        ctx = self._ctx()
+        self.assertEqual(self.zip, self.provision._fetch_artifact(ctx, art)[0])
+        self.assertFalse(ctx.aborted)
+        self.assertEqual([], self.downloads)
+
     def test_a_repository_folder_is_copied_fresh_and_recorded_beside_the_pins(self):
         self.profile["optionalMods"] = [{"name": "ParsekTestLaunchSites", "required": True,
                                          "repoFolder": "gamedata/ParsekTestLaunchSites"}]
@@ -828,6 +878,30 @@ class PinnedModInstallShellTests(unittest.TestCase):
         self.provision._install_pinned_mods(ctx)
         with open(dll, "rb") as fh:
             self.assertEqual(b"redist", fh.read())
+
+    def test_one_file_of_a_shared_folder_is_installed_beside_another_mods_files(self):
+        # KSPBurst's compiler zip writes one file into the folder its plugins zip owns.
+        self.zip = _zip([("GameData/PR/pack.zip", b"pack"), ("GameData/PR/pack.zip.txt", b"no"),
+                               ("GameData/PR/other.cfg", b"no")])
+        self.sha = self.provision.sha256_bytes(self.zip)
+        self.pins["pr"].update(sha256=self.sha, gamedataFolders=["PR/pack.zip"])
+        self._seed(self.zip)
+        os.makedirs(self._inst("PR", "Plugins"))
+        with open(self._inst("PR", "Plugins", "x.dll"), "wb") as fh:
+            fh.write(b"neighbour")
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        self.assertEqual(["Plugins", "pack.zip"], sorted(os.listdir(self._inst("PR"))))
+        self.assertTrue(os.path.isfile(self._inst("PR", "Plugins", "x.dll")))
+        drift = []
+        manifest = {"pinnedMods": ctx.pinned_mods}
+        self.provision._verify_pinned_mods(ctx, manifest, lambda *a: drift.append(a))
+        self.assertEqual([], drift)
+        with open(self._inst("PR", "pack.zip"), "wb") as fh:
+            fh.write(b"changed")
+        self.provision._verify_pinned_mods(ctx, manifest, lambda *a: drift.append(a))
+        self.assertEqual(["pinnedMods.PR/pack.zip"], [d[0] for d in drift])
 
     def test_a_declared_name_the_zip_lacks_aborts_before_anything_is_deleted(self):
         self._tweakscale_shape()

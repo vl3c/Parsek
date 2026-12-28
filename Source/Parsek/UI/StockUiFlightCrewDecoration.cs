@@ -54,7 +54,8 @@ namespace Parsek
     /// adds the status to the row's own name label and the reason to a stock tooltip on each
     /// greyed button. Backstops, same predicate and text: prefixes on
     /// <c>FlightEVA.spawnEVA</c> and <c>CrewTransfer.Create</c>, the only stock entry
-    /// points (whole-assembly IL scan, KSP 1.12.5).</para>
+    /// points (whole-assembly IL scan, KSP 1.12.5), and <see cref="OnAttemptEva"/> for a mod's
+    /// cockpit hatch that starts an EVA without <c>spawnEVA</c>.</para>
     /// </summary>
     internal static class StockUiFlightCrewDecoration
     {
@@ -149,6 +150,10 @@ namespace Parsek
         /// scenario's <c>ActiveReFlySessionMarker</c>).</summary>
         internal static Func<bool> ReFlySessionActiveProviderForTesting;
 
+        /// <summary>Test seam: true makes a kerbal read as held by a committed flight. Null in
+        /// production (the ledger).</summary>
+        internal static Func<string, bool> HeldKerbalProviderForTesting;
+
         // The last stand-down state logged, so the per-hover decision logs transitions only.
         private static bool? lastReFlyStandDown;
 
@@ -190,8 +195,10 @@ namespace Parsek
             string kerbalName, uint vesselPid, string vesselGuid, string tab = CrewHatchTab)
         {
             var kerbals = LedgerOrchestrator.Kerbals;
-            bool refusedByDialog = StockUiCrewDialogDecoration.IsAssignmentRefused(kerbalName);
-            var kind = refusedByDialog && kerbals != null
+            bool heldForTest = HeldKerbalProviderForTesting != null && HeldKerbalProviderForTesting(kerbalName);
+            bool refusedByDialog = heldForTest || StockUiCrewDialogDecoration.IsAssignmentRefused(kerbalName);
+            var kind = heldForTest ? KerbalReservationKind.ReservedActive
+                : refusedByDialog && kerbals != null
                 ? kerbals.GetReservationKind(kerbalName)
                 : KerbalReservationKind.NotManaged;
             bool reFly = refusedByDialog && kind == KerbalReservationKind.ReservedActive && ReFlySessionActive();
@@ -237,13 +244,32 @@ namespace Parsek
         }
 
         /// <summary>Backstop body for <c>FlightEVA.spawnEVA</c>. True = let stock proceed.</summary>
-        internal static bool ShouldAllowEva(ProtoCrewMember crew, Part fromPart)
+        internal static bool ShouldAllowEva(ProtoCrewMember crew, Part fromPart, string path = "FlightEVA.spawnEVA")
         {
             if (crew == null) return true;
             uint pid;
             string guid;
             VesselIdentity(fromPart != null ? fromPart.vessel : null, out pid, out guid);
-            return ShouldAllowMove(crew.name, pid, guid, FlightCrewMove.Eva, "FlightEVA.spawnEVA");
+            return ShouldAllowMove(crew.name, pid, guid, FlightCrewMove.Eva, path);
+        }
+
+        /// <summary>
+        /// <c>GameEvents.onAttemptEva</c>: stock fires it inside <c>FlightEVA.spawnEVA</c> after its
+        /// own checks and gives up when a listener set <c>FlightEVA.overrideEVA</c>. The cockpit
+        /// hatches of FreeIva and RasterPropMonitor never call <c>spawnEVA</c>; they fire this event
+        /// and read the flag as stock does, then call <c>onGoForEVA</c>. A stock EVA of a held
+        /// kerbal was refused by the <c>spawnEVA</c> prefix before the event, so he is told once.
+        /// </summary>
+        internal static void OnAttemptEva(ProtoCrewMember crew, Part fromPart)
+        {
+            if (ShouldAllowEva(crew, fromPart, "GameEvents.onAttemptEva")) return;
+            FlightEVA eva = FlightEVA.fetch;
+            if (eva == null)
+            {
+                ParsekLog.Warn(BlockTag, "EVA refused but FlightEVA.fetch is null - the EVA goes ahead");
+                return;
+            }
+            eva.overrideEVA = true;
         }
 
         /// <summary>Backstop body for <c>CrewTransfer.Create</c>. True = let stock proceed.</summary>
@@ -429,6 +455,7 @@ namespace Parsek
         {
             portraitStates = new ConditionalWeakTable<KerbalPortrait, PortraitState>();
             VesselContinuesProviderForTesting = null;
+            HeldKerbalProviderForTesting = null;
             ReFlySessionActiveProviderForTesting = null;
             lastReFlyStandDown = null;
         }
