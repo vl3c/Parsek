@@ -22167,7 +22167,10 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
                 ({"label": "pp7", "fx": "plume", "contexts": "stacked"}, "fx-arg-invalid"),
                 ({"label": "pp7", "fx": "Plume"}, "fx-arg-invalid"),
                 ({"label": "pp7", "fx": "plume,"}, "fx-arg-invalid"),
-                ({"label": "pp7", "fx": "light"}, "fx-arg-invalid")):
+                ({"label": "pp7", "fx": "light"}, "fx-arg-invalid"),
+                # The rockets held in the air: an air run's word, and alone.
+                ({"label": "pp7", "fx": "plume-air"}, "fx-arg-invalid"),
+                ({"label": "pp5fx", "fx": "plume,plume-air", "contexts": "air"}, "fx-arg-invalid")):
             with self.subTest(step=step):
                 errors = v(0, step)
                 self.assertEqual(1, len(errors), errors)
@@ -22176,6 +22179,7 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
         for fx in ("plume", "all", "plume,rcs", "plume-main", "plume,plume-main"):
             self.assertEqual([], v(0, {"label": "pp7", "fx": fx}))
             self.assertEqual([], v(0, {"label": "pp5fx", "fx": fx, "contexts": "air"}))
+        self.assertEqual([], v(0, {"label": "pp87", "fx": "plume-air", "contexts": "air"}))
         # fx=none is no FX run: a P6 step beside it validates as before.
         self.assertEqual([], v(0, {"label": "pp3", "fx": "none", "states": "all"}))
         self.assertEqual([], v(0, {"label": "pp5", "fx": "none", "states": "all", "contexts": "air"}))

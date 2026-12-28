@@ -83,6 +83,15 @@ namespace Parsek
             float s = u * u * (3f - 2f * u);
             return values[i] + (values[i + 1] - values[i]) * s;
         }
+
+        /// <summary>Whether it reads <paramref name="value"/> at any time.</summary>
+        internal bool IsAlways(float value)
+        {
+            if (times == null) return constant == value;
+            for (int i = 0; i < values.Length; i++)
+                if (values[i] != value) return false;
+            return values.Length > 0 || value == 0f;
+        }
     }
 
     /// <summary>The three curves and the scale of one EFFECTS particle node.</summary>

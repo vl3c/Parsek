@@ -456,7 +456,7 @@ FX_FAMILIES: Tuple[str, ...] = ("plume", "rcs", "heat", "light")
 FX_STOCHASTIC_FAMILIES: Tuple[str, ...] = ("plume", "rcs")
 FX_ARG_WORDS: Tuple[str, ...] = ("plume", "rcs", "heat", "plate")
 # Every fx= word a run may name: those of ``all``, then the ones it asks for by name.
-FX_ARG_KNOWN_WORDS: Tuple[str, ...] = FX_ARG_WORDS + ("plume-main",)
+FX_ARG_KNOWN_WORDS: Tuple[str, ...] = FX_ARG_WORDS + ("plume-main", "plume-air")
 FX_ARG_ALL = "all"
 # The plume cases on the vessel's main throttle (PartParityFxOption.MainThrottle); every other
 # plume case runs on the engine's independent throttle with the vessel's at 0.
@@ -479,7 +479,7 @@ def fx_family_for_arg(word: Optional[str]) -> Optional[str]:
     """PartParityFxRules.FamilyForArg: ``plate`` selects the ``light`` family; each P9 word its
     own family."""
     return {"plume": "plume", "rcs": "rcs", "heat": "heat", "plate": "light",
-            "plume-main": "plume",
+            "plume-main": "plume", "plume-air": "plume",
             "explode": "explode", "vessel-explode": "vessel-explode",
             "burst-custom": "burst-custom", "decouple": "decouple", "dust": "dust"}.get(word or "")
 

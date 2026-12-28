@@ -7585,7 +7585,8 @@ PARTPARITY_AIR_CONTEXT = "air"
 # beside it (FxCombinationValid). An fx= run with contexts=air holds its jets in the air and
 # meets the pad host rule (host-not-at-pad) like every air run.
 PARTPARITY_FX_VALUES: Tuple[str, ...] = ("plume", "rcs", "heat", "plate")
-PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main",)
+PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main", "plume-air")
+PARTPARITY_FX_PLUME_AIR = "plume-air"  # alone, with exactly contexts=air
 PARTPARITY_FX_ALL_TOKEN = "all"
 # P9 (design-part-ghost-parity.md Appendix G; PartParityFxRules.BurstArgWords / DustArgWords):
 # the fx= csv also names burst words (with exactly contexts=air) or the dust word (with
@@ -7833,7 +7834,8 @@ def _partparity_fx_kind(fx_text: str) -> Optional[str]:
 def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None) -> bool:
     """FxCombinationValid: an fx= run names no states= and words of ONE kind; P8 words with
     at most contexts=air, burst words with exactly contexts=air, the dust word with exactly
-    contexts=ground (``none`` reads as absent, as the C# parse leaves it null; contexts= is
+    contexts=ground, ``plume-air`` alone with exactly contexts=air (``none`` reads as absent,
+    as the C# parse leaves it null; contexts= is
     canonicalised, so ``air,air`` is ``air``)."""
     states = str(step_args.get("states", PARTPARITY_NONE_TOKEN))
     contexts = str(step_args.get("contexts", PARTPARITY_NONE_TOKEN))
@@ -7845,6 +7847,8 @@ def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None
         return named == {PARTPARITY_AIR_CONTEXT}
     if kind == "dust":
         return named == {PARTPARITY_GROUND_CONTEXT}
+    if fx_text is not None and PARTPARITY_FX_PLUME_AIR in fx_text.split(","):
+        return set(fx_text.split(",")) == {PARTPARITY_FX_PLUME_AIR} and named == {PARTPARITY_AIR_CONTEXT}
     return kind == "p8" and (not named or named == {PARTPARITY_AIR_CONTEXT})
 
 

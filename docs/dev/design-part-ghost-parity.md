@@ -3295,8 +3295,10 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
   not apply). `liquidengine2.v2--default--burn-full--<hash>`,
   `turbojet--default--burn-low-m1--air--<hash>` (the D.1 same-word tiebreak),
   `spotlight1--default--lit--plate--<hash>`. Stowed, P6 state and P6 context ids cannot move.
-- Args: `fx=none|all|<csv of plume, rcs, heat, plate, plume-main>` (refused `fx-arg-invalid`; `all`
-  is the first four, `plume-main` is E.2's main-throttle cases of every engine), mirrored in
+- Args: `fx=none|all|<csv of plume, rcs, heat, plate, plume-main, plume-air>` (refused `fx-arg-invalid`;
+  `all` is the first four, `plume-main` is E.2's main-throttle cases of every engine; `plume-air`,
+  2026-12-28, stands alone with `contexts=air` and holds every rocket engine's two orbit burns in the
+  air, for plumes that read the density: RealPlume, B9), mirrored in
   hlib's `validate_part_parity_sweep_step`. With `fx=none` (the default) every run plans exactly
   what it plans today. A run with `fx=` plans ONLY the FX keys of its families (no stowed, no P6
   state case), filtered by `contexts=` (`air` plans the air-breathing plume cases, `none` the

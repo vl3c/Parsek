@@ -938,7 +938,9 @@ namespace Parsek.TestCommands
         /// state word beside it would be silently ignored. Its words are of ONE kind (design G.7),
         /// since each kind has its own host, context and control set: P8 words with at most
         /// <c>contexts=air</c>; burst words with exactly <c>contexts=air</c> (a burst never runs in
-        /// the orbit context, G.2.1); the dust word with exactly <c>contexts=ground</c>. The parse
+        /// the orbit context, G.2.1); the dust word with exactly <c>contexts=ground</c>.
+        /// <c>plume-air</c> stands alone, with exactly <c>contexts=air</c>: beside <c>plume</c> a
+        /// two-mode engine's rocket and jet burns would share a case id. The parse
         /// reads <c>fx=</c> after <c>states=</c> and <c>contexts=</c>.
         /// </summary>
         internal static bool FxCombinationValid(PartParitySweepArgs a, IList<string> fx)
@@ -954,6 +956,8 @@ namespace Parsek.TestCommands
             if ((burst ? 1 : 0) + (dust ? 1 : 0) + (p8 ? 1 : 0) != 1) return false;
             if (burst) return OnlyContext(a, PartParityStateRules.ContextAir);
             if (dust) return OnlyContext(a, PartParityFxRules.ContextGround);
+            if (fx.Contains(PartParityFxRules.ArgPlumeAir))
+                return fx.Count == 1 && OnlyContext(a, PartParityStateRules.ContextAir);
             return a.Contexts == null || (a.Contexts.Count == 1 && a.Contexts[0] == PartParityStateRules.ContextAir);
         }
 
@@ -1204,7 +1208,7 @@ namespace Parsek.TestCommands
         /// base skin, ruling R2), except <c>scaled</c>, whose keys the runner made with
         /// <see cref="PartParitySkinRules.AtSelectedSkins"/>. An FX run (design E.5) plans ONLY the FX keys of its
         /// <c>fx=</c> families, the air cases for <c>contexts=air</c> and the orbit ones
-        /// otherwise (<see cref="PartParityFxRules.KeySelected"/>), then the same selection. A
+        /// otherwise (<see cref="PartParityFxRules.PlannedKey"/>), then the same selection. A
         /// motion run (Appendix H.1) plans ONLY the motion keys of its <c>motion=</c> families
         /// the same way (<see cref="PartParityMotionRules.KeySelected"/>).
         /// </summary>
@@ -1238,7 +1242,10 @@ namespace Parsek.TestCommands
                 bool air = IsAirRun(args);
                 if (fxKeys != null)
                     foreach (var k in fxKeys)
-                        if (PartParityFxRules.KeySelected(k, args.Fx, air)) fx.Add(k);
+                    {
+                        PartParityCaseKey planned = PartParityFxRules.PlannedKey(k, args.Fx, air);
+                        if (planned != null) fx.Add(planned);
+                    }
                 return SelectCases(fx, args);
             }
             if (!IsStateRun(args)) return SelectCases(stowedKeys, args);
