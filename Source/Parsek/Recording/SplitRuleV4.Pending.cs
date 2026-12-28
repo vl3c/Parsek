@@ -195,7 +195,7 @@ namespace Parsek
         /// </summary>
         internal static bool OrganizeHeadAtSplit(Recording head)
         {
-            if (head == null || head.SplitRuleVersion != Version || !(head.SplitPending || head.SplitCommitEnd)) return false;
+            if (head == null || !IsCausalVersion(head.SplitRuleVersion) || !(head.SplitPending || head.SplitCommitEnd)) return false;
             head.SplitPending = false;
             head.SplitCommitEnd = false;
             return true;

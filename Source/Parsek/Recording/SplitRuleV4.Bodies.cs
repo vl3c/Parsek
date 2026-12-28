@@ -145,7 +145,7 @@ namespace Parsek
                     Inc = own?.inclination ?? 0.0, Lan = own?.LAN ?? 0.0, ArgPe = own?.argumentOfPeriapsis ?? 0.0,
                     MeanAnomalyAtEpoch = own != null
                         ? AnomalyAtUTZero(own.meanAnomalyAtEpoch, own.epoch, own.semiMajorAxis, parent.gravParameter) : 0.0,
-                    RotationPeriod = body.rotationPeriod,
+                    RotationPeriod = body.rotates ? body.rotationPeriod : double.NaN,
                 });
             }
             return bodies.ToArray();
