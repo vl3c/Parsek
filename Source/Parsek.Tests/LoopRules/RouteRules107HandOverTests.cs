@@ -401,10 +401,10 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(l.Refusal == null, l.Refusal);
                 return l;
             }
-            route.LoopRules107FromUT = 1e10;
+            // As a route of 1.0.6. A date far ahead would have every launch before it searched for.
+            route.LoopRules107FromUT = double.NaN;
             List<LaunchTable.Launch> old = LaunchTable.First(Built(1.0).Unit, 2);
             double loadUT = old[1].UT + 0.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
-            route.LoopRules107FromUT = double.NaN;
             route.LastObservedLoopCycleIndex = RouteLoopClock.DockCycleIndexAt(l.Unit, route.RecordedDockUT, loadUT);
             route.RunsTodaysTiming = true;
             RouteStore.AddRoute(route);
