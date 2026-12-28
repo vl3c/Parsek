@@ -1,0 +1,151 @@
+schema = 1
+id = "GEN-6-spacey-probe"
+# =====================================================================================
+# ONE OF SIX (owner go 2026-12-28, "Six fixed ships, stock and mod parts"). A ship none of our
+# tests knew, made by KSPShipGenerator 1.1.2 (github.com/Pyrojen/KSPShipGenerator, commit
+# 0103f5d): it climbs to orbit, the flight is recorded and committed, and the replay is
+# watched from the pad to the orbit. The six ships are GEN-1 to GEN-3 (stock and Making
+# History) and GEN-4 to GEN-6 (Bluedog, Tantares, SpaceY).
+#
+# THE SHIP: 36 parts, 24.7 t: a HECS2 relay probe under a 1.25 m fairing, two SpaceY Kiwi
+# engines (core and upper stage) and four SpaceY solid boosters, the rest stock. Delta-v:
+# boosters and core 1181 m/s, core alone 1174, upper stage 2088 in vacuum; about 770 m/s are
+# left over. It lies in the host save as `Ships/VAB/GEN-6.craft` and is KEPT, never made
+# again: the tool's answer to a seed hangs on the number of CPU cores and on the part models
+# it finds (seed 82, no crew, satellite, 4 boosters, engines and boosters from SpaceY).
+#
+# THE FAIRING opens when the upper stage has lit: MechJeb's height and heat limits know only
+# the Procedural Fairings mod, so a stock fairing goes at the next press.
+#
+# WHAT IT PROVES: each of the 36 parts is drawn on the replay (`Ghost built: 36/36`, none
+# without a prefab), the stages the flight dropped are recorded and leave the replay too, so
+# does the fairing, and the flight goes through the commit, the rewind and the return without
+# a Parsek error.
+#
+# THE FLIGHT is LABX-1's: `forge_lko` with `parkAttached` launches the craft by name from the
+# sandbox base, MechJeb flies it to 100 km. The upper stage has to light before the
+# circularization burn starts, or `stackAttached` fails; the stages below it are sized for
+# that. The replay half is RCH-1's.
+#
+# RED READING. A ship that does not reach orbit is the ship's or MechJeb's fault (driver
+# INVALID), never Parsek's. `Ghost built: 2x/36` or a `no prefab` is Parsek's, or a part the
+# install does not have. The pictures (`gen6-real`, `gen6-climb`, `gen6-replay-orbit`) are for the
+# eye and decide nothing.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane flies this ship, and the ship is
+# the point. (2) the waits are keyed on the replay's start and the flight's own mark. (3) park
+# dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
+# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
+# the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
+# FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "Generated ship 6 of 6: SpaceY probe with four solid boosters and a fairing (36 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
+instanceProfile = "modded-rockets"
+tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "modded-rockets"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-forge-base"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "forge_lko"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: LoadGame 300 + mission 1800 + ExitToSpaceCenter 120 + Rewatch start 300 +
+# WarpToUT 120 + 540 + 540 + Rewatch stop 300 + the inert steps = about 4100; runtime 4500.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  # The part events and `Ghost built:` are verbose-tier.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 1800 },
+  { cmd = "MissionMark",       args = { label = "gen6-orbit" },           label = "orbit", expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "gen6-real" },                             expect = "OK" },
+  # The Space Center exit auto-merges the flight's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+8}", maxRate = "1" },           expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "gen6-climb" },                            expect = "OK" },
+  # Through every stage, then on to the orbit in a second step (one WarpToUT waits at most
+  # 540 s), short of the end approach's countdown (5 s before the flight's end).
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+240}", maxRate = "10" },        expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",          args = { ut = "${orbit.ut-10}", maxRate = "10" },           expect = "OK", budget = 540 },
+  { cmd = "CaptureScreenshot", args = { label = "gen6-replay-orbit" },                     expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# LABX-1's proven values, except the craft and the crew.
+[driver.missionParams]
+craftName                   = "GEN-6"
+launchSite                  = "LaunchPad"
+parkAttached                = true
+minCrew                     = 0
+launchTimeoutSeconds        = 300
+launchSettleDebounceFrames  = 3
+targetApoapsisMeters        = 100000
+targetPeriapsisMeters       = 100000
+apoErrorMeters              = 10000
+periErrorMeters             = 10000
+eccentricityMax             = 0.02
+inclinationErrorDeg         = 5.0
+launchSiteLatitude          = 0.0
+ascentTimeoutSeconds        = 900
+circularizeTimeoutSeconds   = 2400
+# REQUIRED by the schema and UNUSED with parkAttached (SEPARATE is never entered).
+separationTimeoutSeconds    = 120
+parkSituations              = ["ORBITING"]
+parkDwellSeconds            = 30
+parkTimeoutSeconds          = 600
+parkDebounceFrames          = 3
+maxAngularVelocityRadPerSec = 0.05
+minSafePeriapsisMeters      = 75000
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The ship plus its dropped stages; to be pinned from the first flight.
+count = { min = 2, max = 30 }
+
+[expectations.logContracts]
+required = [
+  # The stages the flight dropped, on the recorder's side.
+  "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){5}",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
+  # The whole ship is drawn.
+  "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 36/36 parts with visuals",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # The stages leave the replay and the fairing opens on it.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=[0-9]+ applied=[1-9].*?\\[Rewatch\\] Leave reason=Seam",
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[GhostPartEvents\\] apply family=FairingJettisoned surface=fairing rec=[0-9]+ pid=[0-9]+ applied=[1-9].*?\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Every ghost of the visit, the dropped stages too, is built of parts this install has.
+  "Ghost built: [^\\n]*(?:no prefab|bad name)",
+  "Ghost build produced zero visuals",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  # The stop leaves the visit, never the flight's own end.
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
