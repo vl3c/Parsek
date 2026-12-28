@@ -746,7 +746,7 @@ Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; 
 - Supply routes. Kibbal is ordinary cargo. Eurekas, Kuarqs and Bioproducts cannot be pumped (transfer NONE), and pods cannot be stored as cargo, so a route brings no pods and no results; the player flies those. A run that also takes a pod with Bioproducts or half its Eurekas away from the station makes no route (`FlowDoesNotClose`: the ship leaves with something it neither launched nor loaded). Fly the Kibbal run without a pod.
 - The mod's own faults, by reading: the lights switch by themselves only with the game in English, and its fix that lets stock station contracts accept its labs is probably gone after the loading screen (`StnSciContractsUpdater`).
 
-**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts and visits: unit tests (`StationScienceTests`), the visit's flight PP-108 owed. Routes read, not flown.
+**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts and visits: unit tests (`StationScienceTests`); the visit flown, lane PP-108 (green 2026-12-28). Routes read, not flown.
 
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.

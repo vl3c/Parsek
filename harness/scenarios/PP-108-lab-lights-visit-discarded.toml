@@ -2,7 +2,7 @@ schema = 1
 id = "PP-108-lab-lights-visit-discarded"
 # =====================================================================================
 # PP-108: A LOOK AT A STATION SCIENCE SHIP IS THROWN AWAY THOUGH ITS LIGHTS SWITCH BY THEMSELVES.
-# AUTHORED 2026-12-28, NEVER FLOWN (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION; branch
+# LIVE-PROVEN 2026-12-28 on its first flight (`2026-12-28_1822`, PASS attempt 1, 149 s; todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION; branch
 # `claude/project-thread-nohbgn`; docs/dev/mod-compatibility-notes.md "Station Science").
 #
 # THE FAULT. The mod's labs and its Spectrometron switch their own lights with a stock
@@ -27,14 +27,14 @@ id = "PP-108-lab-lights-visit-discarded"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane visits a ship
 # with a part of the mod. 2 one WarpToUT with an explicit UT at 1x: a clip plays on frame time.
 # 3 dwell: 38.8 s, of which about 13 s are the two switches and the rest covers the Tracking Station
-# and the flight load; re-cut from the first flight. 4/5 no burns, no coasts. 6 retry "none".
-# 7 exact count 0. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse
+# and the flight load; the first flight left 34 s after the second switch, kept as margin. 4/5 no burns, no coasts. 6 retry "none".
+# 7 exact count 0. 8 tier operator (modded install). 9 149 s wall. Takes no mouse
 # and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION). On eva2-lko-spectrometer, Fly from the Tracking Station to the orbiting Kerbal X Probe with a Station Science Spectrometron, whose lights switch on and off by themselves; nothing is done, and the exit to the Space Center throws the visit away."
+description = "LIVE-PROVEN 2026-12-28 (`2026-12-28_1822`, PASS attempt 1, 149 s; todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION). On eva2-lko-spectrometer, Fly from the Tracking Station to the orbiting Kerbal X Probe with a Station Science Spectrometron, whose lights switch on and off by themselves; nothing is done, and the exit to the Space Center throws the visit away."
 instanceProfile = "modded-parts"
-tags = ["PP-108", "station-science", "modded-parts", "switch-segment", "stock-click", "tracking-station-fly", "noop-discard", "never-flown", "kerbin", "sandbox"]
+tags = ["PP-108", "station-science", "modded-parts", "switch-segment", "stock-click", "tracking-station-fly", "noop-discard", "flown", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-spectrometer"
