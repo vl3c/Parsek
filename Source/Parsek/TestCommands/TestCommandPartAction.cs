@@ -410,6 +410,10 @@ namespace Parsek.TestCommands
         internal const string PartKey = "part";
         internal const string PidKey = "pid";
         internal const string ConverterKey = "converter";
+        /// <summary>Optional, on <c>experiment</c> only: the <c>ModuleScienceExperiment.experimentID</c>
+        /// whose button to press, on a part that carries several (an EVA kerbal: the surface sample
+        /// and every experiment of the EVA kit).</summary>
+        internal const string ExperimentKey = "experiment";
         internal const string AllKey = "all";
         internal const string ExpectSnapshotKey = "expectSnapshot";
         internal const string RecKey = "rec";
@@ -551,6 +555,8 @@ namespace Parsek.TestCommands
         internal const string UnknownRecordingReason = "partaction-unknown-recording";
         internal const string PartNotFoundReason = "partaction-part-not-found";
         internal const string ConverterNotFoundReason = "partaction-converter-not-found";
+        internal const string ExperimentArgUnexpectedReason = "partaction-experiment-arg-unexpected";
+        internal const string ExperimentNotFoundReason = "partaction-experiment-not-found";
         internal const string PartAmbiguousReason = "partaction-part-ambiguous";
         internal const string EventUnavailableReason = "partaction-event-unavailable";
         internal const string ExperimentNoDataReason = "partaction-experiment-no-data";
@@ -634,6 +640,8 @@ namespace Parsek.TestCommands
             "partaction-takedata-not-eva",
             "partaction-takedata-needs-confirm",
             "partaction-collect-not-active-vessel",
+            "partaction-experiment-arg-unexpected",
+            "partaction-experiment-not-found",
         };
 
         /// <summary>The post-call ERROR vocabulary.</summary>
@@ -909,6 +917,27 @@ namespace Parsek.TestCommands
             }
             return null;
         }
+
+        /// <summary>Parses the OPTIONAL <c>experiment=</c>: null (success) with
+        /// <paramref name="experimentId"/> null when absent, the id verbatim on the experiment
+        /// button, or <c>experiment-arg-unexpected</c> on any other button.</summary>
+        internal static string ParseExperiment(string raw, PartActionKind kind, out string experimentId)
+        {
+            experimentId = string.IsNullOrEmpty(raw) ? null : raw;
+            if (experimentId != null && kind != PartActionKind.Experiment)
+            {
+                experimentId = null;
+                return ExperimentArgUnexpectedReason;
+            }
+            return null;
+        }
+
+        /// <summary>The <c>experiment=</c> gate, asked before the candidate gate: an id no
+        /// experiment module on the named part(s) carries, whatever its button's state, is
+        /// <c>experiment-not-found</c>. A part the vessel lacks keeps its own refusal.</summary>
+        internal static string DecideExperiment(string experimentId, int namedParts, int matchingExperiments)
+            => experimentId != null && namedParts > 0 && matchingExperiments == 0
+                ? ExperimentNotFoundReason : null;
 
         /// <summary>Parses <c>part=</c> for <paramref name="kind"/>: null (success) with
         /// <paramref name="partName"/> null when absent and optional, or the refusal reason.

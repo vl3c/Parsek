@@ -457,8 +457,9 @@ namespace Parsek.Tests
         [InlineData("RunTests category=MissionRewatch", true, null)]
         [InlineData("TimeJump ut=100", true, "far-watch-active")]
         [InlineData("LoadGame save=s name=persistent", true, "far-watch-active")]
-        [InlineData("EnterWatchMode index=0", true, "far-watch-active")]
-        public void Dispatcher_ARewatchLetsOnlyRunTestsThrough(string command, bool rewatchRunning, string reason)
+        [InlineData("EnterWatchMode index=0", false, "far-watch-active")]
+        [InlineData("EnterWatchMode index=0", true, null)] // its executor refuses a ghost not watched
+        public void Dispatcher_ARewatchLetsOnlyATestBatchAndTheCameraFramingThrough(string command, bool rewatchRunning, string reason)
         {
             var state = new DispatchState
             {

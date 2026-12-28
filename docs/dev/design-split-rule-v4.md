@@ -712,6 +712,9 @@ explain an old coast. The design closes that case by rule, not by measurement:
   SOI radius. The coast's own SOI change into a body is the strongest form and needs no table. The
   table is version 4's own constant; a body whose name, radius or SOI radius does not match it
   (a modded system) is reached only by an actual SOI change. Measured 66 of 66 (section 2).
+  FOUND 2026-12-28: the code compares the name alone (`SplitRuleV4.BodyOf`), so a rescaled Kerbin is
+  read with stock numbers. Version 4 stays as it is; version 5 is to close it (todo
+  RESCALED-SYSTEMS-SUPPORT).
 - WENT AROUND: the coast alone counts 0.75 revolutions or more (4.8.3).
 - KIND of a coast, five values: F falling (bound, periapsis in the air or under the surface); O in
   orbit (bound, clear, reaches nothing); R reaching (bound, clear, reaches a child or the parent);

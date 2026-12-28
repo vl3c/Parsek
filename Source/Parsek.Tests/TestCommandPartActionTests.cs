@@ -1430,11 +1430,13 @@ namespace Parsek.Tests
         [Fact]
         public void Reasons_AreTheGateOrder_AndDisjointFromTheErrors()
         {
-            Assert.Equal(44, TestCommandPartAction.Reasons.Length);
+            Assert.Equal(46, TestCommandPartAction.Reasons.Length);
             Assert.Equal("partaction-container-not-found", TestCommandPartAction.Reasons[40]);
             Assert.Equal("partaction-takedata-not-eva", TestCommandPartAction.Reasons[41]);
             Assert.Equal("partaction-takedata-needs-confirm", TestCommandPartAction.Reasons[42]);
             Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.Reasons[43]);
+            Assert.Equal("partaction-experiment-arg-unexpected", TestCommandPartAction.Reasons[44]);
+            Assert.Equal("partaction-experiment-not-found", TestCommandPartAction.Reasons[45]);
             Assert.Contains("partaction-science-not-moved", TestCommandPartAction.ErrorReasons);
             Assert.Equal("partaction-servo-not-found", TestCommandPartAction.Reasons[36]);
             Assert.Equal("partaction-rotor-not-found", TestCommandPartAction.Reasons[37]);
@@ -1480,6 +1482,24 @@ namespace Parsek.Tests
             Assert.All(TestCommandPartAction.Reasons, r => Assert.StartsWith("partaction-", r));
         }
     
+        [Fact]
+        public void Experiment_NamesOneModuleOfAKerbal()
+        {
+            Assert.Null(TestCommandPartAction.ParseExperiment(null, PartActionKind.Deploy, out string id));
+            Assert.Null(id);
+            Assert.Null(TestCommandPartAction.ParseExperiment("evaScience", PartActionKind.Experiment, out id));
+            Assert.Equal("evaScience", id);
+            Assert.Equal("partaction-experiment-arg-unexpected",
+                TestCommandPartAction.ParseExperiment("evaScience", PartActionKind.Deploy, out id));
+            Assert.Null(id);
+
+            Assert.Null(TestCommandPartAction.DecideExperiment(null, 1, 0));
+            Assert.Null(TestCommandPartAction.DecideExperiment("evaScience", 1, 1));
+            Assert.Null(TestCommandPartAction.DecideExperiment("evaScience", 0, 0)); // part-not-found answers
+            Assert.Equal("partaction-experiment-not-found",
+                TestCommandPartAction.DecideExperiment("evaScience", 1, 0));
+        }
+
         [Fact]
         public void DeployButtons_PressEachDeployFamilysOwnEvent()
         {
