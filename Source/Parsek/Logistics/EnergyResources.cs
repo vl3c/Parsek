@@ -4,8 +4,8 @@ namespace Parsek.Logistics
 {
     /// <summary>
     /// The resources that are never supply cargo, whatever a snapshot says about them: electricity,
-    /// intake air and a mod's own energies (Community Resource Pack's ThermalPower, StoredCharge,
-    /// WasteHeat). Asked through <see cref="ResourceTransferability.IsAlwaysIgnored"/>; a class of its
+    /// what an air intake holds and a mod's own energies (Community Resource Pack's ThermalPower,
+    /// StoredCharge, WasteHeat). Asked through <see cref="ResourceTransferability.IsAlwaysIgnored"/>; a class of its
     /// own because a recorded harvest window asks it too and must not hang on the route module.
     /// </summary>
     internal static class EnergyResources
@@ -20,8 +20,15 @@ namespace Parsek.Logistics
         /// <c>name -> is a mod's energy</c>.</summary>
         internal static Func<string, bool> LookupOverrideForTesting;
 
+        /// <summary>
+        /// The outside air as Community Resource Pack names it. Mk2 Expansion, Near Future Aeronautics and
+        /// Rational Resources give every intake this beside stock's IntakeAir. It fills and empties by
+        /// itself, costs nothing, and is kept out by name because it weighs something and can be pumped.
+        /// </summary>
+        internal const string ModIntakeAir = "IntakeAtm";
+
         internal static bool IsNeverCargo(string name)
-            => name == "ElectricCharge" || name == "IntakeAir" || IsModEnergy(name);
+            => name == "ElectricCharge" || name == "IntakeAir" || name == ModIntakeAir || IsModEnergy(name);
 
         /// <summary>
         /// Pure: a resource that weighs nothing and that KSP lets nobody transfer is an energy.

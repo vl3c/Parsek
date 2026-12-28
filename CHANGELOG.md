@@ -14,8 +14,8 @@ Not released yet.
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
-- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
-  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
+  electricity. (STERLING-AND-SMALL-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part

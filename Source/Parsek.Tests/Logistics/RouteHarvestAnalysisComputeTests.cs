@@ -426,12 +426,14 @@ namespace Parsek.Tests.Logistics
         public void ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept()
         {
             var anchor = Manifest(new[] { TransportPid },
-                Res(("ElectricCharge", 0.0), ("IntakeAir", 0.0)), Res());
+                Res(("ElectricCharge", 0.0), ("IntakeAir", 0.0), ("IntakeAtm", 0.0)), Res());
             var gains = RouteHarvestAnalysis.ComputeFullRunGains(anchor,
-                DockWindow(Res(("ElectricCharge", 100.0), ("IntakeAir", 3.0), ("Kerbalium", 7.0))));
+                DockWindow(Res(("ElectricCharge", 100.0), ("IntakeAir", 3.0), ("IntakeAtm", 0.3), ("Kerbalium", 7.0))));
 
             Assert.False(gains.ContainsKey("ElectricCharge"));
             Assert.False(gains.ContainsKey("IntakeAir"));
+            // A run from orbit down into air: the intakes fill on the way, no cargo came aboard.
+            Assert.False(gains.ContainsKey("IntakeAtm"));
             // Rejection direction: an undefined name must stay in and fail closed.
             Assert.Equal(7.0, gains["Kerbalium"], 6);
         }

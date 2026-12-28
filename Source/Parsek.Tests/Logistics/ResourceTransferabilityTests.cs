@@ -165,13 +165,16 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: the always-ignored set growing or shrinking silently (the
-        // design names exactly these two).
+        // design names exactly these three).
         [Fact]
-        public void IsAlwaysIgnored_OnlyEcAndIntakeAir()
+        public void IsAlwaysIgnored_OnlyEcAndIntakeGases()
         {
             Assert.True(ResourceTransferability.IsAlwaysIgnored("ElectricCharge"));
             Assert.True(ResourceTransferability.IsAlwaysIgnored("IntakeAir"));
+            Assert.True(ResourceTransferability.IsAlwaysIgnored("IntakeAtm"));
             Assert.False(ResourceTransferability.IsAlwaysIgnored("LiquidFuel"));
+            // Sea water has a price and can sit in a tank.
+            Assert.False(ResourceTransferability.IsAlwaysIgnored("IntakeLqd"));
             Assert.False(ResourceTransferability.IsAlwaysIgnored(CrpFixtures.Karbonite));
             Assert.False(ResourceTransferability.IsAlwaysIgnored(null));
         }
