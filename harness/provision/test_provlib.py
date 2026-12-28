@@ -576,7 +576,7 @@ class ModdedSitesProfileTests(unittest.TestCase):
 
 class ModdedDiscoveryProfileTests(unittest.TestCase):
     """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
-    ResearchBodies and the Contract Configurator it needs."""
+    ResearchBodies, the Contract Configurator it needs and the test contracts of lane CCR-1."""
 
     def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
         loaded = []
@@ -584,9 +584,10 @@ class ModdedDiscoveryProfileTests(unittest.TestCase):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, md = loaded
-        self.assertEqual([("ContractConfigurator", "contractconfigurator"),
-                          ("ResearchBodies", "researchbodies")],
-                         [(o["name"], o.get("pin")) for o in md["optionalMods"]])
+        self.assertEqual([("ContractConfigurator", "contractconfigurator", None),
+                          ("ResearchBodies", "researchbodies", None),
+                          ("ParsekTestContractPack", None, "gamedata/ParsekTestContractPack")],
+                         [(o["name"], o.get("pin"), o.get("repoFolder")) for o in md["optionalMods"]])
         self.assertTrue(all(o["required"] for o in md["optionalMods"]))
         self.assertEqual("modded-discovery", md["name"])
         self.assertEqual("automation/modded-discovery", md["instanceDir"])

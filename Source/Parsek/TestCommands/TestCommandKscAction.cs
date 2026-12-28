@@ -1111,6 +1111,21 @@ namespace Parsek.TestCommands
             return NoApplicantReason;
         }
 
+        /// <summary>The <c>contract=</c> prefix that names the first offer of one contract type
+        /// in Contract Configurator's own offer list (<c>pack:&lt;type name&gt;</c>). The mod keeps its
+        /// offers out of stock's list until they are accepted, and makes their guids at run time.</summary>
+        internal const string PackContractArgPrefix = "pack:";
+
+        /// <summary>Pure: the contract type a <c>pack:</c> arg names, or null for any other arg.</summary>
+        internal static string PackContractTypeOf(string arg)
+        {
+            string a = arg != null ? arg.Trim() : "";
+            return a.Length > PackContractArgPrefix.Length
+                && a.StartsWith(PackContractArgPrefix, System.StringComparison.OrdinalIgnoreCase)
+                ? a.Substring(PackContractArgPrefix.Length)
+                : null;
+        }
+
         /// <summary>Pure: whether the arg asks for the first Offered contract.</summary>
         internal static bool IsFirstOfferedContractArg(string arg)
         {
@@ -1122,6 +1137,9 @@ namespace Parsek.TestCommands
         {
             var system = Contracts.ContractSystem.Instance;
             if (system == null || system.Contracts == null) return null;
+            string packType = PackContractTypeOf(arg);
+            if (packType != null)
+                return ContractPackLive.Instance?.FirstOffered(packType);
             bool firstOffered = IsFirstOfferedContractArg(arg);
             for (int i = 0; i < system.Contracts.Count; i++)
             {
