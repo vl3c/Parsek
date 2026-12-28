@@ -1357,3 +1357,13 @@ downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releas
 sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
 gamedataFolders = ["ConformalDecals"]
 gamedataRoot = "ConformalDecals-0.4.2/GameData"
+
+[losket]
+# Losket 1.2.4 (Wylgrif, code MIT): scorch, soot and dust on parts (GhostMarks). The zip is the one CKAN
+# lists, and its DLL is the tagged source (built and compared 2026-12-28). It needs only Module Manager.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.4"
+downloadUrl = "https://github.com/Wylgrif/Losket/releases/download/v1.2.4/Losket1.2.4.zip"
+sha256 = "6c160eb666640f17c9eb2b58ddc4dee0e9afe7e3786df436a08af2164a23dcdd"
+gamedataFolders = ["Losket"]

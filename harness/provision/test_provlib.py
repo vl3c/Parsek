@@ -232,8 +232,8 @@ class ModdedRestockProfileTests(unittest.TestCase):
 
 class ModdedRealchuteProfileTests(unittest.TestCase):
     """modded-realchute (todo REALCHUTE-SUPPORT, lane PP-16) is modded-restock plus
-    EXACTLY the pinned RealChute optional mod, appended after modded-restock's own
-    optional mods. Any other difference would make a RealChute parity verdict say
+    EXACTLY the pinned RealChute and Losket optional mods, appended after
+    modded-restock's own optional mods. Any other difference would make a RealChute parity verdict say
     something about another install change, so the profiles are compared key for key
     and can only drift on purpose."""
 
@@ -241,14 +241,14 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
             return tomllib.load(fh)
 
-    def test_modded_realchute_adds_exactly_the_realchute_pin(self):
+    def test_modded_realchute_adds_exactly_its_two_pins(self):
         mr = self._load("modded-restock.toml")
         rc = self._load("modded-realchute.toml")
-        self.assertEqual(mr["optionalMods"], rc["optionalMods"][:-1])
-        last = rc["optionalMods"][-1]
-        self.assertEqual("RealChute", last["name"])
-        self.assertEqual("realchute", last["pin"])
-        self.assertTrue(last["required"])
+        self.assertEqual(mr["optionalMods"], rc["optionalMods"][:-2])
+        added = rc["optionalMods"][-2:]
+        self.assertEqual([("RealChute", "realchute"), ("Losket", "losket")],
+                         [(o["name"], o["pin"]) for o in added])
+        self.assertTrue(all(o["required"] for o in added))
         self.assertNotIn("RealChute", rc["devSourcedMods"])
 
     def test_modded_realchute_matches_modded_restock_everywhere_else(self):

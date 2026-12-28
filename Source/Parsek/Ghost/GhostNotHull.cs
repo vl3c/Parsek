@@ -6,7 +6,8 @@ namespace Parsek
 {
     /// <summary>
     /// What hangs below a ghost without being its hull: a Waterfall effect instance (a lamp's beam
-    /// is light), a decal's second drawing of a hull mesh (<see cref="GhostDecal"/>) and the flight
+    /// is light), a decal's or a scorch mark's second drawing of a hull mesh (<see cref="GhostDecal"/>,
+    /// <see cref="GhostMarks"/>) and the flight
     /// camera's own rig, which a watched ghost carries. The reentry fire leaves them out. A leaf on purpose: everything that draws on a ghost's meshes may ask it.
     /// </summary>
     internal static class GhostNotHull
@@ -20,9 +21,15 @@ namespace Parsek
         /// <summary>The object that draws a decal over one hull mesh.</summary>
         internal const string DecalObjectName = "ghost_decal";
 
-        /// <summary>A Waterfall effect instance or a decal: drawn on the ghost, no hull of it.</summary>
+        /// <summary>The object that draws a scorch, soot or dust mark over one hull mesh.</summary>
+        internal const string MarkObjectName = "ghost_mark";
+
+        /// <summary>A second drawing of a hull mesh: with the mesh switched off it must be off too.</summary>
+        internal static bool IsOverlayObjectName(string name) => name == DecalObjectName || name == MarkObjectName;
+
+        /// <summary>A Waterfall effect instance, a decal or a mark: drawn on the ghost, no hull of it.</summary>
         internal static bool IsExtraObjectName(string name)
-            => name == DecalObjectName || IsWaterfallFxObjectName(name);
+            => IsOverlayObjectName(name) || IsWaterfallFxObjectName(name);
 
         /// <summary>Whether a transform is or sits under an extra (below <paramref name="stopAt"/>).</summary>
         internal static bool IsUnderExtra(Transform t, Transform stopAt)

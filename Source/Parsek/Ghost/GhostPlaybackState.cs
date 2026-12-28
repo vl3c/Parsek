@@ -372,6 +372,8 @@ namespace Parsek
         internal GhostKerbal[] ghostKerbals;
         /// <summary>The ghost is one kerbal on EVA, not a vessel with one aboard.</summary>
         internal bool kerbalAlone;
+        // The ghost's scorch, soot and dust (GhostMarks), found the same way.
+        internal GhostMarks[] marks;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;
@@ -463,6 +465,7 @@ namespace Parsek
             evaRagdoll = false;
             ghostKerbals = null;
             kerbalAlone = false;
+            marks = null;
             heatInfos = null;
             nozzleGlows = null;
             nozzlePoses = null;

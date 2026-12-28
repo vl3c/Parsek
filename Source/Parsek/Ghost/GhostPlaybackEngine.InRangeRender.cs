@@ -693,6 +693,9 @@ namespace Parsek
 
             // Kerbals move between events, and in recordings without any.
             GhostKerbalAnimator.Apply(state, traj, ut, GhostPlaybackLogic.ReplayWouldPlant);
+
+            // Scorch, soot and dust grow between events too.
+            GhostMarks.Apply(state.ghost, ref state.marks, ut, state.lastRenderDistance);
         }
 
         /// <summary>The FX teardown of a suppressed frame in <see cref="ApplyFrameVisuals"/>:

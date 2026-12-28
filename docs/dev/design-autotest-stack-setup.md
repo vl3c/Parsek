@@ -442,7 +442,7 @@ it with `provision.py --profile modded-restock`; a spec selects it with
 byte-identical `Parsek.dll` admission rule. The D17 registry dimension stays
 `modded-compat`'s.
 
-`modded-realchute.toml` (2026-12-20, todo REALCHUTE-SUPPORT) is `modded-restock` plus one
+`modded-realchute.toml` (2026-12-20, todo REALCHUTE-SUPPORT; since 2026-12-28 with Losket 1.2.4 for lane PP-151) is `modded-restock` plus one
 pinned optional mod, `RealChute` (pin `realchute`: RealChute 1.4.10.1, the whole
 `GameData/RealChute` folder with its `Patches`, so the install plays CKAN's RealChute and
 RealChuteForStock packages together), appended after modded-restock's own optional mods,

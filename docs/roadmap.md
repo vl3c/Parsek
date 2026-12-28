@@ -737,6 +737,7 @@ Done:
   replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
+- **Scorch marks, soot and dust** (1.0.7) - Losket's marks grow on a replayed ship along its flight.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).

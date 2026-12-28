@@ -739,6 +739,16 @@ name = "Parsek.GhostDecalCopies"
 default = "process"
 reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
 
+[[type]]
+name = "Parsek.LosketBinding"
+default = "process"
+reason = "the members of the installed mod Losket, looked up once by name; the loaded assemblies do not change"
+
+[[type]]
+name = "Parsek.GhostMarkSource"
+default = "process"
+reason = "the marks planned for a recording, each stamped with the RecordingStore.StateVersion it was read at and capped at MaxPlans"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
