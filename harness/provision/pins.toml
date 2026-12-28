@@ -1430,6 +1430,42 @@ downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
 
+[deepfreeze]
+# DeepFreeze Updated 1.33.0.3 (linuxgurugamer): kerbals frozen in cryo parts (todo
+# DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). CC-BY-NC-SA-4.0, so its files are never committed here.
+# Source read before the pin; hash equal to CKAN's recorded digest. It needs Community Resource
+# Pack, Background Resources, ClickThroughBlocker and ToolbarController; the agencies folder CKAN
+# installs beside it carries flags only. 23329460 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.33.0.3"
+downloadUrl = "https://github.com/linuxgurugamer/DeepFreezeUpdated/releases/download/1.33.0.3/DeepFreezeContinued-1.12.5-1.33.0.3.zip"
+sha256 = "02dce49e33fbf10c92f490358a57927f40909e29f306737a80ca410c1d753893"
+gamedataFolders = ["REPOSoftTech/DeepFreeze"]
+
+[backgroundresources]
+# Background Resources 0.18.0.0, the plugin DeepFreeze needs, out of the TAC Life Support 0.18.0.0
+# zip (KSP-RO); the life support itself stays in the zip. 5269290 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.18.0.0"
+downloadUrl = "https://github.com/KSP-RO/TacLifeSupport/releases/download/v0.18.0.0/TacLifeSupport_V0.18.0.zip"
+sha256 = "1a69554df40972b26f1bd39abc882e11bece2198a7f47b80313a37dea741d56b"
+gamedataRoot = "TacLifeSupport_0.18.0.0/GameData"
+gamedataFolders = ["REPOSoftTech/BackgroundResources"]
+
+[usilifesupport]
+# USI Life Support 112.0.1 (Umbra Space Industries): its CryoTank keeps kerbals frozen (same todo).
+# GPL-3.0 code, models all rights reserved. Hash equal to CKAN's recorded digest. This pin owns
+# USITools and the Community Resource Pack and Category Kit of the install that takes it, so it
+# cannot stand beside [usiexploration] or [usitools]. 6807341 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/USI-LS/releases/download/v112.0.1/USI-LS_112.0.1.zip"
+sha256 = "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b"
+gamedataFolders = ["UmbraSpaceIndustries/LifeSupport", "000_USITools", "CommunityResourcePack", "CommunityCategoryKit"]
+
 [shabby]
 # Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] needs; it uses the
 # Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.

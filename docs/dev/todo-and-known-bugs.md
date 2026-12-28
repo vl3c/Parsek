@@ -168,20 +168,15 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28: build it with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, after the current bug fixes; OPEN]
+## ~~DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28, live-proven the same day by lane FRZ-1 (`2026-12-28_2155`)]
 
-A frozen kerbal is in no seat and in no crew list. Who is frozen, and in which ship and part, stands only in the mod's own save node (`DFGameSettings`, by kerbal name, with the ship's guid and the part's flight id).
+A kerbal frozen by DeepFreeze, or by the CryoTank of USI Life Support, is in no seat and in no crew list. DeepFreeze keeps him in a save node of its own, the CryoTank in the part.
 
-- **He counts as dead.** `KerbalsModule.InferCrewEndState`: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` then holds him for good (until his respawn date with respawn on). Thawing him in a later flight, or recovering the ship later, does not lift the hold: the crew dialog refuses him and he has a stand-in. It is the usual way to use the mod: freeze the crew, leave the ship in orbit, end the recording. A flight that ends recovered, or that thaws him again, is right, as long as the ship does not split (undock, decouple) while he is frozen: then no piece's start crew names him, the split has no hand-over for him, and he is held with no end even when the ship is recovered.
-- **After a rewind he is not aboard.** The recorded ship comes back from an end snapshot without him, and the mod's list is that of the save the rewind went back to. Where that list has him frozen and the recorded flight thawed him, he is seated while the roster still has him `Unowned` and `Dead`.
-- **A Re-Fly can kill him.** `PostLoadStripper` and the other removals call `Vessel.Die()`, which fires `onVesselWillDestroy`; the mod then kills everyone frozen in that ship. Parsek hears nothing of it (crew events are suppressed there).
-- **The freeze itself is not recorded:** nothing on the Timeline. In the cabin view of a watched ship his seat goes empty from then on (`CrewSeatingTracker` reads the seats). The Cryofreezer's outside doors, which move only with JSI Advanced Transparent Pods installed, stay shut on replays.
-
-What works: Parsek's replays have no freezer the mod could find, so it neither freezes, thaws nor kills on them, and Glykerol is an ordinary resource, so supply routes carry it.
-
-USI Life Support's CryoTank (`ModuleCryoFreezer`) has the same fault. It has no entry in that list: it saves the frozen kerbals' names in the part (`KerbalName`, split by `|`), so the ship's snapshot holds them, takes them out of the part and sets them `Missing`, not `Unowned` and `Dead` (read 2026-12-28).
-
-Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, found by name). At the end of a recording a kerbal frozen in that ship is aboard, not dead, which needs a mark on the recording, since the end crew alone cannot tell him from one who left. When Parsek puts a recorded ship back, it gives the mod's list its entry back under the new ship's guid and part id; when it removes a ship, it takes the entries out first. The first point overlaps with "a kerbal taken out on the pad while a recording runs counts as dead", filed for the mod Crew Manifest (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, PR 3952): that one left the ship and is free, a frozen one is still aboard, so decide both in one place: `KerbalsModule.ApplyTakenOutAlive`, in `PopulateCrewEndStates` (built 2026-12-28 for the first case). A frozen kerbal gets no entry there, because the mod sets him `Unowned` and `Dead`, or `Missing`. Needs the mod and BackgroundResources in a test install, and one lane (freeze, end the recording, rewind, watch the ship come back, thaw).
+- **He counted as dead** when the recording ended: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` held him for good, and neither a later thaw nor the recovery of the ship lifted it.
+- **After a rewind he was not aboard** the ship that came back.
+- **A Re-Fly or a rewind could kill him:** `Vessel.Die()` fires `onVesselWillDestroy`, and DeepFreeze then kills everyone frozen in that ship.
+- Fix: a ship snapshot notes who is frozen aboard (`PARSEK_FROZEN_CREW`), so he reads as crew of that ship everywhere; Parsek frees him before it removes a ship and freezes him again on the ship it brings back. Rules and code: `design-frozen-kerbals.md`.
+- Still open, looks only: the seat of a frozen kerbal is empty in the cabin view, and the Cryofreezer's outside doors (with JSI Advanced Transparent Pods) stay shut on replays. A flight saved earlier with a DeepFreeze kerbal frozen at its end still counts him as lost.
 
 ---
 
@@ -955,12 +950,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## WATCH-ALTIMETER-READS-THE-CAMERA: in a far watch and a Mission Rewatch stock's altimeter reads too high near the ground [FOUND 2026-12-28 in lane KER-3's pad picture, run `2026-12-28_1709`; low; OPEN]
+## ~~WATCH-ALTIMETER-READS-THE-CAMERA: in a far watch and a Mission Rewatch stock's altimeter reads too high near the ground~~ [FOUND 2026-12-28 in lane KER-3's pad picture, run `2026-12-28_1709`; low; FIXED 2026-12-28, unit tests, lane MRW-32 `2026-12-28_2237`]
 
-- On the pad in the countdown the altimeter reads about 84 m. The ship stands at 74.6 m there: the same ship on the same pad in the host's save (`b1-pad-craft`) is at 74.58 m, which is what a player flying it sees.
-- Cause: the altimeter reads the active vessel, the camera drone, which is held at least 20 m above the terrain (`FarWatchController.ApplyFloor`, design 6.3): 64.8 m of terrain plus 20. Higher up the drone is at the ship's own place and the altimeter is right. Under time warp the floor grows, up to 1 km, so a landed ship can read up to 1 km too high (by the formula, not seen).
-- The vertical speed gauge should be off in the same places, since the floor takes out the drone's downward speed; not measured. The cabin view's instruments and Kerbal Engineer read the ship and are right.
-- Direction: give the two stock gauges the watched ship's values (`FarWatchController.TryReadWatchedShip`) while they draw, as `KerbalEngineerWatchPatches` does for the mod.
+- On the pad in the countdown the altimeter read about 84 m. The ship stands at 74.6 m there: the same ship on the same pad in the host's save (`b1-pad-craft`) is at 74.58 m, which is what a player flying it sees.
+- Cause: stock's gauges read the active vessel (decompiled 1.12.5: `AltitudeTumbler`, `VerticalSpeedGauge`, `SpeedDisplay`, `NavBall`, `ThrottleGauge`), which is the camera drone. It is held at least 20 m above the terrain (`FarWatchController.ApplyFloor`, design 6.3): 64.8 m of terrain plus 20. Under time warp the floor grows, up to 1 km, so a landed ship could read up to 1 km too high. Higher up the drone is at the ship's own place and all but the throttle were right.
+- Beside it: under the floor the drone has no downward speed, so the vertical speed gauge, the navball speed and the prograde mark lost it in the last metres of a landing. The throttle gauge showed the drone's throttle at any height.
+- Fix (`FarWatchGaugePatches.cs`): while a gauge draws, the drone's fields hold the watched ship's values (`LentVesselFields`, shared with the Kerbal Engineer patches), given back at once. Where the follow reads no ghost (past a recording's end, between loop copies) a ship held on its spot reads its last place at rest and a coasting one the drone, which flies its orbit; before this the Kerbal Engineer readouts stood still there. Design: `design-far-watch.md` 12.1.
+- Left as it is: the G-force gauge (a recording has no G-force), the atmosphere gauge (it reads the air at the camera, 20 m off at 1x), the speed against a target, and the flight in a near watch, where the gauges belong to the player's own ship.
+- Tests: `FarWatchGaugeTests`; lane MRW-32 reads the altimeter on the pad and in the climb, FW-22 in a coast past a recording's end and MRW-22 on a part at rest (`2026-12-28_2240`, `2026-12-28_2245`), all green.
 
 ---
 
