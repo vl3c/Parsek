@@ -1185,7 +1185,7 @@ gamedataFolders = ["SpaceDust"]
 # ---------------------------------------------------------------------------
 # Sterling Systems, launch pads, the Raidernick packs and smaller part packs (2026-12-28, todo
 # STERLING-AND-SMALL-PACKS), of modded-sterling, modded-raidernick and modded-usi. Every plugin in
-# them has public source, which was read. Each zip hashed to the digest CKAN records for it when it
+# them has public source; what Parsek follows of it was read. Each zip hashed to the digest CKAN records for it when it
 # was downloaded. None of their files is ever committed here. ModuleManager and B9PartSwitch copies
 # the zips bundle stay in the zips.
 # ---------------------------------------------------------------------------

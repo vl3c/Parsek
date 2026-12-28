@@ -636,7 +636,7 @@ Todo STERLING-AND-SMALL-PACKS, installs `modded-sterling` and `modded-raidernick
 ReStock's converters (`ModuleRestockISRUAnimation`) are in the ReStock section below.
 
 - Heat, stored charge and the like (ThermalPower, StoredCharge, WasteHeat of the Community Resource Pack) are never supply route cargo, as electricity is not. The rule is by weight and transfer mode, not by name: `docs/parsek-logistics-supply-routes-design.md` 19.4, the transferability rule.
-- Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, FASA, Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets needed no code of their own beyond Animated Decouplers. HabTech Robotics 1.0.1 is the same plugin, byte for byte, that HabTech2's zip bundles, so lanes PP-62 to PP-65 cover it.
+- Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, FASA, Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets needed no code of their own beyond Animated Decouplers. HabTech Robotics 1.0.1 is the same part folder, byte for byte, that HabTech2's zip bundles, so lanes PP-62 to PP-65 cover it.
 
 Known gaps:
 
