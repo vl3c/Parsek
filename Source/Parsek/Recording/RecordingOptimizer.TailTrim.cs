@@ -993,6 +993,7 @@ namespace Parsek
             // Dropped, not moved onto the end: a kerbal who changed seats in the cut-off part never
             // sat there while the replay shows the ship.
             CrewSeatingList.TrimPastUT(rec.CrewSeatings, newEndUT);
+            CrewTakenOutList.ClampPastUT(rec.CrewTakenOutAlive, newEndUT);
 
             // Invalidate cached stats
             rec.CachedStats = null;
