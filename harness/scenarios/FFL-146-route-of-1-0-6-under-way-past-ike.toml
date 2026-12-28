@@ -3,7 +3,7 @@ id = "FFL-146-route-of-1-0-6-under-way-past-ike"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE SAVED BY 1.0.6 WITH ITS SHIP UNDER WAY FINISHES THAT RUN AS IT LEFT, AND FLIES THE NEXT BY THE RULES OF 1.0.7.
-# AUTHORED 2026-12-28, not flown yet.
+# AUTHORED 2026-12-28, flown green the same day at the first attempt (2026-12-28_1520).
 #
 # RULE (owner, 2026-12-23 21:04): "A run already under way is finished as it was started." The next launch takes the new
 # timing. Until 2026-12-28 a route saved no date for the rules of 1.0.7, so the ship under way jumped to the new path at the
@@ -30,11 +30,11 @@ tier = "operator"
 #   2 explicit-UT waits only.                  3 dwells: about 48 and 43 game s at 10x round each dock.
 #   4 22,350,000 game s at 100000x from the Space Center (about 225 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator, not measured yet. 9 flight_efficiency.py owed.
+#   8 tier operator, 390 s wall. 9 the two warps at 100000x are most of it.
 # =====================================================================================
 description = "A save as 1.0.6 wrote it (preset forged-old-route-kerbin-past-ike-duna-base): a supply route to a Duna base past Ike with its ship under way. The run ends as it left and is paid once; the next one flies by the rules of 1.0.7 and is paid once."
 instanceProfile = "stock-minimal"
-tags = ["FFL-146", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "ike", "docking", "save-compat"]
+tags = ["FFL-146", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "ike", "docking", "save-compat", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

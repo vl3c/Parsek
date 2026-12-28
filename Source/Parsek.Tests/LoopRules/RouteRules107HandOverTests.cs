@@ -166,6 +166,60 @@ namespace Parsek.Tests.LoopRules
             Assert.True(nextUT >= endUT, nextUT.ToString("F0", IC));
         }
 
+        // KNOWN GAP (todo ROUTES-KEEP-RULES-OF-1-0-6): a route with several ships saves the clock of them all, which matches no loop
+        // of one ship, so its ships under way at the update go onto the new path at once.
+        // catches: a dock of either ship lost or paid twice at the update; the gap closed without this test turned round.
+        [Fact]
+        public void ARouteWithTwoShipsUnderWay_IsPaidOnceForEach_ThoughTheyChangePath_KnownGap()
+        {
+            // The docks of three flights' time, by a route saved by 1.0.6 and loaded with two ships under way, or by one left alone.
+            List<double> Docks(bool update)
+            {
+                Reset();
+                MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+                RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
+                    { ActualDebited = new Dictionary<string, double> { { "LiquidFuel", 10.0 } }, OriginVesselPid = 77u };
+                RouteOrchestrator.DeliveryRowEmitterForTesting = (r, ut, e, cycleId, stop, bump) =>
+                    RouteEventLog.Add(new RouteEvent
+                        { Type = RouteEventType.RouteCargoDelivered, UT = ut, RouteId = r.Id, RouteCycleId = cycleId, RouteStopIndex = stop });
+                Route route = Over(Duna3);
+                RouteStore.AddRoute(route);
+                RouteOrchestrator.SetClockRate(1000.0);
+                double firstUT = GhostPlaybackLogic.NextLoopLaunchUT(RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value, 1.0), clock = firstUT - 1e6;
+                void Fly(double toUT)
+                {
+                    for (; clock < toUT; clock += 5e5)
+                        RouteOrchestrator.Tick(clock, env);
+                }
+                Fly(firstUT + 2e6);
+                GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, clock).Value;
+                Assert.Equal(2, unit.Ships.Count);
+                double secondUT = unit.Ships.NextLaunchUT(clock);
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(unit.Ships[0], clock, out _, out double firstEndUT));
+                Assert.True(secondUT + 2e6 < firstEndUT, "the two ships are never under way together");
+                Fly(secondUT + 1e6);
+                if (update)
+                {
+                    Assert.True(double.IsNaN(route.LoopRules107FromUT), "the save names the rules of 1.0.7");
+                    var node = new ConfigNode("PARSEK");
+                    RouteStore.SaveRoutesTo(node);
+                    RouteStore.LoadRoutesFrom(node);
+                    RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, clock);
+                    route = RouteStore.CommittedRoutes.Single();
+                    unit = RouteOrchestrator.ResolveLoopUnit(route, clock).Value;
+                    Assert.Null(unit.EarlierRun);
+                    Assert.True(unit.ReaimPlan.Value.LandingTurnEligible);
+                }
+                Fly(firstUT + 3.0 * (firstEndUT - firstUT));
+                return Delivered();
+            }
+
+            List<double> alone = Docks(false), updated = Docks(true);
+            Assert.True(alone.Count >= 4, string.Join(" ", alone.Select(d => d.ToString("F0", IC))));
+            Assert.Equal(alone.Select(d => d.ToString("F0", IC)), updated.Select(d => d.ToString("F0", IC)));
+        }
+
         // Under way on the launch after the first, at that part of it, on 1.0.6.
         private Route UnderWay(string name, double part, out GhostPlaybackLogic.LoopUnit old, out double launchUT, out double endUT, out double loadUT)
         {
