@@ -685,13 +685,14 @@ namespace Parsek.Reaim
                 : Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
                 - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
 
-        private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece] != null && !tie.IsExact;
+        // A moon that has no say in the launch is measured as one the ship is not aimed at, or the day it leaves would change.
+        private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece]?.LimitsTheLaunch == true && !tie.IsExact;
 
         /// <summary>True when no moon is out of reach of the burn a ship may make on its coasts to and from it.</summary>
         internal bool ReachesItsMoons(TourAim aim)
         {
             for (int i = 0; i < Plan.Pieces.Count; i++)
-                if (Plan.MoonAims[i] != null && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
+                if (Plan.MoonAims[i] != null && Plan.MoonAims[i].LimitsTheLaunch && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
                     return false;
             return true;
         }

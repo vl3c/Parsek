@@ -91,6 +91,7 @@ namespace Parsek.Tests.LoopRules
             Flown("KSC to Mun station, by a low orbit", "kerbin-ground-orbit-mun-station"),
             Flown("KSC, two Duna stations", "kerbin-two-duna-stations"),
             Flown("KSC, Duna station, Ike station", "kerbin-duna-station-ike-station"),
+            Flown("KSC past Ike straight to Duna base", "kerbin-past-ike-duna-base"),
         };
 
         /// <summary>The stock examples that have a flight: the name on the page, the first flight of it, and the heights of the

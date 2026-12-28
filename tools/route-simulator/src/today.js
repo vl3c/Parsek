@@ -927,7 +927,7 @@ const GAME = {
     st: "Built: no lap is left out or added while the lander is away.",
   },
   "past-a-far-moon": {
-    st: "Built for one moon passed before a level station round its planet. The picture shows the path past the moon in a simple form.",
+    st: "Built for one moon passed before a level station round its planet, or before a landing on it. The picture shows the path past the moon in a simple form.",
   },
   "fits-no-rule": {
     old: "Turns every part near a planet and aims the paths round the Sun anew, for a launch that fits cleanly. This picture still shows the older game: flown as recorded, with the planets where they happen to be.",
@@ -1039,12 +1039,15 @@ function today(R, l, i, text) {
     return "As recorded. After added or left out laps it first circles until its place is under it: less than a lap in a level orbit.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// a way in past a moon, then down to the ground of its planet
+const PASSES =
+  "Turns the way in so that the ship lands on its place, and meets the moon with a small burn on the way to it and one on the way from it. Past a moon that goes round at its own pace it arrives up to one lap of the moon later.";
 // what the table of the page says about trip i: today's rule, and how much of the ideal one is built
 function game(R, l, i, id) {
   const { old = "Not worked out.", st } = GAME[id],
     ground = oldByGround(R);
   return {
-    old: !GAME[id].old || l.tour ? old : today(R, l, i, old),
+    old: l.past && l.Y.g ? PASSES : !GAME[id].old || l.tour ? old : today(R, l, i, old),
     st: ground && i < 2
       ? "Built, for looped missions too, for a flight from one station by the ground to another. A third station is not timed."
       : oldDown(R)
