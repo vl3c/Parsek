@@ -79,6 +79,18 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## REFLY-START-STRANDS-THE-OTHER-SHIPS-CREW: a Re-Fly removes the other crewed ship and leaves its kerbals without one; on Moderate or Hard they can die [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial, not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
+
+- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard (`docs/parsek-rewind-to-separation-design.md`); its removal is silent.
+- What the code does: `PostLoadStripper.StripVessel` and the disabled-slot strip (`RewindInvoker.SlotStrip.cs`) call `Vessel.Die()` with the crew still aboard, under `SuppressionGuard.Crew` only. That guard hides the events from Parsek; it does not protect the kerbals. No crew rescue runs on the Re-Fly start (`CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly).
+- A loaded ship (decompiled 1.12.5): its kerbals stay Assigned with no ship. Stock's next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). After that `ProtoCrewMember.CheckRespawnTimer` kills them when `MissingCrewsRespawn` is off (Moderate and Hard). The end spawn rescues a Missing kerbal, but takes a Dead one off the ship.
+- An unloaded ship: `Vessel.Die()` calls `MurderCrew()`, so they are Dead at once and a career pays the reputation loss. Whether a sibling is ever unloaded at the strip is not checked; right after a separation it stands beside the flown ship.
+- Same two faults as RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA (its suborbital half) and CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW, both fixed on their own paths only.
+- Not covered: the `refly-split-crewed-*` fixtures have crew respawn on, so Bill and Bob come back Assigned either way.
+- To do: confirm it first, a Re-Fly beside a crewed ship on a save with crew respawn off, one save early in the Re-Fly and more than 2000 s before the other ship's recording ends. Then remove both kinds of ship through `ClaimedVesselRemoval.Remove`, which takes the crew off and sets them Available.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
