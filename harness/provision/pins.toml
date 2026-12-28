@@ -1145,6 +1145,38 @@ downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/downloa
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
 
+[starshipexpansion]
+# Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
+# Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
+# only in the release zip; its code equals the source at the tag (compared 2026-12-28).
+# 647045991 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.0"
+downloadUrl = "https://github.com/Kari1407/Starship-Expansion-Project/releases/download/v3.4.0/Starship-Expansion-Project-3.4.0.zip"
+sha256 = "0c3f862f5766e6032962d0a2f9540108c225f09565f935e3f2d5bcfa17142779"
+gamedataFolders = ["StarshipExpansionProject"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs), the shader loader Starship Expansion Project needs.
+# GPL-3; the plugin equals the source at tag 0.4.2 (compared 2026-12-28), the hash CKAN's.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[communityresourcepack]
+# CommunityResourcePack 112.0.1 alone, out of the USI Exploration Pack zip (the usiexploration
+# pin), which the cache already holds. For an install that takes no other mod of that zip.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/ExplorationPack/releases/download/v112.0.1/ExpPack_112.0.1.zip"
+sha256 = "438bb531167116a14c74e394f231cae7f8064d0ba26c96c7b62012d91d0e551c"
+gamedataFolders = ["CommunityResourcePack"]
+
 [starshiplaunchexpansion]
 # Starship Launch Expansion 0.5 (SAMCG14), the launch tower. All Rights Reserved: nothing of it is
 # in this repository. GitHub has no release zip, so this is the repository's archive at the 0.5

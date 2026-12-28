@@ -11595,6 +11595,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-65-part-parity-stations-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-stations (todo STATION-PACKS): the plumes, thruster puffs, heat glow and lamp light of PP-62's packs beside their Parsek ghosts on a test stand in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-70-part-parity-firespitter-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-planes (todo FIRESPITTER-WINGS): Firespitter's flap, slat, air brake, tilting engines and control surfaces pressed for real and photographed through their motion beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (195 s)",
         "PP-71-part-parity-firespitter-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-planes (todo FIRESPITTER-WINGS): the end poses of Firespitter's flap, slat, air brake and tilting engines beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (135 s)",
+        "PP-121-part-parity-starship-ship.toml": "tier=operator by PURPOSE, NOT debt: PP-70's shape on modded-starship (todo STARSHIP-EXPANSION-REPLAY): Starship Expansion Project's flaps, doors and control surfaces pressed for real and photographed through their motion and at their end poses, and its engines, thrusters and lamps at work, beside their Parsek ghosts in LKO over source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, NEVER FLOWN",
         "PP-122-part-parity-starship-tower.toml": "tier=operator by PURPOSE, NOT debt: PP-70's shape on modded-starship (todo STARSHIP-EXPANSION-REPLAY): the launch tower of Starship Launch Expansion, its trolley, arms, pushers and stabilizers moved for real and photographed through their motion and at their end poses beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step each; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, NEVER FLOWN",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
@@ -23246,12 +23247,21 @@ class PartParityFirespitterPoseLanesShapeTests(unittest.TestCase):
 
 
 class PartParityStarshipLanesShapeTests(unittest.TestCase):
-    """PP-122 (todo STARSHIP-EXPANSION-REPLAY): the launch tower, in motion and at the end poses,
-    report-only. It also requires one piece that reached its pose and wrote its event."""
+    """PP-121 and PP-122 (todo STARSHIP-EXPANSION-REPLAY): the ship and its launch tower, in motion,
+    at the end poses and, the ship, at work, report-only. Both also require one piece that reached
+    its pose and wrote its event."""
 
     INFO = "[Parsek][INFO][PartParity] "
     # Lane -> (mod folder, [(label, axis, run steps)], the lines of the pressed poses).
     LANES = {
+        "PP-121-part-parity-starship-ship.toml": (
+            "StarshipExpansionProject",
+            [("pp121mo", "motion", 1), ("pp121st", "states", 1), ("pp121fx", "fx", 2)],
+            [INFO + "case sep.25.ship.aft.left.flap--default--motion-deployed-m0p0--1a2b3c4d: pose "
+             "ModuleSEPControlSurface.deployAngle moved for 1s at 58.4 frames a game second, "
+             "steps=tick poseEvents=1",
+             "[Parsek][INFO][GhostWaterfallPlume] Waterfall plume plan 'SEP.25.BOOSTER.CLUSTER': "
+             "drawn modules=4 outer: effects=3"]),
         "PP-122-part-parity-starship-tower.toml": (
             "StarshipLaunchExpansion", [("pp122mo", "motion", 1), ("pp122st", "states", 1)],
             [INFO + "case sle.ss.olit.mz--default--motion-deployed-m0p0--1a2b3c4d: pose "
@@ -23301,8 +23311,8 @@ class PartParityStarshipLanesShapeTests(unittest.TestCase):
                 for pin, line in zip(required, lines):
                     self.assertEqual([line], [x for x in lines if re.search(pin, x)])
                 for line in poses:
-                    self.assertFalse(any(re.search(p, line.replace("poseEvents=1", "poseEvents=0"))
-                                         for p in required))
+                    empty = line.replace("poseEvents=1", "poseEvents=0").replace("modules=4", "modules=0")
+                    self.assertFalse(any(re.search(p, empty) for p in required))
 
 
 class PartParityProceduralLanesShapeTests(unittest.TestCase):

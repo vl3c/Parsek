@@ -781,7 +781,7 @@ Todo STARSHIP-EXPANSION-REPLAY. Read 2026-12-28 from both repositories (ship mod
 
 Known gaps. The arms move on a replay only when the tower belongs to the recorded flight: a tower of an earlier flight is another ship. The Raptors' outward splay, a plume colour switched in flight, engines taken off in flight, and flaps told in flight to ignore pitch, yaw or roll are not followed.
 
-**Status:** xUnit-proven (`StarshipPoseTests`, `StarshipBoosterTests`). The in-game cells `ModPartPoses` play every flap and tower piece against the module's own formula and the game's own animation. Lane PP-122 on the install `modded-starship` is not flown yet; PP-121 is not written into the repository before the ship mod is pinned.
+**Status:** xUnit-proven (`StarshipPoseTests`, `StarshipBoosterTests`). The in-game cells `ModPartPoses` play every flap and tower piece against the module's own formula and the game's own animation. Lanes PP-121 and PP-122 on the install `modded-starship` are not flown yet.
 
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.

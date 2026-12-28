@@ -331,7 +331,8 @@ class PartPackProfileTests(unittest.TestCase):
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
-        "modded-starship": ["starshiplaunchexpansion"],
+        "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
+                            "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -348,7 +349,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
                        "000_TexturesUnlimited"},
-        "modded-starship": {"StarshipLaunchExpansion"},
+        "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
+                            "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
     }
 
     def _load(self, name):

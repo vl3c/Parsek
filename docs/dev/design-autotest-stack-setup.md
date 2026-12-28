@@ -600,9 +600,11 @@ profile of its own because the mod removes stock's strategies, which the strateg
 stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
 
 `modded-starship.toml` (2026-12-28, todo STARSHIP-EXPANSION-REPLAY) is `modded-restock` plus Starship
-Launch Expansion 0.5, the launch tower. The mod has no release zip on GitHub, so its pin takes the
-repository's own archive at one commit (16 MB); `gamedataRoot` names the folder inside it. The ship mod,
-Starship Expansion Project, joins it once its release zip has been compared with its source and hashed.
+Expansion Project 3.4.0 (about 1.8 GB unpacked) and Starship Launch Expansion 0.5, the launch tower. The
+tower mod has no release zip on GitHub, so its pin takes the repository's own archive at one commit
+(16 MB); `gamedataRoot` names the folder inside it. The ship mod needs Shabby 0.4.2,
+KSPCommunityPartModules (`modded-rockets`' pin), CommunityResourcePack (its own pin on the USI
+Exploration Pack zip) and the dev install's Waterfall.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
 50540. Lanes PP-121 and PP-122.
 

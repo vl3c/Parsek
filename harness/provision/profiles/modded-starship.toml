@@ -3,14 +3,12 @@ name = "modded-starship"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-starship"   # created by CLONE
 
-# modded-starship = modded-restock PLUS Starship Launch Expansion (2026-12-28, todo
-# STARSHIP-EXPANSION-REPLAY), pinned in pins.toml. The part ghost parity lanes PP-121 and PP-122
+# modded-starship = modded-restock PLUS Starship Expansion Project and its launch tower,
+# Starship Launch Expansion (2026-12-28, todo STARSHIP-EXPANSION-REPLAY), pinned in pins.toml. The part ghost parity lanes PP-121 and PP-122
 # photograph the moving parts beside their ghosts.
 #
-# WHAT IT NEEDS. ModuleManager and B9PartSwitch: the dev install's.
-#
-# THE SHIP MOD, Starship Expansion Project, joins this profile with what it needs once its release
-# zip has been compared with its source and hashed.
+# WHAT THEY NEED. ModuleManager, Harmony, B9PartSwitch, KSPCommunityFixes and Waterfall: the dev
+# install's. KSPCommunityPartModules, CommunityResourcePack and Shabby: pinned.
 #
 # EVERY other key is modded-restock's, byte for byte in meaning, as on modded-planes.
 # test_provlib.PartPackProfileTests asserts it key for key.
@@ -73,6 +71,35 @@ name = "StarshipLaunchExpansion"
 required = true
 pin = "starshiplaunchexpansion"
 reason = "Owner request 2026-12-28: Starship Launch Expansion 0.5, the launch tower; lane PP-122."
+
+[[optionalMods]]
+name = "StarshipExpansionProject"
+required = true
+pin = "starshipexpansion"
+reason = "Owner request 2026-12-28: Starship Expansion Project 3.4.0, the ship and its booster; lane PP-121."
+
+[[optionalMods]]
+name = "KSPCommunityPartModules"
+required = true
+pin = "kspcommunitypartmodules"
+reason = "Required by Starship Expansion Project."
+
+[[optionalMods]]
+name = "CommunityResourcePack"
+required = true
+pin = "communityresourcepack"
+reason = "Required by Starship Expansion Project."
+
+[[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "Required by Starship Expansion Project: its shader loader."
+
+[[optionalMods]]
+name = "Waterfall"
+required = true
+reason = "The dev install's Waterfall, which Starship Expansion Project draws its plumes with."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
