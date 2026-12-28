@@ -538,12 +538,15 @@ namespace Parsek
         /// (<c>SpaceCenter/LaunchPad/Facility/mainBuilding</c>, the key of a FacilityDestruction /
         /// FacilityRepair) rather than an upgradeable facility (<c>SpaceCenter/LaunchPad</c>, the
         /// key of a FacilityUpgrade). Stock's <c>ScenarioDestructibles.GetFacility</c> splits a
-        /// building id at its second '/', so two or more separators mean a building.
+        /// building id at its second '/', so two or more separators mean a building. So does the id
+        /// of a building a mod added (<see cref="AddedBuildings"/>), which has no level either.
         /// </summary>
         internal static bool IsDestructibleBuildingId(string facilityId)
         {
             if (string.IsNullOrEmpty(facilityId))
                 return false;
+            if (AddedBuildings.ObjectIdOf(facilityId) != null)
+                return true;
             int slashes = 0;
             for (int i = 0; i < facilityId.Length; i++)
             {
