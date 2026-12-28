@@ -26,6 +26,10 @@ Not released yet.
   and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **In a looped mission a depot you left and came back to stays in view in between,** unless the
+  real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
+- **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
+  cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
@@ -126,6 +130,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
+  a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 - **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
@@ -162,6 +168,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
+  stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 - **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
