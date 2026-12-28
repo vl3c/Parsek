@@ -2189,6 +2189,10 @@ namespace Parsek
                 : FlagReplayOutcome.Failed;
         }
 
+        /// <summary>Would the walk above plant this flag: none stands there and the player removed none?</summary>
+        internal static bool ReplayWouldPlant(FlagEvent evt)
+            => RemovedReplayFlags.FindBlocking(evt) < 0 && !FlagExistsAtPosition(evt, false);
+
         /// <summary>
         /// Pure: is a standing flag of the given name, at the given squared distance from the event's
         /// spot, the flag the event plants? Within 1 m always; with <paramref name="settledFlagMatch"/>

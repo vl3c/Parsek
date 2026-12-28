@@ -260,6 +260,44 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "The flag grows on its recorded spot while the kerbal plants it, and leaves the place to the planted flag")]
+        public void TheFlagGrowsWhileHePlantsIt()
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            AvailablePart suit = Suits()[0];
+            Vessel here = FlightGlobals.ActiveVessel;
+            Recording rec = Doing(suit, t0, new List<EvaMotion> { EvaMotion.Idle, EvaMotion.PlantFlag, EvaMotion.Idle });
+            double planted = t0 + Spacing + 10.0;
+            // High above the pad, where no flag can stand.
+            var flag = new FlagEvent
+            {
+                ut = planted, flagSiteName = "parsektest", flagURL = "Squad/Flags/default", bodyName = here.mainBody.bodyName,
+                latitude = here.latitude, longitude = here.longitude, altitude = here.altitude + 60.0, rotW = 1f,
+            };
+            rec.FlagEvents.Add(flag);
+            ModPartModuleGhostTests.WithGhost(rec, state =>
+            {
+                GhostKerbalRig rig = RigOf(state, suit);
+                GhostKerbalAnimator.Apply(state, rec, t0 + Spacing + 0.1);
+                Transform drawn = GhostKerbalRig.FindBelow(rig.transform, "plantedFlag");
+                InGameAssert.IsTrue(drawn != null && !drawn.gameObject.activeSelf, "the flag is out before he has it in hand");
+                GhostKerbalAnimator.Apply(state, rec, t0 + Spacing + 2.0);
+                Vector3 spot = here.mainBody.GetWorldSurfacePosition(flag.latitude, flag.longitude, flag.altitude);
+                int renderers = drawn.GetComponentsInChildren<Renderer>(false).Length;
+                InGameAssert.IsTrue(drawn.gameObject.activeSelf && renderers >= 4, "no flag while he plants it, renderers=" + renderers);
+                InGameAssert.IsTrue((drawn.position - spot).magnitude < 0.1f, "the flag is off its spot");
+                List<Transform> bones = ByPath(drawn).Values.ToList();
+                List<Quaternion> before = bones.Select(b => b.localRotation).ToList();
+                GhostKerbalAnimator.Apply(state, rec, planted - 0.1);
+                int moved = bones.Where((b, i) => Quaternion.Angle(b.localRotation, before[i]) > 2f).Count();
+                InGameAssert.IsTrue(moved >= 1, "the flag does not unfold");
+                GhostKerbalAnimator.Apply(state, rec, planted + 0.1);
+                InGameAssert.IsTrue(!drawn.gameObject.activeSelf, "the drawn flag stays with the planted one");
+                ParsekLog.Info(Tag, $"flag: part={suit.name} renderers={renderers} bonesMoved={moved}");
+            });
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "A recording without movement changes, as every one made before them, still walks: the movement is worked out from its samples")]
         public void AnOlderFlightsKerbalWalks()
         {

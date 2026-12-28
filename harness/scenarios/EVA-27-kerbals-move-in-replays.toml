@@ -106,8 +106,8 @@ minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.logContracts]
 required = [
-  # Five cells; the split is left open until the first flight.
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KerbalMotions scene=FLIGHT",
+  # Six cells; the split is left open until the first flight.
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KerbalMotions scene=FLIGHT",
   "\\[KerbalMotions\\] sheet drawn: part=\\S+ motions=[1-9][0-9]+ ",
   "Tree branch created: type=EVA",
   # RECORDED: each thing he does, at its start.
@@ -121,6 +121,7 @@ required = [
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=(WalkForward|WalkBack|Run) [^\\n]*source=recorded",
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=PlantFlag [^\\n]*source=recorded",
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Golf [^\\n]*source=recorded",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal prop built: Flag pid=[0-9]+ meshes=[1-9]",
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal prop built: Golf pid=[0-9]+ meshes=[1-9]",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",

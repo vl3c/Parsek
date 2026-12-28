@@ -38,6 +38,7 @@ namespace Parsek
                 if (samples.Count == 0) continue;
                 rig.Pose(samples, ut - traj.StartUT);
                 kerbal.props.Apply(timeline, ut, timeline.JetpackOutAt(ut, state.evaJetpackDeployed, out _));
+                kerbal.flag.Apply(timeline, traj.FlagEvents, ut);
                 LogMotion(kerbal, traj, timeline, ut);
             }
         }

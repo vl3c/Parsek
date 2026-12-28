@@ -8,6 +8,7 @@ namespace Parsek
     {
         internal GhostKerbalRig rig;
         internal GhostKerbalProps props;
+        internal GhostKerbalFlag flag;
         internal KerbalMotionTimeline timeline;
         // What the timeline was built from: other lists, or longer ones, build it anew.
         internal object timelineEvents, timelinePoints;
@@ -26,6 +27,7 @@ namespace Parsek
                     kerbal = rigs[i].gameObject.AddComponent<GhostKerbal>();
                     kerbal.rig = rigs[i];
                     kerbal.props = new GhostKerbalProps(rigs[i]);
+                    kerbal.flag = new GhostKerbalFlag(rigs[i]);
                 }
                 kerbals[i] = kerbal;
             }

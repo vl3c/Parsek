@@ -184,7 +184,7 @@ namespace Parsek
             => source != null && copies.TryGetValue(source, out Transform copy) ? copy : null;
 
         // Meshes alone, never Instantiate: a prop prefab carries colliders and scripts, which would act on the game.
-        private static Transform CopyMeshes(
+        internal static Transform CopyMeshes(
             Transform source, Transform parent, Dictionary<Transform, Transform> copies, out int meshes)
         {
             meshes = 0;

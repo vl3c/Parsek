@@ -153,6 +153,27 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheFlagIsHisFromTheFirstMoveUntilItIsNamed()
+        {
+            // The second planting was given up; the name of the third was typed for 12 s.
+            KerbalMotionTimeline timeline = Timeline((0, EvaMotion.Idle), (10, EvaMotion.PlantFlag), (17.5, EvaMotion.Idle),
+                (30, EvaMotion.PlantFlag), (32, EvaMotion.Idle), (40, EvaMotion.PlantFlag), (47.5, EvaMotion.Idle));
+            var flags = new List<FlagEvent> { new FlagEvent { ut = 17.5 }, new FlagEvent { ut = 59.5 } };
+            int Flag(double ut, out double seconds) => GhostKerbalFlag.At(timeline, flags, ut, out seconds);
+            Assert.Equal(-1, Flag(9, out _));
+            Assert.Equal(0, Flag(12, out double into));
+            Assert.Equal(2.0, into, 6);
+            Assert.Equal(-1, Flag(17.5, out _));
+            Assert.Equal(-1, Flag(31, out _));
+            Assert.Equal(-1, Flag(35, out _));
+            Assert.Equal(1, Flag(41, out _));
+            Assert.Equal(1, Flag(55, out into));
+            Assert.Equal(15.0, into, 6);
+            Assert.Equal(-1, Flag(60, out _));
+            Assert.Equal(-1, GhostKerbalFlag.At(timeline, new List<FlagEvent>(), 12, out _));
+        }
+
+        [Fact]
         public void EachExperimentHasItsProp()
         {
             Assert.Equal(GhostKerbalProps.KerbalPropKind.Golf, Prop(Timeline((0, EvaMotion.Golf)), 0.05f));

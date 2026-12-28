@@ -1109,6 +1109,9 @@ their kerbals move too, by a movement worked out while they play.
 - **Tools.** `GhostKerbalProps` copies the meshes, never the scripts or colliders, of stock's golf club and
   ball, frozen banana, wingnut, rock hammer and welding gun, the first time each is needed. What stock hands to the physics
   (the ball in flight, the banana's pieces) follows a fixed path, the same in every replay.
+- **The flag he plants.** Stock puts the flag there as he begins and asks for its name when it stands; the replay plants
+  the real one at that later moment. From his first move until then `GhostKerbalFlag` draws it, unfolding with stock's
+  clip, on the recorded spot, unless a flag of an earlier pass stands there or the player took it away.
 - **Older flights.** `KerbalMotionInference` works the motions out from speed, height above the ground, flags,
   experiments, parachute and falls. Such a recording holds no trace of a ladder: holding still or creeping up or
   down in the air without a jetpack is read as one. Only a kerbal alone in his recording gets this; one who is a
