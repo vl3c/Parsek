@@ -72,6 +72,24 @@ namespace Parsek.Tests
             }
         }
 
+        // A fast pass of a light moon, over all the time it may be asked for.
+        [Fact]
+        public void AFastPassOfALightMoon_IsSolvedInAFewSteps()
+        {
+            var random = new Random(12);
+            for (int i = 0; i < 20000; i++)
+            {
+                double a = -Math.Pow(10.0, -6.0 * random.NextDouble());
+                double e = 1.0 + Math.Pow(10.0, random.NextDouble() * 8.0) / -a;
+                double M = (random.Next(2) == 0 ? 1.0 : -1.0) * e * Math.Pow(10.0, random.NextDouble() * 12.0 - 6.0);
+                if (M < -1e6 * e || -a * (e + Math.Abs(M)) > StockOrbitLimits.MaxReachMeters)
+                    continue;
+                Assert.True(StockOrbitLimits.CanSolve(Orbit(e, a, M), 0.0), "e=" + e + " a=" + a + " M=" + M);
+                Assert.InRange(HyperbolicSteps(M, e, out double solved), 1, 60);
+                Assert.True(IsNumber(solved), "e=" + e + " M=" + M);
+            }
+        }
+
         [Fact]
         public void WhatStockNeverSolves_IsRefused()
         {
@@ -102,6 +120,9 @@ namespace Parsek.Tests
         [InlineData(0.9948, 3e5, true)]
         [InlineData(0.99999941, 3e5, true)]
         [InlineData(2016.0, -19.9, true)]
+        [InlineData(34761.18, -0.719, true)]
+        [InlineData(2.0, -0.719, false)]
+        [InlineData(1e9, -1e-7, false)]
         [InlineData(-1e-12, 7e5, false)]
         [InlineData(1.0, 7e5, false)]
         [InlineData(1.0, -7e5, false)]

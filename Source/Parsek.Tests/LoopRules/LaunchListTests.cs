@@ -189,7 +189,7 @@ namespace Parsek.Tests.LoopRules
         private void ReadBack(string fixture, StandingLoop loop, int launches, int ways, int bytes, double ms)
         {
             // Between planets the later ones wait where finding one took long, or cannot be said.
-            Assert.InRange(loop.Launches.Count, UnitOf(loop.Number).IsReaim ? 1 : launches, launches);
+            Assert.InRange(loop.Launches.Count, UnitOf(loop.Number).FliesAimedOrbits ? 1 : launches, launches);
             Assert.InRange(loop.LoopWays.Count, 1, ways);
             GhostPlaybackLogic.LoopUnit unit = UnitOf(loop.Number);
             // As the scenes draw them once the loop flies.
@@ -224,7 +224,7 @@ namespace Parsek.Tests.LoopRules
                         // The recorded date at one game date: what the place hangs on.
                         Assert.InRange(part.RecordedUT + (own[i].GameUT - launch.UT - part.AfterSeconds) - own[i].RecordedUT, -1e-4, 1e-4);
                         Assert.InRange(Math.IEEERemainder(launch.TurnDegrees + part.TurnDegrees - own[i].TurnDegrees, 360.0), -1e-6, 1e-6);
-                        Assert.Equal((own[i].Stands, own[i].InSpace), (part.Stands, part.InSpace));
+                        Assert.Equal((own[i].Stands, own[i].InSpace, drawn.TiltNumberOf(own[i])), (part.Stands, part.InSpace, part.Tilt));
                         Assert.Equal(own[i].Orbit.HasValue, part.Orbit >= 0);
                         if (!own[i].Orbit.HasValue)
                             continue;
@@ -253,6 +253,8 @@ namespace Parsek.Tests.LoopRules
             "duna-slow-trip", "eeloo-orbit", "eve-gilly", "jool-laythe-bop",
             "jool-bop", "jool-laythe", "jool-orbit", "jool-pol", "jool-tour", "jool-tylo", "jool-vall", "kerbin-return", "minmus-duna", "minmus-ground-duna", "minmus-kpark-duna", "moho-orbit",
             "mun-duna",
+            // Tours: every launch is searched for.
+            "eve-orbit", "jool-fast-trip",
         };
 
         public static IEnumerable<object[]> EveryLoopBetweenPlanets() => BetweenPlanets.Select(n => new object[] { n + "-recorded" });
@@ -365,8 +367,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Two modules that may not name each other count alike.</summary>
         [Fact]
         public void TheListAndTheRow_CountAlike()
-            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast, StandingCodec.MaxLoopParts, StandingCodec.MaxLoopHiddenParts),
-                (LaunchList.MostAhead, LaunchList.MostPast, LaunchStretchReader.MostStretches, LaunchStretchReader.MostHiddenParts));
+            => Assert.Equal((LoopLaunches.MostAhead, LoopLaunches.MostPast, StandingCodec.MaxLoopParts, StandingCodec.MaxLoopHiddenParts, StandingCodec.MaxLoopTilts),
+                (LaunchList.MostAhead, LaunchList.MostPast, LaunchStretchReader.MostStretches, LaunchStretchReader.MostHiddenParts, LaunchStretchReader.MostTilts));
 
         /// <summary>A look is a frame of play: it reads for a few milliseconds and leaves the rest to the next.</summary>
         [Fact]
@@ -380,6 +382,38 @@ namespace Parsek.Tests.LoopRules
             Assert.DoesNotContain(log, l => l.Contains("loop shared") || l.Contains("loop not shared"));
             Share(flight.NowUT);
             Assert.Single(source.Loops().Planned);
+        }
+
+        /// <summary>The launches of a tour are searched for anew each time KSP runs, for seconds. Until they are found the others go
+        /// on seeing what they were told.</summary>
+        [Theory]
+        [InlineData("eve-orbit-recorded")]
+        [InlineData("jool-fast-trip-recorded")]
+        public void WhileALaunchIsSearchedFor_WhatWasSharedOfTheLoopStays(string fixture)
+        {
+            Fly(fixture);
+            Share(flight.NowUT);
+            string text = StandingCodec.LoopsText(rows);
+            List<List<double>> told = rows.Select(r => r.Launches.Select(l => l.UT).ToList()).ToList();
+            LoopFlight.ForgetSearches();
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            flight.NowUT = told[0][0] + 10.0;
+            Plan();
+            source = Source();
+            string token = source.LoopsToken(rows);
+            Assert.True(UnitOf(0).Launches.IsBeingWorkedOut(flight.NowUT), "found at once: this shows nothing");
+            Assert.Contains(flight.Tree.Id, source.Loops().NotRead);
+            Assert.Empty(source.Loops().Planned);
+            Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Equal(text, StandingCodec.LoopsText(LoopRows.Next(rows, source.Loops(), flight.Tree.Recordings.Keys.ToDictionary(id => id, id => flight.Tree.Id), new string[0])));
+            Assert.DoesNotContain(log, l => l.Contains("loop not shared"));
+
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+            Share(flight.NowUT);
+            Assert.Equal(told.Count, rows.Count);
+            Assert.All(rows, r => Assert.Null(r.UntilUT));
+            for (int i = 0; i < told.Count; i++)
+                Assert.Equal(told[i], rows[i].Launches.Take(told[i].Count).Select(l => l.UT));
         }
 
         /// <summary>An arc takes long to work out for a frame of a flight.</summary>
@@ -409,7 +443,6 @@ namespace Parsek.Tests.LoopRules
         }
 
         [Theory]
-        [InlineData("jool-fast-trip-recorded", LaunchStretchReader.Tour)] // each launch is searched for
         [InlineData("refly-autopilot-recorded", LaunchStretchReader.Overlaps)]
         public void ALoopThatCannotBeSaid_IsLeftOut_AndNoLaunchOfItIsAskedFor(string fixture, string why)
         {

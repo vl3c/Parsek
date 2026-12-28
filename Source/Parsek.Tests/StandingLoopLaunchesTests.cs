@@ -148,6 +148,34 @@ namespace Parsek.Tests
             Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
         }
 
+        /// <summary>A flight that is at the Mun twice, turned into the orbit of another station each time.</summary>
+        [Fact]
+        public void ALaunchTurnedTwiceAtOneBody_IsReadAndWritten()
+        {
+            Assert.Empty(new[] { "20 30 5 0 - 0", "20 30 5 0 - 0 0", "20 30 5 0 - 0 10", "20 30 5 0 - 0 -1", "20 30 5 0 - 0 1 1" }.Where(part =>
+                Read(With(Listed(change: r => r.GetNode("WAY").GetNodes("SHIP")[1].SetValue("part", part)))).LoopsPassedOver.Count == 0));
+            Standing s = Read(With(Listed(change: r =>
+            {
+                r.GetNode("WAY").GetNodes("SHIP")[1].AddValue("part", "310 320 20 0 - 0 1");
+                foreach (ConfigNode launch in r.GetNodes("LAUNCH"))
+                    foreach (string tilt in new[] { "Mun 1 2 3", "Minmus 4 5 6", "Mun 90 0 0" })
+                        launch.AddValue("tilt", tilt);
+            })));
+            Assert.Empty(s.LoopsPassedOver);
+            StandingLoop loop = s.Loops.Single();
+            Assert.Equal(new[] { 0, 1 }, loop.LoopWays[0].Ships[1].Parts.Select(p => p.Tilt));
+            Assert.Equal(new[] { 3.0, 6.0, 0.0 }, loop.Launches[0].Tilts.Select(t => t.Degrees));
+            byte[] bytes = StandingCodec.Write(s, 1);
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+            // A third one that no part names.
+            Assert.Equal(new[] { "bad-value:tilt" }, Read(With(Listed(change: r =>
+            {
+                r.GetNode("WAY").GetNodes("SHIP")[1].AddValue("part", "310 320 20 0 - 0 1");
+                foreach (string tilt in new[] { "Mun 1 2 3", "Mun 90 0 0", "Mun 1 2 4" })
+                    r.GetNode("LAUNCH").AddValue("tilt", tilt);
+            }))).LoopsPassedOver);
+        }
+
         /// <summary>The first ship of the second launch falls 12 s behind its clock on its way and gets them back later: every
         /// part of it, and its end, come later by what it is behind then.</summary>
         [Fact]
@@ -483,7 +511,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("0 10.25 100.5 0 - 2")]
         [InlineData("0 10.25 100.5 0 - 0")]
-        [InlineData("0 10.25 100.5 0 - 1 1")]
+        [InlineData("0 10.25 100.5 0 - 1 1 1")]
         public void APartBesideAStationThatIsNotThere_IsPassedOver(string part)
             => Assert.Equal("bad-value:part", Assert.Single(Read(With(WithAStation(part: part))).LoopsPassedOver));
 

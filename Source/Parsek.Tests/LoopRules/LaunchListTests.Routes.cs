@@ -16,7 +16,7 @@ namespace Parsek.Tests.LoopRules
         // The save folder of a forged flight, which has none of its own; null for a committed one.
         private string forgedSave;
 
-        /// <summary>The routes that are told, of the 167 that the committed and the forged flights offer.</summary>
+        /// <summary>The routes that are told, of the 168 that the committed and the forged flights offer.</summary>
         public static readonly string[] ToldRoutes =
         {
             "bdock-recorded", "bdock-relative-recorded", "bdock-second-dock-recorded", "depot-route-recorded", "minmus-station-recorded", "miner-launch-recorded", "rover-route-recorded",
@@ -64,6 +64,11 @@ namespace Parsek.Tests.LoopRules
             "bdock-origin-redock-recorded", "bdock-redock-transfer-recorded", "bdock-station-flown-recorded", "station-trio-recorded",
             // Led in along the orbit of their station.
             "duna-depot-undocked", "duna-station-ike-recorded", "duna-station-landing-recorded", "duna-two-stations-recorded", "ike-station-recorded",
+            // Past other planets, or home again: every launch is searched for.
+            "kerbin-past-eve-duna-station", "kerbin-ground-sun-station", "kerbin-sun-station-and-back", "kerbin-ground-jool-station-eeloo-station",
+            "kerbin-station-minmus-station-ground-and-back", "gilly-base-pol-station",
+            // Turned into the orbits of two stations of one planet, or into one and then not.
+            "duna-station-ike-station-kerbin-station", "kerbin-duna-tilted-station-base",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -177,8 +182,7 @@ namespace Parsek.Tests.LoopRules
             => InASave(name, () => TheShipDocks_WithTheStationTheViewerSees(name));
 
         [Theory]
-        [InlineData("duna-station-ike-station-kerbin-station", LaunchStretchReader.Tilted)]
-        [InlineData("kerbin-past-eve-duna-station", LaunchStretchReader.Tour)]
+        [InlineData("station-stay-recorded", LaunchStretchReader.BesideAnother)]
         public void ARouteThatCannotBeSaid_IsLeftOut_AndLogged(string name, string why)
         {
             FlyRoute(name);

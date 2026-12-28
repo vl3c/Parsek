@@ -239,14 +239,21 @@ namespace Parsek.Tests
         /// <summary>A launch into the tilted orbit of a station: places, attitudes, orbits and the orbit it ends on are turned about
         /// that axis first and about the pole then, once each.</summary>
         [Theory]
-        [InlineData(-2.2, -59.8, 10.6)]
-        [InlineData(35, 170, -120)]
-        [InlineData(0, 20, 5)]
-        public void ALaunchTurnedIntoAnotherPlane_IsTurnedSo_InSpace(double latitude, double longitude, double degrees)
+        [InlineData(-2.2, -59.8, 10.6, 0)]
+        [InlineData(35, 170, -120, 0)]
+        [InlineData(0, 20, 5, 0)]
+        // The second or third turn it has there.
+        [InlineData(35, 170, -120, 1)]
+        [InlineData(0, 20, 5, 2)]
+        public void ALaunchTurnedIntoAnotherPlane_IsTurnedSo_InSpace(double latitude, double longitude, double degrees, int number)
         {
             RivalFlight flown = Flown(endsLike: Orbit(0, 0));
-            StandingLoop loop = Loop(new[] { 50000.0 }, Part(0, 100, 800, 7));
+            StandingLoopPart part = Part(0, 100, 800, 7);
+            part.Tilt = number;
+            StandingLoop loop = Loop(new[] { 50000.0 }, part);
             loop.Launches[0].Tilts.Add(new StandingLoopTilt { BodyName = "Mun", AxisLatitude = 80, AxisLongitude = 1, Degrees = 90 });
+            for (int i = 0; i < number; i++)
+                loop.Launches[0].Tilts.Add(new StandingLoopTilt { BodyName = "Kerbin", AxisLatitude = 90, AxisLongitude = 0, Degrees = 25 * i });
             loop.Launches[0].Tilts.Add(new StandingLoopTilt { BodyName = "Kerbin", AxisLatitude = latitude, AxisLongitude = longitude, Degrees = degrees });
             RivalFlight copy = Launch(flown, loop);
             Quaternion turned = TrajectoryMath.PureMultiply(TrajectoryMath.PureAngleAxis(-73f, Vector3.up), TrajectoryMath.PureAngleAxis((float)-degrees, Away(latitude, longitude)));

@@ -1,8 +1,8 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 249 tasks are merged into `multiplayer` and 11 spikes are
-flown; 18 are left, in 19 pull requests (the total row of section A, checked against the merged pull requests on
-2026-12-28). One of the 18 is merged in part (R4-11; section A). The other counts, the waves and the chains are of 2026-12-24, `multiplayer` cd2c89842 (#3724), worked out by script from the
+In progress: work resumed on 2026-12-21. 238 tasks are merged into `multiplayer` and 11 spikes are
+flown; 19 are left, in 20 pull requests (the total row of section A, checked against the merged pull requests on
+2026-12-28). One of the 19 is merged in part (R4-11; section A). The other counts, the waves and the chains are of 2026-12-24, `multiplayer` cd2c89842 (#3724), worked out by script from the
 rows of section A and the merged pull requests.
 
 This index joins the eleven task plans in this folder into one dependency graph. It lists every
@@ -471,7 +471,7 @@ In the order to build them.
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | merged #3882 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | merged #3876 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | merged #3878 |
-| R7-12 | Rivals' loops and supply routes are drawn (ten pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-50, RACE-51, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked #3909; RACE-50, RACE-51 and no blink between recordings #3912; ships that hurry to their station #3921; ships led along their station's orbit #3934 |
+| R7-12 | Rivals' loops and supply routes are drawn (eleven pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-50, RACE-51, RACE-53, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked #3909; RACE-50, RACE-51 and no blink between recordings #3912; ships that hurry to their station #3921; ships led along their station's orbit #3934; the last shapes: branch `mp/r7-12-last-shapes` |
 | R7-14 | Small things left over from the review | S | R7-04, R7-10 | - | - | - | - | RACE-7 | - | merged #3889 |
 | R7-15 | Achievements as extra entries of the scoring table | M | R7-12 | - | - | ruled | flight, pictures | - | open |
 

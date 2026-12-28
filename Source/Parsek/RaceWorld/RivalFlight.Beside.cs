@@ -140,7 +140,7 @@ namespace Parsek
         {
             var dates = new List<double>();
             BesideStation station;
-            bool isKnown = TryFindStation(beside, launch.Orbits[beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out station);
+            bool isKnown = TryFindStation(beside, launch.Orbits[beside.Orbit], part.Tilts, part.FromUT, part.UntilUT, bodies, flights, out station);
             if (isKnown && on.HasValue)
             {
                 isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit aimed) && on.Value.bodyName == station.BodyName;
@@ -150,7 +150,7 @@ namespace Parsek
             if (isKnown && beside.From > 0)
             {
                 from = new FromStation { Beside = ship.Besides[beside.From - 1] };
-                isKnown = TryFindStation(from.Beside, launch.Orbits[from.Beside.Orbit], launch.Tilts, part.FromUT, part.UntilUT, bodies, flights, out from.Where) && from.Where.BodyName == station.BodyName;
+                isKnown = TryFindStation(from.Beside, launch.Orbits[from.Beside.Orbit], part.Tilts, part.FromUT, part.UntilUT, bodies, flights, out from.Where) && from.Where.BodyName == station.BodyName;
             }
             if (isKnown && isDocked && StaySamples(part, station) > staySamplesLeft - 3 && TryAddStay(part, beside, station))
                 return;

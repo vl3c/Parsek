@@ -18,7 +18,8 @@ namespace Parsek
     //   }
     // A part drawn from it has a sixth word, the number of the BESIDE from 1; with an orbit as its fifth, the samples of the
     // recording lie on that. A build that knows no such word leaves out the
-    // row, and the flight is shown once there, as it is for every loop it cannot read.
+    // row, and the flight is shown once there, as it is for every loop it cannot read. One that knows it and not "along" reads the
+    // row and has the ship come straight over to the first "at".
     internal static partial class StandingCodec
     {
         internal const string NodeLoopBeside = "BESIDE";

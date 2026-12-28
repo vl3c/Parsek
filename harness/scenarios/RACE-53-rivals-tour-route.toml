@@ -1,0 +1,187 @@
+schema = 1
+id = "RACE-53-rivals-tour-route"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S SUPPLY ROUTE PAST EVE TO A STATION AT DUNA FLIES IN THIS PLAYER'S GAME
+# (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, the last shapes"; design
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-28, green 2026-12-28_1700 (its first flight was red by two patterns of its own).
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-tour-route`). Her route flies from her pad past Eve to her station round
+# Duna. Her game plans each launch anew, so her standing tells one launch, with every orbit of it as that launch flies it:
+#   216490035 s   the ship climbs from her pad
+#   216490300 s   round Kerbin, 82 km up
+#   217000000 s   round the Sun to Eve: 11301374917 m, node (`lan`) 7.76
+#   219790000 s   past Eve: node 305.42 (picture of the map)
+#   220500000 s   round the Sun to Duna, on the orbit Eve sent it on: 16623849508 m, node 117.15 (picture of the map)
+#   224110000 s   at Duna: node 70.98
+#   224129800 s   beside the station, as high as it
+#   224129930 s   docked: its run is over, the ship is gone and the station stays
+# A wrong orbit, size or node turns the lane red. In every reading no ghost is a vessel, has a collider or relays.
+#
+# WHAT IT DOES NOT PROVE. A flown recording: the flight is made up. That the ship is at the station: it is read by its height
+# alone (RACE-47 watches a dock from near by). Dan stays on the pad, so the station is on the map and has no ghost that is listed
+# (`RivalLaneVerdict.Far`): it is read by its map vessel, which goes round Duna and is not removed before the end.
+#
+# THE FOLDER. FlownLoopFolders (xUnit) makes the route the game offers of the made-up flight `kerbin-past-eve-duna-station` and shares
+# it by the game's own export, so the launch and its orbits are the exporter's.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race53LaneLogTests (xUnit), as RACE-48 has it: the game's own join, exchange,
+# import and places over a copy of the folder; every kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `loopShips=0` in the `[RivalStore] built` line: read its `notLooped[reason]`.
+#   - a `map orbit` line with another `lan` or `sma`: that part is not told as it is flown. A product defect.
+#   - no `map orbit` line for a part: the ship was not on the map before it; read `map vessel built` and `removed`.
+#   - `launch is shown in part only`: the budget for one launch is too small, a product defect.
+#
+# TIME. One boot, one new game, one launch. `TimeJump` for the long ways, on which nothing is read, and a warp over every change of
+# orbit that is; 25 s at normal speed over the end of the run: about 250 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a flight past a planet, and the dates of RACE-48 are used up
+# before this launch; (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each jump so that a ghost and its icon are placed
+# or gone; (6) retry none, nothing in it is random; (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane;
+# (9) flight_efficiency.py, 2026-12-28_1700: 236 s, 152 s of it warps, the longest 25 s.
+# =====================================================================================
+description = "A rival's supply route past Eve to a station at Duna in this player's game (multiplayer R7-12): Dan joins Ada's race, and the ship of her route leaves, passes Eve, comes to Duna on the orbit Eve sent it on and docks with her station, over warps and jumps."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-53", "career", "new-game", "editor", "rivals", "loop", "interplanetary"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-tour-route"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race53-joined" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+
+  # ---- the ship leaves her pad and goes round Kerbin ----
+  { cmd = "TimeJump", args = { ut = "216490030" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "216490035", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-climb" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "216490200" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "216490205", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "216490300" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-round-kerbin" }, expect = "OK" },
+
+  # ---- round the Sun to Eve ----
+  { cmd = "TimeJump", args = { ut = "216546000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "216546005", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "217000000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-to-eve" }, expect = "OK" },
+
+  # ---- past Eve ----
+  { cmd = "TimeJump", args = { ut = "219781000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "219781005", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "219790000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-at-eve" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MapCamera", args = { focus = "Eve", pitch = "90", heading = "0", distance = "60000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race53-past-eve" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+
+  # ---- round the Sun again, on another orbit, to Duna ----
+  { cmd = "TimeJump", args = { ut = "219846000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "219846005", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "220500000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-to-duna" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MapCamera", args = { focus = "Sun", pitch = "90", heading = "0", distance = "90000000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race53-to-duna" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+
+  # ---- at Duna, beside the station, and docked: the run is over ----
+  { cmd = "TimeJump", args = { ut = "224105000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "224105005", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "224110000" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-at-duna" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "224129795" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "224129800", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-beside" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "224129905" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "224129930", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race53-docked" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "race53-with-route" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-loops"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- her flight, its station and the stage it drops are there ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,5,11/11\\s[\\s\\S]*?MISSIONMARK label=race53-joined ut=",
+  "MISSIONMARK label=race53-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=5 unplayable=0 [^\\n]* loopShips=2\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=5 [^\\n]*loopShips=2\\s[\\s\\S]*?MISSIONMARK label=race53-climb ut=",
+
+  # ---- from the pad round Kerbin ----
+  "MISSIONMARK label=race53-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=d0f5e6a78df4687b237615c31f3fb0a5/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=\\d{2,5} [\\s\\S]*?MISSIONMARK label=race53-climb ut=",
+  "MISSIONMARK label=race53-climb ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Kerbin sma=682000 ecc=\\d\\.\\d+ startUT=216490208\\.\\d lan=182\\.22\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=8\\d{4} [\\s\\S]*?MISSIONMARK label=race53-round-kerbin ut=",
+
+  # ---- round the Sun to Eve, on the orbit its launch gave it ----
+  "MISSIONMARK label=race53-round-kerbin ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Sun sma=11301374917 ecc=\\d\\.\\d+ startUT=216546730\\.\\d lan=7\\.76\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=1368\\d{7} [\\s\\S]*?MISSIONMARK label=race53-to-eve ut=",
+
+  # ---- past Eve ----
+  "MISSIONMARK label=race53-to-eve ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Eve sma=-1236202 ecc=\\d\\.\\d+ startUT=219781649\\.\\d lan=305\\.42\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Eve iconAlt=62\\d{6} [\\s\\S]*?MISSIONMARK label=race53-at-eve ut=",
+
+  # ---- the orbit Eve sent it on ----
+  "MISSIONMARK label=race53-at-eve ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Sun sma=16623849508 ecc=\\d\\.\\d+ startUT=219846346\\.\\d lan=117\\.1[56]\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Sun iconAlt=1057\\d{7} [\\s\\S]*?MISSIONMARK label=race53-to-duna ut=",
+
+  # ---- at Duna, and beside the station there ----
+  "MISSIONMARK label=race53-to-duna ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Duna sma=-7834[56] ecc=\\d\\.\\d+ startUT=224105444\\.\\d lan=70\\.98\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=38\\d{6} [\\s\\S]*?MISSIONMARK label=race53-at-duna ut=",
+  "MISSIONMARK label=race53-at-duna ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=(?:59999|60\\d{3}) [\\s\\S]*?MISSIONMARK label=race53-beside ut=",
+
+  # ---- docked, its run is over: the ship is gone, the station stays ----
+  "MISSIONMARK label=race53-beside ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=670809a247ddadf3f6032e204e8b212d [\\s\\S]*?MISSIONMARK label=race53-docked ut=",
+  "MISSIONMARK label=race53-beside ut=(?:(?!listhandles rivalGhost [^\\n]*rec=670809a247ddadf3f6032e204e8b212d)[\\s\\S])*?listhandles kind=rivals count=1 [^\\n]*lane=on ghosts=0\\s(?:(?!listhandles rivalGhost )[\\s\\S])*?MISSIONMARK label=race53-docked ut=",
+  "MISSIONMARK label=race53-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=6e5b7f4c1397d2ef0710bc48bc0f39f1 pid=\\d+ place=Orbit body=Duna (?:(?!map vessel removed [^\\n]*rec=6e5b7f4c1397d2ef0710bc48bc0f39f1)[\\s\\S])*?MISSIONMARK label=race53-docked ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 4700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

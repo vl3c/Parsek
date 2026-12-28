@@ -28,6 +28,7 @@ namespace Parsek.Tests.Race
             { "friend-supply-route", "kerbin-ground-orbit-station-landing" },
             { "friend-supply-route-paused", "kerbin-ground-orbit-station-landing" },
             { "rival-long-stay", "kerbin-station-long-stay" },
+            { "rival-tour-route", "kerbin-past-eve-duna-station" },
         };
 
         /// <summary>How long after its fourth launch the route is paused: that ship is on its way to the station then.</summary>
@@ -109,7 +110,7 @@ namespace Parsek.Tests.Race
 
         /// <summary>
         /// A standing for each change of the route: it is switched on, its second ship finds no room and stays home, the third
-        /// leaves. Paused, it is in no scene any more. The routes to a base and with a long stay are switched on, and that is all.
+        /// leaves. Paused, it is in no scene any more. The routes to a base, with a long stay and past Eve are switched on, and that is all.
         /// </summary>
         private static void SendTheRoute(RacePlayerBuilder player, LoopFlight flight, string root, string name)
         {
@@ -117,7 +118,7 @@ namespace Parsek.Tests.Race
             GhostPlaybackLogic.LoopUnitSet units = Units(flight);
             Look(units, flight, flight.NowUT);
             player.ShareModel(root, "2026-12-22T19:00:00Z");
-            if (name == "rival-long-stay" || name == "rival-base-route")
+            if (name == "rival-long-stay" || name == "rival-base-route" || name == "rival-tour-route")
                 return;
             double[] launches = player.Newest.Loops.Single().Launches.Select(l => l.UT).ToArray();
             route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = launches[1] } };
