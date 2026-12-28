@@ -80,7 +80,7 @@ namespace Parsek
         /// for a canopy with no state. Null when the part carries no RealChute module.
         /// </summary>
         public List<string> realChuteCanopyStates;
-        /// <summary>ModuleLight.isOn.</summary>
+        /// <summary>ModuleLight.isOn; on a kerbal the helmet lamp, <c>KerbalEVA.lampOn</c>.</summary>
         public bool? lightOn;
         /// <summary>ModuleLight.isBlinking.</summary>
         public bool? lightBlinking;
@@ -294,6 +294,10 @@ namespace Parsek
                             && TryParseSnapshotFloat(module.GetValue("blinkRate"), out float blinkRate)
                             && blinkRate > 0f)
                             baseline.lightBlinkRate = blinkRate;
+                        continue;
+                    case "KerbalEVA":
+                        if (TryParseSnapshotBool(module.GetValue("lampOn"), out bool lampOn))
+                            baseline.lightOn = lampOn;
                         continue;
                     case "ModuleColorChanger":
                         if (!baseline.colorChangerOn.HasValue

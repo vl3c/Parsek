@@ -902,6 +902,16 @@
         "2026-12-28T14:00:29Z": 258.0
       }
     },
+    "FFL-146-route-of-1-0-6-under-way-past-ike": {
+      "last": 390.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 390.0,
+      "p95": 390.0,
+      "samples": {
+        "2026-12-28T15:27:01Z": 390.0
+      }
+    },
     "FLY-1-ts-fly-committed-clone": {
       "last": 66.0,
       "lastVsP50": 1.0,

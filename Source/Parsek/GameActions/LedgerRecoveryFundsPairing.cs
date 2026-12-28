@@ -147,6 +147,49 @@ namespace Parsek
             RequireNoIdentity
         }
 
+        /// <summary>
+        /// Stock's payout is never a loss. A mod may charge funds under the recovery reason
+        /// (ScrapYard, per recovered part), before or after Parsek asks for the payout; such
+        /// a charge pairs with no request and leaves it waiting for the payout.
+        /// </summary>
+        private static bool IsGain(GameStateEvent e)
+        {
+            return e.valueAfter > e.valueBefore;
+        }
+
+        /// <summary>
+        /// True when a recovery-reason change that is not a gain lies in the pairing window
+        /// for this vessel (named for it, or named for none).
+        /// </summary>
+        internal static bool HasRecoveryChargeNear(
+            IReadOnlyList<GameStateEvent> events,
+            double ut,
+            RecoveredVesselIdentity identity)
+        {
+            if (events == null)
+                return false;
+
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                GameStateEvent e = events[i];
+                if (e.eventType == GameStateEventType.FundsChanged
+                    && e.key == LedgerOrchestrator.VesselRecoveryReasonKey
+                    && Math.Abs(e.ut - ut) <= LedgerOrchestrator.VesselRecoveryEventEpsilonSeconds
+                    && !RecoveryPayoutContextStore.IsNotPayoutFundsEventDetail(e.detail)
+                    && !IsGain(e)
+                    && (!identity.HasName
+                        || RecoveryEventSatisfiesIdentityMode(
+                            e, identity, RecoveryEventIdentityMatchMode.RequireMatchingIdentity)
+                        || RecoveryEventSatisfiesIdentityMode(
+                            e, identity, RecoveryEventIdentityMatchMode.RequireNoIdentity)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool TryFindRecoveryFundsEventCore(
             IReadOnlyList<GameStateEvent> events,
             double ut,
@@ -167,6 +210,7 @@ namespace Parsek
                 if (e.key != LedgerOrchestrator.VesselRecoveryReasonKey) continue;
                 if (Math.Abs(e.ut - ut) > LedgerOrchestrator.VesselRecoveryEventEpsilonSeconds) continue;
                 if (RecoveryPayoutContextStore.IsNotPayoutFundsEventDetail(e.detail)) continue;
+                if (!IsGain(e)) continue;
 
                 string candidateKey = BuildRecoveryEventDedupKey(e);
                 if (skipConsumed && consumedRecoveryEventKeys.Contains(candidateKey)) continue;
@@ -192,6 +236,14 @@ namespace Parsek
                 ParsekLog.Verbose(Tag,
                     $"OnRecoveryFundsEventRecorded: event at ut={evt.ut.ToString("F1", CultureInfo.InvariantCulture)} " +
                     "is a strategy effect, not a recovery payout - no pending request pairs it");
+                return;
+            }
+            if (!IsGain(evt))
+            {
+                ParsekLog.Verbose(Tag,
+                    $"OnRecoveryFundsEventRecorded: event at ut={evt.ut.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"delta={(evt.valueAfter - evt.valueBefore).ToString("F1", CultureInfo.InvariantCulture)} " +
+                    "is a charge, not a recovery payout - no pending request pairs it");
                 return;
             }
 
@@ -671,15 +723,6 @@ namespace Parsek
             }
 
             double delta = matched.valueAfter - matched.valueBefore;
-            if (delta <= 0)
-            {
-                ParsekLog.Verbose(Tag,
-                    $"OnVesselRecoveryFunds: paired event for '{identity.DisplayName}' at ut={matched.ut.ToString("F1", CultureInfo.InvariantCulture)} " +
-                    $"has delta={delta.ToString("F1", CultureInfo.InvariantCulture)} — skipping (zero or negative recovery value)");
-                consumedRecoveryEventKeys.Add(dedupKey);
-                return true;
-            }
-
             if (HasRecoveryActionForDedupKey(actions, dedupKey))
             {
                 consumedRecoveryEventKeys.Add(dedupKey);

@@ -66,7 +66,8 @@ namespace Parsek
         // any planet is flown (Reaim.TourKeptBurn); an interval nobody set flies one ship at a time, and the flight's own ships
         // are no stations (LaunchSettings). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
         // then is finished by the timing of 1.0.6 (UnitTiming.AsOf106). NaN = unset, the rules hold from the start; saved
-        // sparse as "loopRules107FromUT". Loops alone: never set on a route's backing mission.
+        // sparse as "loopRules107FromUT". A route's backing mission has the route's date (Route.LoopRules107FromUT), where NaN
+        // means that they do not hold yet (LaunchSettings.TurnsPastMoons).
         public double LoopRules107FromUT = double.NaN;
 
         // A route's backing mission only, never saved: the clock its delivery cursors were counted on when
