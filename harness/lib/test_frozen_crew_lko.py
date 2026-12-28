@@ -71,6 +71,14 @@ class FrozenCrewLkoTests(unittest.TestCase):
         self.assertIn("\t\t\t\t\tamount = 15", self.parts[1])
         self.assertIn("\t\t\t\t\tamount = 500", self.parts[2])
 
+    def test_deepfreeze_cannot_drain_the_cryotank(self):
+        # ModuleCryoFreezer needs its full 500 units; DeepFreeze draws ship-wide.
+        def glykerol(part):
+            at = part.index("\t\t\t\t\tname = Glykerol")
+            return part[at:at + 4]
+        self.assertIn("\t\t\t\t\tflowState = True", glykerol(self.parts[1]))
+        self.assertIn("\t\t\t\t\tflowState = False", glykerol(self.parts[2]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -63,9 +63,9 @@ def _set(lines: List[str], indent: str, key: str, value: str) -> None:
     lines[hits[0]] = indent + key + " = " + value
 
 
-def _resource(name: str, amount: int) -> List[str]:
+def _resource(name: str, amount: int, flows: bool = True) -> List[str]:
     return [_P + "RESOURCE", _P + "{", _M + "name = " + name, _M + "amount = %d" % amount,
-            _M + "maxAmount = %d" % amount, _M + "flowState = True", _M + "isTweakable = True",
+            _M + "maxAmount = %d" % amount, _M + "flowState = %s" % flows, _M + "isTweakable = True",
             _M + "hideFlow = False", _M + "isVisible = True", _M + "flowMode = Both", _P + "}"]
 
 
@@ -120,7 +120,9 @@ def mod_part(index: int, name: str, y: float, mass: str, below: int, modules: Li
         out += [_P + node, _P + "{", _P + "}"]
     for module in modules:
         out += _module(module)
-    return out + _resource("Glykerol", glykerol) + [_VK + "}"]
+    # The CryoTank wants all 500 units in its own part, and DeepFreeze takes its 5 per kerbal
+    # from every open tank of the ship: the tank's is shut.
+    return out + _resource("Glykerol", glykerol, flows=name != TANK) + [_VK + "}"]
 
 
 def build_ship(source: List[str]) -> List[str]:

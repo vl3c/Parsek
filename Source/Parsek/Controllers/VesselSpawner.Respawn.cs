@@ -24,6 +24,7 @@ namespace Parsek
                 {
                     if (proto?.vesselRef != null)
                     {
+                        FrozenCrewKeeper.Release(proto, logContext);
                         using (RemovedReplayFlags.BeginParsekRemoval())
                             proto.vesselRef.Die();
                     }

@@ -90,10 +90,14 @@ namespace Parsek
         {
             if (FrozenCrewSnapshot.Kerbals(spawnNode).Length == 0)
                 return;
+            var frozen = new List<string>();
             try
             {
                 using (SuppressionGuard.Crew())
-                    RestoreCore(spawnNode, vesselId, shipName, context);
+                {
+                    try { RestoreCore(spawnNode, vesselId, shipName, context, frozen); }
+                    finally { FreeTheRest(spawnNode, frozen, shipName, context); }
+                }
             }
             catch (Exception ex)
             {
@@ -102,11 +106,28 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Whoever could not be frozen again sits in no seat. He is made free: stock takes a kerbal
+        /// Assigned to no ship for lost at the next load (<c>KerbalRoster.ValidateAssignments</c>).
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RestoreCore(ConfigNode spawnNode, Guid vesselId, string shipName, string context)
+        private static void FreeTheRest(ConfigNode spawnNode, List<string> frozen, string shipName, string context)
+        {
+            foreach (string name in FrozenCrewSnapshot.Names(spawnNode))
+            {
+                ProtoCrewMember pcm = frozen.Contains(name) ? null : HighLogic.CurrentGame?.CrewRoster?[name];
+                if (pcm == null || pcm.rosterStatus != ProtoCrewMember.RosterStatus.Assigned)
+                    continue;
+                pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                ParsekLog.Warn(Tag, $"'{name}' could not be frozen again aboard '{shipName}' and is free ({context})");
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RestoreCore(ConfigNode spawnNode, Guid vesselId, string shipName, string context,
+            List<string> frozen)
         {
             KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
-            var frozen = new List<string>();
             foreach (string name in PutOnList(DeepFreezeBooks.Current(), spawnNode, vesselId, shipName,
                 Planetarium.GetUniversalTime(), name => roster?[name] != null))
             {

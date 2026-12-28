@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 
 namespace Parsek.Tests
@@ -25,6 +26,7 @@ namespace Parsek.Tests
         private static readonly Guid OtherId = new Guid("99999999-2222-3333-4444-555555555555");
 
         private readonly List<string> logLines = new List<string>();
+        private readonly HighLogic priorFetch = HighLogic.fetch;
 
         public FrozenCrewTests()
         {
@@ -38,6 +40,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            HighLogic.fetch = priorFetch;
             LoadedMods.AllForTesting = null;
             DF.DeepFreeze.Instance = null;
             DF.DeepFreeze.APIReady = false;
@@ -355,6 +358,72 @@ namespace Parsek.Tests
             Assert.Equal(OtherId, loaded.KnownFrozenKerbals[Jeb].vesselID);
             Assert.Equal(OtherId, loaded.knownFreezerParts[FreezerUid].vesselID);
             Assert.True(loaded.knownVessels.ContainsKey(OtherId));
+        }
+
+        // catches: a rewind to a save from before the mod, whose scenario stock has just added empty.
+        [Fact]
+        public void ASaveFromBeforeTheMod_GetsItsListWithTheFirstKerbal()
+        {
+            ConfigNode ship = ShipWithFrozenJeb();
+            var game = new ConfigNode("GAME");
+            ConfigNode scenario = game.AddNode("SCENARIO");
+            scenario.AddValue("name", "DeepFreeze");
+
+            DeepFreezeBook book = DeepFreezeBooks.OpenSaved(game);
+            Assert.Empty(book.Names());
+            Assert.False(scenario.HasNode("DFGameSettings"));
+            FrozenCrewKeeper.PutOnList(book, ship, OtherId, "Ark", 10, name => true);
+
+            var loaded = new DF.DFGameSettings();
+            loaded.Load(Reloaded(scenario));
+            Assert.Equal(OtherId, loaded.KnownFrozenKerbals[Jeb].vesselID);
+            Assert.Single(scenario.GetNodes("DFGameSettings"));
+        }
+
+        // catches: a kerbal left Assigned to no ship, whom stock takes for lost at the next load.
+        [Fact]
+        public void WhoCannotBeFrozenAgain_IsFree()
+        {
+            ConfigNode ship = ShipWithFrozenJeb();
+            ProtoCrewMember jeb = KscCrewSwapTests.NewGame(Jeb)[Jeb];
+            KscCrewSwapTests.SetField(jeb, "_rosterStatus", ProtoCrewMember.RosterStatus.Assigned);
+            LoadedMods.AllForTesting = null;
+            DF.DeepFreeze.APIReady = false;
+
+            FrozenCrewKeeper.Restore(ship, OtherId, "Ark", "test");
+
+            Assert.Equal(ProtoCrewMember.RosterStatus.Available, jeb.rosterStatus);
+            Assert.Contains(logLines, l => l.Contains("[FrozenCrew]") && l.Contains("could not be frozen again"));
+        }
+
+        // catches: a frozen stand-in read as gone from the roster, so a new kerbal is made for him
+        // at every recalculation.
+        [Fact]
+        public void AFrozenStandIn_IsStillOnTheRoster()
+        {
+            KerbalRoster roster = KscCrewSwapTests.NewGame(Jeb);
+            KscCrewSwapTests.SetField(roster[Jeb], "_type", ProtoCrewMember.KerbalType.Unowned);
+            KscCrewSwapTests.SetField(roster[Jeb], "_rosterStatus", ProtoCrewMember.RosterStatus.Dead);
+            var facade = (KerbalsModule.IKerbalRosterFacade)Activator.CreateInstance(
+                typeof(KerbalsModule).GetNestedType("KerbalRosterFacade", BindingFlags.NonPublic), roster);
+
+            Assert.True(facade.TryGetStatus(Jeb, out ProtoCrewMember.RosterStatus status));
+            Assert.Equal(ProtoCrewMember.RosterStatus.Dead, status);
+            Assert.False(facade.TryGetStatus(Bill, out status));
+        }
+
+        // catches: a ship given up because everybody seated is dead, with a living kerbal frozen in it.
+        [Theory]
+        [InlineData(ProtoCrewMember.RosterStatus.Available, false)]
+        [InlineData(ProtoCrewMember.RosterStatus.Dead, true)]
+        public void ALivingFrozenKerbal_KeepsAShipOfTheDead(ProtoCrewMember.RosterStatus jebIs, bool givenUp)
+        {
+            ConfigNode ship = ShipWithFrozenJeb();
+            KerbalRoster roster = KscCrewSwapTests.NewGame(Jeb, Val);
+            KscCrewSwapTests.SetField(roster[Val], "_rosterStatus", ProtoCrewMember.RosterStatus.Dead);
+            KscCrewSwapTests.SetField(roster[Jeb], "_rosterStatus", jebIs);
+
+            Assert.Equal(givenUp, VesselSpawner.ShouldBlockSpawnForDeadCrewInSnapshot(ship, out _));
         }
 
         [Fact]

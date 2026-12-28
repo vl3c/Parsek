@@ -1978,7 +1978,7 @@ GAME
 					name = Glykerol
 					amount = 500
 					maxAmount = 500
-					flowState = True
+					flowState = False
 					isTweakable = True
 					hideFlow = False
 					isVisible = True

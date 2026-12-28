@@ -149,14 +149,12 @@ namespace Parsek
                 if (roster == null || string.IsNullOrEmpty(name))
                     return false;
 
-                foreach (ProtoCrewMember pcm in roster.Crew)
-                {
-                    if (pcm.name != name) continue;
-                    status = pcm.rosterStatus;
-                    return true;
-                }
-
-                return false;
+                // A frozen stand-in reads Dead here, never missing: a missing one is made again.
+                ProtoCrewMember pcm = FindInRoster(roster, name);
+                if (pcm == null)
+                    return false;
+                status = pcm.rosterStatus;
+                return true;
             }
 
             /// <summary>

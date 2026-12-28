@@ -331,6 +331,13 @@ namespace Parsek
                 return true;
             var deadSet = BuildDeadCrewSet(snapshotCrew);
             bool block = VesselSnapshotOps.ShouldBlockSpawnForDeadCrew(snapshotCrew, deadSet);
+            List<string> frozenCrew = FrozenCrewSnapshot.Names(snapshot);
+            if (block && BuildDeadCrewSet(frozenCrew).Count < frozenCrew.Count)
+            {
+                block = false;
+                ParsekLog.Info("Spawner",
+                    $"Everybody seated is dead, but a kerbal frozen aboard is alive: spawn goes on ({string.Join(", ", frozenCrew.ToArray())})");
+            }
 
             // (#608/#609/#687) When the carve-out lets a snapshot through that
             // the pre-fix code would have abandoned, log a Verbose breakdown

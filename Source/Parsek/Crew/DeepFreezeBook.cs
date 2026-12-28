@@ -149,14 +149,17 @@ namespace Parsek
         /// <summary>The list as a ConfigNode.</summary>
         private sealed class SavedBook : DeepFreezeBook
         {
+            private readonly ConfigNode scenario;
             private readonly ConfigNode list;
-            private SavedBook(ConfigNode list) { this.list = list; }
+            private SavedBook(ConfigNode scenario)
+            {
+                this.scenario = scenario;
+                // A scenario stock has just added to a save from before the mod has no list yet.
+                list = scenario.GetNode(ListNode) ?? new ConfigNode(ListNode);
+            }
 
             internal static SavedBook Open(ConfigNode scenario)
-            {
-                ConfigNode list = scenario?.GetNode(ListNode);
-                return list != null ? new SavedBook(list) : null;
-            }
+                => scenario != null ? new SavedBook(scenario) : null;
 
             internal override List<string> Names()
             {
@@ -201,6 +204,8 @@ namespace Parsek
                     list.RemoveNode(old);
                 entry.SetValue(key, id, true);
                 list.AddNode(entry);
+                if (!scenario.HasNode(ListNode))
+                    scenario.AddNode(list);
             }
 
             protected override void WriteKerbal(string name, ConfigNode entry)

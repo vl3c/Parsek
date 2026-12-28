@@ -16,7 +16,7 @@ Built from the public source of both mods; nothing of their code is copied. Firs
    recorded ship into the world: at the end of its replay, after a rewind, after a Re-Fly.
 4. **Taking a ship out of the world harms nobody.** When Parsek removes a ship (a rewind, a Re-Fly, a ship
    held back until its date), the kerbals frozen in it are freed first. Without that the mod would kill them
-   with their ship.
+   with their ship. A kerbal Parsek cannot freeze again, because the mod is gone, is free and alive.
 5. **Death stays death.** A failed thaw, no power with the mod's deadly setting on, or a ship destroyed
    with him aboard: he is dead, as the mod says.
 6. **Thawed is an ordinary kerbal.** Thawed while a flight is recorded, he is in his seat again and nothing
@@ -34,6 +34,9 @@ nobody is frozen or thawed.
 - In the cabin view of a watched ship the seat of a kerbal frozen in flight is empty from then on.
 - The Cryofreezer's outside doors, which move only with JSI Advanced Transparent Pods installed, stay shut
   on replays.
+- Recovering a ship ends the hold on a kerbal frozen in its CryoTank, but USI Life Support itself leaves him
+  Missing, with or without Parsek: thaw him first. DeepFreeze wakes its kerbals at a recovery, or leaves
+  them for its own thaw button at the space center, as its AutoRecover setting says.
 - DeepFreeze's own timers and its count of power use follow the mod's data, so after a rewind they start
   from the rewind point, as with every life support mod.
 
