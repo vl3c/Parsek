@@ -75,8 +75,17 @@ namespace Parsek.Patches
     {
         static bool Prepare()
         {
-            if (KerbinInstituteCompat.ResolveType() != null)
-                return true;
+            Type type = KerbinInstituteCompat.ResolveType();
+            if (type != null)
+            {
+                // Harmony throws on a patch class whose TargetMethods is empty.
+                if (KerbinInstituteCompat.FindPayMethods(type, null).Count > 0)
+                    return true;
+                ParsekLog.Warn(KerbinInstituteCompat.Tag, KerbinInstituteCompat.ModName
+                    + " is loaded but none of its paying methods was found"
+                    + " - the career is recalculated once per result they pay");
+                return false;
+            }
             ParsekLog.VerboseRateLimited(KerbinInstituteCompat.Tag, "absent",
                 LoadedMods.DescribeMissingType(KerbinInstituteCompat.ModName, KerbinInstituteCompat.TypeName,
                     KerbinInstituteCompat.AssemblyName) + " - its science hook is skipped", 60.0);

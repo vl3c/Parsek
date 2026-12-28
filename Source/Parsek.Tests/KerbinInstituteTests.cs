@@ -40,20 +40,26 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
-            ResetAll();
+            ResetStores();
             KspStatePatcher.ResetForTesting();
             RecordingStore.SuppressLogging = false;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
 
-        private void ResetAll()
+        private static void ResetStores()
         {
+            LedgerTimelineSignal.OnTimelineDataChanged = null;
             LiveRecalcBatch.ResetForTesting();
             GameStateStore.ResetForTesting();
             GameStateRecorder.ResetForTesting();
             RecordingStore.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
+        }
+
+        private void ResetAll()
+        {
+            ResetStores();
             GameStateRecorder.TagResolverForTesting = () => "";
             GameStateRecorder.HasLiveRecorderProviderForTesting = () => false;
             GameStateRecorder.HasActiveUncommittedTreeProviderForTesting = () => false;
