@@ -38,9 +38,10 @@ namespace Parsek
         internal const float SurfaceFxPushThreshold = 0.5f;
 
         /// <summary>
-        /// Above this altitude over the body's datum, plus the longest reach of the ghost's lit
-        /// engines, the ghost makes no raycast: it is higher than the highest terrain of every
-        /// stock body (Bop's peaks, about 21.8 km). A cost gate only; the raycast decides.
+        /// Above this altitude over the body's datum (or the body's own highest terrain, when that is
+        /// higher), plus the longest reach of the ghost's lit engines, the ghost makes no raycast: it is
+        /// higher than the highest terrain of every stock body (Bop's peaks, about 21.8 km), but not of a
+        /// rescaled one. A cost gate only; the raycast decides.
         /// </summary>
         internal const double LaunchDustProbeCeilingMeters = 25000.0;
 
@@ -140,11 +141,14 @@ namespace Parsek
         }
 
         /// <summary>Whether the ghost is low enough to probe for a surface at all (see <see cref="LaunchDustProbeCeilingMeters"/>).</summary>
-        internal static bool ShouldProbeLaunchDust(double ghostAltitude, float maxReach)
+        /// <param name="maxTerrainAltitude">The body's highest terrain, 0 when unknown.</param>
+        internal static bool ShouldProbeLaunchDust(double ghostAltitude, float maxReach, double maxTerrainAltitude)
         {
             if (double.IsNaN(ghostAltitude) || double.IsInfinity(ghostAltitude)) return false;
             double reach = float.IsNaN(maxReach) || maxReach < 0f ? 0.0 : maxReach;
-            return ghostAltitude <= LaunchDustProbeCeilingMeters + reach;
+            double ceiling = maxTerrainAltitude > LaunchDustProbeCeilingMeters
+                ? maxTerrainAltitude : LaunchDustProbeCeilingMeters;
+            return ghostAltitude <= ceiling + reach;
         }
 
         /// <summary>

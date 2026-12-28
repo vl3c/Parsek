@@ -167,6 +167,9 @@ not downloaded, tested or supported. The rule and what was checked are in sectio
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 
+**Kerbal Powers Armory: not supported** (owner, 2026-12-28; weapons, needs BDArmory), and **Kerbal Powers
+Interstellar** not for now. Kerbal Powers Naval is open: section 5 of the plan above.
+
 **Left out** (owner, 2026-12-16; not tested, nothing built): Kerbalism, Realism Overhaul / RP-1, KSP
 Interstellar Extended and BDArmory. **Life support mods** (TAC LS, USI-LS, Snacks) are only noted:
 nothing is built for them, and their supply timers live in the mod's own save data, so a rewind puts
@@ -614,6 +617,17 @@ Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and p
 
 **Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23).
 
+## Kerbin Environmental Institute (KEI) - free science of the space center
+Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
+
+- What it does. Only at the Space Center, in career and science games, it pays the science left in every unlocked experiment for every KSC area, through stock's `ResearchAndDevelopment.SubmitScienceData` with no vessel. Lite pays by itself 2 s after the player enters the Space Center, Medium the same for experiments already done there once, Full from its window.
+- Booking. No flight records at the Space Center, so each result is one untagged science row with its subject and cap.
+- Rewind and Re-Fly. After a rewind to before a payment the mod pays the same results again at the earlier date. The walk credits the earliest row up to the subject's cap and the later one then earns nothing (game actions design 3.15), so the total stays the same. A new setting of the mod only changes when it pays.
+- One recalculation per payment. A dozen or more results land in one frame, and each used to recalculate the whole career, which freezes a long one for seconds. `KerbinInstituteScienceBatchPatch` opens a `LiveRecalcBatch` around the mod's two paying methods (`GainScience`, `GainCompletedScience`); a version that lacks one or both is named in the log and still pays, with a recalculation per result (todo KEI-SCIENCE-RECALC-PER-RESULT).
+- Not Parsek's: its payment after a building upgrade does not happen in Lite and Medium, because `OnKSCFacilityUpgraded` first uses a button those modes never make and throws.
+
+**Status:** xUnit-proven (`KerbinInstituteTests`), not flown.
+
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
 
@@ -684,6 +698,21 @@ Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 20
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
+## Rescaled systems (Sigma Dimensions, Rescale!, JNSQ) - not supported yet
+
+Read and computed on 2026-12-28, never flown (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
+`docs/dev/plans/planet-mod-support-priority.md` section 6).
+
+- Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
+  `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
+  bodies the game shows, so what Parsek reads live is right, except the highest ground: its last terrain part multiplies the finished
+  height by `Resize * landscape`, and the game's `PQS.radiusMax` does not know of it. `OrbitClearance.ResolveMaxTerrainAltitude`
+  asks that part for its factor.
+- Its TweakChutes part writes `deployAltitude` only inside the physics step of an armed chute and puts it back, and widens
+  sliders. Recorded chutes are not touched by it.
+- JNSQ keeps the stock names for bodies of other sizes and on other orbits, so a name alone never says which system a
+  recording was flown in.
+
 ## Trajectories - off in Watch and Rewatch
 Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
 
@@ -744,6 +773,16 @@ Ferram's configs give the stock control surfaces, and any mod part that ships su
 
 **Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramSurfaceTests`, `CargoBaySecondDoorTests`). In-game cells `ModPartPoses` (3); lane PP-90 on `modded-ferram`: authored 2026-12-28, not flown.
 
+## DeepFreeze - frozen kerbals
+DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
+
+- Not supported yet: a kerbal still frozen when a recording ends counts as dead for good (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). A flight that thaws everyone before it ends, or ends with the ship recovered, is booked right, unless the ship undocked or dropped something while a kerbal was frozen.
+- A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
+- Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
+- It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.
+
+**Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
+
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
 
@@ -753,6 +792,19 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
+## Kerbal Memorial (read on 2026-12-28)
+
+Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBlocker, ToolbarController and SpaceTuxLibrary; CKAN also names ModuleManager). Read from its source, which compiles against KSP 1.12.5; the published download was not compared with it. Not flown with Parsek. No support is built.
+
+- It keeps a list of dead and missing kerbals in the save, from stock's crew events and a look at the roster every second. Its wall, statistics and accident signs read that list.
+- **Replays:** a replayed crash fires no stock death or explosion event, so it adds no name.
+- **Rewind:** a rewind to before a death takes the entry away with the save. Parsek changes no kerbal's roster status when the clock passes the death again (`KerbalsModule.ApplyToRoster`, owner ruling S8), so the name does not come back: the wall and the days since the last accident miss it. Parsek's own Kerbals window still has the death.
+- **"Keep deaths across reverts"** (off by default) copies entries to a file outside the save, which no rewind touches. A death undone by a rewind or a Re-Fly stays there, and dying again adds a second entry. Leave it off.
+- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship may list that ship's kerbals as missing until the ship comes back: todo REFLY-STRANDED-CREW-CAN-DIE, a fault of Parsek's own.
+- **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
+- **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
+- **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
@@ -761,6 +813,13 @@ Parsek detects the mod by loaded assembly name only (`StageRecoveryCompat.IsStag
 Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<name>' pid=<pid> ... noted for its destruction check`, `Stage recovered by StageRecovery: rec=<id> ... terminal <old> -> Recovered`, and `recovery note not applied: ... reason=<why>` when the destruction check does not use a note.
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
+
+## Crew Manifest - moves crew past the kerbal holds
+Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
+
+It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
+
+**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.
