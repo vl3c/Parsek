@@ -793,7 +793,7 @@ Ferram's `RealChuteLite.cfg` renames every part's `ModuleParachute` to its own `
 - Ghosts. Names, clips and speeds come from the prefab's module, a clip taking `1 / speed` seconds whatever its length. The canopy points where RealChute's does (`FollowDragDirection`, `invertCanopy` false = RealChute's `reverseOrientation`), with no tilt, rescale or texture of its own; the wobble is not drawn, as with stock.
 - kRPC 0.5.4 knows `ModuleParachute` and `RealChuteModule` only, so a test mission sees no chute on this install: its lanes press the button by the seam.
 
-**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramChuteTests`). Harness install `modded-ferram`, lanes FERR-1, FERR-2 and PP-88: authored 2026-12-28, not flown.
+**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramChuteTests`). Harness install `modded-ferram`: lanes FERR-2 (`2026-12-28_1635`) and PP-88 (`2026-12-28_1627`) live-proven, FERR-1 to be flown again with longer waits.
 
 ## Ferram Aerospace Research - flaps, spoilers, steering and cargo bays
 Ferram's configs give the stock control surfaces, and any mod part that ships such a config, its own `FARControllableSurface` in the place of `ModuleControlSurface` (propeller and rotor blades keep the stock module). It is a control surface, a flap (three steps) or a spoiler (out with the brakes) as the player sets it. Read by reflection, no reference to the mod.
@@ -804,7 +804,7 @@ Ferram's configs give the stock control surfaces, and any mod part that ships su
 - Cargo bays. `_FARPartModule.cfg` removes `ModuleCargoBay` from every part, so the recorder writes the bay's clip as a plain animation. The two kinds of event disagree for a bay with `closedPosition = 1` (Mk2, Mk3). `ResolveRecordedCargoBay` reads from the recorded part which kind it holds: Ferram's `GeometryPartModule` without a `ModuleCargoBay` means recorded with Ferram.
 - Firespitter's `FSwing` sets its own `FARActive` with Ferram installed and moves nothing; the recorder leaves it out.
 
-**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramSurfaceTests`, `CargoBaySecondDoorTests`). In-game cells `ModPartPoses` (3); lane PP-90 on `modded-ferram`: authored 2026-12-28, not flown.
+**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramSurfaceTests`, `CargoBaySecondDoorTests`). In-game cells `ModPartPoses` (3); lane PP-90 on `modded-ferram`, live-proven `2026-12-28_1629`: all fifteen surfaces the same as the real ones, as flap and as spoiler.
 
 ## DeepFreeze - frozen kerbals
 DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.

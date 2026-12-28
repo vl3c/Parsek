@@ -24,10 +24,14 @@ tier = "operator"
 # "none"`: a retry's `op=reset` would clear the files a reading run keeps. (7) Recording count
 # pinned at 0. (8)/(9) tier operator by purpose; flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-28, not flown.
+# LIVE-PROVEN 2026-12-28 (run `2026-12-28_1627`, PASS, 116 s): ten cases, all set up. A canopy the
+# replay opens has the real one's size, shape and place, 0.4 to 4.5 degrees of sway apart. On a ghost
+# BUILT with the chute open the two clusters (parachuteDrogue, parachuteLarge) stand 34 degrees round
+# their line: where a canopy stands round its line comes from the turns since it opened, which no
+# recording holds (as with RealChute, todo REALCHUTE-OPEN-CANOPY-PARITY).
 description = "Part ghost parity of Ferram Aerospace Research's parachutes on modded-ferram (todo FERRAM-CHUTES-AND-FLAPS): every stock chute, which Ferram turned into its RealChuteFAR, opened for real to semi and full over the KSC showcase band beside its Parsek ghosts, two PartParitySweep contexts=air states=all steps on a pad host, then the RealChuteGhostVisual in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-ferram"
-tags = ["part-parity", "ghost-visual", "ferram", "modded-ferram", "PP-88"]
+tags = ["part-parity", "ghost-visual", "ferram", "modded-ferram", "flown", "PP-88"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"
@@ -77,7 +81,7 @@ required = [
   # The seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp88 elapsed=[0-9.]+s label=pp88 done=(true|false) ",
   # The step planned an air state run (PartParityStateRules.FormatCounts).
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\([^\\n]*\\) planned=10 ",
   # The in-game category: the converted-stock-chute cell runs, the RealChute part cells skip.
   "BATCH_COMPLETE v1 total=7 passed=1 failed=0 skipped=6 category=RealChuteGhostVisual scene=FLIGHT",
   # Both sides' canopy at the capture frame (todo REALCHUTE-OPEN-CANOPY-PARITY).

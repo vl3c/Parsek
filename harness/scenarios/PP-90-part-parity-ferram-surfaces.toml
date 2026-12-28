@@ -10,7 +10,7 @@ tier = "operator"
 #
 # CASES. Two per surface: `spoiler` (the brakes, 0.75 s to the full angle) and the flap (three
 # steps pressed at once, 10 s to the full angle). Ferram's configs name fifteen surfaces, so
-# about 30. `motion=module-pose` holds these alone.
+# 30. `motion=module-pose` holds these alone.
 #
 # The closing ModPartPoses batch plays every surface of every loaded part on a ghost, against
 # Ferram's own formula (ModPartPoseGhostTests).
@@ -20,8 +20,8 @@ tier = "operator"
 # ends setup:state-timeout with `activeVesselTicks=0` is the instrument, not the replay. The
 # module steps once a physics tick, so the durations must agree at any frame rate.
 #
-# SIZING. 30 cases, half of them 10 s long, are estimated at one to two time boxes of 480 s; the
-# second run step resumes or answers done at once.
+# SIZING. 30 cases, half of them 10 s long, fit one time box of 480 s; the second run step resumes
+# or answers done at once.
 #
 # GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
 # part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`). The log pins: the
@@ -34,10 +34,12 @@ tier = "operator"
 # a retry's `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8)/(9) tier operator by purpose; flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-28, not flown.
+# LIVE-PROVEN 2026-12-28 (run `2026-12-28_1629`, PASS, 335 s): fifteen surfaces, 30 cases, each one
+# "pass" with no pixel apart at its end; a flap takes 9.60 s, a spoiler 0.73 s, on both sides alike.
+# The first run step did them all in 233 s.
 description = "Part ghost parity of Ferram Aerospace Research's flaps and spoilers on modded-ferram (todo FERRAM-CHUTES-AND-FLAPS): every stock control surface, which Ferram gave its own module, pressed for real as a flap and as a spoiler in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable PartParitySweep motion=module-pose steps, then the ModPartPoses in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-ferram"
-tags = ["part-parity", "ghost-visual", "ferram", "modded-ferram", "PP-90"]
+tags = ["part-parity", "ghost-visual", "ferram", "modded-ferram", "flown", "PP-90"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -86,7 +88,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp90 op=run ok=true label=pp90 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp90 elapsed=[0-9.]+s label=pp90 done=(true|false) ",
   # The step planned an orbit motion run.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=module-pose contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=module-pose contexts=none install=[1-9][0-9]* \\([^\\n]*\\) planned=30 ",
   # A flap and a spoiler reached their pose, and the recorder's own poll wrote it.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case [^ ]*-motion-deployed-m[0-9]+p0--[^ ]*: pose FARControllableSurface\\.AoAdesiredFlap moved for [0-9.]+s at [0-9.]+ frames a game second, steps=tick poseEvents=[1-9][0-9]* activeVesselTicks=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case [^ ]*-motion-deployed-m[0-9]+p0spoiler--[^ ]*: pose FARControllableSurface\\.AoAdesiredFlap moved for [0-9.]+s at [0-9.]+ frames a game second, steps=tick poseEvents=[1-9][0-9]* activeVesselTicks=[1-9][0-9]*",

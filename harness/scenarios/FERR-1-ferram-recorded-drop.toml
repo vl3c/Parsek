@@ -16,20 +16,20 @@ id = "FERR-1-ferram-recorded-drop"
 # button=chute` presses the module's own "Deploy Chute". The press only arms the chute; Ferram opens
 # it once the pressure is over 0.04 atm (under about 19 km) and fully 1000 m above the ground.
 #
-# THE TIMES, after the booster lights. RCH-1 on this craft: the top at 15 km after about 55 s. Under
-# Ferram's own drag the top may be higher. With a half open canopy of 0.8 to 1.5 m (RealChuteFAR.cs,
-# no body drag) the full opening comes 66 to 122 s after the top and the ground 164 to 203 s after
-# it, so: the press at +50, the rewatch to +180 at least past the full opening of a 15 to 22 km hop,
-# and the ground by +290.
-#
-# READ ON THE FIRST FLIGHT: the UT of the full opening and of the touchdown (the two waits).
+# THE TIMES, after the booster lights, measured by the first flight: the top at 22.7 km after +75
+# (RCH-1 on this craft without Ferram: 15 km, +55), half open at 17.5 km after +109, fully open 1 km
+# up after +280, down at 9.7 m/s by +369 (worked out: that flight ended at +290, 770 m up). So: the
+# press at +50, the ground by +385, the rewatch to +295, past the full opening.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane records on this install. (2) waits are
 # explicit UTs. (3) no dwell but the margin above. (4)/(5) no burn to time, no coast. (6) retry
 # `none`. (7) one recording, two when the commit cuts the hop at its landing (MRW-25). (8) tier
 # operator until a p50 exists. (9) flight_efficiency.py check owed.
 #
-# STATUS: AUTHORED 2026-12-28, not flown.
+# STATUS: first flight 2026-12-28 (`2026-12-28_1637`) PARSEK-FAIL on the waits: they were worked out
+# for a faster fall, so the rewatch was left at +180, 100 s before the full opening it is to show.
+# The recorder's two events and the half open ghost were right. The waits are the measured ones now;
+# flight owed.
 # =====================================================================================
 tier = "operator"
 description = "A Ferram chute in a recorded flight (todo FERRAM-CHUTES-AND-FLAPS): the Jumping Flea's pad hop on modded-ferram, whose Mk16 is a RealChuteFAR; the recorder writes its semi and full events as canopy 0, the scene exit commits the hop, and the rewatch ghost opens the same canopy."
@@ -43,8 +43,8 @@ craft              = []
 
 [driver]
 kind = "seam"
-# Budget arithmetic: LoadGame 300 + WarpToUT 240 + 480 + ExitToSpaceCenter 120 + Rewatch start 300 +
-# WarpToUT 540 + Rewatch stop 300 + the inert steps = about 2900.
+# Budget arithmetic: LoadGame 300 + WarpToUT 240 + 540 + ExitToSpaceCenter 120 + Rewatch start 300 +
+# WarpToUT 540 + Rewatch stop 300 + the inert steps = about 2960.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -54,12 +54,12 @@ steps = [
   { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${ig.ut+50}", maxRate = "1" },               expect = "OK", budget = 240 },
   { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },      expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${ig.ut+290}", maxRate = "1" },              expect = "OK", budget = 480 },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+385}", maxRate = "1" },              expect = "OK", budget = 540 },
   { cmd = "MissionMark",       args = { label = "ferr1-down" },                            expect = "OK" },
   # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",          args = { ut = "${ig.ut+180}" },                             expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+295}" },                             expect = "OK", budget = 540 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
