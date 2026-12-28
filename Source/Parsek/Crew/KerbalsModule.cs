@@ -184,7 +184,8 @@ namespace Parsek
         /// <see cref="GameActionType.VesselTerminated"/> row adds for the crew aboard its owner
         /// recording. A termination ends the hold only: it is never a recovery (no
         /// <see cref="TryFindRecordedRecoveryInScope"/> match, no reward), and stock's own
-        /// Missing -> respawn handling takes the kerbal from there.
+        /// Missing -> respawn handling takes the kerbal from there. Or (<see cref="IsTakenOut"/>)
+        /// the closure of a kerbal a crew mod took out of the ship alive: he is free from then on.
         /// </summary>
         internal struct RecoveryClosure
         {
@@ -192,6 +193,7 @@ namespace Parsek
             public double RecoveryUT;
             public bool IsKscRetirement;
             public bool IsTermination;
+            public bool IsTakenOut;
         }
 
         /// <summary>

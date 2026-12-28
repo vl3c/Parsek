@@ -46,6 +46,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
+  with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
