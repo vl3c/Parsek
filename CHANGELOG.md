@@ -36,6 +36,8 @@ Not released yet.
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
+- **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
+  Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
