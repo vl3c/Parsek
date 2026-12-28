@@ -23046,12 +23046,12 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
                   "RN_US_Probes,FASA")
     KINDS = (("stowed", "skins", None), ("states", "states", "state"),
              ("motion", "motion", "motion"), ("fx", "fx", "fx"))
-    # The effect lanes fly one part per kind of effect, picked by name.
-    FX_PARTS = {"sterling": 58, "raidernick": 62}
+    # The sweeps cut to picked parts: one part per kind of effect, and 25 moving launch pad parts.
+    PICKED_PARTS = {"pp80pad": 25, "pp81": 58, "pp85": 62}
     # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
     INSTALLS = {
         "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
-                     ((3, 2), (3, 4), (4, 5), (4,)), ("SterlingParts", 7)),
+                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 7)),
         "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (4,)), ("RaidernickParts", 4)),
     }
 
@@ -23059,7 +23059,7 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
         for install, (first, groups, runs, (category, cells)) in self.INSTALLS.items():
             for i, (kind, argument, counts) in enumerate(self.KINDS):
                 name = "PP-%d-part-parity-%s-%s.toml" % (first + i, install, kind)
-                picked = (("", None),) if kind == "fx" else groups
+                picked = groups[:1] if kind == "fx" else groups
                 with self.subTest(lane=name):
                     self._check(name, install, "pp%d" % (first + i), picked, runs[i], argument,
                                 counts, category if kind == "states" else None, cells)
@@ -23085,9 +23085,9 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
             for step in sweeps[1:]:
                 self.assertEqual(540, step["budget"])
                 args = dict(step["args"])
-                if source is None:
+                if label in self.PICKED_PARTS:
                     parts = args.pop("filter").split(",")
-                    self.assertEqual(self.FX_PARTS[install], len(set(parts)))
+                    self.assertEqual(self.PICKED_PARTS[label], len(set(parts)))
                     self.assertEqual(sweeps[1]["args"], step["args"])
                 else:
                     self.assertEqual(source, args.pop("source"))
