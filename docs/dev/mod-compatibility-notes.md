@@ -941,7 +941,7 @@ It does not use the stock crew transfer, so it can seat or move a kerbal a later
 **Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
 
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
-None of the three touches replays.
+Nothing read in the three touches replays.
 
 - **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who then reads as dead. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
 - **TRP-Hire 0.6.11.1** (linuxgurugamer): its hires are paid for but have no row, so after a rewind the money goes again and the kerbals do not come back. It can spend reserved money.
