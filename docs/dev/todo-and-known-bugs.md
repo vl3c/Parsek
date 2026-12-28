@@ -194,7 +194,7 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 
 ---
 
-## ~~MOD-FREE-TECH-UNLOCK-CHARGED: a tech node a mod opens for free is booked at its full science price~~ [FOUND 2026-12-28 by reading Tree Toppler 1.1.4.4, confirmed by a unit test, not seen in the game; career, medium with such a mod; FIXED 2026-12-28, unit tests]
+## ~~MOD-FREE-TECH-UNLOCK-CHARGED: a tech node a mod opens for free is booked at its full science price~~ [FOUND 2026-12-28 by reading Tree Toppler 1.1.4.4, confirmed by a unit test, not seen in the game; career, medium with such a mod; FIXED 2026-12-28, unit tests; ordinary research and an anomaly gift flown green: RW-13 `2026-12-28_1548`, RW-8 `2026-12-28_1550`]
 
 - Seen in the code: Tree Toppler calls `RDTech.UnlockTech(true)` itself. Stock opens the node and fires `OnTechnologyResearched`, but the science is taken one step earlier, in `RDTech.ResearchTech`, which the mod does not call. `OnTechResearched` booked `scienceCost` for every such event.
 - What it did: a 90 point node opened with 20 science in the pool set the pool to 0 and left a debt of 50, so the next 50 science earned vanished. When the pool covered the price nothing was lost: the difference came back as "kept your earned science".
