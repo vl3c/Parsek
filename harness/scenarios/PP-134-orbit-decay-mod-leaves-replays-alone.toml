@@ -1,0 +1,91 @@
+schema = 1
+id = "PP-134-orbit-decay-mod-leaves-replays-alone"
+tier = "operator"
+description = "NOT FLOWN YET (todo ORBIT-DECAY-MODS-MOVE-REPLAYS): with Space Weather and Atmospheric Orbital Decay running, the map marker of a looping replay at 100 km goes with its scene on each scene change and never doubles, only Parsek can remove a marker, and an hour of the mod's decay leaves its orbit alone while the same call lowers it once it is not named a replay."
+instanceProfile = "modded-terrain"
+tags = ["ingame-batch", "ghost-map-presence", "tracking-station", "map-view", "modded-terrain", "never-flown"]
+
+# =====================================================================================
+# The host is SLM-1's: one looping recording on a 100 km orbit (runs start at UT 55.26 + 4000 k and
+# last 1500 s, so run 2 is 4055 to 5555). The mod's addon runs in every scene and at 100 km it
+# lowers a real ship at once, so the marker is in its reach all the way.
+#
+# WHAT EACH PART PROVES
+# - Flight map, Space Center, Tracking Station twice, flight again: every scene shows exactly one
+#   ghost (`ghosts=1`, a second one is forbidden) and each scene's teardown removes one, so the
+#   guard on Vessel.Die leaves nothing behind.
+# - OrbitMods, last because a batch start removes every marker: 200 calls of Vessel.Die by anyone but
+#   Parsek leave the marker, Parsek's own removal takes it out; then the mod's own UpdateVesselDecay
+#   on a marker, with the control. The second cell skips without the mod, so its log line is
+#   required. The batch line is pinned whole after the first flight.
+#
+# FAST LANE CHECKLIST: no host lane has the mod; every wait is a WarpToUT at 1x of at most 30 s; no
+# mission, no burn. UT 5400 to 5480 stays inside run 2.
+# =====================================================================================
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "standalone-loop-map"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "5380" }, expect = "OK", budget = 300 },
+  { cmd = "EnterMapView",  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "5400", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView",   expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",    expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation",  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",      args = { ut = "5430", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation",  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",      args = { ut = "5460", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame",      args = { name = "pp134" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "pp134" }, expect = "OK", budget = 300 },
+  { cmd = "EnterMapView",  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "5480", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView",   expect = "OK", budget = 120 },
+  { cmd = "RunTests",      args = { category = "OrbitMods" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",  expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["ghost-map-presence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Icon placement pass: scene=FLIGHT ghosts=1 ",
+  "Icon placement pass: scene=TRACKSTATION ghosts=1 ",
+  "Removed all 1 ghost vessel\\(s\\) reason=scene-cleanup ",
+  "Removed all 1 ghost vessel\\(s\\) reason=tracking-station-cleanup ",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OrbitMods scene=FLIGHT",
+  "\\[TestRunner\\] OrbitMods: refusedCalls=200 totalMs=[0-9.]+ ownRemoval=ok",
+  "\\[TestRunner\\] OrbitMods: decay seconds=3600 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Icon placement pass: scene=\\S+ ghosts=(?:[2-9]|[1-9][0-9]+) ",
+  "\\[OrbitMods\\] .* was not found",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
