@@ -575,7 +575,7 @@ namespace Parsek
 
         /// <summary>Whether a part name is an EVA kerbal (stock measures its depth at its centre).</summary>
         internal static bool IsSplashKerbalPartName(string partName)
-            => partName != null && partName.StartsWith("kerbalEVA", StringComparison.Ordinal);
+            => GhostKerbalHead.IsKerbalPart(partName);
 
         #endregion
 
