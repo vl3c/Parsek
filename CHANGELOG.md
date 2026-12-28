@@ -134,8 +134,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
-- **What a Strategia strategy pays or takes for one thing is counted once after a rewind,** and a
-  strategy's upgrade is booked at its lower price.
+- **What Strategia pays or takes for one thing, a crew's return included, counts once after a
+  rewind,** and a strategy's upgrade is booked at its lower price.
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
   strategy you start after a rewind never clashes with one your timeline starts later.
 

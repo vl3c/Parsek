@@ -54,4 +54,43 @@ namespace Parsek.Patches
             return __exception;
         }
     }
+
+    /// <summary>
+    /// Names the reputation stock pays for each kerbal of a recovered ship,
+    /// <c>Reputation.onvesselRecoveryProcessing</c> (private; KSP 1.12.5 decompiled: one
+    /// <c>AddReputation(GameVariables.reputationKerbalRecovery, VesselRecovery)</c> per kerbal
+    /// aboard, and nothing else). The stock game's amount is 0, so no ledger channel reads it; a mod's
+    /// CustomBarnKit settings can raise it (Strategia: 2.5). The <see cref="ModMoneyScope"/>
+    /// files it at its own date under the ship, so a rewind keeps it and the same ship
+    /// recovered again counts once.
+    /// </summary>
+    [HarmonyPatch(typeof(Reputation), "onvesselRecoveryProcessing",
+        typeof(ProtoVessel), typeof(MissionRecoveryDialog), typeof(float))]
+    internal static class RecoveryReputationScopePatch
+    {
+        /// <summary>What the player reads on the timeline.</summary>
+        internal const string Reason = "Crew recovered";
+
+        /// <summary>Pure: the ledger reason, or null (no scope) when stock pays nothing.</summary>
+        internal static string ReasonFor(float perKerbal, Guid shipId)
+        {
+            return perKerbal == 0f ? null : ModMoneyScope.WithSubject(Reason, "ship " + shipId.ToString("N"));
+        }
+
+        static void Prefix(ProtoVessel __0, out int __state)
+        {
+            __state = -1;
+            GameVariables settings = GameVariables.Instance;
+            if (__0 == null || ReferenceEquals(settings, null))
+                return;
+            __state = ModMoneyScope.Open(ReasonFor(settings.reputationKerbalRecovery, __0.vesselID));
+        }
+
+        static Exception Finalizer(Exception __exception, int __state)
+        {
+            if (__state >= 0)
+                ModMoneyScope.CloseTo(__state);
+            return __exception;
+        }
+    }
 }

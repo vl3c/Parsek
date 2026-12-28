@@ -17,7 +17,7 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 # PLAN (UTs are the plan):
 #   boot       Space Center, the Flea recovered, the Administration at level 2, +240 reputation
 #              by the cheat menu, all BEFORE the launch. The mod's CustomBarnKit settings pay 2.5
-#              reputation for the recovered pilot, which the ledger keeps as a pool adjustment.
+#              reputation for the recovered pilot, filed as "Crew recovered".
 #   launch     100: the Settings Probe, recorded, committed: the rewind target.
 #   commit     200 level I; ~648,200 the monthly payment; 648,400 +60 reputation; 648,500 level II.
 #   rewind     to the launch: level I and level II both lie in the timeline's future.
@@ -36,7 +36,10 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 #     another amount than computed (242.1 before the launch, 244.6 after the month, 303.7).
 #   - `Money scope resolved on` fewer methods than asked: the mod's class names changed.
 #
-# STATUS: AUTHORED 2026-12-28, not flown yet.
+# STATUS: flown once, 2026-12-28_1506, PARSEK-FAIL(results). The strategies did what the plan says
+# and the pools at `crossed` equal those at `before-rewind`; LedgerGroundTruth missed the pilot's 2.5
+# reputation, which had no ledger row. Fixed in the same PR (`RecoveryReputationScopePatch`), and the
+# `rewound` pattern takes the 15 s a rewind goes back before the launch. Not flown again yet.
 # =====================================================================================
 tier = "operator"
 description = "Strategia across a rewind (todo STRATEGIA-SUPPORT): on career-pad-craft with ReStrategia installed, Free Ice Cream I is activated after a committed launch, pays its first month, and is upgraded to level II; after a Rewind-to-Launch both levels are refused as reserved, the crossing switches level I on without a cost, the month the mod pays again is counted once, level II replaces level I and takes over the reputation it gave, and the pools end where the rewind began."
@@ -133,6 +136,8 @@ count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
+  # The recovered pilot's reputation has a row of its own.
+  "\\[LiveOnlyIncome\\] Live-only income filed: type=ReputationEarning rep=2\\.[0-9]+ reason=Crew recovered \\[ship [0-9a-f]{32}\\] ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=sga1-commit ut=",
   "\\[Strategia\\] Money scope resolved on [1-9][0-9]* of [0-9]+ method\\(s\\)",
   "MISSIONMARK label=sga1-commit ut=[\\s\\S]*?kscaction action=activate-strategy target=FreeIceCream1 applied=true manifestKind=strategy-activate [^\\r\\n]*fundsDelta=-35000 ",
   # The month: what the mod pays is filed under its own name.
@@ -140,7 +145,7 @@ required = [
   "MISSIONMARK label=sga1-commit ut=(?:(?!MISSIONMARK label=sga1-month-paid )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ReputationEarning [^\\r\\n]*reason=Strategia: Free Ice Cream ut=648[2-4][0-9]{2}",
   # The upgrade costs what is left after the level it replaces.
   "MISSIONMARK label=sga1-month-paid ut=(?:(?!MISSIONMARK label=sga1-before-rewind )[\\s\\S])*?kscaction action=activate-strategy target=FreeIceCream2 applied=true manifestKind=strategy-activate [^\\r\\n]*fundsDelta=-65000 ",
-  "MISSIONMARK label=sga1-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=sga1-rewound ut=1[0-9]{2}\\.",
+  "MISSIONMARK label=sga1-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=sga1-rewound ut=(?:[89][0-9]|1[0-9]{2})\\.",
   "MISSIONMARK label=sga1-rewound ut=(?:(?!MISSIONMARK label=sga1-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate Activated on [^\\r\\n]+, blocked by timeline until then\\. target=FreeIceCream1",
   # Level I comes back at its date.
   "MISSIONMARK label=sga1-refused ut=(?:(?!MISSIONMARK label=sga1-level-one-back )[\\s\\S])*?PatchStrategies: activated=1 [^\\r\\n]*activatedIds=\\[FreeIceCream1\\]",
@@ -166,8 +171,7 @@ forbidden = [
   "this Strategia rule is not applied",
   "CanBeActivated threw",
   "PatchStrategies: threw",
-  # Before the commit mark one is right: the recovered pilot's reputation (header).
-  "MISSIONMARK label=sga1-commit ut=[\\s\\S]*filed StockPoolAdjustment amount=",
+  "filed StockPoolAdjustment amount=",
   "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
   "MISSIONMARK label=sga1-rewound ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?kscaction action=activate-strategy target=[A-Za-z0-9]+ applied=true",
   # Nothing Parsek switches after the crossing: the level changes there are the player's.

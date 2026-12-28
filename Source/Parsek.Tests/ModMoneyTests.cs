@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Patches;
 using Xunit;
 
 namespace Parsek.Tests
@@ -387,6 +388,45 @@ namespace Parsek.Tests
             Assert.Equal(0.0, d[0].Credited, 4);
             Assert.Same(keptLoss, d[1].Row);
             Assert.Equal(2.4, d[1].Credited, 4);
+        }
+
+        // catches: the reputation for a recovered crew left without a row, a scope opened where
+        // stock pays nothing, or two ships counted as one.
+        [Fact]
+        public void CrewRecovered_IsNamedPerShip_AndCountedOnce()
+        {
+            Guid ship = Guid.NewGuid();
+            string reason = RecoveryReputationScopePatch.ReasonFor(2.5f, ship);
+            Assert.Null(RecoveryReputationScopePatch.ReasonFor(0f, ship));
+            Assert.NotEqual(reason, RecoveryReputationScopePatch.ReasonFor(2.5f, Guid.NewGuid()));
+            Assert.Equal("Income (Crew recovered) +2.5 rep",
+                GameActionDisplay.FormatLiveOnlyIncome(Row(StockPool.Reputation, 60, 5, 2.5, reason)));
+
+            // Two kerbals home, then after a rewind the same ship brings back one.
+            GameAction first = Row(StockPool.Reputation, 100, 5, 2.5, reason);
+            GameAction second = Row(StockPool.Reputation, 100, 6, 2.5, reason);
+            GameAction again = Row(StockPool.Reputation, 90, 12, 2.5, reason);
+            List<LiveOnlyAbsorbDecision> d = Decide(Breaks((10, 50)), first, second, again);
+            Assert.Equal(2.5, d.Sum(x => x.Absorbed), 4);
+        }
+
+        // catches: the patch bound to another method than the one stock pays crew in, or left open.
+        [Fact]
+        public void CrewRecovered_Patch_BindsStocksHandler_AndClosesItsScope()
+        {
+            var patch = (HarmonyLib.HarmonyPatch)Attribute.GetCustomAttribute(
+                typeof(RecoveryReputationScopePatch), typeof(HarmonyLib.HarmonyPatch));
+            Assert.NotNull(HarmonyLib.AccessTools.DeclaredMethod(
+                patch.info.declaringType, patch.info.methodName, patch.info.argumentTypes));
+            int before = ModMoneyScope.Open("outer");
+            int state = ModMoneyScope.Open(RecoveryReputationScopePatch.ReasonFor(2.5f, Guid.Empty));
+            var finalizer = typeof(RecoveryReputationScopePatch).GetMethod("Finalizer",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            finalizer.Invoke(null, new object[] { null, -1 });
+            Assert.StartsWith(RecoveryReputationScopePatch.Reason, ModMoneyScope.CurrentReason);
+            finalizer.Invoke(null, new object[] { null, state });
+            Assert.Equal("outer", ModMoneyScope.CurrentReason);
+            ModMoneyScope.CloseTo(before);
         }
 
         // catches: the walk running a stored reputation change through stock's curve, leaving the
