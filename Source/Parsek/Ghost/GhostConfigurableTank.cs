@@ -40,7 +40,7 @@ namespace Parsek
         /// sizes the module refuses.</summary>
         internal static ConfigurableTankPlan Resolve(ConfigNode partConfig, ConfigNode snapshotPart)
         {
-            ConfigNode module = FindModule(partConfig);
+            ConfigNode module = FindModule(partConfig, ModuleName);
             if (module == null) return null;
             var plan = new ConfigurableTankPlan
             {
@@ -58,26 +58,26 @@ namespace Parsek
 
             int most = Whole(module.GetValue("maxSegments"), DefaultMaxSegments);
             int authored = Whole(module.GetValue(SegmentsKey), 0);
-            int saved = Whole(FindModule(snapshotPart)?.GetValue(SegmentsKey), authored);
+            int saved = Whole(FindModule(snapshotPart, ModuleName)?.GetValue(SegmentsKey), authored);
             plan.Segments = Math.Max(0, Math.Min(most, saved));
             return plan;
         }
 
-        private static ConfigNode FindModule(ConfigNode part)
+        internal static ConfigNode FindModule(ConfigNode part, string moduleName)
         {
             if (part == null) return null;
             foreach (ConfigNode module in part.GetNodes("MODULE"))
-                if (module.GetValue("name") == ModuleName) return module;
+                if (module.GetValue("name") == moduleName) return module;
             return null;
         }
 
         private static string Name(string text, string fallback)
             => string.IsNullOrEmpty(text?.Trim()) ? fallback : text.Trim();
 
-        private static int Whole(string text, int fallback)
+        internal static int Whole(string text, int fallback)
             => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : fallback;
 
-        private static float Number(string text, float fallback)
+        internal static float Number(string text, float fallback)
             => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
                 && !float.IsNaN(value) && !float.IsInfinity(value) ? value : fallback;
     }

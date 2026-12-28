@@ -65,6 +65,10 @@ namespace Parsek
         /// <summary>Shroud rows: a second flag that, when False, means the shroud is not there. Null for none.</summary>
         internal string presentField;
 
+        /// <summary>Deploy rows: the module has no deploy state, only <see cref="clips"/>; no
+        /// <see cref="stateField"/> and no deploy events.</summary>
+        internal bool clipsOnly;
+
         /// <summary>Deploy rows: the config field naming the clip. Null when <see cref="clipName"/> is fixed.</summary>
         internal string clipField;
         /// <summary>Deploy rows: the clip when no field names it, or when that field is empty.</summary>
@@ -307,6 +311,8 @@ namespace Parsek
         internal ModClipKind kind;
         /// <summary>The config field naming the clip. A part that leaves it empty has no such clip.</summary>
         internal string clipField;
+        /// <summary>The clip when no field names it.</summary>
+        internal string clipName;
         /// <summary>What the module puts behind the field's name: one clip per sample, "Sample1", "Sample2".</summary>
         internal string clipSuffix;
         internal float speed = 1f;
@@ -317,9 +323,20 @@ namespace Parsek
         /// Held clip means <see cref="speed"/>.</summary>
         internal float returnSpeed;
 
-        /// <summary>Held: the level is <see cref="levelField"/> over <see cref="limitField"/>.</summary>
+        /// <summary>Held: the level is <see cref="levelField"/> over <see cref="limitField"/>, or over
+        /// <see cref="limit"/> where no field names it.</summary>
         internal string levelField;
         internal string limitField;
+        internal float limit = 1f;
+        /// <summary>Held: a level above 0 always runs on to the end by itself. Two events per run: the level it
+        /// was first seen at, which the ghost goes on from, and 1 at the end.</summary>
+        internal bool runsToEnd;
+        /// <summary>Held: the config field with the seconds of a whole run, whatever the clip's own length.</summary>
+        internal string secondsField;
+        /// <summary>Held: moves the transforms of an earlier clip of the row, which it leaves alone at 0.</summary>
+        internal bool takesOver;
+        /// <summary>No clip of the model: the ghost's own builder poses it (<see cref="GhostRecoveryNet"/>).</summary>
+        internal bool builtApart;
         /// <summary>Held: the level the clip starts at: the second sample's clip runs from 1 to 2.</summary>
         internal float levelStart;
         /// <summary>Held: a bool instead of a level (0 or 1); not read from a snapshot.</summary>
@@ -396,6 +413,11 @@ namespace Parsek
         internal const string FerramSurfaceModuleName = "FARControllableSurface";
         internal const string ScanSatModuleName = "SCANsat";
         internal const string WindTurbineModuleName = "ModulePETTurbine";
+
+        internal const string LaunchErectorModuleName = "CZ10BLaunchErector";
+        internal const string RecoveryNetModuleName = VesselSnapshotOps.NetControllerModuleName;
+        /// <summary>How long a caught booster sinks into the cables (<c>BufferDuration</c>).</summary>
+        internal const float RecoveryNetSeconds = 2.6f;
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -724,7 +746,40 @@ namespace Parsek
                     },
                 },
             },
+            // KIU Pack's CZ-10B launch tower (source read, commit 7466cc9). Each progress only ever runs
+            // to 1 on its own; the release's two clips start in one tick, and BackRelease moves what
+            // BackPrepare moved.
+            new ModPartModuleRow
+            {
+                moduleName = LaunchErectorModuleName, family = ModPartStateFamily.Deploy, clipsOnly = true, clips = new[]
+                {
+                    ErectorClip("BottomArm", "bottomProgress", "bottomDuration"),
+                    ErectorClip("TopArms", "topProgress", "topDuration"),
+                    ErectorClip("BackPrepare", "prepareProgress", "prepareDuration"),
+                    ErectorClip("BackRelease", "releaseProgress", "releaseDuration", takesOver: true),
+                    ErectorClip("HoldClamps", "releaseProgress", "releaseDuration"),
+                },
+            },
+            // Its recovery ship: the caught booster sinks into the cables (GhostRecoveryNet).
+            new ModPartModuleRow
+            {
+                moduleName = RecoveryNetModuleName, family = ModPartStateFamily.Deploy, clipsOnly = true, clips = new[]
+                {
+                    new ModClipRow
+                    {
+                        kind = ModClipKind.Held, clipName = "net", levelField = "bufferElapsed",
+                        limit = RecoveryNetSeconds, runsToEnd = true, builtApart = true,
+                    },
+                },
+            },
         };
+
+        private static ModClipRow ErectorClip(string clip, string progress, string seconds, bool takesOver = false)
+            => new ModClipRow
+            {
+                kind = ModClipKind.Held, clipName = clip, levelField = progress, secondsField = seconds,
+                runsToEnd = true, takesOver = takesOver,
+            };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
         private static readonly Dictionary<string, ModPartModuleRow[]> ByName = IndexRows();
@@ -1006,7 +1061,7 @@ namespace Parsek
                     row.secondClipFlag, row.brokenField, row.breakObjectField, row.limitField, row.transformField);
                 for (int i = 0; row.clips != null && i < row.clips.Length; i++)
                     AddMembers(members, row.clips[i].clipField, row.clips[i].speedField, row.clips[i].levelField,
-                        row.clips[i].limitField, row.clips[i].flagField, row.clips[i].flagPercentField, row.clips[i].flagGate);
+                        row.clips[i].limitField, row.clips[i].secondsField, row.clips[i].flagField, row.clips[i].flagPercentField, row.clips[i].flagGate);
                 for (int i = 0; row.poses != null && i < row.poses.Length; i++)
                     AddMembers(members, row.poses[i].targetField, row.poses[i].transformField, row.poses[i].restField,
                         row.poses[i].axisField, row.poses[i].fromField, row.poses[i].toField, row.poses[i].turnsFlag,

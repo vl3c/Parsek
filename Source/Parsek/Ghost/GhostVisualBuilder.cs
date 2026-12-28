@@ -203,7 +203,8 @@ namespace Parsek
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
                             out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
-                            waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines);
+                            waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines,
+                            netHookClips: build.netHookClips);
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -373,6 +374,7 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            BuildRecoveryNets(build);
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
@@ -1109,7 +1111,7 @@ namespace Parsek
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
-            List<GhostPulseEngine> pulseEngines = null)
+            List<GhostPulseEngine> pulseEngines = null, Dictionary<uint, ModClipGhostInfo> netHookClips = null)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1459,8 +1461,10 @@ namespace Parsek
                 prefab, cloneMap, persistentId, partName, partNode);
             BuildAdjustableFairing(fairingPlan, modelRoot, modelNode.transform, cloneMap,
                 persistentId, partName, ref jettisonInfo);
-            if (BuildConfigurableTank(GhostConfigurableTank.Resolve(partConfig, partNode), modelRoot, cloneMap,
-                persistentId, partName))
+            bool lengthened = BuildConfigurableTank(GhostConfigurableTank.Resolve(partConfig, partNode), modelRoot,
+                cloneMap, persistentId, partName);
+            if (BuildExtensibleMast(GhostExtensibleMast.Resolve(partConfig, partNode), modelRoot, modelNode.transform,
+                cloneMap, persistentId, partName) || lengthened)
             {
                 if (appliedSkin == null)
                     appliedSkin = new GhostAppliedSkin();
@@ -1685,6 +1689,9 @@ namespace Parsek
 
             // A mod module's other clips and hidden objects, after everything whose material clones
             // they reuse.
+            ModClipGhostInfo hookFold = netHookClips != null
+                ? BindNetHook(prefab, modelRoot, modelNode.transform, cloneMap) : null;
+            if (hookFold != null) netHookClips[persistentId] = hookFold;
             if (hasModPartModules)
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);

@@ -89,7 +89,7 @@ namespace Parsek
             for (int c = 0; row.clips != null && c < row.clips.Length; c++)
             {
                 ModClipRow clip = row.clips[c];
-                if (!ModPartModulePoll.TryResolveClip(row, clip, module, out string clipName)) continue;
+                if (clip.builtApart || !ModPartModulePoll.TryResolveClip(row, clip, module, out string clipName)) continue;
                 ModClipSamples samples = GetModClipSamples(modelRoot, partKey, clipName);
                 ModClipGhostInfo info = samples == null ? null : BindModClip(
                     samples, modelRoot, modelNode, cloneMap, materials);
@@ -104,6 +104,10 @@ namespace Parsek
                 info.onlyWhileDeployed = clip.onlyWhileDeployed;
                 info.limit = ModPartModulePoll.ResolveClipLimit(module, clip);
                 info.seconds = ResolveModPartClipSeconds(samples.seconds, clip.speedField, clip.speed, module);
+                if (clip.secondsField != null && ModPartMember.TryReadFloat(module, clip.secondsField, out float run))
+                    info.seconds = Math.Max(run, 0.05f);
+                info.runsToEnd = clip.runsToEnd;
+                info.takesOver = clip.takesOver;
                 info.returnSeconds = GhostPlaybackLogic.ModClipReturnSeconds(clip, samples.seconds, info.seconds);
                 info.deployDelay = clip.startsWithDeploy || deployable == null ? 0.0 : deployable.clipLengthSeconds;
                 info.writtenPosition = clip.kind == ModClipKind.Held ? double.NaN : 0.0;

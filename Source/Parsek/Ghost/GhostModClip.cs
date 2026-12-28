@@ -43,6 +43,12 @@ namespace Parsek
         public double deployDelay;
         /// <summary>Held: the saved number that means the clip's end.</summary>
         public float limit = 1f;
+        /// <summary>Held: any level above 0 goes on to 1 (<see cref="ModClipRow.runsToEnd"/>).</summary>
+        public bool runsToEnd;
+        /// <summary>Held: writes nothing at 0 (<see cref="ModClipRow.takesOver"/>).</summary>
+        public bool takesOver;
+        /// <summary>Poses what is no clip of the model (<see cref="ModClipRow.builtApart"/>); null for none.</summary>
+        public Action<double> write;
         public List<ModClipTransform> transforms = new List<ModClipTransform>();
         public List<ModClipColor> colors = new List<ModClipColor>();
 
@@ -98,10 +104,16 @@ namespace Parsek
         }
 
         /// <summary>Pure: a held clip goes to a recorded level: at once when snapped, else at its own speed,
-        /// and behind a deploy clip that is still running.</summary>
+        /// and behind a deploy clip that is still running. One that runs to its end goes on from the level.</summary>
         internal static void SetModClipLevel(ModClipGhostInfo c, float level, double ut, bool snap)
         {
             c.level = level;
+            if (c.runsToEnd)
+            {
+                SendModClip(c, level > 0f ? 1.0 : 0.0, ut, snap: true);
+                c.segmentStartPosition = level;
+                return;
+            }
             if (c.onlyWhileDeployed && !c.deployed) return;
             SendModClip(c, level, c.onlyWhileDeployed ? Math.Max(ut, c.deployReadyUT) : ut, snap);
         }
@@ -183,7 +195,9 @@ namespace Parsek
                     if (baseline.modClipNumbers[n].Key == c.slot)
                         c.spawnLevel = Math.Min(Math.Max(baseline.modClipNumbers[n].Value / c.limit, 0f), 1f);
                 ResetModClip(c);
-                if (c.kind == ModClipKind.Held) WriteModClip(c, ModClipPositionAt(c, 0.0));
+                // One that poses other parts too waits for the frame: their own baselines come after.
+                if (c.write != null) c.writtenPosition = double.NaN;
+                else if (c.kind == ModClipKind.Held) WriteModClip(c, ModClipPositionAt(c, 0.0));
                 applied++;
             }
             return applied;
@@ -217,7 +231,8 @@ namespace Parsek
                     clips.Add(c);
                     return GhostPartEventOutcome.Applied;
                 }
-                bool changed = c.level != evt.value;
+                // The start's seed of a run on its way tells when the snapshot's level was read.
+                bool changed = c.level != evt.value || (c.runsToEnd && ModClipEvents.IsRunning(evt.value));
                 if (changed) SetModClipLevel(c, evt.value, evt.ut, snap);
                 return changed ? GhostPartEventOutcome.Applied : GhostPartEventOutcome.AlreadyInState;
             }
@@ -319,6 +334,8 @@ namespace Parsek
         internal static void WriteModClip(ModClipGhostInfo c, double position)
         {
             c.writtenPosition = position;
+            c.write?.Invoke(position);
+            if (c.takesOver && position <= 0.0) return;
             // A clip nothing plays leaves the model as it is; only a held one is posed at 0.
             bool rest = position <= 0.0 && c.kind != ModClipKind.Held;
             for (int i = 0; i < c.transforms.Count; i++)

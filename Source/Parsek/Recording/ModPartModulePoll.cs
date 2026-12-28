@@ -453,7 +453,7 @@ namespace Parsek
                 return failure == null || entry.poses != null ? entry : null;
             }
             entry.state = ModPartMember.Resolve(module, row.stateField);
-            if (entry.state == null)
+            if (entry.state == null && !row.clipsOnly)
             {
                 failure = row.stateField;
                 return null;
@@ -494,7 +494,7 @@ namespace Parsek
         /// ghost builder both ask here, so a slot means one clip on both sides.</summary>
         internal static bool TryResolveClip(ModPartModuleRow row, ModClipRow clip, object module, out string clipName)
         {
-            clipName = ModPartMember.ReadText(module, clip.clipField);
+            clipName = clip.clipField != null ? ModPartMember.ReadText(module, clip.clipField) : clip.clipName;
             if (clip.clipSuffix != null && !string.IsNullOrEmpty(clipName)) clipName += clip.clipSuffix;
             return !string.IsNullOrEmpty(clipName) && (!clip.oneWayOnly || IsOneWay(row, module))
                 && (clip.flagGate == null || ReadsTrue(module, clip.flagGate));
@@ -519,10 +519,10 @@ namespace Parsek
             return string.IsNullOrEmpty(clip) ? null : clip;
         }
 
-        /// <summary>The level that means a held clip's end; 1 when the module names none.</summary>
+        /// <summary>The level that means a held clip's end; the row's own when the module names none.</summary>
         internal static float ResolveClipLimit(object module, ModClipRow clip)
             => clip.limitField != null && ModPartMember.TryReadFloat(module, clip.limitField, out float limit)
-                && limit > 0f ? limit : 1f;
+                && limit > 0f ? limit : clip.limit;
 
         /// <summary>A held clip's level now, 0 to 1; null when not readable.</summary>
         private static float? ReadClipLevel(ModPartClipEntry clip, object module)
@@ -747,12 +747,15 @@ namespace Parsek
             return !broken && deployed ? null : evt;
         }
 
-        private static PartEvent? PollClip(
+        internal static PartEvent? PollClip(
             ModPartClipEntry clip, object module, uint pid, string partName, ModPartStateSets sets, double ut)
         {
             if (clip.row.kind == ModClipKind.PlayOnce)
                 return CheckClipStart(clip, IsClipPlaying(clip), pid, partName, ut);
             float? level = ReadClipLevel(clip, module);
+            if (clip.row.runsToEnd && level.HasValue && sets.clipLevels != null
+                && sets.clipLevels.TryGetValue(FlightRecorder.EncodeEngineKey(pid, clip.slot), out float last)
+                && ModClipEvents.IsRunning(last) && ModClipEvents.IsRunning(level.Value)) return null;
             return level.HasValue
                 ? CheckClipLevel(pid, clip.slot, partName, level.Value, sets.clipLevels, ut) : null;
         }
@@ -930,6 +933,9 @@ namespace Parsek
         internal const float LevelEpsilon = 1e-3f;
 
         internal static bool IsHeldLevel(float value) => value >= 0f;
+
+        /// <summary>Whether a <see cref="ModClipRow.runsToEnd"/> clip is on its way at this level.</summary>
+        internal static bool IsRunning(float level) => level >= LevelEpsilon && level < 1f;
 
         /// <summary>Stores a held level; rest is the absence of one.</summary>
         internal static void SetLevel(Dictionary<ulong, float> levels, ulong key, float level)
