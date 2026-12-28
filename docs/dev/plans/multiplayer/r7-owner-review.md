@@ -335,7 +335,8 @@ Owner: "we need notification messages in the color of the player when they do so
      which one runs now, which standing of each player counts for each and who has not synced since the last. Read `EndRealTime` nowhere else (`RaceFinal`, `RaceSync`, `RaceSync.Prune`,
      `RaceSync.Import`, `RivalImport`, `RaceBoardPresentation`, `SpaceRaceText.TimeLeft`, `RaceJoinForm`, `RaceEndNotices.CurrentEnd`).
   2. `STAGES`, `COUNTS` and `stopped` in `StandingCodec`: optional keys, the same `raceFormat`. An extension that is heard of is a change that makes a share.
-     The first sync after an end writes a share with a note of its own.
+     The first sync after an end writes a share with a note of its own,
+     and a second one when the first is dated before the end. What renumbers `since` renumbers `COUNTS` too.
   3. `RaceFinal` for each end: the points at the end, and the points gained since the end before it in the line. The counted standings come from COUNTED once a
      stage is closed. `RacePlayerRecord.BeforeEnd`, `RivalState.BeforeEnd` and `KeepRule.LastBeforeEnd` hold one standing today and then
      one for each end. All of them are kept for good, and a newcomer fetches them.
@@ -343,7 +344,8 @@ Owner: "we need notification messages in the color of the player when they do so
   5. The dialog (`RaceSetupDialog`'s popup and `Choice` rows), "What next..." in `SpaceRaceWindowUI.DrawEnd`, and the stages in the Ranking tab.
   6. The exception in `.claude/CLAUDE.md`, `AGENTS.md` and `design-gui-inventory.md` section 8, the user guide and the window pictures.
 - **Proof:** unit tests of the function over the cases of 7.10, each with the files arriving in every order on two PCs, and among them: a counting share that arrives after a
-  newer one, a clock set back between two extensions, a stopped player who comes back offline; a lane of two players over two ends.
+  newer one, a clock set back between two extensions, a stopped player who comes back offline and extends, an earlier
+  end that is heard of 25 shares later; a lane of two players over two ends.
 - **The points balance** (a model with assumed hours for each mission, not game code). The owner's case: Ana wins the first stage with Duna and back (281
   points), and Bogdan's fly-by of Jool and its five moons (360) comes in after the end. Stage 2, Ana to Bogdan:
 

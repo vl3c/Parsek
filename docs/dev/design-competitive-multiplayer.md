@@ -1295,7 +1295,8 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   standing stamped before the end date (those answer "when did this date first appear", 7.10 and
   7.11); and the last standing stamped before the end date itself (7.10): of the ones with an
   earlier stamp, the one with the highest number. With stages (not built) that is one for each end, and the ones an
-  extension names as counted (7.10). A standing needs no other file for the board. The
+  extension names as counted (7.10). While the last end is not closed, and in a running stage, every standing stamped since the last closed end is kept, because
+  an earlier end can still be heard of. A standing needs no other file for the board. The
   files it names, trees, trajectories and ghost snapshots, are
   kept only for the 3 newest standings and for the last pre-end one, whose payload the own mirror
   also keeps for good so it can be put back: older standings are there for dates and receipts,
@@ -2941,21 +2942,29 @@ How every PC gets the same result from the files alone (principle 4):
 
 - **Each player names their own counting share.** The first sync after an end always writes a standing, also with nothing new in it, and
   `COUNTS` in it names the writer's last standing stamped before that end, by number and proof. Only the writer is sure to have all of its own standings; a
-  rival's folder can be missing one that is still under way. Later standings repeat it. A game whose clock reads a time before the
+  rival's folder can be missing one that is still under way. When that first standing is itself stamped before the end, because what
+  is new in it was seen before (7.5), it is the one that counts and has no `COUNTS`; a second one, stamped now, follows at once and
+  names it. Every later standing works it out anew, until an extension has closed the end. A game whose clock reads a time before the
   end again leaves it out, so an evening with a fast clock promises nothing.
-- **"Synced after the end"** means: the player's newest standing here has a `COUNTS` for that end, and the standing it names is here and whole.
+- **"Synced after the end"** means: the player's newest standing here has a `COUNTS` for that end, and the standing it names is here and
+  whole. Whole means its own bytes; its flight files may be gone (6.3). A PC whose clock stays behind the end never writes it, and the others wait
+  for that player as for one who has not synced.
 - **An extension is a row in the shares** (`STAGES`), first in the one of the player who made it. Every game that applies it repeats it in its
   own shares, so it does not leave the race when that player starts over or stops. Ends are read from shares only.
-- **It closes the stage before it.** Its COUNTED rows are what the players named themselves; for one who was not waited for, the last
-  standing stamped before the end that is here. From then on every PC reads the closed result from those rows alone. A wrong
+- **It closes the stage before it.** Its COUNTED rows are what the players named themselves. A player who stopped after the end named one too, and it
+  is waited for until it is here. For a player who has not synced since the end and is not waited for, the row is the last standing
+  stamped before it that is here. From then on every PC reads the closed result from those rows alone. A wrong
   clock or a late share changes nothing in it any more. A player without a row is not in that result. Until somebody extends, the
   result behaves as above: a late share can still change it.
 - **Two at once.** Two players may extend before they hear of each other. It is still one stage, and the **earlier** of the two new
-  ends holds for everybody. Nobody can go on from the later one unnoticed, because by then everybody has synced and brought the
-  earlier one along. Where the COUNTED rows for a player differ, the one with the **lower** number counts, for every player alike, and a row counts before no
-  row. They differ only when a share of that player came in between the two; this is the one way in which a finished stage can still change, and it is over when both extensions are everywhere.
-- **Two groups out of touch** (only if the wait for a silent player ends, rule 2). One group may go on from an end that the other never heard of. When they
-  meet, an end that was gone on from holds before one that was not, then the earlier one. What the others gained counts from there.
+  ends holds for everybody (the same end set twice is shown as made by the player with the lower id). Among players who are waited for nobody can go on
+  from the later one unnoticed: by then everybody has synced and brought the earlier one along. Where the COUNTED rows for a player
+  differ, the one with the **lower** number counts, for every player alike, and a row counts before no row. (One number with two proofs is a
+  changed file, 7.15; the smaller proof counts.) They differ only when a share of that player came in between the two. Among players who are waited for this is the one way in
+  which a finished stage can still change, and it is over when both extensions are everywhere.
+- **Out of touch.** A player who was not waited for, such as one who stopped and opens the save again without the folder, may extend
+  on their own while the others go on from another end. When the two meet, an end that was gone on from holds before one that was not,
+  then the earlier one. So the others' finished stages stay, and what that player gained counts from there.
 - **One chain.** So the ends make one line, each stage starts where the one before it ended, and at most one stage runs.
 
 **The dialog at the end of a stage** (owner, 2026-12-28; not built). At the Space Center, once for each end, when the rivals were looked at for
