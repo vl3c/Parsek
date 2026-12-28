@@ -19,9 +19,14 @@ namespace Parsek.Reaim
         // A search asks one turn at hundreds of times in a row.
         private double askedTurnDeg = double.NaN, askedClockDeg;
 
+        /// <summary>False where the burns on the coasts say nothing about which launch flies: the ship makes them whatever they cost.</summary>
+        internal bool LimitsTheLaunch { get; }
+
         /// <param name="clockDegrees">How far the moon goes on in its lap until it stands over a way turned by so much.</param>
-        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees)
+        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees,
+            bool limitsTheLaunch = true)
         {
+            LimitsTheLaunch = limitsTheLaunch;
             Moon = moon;
             this.coasts = coasts;
             overTheWay = atItsOwnTime ? null : coasts(null);
