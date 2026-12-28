@@ -775,7 +775,7 @@ Done:
 - **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
 - **Orbit decay** - Space Weather and Atmospheric Orbital Decay, Orbital Keeper and Orbital Decay -
-  Next leave replays on the map alone, and no mod can remove one (1.0.7, not flown yet).
+  Next leave replays on the map alone (1.0.7, not flown yet).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
   `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, and `steam-mirror`, a copy of

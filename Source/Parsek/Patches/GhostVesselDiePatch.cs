@@ -48,9 +48,12 @@ namespace Parsek.Patches
             return (ghost || drone) && !parsekRemoving && !rootPartDying;
         }
 
+        /// <summary>An unloaded vessel has no parts, so nothing of it is dying.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool RootPartIsDying(Vessel v)
         {
+            if (!v.loaded)
+                return false;
             Part root = v.rootPart;
             return root == null || !root.isAttached || root.State == PartStates.DEAD;
         }
