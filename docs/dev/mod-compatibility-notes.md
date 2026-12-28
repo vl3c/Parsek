@@ -694,6 +694,25 @@ Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1
 
 **Status:** xUnit-proven (`KerbinInstituteTests`), not flown.
 
+## Orbital Material Science (NEOS) - station labs, pod and EVA experiments
+Version 0.10.0 (CKAN NehemiahEngineeringOrbitalScience, mwerle/OrbitalMaterialScience, GPL-3; needs ModuleManager and KIS), read 2026-12-28 from its whole source and against decompiled stock 1.12.5. This is the maintained line; the older packages on CKAN (OrbitalMaterialScience, KerbalLifeScience) give way to it. The GitHub zip has the hash CKAN lists, and its DLL decompiles to the same code as a build of the source. No network access, no Harmony patch, no program started; it writes one file, its own `settings.cfg` in GameData.
+
+Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and MEP-825 labs with racks and experiment containers), Kerbal Life Science (kerbals as test subjects in the MPL-600) and KEES (experiments a kerbal hangs outside with KIS).
+
+- **KIS.** KEES needs it, and Parsek does not support KIS (owner ruling above). CKAN always brings KIS along. A manual install without KIS and without the `KEES` folder keeps the other three; with the folder but no KIS its carrier shows an "Attach PEC" button that couples the ship to a part prefab (the mod's fault, by reading). The zip also carries ModuleManager 4.2.3: skip it when a newer one is installed.
+- Progress. Lab time, exposure and the like are part resources, the steps of an experiment are saved in its part module (`NE_ExperimentData`), and the mod has no scenario module. A rewind or Re-Fly takes them back with the ship, and a station put back at a recording's end gets them from its snapshot.
+- Away from the station. A lab notes when it last worked (`Lab.last_active`) and catches up when its ship loads, as far as the electricity aboard goes. Time warp counts, as in stock. A Parsek time jump should not and does: todo NEOS-LAB-WORKS-THROUGH-A-JUMP.
+- Science. Results are stock `ModuleScienceExperiment` data with their own subjects, sent or recovered the stock way, so the timeline has them. No configured lab pays science behind stock's back.
+- Contracts. "Run this experiment in orbit of X and bring it home" (`KEESExperimentContract`, `KeminiExperimentContract`) is paid by stock's contract system. There is no first-time bonus: the same pair can be offered again at the same pay, so it needs no goal key. A Kemini contract lends its experiment part until it is bought; one the timeline puts back after a rewind does not (todo CONTRACT-PACK-ACCEPT-EFFECTS).
+- Moving experiments. "Move" hands an experiment to another container of the same ship, docked ships included. It is saved with the ship and is right after a dock and undock. Nothing of it shows from outside.
+- Visits. Starting, moving or finishing an experiment is no event Parsek records. A visit in which the player does only that is dropped like one that only pumps fuel (flight recorder design, "No-op auto-discard"). The running game keeps the work; after a rewind to before the visit it has to be done again. A visit with a dock, an EVA or a burn is kept. The labs do not switch lights through an animation, so ANIMATED-LIGHT-COUNTS-AS-AN-ACTION does not touch them.
+- Test subjects. The mod knows its test subject by name. When a kerbal held for a later flight is swapped for a stand-in aboard the ship the player flies (`SwapReservedCrewInFlight`), the running step stops ("Test subject left lab") and starts over with another kerbal. Accepted limit.
+- Supply routes. Experiments are neither stock inventory parts nor pumped, so a route brings none; the player flies them. A delivery ship whose own lab works on the way gains lab time, which refuses the route as cargo with no recorded source. The rule for weightless, untransferable resources in PR 3945 (`EnergyResources`) covers all of the mod's resources.
+- Replays. The racks are inside the ship. Three things do not move: the MEP-825's exposure platform and robot arm with its warning light, the picture on an experiment container, and the lid of a KEES case. Todo NEOS-PLATFORM-NOT-ON-REPLAYS.
+- By design of the mod: the MEP-825's arm jams at random until an Engineer repairs it on EVA. A rewind rolls the dice again.
+
+**Status:** read from the source only, not flown, nothing built.
+
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
 

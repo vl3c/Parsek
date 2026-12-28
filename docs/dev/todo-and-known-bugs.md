@@ -122,6 +122,7 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 - After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
 - Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
+- The same for Orbital Material Science's Kemini contract, which on accept makes an experiment part that is not bought yet experimental (`KeminiExperimentContract.OnAccepted`). Parsek does that again for stock's `PartTest` only, so the part is missing until it is bought.
 
 ---
 
@@ -257,6 +258,23 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 - Fix: the committed-future entry carries the level count, and `LimitAfterLevelChange` asks for the exact level (`GetActiveContractsLimit` at that level's fraction). Stock buildings are read as before.
 - The strategy limit of the Administration building has the same fix since STRATEGIA-SUPPORT (`StrategySlotLimits.ForOwnLevel`). Left: the Career window shows the limit of the tier. A committed Rebuild of a building with its own level count is not done again after a rewind (design 10.2).
 - Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`.
+
+---
+
+## NEOS-LAB-WORKS-THROUGH-A-JUMP: a lab of Orbital Material Science away from the player works through a Parsek time jump [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, small; OPEN]
+
+- What should happen: a Parsek time jump is not production time (`docs/parsek-flight-recorder-design.md` 15.7, `ConverterJumpPolicy`).
+- What happens: the policy moves the clock of stock's `BaseConverter` and its subclasses only. The mod's labs (`MPL_Module`, `MSL_Module`, `MEP_Module`, `Kemini_Module`, `KEES_Lab`) keep their own, `last_active`, and take `now - last_active` as work when their ship loads. So a station left working, or one put back after a jump, gets the jumped time for free, up to the electricity aboard. A lab that is loaded during the jump is right.
+- Fix idea: a short table of module name and clock key beside `IsConverterModuleName`, read by the two snapshot paths (`ShiftUnloadedVesselModules`, `ShiftSpawnSnapshotModules`). `last_active` is a text field, "0" while the lab rests, which the policy already leaves alone. Unit tests are enough.
+
+---
+
+## NEOS-PLATFORM-NOT-ON-REPLAYS: the MEP-825 lab of Orbital Material Science stands still on a replay [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, visual, small; no go to build; OPEN]
+
+- `MEP_Module` plays the clips itself: `Deploy` for the exposure platform, `StartExperiment`, `ErrorOnStart` and `ErrorOnStop` for the robot arm. `MEP_Animations` turns the warning light while the arm is jammed. Parsek records none of them, so the platform keeps its model pose.
+- The state is readable: live in the field `MEPlabState` (NOT_READY, READY, RUNNING, ERROR_ON_START, ERROR_ON_STOP), saved as `Mep_State`.
+- Direction: one Deploy row in `ModPartModuleTable` for the platform (NOT_READY is stowed, the other four are out). The row reads one name for both the live field and the saved key, so it needs a second name for the saved one. The arm is a second step. Needs the mod pinned in an install and one parity lane.
+- Also not on replays, smaller: the picture a container takes from its experiment, and the opening of a KEES case (needs KIS, not supported).
 
 ---
 
