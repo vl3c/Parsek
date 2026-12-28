@@ -605,6 +605,27 @@ Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends,
 
 **Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
 
+## KSP Tethers - EVA lines and cables between ships
+KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
+
+A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by itself when he steps out of a hatch in space (on by default), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
+
+| What happens in the game | What KSP and Parsek see |
+| --- | --- |
+| A line or cable holds | a joint between the two bodies (a force with Principia), only when it is taut. No `Part.Couple`, no dock event, still two ships. The pull is in the recorded paths, so both ends move right on a replay |
+| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so the replay shows both ends and nothing between them |
+| Its save data | a kerbal's line in his own part module (`ModuleKerbalTether`: the other part by `persistentId` and `flightID`, the clip point, the length); cables in the mod's scenario module (`TetherScenario`, one `CABLE` node each) |
+| Time warp, a ship on rails | the joint is taken off and put back afterwards, starting at the distance the ends then have |
+
+- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Rewind and Re-Fly.** The cables are those of the save it goes back to. A cable to a ship Parsek takes out of that save is dropped by the mod within 5 seconds (its part exists nowhere), without a message.
+- **A ship or kerbal Parsek puts back comes without its cable.** The parts get new ids (`VesselSpawner.RegenerateVesselIdentity`), so a kerbal saved on a line looks for his old part for 20 seconds, then the mod says the part is no longer here and lets go. A cable strung in the editor is not strung again either (`cableMade` is saved as true). Rare fault: if a new launch of the same craft is within physics range, its part can carry the old id, and the mod clips the kerbal to that ship.
+- **The Y key.** Both mods use Y by default. On EVA one press starts the clip and also opens or closes the Parsek windows. Either key can be changed (stock Input settings, or the mod's Keys tab).
+- **Supplies.** The line tops up the suit's electric charge and life support; a cable between ships shares supplies only when switched on. Money and the timeline are not touched. As with a KAS hose, what flows through a cable is no supply route delivery.
+- **Safety.** The source has no network access, starts no program and writes one file, its own settings in `GameData/KSPTethers/PluginData`. The release zip has the SHA-256 CKAN lists, and its DLL is the one in the repository. That DLL was not compared with a build of the source; its texts and names match the source.
+
+**Status:** read from the source only, nothing built.
+
 ## Station Science - labs and long experiments
 Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
 
