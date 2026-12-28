@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.Patches;
 
 namespace Parsek
@@ -252,12 +253,11 @@ namespace Parsek
         /// namespace (<see cref="StrategiaCompat"/>).</summary>
         private static SupportedModType[] StrategiaEffects(string space)
         {
-            var types = new List<SupportedModType>();
-            foreach (var methods in new[] { StrategiaCompat.SubjectMethods, StrategiaCompat.ScienceMethods, StrategiaCompat.PlainMethods })
-                foreach (KeyValuePair<string, string> m in methods)
-                    types.Add(m.Key == StrategiaCompat.ExplorationType
-                        ? Type(space + "." + m.Key, m.Value, "explorationType") : Type(space + "." + m.Key, m.Value));
-            return types.ToArray();
+            return StrategiaCompat.SubjectMethods.Concat(StrategiaCompat.ScienceMethods).Concat(StrategiaCompat.PlainMethods)
+                .GroupBy(m => m.Key, m => m.Value)
+                .Select(g => Type(space + "." + g.Key,
+                    (g.Key == StrategiaCompat.ExplorationType ? g.Concat(new[] { "explorationType" }) : g).ToArray()))
+                .ToArray();
         }
 
         private static SupportedMod Mod(string name, string assembly, params SupportedModType[] types)
