@@ -149,7 +149,7 @@ those timers back to the rewind point (user guide, Other Mods and Rewinds). The 
 section 5 of the plan above.
 
 ## BurstPQS (terrain built in compiled jobs)
-BurstPQS (Phantomical, MIT, read at 1.0.36) replaces stock's terrain building for every planet it can handle and falls back to stock for the others (`[BurstPQS] BatchPQS enabled for surface <body>` / `not supported for surface`). It writes nothing to the save. It needs Kopernicus 252 or newer, KSPTextureLoader and KSPBurst with its compiler.
+BurstPQS (Phantomical, MIT, read at 1.0.36) replaces stock's terrain building for every planet it can handle and falls back to stock for the others (`[BurstPQS] BatchPQS enabled for surface <body>` / `not supported for surface`). It writes nothing to the save. It needs Kopernicus 252 or newer, KSPTextureLoader and KSPBurst; KSPBurst's compiler package is only recommended, and without it the jobs run uncompiled.
 
 - **`PQS.LocalSpacePQList` is empty.** Stock keeps the ground tiles near a ship in that list and leaves them where they are when the body starts or stops turning. BurstPQS moves and turns all its tiles itself, in a postfix on `CelestialBody.CBUpdate`, once per change of the body's frame. So `FarWatchTerrainAlign` logs `kept ground checked sphere=<body> quads=0: none tilted` and has nothing to do. Code that looks for ground tiles finds them by their `PQ` component, never through that list.
 - **Ground colliders come later.** They are baked on worker threads and assigned at the start of a later physics tick. Code that needs the ground under a ship waits until a ray hits it, as the far watch's hand-back does.
