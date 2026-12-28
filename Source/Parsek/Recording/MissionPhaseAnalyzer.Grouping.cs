@@ -587,7 +587,8 @@ namespace Parsek
         }
 
         // The orbit a phase starts on and the one it ends on, the highest altitude it reached,
-        // the altitude it left the atmosphere at, and its biome.
+        // the altitude it left the atmosphere at, and its biome. A flyby has its lowest pass
+        // instead of the highest altitude, which is only where the sphere of influence begins.
         private static void ReadPhaseNumbers(Ctx ctx, ProfilePhase p)
         {
             bool first = true;
@@ -604,12 +605,58 @@ namespace Parsek
             foreach (Sec s in ctx.Secs)
             {
                 if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative || s.Predicted) continue;
-                // A height over a moon passed on the way is the moon's fly-by's figure.
-                if (p.Kind == ProfilePhaseKind.Flyby && !SameBodyStrict(s.Body, p.Body)) continue;
                 if (!float.IsNaN(s.S.maxAltitude) && (double.IsNaN(max) || s.S.maxAltitude > max)) max = s.S.maxAltitude;
                 if (s.Regime == ProfileRegime.Air && s.End <= p.EndUT + 1e-6) p.ExitAltitude = LastAltitude(s);
             }
-            p.MaxAltitude = max;
+            if (p.Kind == ProfilePhaseKind.Flyby) p.ClosestAltitude = ClosestAltitude(ctx, p);
+            else p.MaxAltitude = max;
+        }
+
+        // How low the pass went over the flyby's own body (a height over a moon passed on the
+        // way is the moon's flyby's figure): the lowest recorded point, and each on-rails or
+        // predicted conic's low point when the ship went through it, else the lower of its two
+        // ends.
+        private static double ClosestAltitude(Ctx ctx, ProfilePhase p)
+        {
+            double min = double.NaN;
+            foreach (Sec s in ctx.Secs)
+            {
+                if (s.End < p.StartUT || s.Start > p.EndUT || !SameBodyStrict(s.Body, p.Body)) continue;
+                if (s.S.checkpoints != null && s.OnRails)
+                    foreach (OrbitSegment seg in s.S.checkpoints)
+                        min = Lower(min, ClosestOnConic(ctx, seg, Math.Max(seg.startUT, Math.Max(s.Start, p.StartUT)),
+                            Math.Min(seg.endUT, Math.Min(s.End, p.EndUT)), p.Body));
+                List<TrajectoryPoint> points = s.Relative ? s.S.bodyFixedFrames : s.OnRails ? null : s.S.frames;
+                if (points == null) continue;
+                foreach (TrajectoryPoint pt in points)
+                    if (pt.ut >= p.StartUT - 1e-6 && pt.ut <= p.EndUT + 1e-6 && SameBodyStrict(pt.bodyName, p.Body))
+                        min = Lower(min, pt.altitude);
+            }
+            return min;
+        }
+
+        private static double Lower(double a, double b)
+            => double.IsNaN(a) || b < a ? b : a;
+
+        private static double ClosestOnConic(Ctx ctx, OrbitSegment seg, double from, double to, string body)
+        {
+            var f = ctx.Facts(body);
+            if (!f.Known || !(f.GravParameter > 0) || !(to >= from) || !SameBodyStrict(seg.bodyName, body)
+                || !BallisticExtrapolator.TwoBodyOrbit.AreSegmentElementsPropagatable(seg, f.GravParameter))
+                return double.NaN;
+            double a = seg.semiMajorAxis;
+            double n = Math.Sqrt(f.GravParameter / Math.Abs(a * a * a));
+            double low = seg.epoch - seg.meanAnomalyAtEpoch / n;
+            if (seg.eccentricity < 1)
+            {
+                double period = 2 * Math.PI / n;
+                low += Math.Ceiling((from - low) / period) * period;
+            }
+            if (low >= from && low <= to) return a * (1 - seg.eccentricity) - f.Radius;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    seg, f.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                return double.NaN;
+            return Math.Min(orbit.GetPositionAtUT(from).magnitude, orbit.GetPositionAtUT(to).magnitude) - f.Radius;
         }
 
         // A coast that only touches a phase at an SOI change belongs to the other body: an orbit

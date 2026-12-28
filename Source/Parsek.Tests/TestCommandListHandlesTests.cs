@@ -861,6 +861,7 @@ namespace Parsek.Tests
                 "route0stopPids", "route0stopFired", "route0dispatched", "route0debited",
                 "route0pickedUp", "route0delivered", "route0paused", "route0resumed", "route0held",
                 "route0sources", "route0sourceIds", "route0sourceEpochs", "route0sourceDrift",
+                "route0cargo",
             }, Keys(payload));
             Dictionary<string, string> m = Map(payload);
             Assert.Equal("routes", m["kind"]);
@@ -1027,7 +1028,7 @@ namespace Parsek.Tests
                 + "pendingStop=-1 cycleStartUT=none pendingDeliveryUT=none sendOnce=false "
                 + "pauseAfter=false origin=313889796 stops=1 stopPids=2123618197 stopFired=-1 "
                 + "dispatched=1 debited=0 pickedUp=0 delivered=1 paused=0 resumed=0 held=0 "
-                + "sources=1 sourceIds=88c012a6 sourceEpochs=1/1 sourceDrift=none",
+                + "sources=1 sourceIds=88c012a6 sourceEpochs=1/1 sourceDrift=none cargo=none",
                 lines[0]);
             Assert.StartsWith("listhandles route index=1 id=second name='R' ", lines[1]);
 

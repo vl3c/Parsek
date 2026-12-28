@@ -71,7 +71,7 @@ namespace Parsek.Tests.Race
         {
             SitesReading reading = Reading(home, race, fullyBuilt);
             List<KeyValuePair<string, string>> payload = TestCommandSitesReadback.BuildPayload(reading);
-            TestCommandSitesCheck.AddTo(payload, reading, tolerance > 0.0 ? home.Slot : -1, tolerance);
+            TestCommandSitesCheck.AddTo(payload, reading, tolerance > 0.0 ? home.SiteSlot : -1, tolerance);
             foreach (string line in TestCommandSitesReadback.LogLines(payload, ListHandlesKind.Sites)
                 .Concat(TestCommandSitesCheck.LogLines(payload, ListHandlesKind.Sites)))
                 ParsekLog.Info("TestCommands", line);

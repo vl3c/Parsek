@@ -18,7 +18,7 @@ namespace Parsek
         {
             if (rec == null)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
                 return;
             }
 
@@ -38,7 +38,7 @@ namespace Parsek
                     ffShownAbove, $"Forward #{ri} \"{rec.VesselName}\"");
                 if (ffShownAbove)
                 {
-                    GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                    GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
                     return;
                 }
 
@@ -50,7 +50,7 @@ namespace Parsek
                 if (!lastCanFF.TryGetValue(ri, out prevFF) || prevFF != canFF)
                 {
                     lastCanFF[ri] = canFF;
-                    ParsekLog.Verbose("UI",
+                    if (rewindCellLines.Print()) ParsekLog.Verbose("UI",
                         $"Forward #{ri} \"{rec.VesselName}\": {(canFF ? "enabled" : "disabled — " + ffReason)}");
                 }
 
@@ -68,7 +68,7 @@ namespace Parsek
                 return;
             }
 
-            if (ShouldShowLegacyRewindButton(rec, now))
+            if (ShouldShowLegacyRewindButton(rec, now, rewindPass))
             {
                 // Past/active recording with save AND we are the rewind owner.
                 // The helper suppresses tree branches and rows whose own
@@ -83,7 +83,7 @@ namespace Parsek
                     rewindShownAbove, $"Rewind #{ri} \"{rec.VesselName}\"");
                 if (rewindShownAbove)
                 {
-                    GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                    GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
                     return;
                 }
 
@@ -94,7 +94,7 @@ namespace Parsek
                 if (!lastCanRewind.TryGetValue(ri, out prevR) || prevR != canRewind)
                 {
                     lastCanRewind[ri] = canRewind;
-                    ParsekLog.Verbose("UI",
+                    if (rewindCellLines.Print()) ParsekLog.Verbose("UI",
                         $"Rewind #{ri} \"{rec.VesselName}\": {(canRewind ? "enabled" : "disabled — " + rewindReason)}");
                 }
 
@@ -120,24 +120,18 @@ namespace Parsek
             bool suppressedTreeBranch = hasRewindSave
                 && owner != null
                 && !ReferenceEquals(owner, rec)
-                && !EffectiveState.IsChainMemberOfUnfinishedFlight(rec);
+                && !EffectiveState.IsChainMemberOfUnfinishedFlight(rec, rewindPass);
             bool prevSuppressed;
             if (!lastSuppressedTreeBranch.TryGetValue(ri, out prevSuppressed)
                 || prevSuppressed != suppressedTreeBranch)
             {
                 lastSuppressedTreeBranch[ri] = suppressedTreeBranch;
-                if (suppressedTreeBranch)
-                {
-                    ParsekLog.Verbose("UI",
-                        $"Rewind #{ri} \"{rec.VesselName}\": suppressed — tree branch, use root recording's Rewind button");
-                }
-                else
-                {
-                    ParsekLog.Verbose("UI",
-                        $"Rewind #{ri} \"{rec.VesselName}\": no longer suppressed");
-                }
+                if (rewindCellLines.Print())
+                    ParsekLog.Verbose("UI", suppressedTreeBranch
+                        ? $"Rewind #{ri} \"{rec.VesselName}\": suppressed \u2014 tree branch, use root recording's Rewind button"
+                        : $"Rewind #{ri} \"{rec.VesselName}\": no longer suppressed");
             }
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
         }
 
         // Missions-tab header-bar variant of the legacy rewind/forward control: a plain fixed-width
@@ -152,7 +146,7 @@ namespace Parsek
         {
             if (rec == null)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(width));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(width));
                 return;
             }
             GUIStyle style = buttonStyle ?? GUI.skin.button;
@@ -165,7 +159,7 @@ namespace Parsek
                 GUI.enabled = canFF;
                 if (GUILayout.Button(
                         new GUIContent("Forward", canFF ? "Fast-forward to this launch" : ffReason),
-                        style, GUILayout.Width(width)))
+                        style, KeptGUILayout.Width(width)))
                 {
                     ParsekLog.Info("UI", $"Mission Forward button clicked: #{ri} \"{rec.VesselName}\"");
                     ShowFastForwardConfirmation(rec);
@@ -181,7 +175,7 @@ namespace Parsek
                 GUI.enabled = canRewind;
                 if (GUILayout.Button(
                         new GUIContent("Rewind", canRewind ? "Rewind to this launch" : rewindReason),
-                        style, GUILayout.Width(width)))
+                        style, KeptGUILayout.Width(width)))
                 {
                     ParsekLog.Info("UI", $"Mission Rewind button clicked: #{ri} \"{rec.VesselName}\"");
                     ShowRewindConfirmation(rec);
@@ -190,7 +184,7 @@ namespace Parsek
                 return;
             }
 
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(width));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(width));
         }
 
         /// <summary>
@@ -213,7 +207,7 @@ namespace Parsek
         // ended ships whose rewind point still exists; otherwise a blank ColW_ReFly cell.
         internal void DrawReFlyColumnCell(Recording rec, int ri, double now)
         {
-            ReFlyColumnAction action = ResolveReFlyColumnAction(rec);
+            ReFlyColumnAction action = ResolveReFlyColumnAction(rec, rewindPass);
             NoteSafeEndingFlySealShown(rec, ri, action == ReFlyColumnAction.FlySealSafeEnding);
 
             if (action == ReFlyColumnAction.FlySeal
@@ -224,7 +218,7 @@ namespace Parsek
                 && DrawSafeEndingFlySealButtons(rec, ri))
                 return;
 
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(reFlyCellWidth));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(reFlyCellWidth));
         }
 
         /// <summary>
@@ -293,18 +287,19 @@ namespace Parsek
             FlySealSafeEnding
         }
 
-        internal static ReFlyColumnAction ResolveReFlyColumnAction(Recording rec)
+        internal static ReFlyColumnAction ResolveReFlyColumnAction(
+            Recording rec, EffectiveState.RewindSlotClaims claims = null)
         {
             RewindPoint rp;
             int slotListIndex;
             string reason;
             UnfinishedFlightRewindRoute route = ResolveUnfinishedFlightRewindRoute(
-                rec, out rp, out slotListIndex, out reason);
+                rec, out rp, out slotListIndex, out reason, claims);
             if (route != UnfinishedFlightRewindRoute.NotUnfinishedFlight)
                 return ReFlyColumnAction.FlySeal;
 
             return TryResolveSafeEndingRewindPoint(
-                rec, out rp, out slotListIndex)
+                rec, out rp, out slotListIndex, out reason, claims)
                 ? ReFlyColumnAction.FlySealSafeEnding
                 : ReFlyColumnAction.None;
         }
@@ -342,7 +337,8 @@ namespace Parsek
         /// sibling chain TIP is the unfinished flight, so the player can always
         /// rewind a mission to the pad.
         /// </summary>
-        internal static bool ShouldShowLegacyRewindButton(Recording rec, double now)
+        internal static bool ShouldShowLegacyRewindButton(
+            Recording rec, double now, EffectiveState.RewindSlotClaims claims = null)
         {
             if (rec == null) return false;
             if (!ShouldSurfaceLaunchRewindButton(rec, now)) return false;
@@ -355,7 +351,7 @@ namespace Parsek
             // (TIP) carries the BP link, leaving the player no way to rewind
             // the mission to the pad. See bug: launch root recording with
             // chainIndex=0 + destroyed chain TIP at chainIndex=1.
-            if (EffectiveState.IsUnfinishedFlight(rec)) return false;
+            if (EffectiveState.IsUnfinishedFlight(rec, claims)) return false;
             return true;
         }
 
@@ -420,7 +416,8 @@ namespace Parsek
 
         internal void LogEnclosingTimeSuppressionTransition(string key, bool suppressed, string subject)
         {
-            if (!UpdateEnclosingSuppressionCache(lastSuppressedByEnclosingRow, key, suppressed))
+            if (!UpdateEnclosingSuppressionCache(lastSuppressedByEnclosingRow, key, suppressed)
+                || !enclosingRowLines.Print())
                 return;
             ParsekLog.Verbose("UI", suppressed
                 ? $"{subject}: time button suppressed - the enclosing row shows the same target (key={key})"
@@ -519,10 +516,11 @@ namespace Parsek
         /// eligibility predicate first.
         /// </summary>
         internal static bool TryResolveRewindPointForRecording(
-            Recording rec, out RewindPoint rp, out int slotListIndex)
+            Recording rec, out RewindPoint rp, out int slotListIndex,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             return UnfinishedFlightClassifier.TryResolveRewindPointForRecording(
-                rec, out rp, out slotListIndex);
+                rec, out rp, out slotListIndex, out _, claims);
         }
 
         /// <summary>

@@ -53,9 +53,6 @@ namespace Parsek
         /// </summary>
         private bool DrawGroupTree(string groupName, int depth,
             IReadOnlyList<Recording> committed, double now,
-            Dictionary<string, List<int>> grpToRecs,
-            Dictionary<string, List<int>> chainToRecs,
-            Dictionary<string, List<string>> grpChildren,
             IReadOnlyList<Recording> unfinishedMembers,
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
             string parentGroupName = null)
@@ -85,18 +82,14 @@ namespace Parsek
             // A closed folder out of view has nothing left to work out.
             if (!headerDrawn && !expanded) return false;
 
-            // Collect unique descendant recordings for aggregate controls
-            var descendants = new HashSet<int>();
-            CollectDescendantRecordings(groupName, grpToRecs, grpChildren, descendants);
-            int memberCount = descendants.Count;
+            TreeModel.Folder folder = GetFolder(treeModel, groupName, committed);
+            HashSet<int> descendants = folder.Descendants;
 
             // The folder's own display blocks, built BEFORE the header row: on a mission
             // folder the tree-root vessel's block is absorbed (its segments draw directly
             // under the mission row), and the header's Loop and G cells take over what that
             // block's header offered, so they need its members now.
-            List<int> absorbedRootMembers;
-            List<GroupDisplayBlock> displayBlocks = ResolveFolderDisplayBlocks(
-                groupName, committed, grpToRecs, chainToRecs, out absorbedRootMembers);
+            List<GroupDisplayBlock> displayBlocks = folder.Blocks;
 
             // What the header's Rewind / Forward cell offers; the rows below compare against it.
             int forwardIdx = FindAggregateForwardRecordingIndex(descendants, committed, now);
@@ -108,12 +101,12 @@ namespace Parsek
             bool grpTimeSuppressed = forwardIdx >= 0
                 ? IsTimeTargetShownByEnclosingRow(forwardIdx, enclosingForwardTargetIdx)
                 : IsTimeTargetShownByEnclosingRow(grpRewindIdx, enclosingRewindTargetIdx);
-            LogEnclosingTimeSuppressionTransition("group:" + groupName, grpTimeSuppressed,
-                $"Group '{groupName}'");
+            LogEnclosingTimeSuppressionTransition(folder.TimeTargetKey, grpTimeSuppressed,
+                folder.TimeTargetSubject);
             if (headerDrawn)
             {
-                DrawGroupHeaderRow(groupName, parentGroupName, depth, committed, now, descendants,
-                    absorbedRootMembers, forwardIdx, grpRewindIdx, grpTimeSuppressed, ref expanded);
+                DrawGroupHeaderRow(groupName, parentGroupName, depth, committed, now, folder,
+                    forwardIdx, grpRewindIdx, grpTimeSuppressed, ref expanded);
                 rowList.EndRow();
             }
 
@@ -130,7 +123,7 @@ namespace Parsek
             try
             {
                 return DrawGroupChildren(groupName, depth, committed, now,
-                    grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes,
+                    unfinishedMembers, supersedes,
                     nestedUnfinished, hasNestedUnfinished, displayBlocks);
             }
             finally
@@ -143,9 +136,11 @@ namespace Parsek
         // A folder's header row. A click on its name opens or closes it (expanded).
         private void DrawGroupHeaderRow(string groupName, string parentGroupName, int depth,
             IReadOnlyList<Recording> committed, double now,
-            HashSet<int> descendants, List<int> absorbedRootMembers,
+            TreeModel.Folder folder,
             int forwardIdx, int grpRewindIdx, bool grpTimeSuppressed, ref bool expanded)
         {
+            HashSet<int> descendants = folder.Descendants;
+            List<int> absorbedRootMembers = folder.AbsorbedRootMembers;
             int memberCount = descendants.Count;
             float indent = RowIndent(depth);
 
@@ -157,14 +152,14 @@ namespace Parsek
             bool newEnabled = RewatchEditLock.Toggle("recordings-group-enable", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording in this folder and its subfolders."),
-                rowToggle, GUILayout.Width(ColW_Enable));
+                rowToggle, KeptGUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled)
             {
                 ApplyGroupPlaybackEnabledToggle(groupName, descendants, committed, newEnabled);
             }
 
             // Spacer for # column (the # cell's style, for alignment with recording rows)
-            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
+            GUILayout.Label("", indexRowStyle, KeptGUILayout.Width(ColW_Index));
 
             // Lead-gap before Name column (see DrawRecordingRow for rationale).
             GUILayout.Space(NameColumnLeadGap);
@@ -180,10 +175,10 @@ namespace Parsek
                 bool cancelGrp = Event.current.type == EventType.KeyDown &&
                     Event.current.keyCode == KeyCode.Escape;
 
-                GUILayout.Label(arrow, rowRenameArrowLabel, GUILayout.Width(15));
+                GUILayout.Label(arrow, rowRenameArrowLabel, KeptGUILayout.Width(15));
                 GUI.SetNextControlName("GrpRename");
                 renamingGroupText = GUILayout.TextField(renamingGroupText, rowTextField,
-                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                    KeptGUILayout.Fill);
                 EditFieldClickAway.CaptureLastControl(ref activeRenameRect);
 
                 if (!renamingGroupFocused)
@@ -200,12 +195,10 @@ namespace Parsek
                 // Display label only: "Mission / Debris" drawn under "Mission" reads "Debris".
                 // The rename seed below, the stores and the census seam keep the full name.
                 // Every folder name is bold (owner, 2026-12-04: mission and Debris folders bold).
-                string groupLabel = FolderLabels.DisplayLabelUnderParent(
-                    groupName, parentGroupName);
                 if (GUILayout.Button(
-                    new GUIContent(BuildGroupHeaderLabel(arrow, groupLabel, memberCount),
+                    new GUIContent(FolderHeaderLabel(folder, groupName, parentGroupName, arrow),
                         GroupHeaderTooltip(CanRenameFolder(groupName), RewatchEditLock.IsLocked)),
-                    rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
+                    rowFolderHeaderLabel, KeptGUILayout.Fill))
                 {
                     float t = Time.realtimeSinceStartup;
                     HandleGroupHeaderClick(groupName, committed, ref expanded, memberCount, t);
@@ -213,24 +206,24 @@ namespace Parsek
             }
 
             // Phase placeholder (groups have no phase)
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Phase));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Phase));
 
             // Site (from main/root recording if available)
             int grpMainIdx = FindGroupMainRecordingIndex(descendants, committed);
             string grpSite = grpMainIdx >= 0 ? committed[grpMainIdx].LaunchSiteName : null;
-            GUILayout.Label(grpSite ?? "", bodyCellLabel, GUILayout.Width(ColW_Site));
+            GUILayout.Label(grpSite ?? "", bodyCellLabel, KeptGUILayout.Width(ColW_Site));
 
             // Launch time (earliest among descendants)
             double grpEarliest = GetGroupEarliestStartUT(descendants, committed);
             string grpLaunchText = (memberCount > 0 && grpEarliest < double.MaxValue)
-                ? KSPUtil.PrintDateCompact(grpEarliest, true)
+                ? rowFigures.Date(grpEarliest)
                 : "-";
-            GUILayout.Label(grpLaunchText, bodyCellLabel, GUILayout.Width(ColW_Launch));
+            GUILayout.Label(grpLaunchText, bodyCellLabel, KeptGUILayout.Width(ColW_Launch));
 
             // Duration: the span the descendants cover (latest end - earliest start), the
             // figure a chain block shows, never a sum that double-counts parallel branches.
             double grpSpanDur = GetGroupSpanDuration(descendants, committed);
-            GUILayout.Label(FormatDuration(grpSpanDur), bodyCellLabel, GUILayout.Width(ColW_Dur));
+            GUILayout.Label(rowFigures.Duration(grpSpanDur), bodyCellLabel, KeptGUILayout.Width(ColW_Dur));
 
             // Status (closest active T- among descendants)
             string grpStatusText;
@@ -239,7 +232,7 @@ namespace Parsek
             GUIStyle grpStatusStyle = grpStatusOrder == 0 ? statusStyleFuture
                 : grpStatusOrder == 1 ? statusStyleActive
                 : statusStylePast;
-            GUILayout.Label(grpStatusText, grpStatusStyle, GUILayout.Width(ColW_Status));
+            GUILayout.Label(grpStatusText, grpStatusStyle, KeptGUILayout.Width(ColW_Status));
 
             // Aggregate Loop toggle. Group writes do not call ApplyAutoLoopRange
             // (so a user-customized LoopStartUT/LoopEndUT survives off/on toggle);
@@ -253,16 +246,16 @@ namespace Parsek
             // block's Loop semantics for those members: they are written WITH the auto loop
             // range (what the block's own toggle did), every other loopable descendant WITHOUT
             // (the folder's own behaviour). The aggregate and the route gate read the union.
-            IEnumerable<int> grpLoopScope = ResolveGroupLoopScope(descendants, absorbedRootMembers);
+            IEnumerable<int> grpLoopScope = folder.LoopScope;
             bool grpRouteBound = AnyRecordingRouteBound(committed, grpLoopScope);
             var grpLoopAgg = ComputeLoopAggregate(committed, grpLoopScope);
             if (grpLoopAgg.SuppressToggle)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Loop));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Loop));
             }
             else
             {
-                GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
+                GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevGrpLoopEnabled = GUI.enabled;
                 bool grpRewatchLocked = RewatchEditLock.IsLocked;
@@ -289,7 +282,7 @@ namespace Parsek
             }
 
             // Period placeholder
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Period));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Period));
 
             var flight = parentUI.Flight;
 
@@ -415,7 +408,7 @@ namespace Parsek
             bool isRecording = parentUI.InFlightMode && flight.IsRecording;
             if (grpTimeSuppressed)
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
             }
             else if (forwardIdx >= 0)
             {
@@ -452,16 +445,16 @@ namespace Parsek
             }
             else
             {
-                GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
+                GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_Rewind));
             }
 
             // Group rows do not expose aggregate Re-Fly actions. Fly/Seal
             // remain per-recording because each action targets a specific RP slot.
-            GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_ReFly));
+            GUILayout.Label("", bodyCellLabel, KeptGUILayout.Width(ColW_ReFly));
 
             // Hide group checkbox — toggles Hidden on all member recordings
             bool allHidden = AreAllGroupMembersHidden(descendants, committed, memberCount);
-            GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
+            GUILayout.BeginHorizontal(KeptGUILayout.Width(ColW_Hide));
             GUILayout.FlexibleSpace();
             bool newAllHidden = RewatchEditLock.Toggle("recordings-group-archive", allHidden,
                 new GUIContent("",
@@ -865,9 +858,6 @@ namespace Parsek
         /// </summary>
         private bool DrawGroupChildren(string groupName, int depth,
             IReadOnlyList<Recording> committed, double now,
-            Dictionary<string, List<int>> grpToRecs,
-            Dictionary<string, List<int>> chainToRecs,
-            Dictionary<string, List<string>> grpChildren,
             IReadOnlyList<Recording> unfinishedMembers,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
             IReadOnlyList<Recording> nestedUnfinished,
@@ -882,7 +872,7 @@ namespace Parsek
             // already built (and, on a mission folder, with the launched vessel's
             // block flattened into single rows).
             List<string> children;
-            grpChildren.TryGetValue(groupName, out children);
+            treeModel.FolderChildren.TryGetValue(groupName, out children);
 
             // STASH is a mirror, not a destination: when this tree owns
             // Unfinished Flight members (rendered below as the nested
@@ -926,7 +916,7 @@ namespace Parsek
                 for (int c = 0; c < children.Count; c++)
                 {
                     if (DrawGroupTree(children[c], depth + 1, committed, now,
-                        grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes,
+                        unfinishedMembers, supersedes,
                         parentGroupName: groupName))
                         return true;
                 }
@@ -949,7 +939,7 @@ namespace Parsek
         /// <summary>
         /// Recursively collects all unique recording indices under a group.
         /// </summary>
-        private void CollectDescendantRecordings(string groupName,
+        private static void CollectDescendantRecordings(string groupName,
             Dictionary<string, List<int>> grpToRecs,
             Dictionary<string, List<string>> grpChildren,
             HashSet<int> result)

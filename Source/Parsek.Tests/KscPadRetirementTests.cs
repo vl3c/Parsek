@@ -33,6 +33,8 @@ namespace Parsek.Tests
 
         public KscPadRetirementTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
@@ -64,6 +66,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             LiveVesselSnapshot.BodyResolverForTesting = null;
             VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;

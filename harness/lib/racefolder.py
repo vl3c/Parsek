@@ -337,7 +337,7 @@ _MODULE = _allowed(
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "
         "preDeploymentSpeed deploymentSpeed forcedOrientation maxRotation preDeployedDiameter "
-        "deployedDiameter referenceDiameter canopyCount depState"),
+        "deployedDiameter referenceDiameter canopyCount depState time"),
     CHUTE=_allowed("chuteID modelID"),
     STOREDPARTS=_allowed(STOREDPART=_allowed("partName")))
 GHOST = _allowed(SNAPSHOT_SIDECAR=_allowed(VESSEL=_allowed(

@@ -71,6 +71,8 @@ namespace Parsek
 
         /// <summary>The terrain of the bodies the watch leaves.</summary>
         private readonly FarWatchTerrainReset terrainReset = new FarWatchTerrainReset();
+        /// <summary>The ground kept while the watch was away on the same body.</summary>
+        private readonly FarWatchTerrainAlign terrainAlign = new FarWatchTerrainAlign();
         private int framesInState;
         private int shipLoadedFrames;
         private bool handbackRetried;
@@ -801,6 +803,7 @@ namespace Parsek
             followJumps = 0;
             ghostDevJumpSkips = 0;
             pastEndHeldRecordingId = null;
+            seamCoastRecordingId = null;
             ResetPredictedTailFollow();
             pastEndHoldIndex = -1;
             pastEndHoldTicks = 0;
@@ -819,6 +822,9 @@ namespace Parsek
             teardownWaitTerrain = false;
             terrainReadyTicks = 0;
             teardownTicks = 0;
+            terrainAlign.Clear();
+            groundSettle.Reset();
+            groundAsItIs = false;
             returnUT = double.NaN;
             returnCause = FarWatchReturnCause.None;
             forcedReturnCause = FarWatchReturnCause.None;
@@ -1152,6 +1158,11 @@ namespace Parsek
             winHoldRenewals++;
             TrackShipLoadForReleaseTrace();
             TickPrelaunchGuard();
+            if (terrainAlign.Tick())
+            {
+                terrainReadyTicks = 0;
+                groundSettle.TilesTurned();
+            }
 
             if (state == FarWatchState.Teardown)
             {
@@ -1269,7 +1280,8 @@ namespace Parsek
                 RaycastHit hit;
                 bool hitTerrain = RaycastGroundUnder(tv, endSpawnSwitched ? double.NaN : shipRestHeight, out hit);
                 RecordTeardownHit(hitTerrain, hit);
-                terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
+                terrainReadyTicks = CountReadyTicks(terrainReadyTicks, hitTerrain, tv,
+                    endSpawnSwitched ? double.NaN : shipRestHeight);
                 FarWatchTerrainStep step = FarWatchHandbackGround.DecideTerrainWait(terrainReadyTicks,
                     HoldTicksAfterTerrain, teardownTicks, TerrainWaitMaxTicks);
                 if (step == FarWatchTerrainStep.Wait)
@@ -1416,11 +1428,11 @@ namespace Parsek
             // On the predicted tail every frame counts: a ghost not drawn there (mesh hidden or
             // its visuals unloaded) is counted, not skipped.
             if (droneFollowWritten && watchingFollowed && pendingWatchEntryIndex < 0
-                && pastEndHeldRecordingId == null && !(resolved && rendered))
+                && pastEndHeldRecordingId == null && seamCoastRecordingId == null && !(resolved && rendered))
                 NotePredictedTailSample(false, 0.0);
             if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
                     pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
-                    pastEndHeldRecordingId != null))
+                    pastEndHeldRecordingId != null || seamCoastRecordingId != null))
             {
                 ghostDevSkips++;
                 return;
@@ -2004,6 +2016,7 @@ namespace Parsek
                     originDistMax, originDistSamples, ghostRecordingId));
             LogPastEndHoldSummary("watch-end");
             pastEndHeldRecordingId = null;
+            seamCoastRecordingId = null;
             if (OnPredictedTail)
                 LogPredictedTailSummary("watch-end");
             ResetPredictedTailFollow();

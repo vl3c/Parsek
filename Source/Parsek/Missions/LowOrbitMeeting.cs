@@ -65,6 +65,9 @@ namespace Parsek
             /// <summary>True when a stage it drops comes down beside its place, or hangs on its way.</summary>
             internal virtual bool LeavesStagesOut => Wait != null;
 
+            /// <summary>True when it stays docked for less than recorded, all in all, so its run is over sooner.</summary>
+            internal virtual bool LeavesDockedTimeOut => false;
+
             /// <summary>The wait that stands at the recorded instant <paramref name="ut"/>, null for none.</summary>
             internal virtual LadderCircling WaitAt(double ut) => Wait != null && Wait.AtUT == ut ? Wait : null;
 
@@ -111,6 +114,12 @@ namespace Parsek
         /// <summary>True when nothing after a docked stay on the ground is timed, so a schedule may leave a part of that
         /// stay out (<see cref="MissionRelaunchSchedule.StayCuts"/>).</summary>
         internal virtual bool LetsDockedTimeOut => false;
+
+        /// <summary>The least time from <paramref name="launch"/> to the next one, which never starts over its run of
+        /// <paramref name="spanSeconds"/> as recorded; <paramref name="leastSeconds"/> is that of a launch that changes
+        /// nothing. Pure.</summary>
+        internal virtual double SpacingAfter(Launch launch, double leastSeconds, double spanSeconds)
+            => Math.Max(leastSeconds, spanSeconds + Math.Max(0.0, launch.ExtraSeconds));
 
         /// <summary>How far an announced launch may move with a station's new reading.</summary>
         internal virtual double MoveSlackSeconds => StationLadder.CommitmentMoveSlackSeconds;

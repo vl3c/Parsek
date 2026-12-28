@@ -29,7 +29,7 @@ namespace Parsek
         internal const double PadAreaRadiusMeters = 100.0;
         internal const double RunwayAreaMarginMeters = 50.0;
 
-        internal readonly int Slot;
+        internal readonly int SiteSlot;
 
         /// <summary>The centre of the footprint, midway between the pad and the runway.</summary>
         internal readonly double CentreLatitude;
@@ -71,7 +71,7 @@ namespace Parsek
             GrassGreen = grassGreen;
             GrassBlue = grassBlue;
             double shift = LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(centreLongitude, StockCentreLongitude);
-            Slot = slot;
+            SiteSlot = slot;
             CentreLatitude = StockCentreLatitude;
             CentreLongitude = centreLongitude;
             GroundHeightMeters = groundHeightMeters;

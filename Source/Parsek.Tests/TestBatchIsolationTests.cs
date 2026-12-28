@@ -96,6 +96,64 @@ namespace Parsek.Tests
                     GameScenes.FLIGHT, hasCurrentGame: true, hasSaveFolder: false, hasActiveVessel: true));
         }
 
+        // ----- a batch inside a Mission Rewatch visit -----
+
+        [Fact]
+        public void DuringRewatch_NoModeKeepsABaseline()
+        {
+            foreach (InGameTestRunner.BatchIsolationMode mode
+                in Enum.GetValues(typeof(InGameTestRunner.BatchIsolationMode)))
+            {
+                InGameTestRunner.BatchIsolationMode inVisit =
+                    InGameTestRunner.IsolationModeDuringRewatch(mode, rewatchRunning: true);
+                Assert.Equal(InGameTestRunner.BatchIsolationMode.None, inVisit);
+                Assert.Equal(mode, InGameTestRunner.IsolationModeDuringRewatch(mode, rewatchRunning: false));
+            }
+            // What the baseline would cost: its revert is a load the visit's gate answers by leaving.
+            Assert.Equal(RewatchSceneLoadVerdict.RefuseAndLeave, RewatchDecisions.DecideSceneLoad(
+                RewatchState.Watching, ownLoad: false, destinationIsMainMenu: false,
+                mainMenuOpen: false, flightStartGaveUp: false));
+            Assert.False(InGameTestRunner.ShouldRunFinalBatchRestore(
+                hasInMemoryBaseline: false, stateDirtySinceLastRestore: true, restoreAlreadyFailedAndAborted: false));
+        }
+
+        [Fact]
+        public void DuringRewatch_TheRunnerAsksBeforeItCapturesOrCleansUp()
+        {
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(
+                ReadSource("InGameTests/InGameTestRunner.cs"));
+
+            string capture = MethodBody(prepared, "private void CaptureBatchBaseline(");
+            AssertOrder(capture, "RewatchHooks.CallIsRunning()", "mode = IsolationModeDuringRewatch(");
+            AssertOrder(capture, "mode = IsolationModeDuringRewatch(", "CaptureFlightBatchBaseline(");
+            AssertOrder(capture, "mode = IsolationModeDuringRewatch(", "BackupCampaignPersistentSave(");
+
+            // The between-run cleanup ends the watch and every ghost: in a visit it does nothing.
+            string cleanup = MethodBody(prepared, "internal void PerformBetweenRunCleanup(");
+            AssertOrder(cleanup, "if (RewatchHooks.CallIsRunning())", "return;");
+            AssertOrder(cleanup, "return;", "ExitWatchModeBeforeTimelineGhostCleanup(");
+
+            // The isolated tests' own fallback capture is refused with a reason (they are skipped).
+            string unavailable = MethodBody(prepared, "private static string GetBatchFlightBaselineUnavailableReason(");
+            AssertOrder(unavailable, "if (RewatchHooks.CallIsRunning())", "return RewatchNoBaselineReason;");
+            AssertOrder(unavailable, "return RewatchNoBaselineReason;", "BatchBaselineUnavailableReasonForScene(");
+        }
+
+        private static string MethodBody(string prepared, string signature)
+        {
+            int start = prepared.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "not found: " + signature);
+            return SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', start));
+        }
+
+        private static void AssertOrder(string body, string first, string second)
+        {
+            int a = body.IndexOf(first, StringComparison.Ordinal);
+            int b = body.IndexOf(second, StringComparison.Ordinal);
+            Assert.True(a >= 0, "not found: " + first);
+            Assert.True(b > a, "'" + second + "' does not follow '" + first + "'");
+        }
+
         // ----- ShouldRunFinalBatchRestore (8 rows) -----
 
         [Theory]

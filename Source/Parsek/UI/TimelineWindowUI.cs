@@ -2792,7 +2792,7 @@ namespace Parsek
                 GUILayout.Width(timeColumnWidth));
 
             // Funds / Science columns, right-aligned, blank while they repeat the row above,
-            // but the first row in view always prints them.
+            // but the first row that can be read always prints them.
             if (drawFundsColumn)
                 DrawResourceCell(CellText(fundsCellText, rowIndex), ref previousFundsCell, forcePrint, style, fundsColumnWidth);
             if (drawScienceColumn)

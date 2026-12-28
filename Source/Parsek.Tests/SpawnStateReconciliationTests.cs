@@ -620,6 +620,118 @@ namespace Parsek.Tests
                 && l.Contains("survivorPidCount=1"));
         }
 
+        // --- The session tree's own copies (todo REFLY-MERGE-LOSES-A-SHIP) ---
+        // The Re-Fly load clones the committed recordings the rewind save lacks into the
+        // loaded session tree, spawn stamp included. The merge puts those clones back in
+        // place of the committed rows, so the strip must settle both.
+
+        private const uint LabSpawnPid = 2200110055u;
+        private const uint SurvivorPid = 2200110077u;
+
+        /// <summary>A crewed lab that ended landed and came back as a real ship
+        /// (KSP-unique spawn pid).</summary>
+        private static Recording SpawnedLab(string id, uint spawnedPid)
+        {
+            return new Recording
+            {
+                RecordingId = id,
+                TreeId = "tree-session",
+                VesselName = "Lab",
+                VesselPersistentId = 555u,
+                RecordedVesselGuid = "11111111-1111-1111-1111-111111111111",
+                SpawnedVesselPersistentId = spawnedPid,
+                VesselSpawned = true,
+                TerminalStateValue = TerminalState.Landed,
+                VesselSnapshot = new ConfigNode("VESSEL"),
+                ExplicitStartUT = 100.0,
+                ExplicitEndUT = 200.0,
+            };
+        }
+
+        private static RecordingTree TreeOf(params Recording[] recordings)
+        {
+            var tree = new RecordingTree { Id = "tree-session" };
+            for (int i = 0; i < recordings.Length; i++)
+                tree.Recordings[recordings[i].RecordingId] = recordings[i];
+            return tree;
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReconcilePostStrip_StrippedShip_MergedSessionTreeBringsItBack(bool flightTookTheTree)
+        {
+            // catches: the committed row reset alone. The merge then installs the tree's clone,
+            // whose stale stamp says "already spawned", and the ship is gone for good.
+            Recording lab = SpawnedLab("lab", LabSpawnPid);
+            Recording kept = SpawnedLab("kept", SurvivorPid);
+            RecordingStore.AddRecordingWithTreeForTesting(lab, "tree-session");
+            RecordingStore.AddRecordingWithTreeForTesting(kept, "tree-session");
+            RecordingTree sessionTree = TreeOf(Recording.DeepClone(lab), Recording.DeepClone(kept));
+
+            RewindInvoker.ReconcilePostStripSpawnState(
+                Survivors(LabSpawnPid, SurvivorPid),
+                new List<uint> { LabSpawnPid },
+                RecordingStore.CommittedRecordings,
+                RewindInvoker.CollectSessionTreeCopies(
+                    RecordingStore.CommittedRecordings,
+                    flightTookTheTree ? null : sessionTree,
+                    flightTookTheTree ? sessionTree : null));
+
+            Assert.True(MergeDialog.CanPersistVessel(sessionTree.Recordings["lab"], sessionTree));
+
+            TreeCommitService.MergeTreeRecordingsIntoCommitted(
+                sessionTree, new HashSet<uint> { SurvivorPid }, null,
+                out int _, out int replaced, out int _, out int _);
+
+            Assert.Equal(2, replaced);
+            Recording mergedLab = null, mergedKept = null;
+            foreach (Recording rec in RecordingStore.CommittedRecordings)
+            {
+                if (rec.RecordingId == "lab") mergedLab = rec;
+                if (rec.RecordingId == "kept") mergedKept = rec;
+            }
+            Assert.Same(sessionTree.Recordings["lab"], mergedLab);
+            Assert.False(mergedLab.VesselSpawned);
+            Assert.Equal(0u, mergedLab.SpawnedVesselPersistentId);
+            Assert.True(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(mergedLab, false).needsSpawn);
+
+            // The mirror: a ship that survived the strip keeps its claim, or it would be
+            // doubled.
+            Assert.True(mergedKept.VesselSpawned);
+            Assert.Equal(SurvivorPid, mergedKept.SpawnedVesselPersistentId);
+
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Post-strip reconcile session tree: copies=2 reset=1 committedReset=1"));
+        }
+
+        [Fact]
+        public void CollectSessionTreeCopies_SkipsCommittedInstances_AndTakesEachInstanceOnce()
+        {
+            Recording row = SpawnedLab("a", LabSpawnPid);
+            Recording copyOfA = Recording.DeepClone(row);
+            Recording b = SpawnedLab("b", LabSpawnPid);
+            var committed = new List<Recording> { row, null };
+
+            List<Recording> copies = RewindInvoker.CollectSessionTreeCopies(
+                committed, TreeOf(row, b), TreeOf(copyOfA, b));
+
+            Assert.Equal(new[] { b, copyOfA }, copies);
+            Assert.Empty(RewindInvoker.CollectSessionTreeCopies(committed, null, null));
+            Assert.Single(RewindInvoker.CollectSessionTreeCopies(null, TreeOf(row), null));
+        }
+
+        [Fact]
+        public void ReconcilePostStrip_NoSessionTreeCopies_LogsNoSessionTreeLine()
+        {
+            var committed = new List<Recording> { SpawnedLab("lab", LabSpawnPid) };
+
+            Assert.Equal(1, RewindInvoker.ReconcilePostStripSpawnState(
+                Survivors(), new List<uint>(), committed, new List<Recording>()));
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Post-strip reconcile session tree"));
+        }
+
         // --- BUG-C: in-session OnLoad re-restore of the durable terminal abandon ---
 
         [Fact]

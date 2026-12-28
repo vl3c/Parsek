@@ -32,7 +32,7 @@ namespace Parsek
             try
             {
                 root = Object.Instantiate(city.gameObject, holder.transform, false);
-                root.name = NamePrefix + site.Slot.ToString(CultureInfo.InvariantCulture);
+                root.name = NamePrefix + site.SiteSlot.ToString(CultureInfo.InvariantCulture);
 
                 // Same hierarchy, same order: transform i of the copy is transform i of the original.
                 Transform[] from = city.GetComponentsInChildren<Transform>(true);
@@ -74,7 +74,7 @@ namespace Parsek
             }
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Scenery copy built: slot={0} ms={1:F1} renderers={2} colliders={3} topLevelBuildings={4} removed={5} behaviours={6}",
-                site.Slot, watch.Elapsed.TotalMilliseconds, copy.RendererCount,
+                site.SiteSlot, watch.Elapsed.TotalMilliseconds, copy.RendererCount,
                 root.GetComponentsInChildren<Collider>(true).Length, raised, removed,
                 root.GetComponentsInChildren<MonoBehaviour>(true).Length));
             return root;

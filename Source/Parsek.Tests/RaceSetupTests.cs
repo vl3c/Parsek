@@ -438,7 +438,7 @@ namespace Parsek.Tests
                 crashed.Files[path] = whole.Files[path];
 
             Assert.Equal("no-race:not-found",
-                RaceSession.Open(plan.Link, save.Folder).Runtime.ReadStatus(crashed).Folder);
+                RaceSession.Open(plan.Link, save.Folder).Runtime.ReadStatus(crashed).FolderName);
             Assert.Equal(createAgain, RaceFolderCheck.CheckForCreate(crashed, 20));
             crashed.Files.Clear();
             Assert.Null(RaceFolderCheck.CheckForCreate(crashed, 20));

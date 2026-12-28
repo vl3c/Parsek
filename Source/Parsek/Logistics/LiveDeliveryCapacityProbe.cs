@@ -36,6 +36,10 @@ namespace Parsek.Logistics
         // re-scanning the whole vessel (and re-logging the same summary).
         private bool exhausted;
 
+        // Every occupied slot: what is stored there, read once per probe like the container
+        // budget below, plus what this pass assigned (ConsumeInventorySlot).
+        private InventorySlotBook slotBook;
+
         // Volume/mass claimed by earlier ConsumeInventoryCapacity calls in
         // this planning pass, so a multi-item plan cannot collectively
         // overshoot the vessel's summed packedVolumeLimit / massLimit even
@@ -124,10 +128,103 @@ namespace Parsek.Logistics
             }
         }
 
-        public void ConsumeInventorySlot(InventorySlotAddress address)
+        public void ConsumeInventorySlot(
+            InventorySlotAddress address, InventoryPayloadItem item, int units, int stackCapacity)
         {
             if (!address.IsValid) return;
             consumedSlots.Add(address);
+            SlotBook().Add(address, item?.PartName, units, stackCapacity, () => item?.IdentityHash);
+        }
+
+        public int CountInventorySlotsHolding(string partName) => SlotBook().CountHolding(partName);
+
+        public bool TryFindInventoryStack(InventoryPayloadItem item, out InventorySlotAddress address, out int space) =>
+            SlotBook().TryFindStack(item, out address, out space);
+
+        public void ConsumeInventoryStackSpace(InventorySlotAddress address, int units) =>
+            SlotBook().AddUnits(address, units);
+
+        private InventorySlotBook SlotBook()
+        {
+            if (slotBook != null)
+                return slotBook;
+            slotBook = new InventorySlotBook();
+            try
+            {
+                if (isLoaded)
+                    ReadStoredSlotsLoaded(slotBook);
+                else
+                    ReadStoredSlotsUnloaded(slotBook);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"SlotBook: reading the stored parts of dest={vessel?.vesselName ?? "<none>"} threw " +
+                    $"{ex.GetType().Name}: {ex.Message}; counting what was read");
+            }
+            return slotBook;
+        }
+
+        private void ReadStoredSlotsLoaded(InventorySlotBook book)
+        {
+            if (vessel?.parts == null) return;
+            for (int i = 0; i < vessel.parts.Count; i++)
+            {
+                if (!EndpointPartScope.Includes(partScope, i)) continue;
+                Part p = vessel.parts[i];
+                if (p == null || p.Modules == null) continue;
+                for (int m = 0; m < p.Modules.Count; m++)
+                {
+                    if (!(p.Modules[m] is ModuleInventoryPart module) || module.storedParts == null) continue;
+                    for (int s = 0; s < module.InventorySlots; s++)
+                    {
+                        if (!module.storedParts.TryGetValue(s, out StoredPart sp) || sp == null || sp.quantity <= 0)
+                            continue;
+                        book.Add(new InventorySlotAddress(i, m, s), sp.partName, sp.quantity,
+                            sp.snapshot != null ? sp.stackCapacity : 1,
+                            () => LiveInventoryPickupWriter.ComputeLoadedStoredPartHash(sp));
+                    }
+                }
+            }
+        }
+
+        private void ReadStoredSlotsUnloaded(InventorySlotBook book)
+        {
+            ProtoVessel pv = vessel?.protoVessel;
+            if (pv == null || pv.protoPartSnapshots == null) return;
+            for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
+            {
+                if (!EndpointPartScope.Includes(partScope, i)) continue;
+                ProtoPartSnapshot pps = pv.protoPartSnapshots[i];
+                if (pps == null || pps.modules == null) continue;
+                for (int m = 0; m < pps.modules.Count; m++)
+                {
+                    ProtoPartModuleSnapshot mod = pps.modules[m];
+                    if (mod != null && mod.moduleName == "ModuleInventoryPart")
+                        AddStoredSlots(book, mod.moduleValues, i, m);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the occupied slots of one proto ModuleInventoryPart. A stack's capacity is what
+        /// stock's <c>StoredPart.Load</c> would read: the persisted <c>stackCapacity</c>, 1 when
+        /// absent. Pure ConfigNode logic, internal for direct unit testing.
+        /// </summary>
+        internal static void AddStoredSlots(
+            InventorySlotBook book, ConfigNode moduleValues, int partIndex, int moduleIndex)
+        {
+            ConfigNode storedParts = moduleValues?.GetNode("STOREDPARTS");
+            if (storedParts == null) return;
+            foreach (ConfigNode sp in storedParts.GetNodes("STOREDPART"))
+            {
+                int quantity = LiveDeliveryWriters.ReadInt(sp, "quantity", 1);
+                if (quantity <= 0) continue;
+                book.Add(
+                    new InventorySlotAddress(partIndex, moduleIndex, LiveDeliveryWriters.ReadInt(sp, "slotIndex", -1)),
+                    sp.GetValue("partName"), quantity, LiveDeliveryWriters.ReadInt(sp, "stackCapacity", 1),
+                    () => VesselSnapshotOps.ComputeInventoryPayloadKindKey(sp));
+            }
         }
 
         public int ProbeInventoryStackableQuantity(InventoryPayloadItem item)

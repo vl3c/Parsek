@@ -1253,7 +1253,10 @@ namespace Parsek
 
             // What the save holds before anything is stripped from it: the strip resolver keeps
             // committed history only where the save really holds it, and brings back the rest.
-            RewindContext.SetRewindSaveInventory(RewindSpawnScope.RewindSaveInventory.Read(gameNode, flightState));
+            RewindSpawnScope.RewindSaveInventory inventory =
+                RewindSpawnScope.RewindSaveInventory.Read(gameNode, flightState);
+            inventory.ClockUT = saveOwnUT;
+            RewindContext.SetRewindSaveInventory(inventory);
 
             // Remove vessels matching name OR persistentId
             HashSet<uint> vesselPids = resolveVesselPids != null

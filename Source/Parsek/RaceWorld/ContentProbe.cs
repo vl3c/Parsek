@@ -161,7 +161,7 @@ namespace Parsek
                 {
                     Name = part.name, Title = string.IsNullOrEmpty(part.title) ? part.name : part.title,
                     Node = part.TechRequired ?? "", EntryCost = part.entryCost,
-                    Values = GameplayFingerprint.Read(part.partConfig, part.cost), Folder = RaceModProbe.FolderOf(part),
+                    Values = GameplayFingerprint.Read(part.partConfig, part.cost), FolderName = RaceModProbe.FolderOf(part),
                 });
             }
             foreach (string module in install.Parts.SelectMany(p => p.Values.Modules).Select(m => m.Name).Distinct())

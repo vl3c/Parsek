@@ -562,7 +562,8 @@ namespace Parsek
                 out string orbitContinuityAnchorSource,
                 cacheContinuityOffset && !planetTurn.Active,
                 planetTurn,
-                orbitJoinOffset);
+                orbitJoinOffset,
+                activeLoopTurnBack);
             if (hasOrbitContinuityOffset)
                 worldPos += orbitContinuityOffset;
             if (!ParsekFlight.IsFiniteVector3d(worldPos))
@@ -1160,7 +1161,8 @@ namespace Parsek
                     out _,
                     useCache: !tailTurn.Active,
                     planetTurn: tailTurn,
-                    orbitJoin: tailJoin))
+                    orbitJoin: tailJoin,
+                    turnBack: WorldPositionLoopTurnBack(riderState, targetUT)))
             {
                 worldPos += continuityOffset;
             }

@@ -1249,23 +1249,6 @@ namespace Parsek
             }
         }
 
-        /// <summary>The bytes of a folder (the disk gate's input); -1 when unreadable.</summary>
-        internal static long FolderBytes(string dir)
-        {
-            try
-            {
-                if (!Directory.Exists(dir)) return 0;
-                long total = 0;
-                foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
-                    total += new FileInfo(f).Length;
-                return total;
-            }
-            catch (Exception)
-            {
-                return -1;
-            }
-        }
-
         /// <summary>Free bytes on the drive holding <paramref name="dir"/>; -1 when unknown.</summary>
         internal static long FreeBytes(string dir)
         {

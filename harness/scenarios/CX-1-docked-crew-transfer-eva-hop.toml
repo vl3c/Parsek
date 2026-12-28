@@ -167,6 +167,8 @@ forbidden = [
 # LoadGame 300 x2, SaveGame 120, CommitTree 120 x2, EvaExit / EvaBoard 120 x4, the rest on
 # the default budget. Expected wall a few minutes.
 budgetSeconds = 2400
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

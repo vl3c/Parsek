@@ -22,7 +22,7 @@ id = "FFL-104-kerbin-moho-direct-base-loop"
 #   1. No step at the edge of Kerbin nor of Moho. The edges are flown at 1x: after a corner the `gap` grows by some km a
 #      second, and read 180 s late it is 0.09 and 0.11 of the space (todo SEAM-CENSUS-LATE-FRAME-ON-A-LONGER-WINDOW).
 #   2. A far watch goes beside the ship from 240 s before its landing onto the docked pair at the base, from recording to
-#      recording, with no camera jump and `maxGhostDevM` under 10 km.
+#      recording, with no camera jump and `maxGhostDevM` under 1,000 m.
 # A RED MEANS: at `landing place` or Moho's edge, a window flies from the wrong side again; at Kerbin, the launch side; at the
 # watch alone, the way in does not end on its ground.
 #
@@ -127,7 +127,7 @@ required = [
   "ground launch Kerbin->Moho TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s ",
   "landing turn ELIGIBLE \\(Kerbin->Moho\\): ",
   "\\[FarWatch\\] follow body=Moho recordingBody=Moho match=True rec=#4 ",
-  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,3}\\.[0-9] ",
   # LAUNCH 0: it comes in on the side its landing place is on, so its edge is clean; the landing and the dock at the base.
   "landing place: member=2509a346a6d4fa7c916d99c62369158c window=0 way=turned-way-in psi=[-0-9.]+ wait=0\\.0 aimCost=[-0-9.]+ corner=[67][0-9]\\.[0-9]",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
@@ -158,7 +158,7 @@ forbidden = [
   "drone follow target jumped kind=SameBody",
   "farwatch rejected reason=",
   "ghost deviation over the watch samples=0 ",
-  "maxGhostDevM=[0-9]{5,}",
+  "maxGhostDevM=[0-9]{4,}",
 ]
 
 [expectations.rewind]

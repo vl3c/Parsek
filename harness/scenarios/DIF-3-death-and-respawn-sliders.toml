@@ -1,0 +1,162 @@
+schema = 1
+id = "DIF-3-death-and-respawn-sliders"
+# =============================================================================
+# DIF-3: A KERBAL'S DEATH KEEPS THE REPUTATION LOSS AND THE RESPAWN IT HAPPENED UNDER.
+#
+# THE STORY. With the reputation loss at 200% and crew respawn on, Jebediah dies in a recorded
+# flight. The player then sets the loss to 50% and turns respawn off. Two hours later Jebediah is
+# back all the same. The player rewinds to the flight's launch and plays on: the death costs what
+# it cost the first time, Jebediah is back two hours after it, and he flies again.
+#
+# THE RULING (owner, 4 November): Parsek's own rewinds, a Re-Fly and a Discard keep the CURRENT
+# difficulty sliders; F9 and Load restore the save's; "allow negative funds / science" is locked at
+# career start; value already earned is never reduced.
+# A recorded death keeps the respawn policy that stood at the death (owner ruling S8).
+#
+# WHAT COULD BREAK. Stock decides a Missing kerbal's fate when his timer runs out, by the setting
+# of that moment (ProtoCrewMember.CheckRespawnTimer, decompiled): with respawn off it kills him
+# (Patches/CrewRespawnTimerPatch.cs answers for a recorded death). After the rewind
+# KerbalsModule reads the stamp on the recording, not the setting. The reputation row holds the
+# amount stock applied, so the slider must not touch it (ReputationModule, "pre-curved").
+# KD-1 and KD-2 play deaths with untouched settings and never reach a respawn.
+#
+# HOST: `cs-career-mun4` (career, preset Normal: every multiplier 1, crew respawn on after 7200 s,
+# allow negative funds / science off), the host of the RW lanes.
+#
+# NUMBERS. Stock takes reputationKerbalDeath x the multiplier: 10 x 2 = 20 (Reputation.OnCrewKilled,
+# decompiled; KD-1 measured the 10). The respawn is 7200 s after the death (the host's RespawnTimer).
+# Read green on the first flight: that opening the Astronaut Complex after the two hours is
+# where stock asks for the respawn (AstronautComplexFacility.OnClicked, decompiled, calls
+# KerbalRoster.CheckRosterRespawn), that stock seats Jebediah first in the check launch, and the
+# number of recordings (the pod's death can leave the parachute as a piece of its own).
+#
+# FAST-LANE CHECKLIST: (1) KD-2 is live-proven and has two deaths; this one needs the two hours
+# after. (2) explicit-UT waits. (3) 16 s of 1x. (4)(5) 6 s of burn. (6) seam steps, each budgeted,
+# retry once. (7) 35 to 40 recordings until read. (8) operator. (9) owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0810`, 154 s).
+# =============================================================================
+tier = "operator"
+description = "A death keeps the settings it happened under: on cs-career-mun4 Jebediah dies in a recorded hop at 200% reputation loss with respawn on, the player then sets 50% and respawn off; Jebediah still comes back after two hours, a Rewind to Launch keeps the new sliders, the crossed death costs the same reputation as the first time, he comes back again and flies, and LedgerGroundTruth closes the career."
+instanceProfile = "stock-tree"
+tags = ["DIF-3", "career", "difficulty-settings", "ledger", "kerbal-death", "crew-respawn", "rewind", "rewind-to-launch", "ground-truth", "ingame-batch", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ledgerTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "DifficultySettings", args = { repLoss = "2" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif3-set" }, expect = "OK" },
+  # ---- the flight: Jebediah dies a few hundred metres up (KD-2's hop) ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "f", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "activate", part = "solidBooster.sm.v2" }, label = "lift", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${lift.ut+6}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "explode", part = "mk1pod.v2" }, label = "d", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif3-death" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${d.ut+10}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif3-committed" }, expect = "OK" },
+  # ---- a cheaper death and no respawn from here on; two hours later he comes back anyway ----
+  { cmd = "DifficultySettings", args = { repLoss = "0.5", crewRespawn = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${d.ut+7300}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "StockScreen", args = { screen = "astronaut", act = "open" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen", args = { screen = "astronaut", act = "close" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "dif3-01-before-rewind" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif3-before-rewind" }, expect = "OK" },
+  # ---- the rewind, then past the death and past the respawn ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "DifficultySettings", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dif3-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${d.ut+60}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif3-past-death" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${d.ut+7400}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif3-past-respawn" }, expect = "OK" },
+  # ---- the check: he takes the seat again and steps out ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "gt", expect = "OK", budget = 180 },
+  { cmd = "EvaExit", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dif3-out" }, expect = "OK" },
+  { cmd = "EvaBoard", expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${d.ut+7440}" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["reputation", "kerbals", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D12 = ["crew-death-in-flight"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 35, max = 40 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  # ---- the death at twice the loss ----
+  "MISSIONMARK label=dif3-set ut=(?:(?!MISSIONMARK label=dif3-committed )[\\s\\S])*?Added -(?:1[89]|2[0-2])(?:\\.[0-9]+)? \\(-20\\) reputation: 'VesselLoss'",
+  "MISSIONMARK label=dif3-set ut=(?:(?!MISSIONMARK label=dif3-committed )[\\s\\S])*?KerbalDeath rep penalty: recording='[0-9a-f]{32}' applied=(?:1[89]|2[0-2])(?:\\.[0-9]+)? ut=[0-9.]+ dead=1 ",
+
+  # ---- respawn off since: the recorded death keeps the respawn it was stamped with ----
+  "MISSIONMARK label=dif3-committed ut=(?:(?!MISSIONMARK label=dif3-before-rewind )[\\s\\S])*?difficultysettings op=set fundsGain=1\\.0 scienceGain=1\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=0\\.5 crewRespawn=false ",
+  "MISSIONMARK label=dif3-committed ut=(?:(?!MISSIONMARK label=dif3-before-rewind )[\\s\\S])*?\\[CrewRespawn\\] 'Jebediah Kerman' respawned at ut=[0-9.]+ although crew respawn is off now: ",
+
+  # ---- the rewind keeps the sliders; the death costs what it cost ----
+  "MISSIONMARK label=dif3-before-rewind ut=(?:(?!MISSIONMARK label=dif3-rewound )[\\s\\S])*?\\[CareerSettings\\] Rewind: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*DIFFICULTY\\.MissingCrewsRespawn: True -> False",
+  "MISSIONMARK label=dif3-before-rewind ut=(?:(?!MISSIONMARK label=dif3-rewound )[\\s\\S])*?\\[CareerSettings\\] Rewind: kept the current difficulty settings across the load \\(changed=[1-9][0-9]*: [^\\r\\n]*CAREER\\.RepLossMultiplier: 2 -> 0\\.5",
+  "MISSIONMARK label=dif3-before-rewind ut=(?:(?!MISSIONMARK label=dif3-rewound )[\\s\\S])*?difficultysettings op=read fundsGain=1\\.0 scienceGain=1\\.0 repGain=1\\.0 fundsLoss=1\\.0 repLoss=0\\.5 crewRespawn=false ",
+  "MISSIONMARK label=dif3-before-rewind ut=(?:(?!MISSIONMARK label=dif3-rewound )[\\s\\S])*?Death hold: 'Jebediah Kerman' recording '[0-9a-f]{32}' respawn scheduled ",
+  "MISSIONMARK label=dif3-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\S+ rep=115\\.00 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif3-rewound ut=",
+  "MISSIONMARK label=dif3-rewound ut=(?:(?!MISSIONMARK label=dif3-past-death )[\\s\\S])*?RepPenalty \\(KerbalDeath, pre-curved\\) at UT=[0-9.]+: nominalPenalty=(?:1[89]|2[0-2])\\.[0-9]{2}, ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif3-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=dif3-past-death ut=",
+
+  # ---- and he flies again ----
+  "MISSIONMARK label=dif3-past-respawn ut=(?:(?!MISSIONMARK label=dif3-out )[\\s\\S])*?evaexit start kerbal=Jebediah Kerman ",
+
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "invokerewindtolaunch refused",
+  "Death hold: 'Jebediah Kerman' recording '[0-9a-f]{32}' is permanent",
+  "Allow negative currency is locked ",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

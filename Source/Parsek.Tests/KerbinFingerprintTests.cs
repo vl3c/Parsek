@@ -101,9 +101,9 @@ namespace Parsek.Tests
                 foreach (SiteRow site in SiteTable.Get(RaceFormat.SiteTableKerbinEquator1))
                 {
                     Assert.True(LaunchAreaGeometry.SurfaceDistanceMeters(p.Latitude, p.Longitude,
-                        site.CentreLatitude, site.CentreLongitude, 600000.0) > 15000.0, p.Latitude + " at site " + site.Slot);
+                        site.CentreLatitude, site.CentreLongitude, 600000.0) > 15000.0, p.Latitude + " at site " + site.SiteSlot);
                     Assert.True(LaunchAreaGeometry.SurfaceDistanceMeters(p.Latitude, p.Longitude,
-                        -site.CentreLatitude, site.CentreLongitude + 180.0, 600000.0) > 15000.0, p.Latitude + " opposite site " + site.Slot);
+                        -site.CentreLatitude, site.CentreLongitude + 180.0, 600000.0) > 15000.0, p.Latitude + " opposite site " + site.SiteSlot);
                 }
         }
     }

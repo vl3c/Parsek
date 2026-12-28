@@ -1,0 +1,206 @@
+schema = 1
+id = "MRW-30-probe-carrier-rewatched"
+# =====================================================================================
+# MRW-30: A CARRIER LETS GO FOUR PROBES; THE REWATCH STEPS THROUGH ALL OF THEM WITH ] AND [,
+# ONE WHILE IT COASTS BETWEEN TWO OF ITS RECORDINGS, AND ONE RELEASE PASSES UNDER WARP.
+#
+# WHAT THE PLAYER DOES: records a carrier in orbit, releases four probes, commits, flies to the
+# first probe from the Tracking Station a minute later and commits that too; then Rewatch.
+#
+# WHAT COULD BREAK, AND WHERE. The first probe's first recording ends long before its second
+# one starts, so its ghost coasts in between (`ParsekPlaybackPolicy.ContinuationCoast`). In the
+# owner's rewatch of his Jool mission that ghost was retired beside its carrier, ] onto it lost
+# the watch and the probe was never offered again (todo REWATCH-SWITCH-TO-COASTING-PROBE-FAILS;
+# `WatchModeController.CycleToNextRewatchMember` reads the line's end, not the recording's).
+# MRW-24 reads it on the owner's own save; SAT-1 and PRB-1 never open a rewatch.
+#
+# HOST: `satellite-carrier-lko` (UT 416.91, sandbox, carrier pid 3620499050, decouplers partPid
+# 1700000000 / 100 / 200 / 300), its asteroid removed as in SAT-1. The rewatch needs a launch
+# save, and any StartRecording writes one (SAT-1 rewinds this host to it).
+#
+# THE UTS. A commit trims a quiet recording to 10 s past its last event when it is longer than
+# 30 s (`RecordingOptimizer.TrimBoringTail`), and keeps a shorter one whole. An orbiting tail is
+# trimmed only when it holds an orbit segment (`TailMatchesTerminalOrbit`): the first flight stayed
+# at 1x beside the carrier, had none, and probe 1 ran to the commit; hence the warp from 457 to 466.
+#   carrier 420 to ~494 (the commit; the active ship is not trimmed)    probe 1  446 to ~456, then 540 to 565
+#   probes 2, 3, 4  468 / 471 / 474 to the commit at 494, each under 30 s
+# The rewatch crosses 446 on the way to 464 at 5x or 10x, takes ] onto probe 1 while it coasts,
+# then at 475 ] to probes 2, 3 and 4 and [ back to probe 1, one a second, done before the end
+# approach of the watched line (494 - 8 for the carrier and for a probe); it rides probe 1
+# through the gap at 10x onto its second recording and stops 12 s before that ends.
+#
+# READING A RED: a probe that ] never reaches with `flying=` too small means a line ended
+# early: read the four `TrimBoringTail` lines first.
+#
+# FAST-LANE CHECKLIST: SAT-1's host, no launch and no mission; explicit-UT waits; about 100 s
+# of 1x flown and 25 s watched; retry `none`, seam only; operator until flown. Expected wall:
+# about 7 min.
+# =====================================================================================
+# Budget: two loads 600 + the switch 300 + start 180 + two commits and four saves 720 + waits
+# 1440 + exit 120 + the visit 840 + its waits 600 + small steps; runtime 5000.
+tier = "operator"
+description = "A probe carrier in a Mission Rewatch on a committed save: satellite-carrier-lko releases four probes, the first is flown again from the Tracking Station after a gap; the rewatch crosses the first release under warp, steps with ] and [ through all four probes, the first one while it coasts between its two recordings, rides it onto the second and leaves; the save is put back, careerCompare clean, all five ships once."
+instanceProfile = "stock-minimal"
+tags = ["MRW-30", "rewatch", "far-watch", "watch-mode", "probes", "decouple", "continuation",
+        "switch-segment", "warp", "kerbin", "sandbox", "save-compare", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/satellite-carrier-lko"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+
+  # ---- 1: the carrier and its four releases ----
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "446", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000000" }, label = "d1", expect = "OK" },
+  # On rails past 456: the commit trims a quiet tail only when an orbit in it matches the end.
+  { cmd = "WarpToUT",       args = { ut = "457", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "466", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "468", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000100" }, label = "d2", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "471", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000200" }, label = "d3", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "474", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "PartAction",     args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000300" }, label = "d4", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "494", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+
+  # ---- 2: a gap, then the first probe flown again from the Tracking Station (FW-24's road) ----
+  { cmd = "WarpToUT",       args = { ut = "540", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "mrw30-gap" },                                 expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "mrw30-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw30-fly-${d1.newPid}-end" },               expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${d1.newPid}" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "565", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw30-rows-before-${c0.count}" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw30-ref" },                                 expect = "OK", budget = 120 },
+
+  # ---- 3: the visit ----
+  { cmd = "MissionMark",    args = { label = "mrw30-visit" },                              expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "start", tree = "latest" }, label = "rw",        expect = "OK", budget = 420 },
+  # Over the first release under warp.
+  { cmd = "WarpToUT",       args = { ut = "464", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "status" },                                      expect = "OK" },
+  # ] onto the first probe, eight seconds into its coast.
+  { cmd = "MissionMark",    args = { label = "mrw30-coasting" },                           expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "nextkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "475", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "status" },                                      expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "mrw30-coasting-probe" },                  expect = "OK" },
+  # The other three, and back.
+  { cmd = "MissionMark",    args = { label = "mrw30-keys" },                               expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "nextkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "477", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "nextkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "478.5", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "nextkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "480", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "prevkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "481.5", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "prevkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "483", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "prevkey" },                    expect = "OK", budget = 60 },
+  # The first probe through the rest of the gap, over the others' ends, onto its later flight.
+  { cmd = "MissionMark",    args = { label = "mrw30-gap-watched" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "551", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "Rewatch",        args = { op = "status" },                                      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw30-later-flight" },                       expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "stop" },                                        expect = "OK", budget = 420 },
+
+  # ---- 4: back: the five ships, once each ----
+  { cmd = "MissionMark",    args = { label = "mrw30-back" },                               expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050,${d1.newPid},${d2.newPid},${d3.newPid},${d4.newPid}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "mrw30-rows-after-${c1.count}" },             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "mrw30-after" },                               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw30-ref", candidate = "mrw30-after" } ]
+minCompared = { kerbals = 1, vessels = 5 }
+
+[expectations.recordings]
+# The carrier, four probes and the first probe's later flight. 7 would mean that a recorder CommitTree
+# re-takes got two frames in before the stop (ASR-9); 6 on the green flight.
+count = { min = 6, max = 7 }
+
+[expectations.logContracts]
+required = [
+  # The mission: four releases, a commit, and the first probe's later flight under its own recording.
+  "(?s)(?:ProcessBreakupEvent: controlled child created: pid=[0-9]+, .*?){4}committree committed=true.*?MISSIONMARK label=mrw30-fly-([1-9][0-9]*)-end .*?switchclick fly pressed site=ts targetPid=\\1 .*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=[0-9a-f-]+ segmentRecId=[0-9a-f-]+ .*?committree committed=true.*?MISSIONMARK label=mrw30-visit ",
+  # The first release passed under warp (446 on the way to 464), and nobody ended the watch.
+  "(?s)MISSIONMARK label=mrw30-visit .*?\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+.*?warptout complete reachedUT=46[34][0-9.]* ut=464 rate=[0-9.]+ maxRate=(?:[5-9]|10)(?:\\.[0-9]+)? .*?rewatch status state=Watching [^\\n]*watching=true.*?MISSIONMARK label=mrw30-coasting ",
+  # ] onto the probe that coasts: the watch is on its FIRST recording ten seconds past its end.
+  "(?s)\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=([0-9a-f-]+) segmentRecId=([0-9a-f-]+) .*MISSIONMARK label=mrw30-visit .*?Ghost coasts past its end for the later recording: #[0-9]+ \"[^\"]*\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?MISSIONMARK label=mrw30-coasting .*?\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\] .*?rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true.*?MISSIONMARK label=mrw30-keys ",
+  # Four different probes, none of them the carrier, and the same way back.
+  "(?s)MISSIONMARK label=mrw30-coasting .*?rewatch probe check=NextKey watchedBefore=([0-9]+) watchedAfter=(?!\\1 )([0-9]+) .*?MISSIONMARK label=mrw30-keys .*?rewatch probe check=NextKey watchedBefore=\\2 watchedAfter=(?!(?:\\1|\\2) )([0-9]+) .*?rewatch probe check=NextKey watchedBefore=\\3 watchedAfter=(?!(?:\\1|\\2|\\3) )([0-9]+) .*?rewatch probe check=NextKey watchedBefore=\\4 watchedAfter=(?!(?:\\1|\\2|\\3|\\4) )([0-9]+) .*?rewatch probe check=PrevKey watchedBefore=\\5 watchedAfter=\\4 .*?rewatch probe check=PrevKey watchedBefore=\\4 watchedAfter=\\3 .*?rewatch probe check=PrevKey watchedBefore=\\3 watchedAfter=\\2 .*?MISSIONMARK label=mrw30-gap-watched ",
+  # Through the gap: the watch goes from the first recording to the later one.
+  "(?s)\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=([0-9a-f-]+) segmentRecId=([0-9a-f-]+) .*MISSIONMARK label=mrw30-gap-watched .*?Continuation coast HandOver: #[0-9]+ \"[^\"]*\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True.*?rewatch status state=Watching [^\\n]*following=\\2 [^\\n]*watching=true.*?MISSIONMARK label=mrw30-later-flight ",
+  "\\[Rewatch\\] Leave reason=Seam[\\s\\S]*?\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True [\\s\\S]*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  "MISSIONMARK label=mrw30-back [\\s\\S]*?readvesselresources complete vessels=5 missing=0 uidCollisions=0 ",
+  "MISSIONMARK label=mrw30-rows-before-([0-9]+) [\\s\\S]*MISSIONMARK label=mrw30-rows-after-\\1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error|failed)",
+  # The owner's defect: the coasting ghost retired, and the switch onto it that never starts.
+  "recorded-relative-retired: [^\\n]*callsite=GhostPlaybackEngine\\.EnsureGhostVisualsLoadedForWatch",
+  "watch end: the switch to #[0-9]+ did not start",
+  "Cycle key [^\\n]*: no other vessel of the mission is flying",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Ending reason=",
+  "\\[Rewatch\\] NextShip countdown",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "Lost watch not found again",
+  "end-hold-expired",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 5000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

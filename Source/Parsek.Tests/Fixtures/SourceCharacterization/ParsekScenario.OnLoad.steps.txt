@@ -88,6 +88,7 @@ call ParsekScenario.SubscribeVesselLifecycleEvents
 call ParsekScenario.CaptureInitialBaseline
 phase cold-start
 call SidecarVersionResolution.BeginColdLoad
+call SnapshotQuickRead.BeginColdLoad
 phase quarantine-restore
 call ParsekFileCollector.RestoreQuarantinedNamedBy
 call InGameTestRunner.NotifyStateMutatedAfterBatchBaselineRestore
@@ -192,6 +193,7 @@ call VesselNameStore.ApplyAll
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
@@ -303,6 +305,7 @@ call DiagnosticsComputation.EmitSceneLoadSnapshot
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
@@ -485,6 +488,7 @@ call ParsekScenario.RememberFlightEntryLedgerRows
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
@@ -672,6 +676,7 @@ call VesselNameStore.ApplyAll
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
@@ -871,6 +876,7 @@ call VesselNameStore.ApplyAll
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
@@ -1054,6 +1060,7 @@ call ParsekScenario.RememberFlightEntryLedgerRows
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming
@@ -1235,6 +1242,7 @@ call VesselNameStore.ApplyAll
 call SidecarLockRetry.EndScope
 call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
+call SnapshotQuickRead.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
 call ParsekScenario.WriteLoadTiming

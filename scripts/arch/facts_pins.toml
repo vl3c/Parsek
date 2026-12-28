@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 396
+bound = 405
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -111,6 +111,7 @@ keys = [
     "Parsek.CrewReservationManager::TryResolveActiveVesselPartForSeat(uint32,string,System.Collections.Generic.IList`1<Parsek.CrewReservationManager/ActivePartSeat>,Parsek.CrewReservationManager/SeatMatchKind&)",
     "Parsek.CrewReservationManager::get_RescuePlacedKerbals()",
     "Parsek.DiscardReFlyLoadIntent::get_ArmedTarget()",
+    "Parsek.EffectiveState::IsChainMemberOfUnfinishedFlight(Parsek.Recording)",
     "Parsek.FacilitiesModule::GetFacilityState(string)",
     "Parsek.FacilitiesModule::IsFacilityDestroyed(string)",
     "Parsek.FacilitiesModule::get_FacilityCount()",
@@ -356,6 +357,7 @@ keys = [
     "Parsek.RecordingOptimizer::FindSplitCandidates(System.Collections.Generic.List`1<Parsek.Recording>)",
     "Parsek.RecordingOptimizer::TailPreservesTerminalSpawnState(Parsek.Recording,float64)",
     "Parsek.RecordingOptimizer::TrimBoringTail(Parsek.Recording,System.Collections.Generic.List`1<Parsek.Recording>,float64)",
+    "Parsek.RecordingStatsCalculator::ComputeStats(Parsek.Recording,System.Func`2<string,float64[]>)",
     "Parsek.RecordingStore::HasCommittedTreeWithId(string)",
     "Parsek.RecordingStore::TryResolveRecordingDisplayInfo(string,string&,string&,int32&)",
     "Parsek.RecordingTree::IsSpawnableLeaf(Parsek.Recording)",
@@ -445,12 +447,19 @@ keys = [
     "Parsek.TimelineWindowUI::FindScrollTargetRow(System.Collections.Generic.IReadOnlyList`1<Parsek.TimelineEntry>,System.Func`2<Parsek.TimelineEntry,bool>,Parsek.TimelineWindowUI/TimelineScrollTarget)",
     "Parsek.TombstoneEligibility::TryPairBundledRepPenalty(Parsek.GameAction,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,Parsek.GameAction&)",
     "Parsek.TrajectoryMath/CatmullRomFit::Fit(System.Collections.Generic.IList`1<Parsek.TrajectoryPoint>,float64,string&)",
+    "Parsek.TrajectoryMath::ComputePairwiseTravelDistance(Parsek.TrajectoryPoint&,Parsek.TrajectoryPoint&,Parsek.ReferenceFrame,float64)",
+    "Parsek.TrajectoryMath::ComputePointRangeFromStart(Parsek.TrajectoryPoint&,Parsek.TrajectoryPoint&,Parsek.ReferenceFrame,Parsek.ReferenceFrame,float64)",
+    "Parsek.TrajectoryMath::DeterminePrimaryBody(System.Collections.Generic.Dictionary`2<string,int32>)",
+    "Parsek.TrajectoryMath::HaversineDistance(float64,float64,float64,float64,float64)",
+    "Parsek.TrajectoryMath::ResolvePointFrameForStats(System.Collections.Generic.List`1<Parsek.TrackSection>,float64)",
+    "Parsek.TrajectoryMath::TryResolvePairTravelFrame(System.Collections.Generic.List`1<Parsek.TrackSection>,float64,float64,Parsek.ReferenceFrame&)",
     "Parsek.TreeDiscardService::ClearRecordingBranchPointRefs(Parsek.RecordingTree,System.Collections.Generic.HashSet`1<string>)",
     "Parsek.TreeDiscardService::PruneTaggedRecordingsFromCommittedTrees(System.Collections.Generic.HashSet`1<string>,string)",
     "Parsek.TreeDiscardService::PruneTaggedRecordingsFromTree(Parsek.RecordingTree,System.Collections.Generic.HashSet`1<string>,string,int32&,int32&,int32&)",
     "Parsek.TreeDiscardService::RemoveRecordingAt(int32)",
     "Parsek.TreeDiscardService::ScrubBranchPointEndpointsAndDropEmpty(Parsek.RecordingTree,System.Collections.Generic.HashSet`1<string>,System.Collections.Generic.HashSet`1<string>&)",
     "Parsek.UI.Gallery.GuiMockSession::NoteScopeBroken(Parsek.UI.Gallery.GuiMockSuppressionSite,string)",
+    "Parsek.UnfinishedFlightClassifier::IsUnfinishedFlightCandidateShape(Parsek.Recording)",
     "Parsek.UnfinishedFlightClassifier::Qualifies(Parsek.Recording,Parsek.ChildSlot,Parsek.RewindPoint)",
     "Parsek.UnfinishedFlightClassifier::ResolveSlotListIndexForRecording(Parsek.RewindPoint,Parsek.Recording)",
     "Parsek.UnrecordedDepartures::ShouldRecord(uint32,string,string,bool,bool,bool,bool)",

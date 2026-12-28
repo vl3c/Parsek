@@ -446,7 +446,7 @@ namespace Parsek.Tests
             + "WALL_BASE WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly animRate animationExponent "
             + "animationName animationSpeed animatorIDs axis baseModuleIndex baseTransform blueColor blueCurve "
             + "blurredRotorName blurredRotorRPM brakeDeployInvert colorScale controllerName count crew criticalColor "
-            + "criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange dataColor deployAltitude "
+            + "criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange currentArea dataColor deployAltitude "
             + "deployEnd deployStart deploymentAlt diameter disabledColor displaceVelocity displayName "
             + "duplicatedBlades emission emissionMult emissiveColorAnimatorID emissiveName emptyColor enabled "
             + "enabledColor energy engineID engineerColor excludedRenderer experimentID fixedMesh fixedScale force "

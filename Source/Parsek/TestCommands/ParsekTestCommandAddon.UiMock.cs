@@ -724,6 +724,8 @@ namespace Parsek.TestCommands
             if (node == null) return;
             if (!string.IsNullOrEmpty(node.Text)) into.Add(node.Text);
             if (!string.IsNullOrEmpty(node.TextValue)) into.Add(node.TextValue);
+            // A witness may be the hover text of the cell (a roster row's status).
+            if (!string.IsNullOrEmpty(node.Tooltip)) into.Add(node.Tooltip);
             for (int i = 0; i < node.Children.Count; i++)
                 CollectTreeTexts(node.Children[i], into);
         }

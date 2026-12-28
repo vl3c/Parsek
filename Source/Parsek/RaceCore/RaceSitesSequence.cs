@@ -80,7 +80,7 @@ namespace Parsek
             foreach (SiteRow row in rows)
             {
                 // Site 0 stands on stock's own ground, which is never touched.
-                if (row.Slot != 0)
+                if (row.SiteSlot != 0)
                     sites.Add(row);
                 if (row != home)
                     others.Add(row);
@@ -88,7 +88,7 @@ namespace Parsek
 
             string step = StepAddGround;
             string reason = Try(() => world.AddGround(sites));
-            if (reason == null && home.Slot != 0)
+            if (reason == null && home.SiteSlot != 0)
             {
                 step = StepMoveHome;
                 reason = Try(() => world.MoveHome(home));

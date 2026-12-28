@@ -120,7 +120,7 @@ namespace Parsek
         /// False with <paramref name="leftOut"/> for a dropped stage the launch does not draw
         /// (<see cref="LaunchTimings.LeavesOutDroppedStage"/>).
         /// </summary>
-        private static bool TryComputeRiderSpanClock(
+        internal static bool TryComputeRiderSpanClock(
             in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory debris, double currentUT,
             bool debrisHasFall, out double loopUT, out long cycle, out bool inInterCycleTail,
             out bool fallPlays, out bool leftOut)

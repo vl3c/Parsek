@@ -596,6 +596,8 @@ namespace Parsek.Tests
             Assert.Equal(1, caps.LoadGameCalls);
             Assert.True(DiscardReFlyLoadIntent.IsArmed,
                 "a successful Discard Re-fly load must leave the intent for its own OnLoad");
+            // The rewind point's world holds the mission's other ships itself.
+            Assert.DoesNotContain(logLines, l => l.Contains("Re-Fly session end ("));
             Assert.Equal(RevertTarget.Prelaunch, DiscardReFlyLoadIntent.ArmedTarget);
             Assert.Contains(logLines, l =>
                 l.Contains("[LoadPolicy]")
@@ -624,6 +626,9 @@ namespace Parsek.Tests
             Assert.Equal(1, caps.LoadGameCalls);
             Assert.False(DiscardReFlyLoadIntent.IsArmed,
                 "no scene load follows a failed dispatch, so the next OnLoad is not the discard's");
+            Assert.Contains(logLines, l =>
+                l.Contains("Re-Fly session end (discard-could-not-load): tree=" + marker.TreeId)
+                && l.Contains("landingUT=42.0"));
             Assert.Contains(logLines, l =>
                 l.Contains("[LoadPolicy]")
                 && l.Contains("DiscardReFly load intent armed target=Launch"));
@@ -1521,11 +1526,21 @@ namespace Parsek.Tests
             {
                 string line = parts[i].TrimEnd();
                 line = line.Substring(line.LastIndexOf('\n') + 1).Trim();
-                if (!line.StartsWith("CloseLeftoverPauseMenu(", StringComparison.Ordinal)) bare++;
+                if (!line.StartsWith("CloseLeftoverPauseMenu(", StringComparison.Ordinal)
+                    && !line.StartsWith("StayInFlightAfterFailedDiscard(", StringComparison.Ordinal))
+                    bare++;
             }
             // The one bare return follows the test hook that stands in for a started invocation.
             Assert.Equal(1, bare);
             Assert.Equal(14, parts.Length - 1);
+            // A discard that ended the session and stays in this flight also keeps the mission's
+            // other ships replaying; so does a Retry that did not start.
+            int stay = src.IndexOf("private static void StayInFlightAfterFailedDiscard(", StringComparison.Ordinal);
+            Assert.True(stay > 0);
+            string stayBody = src.Substring(stay, src.IndexOf("\n        }", stay, StringComparison.Ordinal) - stay);
+            Assert.Contains("KeepSessionTreeReplaying(marker, null, duringLoad: false", stayBody);
+            Assert.Contains("CloseLeftoverPauseMenu(\"Discard Re-Fly failed\"", stayBody);
+            Assert.Contains("sessionEnd: \"retry-did-not-start\"", src.Substring(retry, discard - retry));
         }
 
         // ---------- Interceptor gate ------------------------------------

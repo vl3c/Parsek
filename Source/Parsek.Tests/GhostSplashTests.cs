@@ -1046,7 +1046,7 @@ namespace Parsek.Tests
             Assert.True(destroyed >= 0 && check > destroyed && boom > check);
 
             string blasts = StripLineComments(ReadGhostSource("GhostPlaybackLogic.VesselEndBlasts.cs"));
-            Assert.Contains("state.splashWaterDeathPids, inWater);", blasts);
+            Assert.Contains("state.splashWaterDeathPids, inWater, carriedOnPids);", blasts);
 
             string completion = StripLineComments(ReadGhostSource("GhostPlaybackEngine.Completion.cs"));
             int early = completion.IndexOf("private bool TryHandleEarlyDestroyedDebrisCompletion(", StringComparison.Ordinal);

@@ -828,6 +828,62 @@ namespace Parsek
             public string Branch;          // "absolute", "relative", "orbital-checkpoint", "no-section"
             public string FailureReason;   // null on success
             public uint AnchorPid;         // 0 unless Branch == "relative"
+
+            // Set only when the section's anchor had no pose and its own body-fixed samples placed
+            // the ship (TryResolveFromBodyFixedSamples): the samples, the two around the playback UT
+            // and how far it lies between them. The seed velocity is read from the same two.
+            public List<TrajectoryPoint> BodyFixedSamples;
+            public TrajectoryPoint BodyFixedBefore;
+            public TrajectoryPoint BodyFixedAfter;
+            public double BodyFixedFraction;
+        }
+
+        /// <summary>
+        /// Places a Relative section whose anchor has no pose at <paramref name="playbackUT"/> from
+        /// the section's own body-fixed samples (todo MAP-ICON-BESIDE-A-TRIMMED-RECORDING: a ship
+        /// that only coasts is cut to its first seconds, also when another one was recorded beside
+        /// it for longer). Same coverage rule as the flight ghost: at least two samples and the UT
+        /// inside their range, never clamped. The place is the one between the two samples around
+        /// the UT, the epoch the orbit is seeded at. Pure.
+        /// </summary>
+        internal static bool TryResolveFromBodyFixedSamples(
+            TrackSection section,
+            string bodyName,
+            double playbackUT,
+            Func<double, double, double, Vector3d> surfaceLookup,
+            out StateVectorWorldFrame frame)
+        {
+            frame = default(StateVectorWorldFrame);
+            if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(section, playbackUT, out _, out _))
+                return false;
+
+            int cachedIndex = 0;
+            if (!TrajectoryMath.InterpolatePoints(
+                    section.bodyFixedFrames, ref cachedIndex, Math.Max(playbackUT, section.bodyFixedFrames[0].ut),
+                    out TrajectoryPoint before, out TrajectoryPoint after, out float t)
+                || !string.Equals(before.bodyName, bodyName, StringComparison.Ordinal)
+                || !string.Equals(after.bodyName, bodyName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            frame = new StateVectorWorldFrame
+            {
+                Resolved = true,
+                WorldPos = surfaceLookup(
+                    before.latitude + (after.latitude - before.latitude) * t,
+                    TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t),
+                    before.altitude + (after.altitude - before.altitude) * t),
+                Branch = "body-fixed-primary",
+                // No anchor pid: the same ship is not held back for a Re-Fly while its anchor
+                // resolves (the "relative" branch reports none either).
+                AnchorPid = 0u,
+                BodyFixedSamples = section.bodyFixedFrames,
+                BodyFixedBefore = before,
+                BodyFixedAfter = after,
+                BodyFixedFraction = t,
+            };
+            return true;
         }
 
         /// <summary>
@@ -838,6 +894,8 @@ namespace Parsek
         /// neighbour (<see cref="OrbitReseed.ResolveRecordedSampleSeedVelocityInSession"/>).
         /// A Relative or body-fixed-primary branch, a single sample or an unresolved pair
         /// keeps the recorded vector, the seed this site always used; the line names which.
+        /// A place from a section's own body-fixed samples (<c>BodyFixedSamples</c>) takes its
+        /// velocity from the same two samples, each resolved with its neighbour.
         /// </summary>
         private static Vector3d ResolveStateVectorSeedVelocity(
             IPlaybackTrajectory traj,
@@ -847,12 +905,15 @@ namespace Parsek
             string site,
             int recordingIndex)
         {
-            OrbitReseed.RecordedSampleSeedVelocity v = OrbitReseed.ResolveRecordedSampleSeedVelocityInSession(
-                body,
-                traj?.Points,
-                traj?.TrackSections,
-                point,
-                resolution.WorldPos);
+            bool bodyFixed = resolution.BodyFixedSamples != null;
+            OrbitReseed.RecordedSampleSeedVelocity v = bodyFixed
+                ? ResolveBodyFixedSampleSeedVelocity(body, resolution)
+                : OrbitReseed.ResolveRecordedSampleSeedVelocityInSession(
+                    body,
+                    traj?.Points,
+                    traj?.TrackSections,
+                    point,
+                    resolution.WorldPos);
             // The update path runs per ghost per reseed tick, and a waiting create every frame:
             // build the line, its key and the closure only when verbose logging is on.
             if (!ParsekLog.IsVerboseEnabled)
@@ -862,7 +923,7 @@ namespace Parsek
                     site,
                     traj?.RecordingId,
                     body?.name,
-                    point,
+                    bodyFixed ? resolution.BodyFixedBefore : point,
                     v)
                 + string.Format(ic, " recIndex={0} branch={1}", recordingIndex, resolution.Branch ?? "(null)");
             // One line per recording, outcome and decline reason, so a changed outcome still
@@ -873,6 +934,32 @@ namespace Parsek
                 line,
                 5.0);
             return v.VelocityYup;
+        }
+
+        /// <summary>
+        /// The velocity at a place between two body-fixed samples: both samples' velocities in
+        /// this session's axes at the body's present turn, weighted like the place. When only the
+        /// later one resolves it is used as it is; when neither does, the earlier one's recorded
+        /// vector.
+        /// </summary>
+        internal static OrbitReseed.RecordedSampleSeedVelocity ResolveBodyFixedSampleSeedVelocity(
+            CelestialBody body, StateVectorWorldFrame resolution)
+        {
+            // Relative-section offsets never reach the pair here: the list is body-fixed as a whole.
+            OrbitReseed.RecordedSampleSeedVelocity before =
+                OrbitReseed.ResolveRecordedSampleSeedVelocityInSession(
+                    body, resolution.BodyFixedSamples, null, resolution.BodyFixedBefore, resolution.WorldPos);
+            if (resolution.BodyFixedFraction <= 0.0)
+                return before;
+            OrbitReseed.RecordedSampleSeedVelocity after =
+                OrbitReseed.ResolveRecordedSampleSeedVelocityInSession(
+                    body, resolution.BodyFixedSamples, null, resolution.BodyFixedAfter, resolution.WorldPos);
+            if (after.Source != OrbitReseed.SeedVelocitySourcePair)
+                return before;
+            if (before.Source != OrbitReseed.SeedVelocitySourcePair)
+                return after;
+            before.VelocityYup += (after.VelocityYup - before.VelocityYup) * resolution.BodyFixedFraction;
+            return before;
         }
 
         // A create that waits for its anchor is asked again on every flight frame.
@@ -1037,7 +1124,8 @@ namespace Parsek
         /// through <see cref="RecordedRelativeAnchorPoseResolver"/>, then
         /// delegates to the pure helper. The anchor is resolved at
         /// <paramref name="playbackUT"/>, the epoch the orbit is seeded at: the bracketing
-        /// sample can be seconds older, and the anchor has moved on since.
+        /// sample can be seconds older, and the anchor has moved on since. An anchor with no pose
+        /// there leaves the section's own body-fixed samples (<see cref="TryResolveFromBodyFixedSamples"/>).
         /// </summary>
         internal static StateVectorWorldFrame ResolveStateVectorWorldPosition(
             IPlaybackTrajectory traj,
@@ -1108,6 +1196,26 @@ namespace Parsek
                 anchorFound = true;
                 anchorPos = anchorPose.WorldPos;
                 anchorRot = anchorPose.WorldRotation;
+            }
+            else if (section.HasValue
+                && section.Value.referenceFrame == ReferenceFrame.Relative
+                && TryResolveFromBodyFixedSamples(
+                    section.Value,
+                    point.bodyName,
+                    playbackUT,
+                    (lat, lon, alt) => body.GetWorldSurfacePosition(lat, lon, alt),
+                    out StateVectorWorldFrame bodyFixedFrame))
+            {
+                ParsekLog.VerboseRateLimited(Tag,
+                    "sv-body-fixed-samples-" + (traj?.RecordingId ?? "(null)"),
+                    string.Format(ic,
+                        "State vector placed from the section's body-fixed samples: rec={0} anchorRec={1} "
+                        + "ut={2:F2} samples={3:F2}-{4:F2} t={5:F3} (the anchor has no pose here)",
+                        traj?.RecordingId ?? "(null)", section.Value.anchorRecordingId ?? "(null)", playbackUT,
+                        bodyFixedFrame.BodyFixedBefore.ut, bodyFixedFrame.BodyFixedAfter.ut,
+                        bodyFixedFrame.BodyFixedFraction),
+                    5.0);
+                return bodyFixedFrame;
             }
 
             int formatVersion = traj?.RecordingFormatVersion ?? 0;
@@ -1518,10 +1626,13 @@ namespace Parsek
             bool inertialPathFired = false;
             string inertialDeclineReason = null;
             double inertialLonForLog = double.NaN;
-            if (ShouldSeedGapGlideInertial(stateVectorUpdateReason, resolution.Branch))
+            if (ShouldSeedGapGlideInertial(stateVectorUpdateReason, resolution))
                 SeedStateVectorGapGlideInertial(
-                    recordingIndex, traj, point, loopEpochShiftSeconds, vessel, body,
-                    ref inertialPathFired, ref inertialDeclineReason, ref inertialLonForLog);
+                    recordingIndex, traj,
+                    resolution.BodyFixedSamples != null ? resolution.BodyFixedBefore : point,
+                    loopEpochShiftSeconds, vessel, body,
+                    ref inertialPathFired, ref inertialDeclineReason, ref inertialLonForLog,
+                    resolution.BodyFixedSamples);
 
             // A degenerate body-fixed seed (zero, radial or non-finite velocity) would build a
             // NaN conic and stock would remove the OrbitDriver: keep the orbit the ghost has and
@@ -1726,7 +1837,8 @@ namespace Parsek
         internal static void SeedStateVectorGapGlideInertial(
             int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point,
             double loopEpochShiftSeconds, Vessel vessel, CelestialBody body,
-            ref bool inertialPathFired, ref string inertialDeclineReason, ref double inertialLonForLog)
+            ref bool inertialPathFired, ref string inertialDeclineReason, ref double inertialLonForLog,
+            List<TrajectoryPoint> bodyFixedSamples = null)
         {
             // Orbit-raise gap glide: reconstruct the recorded INERTIAL position. The body-fixed
             // FromWorldPosAndRecordedVelocity reseed resolves the gap point via
@@ -1746,8 +1858,8 @@ namespace Parsek
                 inertialDeclineReason = "historical-rotation-unavailable";
             }
             else if (!OrbitReseed.TrySelectGapGlidePair(
-                    traj?.Points,
-                    traj?.TrackSections,
+                    bodyFixedSamples ?? traj?.Points,
+                    bodyFixedSamples != null ? null : traj?.TrackSections,
                     point,
                     out TrajectoryPoint gapPrevious,
                     out TrajectoryPoint gapTail,
@@ -2079,7 +2191,7 @@ namespace Parsek
             // For the orbit-raise gap glide, annotate which frame seeded the orbit (inertial
             // reconstruction vs body-fixed live-rotation fallback) and the reconstructed inertial
             // longitude, so each driven frame self-identifies in the post-hoc log.
-            done.Reason = ShouldSeedGapGlideInertial(stateVectorUpdateReason, resolution.Branch)
+            done.Reason = ShouldSeedGapGlideInertial(stateVectorUpdateReason, resolution)
                 ? string.Format(ic,
                     "{0} seedFrame={1} inertialLon={2:F4}{3}",
                     stateVectorUpdateReason,
@@ -2193,6 +2305,19 @@ namespace Parsek
         {
             return string.Equals(stateVectorUpdateReason, "orbit-raise-gap-points", System.StringComparison.Ordinal)
                 && string.Equals(resolutionBranch, "absolute", System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The gate for a resolved frame: a place from a section's own body-fixed samples is
+        /// geographic like an Absolute one, so a gap glide through it stays in the inertial frame
+        /// of the orbits on both sides too. Pure.
+        /// </summary>
+        internal static bool ShouldSeedGapGlideInertial(
+            string stateVectorUpdateReason, StateVectorWorldFrame resolution)
+        {
+            return ShouldSeedGapGlideInertial(
+                stateVectorUpdateReason,
+                resolution.BodyFixedSamples != null ? "absolute" : resolution.Branch);
         }
 
         /// <summary>

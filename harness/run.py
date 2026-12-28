@@ -26,6 +26,7 @@ ASCII only; stdlib only (plus hlib + provlib, the pure siblings).
 from __future__ import annotations
 
 import argparse
+import filecmp
 import gzip
 import json
 import os
@@ -39,7 +40,7 @@ import tomllib
 import zlib
 from collections import deque
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB_DIR = os.path.join(HERE, "lib")
@@ -73,6 +74,7 @@ import racestructure  # noqa: E402  (its structure facets, multiplayer T-21)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
 import sharedboot  # noqa: E402
+import slimrun  # noqa: E402  (what a flight on an operator-local fixture keeps)
 import slotrun  # noqa: E402  (install-slot decisions: ports, runner token, launch args, report)
 import slots  # noqa: E402  (the install-slot contract shared with provision and the runner)
 import samplingq  # noqa: E402  (the recording-sampling measures behind the saveParse row's sampling block)
@@ -238,6 +240,9 @@ RP_SIDECAR_BY_PRESET = {
     # SPW-12's three probes that burn after their last stored orbit: three committed
     # single-recording trees, no RP.
     "spawn-late-tail": None,
+    # SGH-5's two ships whose last sample lies 2.58 s before their recording ends: two committed
+    # single-recording trees, no RP.
+    "open-tail": None,
     # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
     # single-recording trees, no RP.
     "spawn-stack": None,
@@ -706,9 +711,14 @@ class Runtime:
         return self._run(args, timeout, cwd=WORKTREE_ROOT)
 
     def run_collect_logs(self, label: str, save_name: str, instance_dir: str,
-                         timeout: float, player_log: Optional[str] = None) -> ToolResult:
+                         timeout: float, player_log: Optional[str] = None,
+                         slim: bool = False) -> ToolResult:
         args = [sys.executable, os.path.join(SCRIPTS_DIR, "collect-logs.py"),
                 label, "--save", save_name, "--ksp-dir", instance_dir]
+        if slim:
+            # run.py itself puts the changed files of the save, and the pointer to the one
+            # KSP.log.gz, into the folder (slimrun).
+            args += ["--compress-logs", "--skip-ksp-log", "--skip-save"]
         # Pipelined verification hands collect-logs a private copy of Player.log
         # (the next lane's boot rewrites the live one); otherwise it reads the
         # instance's own, the -logFile every launch passes.
@@ -1972,7 +1982,8 @@ def settings_sidecar_path(instance_dir: str) -> str:
     return os.path.join(instance_dir, *hlib.SETTINGS_SIDECAR_RELPATH)
 
 
-def reset_settings_sidecar(instance_dir: str, logger: HarnessLogger, phase: str) -> bool:
+def reset_settings_sidecar(instance_dir: str, logger: HarnessLogger, phase: str,
+                           tracers_on: Sequence[str] = ()) -> bool:
     """Write the deterministic baseline (tracers OFF, readable mirrors ON) into
     the instance's Parsek settings sidecar. Returns True when the file is left
     holding the baseline.
@@ -1988,6 +1999,9 @@ def reset_settings_sidecar(instance_dir: str, logger: HarnessLogger, phase: str)
     restoring the prior state would faithfully preserve a previous run's
     contamination, which is the bug.
 
+    `tracers_on` (stage only) is what the spec asks for with `[runtime]
+    ledgerTracing = true`; the teardown call never passes it.
+
     Never raises: a sidecar the harness could not write is a WARNED degradation,
     not a reason to fail a scenario that has nothing to do with it. A run whose
     teardown never executes at all (the harness process itself killed) is healed
@@ -2002,7 +2016,7 @@ def reset_settings_sidecar(instance_dir: str, logger: HarnessLogger, phase: str)
         except OSError:
             prior_text = ""
     was_on = hlib.settings_sidecar_tracers_on(prior_text)
-    baseline = hlib.render_settings_sidecar_baseline()
+    baseline = hlib.render_settings_sidecar_baseline(tracers_on)
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".harness-tmp"
@@ -2018,8 +2032,8 @@ def reset_settings_sidecar(instance_dir: str, logger: HarnessLogger, phase: str)
                                 "a stale tracer flag may leak into this or a later run"
                     % (phase, path, type(exc).__name__, exc))
         return False
-    logger.info("Settings", "settings-sidecar baseline written phase=%s tracers=off readableMirrors=on%s"
-                % (phase,
+    logger.info("Settings", "settings-sidecar baseline written phase=%s tracers=%s readableMirrors=on%s"
+                % (phase, ",".join(tracers_on) or "off",
                    (" (cleared leaked: %s)" % ",".join(was_on)) if was_on else ""))
     return True
 
@@ -3114,7 +3128,7 @@ def _snapshot_race_shared(run_id: str, spec: Dict, instance_dir: str,
             if os.path.lexists(stale) and not _rmtree_contained(stale, RESULTS_DIR):
                 raise OSError("could not clear %s" % stale)
         shutil.copytree(_io_path(src), _io_path(tmp))
-        _replace_dir_patiently(tmp, dst)
+        slimrun.replace_patiently(tmp, dst)
         rows = _tree_rows(dst)
         listing = os.path.join(RESULTS_DIR, run_id + hlib.RACE_LISTING_SUFFIX)
         with open(listing, "w", encoding="utf-8", newline="\n") as fh:
@@ -3137,6 +3151,24 @@ def _snapshot_race_shared(run_id: str, spec: Dict, instance_dir: str,
         logger.warn("Snapshot", "race-snapshot retention FAILED run=%s (%s: %s); verdict "
                                 "unaffected" % (run_id, type(exc).__name__, exc))
     return snap
+
+
+def _stage_second_save(template_abs: str, target: str, saves_dir: str,
+                       logger: HarnessLogger) -> bool:
+    """Copy a two-career lane's second save into place (over a previous run's copy), with
+    the two craft folders stock makes for every save. False = INVALID(staging)."""
+    if not _is_strictly_inside(target, saves_dir) or not os.path.isdir(template_abs):
+        logger.error("Stage", "second save: template %s missing, or target %s outside saves/; "
+                              "aborting pre-boot (INVALID staging)" % (template_abs, target))
+        return False
+    if os.path.isdir(target):
+        shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(template_abs, target)
+    for facility_dir in ("VAB", "SPH"):
+        os.makedirs(os.path.join(target, "Ships", facility_dir), exist_ok=True)
+    logger.info("Stage", "stage second save=%s template=%s"
+                % (os.path.basename(target), os.path.basename(template_abs)))
+    return True
 
 
 def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
@@ -3282,6 +3314,14 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     if not stage_race_shared(spec, instance_dir, logger):
         return False, run_save_name, "staging"
 
+    # (2e) the second save of a two-career lane (hlib.SECOND_SAVE_KEY), staged beside the
+    # run save as `<runSave>-b`. Nothing else in the pipeline reads it.
+    second_template = fixture.get(hlib.SECOND_SAVE_KEY)
+    if second_template and not _stage_second_save(
+            os.path.join(HARNESS_ROOT, second_template),
+            os.path.join(saves_dir, hlib.second_save_name(run_save_name)), saves_dir, logger):
+        return False, run_save_name, "staging"
+
     # (3) inject synthetic recordings when requested (recording OFF by construction).
     #
     # FAIL CLOSED ON THE POSTCONDITION, not the exit code (HARNESS-INJECT-FAILS-OPEN,
@@ -3408,6 +3448,35 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             return False, run_save_name, "staging"
         logger.info("Stage", "rewindPointClock patched rp=%s %s" % (rp_id, clock_note))
 
+    # `[[fixture.rewindPointDamage]]`: the staged save's POINT node and / or the point's
+    # own quicksave.
+    for damage in savepatch.declared_rewind_point_damage(fixture):
+        rp_id = damage["rp"]
+        jobs = []
+        if damage.get("corrupted"):
+            jobs.append((os.path.join(target_save, "persistent.sfs"),
+                         savepatch.apply_rewind_point_corrupted, rp_id))
+        if damage.get("missingPart"):
+            jobs.append((os.path.join(target_save, "Parsek", "RewindPoints", rp_id + ".sfs"),
+                         savepatch.apply_rewind_point_missing_part, damage["missingPart"]))
+        for path, apply, arg in jobs:
+            if not _is_strictly_inside(path, saves_dir) or not os.path.isfile(path):
+                logger.error("Stage", "rewindPointDamage: staged save %s has no plain %s; "
+                                      "aborting pre-boot (INVALID staging)"
+                             % (run_save_name, os.path.basename(path)))
+                return False, run_save_name, "staging"
+            try:
+                with open(path, "rb") as fh:
+                    text = fh.read().decode("utf-8")
+                text, note = apply(text, arg)
+                with open(path, "wb") as fh:
+                    fh.write(text.encode("utf-8"))
+            except (savepatch.LiveStatePatchError, OSError, UnicodeDecodeError) as ex:
+                logger.error("Stage", "rewindPointDamage: %s; aborting pre-boot (INVALID "
+                                      "staging) save=%s" % (ex, run_save_name))
+                return False, run_save_name, "staging"
+            logger.info("Stage", "rewindPointDamage patched rp=%s %s" % (rp_id, note))
+
     # (3c) the race overlay (`[fixture.raceOverlay]`, multiplayer T-48). After the
     # injector and the save patches, which rewrite persistent.sfs.
     if not stage_race_overlay(spec, instance_dir, target_save, logger):
@@ -3462,7 +3531,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # baseline so this run starts from a DECLARED tracer state instead of
     # inheriting whichever SetSetting a previous scenario persisted. The matching
     # teardown write lives in run_attempt's finally.
-    reset_settings_sidecar(instance_dir, logger, "stage")
+    reset_settings_sidecar(instance_dir, logger, "stage", hlib.spec_staged_tracers(spec))
 
     # (7) the KSP window size. First heal any restore marker a previous run left
     # (its teardown never ran), whatever THIS spec declares, then apply this
@@ -7804,16 +7873,32 @@ def _plan_run_screenshots(screenshots_dir: str, run_start_epoch: float
     return hlib.select_run_screenshots(candidates, run_start_epoch)
 
 
+def _put_only_log(tmp: str, dst: str) -> None:
+    """Give a slim run's one log its name. A rename that stays refused becomes a copy: no
+    other folder has this log."""
+    try:
+        slimrun.replace_patiently(tmp, dst)
+    except PermissionError:
+        shutil.copyfile(tmp, dst)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass  # a leftover .harness-tmp beside the log
+
+
 def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
                            run_start_epoch: float, logger: HarnessLogger,
-                           screenshot_plan: Optional[Tuple[List[str], int, int]] = None
-                           ) -> Dict:
+                           screenshot_plan: Optional[Tuple[List[str], int, int]] = None,
+                           slim: bool = False, log_dir: Optional[str] = None) -> Dict:
     """Copy the run's KSP.log (bounded, hlib.plan_artifact_log_copy) and any
     run-window Screenshots/ images (hlib.select_run_screenshots) into
     ``results/<runId>_shots/``, then run the shots-dir retention pass
     (hlib.select_shots_dirs_to_prune). Returns the additive ``artifacts``
     result block. ``screenshot_plan`` is the selection the pipelined post-quit
-    copy already made (its Screenshots/ holds only the selected files)."""
+    copy already made (its Screenshots/ holds only the selected files). ``slim``
+    writes ``KSP.log.gz`` instead, whole up to ``slimrun.LOG_CAP_BYTES``, into ``log_dir``
+    when given (the collect-logs folder, which the retention pass never prunes) with a
+    pointer in the shots dir."""
     artifacts: Dict = dict(_EMPTY_ARTIFACTS)
     if not instance_dir:
         return artifacts
@@ -7832,18 +7917,28 @@ def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
         log_src = os.path.join(instance_dir, "KSP.log")
         if os.path.isfile(log_src):
             size = os.path.getsize(log_src)
-            plan = hlib.plan_artifact_log_copy(size)
             dst = os.path.join(shots_dir, "KSP.log")
+            if slim:
+                cap = slimrun.LOG_CAP_BYTES
+                plan = hlib.plan_artifact_log_copy(size, cap, slimrun.LOG_HEAD_BYTES,
+                                                   cap - slimrun.LOG_HEAD_BYTES)
+                dst = os.path.join(log_dir or shots_dir, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
+                artifacts["kspLogGzip"] = True
+            else:
+                cap = hlib.ARTIFACT_LOG_CAP_BYTES
+                plan = hlib.plan_artifact_log_copy(size)
             tmp = dst + ".harness-tmp"
-            with open(log_src, "rb") as src, open(tmp, "wb") as out:
+            with open(log_src, "rb") as src, \
+                    (gzip.open(tmp, "wb", compresslevel=6) if slim
+                     else open(tmp, "wb")) as out:
                 if plan.copy_all:
-                    copied = _copy_bounded(src, out, hlib.ARTIFACT_LOG_CAP_BYTES)
+                    copied = _copy_bounded(src, out, cap)
                     if src.read(1):
                         # The file outgrew its copy-all snapshot past the cap
                         # mid-copy; say so instead of silently cutting.
                         out.write(("\n[harness-artifact] KSP.log grew past the "
                                    "%d-byte cap during the copy; remainder dropped\n"
-                                   % hlib.ARTIFACT_LOG_CAP_BYTES).encode("utf-8"))
+                                   % cap).encode("utf-8"))
                 else:
                     _copy_bounded(src, out, plan.head_bytes)
                     out.write(("\n[harness-artifact] KSP.log TRUNCATED for the "
@@ -7863,7 +7958,12 @@ def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
                                    "is from the snapshot, NOT the real end of the "
                                    "log\n" % size).encode("utf-8"))
                     artifacts["kspLogTruncated"] = True
-            os.replace(tmp, dst)
+            if slim:
+                _put_only_log(tmp, dst)
+                if log_dir:
+                    _point_at_log([shots_dir], dst, logger)
+            else:
+                os.replace(tmp, dst)
             artifacts["kspLog"] = True
 
         # (2) Screenshots stamped inside this run's wall-clock window (the
@@ -8050,8 +8150,11 @@ def _harvest_part_parity(spec: Dict, run_id: str, instance_dir: Optional[str],
 
 
 def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
-    """Remove the oldest ``results/*_partparity`` dirs past the retention budget
-    (hlib.select_partparity_dirs_to_prune; the current run's dir is always kept).
+    """Take the green parts' pictures out of the oldest ``results/*_partparity`` dirs past
+    the retention budget (hlib.select_partparity_dirs_to_prune; the current run's dir is
+    always kept). Pictures of a part that failed, warned or was flagged in any judged sweep
+    here stay (owner rule), and so does a sweep with pictures and no readable verdicts; a sweep
+    with nothing to keep goes whole.
     Skipped in a ``--slot`` child, like the shots pass; the runner sweeps once."""
     if _CTX.slot_mode:
         logger.verbose("PartParity", "part parity retention skipped (slot mode; the runner "
@@ -8064,7 +8167,7 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
         if not name.endswith(hlib.PARTPARITY_RESULTS_DIR_SUFFIX):
             continue
         path = os.path.join(RESULTS_DIR, name)
-        if not os.path.isdir(path):
+        if not os.path.isdir(path) or _is_link(path):
             continue
         try:
             mtime = os.path.getmtime(path)
@@ -8072,14 +8175,76 @@ def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
             continue
         entries.append((name, mtime, _dir_size_bytes(path)))
     prune = hlib.select_partparity_dirs_to_prune(entries, protect_name=protect_name)
+    if not prune:
+        return
+    sweeps = {name: _read_sweep_pictures(os.path.join(RESULTS_DIR, name))
+              for name, _mtime, _size in entries}
+    flagged = {part for labels in sweeps.values() for _dir, pics in labels
+               if pics is not None for part in pics.flagged_parts}
+    whole, thinned, removed = [], [], 0
     for name in prune:
-        shutil.rmtree(os.path.join(RESULTS_DIR, name), ignore_errors=True)
-    if prune:
-        logger.info("PartParity", "retention pruned %d old part parity dir(s) (keep newest "
-                                  "%d dirs / %d MiB total): %s"
-                    % (len(prune), hlib.PARTPARITY_KEEP_DIRS,
-                       hlib.PARTPARITY_MAX_TOTAL_BYTES // (1024 * 1024),
-                       ", ".join(prune[:5]) + (" ..." if len(prune) > 5 else "")))
+        path = os.path.join(RESULTS_DIR, name)
+        green: List[Tuple[str, List[str]]] = []
+        keeps = False
+        for label_dir, pics in sweeps[name]:
+            pictures = [n for n in os.listdir(label_dir)
+                        if n.lower().endswith(partparity.PICTURE_SUFFIXES)]
+            go = [] if pics is None else partparity.select_green_pictures(pictures, pics, flagged)
+            keeps = keeps or len(go) < len(pictures)
+            if go:
+                green.append((label_dir, go))
+        if not keeps:
+            shutil.rmtree(path, ignore_errors=True)
+            whole.append(name)
+            continue
+        for label_dir, go in green:
+            try:
+                with open(os.path.join(label_dir, partparity.THINNED_MARKER), "w",
+                          encoding="utf-8") as fh:
+                    fh.write("The pictures of green parts were removed by run.py's retention.\n")
+            except OSError:
+                continue
+            for picture in go:
+                try:
+                    os.remove(os.path.join(label_dir, picture))
+                    removed += 1
+                except OSError:
+                    pass
+        if green:
+            thinned.append(name)
+    if whole or thinned:
+        logger.info("PartParity", "retention past the newest %d dirs / %d MiB: removed %d old "
+                                  "part parity dir(s) whole, took %d green picture(s) out of %d "
+                                  "that hold red or yellow parts: %s"
+                    % (hlib.PARTPARITY_KEEP_DIRS,
+                       hlib.PARTPARITY_MAX_TOTAL_BYTES // (1024 * 1024), len(whole), removed,
+                       len(thinned), ", ".join((whole + thinned)[:5])
+                       + (" ..." if len(whole + thinned) > 5 else "")))
+
+
+def _is_link(path: str) -> bool:
+    return os.path.islink(path) or getattr(os.path, "isjunction", lambda _p: False)(path)
+
+
+def _read_sweep_pictures(sweep_root: str
+                         ) -> List[Tuple[str, "Optional[partparity.SweepPictures]"]]:
+    """``(label dir, its verdicts)`` for each label of one ``*_partparity`` dir; None where
+    the verdicts file is missing or unreadable, and for a link (nothing goes behind one)."""
+    out = []
+    for label in sorted(os.listdir(sweep_root)):
+        label_dir = os.path.join(sweep_root, label)
+        if not os.path.isdir(label_dir):
+            continue
+        try:
+            with open(os.path.join(label_dir, partparity.VERDICTS_FILE), "r",
+                      encoding="utf-8") as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            doc = None
+        if _is_link(label_dir):
+            doc = None
+        out.append((label_dir, partparity.read_sweep_pictures(doc)))
+    return out
 
 
 def _read_text_lines(path: str) -> Tuple[str, ...]:
@@ -8325,7 +8490,7 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(dst, ignore_errors=True)
         shutil.copytree(src, tmp)
-        _replace_dir_patiently(tmp, dst)
+        slimrun.replace_patiently(tmp, dst)
         snap["ran"] = True
         # The BASENAME, not the absolute path -- same rule as artifacts.shotsDir:
         # the record must be byte-identical across machines, and the dir is
@@ -8348,6 +8513,105 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
                                    "%s%s%s" % (run_id, SAVE_SNAPSHOT_DIR_SUFFIX,
                                                SAVE_SNAPSHOT_TMP_SUFFIX)),
                       ignore_errors=True)
+    _retain_save_snapshots(run_id, logger)
+    return snap
+
+
+def _keep_slim_save(run_id: str, spec: Dict, verdict: str, instance_dir: str,
+                    run_save_name: str, collect_dir: Optional[str],
+                    logger: HarnessLogger) -> Optional[Dict]:
+    """The produced save of a lane on an operator-local fixture, without the files its
+    template holds (slimrun). A run that did not pass keeps it in its collect-logs folder
+    (``collect_dir``), which outlives the worktree and the retention pass, and nowhere else;
+    any other run in ``results/<runId>_save/``. Returns the ``snapshot`` record, or None when
+    it could not be kept that way: the caller then copies the whole save as for any lane."""
+    try:
+        src = os.path.join(instance_dir, "saves", run_save_name)
+        if not os.path.isdir(src):
+            return None
+        template_name = spec["fixture"]["saveTemplate"]
+        slim = slimrun.compare_save(src, os.path.join(HARNESS_ROOT, template_name))
+        snap = dict(_EMPTY_SNAPSHOT)
+        snap["slim"] = {"template": template_name, "unchangedFiles": len(slim.unchanged),
+                        "unchangedBytes": slim.unchanged_bytes}
+        if collect_dir:
+            dst = os.path.join(collect_dir, "saves", run_save_name)
+            snap["reason"] = "kept-in-collect-logs verdict=%s" % verdict
+        else:
+            dst = os.path.join(RESULTS_DIR, "%s%s" % (run_id, SAVE_SNAPSHOT_DIR_SUFFIX))
+            os.makedirs(RESULTS_DIR, exist_ok=True)
+            decision = hlib.decide_save_snapshot(verdict, spec, slim.kept_bytes,
+                                                 shutil.disk_usage(RESULTS_DIR).free)
+            snap["reason"] = decision.reason
+            if not decision.snapshot:
+                logger.info("Snapshot", "produced-save snapshot run=%s result=skipped reason=%s"
+                            % (run_id, decision.reason))
+                return snap
+            shutil.rmtree(dst, ignore_errors=True)
+        slimrun.write_slim_save(slim, dst, run_id, template_name)
+        if not collect_dir:
+            snap["ran"] = True
+            snap["path"] = os.path.basename(dst)
+        snap["bytes"] = _dir_size_bytes(dst)
+        snap["files"] = _dir_file_count(dst)
+        logger.info("Snapshot", "produced-save snapshot run=%s result=slim bytes=%d files=%d "
+                                "unchangedFiles=%d unchangedBytes=%d reason=%s path=%s"
+                    % (run_id, snap["bytes"], snap["files"], len(slim.unchanged),
+                       slim.unchanged_bytes, snap["reason"], dst))
+    except Exception as exc:  # noqa: BLE001 - failure isolation by design
+        logger.warn("Snapshot", "slim produced-save copy FAILED run=%s (%s: %s); copying the "
+                                "whole save, verdict unaffected"
+                    % (run_id, type(exc).__name__, exc))
+        return None
+    _retain_save_snapshots(run_id, logger)
+    return snap
+
+
+def _slim_collect_dir(stdout: str) -> Optional[str]:
+    """The folder collect-logs wrote: the last line of its output that is one."""
+    for line in reversed((stdout or "").splitlines()):
+        if line.strip() and os.path.isabs(line.strip()) and os.path.isdir(line.strip()):
+            return line.strip()
+    return None
+
+
+def _point_at_log(folders: Sequence[str], target: str, logger: HarnessLogger) -> bool:
+    """Name ``target`` as the run's one KSP.log in every folder; False when one failed."""
+    ok = True
+    for folder in folders:
+        try:
+            slimrun.write_where(folder, target)
+        except OSError as exc:
+            ok = False
+            logger.warn("Artifacts", "no KSP.log pointer in %s (%s)" % (folder, exc))
+    return ok
+
+
+def _keep_archived_log_only(result: Dict, archived_dir: str, logger: HarnessLogger) -> None:
+    """A slim run's own ``KSP.log.gz`` (in ``_shots``, or in the collect-logs folder of a run
+    that did not pass) once the archive holds the same bytes: drop it and point there. Kept
+    when anything is in doubt."""
+    if not (result.get("artifacts") or {}).get("kspLogGzip"):
+        return
+    shots = os.path.join(RESULTS_DIR, "%s_shots" % result["runId"])
+    local = slimrun.resolve_log(os.path.join(shots, "KSP.log"))
+    if local is None:
+        return
+    archived = os.path.join(archived_dir, hlib.RESULTS_ARCHIVE_KSP_LOG_NAME)
+    try:
+        if os.path.exists(archived) and os.path.samefile(local, archived):
+            return
+        if not filecmp.cmp(local, archived, shallow=False):
+            raise OSError("the archived copy differs")
+        if _point_at_log([shots, os.path.dirname(local)], archived, logger):
+            os.remove(local)
+            logger.info("Archive", "KSP.log.gz of run=%s kept in the archive only" % result["runId"])
+    except OSError as exc:
+        logger.warn("Archive", "KSP.log.gz of run=%s stays at %s (%s)"
+                    % (result["runId"], local, exc))
+
+
+def _retain_save_snapshots(run_id: str, logger: HarnessLogger) -> None:
     # Retention in its OWN try (mirroring the shots pass): a copy that failed
     # for want of disk is exactly when pruning matters most.
     try:
@@ -8355,7 +8619,6 @@ def _snapshot_produced_save(run_id: str, spec: Dict, verdict: str,
     except Exception as exc:  # noqa: BLE001 - failure isolation by design
         logger.warn("Snapshot", "save-snapshot retention FAILED run=%s (%s: %s); "
                                 "verdict unaffected" % (run_id, type(exc).__name__, exc))
-    return snap
 
 
 def _snapshot_named_saves(run_id: str, spec: Dict, verdict: str,
@@ -8410,7 +8673,7 @@ def _snapshot_named_saves(run_id: str, spec: Dict, verdict: str,
                 if os.path.lexists(stale) and not _rmtree_contained(stale, RESULTS_DIR):
                     raise OSError("could not clear %s" % stale)
             shutil.copytree(src, tmp)
-            _replace_dir_patiently(tmp, dst)
+            slimrun.replace_patiently(tmp, dst)
             snap.update({"ran": True, "path": os.path.basename(dst),
                          "bytes": _dir_size_bytes(dst), "files": _dir_file_count(dst)})
             logger.info("Snapshot", "named-save snapshot run=%s save=%s result=copied bytes=%d "
@@ -8676,17 +8939,32 @@ def _rmtree_quiet(path: str) -> None:
 _DLL_SHA_FROM_INSTANCE = object()
 
 
-def _replace_dir_patiently(src: str, dst: str, attempts: int = 6, delay_seconds: float = 0.5) -> None:
-    """``os.replace`` for a directory that was just written: on Windows a scanner
-    may still hold one of its files open, and the rename is refused until it lets go."""
-    for attempt in range(1, attempts + 1):
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if attempt == attempts:
-                raise
-            time.sleep(delay_seconds)
+def _json_value(path: str, key: str):
+    """One top-level value of a JSON file, or None when it cannot be read."""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            obj = json.load(fh)
+        return obj.get(key) if isinstance(obj, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _archive_entry_conflict(run_id: str, held: str, new: str) -> Optional[str]:
+    """Why the archive entry ``held`` must not be replaced by ``new``, or None. A run id has
+    a resolution of one minute, so two worktrees that fly the same lane can share one; and
+    the entry may hold the only KSP.log of its run."""
+    for name, key in (("%s.json" % run_id, "startedUtc"),
+                      (hlib.RESULTS_ARCHIVE_MANIFEST_NAME, "worktree")):
+        ours, theirs = (_json_value(os.path.join(d, name), key) for d in (new, held))
+        if key == "worktree":
+            ours, theirs = (os.path.normcase(os.path.normpath(v)) if isinstance(v, str) else None
+                            for v in (ours, theirs))
+        if ours and theirs and ours != theirs:
+            return "it is another run (%s %s, not %s)" % (key, theirs, ours)
+    log = hlib.RESULTS_ARCHIVE_KSP_LOG_NAME
+    if os.path.isfile(os.path.join(held, log)) and not os.path.isfile(os.path.join(new, log)):
+        return "it holds the run's KSP.log and the new copy does not"
+    return None
 
 
 def archive_run_results(run_id: str, results_dir: str, archive_root: str,
@@ -8700,7 +8978,8 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
 
     Built in ``.<runId>.archive-tmp`` and renamed into place, so a re-archive
     of the same run replaces the old dir whole and a reader never sees a torn
-    one. Returns the archived dir, or None when skipped / failed (a Warn is
+    one. An entry of another run, or one with a KSP.log the new copy lacks, is
+    left as it is (_archive_entry_conflict). Returns the archived dir, or None when skipped / failed (a Warn is
     logged). Never raises. ``record_git_head=False`` is the back-fill shape:
     the worktree's HEAD today says nothing about the HEAD that flew the run.
     ``parsek_dll_sha256`` given (pipelined verification) is the hash taken when
@@ -8712,6 +8991,9 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         except OSError:
             names = []
         shots_log = os.path.join(results_dir, "%s_shots" % run_id, "KSP.log")
+        # A slim run's log is gzipped there already, or (archived before) only in the
+        # archive, where a second archiving must not lose it.
+        kept_log = None if os.path.isfile(shots_log) else slimrun.resolve_log(shots_log)
         harness_name = (os.path.basename(harness_log_path)
                         if harness_log_path and os.path.isfile(harness_log_path) else None)
         pp_root = os.path.join(results_dir, hlib.partparity_results_dir_name(run_id))
@@ -8722,7 +9004,8 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
                     pp_listing[label] = os.listdir(os.path.join(pp_root, label))
         plan = hlib.plan_results_archive(run_id, names, os.path.isfile(shots_log),
                                          harness_name,
-                                         hlib.select_partparity_archive_files(pp_listing))
+                                         hlib.select_partparity_archive_files(pp_listing),
+                                         kept_ksp_log=kept_log is not None)
         if plan.skip_reason:
             logger.warn("Archive", "results archive skipped run=%s reason=%s"
                         % (run_id, plan.skip_reason))
@@ -8740,6 +9023,9 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         for entry in plan.entries:
             src = (os.path.join(results_dir, *entry.source_rel)
                    if entry.source_rel is not None else harness_log_path)
+            kept = entry.dest_name == hlib.RESULTS_ARCHIVE_KSP_LOG_NAME and not entry.gzip
+            if kept:
+                src = kept_log
             dst = os.path.join(tmp, *entry.dest_name.split("/"))
             try:
                 if os.path.dirname(dst) != tmp:
@@ -8760,7 +9046,8 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
                         shutil.copyfileobj(fin, fout, 1024 * 1024)
                 else:
                     shutil.copyfile(src, dst)
-                files.append((entry.dest_name, os.path.getsize(dst), os.path.getsize(src)))
+                files.append((entry.dest_name, os.path.getsize(dst),
+                              slimrun.gzip_text_bytes(dst) if kept else os.path.getsize(src)))
             except OSError as exc:
                 # A file that vanished or is unreadable costs only itself.
                 missing.append("%s (%s)" % (entry.dest_name, type(exc).__name__))
@@ -8780,9 +9067,21 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
             fh.write(hlib.serialize_results_archive_manifest(manifest))
         # A directory rename cannot replace an existing dir on Windows, so move
         # the old copy aside first and drop it once the new one is in place.
-        if os.path.isdir(final):
-            _replace_dir_patiently(final, old)
-        _replace_dir_patiently(tmp, final)
+        replacing = os.path.isdir(final)
+        if replacing:
+            conflict = _archive_entry_conflict(run_id, final, tmp)
+            if conflict:
+                _rmtree_quiet(tmp)
+                logger.warn("Archive", "results archive entry kept run=%s: %s; this copy is not "
+                                       "archived" % (run_id, conflict))
+                return None
+            slimrun.replace_patiently(final, old)
+        try:
+            slimrun.replace_patiently(tmp, final)
+        except OSError:
+            if replacing:
+                slimrun.replace_patiently(old, final)
+            raise
         _rmtree_quiet(old)
         logger.info("Archive", "results archived run=%s files=%d bytes=%d missing=%d -> %s"
                     % (run_id, len(files), manifest["totalBytes"], len(missing), final))
@@ -8824,6 +9123,7 @@ def _archive_attempt_results(results: Sequence[Dict], umbrella_root: Optional[st
                                        instance_dir=instance_dir)
         if done:
             archived.append(run_id)
+            _keep_archived_log_only(result, done, logger)
     if archived and _CTX.slot_mode:
         # The runner appends every run id once at its end (run_index.append_runs
         # is idempotent); two children appending at once would race the file.
@@ -8861,6 +9161,49 @@ def _load_run_index_module():
         raise
     _run_index_module = module
     return module
+
+
+def _trim_old_results(umbrella_root: str, logger) -> None:
+    """The age-based trim of this worktree's old saves and pictures
+    (tools/trim_results.py, rules in lib/resultstrim.py). Off unless the owner's switch
+    file is on; never in a slot child, whose siblings may be flying. Verdict-neutral."""
+    if _CTX.slot_mode:
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "trim_results", os.path.join(TOOLS_DIR, "trim_results.py"))
+        module = importlib.util.module_from_spec(spec)
+        # dataclasses resolves annotations through sys.modules.
+        sys.modules["trim_results"] = module
+        spec.loader.exec_module(module)
+    except Exception as exc:  # noqa: BLE001 - never let the trim touch a verdict
+        logger.warn("Trim", "old-result trim not loaded (%s: %s)" % (type(exc).__name__, exc))
+        return
+    module.auto_trim(RESULTS_DIR, umbrella_root, logger)
+
+
+def _compress_results(logger) -> None:
+    """Shrink the text files of the last day's results in place (scripts/compress_text.py):
+    lossless, every reader sees the same bytes. Never in a slot child, whose siblings may be
+    flying. Verdict-neutral."""
+    if _CTX.slot_mode:
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "compress_text", os.path.join(SCRIPTS_DIR, "compress_text.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        since = time.time() - 86400.0
+        with os.scandir(RESULTS_DIR) as it:
+            recent = [e.path for e in it
+                      if not e.name.startswith(".") and e.stat().st_mtime > since]
+        files, size = module.compress(recent)
+        logger.info("Trim", "results text compressed files=%d bytes=%d" % (files, size))
+    except Exception as exc:  # noqa: BLE001 - never let the compression touch a verdict
+        logger.warn("Trim", "results text not compressed (%s: %s); verdict unaffected"
+                    % (type(exc).__name__, exc))
 
 
 RUN_INDEX_MUTEX_NAME = ".index-append.lock"
@@ -9002,18 +9345,27 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     killed = bool(drive and (drive.killed or drive.boot_hung))
     exit_code = drive.exit_code if drive else None
 
+    # A lane on an operator-local fixture keeps only what the flight changed, once
+    # (slimrun). The verifiers have read the full files by now.
+    slim = slimrun.applies(spec, os.environ)
+    slim_kwargs = {"slim": True} if slim else {}
+    collect_dir = None
     # collect-logs on non-PASS (design results layout / edge 18).
     collect = {"ran": False, "path": None}
     if verdict.verdict != hlib.VERDICT_PASS and run_save_name and instance_dir:
         if post_quit_copy is not None:
             res = runtime.run_collect_logs(scenario_id, run_save_name, instance_dir,
                                            COLLECT_LOGS_TIMEOUT_SECONDS,
-                                           player_log=post_quit_copy.player_log)
+                                           player_log=post_quit_copy.player_log,
+                                           **slim_kwargs)
         else:
             res = runtime.run_collect_logs(scenario_id, run_save_name, instance_dir,
-                                           COLLECT_LOGS_TIMEOUT_SECONDS)
+                                           COLLECT_LOGS_TIMEOUT_SECONDS, **slim_kwargs)
         if res.ok:
             collect = {"ran": True, "path": _extract_collect_path(res.stdout)}
+            if slim:
+                collect_dir = _slim_collect_dir(res.stdout)
+                collect["path"] = collect_dir or collect["path"]
             logger.info("Collect", "collect-logs label=%s -> %s" % (scenario_id, collect["path"]))
         else:
             logger.error("Collect", "collect-logs failed: exit=%s timedOut=%s; snapshot degraded: %s"
@@ -9072,8 +9424,12 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     write_result(result, logger)
     # HARNESS-PRODUCED-SAVE-CLOBBERED-BY-SIBLING-RUN: take the run's own copy of
     # the produced save while the machine lock is still held. Verdict-neutral.
-    result["snapshot"] = _snapshot_produced_save(run_id, spec, verdict.verdict,
-                                                 instance_dir, run_save_name, logger)
+    snapshot = None
+    if slim and instance_dir and run_save_name:
+        snapshot = _keep_slim_save(run_id, spec, verdict.verdict, instance_dir,
+                                   run_save_name, collect_dir, logger)
+    result["snapshot"] = snapshot or _snapshot_produced_save(
+        run_id, spec, verdict.verdict, instance_dir, run_save_name, logger)
     # Multiplayer T-04: the lane's other declared saves, the same way.
     named = _snapshot_named_saves(run_id, spec, verdict.verdict, instance_dir,
                                   run_save_name, logger)
@@ -9083,7 +9439,8 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     # run-window screenshots into results/<runId>_shots/), verdict-neutral.
     result["artifacts"] = _collect_run_artifacts(
         run_id, instance_dir, start_wall, logger,
-        screenshot_plan=post_quit_copy.screenshot_plan if post_quit_copy else None)
+        screenshot_plan=post_quit_copy.screenshot_plan if post_quit_copy else None,
+        **(dict(slim_kwargs, log_dir=collect_dir) if slim else {}))
     write_result(result, logger, append_summary=False)
     # V3 contact sheet: AFTER the durable result lands so the sheet reads the
     # written record. Failure-isolated; never moves the verdict.
@@ -10291,6 +10648,9 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
                                                       lock_path, expr)
         if ran_any and refresh_coverage:
             refresh_coverage_and_flake(specs, registry, logger)
+        if ran_any:
+            _trim_old_results(umbrella_root, logger)
+            _compress_results(logger)
         return exit_code
     exit_code = 0
     ran_any = False
@@ -10373,6 +10733,9 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
 
     if ran_any and refresh_coverage:
         refresh_coverage_and_flake(specs, registry, logger)
+    if ran_any:
+        _trim_old_results(umbrella_root, logger)
+        _compress_results(logger)
 
     # The caller (run) owns logger.close() -- it must happen AFTER the lock is
     # released in its finally, so a release warning still reaches the log.

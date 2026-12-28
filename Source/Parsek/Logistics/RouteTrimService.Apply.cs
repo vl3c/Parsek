@@ -525,6 +525,7 @@ namespace Parsek.Logistics
 
             // Runs a restart dropped cannot go on over other stops: they count as skipped, so that no run gets their ids.
             route.SkippedCycles += route.DroppedRunIds?.Count ?? 0;
+            int cargoSettingsKept = CarryOverCargoSettings(route, scratch);
             CopyDefinition(scratch, route);
             ResetCaches(route);
             RouteStaySwitch.SwitchIdle(route, ctx.CurrentUT, "trim");
@@ -543,7 +544,8 @@ namespace Parsek.Logistics
                 $"transit={route.RunSeconds.ToString("R", IC)} interval={route.DispatchInterval.ToString("R", IC)} " +
                 $"cadence={route.CadenceMultiplier.ToString(IC)} stops={oldStops.ToString(IC)}->{route.Stops.Count.ToString(IC)} " +
                 $"adoptionsKept={kept.ToString(IC)} adoptionsDropped={dropped.ToString(IC)} " +
-                $"holdCleared={holdCleared} status={route.Status}");
+                $"holdCleared={holdCleared} status={route.Status} " +
+                $"cargoSettingsKept={cargoSettingsKept.ToString(IC)}");
 
             EmitTrimmedEvent(route, preview, ctx);
             return new RouteTrimApplyOutcome
@@ -635,6 +637,7 @@ namespace Parsek.Logistics
             to.BackingMissionTreeId = from.BackingMissionTreeId;
             to.ExcludedIntervalKeys = from.ExcludedIntervalKeys;
             to.RecordedDockUT = from.RecordedDockUT;
+            to.LastUsedUndockUT = from.LastUsedUndockUT;
             to.RecordedOriginUndockUT = from.RecordedOriginUndockUT;
             to.SpanStartFloorUT = from.SpanStartFloorUT;
             to.StartKind = from.StartKind;
@@ -743,5 +746,49 @@ namespace Parsek.Logistics
             else
                 RouteEventLog.Add(e);
         }
+
+        /// <summary>
+        /// Gives the stops of <paramref name="to"/>, a trimmed copy of <paramref name="from"/> with
+        /// new stops, the settings of the stop each one was: the one with the same recorded dock,
+        /// else the first unused one at the same vessel. Returns how many stops got settings.
+        /// </summary>
+        internal static int CarryOverCargoSettings(Route from, Route to)
+        {
+            if (from?.Stops == null || to?.Stops == null)
+                return 0;
+            var used = new HashSet<RouteStop>();
+            var matched = new RouteStop[to.Stops.Count];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < to.Stops.Count; i++)
+                {
+                    RouteStop stop = to.Stops[i];
+                    if (stop == null || matched[i] != null)
+                        continue;
+                    matched[i] = from.Stops.Find(old => old != null && !used.Contains(old)
+                        && (pass == 0
+                            ? DockUT(to, stop) >= 0.0
+                                && Math.Abs(DockUT(from, old) - DockUT(to, stop)) < DockMatchSeconds
+                            : RouteAnalysisEngine.IsSameEndpointVessel(old.Endpoint, stop.Endpoint)));
+                    if (matched[i] != null)
+                        used.Add(matched[i]);
+                }
+            }
+            int carried = 0;
+            for (int i = 0; i < matched.Length; i++)
+            {
+                if (matched[i]?.CargoSettings == null)
+                    continue;
+                to.Stops[i].CargoSettings = matched[i].CargoSettings;
+                carried++;
+            }
+            return carried;
+        }
+
+        private const double DockMatchSeconds = 1e-3;
+
+        // A one-stop route keeps its dock on the route, not on the stop.
+        private static double DockUT(Route route, RouteStop stop) =>
+            stop.RecordedDockUT >= 0.0 ? stop.RecordedDockUT : route.RecordedDockUT;
     }
 }

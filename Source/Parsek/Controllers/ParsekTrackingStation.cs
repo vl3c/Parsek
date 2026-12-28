@@ -308,6 +308,8 @@ namespace Parsek
         // S9: true when this instance started in an inert game mode (ParsekGameModeGate).
         private bool inertForGameMode;
 
+        private readonly ScenarioAbsenceGate scenarioGate = new ScenarioAbsenceGate(Tag);
+
         void Start()
         {
             // S9 game-mode gate: no ghost map vessels, markers or store subscriptions in a
@@ -349,6 +351,10 @@ namespace Parsek
 
         void Update()
         {
+            // The scene is being left and its scenario is gone: nothing below may read the
+            // timeline without the supersede rows.
+            if (scenarioGate.SkipFrame(!object.ReferenceEquals(null, ParsekScenario.Instance))) return;
+
             // Vessel name decisions re-applied when the committed set moved (vessel names
             // design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);
@@ -759,6 +765,10 @@ namespace Parsek
             // Layout pass AND the Repaint draw are skipped so width-clamped
             // layouts can't flicker between events.
             if (PauseMenuGate.IsPauseMenuOpen())
+                return;
+
+            // As in Update: without the scenario a replaced flight's marker would draw.
+            if (object.ReferenceEquals(null, ParsekScenario.Instance))
                 return;
 
             DrawAtmosphericMarkers();

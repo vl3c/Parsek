@@ -653,6 +653,7 @@ namespace Parsek
         {
             int skippedHeatCount = 0;
             int reusedOwned = 0;
+            int tintOnly = 0;
             var heatPartIds = new HashSet<uint>();
             if (heatInfos != null)
             {
@@ -726,7 +727,7 @@ namespace Parsek
                         && ghostOwnedMaterials.TryGetValue(source, out ownerProperty);
                     string sourceEmissive = TryGetHeatEmissiveProperty(source);
                     ReentryGlowMaterialPlan plan = DecideReentryGlowMaterial(
-                        owned, ownerProperty, sourceEmissive);
+                        owned, ownerProperty, sourceEmissive, HasEmissiveMap(source, sourceEmissive));
 
                     Material materialClone;
                     if (plan.cloneMaterial)
@@ -750,8 +751,10 @@ namespace Parsek
                     string emissiveProperty = plan.driveEmissive ? sourceEmissive : null;
 
                     // Clear inherited emissive — see BuildHeatMaterialStates comment
-                    if (emissiveProperty != null)
-                        materialClone.SetColor(emissiveProperty, Color.black);
+                    if (plan.clearEmissive)
+                        materialClone.SetColor(sourceEmissive, Color.black);
+                    if (plan.clearEmissive && !plan.driveEmissive)
+                        tintOnly++;
 
                     if (colorProperty == null && emissiveProperty == null)
                         continue;
@@ -797,6 +800,12 @@ namespace Parsek
                     $"Reentry glow reused {reusedOwned} per-ghost material(s) owned by light / " +
                     $"colour-changer infos instead of re-cloning them", 60.0);
             }
+            if (tintOnly > 0)
+            {
+                ParsekLog.VerboseRateLimited("ReentryFx", "glow-tint-only-" + ghostRoot.name,
+                    $"Reentry glow: {tintOnly} material(s) of {ghostRoot.name} have an emissive map " +
+                    "of their own (windows, lamps) and glow by their tint alone", 60.0);
+            }
 
             return skippedHeatCount;
         }
@@ -805,7 +814,27 @@ namespace Parsek
         internal struct ReentryGlowMaterialPlan
         {
             public bool cloneMaterial;
+            public bool clearEmissive;
             public bool driveEmissive;
+        }
+
+        /// <summary>
+        /// Whether a material's emissive colour only lights what an emissive map of its own
+        /// marks. The map of KSP's emissive shaders is <c>_Emissive</c> (stock <c>PartReader</c>
+        /// reads it beside <c>_EmissiveColor</c>), the Unity standard shader's is
+        /// <c>_EmissionMap</c>.
+        /// </summary>
+        private static bool HasEmissiveMap(Material material, string emissiveProperty)
+        {
+            string map = EmissiveMapProperty(emissiveProperty);
+            return map != null && material.HasProperty(map) && material.GetTexture(map) != null;
+        }
+
+        /// <summary>Pure: the texture property an emissive colour multiplies; null when none is known.</summary>
+        internal static string EmissiveMapProperty(string emissiveProperty)
+        {
+            if (emissiveProperty == "_EmissiveColor") return "_Emissive";
+            return emissiveProperty == "_EmissionColor" ? "_EmissionMap" : null;
         }
 
         /// <summary>
@@ -817,19 +846,24 @@ namespace Parsek
         /// through an old -> new map because it keeps one material per slot and needs no
         /// knowledge of each info's list shapes. The glow also leaves alone the emissive
         /// property the owner itself drives (the lens / cabin-light <c>_EmissiveColor</c>), so
-        /// the reentry glow neither blacks a lit lens nor fights its owner; any other material
-        /// is cloned and its emissive cleared and driven, as before.
+        /// the reentry glow neither blacks a lit lens nor fights its owner. A material with an
+        /// emissive map of its own (<paramref name="hasEmissiveMap"/>: a cabin's windows, a lamp)
+        /// has its emissive cleared but never driven: raising it lights the windows, not the hull,
+        /// and stock heats a hull through <c>_TemperatureColor</c> (<c>Part.temperatureRenderer</c>),
+        /// never through the emissive colour. Any other material's emissive is cleared and driven.
         /// </summary>
         internal static ReentryGlowMaterialPlan DecideReentryGlowMaterial(
-            bool ownedByGhostInfo, string ownerDrivenProperty, string emissiveProperty)
+            bool ownedByGhostInfo, string ownerDrivenProperty, string emissiveProperty, bool hasEmissiveMap)
         {
             bool ownerDrivesEmissive = ownedByGhostInfo
                 && !string.IsNullOrEmpty(emissiveProperty)
                 && string.Equals(ownerDrivenProperty, emissiveProperty, System.StringComparison.Ordinal);
+            bool clearEmissive = !string.IsNullOrEmpty(emissiveProperty) && !ownerDrivesEmissive;
             return new ReentryGlowMaterialPlan
             {
                 cloneMaterial = !ownedByGhostInfo,
-                driveEmissive = !string.IsNullOrEmpty(emissiveProperty) && !ownerDrivesEmissive,
+                clearEmissive = clearEmissive,
+                driveEmissive = clearEmissive && !hasEmissiveMap,
             };
         }
 

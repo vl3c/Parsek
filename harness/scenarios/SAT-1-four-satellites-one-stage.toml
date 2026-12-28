@@ -25,7 +25,8 @@ tier = "operator"
 #   (d) Loop the mission every 1000 s (longer than its 480 s, so one copy flies at a time),
 #       jump 6 s into the next run and dump the flight map at 9 s: five ghosts. The commit
 #       cuts a satellite's quiet coast 10 s after its last event (`TrimBoringTail`: UT 420.8
-#       to 430.9, run `2026-12-25_1413`), so in a run the four fly from 2.8 s to 12.9 s.
+#       to 430.9, run `2026-12-25_1413`); since 2026-12-26 a loop draws the four on along
+#       their last orbit to the end of the run, so a later dump would show five ghosts too.
 #
 # CHILD-BRANCH-SINGLE-SLOT-OVERWRITE DOES NOT LIMIT THIS: it is about a SECOND split of the
 # same recording. One press is one breakup window, so the four children sit on one branch

@@ -652,6 +652,53 @@ namespace Parsek.Tests
             Assert.Contains("pastEndHeldRecordingId = null;", reset);
         }
 
+        // todo FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END, lane FFL-104 (10x: 0.2 s of game time a tick):
+        // the second tick of the frame in which a recording ends found no watch on the next one yet,
+        // held the drone, and the camera stood still for two ticks while the ship flew 603 m.
+        [Theory]
+        [InlineData(true, 100.2, 0, true)]
+        [InlineData(true, 100.9, 40, true)]
+        [InlineData(true, 101.2, 40, false)]
+        // At a high warp rate one frame is longer than the seam: it still gets its update.
+        [InlineData(true, 104.0, 1, true)]
+        [InlineData(true, 104.0, 2, false)]
+        // No recording takes the ship over: the end hold, from the first tick.
+        [InlineData(false, 100.02, 0, false)]
+        public void CoastsOverSeam_UntilTheWatchHasHadItsChanceToGoOver(bool goesOn, double ut, int frames, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.CoastsOverSeam(goesOn, ut, 100.0, frames));
+        }
+
+        [Fact]
+        public void SeamCoast_StopsOnlyForGroundItWouldMeetInTheSeam()
+        {
+            // 36.8 km over Moho on the way down: 25 s to the ground. An ordinary unwritten tick holds there.
+            Assert.True(FarWatchGapDecisions.DecideUnwrittenFollowHold(-1000.0, 25.0, 0.2));
+            Assert.False(FarWatchGapDecisions.DecideUnwrittenFollowHold(-1000.0, 25.0, 0.2,
+                FarWatchGapDecisions.SeamCoastFallSeconds));
+            Assert.True(FarWatchGapDecisions.DecideUnwrittenFollowHold(-1000.0, 1.0, 0.2,
+                FarWatchGapDecisions.SeamCoastFallSeconds));
+            Assert.True(FarWatchGapDecisions.SeamCoastFallSeconds > FarWatchGapDecisions.SeamCoastMaxSeconds);
+        }
+
+        // catches: the hold taken before the seam is asked, the velocity sample restarted on the next
+        // recording (one more tick standing still), or a coast that left the ghost holding far from it.
+        [Fact]
+        public void FollowResolve_CoastsOverASeamBeforeItHolds()
+        {
+            string src = Read("Controllers/FarWatchController.Gaps.cs");
+            string resolve = Body(src, "private bool TryResolveFollowTarget(");
+            Assert.Matches(@"if \(!CoastOverSeam\(index, rec, playbackUT\)\)\s+HoldPastRecordingEnd\(index, rec, playbackUT\);", resolve);
+            Assert.Contains("EndSeamCoast(index, rec, playbackUT);", resolve);
+            string coast = Body(src, "private bool CoastOverSeam(");
+            Assert.Contains("droneFollowWritten && SeamCarryTable.GoesOn(index)", coast);
+            Assert.Contains("HoldUnwrittenFollow(\"seam\", index, FarWatchGapDecisions.SeamCoastFallSeconds);", coast);
+            Assert.Matches(@"if \(started\)\s+droneFollowWritten = false;", coast);
+            Assert.Matches(@"if \(sameRecording\)\s+RestartFollowSample\(\);", Body(src, "private void EndSeamCoast("));
+            Assert.Contains("seamCoastRecordingId = null;",
+                Body(Read("Controllers/FarWatchController.cs"), "private void ResetPerWatchState()"));
+        }
+
         // catches: item 17 (owner ruling 2026-12-01 11:29Z, replacing the 2026-11-28 switch): the
         // end-spawn watch exit handing back before the spawn is known; the spawn end switching to
         // the spawned vessel while the ship can take focus back (the normal hand-back with reason

@@ -85,8 +85,9 @@ namespace Parsek
             bool demotedTip = false;
             if (tip != null && tip.MergeState == MergeState.Immutable)
             {
+                // .sfs metadata only: not FilesDirty, which would advance the sidecar epoch a
+                // supply route built from this recording compares (as TreeCommitService does).
                 tip.MergeState = MergeState.CommittedProvisional;
-                tip.FilesDirty = true;
                 demotedTip = true;
             }
 

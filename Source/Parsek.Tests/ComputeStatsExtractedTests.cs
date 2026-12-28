@@ -38,6 +38,70 @@ namespace Parsek.Tests
             return null;
         };
 
+        #region ComputePeakStats
+
+        // Todo RECORDINGS-TAB-SLOW-FIRST-FRAME: the table reads these figures for every recording
+        // in the frame that opens it, so they come from one walk and write no line; the answers
+        // are those of the full computation.
+        [Fact]
+        public void ComputePeakStats_EqualsTheFullFiguresAndWritesNothing()
+        {
+            RealCareerShape.Install(1);
+            var withArcs = new Recording { RecordingId = "arcs" };
+            for (int i = 0; i < 40; i++)
+                withArcs.Points.Add(new TrajectoryPoint
+                {
+                    ut = 100 + i, altitude = 500 * i, bodyName = i < 30 ? "Kerbin" : "Mun",
+                    velocity = new Vector3(i, 2 * i, 0),
+                });
+            withArcs.OrbitSegments.Add(new OrbitSegment
+                { bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.1, startUT = 120, endUT = 130 });
+            withArcs.OrbitSegments.Add(new OrbitSegment
+                { bodyName = "Mun", semiMajorAxis = 900000, eccentricity = 0.2, startUT = 130, endUT = 135 });
+            withArcs.TrackSections.Add(new TrackSection { startUT = 100, endUT = 110, maxAltitude = 90000f });
+            var highSection = new Recording { RecordingId = "section" };
+            highSection.Points.Add(new TrajectoryPoint { ut = 1, altitude = 10, bodyName = "Kerbin" });
+            highSection.TrackSections.Add(new TrackSection { startUT = 1, endUT = 2, maxAltitude = 1234f });
+            var arcOnly = new Recording { RecordingId = "arc-only" };
+            arcOnly.OrbitSegments.Add(withArcs.OrbitSegments[0]);
+
+            var all = new List<Recording>(RecordingStore.CommittedRecordings) { withArcs, highSection, arcOnly };
+            foreach (Recording rec in all)
+                foreach (Func<string, double[]> lookup in new[] { KerbinLookup, null })
+                {
+                    RecordingStats full = RecordingStatsCalculator.ComputeStats(rec, lookup);
+                    logLines.Clear();
+                    RecordingStats peaks = RecordingStatsCalculator.ComputePeakStats(rec, lookup);
+                    Assert.Empty(logLines);
+                    Assert.Equal(full.maxAltitude, peaks.maxAltitude);
+                    Assert.Equal(full.maxSpeed, peaks.maxSpeed);
+                    Assert.Equal(full.pointCount, peaks.pointCount);
+                    Assert.Equal(full.orbitSegmentCount, peaks.orbitSegmentCount);
+                    Assert.Equal(full.partEventCount, peaks.partEventCount);
+                }
+            Assert.True(RecordingStatsCalculator.ComputePeakStats(withArcs, KerbinLookup).maxAltitude > 90000);
+            Assert.Equal(1234, RecordingStatsCalculator.ComputePeakStats(highSection, KerbinLookup).maxAltitude);
+        }
+
+        [Fact]
+        public void FirstDrawLines_WritesTwentyLinesAndOneCountPerPass()
+        {
+            var lines = new FirstDrawLines("rows");
+            int printed = 0;
+            for (int i = 0; i < 550; i++)
+                if (lines.Print()) printed++;
+            lines.EndPass();
+            Assert.Equal(FirstDrawLines.PerPass, printed);
+            Assert.Contains(logLines, l => l.Contains("530 more lines of this pass not written (rows)"));
+
+            logLines.Clear();
+            Assert.True(lines.Print());
+            lines.EndPass();
+            Assert.Empty(logLines);
+        }
+
+        #endregion
+
         #region AccumulateOrbitSegmentStats
 
         [Fact]

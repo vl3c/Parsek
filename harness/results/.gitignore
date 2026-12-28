@@ -31,3 +31,7 @@ parallel/
 # Part ghost parity harvests (run.py's partparity leg): per-case atlases, thumbs and
 # sidecars, hundreds of MB per sweep. Local run evidence, never committed.
 *_partparity/
+# tools/trim_results.py: its last-run stamp, its log and the keep marks. Never committed.
+.trim-last
+trim-log.jsonl
+*.keep

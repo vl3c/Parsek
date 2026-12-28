@@ -101,7 +101,7 @@ namespace Parsek.TestCommands
             add("look", Int(session.Look));
             add("lastSync", session.Local != null && session.Local.LastSyncRealTime != null
                 ? session.Local.LastSyncRealTime : None);
-            add("folder", status.Folder);
+            add("folder", status.FolderName);
             AddSeats(add, status);
 
             // Last, so that they stand there whatever the folder is.
@@ -116,7 +116,7 @@ namespace Parsek.TestCommands
 
         private static void AddSeats(Action<string, string> add, RaceStatus status)
         {
-            if (status.Folder == RaceStatus.FolderMissing || status.Folder == RaceSession.ReasonOtherRace)
+            if (status.FolderName == RaceStatus.FolderMissing || status.FolderName == RaceSession.ReasonOtherRace)
                 return;
             if (status.PlayersReason != null)
             {

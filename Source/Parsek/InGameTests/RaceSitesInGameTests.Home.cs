@@ -35,7 +35,7 @@ namespace Parsek.InGameTests
                 // Drawn at the first, labelled from the second, which stock reads once per scene.
                 Vector3d at = node.siteObject.GetWorldPos().position;
                 double latitude = world.GetLatitude(at), longitude = world.GetLongitude(at);
-                ParsekLog.Info(Tag, "MapKscNode: slot=" + home.Slot + " at=" + G(latitude) + "," + G(longitude)
+                ParsekLog.Info(Tag, "MapKscNode: slot=" + home.SiteSlot + " at=" + G(latitude) + "," + G(longitude)
                     + " waypoint=" + G(node.wayPoint.latitude) + "," + G(node.wayPoint.longitude));
                 InGameAssert.IsTrue(LaunchAreaGeometry.Contains(runway, latitude, longitude, world.Radius),
                     "the KSC marker is beside the home runway: " + G(latitude) + "," + G(longitude));
@@ -66,10 +66,10 @@ namespace Parsek.InGameTests
                     world.GetRelSurfaceNVector(site.PadLatitude, site.PadLongitude));
                 double wanted = LaunchAreaGeometry.SurfaceDistanceMeters(home.CentreLatitude, home.CentreLongitude,
                     site.PadLatitude, site.PadLongitude, world.Radius);
-                ParsekLog.Info(Tag, "RecoveryDistance: home=" + home.Slot + " pad=" + site.Slot + " meters=" + F(meters)
+                ParsekLog.Info(Tag, "RecoveryDistance: home=" + home.SiteSlot + " pad=" + site.SiteSlot + " meters=" + F(meters)
                     + " fromCentre=" + F(wanted));
                 InGameAssert.IsTrue(System.Math.Abs(meters - wanted) < 6000.0 && (site != home || meters < 3000.0),
-                    "the pad of site " + site.Slot + " counts as " + F(meters) + " m from home");
+                    "the pad of site " + site.SiteSlot + " counts as " + F(meters) + " m from home");
             }
         }
 
@@ -87,7 +87,7 @@ namespace Parsek.InGameTests
             CelestialBody world = FlightGlobals.GetHomeBody();
             world.GetLatLonAlt(LaunchPad.spawnPoints[0].GetSpawnPointTransform().position,
                 out double latitude, out double longitude, out _);
-            ParsekLog.Info(Tag, "RetirementCirclesAtHome: slot=" + home.Slot + " version=" + LiveHomeSpaceCenter.Current.Version
+            ParsekLog.Info(Tag, "RetirementCirclesAtHome: slot=" + home.SiteSlot + " version=" + LiveHomeSpaceCenter.Current.Version
                 + " pad=" + G(LiveHomeSpaceCenter.Current.PadLatitude) + "," + G(LiveHomeSpaceCenter.Current.PadLongitude)
                 + " launchPoint=" + G(latitude) + "," + G(longitude));
             InGameAssert.AreEqual(KscExclusionZone.Pad, KscZone(latitude, longitude, world), "the home launch pad");
@@ -97,7 +97,7 @@ namespace Parsek.InGameTests
             foreach (SiteRow site in Rows)
                 if (site != home)
                     InGameAssert.AreEqual(KscExclusionZone.None, KscZone(site.PadLatitude, site.PadLongitude, world),
-                        "the launch pad of site " + site.Slot);
+                        "the launch pad of site " + site.SiteSlot);
         }
 
         private static KscExclusionZone KscZone(double latitude, double longitude, CelestialBody world)
@@ -134,7 +134,7 @@ namespace Parsek.InGameTests
                 double off = LaunchAreaGeometry.SurfaceDistanceMeters(world.GetLatitude(node.precisePosition),
                     world.GetLongitude(node.precisePosition), home.CentreLatitude, home.CentreLongitude, world.Radius);
                 double altitude = world.GetAltitude(node.precisePosition);
-                ParsekLog.Info(Tag, "HomeGroundStation: home=" + home.Slot + " station=" + station.nodeName + " offCentre=" + F(off)
+                ParsekLog.Info(Tag, "HomeGroundStation: home=" + home.SiteSlot + " station=" + station.nodeName + " offCentre=" + F(off)
                     + " altitude=" + F(altitude));
                 InGameAssert.IsTrue(off < 3000.0, "the station sends " + F(off) + " m from its site's centre");
                 InGameAssert.IsTrue(altitude > home.GroundHeightMeters - 5.0 && altitude < home.GroundHeightMeters + 200.0,

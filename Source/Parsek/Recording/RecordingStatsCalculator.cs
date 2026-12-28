@@ -12,6 +12,51 @@ namespace Parsek
     internal static class RecordingStatsCalculator
     {
         /// <summary>
+        /// The figures the Recordings table shows: the counts, the highest altitude and the
+        /// highest speed, equal to those of <see cref="ComputeStats"/>. The other fields stay
+        /// zero. The table asks for every recording of the career in the one frame that opens
+        /// it, so this walks the points once with no body lookup and no search per point, and
+        /// writes no line of its own.
+        /// </summary>
+        internal static RecordingStats ComputePeakStats(
+            Recording rec,
+            System.Func<string, double[]> bodyLookup = null)
+        {
+            RecordingStats stats = CountAndPointPeaks(rec);
+            if (rec.Points.Count == 0 || rec.OrbitSegments.Count == 0)
+                return stats;
+            RecordingStats withOrbits = stats;
+            TrajectoryMath.AccumulateOrbitSegmentStats(rec.OrbitSegments, bodyLookup, ref withOrbits);
+            stats.maxAltitude = withOrbits.maxAltitude;
+            stats.maxSpeed = withOrbits.maxSpeed;
+            return stats;
+        }
+
+        private static RecordingStats CountAndPointPeaks(Recording rec)
+        {
+            var stats = new RecordingStats
+            {
+                pointCount = rec.Points.Count,
+                orbitSegmentCount = rec.OrbitSegments.Count,
+                partEventCount = rec.PartEvents.Count,
+            };
+            if (rec.Points.Count == 0)
+                return stats;
+
+            ApplyTrackSectionAltitudeMetadata(rec.TrackSections, ref stats);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint pt = rec.Points[i];
+                if (pt.altitude > stats.maxAltitude)
+                    stats.maxAltitude = pt.altitude;
+                float speed = pt.velocity.magnitude;
+                if (speed > stats.maxSpeed)
+                    stats.maxSpeed = speed;
+            }
+            return stats;
+        }
+
+        /// <summary>
         /// Computes aggregate statistics for a recording.
         /// Pure function - uses bodyLookup callback for orbit segment calculations.
         /// bodyLookup("Kerbin") should return [radius, gravParameter] or null.
@@ -20,10 +65,7 @@ namespace Parsek
             Recording rec,
             System.Func<string, double[]> bodyLookup = null)
         {
-            var stats = new RecordingStats();
-            stats.pointCount = rec.Points.Count;
-            stats.orbitSegmentCount = rec.OrbitSegments.Count;
-            stats.partEventCount = rec.PartEvents.Count;
+            RecordingStats stats = CountAndPointPeaks(rec);
 
             if (rec.Points.Count == 0)
             {
@@ -39,20 +81,10 @@ namespace Parsek
             ReferenceFrame firstPointFrame =
                 TrajectoryMath.ResolvePointFrameForStats(rec.TrackSections, rec.Points[0].ut);
 
-            ApplyTrackSectionAltitudeMetadata(rec.TrackSections, ref stats);
-
             int skippedFrameChangePairs = 0;
             for (int i = 0; i < rec.Points.Count; i++)
             {
                 var pt = rec.Points[i];
-
-                if (pt.altitude > stats.maxAltitude)
-                    stats.maxAltitude = pt.altitude;
-
-                float speed = pt.velocity.magnitude;
-                if (speed > stats.maxSpeed)
-                    stats.maxSpeed = speed;
-
                 string body = pt.bodyName ?? "Kerbin";
                 int count;
                 bodyCounts.TryGetValue(body, out count);

@@ -156,7 +156,7 @@ namespace Parsek
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
                 request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame,
-                RaceJoinPlan.Names(ticked.ConvertAll(m => m.Folder)))
+                RaceJoinPlan.Names(ticked.ConvertAll(m => m.FolderName)))
             {
                 ContentFile = content,
             };
@@ -179,7 +179,7 @@ namespace Parsek
         private static bool TryTickMods(string[] wanted, List<RaceInstalledMod> here, out List<RaceGameMod> ticked, out string reason)
         {
             ticked = here.FindAll(m => wanted == null ? m.IsGameplay && !m.IsTestTool
-                : m.IsGameplay && Array.Exists(wanted, w => string.Equals(w, m.Folder, StringComparison.OrdinalIgnoreCase)))
+                : m.IsGameplay && Array.Exists(wanted, w => string.Equals(w, m.FolderName, StringComparison.OrdinalIgnoreCase)))
                 .ConvertAll(m => (RaceGameMod)m);
             List<RaceGameMod> found = ticked;
             string[] unknown = Array.FindAll(wanted ?? new string[0], w => RaceModCatalog.Find(found, w) == null);

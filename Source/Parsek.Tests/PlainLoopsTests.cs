@@ -177,7 +177,6 @@ namespace Parsek.Tests
         [InlineData("mun-orbit-recorded", "launches-not-even", 0)]
         [InlineData("duna-one-recorded", "launches-not-even", 0)]
         [InlineData("depot-route-recorded", "end-unclear:ed43b6fbd97b438895d9cfbaf3bf1c9b", 0)]
-        [InlineData("air-circuit-recorded", "shorter-than-the-flight", 0)]
         public void EveryOtherLoop_IsLeftOut_WithItsReason(string fixture, string reason, int treeAt)
         {
             Mission mission = Fly(fixture, NameAt(fixture, treeAt));
@@ -185,6 +184,34 @@ namespace Parsek.Tests
             PlainLoop loop;
             Assert.Equal(reason, Read(new Mission("m", tree.Id, "x") { LoopPlayback = true, LoopTimeUnit = mission.LoopTimeUnit }, out loop));
             Assert.Null(loop);
+        }
+
+        /// <summary>A loop near one planet sends its next ship when the last is home, unless the player set a shorter interval.</summary>
+        [Fact]
+        public void ALoopWithAShorterIntervalThanItsFlight_IsLeftOut()
+        {
+            PlainLoop loop;
+            Assert.Null(Read(Fly("air-circuit-recorded", "Mallard"), out loop));
+            double lasts = loop.Ships.Max(s => s.DrawnUntilUT) - loop.StartUT;
+            Assert.True(loop.EverySeconds >= lasts, loop.EverySeconds + " s for a flight of " + lasts + " s");
+            Assert.Equal(PlainLoops.Overlaps, Read(Fly("air-circuit-recorded", "Mallard", 0.5 * lasts / 3600), out loop));
+            Assert.Null(loop);
+        }
+
+        /// <summary>The ships of the flight itself are drawn as recorded, and are no station the loop flies to.</summary>
+        [Fact]
+        public void AVesselDrawnAsRecorded_IsAStation_UnlessItCameWithTheFlight()
+        {
+            Mission mission = Fly("cs-career-orbit", "CS Orbiter");
+            GhostPlaybackLogic.LoopUnit unit = Plan(mission).UnitsByOwner.Values.Single();
+            Assert.NotEmpty(unit.StationsAsRecorded);
+            Assert.All(unit.StationsAsRecorded, pid => Assert.Contains(pid, unit.OwnShips.Pids()));
+            PlainLoop loop;
+            string why;
+            Assert.True(PlainLoops.TryRead(mission, tree, unit, rows, world.Bodies, 1e6, DrawnOn, out loop, out why), why);
+            GhostPlaybackLogic.LoopUnit toAStation = unit.WithVesselsAsRecorded(unit.StationsAsRecorded.Concat(new[] { 4242u }).ToArray(), unit.OwnShips);
+            Assert.False(PlainLoops.TryRead(mission, tree, toAStation, rows, world.Bodies, 1e6, DrawnOn, out loop, out why));
+            Assert.Equal(PlainLoops.FliesToAStation, why);
         }
 
         private static string NameAt(string fixture, int treeAt)

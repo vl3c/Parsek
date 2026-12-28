@@ -796,6 +796,71 @@ namespace Parsek.Tests.Logistics
         }
 
         // -----------------------------------------------------------------
+        // Seal, and a Re-Fly of the part after the last undock
+        // -----------------------------------------------------------------
+
+        // catches: the slot open / closed flips dirtying the tip. A ship released before the
+        // dock is a source of the route, and sealing its flight after the route was made then
+        // advanced its epoch at the next save and paused the route as SourceChanged.
+        [Fact]
+        public void SealOfARouteSource_DoesNotDirtyIt_RouteStaysActive()
+        {
+            InstallScenario();
+            Recording launch = Leg("src-launch", 17000, 17100);
+            Recording booster = Leg("src-booster", 17050, 17400, pid: 77);
+            booster.MergeState = MergeState.CommittedProvisional;
+            CommitRunTree("tree-run", launch, booster);
+            AddRoute("route-run", launch, booster);
+            var rp = new RewindPoint
+            {
+                RewindPointId = "rp_booster", BranchPointId = "bp_booster", UT = 17050,
+                ChildSlots = new List<ChildSlot>
+                {
+                    new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "src-booster", Controllable = true }
+                }
+            };
+            booster.ParentBranchPointId = "bp_booster";
+            ParsekScenario.Instance.RewindPoints.Add(rp);
+
+            Assert.True(UnfinishedFlightSealHandler.TrySeal(booster, out string reason), reason);
+
+            Assert.Equal(MergeState.Immutable, Committed("src-booster").MergeState);
+            Assert.False(Committed("src-booster").FilesDirty);
+            Revalidate();
+            Assert.Equal(RouteStatus.Active, StatusOf("route-run"));
+        }
+
+        // The owner's rule (2026-12-27): what the ship does after the undock is not part of the
+        // route. The merged Re-Fly of the tail leaves its fork in the tree and a supersede row.
+        // catches: that merge moving the route off its sources.
+        [Fact]
+        public void MergedReFlyOfTheTailAfterTheUndock_LeavesTheRouteAsItWas()
+        {
+            InstallScenario();
+            Recording launch = Leg("src-launch", 17000, 17100);
+            Recording dock = Leg("src-dock", 17100, 17400);
+            Recording tail = Leg("tail", 17400, 17900);
+            RecordingTree committed = CommitRunTree("tree-run", launch, dock, tail);
+            AddRoute("route-run", launch, dock);
+            Assert.True(RouteStore.TryGetRoute("route-run", out Route before));
+            string sources = string.Join(";", before.SourceRefs.Select(r => r.RecordingId + "|" + r.SidecarEpoch));
+
+            TreeCommitService.CommitTree(CloneWithContinuation(committed, "tail-fork", 17400, 18300));
+            ParsekScenario.Instance.RecordingSupersedes.Add(new RecordingSupersedeRelation
+            {
+                RelationId = "rsr_tail", OldRecordingId = "tail", NewRecordingId = "tail-fork", UT = 18300
+            });
+            ParsekScenario.Instance.BumpSupersedeStateVersion();
+            Revalidate();
+            CommittedListOptimizer.RunOptimizationPass();
+            Revalidate();
+
+            Assert.True(RouteStore.TryGetRoute("route-run", out Route after));
+            Assert.Equal(RouteStatus.Active, after.Status);
+            Assert.Equal(sources, string.Join(";", after.SourceRefs.Select(r => r.RecordingId + "|" + r.SidecarEpoch)));
+        }
+
+        // -----------------------------------------------------------------
         // The source set is fixed at creation
         // -----------------------------------------------------------------
 

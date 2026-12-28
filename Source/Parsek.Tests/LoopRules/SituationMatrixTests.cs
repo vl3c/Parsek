@@ -53,9 +53,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Loop, "station-phasing-recorded").Gap(LeavesB, Dock(456), Jump(457)),
             Row(Situations.GroundToStation, Loop, "station-stay-recorded").Gap(S5Stay, Wait(9800)),
             Row(Situations.GroundToStation, Loop, "station-trio-recorded").Gap(LeavesB, Dock(229), Jump(229)).Gap(S5Stay, Wait(5890)),
-            Row(Situations.GroundToStation, Loop, "rover-relay-recorded").Gap(S5Laps, Wait(62.5)),
-            Row(Situations.GroundToStation, Loop, "rover-relay-c-recorded", "88c012a6").Gap(S5Laps, Wait(61.2)),
-            Row(Situations.GroundToStation, Loop, "miner-launch-recorded").Gap(S5Laps, Wait(21)),
+            Row(Situations.GroundToStation, Loop, "rover-relay-recorded").Meets(),
+            Row(Situations.GroundToStation, Loop, "rover-relay-c-recorded", "88c012a6").Meets(),
+            Row(Situations.GroundToStation, Loop, "miner-launch-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "depot-route-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "bdock-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "bdock-second-dock-recorded").Meets(),
@@ -129,7 +129,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Loop, "duna3-landing-stock").Gap(ArrivalTurn, EdgeJump(4.58)).Gap(S6, EdgeJump(4.58)).Gap(S5Waits, EdgeWait(60000)),
             Row(Situations.FitsNoRule, Loop, "duna-one-recorded").Gap(ArrivalTurn, EdgeJump(1.12)).Gap(S5Waits, EdgeWait(56700)),
             Row(Situations.FitsNoRule, Loop, "sun-orbit-dres-recorded").Meets(), // starts round the Sun, so it leaves once per Dres year
-            Row(Situations.LongWait, Loop, "rover-route-recorded").Gap(S5Laps, Wait(80.8)),
+            Row(Situations.LongWait, Loop, "rover-route-recorded").Meets(),
             Row(Situations.LongWait, Route, "station-stay-recorded").Gap(S5Stay, Wait(1970)),
             Row(Situations.LongWait, Route, "station-trio-recorded").Gap(S5Stay, Wait(1970)),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-orbit-recorded").Meets(),
@@ -138,7 +138,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-station-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "gilly-orbit-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "bop-orbit-recorded").Meets(),
-            Row(Situations.PlanetToTiltedMoon, Loop, "pol-orbit-recorded").Gap(S5Moon, EdgeJump(0.0263)),
+            Row(Situations.PlanetToTiltedMoon, Loop, "pol-orbit-recorded").Meets(),
         };
 
         internal static IEnumerable<MatrixRow> AllRows => Rows;

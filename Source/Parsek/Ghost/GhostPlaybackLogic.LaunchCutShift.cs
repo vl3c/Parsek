@@ -360,7 +360,7 @@ namespace Parsek
                     {
                         if (!IsSurfaceCoupledEnvironment(section.environment)
                             || (atTarget && section.environment == SegmentEnvironment.Approach
-                                && !ComesDownBy(rec, lastEnd)))
+                                && !ComesDownBy(rec, lastEnd, committed)))
                             continue;
                         reason = "ground-before-cut rec=" + rec.RecordingId + " env=" + section.environment
                             + " at=" + section.startUT.ToString("F0", CultureInfo.InvariantCulture);
@@ -378,10 +378,13 @@ namespace Parsek
             return new ArrivalCutShift(arrivalUT, ends.ToArray(), lengths.ToArray(), untouched);
         }
 
-        // A recording that ends on the ground, crashed or landed, no later than ut.
-        private static bool ComesDownBy(Recording rec, double ut)
+        // A recording that ends on the ground, crashed or landed, no later than ut. A crash that was
+        // only predicted and that a later flight flew past did not happen.
+        private static bool ComesDownBy(Recording rec, double ut, IReadOnlyList<Recording> committed)
             => rec.EndUT <= ut && (rec.TerminalStateValue == TerminalState.Destroyed
-                || rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed);
+                    || rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed)
+                && !((rec.TerminalPredicted || rec.TerminalStateValue == TerminalState.Destroyed)
+                    && LinkedOldTip.Is(rec, committed));
 
         internal static string SectionBody(in TrackSection section)
             => section.frames != null && section.frames.Count > 0 ? section.frames[0].bodyName

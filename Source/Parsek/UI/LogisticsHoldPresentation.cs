@@ -57,6 +57,11 @@ namespace Parsek
                     string onTheWay = TryStripPrefix(resource, RouteDestinationCapacityCheck.OnTheWayTokenPrefix);
                     if (onTheWay != null)
                         return Fmt(LogisticsHoldClauses.DestinationFilledByShipsOnTheWay, CargoLabel(onTheWay, partTitle));
+                    if (resource == RouteDestinationCapacityCheck.AllLeftOutToken)
+                        return LogisticsHoldClauses.AllCargoLeftOut;
+                    string atNumber = TryStripPrefix(resource, RouteDestinationCapacityCheck.AtNumberTokenPrefix);
+                    if (atNumber != null)
+                        return Fmt(LogisticsHoldClauses.DestinationHasPartNumber, PartLabel(atNumber, partTitle));
                     // Destination-capacity gate: an inventory-slot shortfall
                     // names the stored part ("stored-part:<partName>"); a bare
                     // token is a resource name.
@@ -404,6 +409,11 @@ namespace Parsek
                     string onTheWay = TryStripPrefix(resource, RouteDestinationCapacityCheck.OnTheWayTokenPrefix);
                     if (onTheWay != null)
                         return Fmt(LogisticsHoldClauses.CompactShipsOnTheWay, CargoLabel(onTheWay, partTitle));
+                    if (resource == RouteDestinationCapacityCheck.AllLeftOutToken)
+                        return LogisticsHoldClauses.CompactAllCargoLeftOut;
+                    string atNumber = TryStripPrefix(resource, RouteDestinationCapacityCheck.AtNumberTokenPrefix);
+                    if (atNumber != null)
+                        return Fmt(LogisticsHoldClauses.CompactHasPartNumber, PartLabel(atNumber, partTitle));
                     string storedPart = TryStripPrefix(resource, RouteDestinationCapacityCheck.StoredPartTokenPrefix);
                     if (storedPart != null)
                     {

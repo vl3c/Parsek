@@ -65,6 +65,7 @@ namespace Parsek.Tests
             "ParsekScenario.HydrationRepair.cs",
             "ParsekScenario.InSessionHandoff.cs",
             "ParsekScenario.LoadDroppedRecordings.cs",
+            "ParsekScenario.ReFlySessionEnd.cs",
             "ParsekScenario.RemovedReplayFlags.cs",
             "ParsekScenario.RestoredWorldCarry.cs",
             "ParsekScenario.RevertLedgerSnapshot.cs",

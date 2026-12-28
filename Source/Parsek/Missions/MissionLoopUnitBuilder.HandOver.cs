@@ -25,7 +25,7 @@ namespace Parsek
 
         /// <summary>
         /// The one door to <see cref="TryBuildMissionUnit"/>: the unit on its own clock
-        /// (<see cref="TryBuildOnItsClock"/>), after the run of a loop that was under way when its
+        /// (<see cref="TryBuildWithShorterStays"/>), after the run of a loop that was under way when its
         /// stations changed its launches (<see cref="FinishesItsRun"/>).
         /// </summary>
         private static bool TryBuildMissionUnitHandingOver(
@@ -73,7 +73,7 @@ namespace Parsek
             }
 
             bool isLoop = !TripTiming.KnowsItsStations(mission);
-            if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
+            if (!TryBuildWithShorterStays(mission, Build, out unit, out memberArray))
             {
                 if (isLoop)
                     StationLaunchCommitment.ForgetRun(mission.Id);
@@ -96,8 +96,81 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The unit on today's timing (<see cref="TryBuildOnItsClock"/>), and for a loop that already ran when the rules of
+        /// 1.0.7 changed its launches (<see cref="Mission.LoopRules107FromUT"/>) also the run it finishes first, as it left:
+        /// all of its ships where several were under way (<see cref="TryFinishAllShips"/>). Every launch after that is a
+        /// fresh loop's. One from station to station may then turn its path where this one waited for its stations at their
+        /// recorded places. A launch announced for later is not flown: it would stay docked for all of the recorded time,
+        /// or leave with its moon somewhere else. Both are worked out from saved data alone.
+        /// </summary>
+        private static bool TryBuildWithShorterStays(
+            Mission mission, UnitBuild Build, out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
+        {
+            if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
+                return false;
+            double fromUT = mission.LoopRules107FromUT;
+            bool byStations = IsTimedByItsStations(unit);
+            // With one date for both, the run at it was on the clock before 1.0.6, and is finished already. So is that of a
+            // loop which leaves laps out before it lands. Of the routes only those from station to station were timed anew.
+            if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0
+                || (!byStations && TripTiming.KnowsItsStations(mission)))
+                return true;
+            bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                => Build(timing.AsOf106().AsTrial(), out built, out members);
+            bool ran;
+            GhostPlaybackLogic.LoopUnit before;
+            using (ParsekLog.SuppressScope())
+                ran = TryBuildOnItsClock(mission, BuildAsBefore, out before, out _);
+            if (!ran)
+                // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
+                return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
+            if (byStations ? SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true
+                : SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT))
+                return true;
+            // Today's timing may send several at once too, on other days: those under way fly to their end first all the same.
+            if (GhostPlaybackLogic.OverlapsItself(before.At(fromUT)))
+                return TryFinishAllShips(mission, Build, default(UnitTiming).AsOf106(), before.At(fromUT), fromUT, out unit, out memberArray);
+            return TryFinishTheRun(mission, Build, before, fromUT, ref unit, out memberArray);
+        }
+
+        // One ship at most is under way at `fromUT` on the clock of `before`: it flies to its end, and then `unit`'s launches begin.
+        private static bool TryFinishTheRun(
+            Mission mission, UnitBuild Build, in GhostPlaybackLogic.LoopUnit before, double fromUT,
+            ref GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
+        {
+            bool byStations = IsTimedByItsStations(unit);
+            GhostPlaybackLogic.LoopUnit flying = before.At(fromUT);
+            bool underWay = TryGetRunUnderWay(flying, fromUT, out double lastLaunchUT, out double untilUT);
+            if (!underWay)
+                untilUT = fromUT;
+            // An interval the player has set runs from the last launch before it.
+            double launchesFromUT = flying.RelaunchSchedule?.MinSpacingSeconds > 0.0
+                ? LaunchesFrom(untilUT, lastLaunchUT, flying.RelaunchSchedule.SpacingAfterLaunchAt(lastLaunchUT))
+                : byStations || IsUntouchedInterval(mission) ? untilUT : LaunchesFrom(untilUT, lastLaunchUT, mission.LoopIntervalSeconds);
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Info("Mission",
+                    $"MissionLoopUnit: mission='{mission.Name}' {(byStations ? "docked stays" : "launches")} hand-over from={fromUT.ToString("F1", ic)} " +
+                    $"finishes={(underWay ? "run-under-way" : "none")} lastEarlierLaunch={lastLaunchUT.ToString("F1", ic)} " +
+                    $"until={untilUT.ToString("F1", ic)} newLaunchesFrom={launchesFromUT.ToString("F1", ic)} " +
+                    $"turnedBefore={TurnsWithStations(flying)} turnedNow={TurnsWithStations(unit)}");
+            }
+            before.RelaunchSchedule?.AnnounceLoopChain(mission.Id, ChainOf106);
+            return Build(
+                UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, launchesFromUT)),
+                out unit, out memberArray);
+        }
+
+        // The launches of a loop as it was before its docked stays were cut are kept apart from its own.
+        private const string ChainOf106 = "1.0.6";
+
+        private static string ChainOf(in LaunchSettings settings) => settings.FollowsTimingOf106 ? ChainOf106 : null;
+
+        /// <summary>
         /// Today's timing, and for a loop that already ran when that timing began
-        /// (<see cref="Mission.LoopTrueWindowsFromUT"/> after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
+        /// (<see cref="Mission.LoopTrueWindowsFromUT"/>, or <see cref="Mission.LoopRules107FromUT"/> for one that leaves laps
+        /// out before it lands, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
         /// Both are worked out from saved data alone, so every scene and the route clock hand over at the
         /// same instant, on every load. When no run is under way the earlier clock's next launch still
         /// flies if today's timing has none near it: a launch the player saw announced is not lost.
@@ -114,18 +187,44 @@ namespace Parsek
             if (!Build(default, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
-            if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
+            UnitTiming before = UnitTiming.Earlier();
+            // The laps before a landing are left out since later than the rest of today's timing.
+            if (unit.LapsLeftOutSeconds > 0.0 && !double.IsNaN(mission.LoopRules107FromUT)
+                && !(mission.LoopRules107FromUT <= fromUT))
+            {
+                fromUT = mission.LoopRules107FromUT;
+                before = default(UnitTiming).AsOf106();
+            }
+            // An update from 1.0.5 begins both. The rules of 1.0.7 also time a loop anew that none of the others does, and
+            // say how many of its ships fly at once: an own ship that was read as a station, an interval nobody set.
+            bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT && !TripTiming.KnowsItsStations(mission);
+            bool timedBy106 = TimingRulesMatter(unit);
+            if (!RanBefore(mission, unit, fromUT) || !(rulesOf107Too || timedBy106)
                 || IsSavedClock(mission, unit))
                 return true;
-            if (!BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
+            if (!BuildUnseen(before, out GhostPlaybackLogic.LoopUnit earlier))
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return !IsTimedByItsStations(unit) || Build(default, out unit, out memberArray);
             if (mission.HasEarlierClock && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
                 && (!BuildUnseen(UnitTiming.Earlier(reserve: true), out earlier)
                     || !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)))
                 return true;
-            if (FliesAlike(unit, earlier))
+            if (timedBy106
+                ? FliesAlike(unit, earlier) && (!rulesOf107Too || AsManyAtOnce(earlier, unit))
+                : SameLaunchesFrom(earlier, unit, fromUT))
                 return true;
+            bool several = GhostPlaybackLogic.OverlapsItself(earlier);
+            // One that the player gave its interval keeps launching while the ships before it land.
+            if (several && unit.LapsLeftOutSeconds > 0.0 && !IsUntouchedInterval(mission) && fromUT >= earlier.PhaseAnchorUT)
+                return TryFinishSeveralRuns(mission, Build, before, earlier, fromUT, ref unit, ref memberArray);
+            // An update from 1.0.5 to 1.0.6 finished no such ships, and the launches it counted from then on are kept.
+            if (several && mission.LoopRules107FromUT <= fromUT)
+                return TryFinishAllShips(mission, Build, before, earlier, fromUT, out unit, out memberArray);
+            if (!timedBy106)
+            {
+                KeepLaunchesOf(mission, earlier);
+                return TryFinishTheRun(mission, Build, earlier, fromUT, ref unit, out memberArray);
+            }
 
             bool underWay = TryGetRunUnderWay(earlier, fromUT, out double lastLaunchUT, out double untilUT);
             if (!underWay)
@@ -160,11 +259,7 @@ namespace Parsek
                     $"earlierAnchor={earlier.PhaseAnchorUT.ToString("F1", ic)} " +
                     $"earlierParking={earlier.ReaimPlan?.DepartedFromHeliocentricPark ?? false}");
             }
-            // The run under way is worked out again at every build: its launches are kept as a loop's always were.
-            if (earlier.RelaunchSchedule?.IsStationLocked == true)
-                StationLaunchCommitment.Publish(
-                    LaunchesKeyOf(mission, true), earlier.RelaunchSchedule.MinSpacingSeconds,
-                    earlier.RelaunchSchedule.ResolvedStationLaunches);
+            KeepLaunchesOf(mission, earlier);
             return Build(
                 UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(earlier, untilUT, launchesFromUT)),
                 out unit, out memberArray);
@@ -227,7 +322,7 @@ namespace Parsek
                     now.LaunchesFromUT = FromItsNextOwnWindow(mission, unit, launchUT, overUT);
                     // An interval the player has set runs from the launch of the run that is finished.
                     if (underWay && flying.RelaunchSchedule?.MinSpacingSeconds > 0.0)
-                        now.LaunchesFromUT = Math.Max(now.LaunchesFromUT, launchUT + flying.RelaunchSchedule.MinSpacingSeconds);
+                        now.LaunchesFromUT = Math.Max(now.LaunchesFromUT, launchUT + flying.RelaunchSchedule.SpacingAfterLaunchAt(launchUT));
                     now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(flying, overUT, Math.Max(overUT, now.LaunchesFromUT));
                 }
                 if (!SuppressLogging)
@@ -396,6 +491,15 @@ namespace Parsek
             return sb.ToString();
         }
 
+        // The run under way is worked out again at every build: its launches are kept as a loop's always were.
+        private static void KeepLaunchesOf(Mission mission, in GhostPlaybackLogic.LoopUnit earlier)
+        {
+            if (earlier.RelaunchSchedule?.IsStationLocked == true)
+                StationLaunchCommitment.Publish(
+                    LaunchesKeyOf(mission, true), earlier.RelaunchSchedule.MinSpacingSeconds,
+                    earlier.RelaunchSchedule.ResolvedStationLaunches);
+        }
+
         // The two clocks of a loop keep their launches apart (StationLaunchCommitment).
         private static string LaunchesKeyOf(Mission mission, bool earlierRules)
             => earlierRules ? mission.Id + "|earlier" : mission.Id;
@@ -422,11 +526,11 @@ namespace Parsek
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
         /// flight between planets or past several of them, one that turns to a planet's moon, one that meets a
-        /// base, a loop its stations time, and one whose
-        /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
+        /// base, a loop its stations time, one that leaves laps out
+        /// before it lands, and one whose changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
             => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || unit.LeavesOutBases
-                || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+                || unit.LapsLeftOutSeconds > 0.0 || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
         // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
@@ -462,7 +566,7 @@ namespace Parsek
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
                 && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && unit.PathClock == null && !unit.DrawsEachLaunch && !TurnsToMoon(unit)
-                && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit)
+                && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit) && !(unit.LapsLeftOutSeconds > 0.0)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger
@@ -495,9 +599,11 @@ namespace Parsek
         {
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+            var ic = CultureInfo.InvariantCulture;
+            if (m.LoopRules107FromUT > m.LoopAnchorUT)
+                sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
-            var ic = CultureInfo.InvariantCulture;
             sb.Append("TF:").Append(m.LoopTrueWindowsFromUT.ToString("R", ic));
             if (m.HasEarlierClock)
                 sb.Append('/').Append(m.EarlierCadenceSeconds.ToString("R", ic))

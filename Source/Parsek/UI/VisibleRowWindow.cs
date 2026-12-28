@@ -89,6 +89,9 @@ namespace Parsek
         internal const float WidthSettleSeconds = 0.25f;
         /// <summary>The place an unmeasured row takes in the sum; it is drawn in any case.</summary>
         internal const float UnmeasuredHeight = 22f;
+        /// <summary>How much of a row's top may be out of view while its first line of text can
+        /// still be read: the label's own padding and the empty top of a line of text.</summary>
+        internal const float ReadableCut = 4f;
         private const float SameSize = 0.5f;
         private const int PruneSlack = 64;
 
@@ -172,7 +175,8 @@ namespace Parsek
         internal bool MustDrawRowMoves { get; private set; }
 
         /// <summary>The row the last <see cref="Row"/> call asked about is the topmost one
-        /// in view.</summary>
+        /// whose first line can be read. A row of which only the lower part shows is not: the
+        /// next one is. No row is while one tall row fills the whole view.</summary>
         internal bool AtFirstRowInView { get; private set; }
 
         internal void BeginPass(bool isLayout, VisibleRowPass input)
@@ -257,7 +261,7 @@ namespace Parsek
             float height = item.Height > 0f ? item.Height : UnmeasuredHeight;
             float top = y + gap;
             y = top + height;
-            AtFirstRowInView = !firstInViewPassed && y > firstInViewTop + SameSize;
+            AtFirstRowInView = !firstInViewPassed && top >= firstInViewTop - ReadableCut;
             firstInViewPassed |= AtFirstRowInView;
 
             bool draw = Decide(item, mustDraw, top, y);

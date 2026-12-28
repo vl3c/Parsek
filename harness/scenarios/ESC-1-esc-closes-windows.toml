@@ -41,7 +41,12 @@ tier = "daily"
 #     cleared, then HighLogic.LoadScene) leaves the vessel and its parts found by id. Each
 #     writes a "closed via=" state line before it asserts, so a red says what was left.
 #     Built 2026-12-22 to red on the unfixed build: the commit before the fix carries them.
-description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, both stock Esc readers carry the swallow prefix, a Parsek dialog stands in front of the Parsek windows, and backing out of a Parsek dialog with Esc leaves no control locked, no paused flight and no empty vessel id table."
+#  6. The main window keeps its height in the frames where another window used the wheel or
+#     a click (todo MAIN-WINDOW-BLINKS-WHILE-SCROLLING, `MainWindow` category, one cell). It
+#     needs no pointer: it puts Unity's window into the state such an event leaves. A probe
+#     window that hands over height zero on every pass, as the main window did, must lose
+#     its height in the same frames, so the cell cannot pass on nothing.
+description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, both stock Esc readers carry the swallow prefix, a Parsek dialog stands in front of the Parsek windows, and backing out of a Parsek dialog with Esc leaves no control locked, no paused flight and no empty vessel id table; and the MainWindow category: the main window keeps its height while another window takes the mouse wheel."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "ui", "esc-close", "ESC-1"]
 
@@ -55,7 +60,7 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  { cmd = "RunTests",   args = { category = "EscClose" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "MainWindow,EscClose" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -71,6 +76,9 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MainWindow scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MainWindowBlink_InGame: rounds=10 mainHeight=[0-9.]+ mainLowest=[0-9.]+ mainLost=0 mainReached=10 mainControl=10 probeHeight=[0-9.]+ probeLost=10",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MainWindowBlink_InGame: PASS the main window kept its height",
   "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=EscClose scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS order, press, text field, dialog, last window, main closes all",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS swallow prefixes attached",

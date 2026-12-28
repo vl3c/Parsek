@@ -18,7 +18,7 @@ namespace Parsek
         /// <see cref="FolderMissing"/> (no usable location), <see cref="FolderOk"/>,
         /// <see cref="RaceSession.ReasonOtherRace"/>, or <see cref="FolderNoRacePrefix"/> and a reason.
         /// </summary>
-        internal string Folder = FolderMissing;
+        internal string FolderName = FolderMissing;
 
         /// <summary>Why <c>players/</c> could not be listed; null when it could or was not asked for.</summary>
         internal string PlayersReason;
@@ -232,9 +232,9 @@ namespace Parsek
             var status = new RaceStatus();
             if (shared == null)
                 return status;
-            status.Folder = ReadFolderState(shared);
+            status.FolderName = ReadFolderState(shared);
             // Another race's players say nothing about this one's seats.
-            if (status.Folder == RaceSession.ReasonOtherRace)
+            if (status.FolderName == RaceSession.ReasonOtherRace)
                 return status;
 
             RacePlayerFolders folders = RacePlayerFolders.Read(shared, Session.Link.RaceId);
@@ -270,7 +270,7 @@ namespace Parsek
                 Session.Link.SiteSlot, record.HasShared, record.HasFlown);
         }
 
-        /// <summary>What <see cref="RaceStatus.Folder"/> says of a folder that has a usable location.</summary>
+        /// <summary>What <see cref="RaceStatus.FolderName"/> says of a folder that has a usable location.</summary>
         internal string ReadFolderState(IRaceSharedFolder shared)
         {
             byte[] bytes;

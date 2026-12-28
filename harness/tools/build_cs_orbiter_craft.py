@@ -76,6 +76,7 @@ Usage:
     python harness/tools/build_cs_orbiter_craft.py --variant lander --check|--write|--report
     python harness/tools/build_cs_orbiter_craft.py --variant munsci --check|--write|--report
     python harness/tools/build_cs_orbiter_craft.py --variant solar --check|--write|--report
+    python harness/tools/build_cs_orbiter_craft.py --variant tour --check|--write|--report
 
 Stdlib only; ASCII only.
 """
@@ -398,8 +399,8 @@ def build(tanks=DEFAULT_TANKS):
 # The numbers: mass, cost, per-stage delta-v, liftoff TWR.
 # ---------------------------------------------------------------------------
 
-def figures(tanks=DEFAULT_TANKS):
-    parts = layout(tanks)
+def figures(tanks=DEFAULT_TANKS, parts=None):
+    parts = layout(tanks) if parts is None else parts
     mass = sum(part_mass(p.name) for p in parts)
     cost = sum(part_cost(p.name) for p in parts)
 
@@ -2777,6 +2778,151 @@ def solar_report():
                             s["com_height"], SOLAR_DV_TO_TOUCHDOWN, s["tip_deg"]))
 
 
+# ---------------------------------------------------------------------------
+# THE TOUR VARIANT (`--variant tour`): `CS Tour Orbiter`, TOUR-2's craft.
+#
+# CS Orbiter, part for part and stage for stage, with two parts between the pod and its
+# Mk16: a Z-200 and a Probodobodyne OKTO. The Mk1 pod has one seat, a tourist takes it,
+# and a tourist does not fly a ship (decompiled ModuleCommand.UpdateControlSourceState,
+# KSP 1.12.5: a pod whose only occupant is a tourist reads TouristCrew and gives no
+# control), so the OKTO flies it. A ship without control has no way back once its charge
+# is gone, so the Z-200 flies too: 300 EC with the pod's and the OKTO's own 50 each. The
+# other parts are CS-4's proven stack (`2026-10-26_0521`: ascent, native circularization,
+# reentry and splashdown on this craft without the two parts).
+#
+# It flies from `cs-career-mun4`, where `electrics` (OKTO, Z-200) is researched and the
+# Launch Pad is at level 1; the VAB's 30 parts still bind.
+#
+# DONORS: the Z-200 is the solar variant's; the OKTO's tail is the committed LABX
+# Orbital Lab's (harness/fixtures/ships), and its node offsets are that craft's attN.
+#
+# ASSUMPTIONS A FLIGHT CAN FALSIFY: that the pod still falls shield first with 0.11 t
+# more above it, and the ascent on a liftoff thrust-to-weight of 1.20 (CS-4 flew 1.21).
+# ---------------------------------------------------------------------------
+
+TOUR_SHIP_NAME = "CS Tour Orbiter"
+TOUR_OUT = os.path.join(ROOT, "harness", "fixtures", "saves", "cs-career-mun4",
+                        "Ships", "VAB", "CS Tour Orbiter.craft")
+TOUR_OKTO_DONOR = os.path.join(ROOT, "harness", "fixtures", "ships",
+                               "LABX Orbital Lab.craft")
+TOUR_OKTO_NAME = "probeCoreOcto.v2"
+TOUR_UID_BASE = 4292000001
+TOUR_MIN_DELTA_V = 3800.0
+TOUR_MIN_LIFTOFF_TWR = 1.19
+
+NODE_OFFSET.update({
+    # LABX Orbital Lab: attN = bottom,...|-0.1870818|0 and attN = top,...|0.1870818|0
+    TOUR_OKTO_NAME: {"top": 0.1870818, "bottom": -0.1870818},
+})
+PART_CFG.update({
+    TOUR_OKTO_NAME: {"mass": 0.1, "cost": 450},  # Command/probeCoreOcto_v2
+})
+TAILS.update({
+    # <- harness/fixtures/ships/LABX Orbital Lab.craft, occurrence 0
+    TOUR_OKTO_NAME: '\tEVENTS\n\t{\n\t}\n\tACTIONS\n\t{\n\t\tToggleSameVesselInteraction\n\t\t{\n\t\t\tactionGroup = None\n\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t}\n\t\tSetSameVesselInteraction\n\t\t{\n\t\t\tactionGroup = None\n\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t}\n\t\tRemoveSameVesselInteraction\n\t\t{\n\t\t\tactionGroup = None\n\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t}\n\t}\n\tPARTDATA\n\t{\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleCommand\n\t\tisEnabled = True\n\t\thibernation = False\n\t\thibernateOnWarp = False\n\t\tactiveControlPointName = _default\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t\tMakeReferenceToggle\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t\tHibernateToggle\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleReactionWheel\n\t\tisEnabled = True\n\t\tactuatorModeCycle = 0\n\t\tauthorityLimiter = 100\n\t\tstateString = Active\n\t\tstagingEnabled = True\n\t\tWheelState = Active\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t\tCycleAction\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t\tActivate\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t\tDeactivate\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t\tToggle\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleSAS\n\t\tisEnabled = True\n\t\tstandaloneToggle = True\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleKerbNetAccess\n\t\tisEnabled = True\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t\tOpenKerbNetAction\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleDataTransmitter\n\t\tisEnabled = True\n\t\txmitIncomplete = False\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t\tStartTransmissionAction\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\tactive = False\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleCargoPart\n\t\tisEnabled = True\n\t\tbeingAttached = False\n\t\tbeingSettled = False\n\t\treinitResourcesOnStoreInVessel = False\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleScienceExperiment\n\t\tisEnabled = True\n\t\tDeployed = False\n\t\tInoperable = False\n\t\tcooldownToGo = 0\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t\tDeployAction\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t\tResetAction\n\t\t\t{\n\t\t\t\tactionGroup = None\n\t\t\t\twasActiveBeforePartWasAdjusted = False\n\t\t\t}\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleTripLogger\n\t\tisEnabled = True\n\t\tstagingEnabled = True\n\t\tEVENTS\n\t\t{\n\t\t}\n\t\tACTIONS\n\t\t{\n\t\t}\n\t\tLog\n\t\t{\n\t\t\tflight = 0\n\t\t}\n\t\tUPGRADESAPPLIED\n\t\t{\n\t\t}\n\t}\n\tRESOURCE\n\t{\n\t\tname = ElectricCharge\n\t\tamount = 50\n\t\tmaxAmount = 50\n\t\tflowState = True\n\t\tisTweakable = True\n\t\thideFlow = False\n\t\tisVisible = True\n\t\tflowMode = Both\n\t}',
+})
+
+
+def tour_layout():
+    """CS Orbiter's parts with the Z-200 and the OKTO under the Mk16."""
+    parts = layout()
+    pod, chute = parts[0], parts[1]
+    bat = _pod_battery(TOUR_UID_BASE, pod, chute)
+    off = NODE_OFFSET
+    okto = Part("okto", TOUR_OKTO_NAME, TOUR_UID_BASE + 1,
+                bat.y + off[bat.name]["top"] - off[TOUR_OKTO_NAME]["bottom"], dstg=0)
+    okto.parent = bat
+    chute.y = okto.y + off[TOUR_OKTO_NAME]["top"] - off["parachuteSingle"]["bottom"]
+    chute.pos = (0.0, chute.y, 0.0)
+    chute.parent = okto
+    bat.links = [okto.uid]
+    bat.attn = [("bottom", pod.uid, off[bat.name]["bottom"]),
+                ("top", okto.uid, off[bat.name]["top"])]
+    okto.links = [chute.uid]
+    okto.attn = [("bottom", bat.uid, off[TOUR_OKTO_NAME]["bottom"]),
+                 ("top", chute.uid, off[TOUR_OKTO_NAME]["top"])]
+    chute.attn = [("bottom", okto.uid, off["parachuteSingle"]["bottom"])]
+    return [pod, bat, okto, chute] + parts[2:]
+
+
+def tour_height(parts):
+    head = sum(NODE_OFFSET[p.name]["top"] - NODE_OFFSET[p.name]["bottom"]
+               for p in parts if p.name in (SOLAR_BATTERY_NAME, TOUR_OKTO_NAME))
+    return stack_height(parts) + head
+
+
+def tour_figures():
+    return figures(parts=tour_layout())
+
+
+def tour_build():
+    parts = tour_layout()
+    xs = [p.pos[0] for p in parts]
+    zs = [p.pos[2] for p in parts]
+    header = [
+        "ship = %s" % TOUR_SHIP_NAME,
+        "version = 1.12.5",
+        "description = TOUR-2 craft: CS Orbiter with a Z-200 and a Probodobodyne OKTO "
+        "under its Mk16, so it flies with a tourist alone in the pod. Built by "
+        "construction by harness/tools/build_cs_orbiter_craft.py --variant tour.",
+        "type = VAB",
+        "size = %s" % _vec(max(xs) - min(xs) + 1.25, tour_height(parts),
+                           max(zs) - min(zs) + 1.25),
+        "steamPublishedFileId = 0",
+        "persistentId = 2600990033",
+        "rot = 0,0,0,1",
+        "missionFlag = Squad/Flags/default",
+        "vesselType = Ship",
+    ]
+    body = [render_part(p, i) for i, p in enumerate(parts)]
+    return "\n".join(header) + "\n" + "\n".join(body) + "\n"
+
+
+def tour_problems():
+    out = []
+    parts = tour_layout()
+    f = tour_figures()
+    if f["parts"] > MUN_LIMIT_PARTS:
+        out.append("%d parts > the level-0 VAB limit %d" % (f["parts"], MUN_LIMIT_PARTS))
+    if f["mass"] > MUN_LIMIT_MASS_T or tour_height(parts) > MUN_LIMIT_HEIGHT_M:
+        out.append("over the level-1 pad limits")
+    if f["dv_total"] < TOUR_MIN_DELTA_V:
+        out.append("dv %.0f < %.0f m/s" % (f["dv_total"], TOUR_MIN_DELTA_V))
+    if f["liftoff_twr"] < TOUR_MIN_LIFTOFF_TWR:
+        out.append("liftoff TWR %.3f < %.2f" % (f["liftoff_twr"], TOUR_MIN_LIFTOFF_TWR))
+    if stage_table(parts) != stage_table(layout()):
+        out.append("stage order differs from CS Orbiter's")
+    if _donor_tail(os.path.dirname(TOUR_OKTO_DONOR), TOUR_OKTO_NAME,
+                   os.path.basename(TOUR_OKTO_DONOR), 0) != TAILS[TOUR_OKTO_NAME]:
+        out.append("the OKTO's tail differs from its donor's")
+    uids = [p.uid for p in parts]
+    if len(set(uids)) != len(uids):
+        out.append("duplicate part uid")
+    for p in parts:
+        for ref in p.links + [o for _, o, _ in p.attn] + ([p.srfn] if p.srfn else []):
+            if ref not in uids:
+                out.append("%s references undeclared %s" % (p.uid, ref))
+    return out
+
+
+def tour_check():
+    out = tour_problems()
+    if not os.path.exists(TOUR_OUT):
+        return out + ["MISSING %s - run --variant tour --write" % TOUR_OUT]
+    with open(TOUR_OUT, encoding="utf-8", newline="") as fh:
+        if fh.read() != tour_build():
+            out.append("DRIFT: %s differs from the derivation" % TOUR_OUT)
+    return out
+
+
+def tour_report():
+    f = tour_figures()
+    print("%s: %d parts, %.3f t, %.2f m, cost %.0f, dv %.0f m/s, liftoff TWR %.3f, "
+          "reentry mass %.3f t"
+          % (TOUR_SHIP_NAME, f["parts"], f["mass"], tour_height(tour_layout()), f["cost"],
+             f["dv_total"], f["liftoff_twr"], f["reentry_mass"]))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -2787,13 +2933,34 @@ def main(argv=None):
                     % DEFAULT_TANKS)
     ap.add_argument("--verify-donors", metavar="SHIPS_DIR", nargs="?",
                     const=DEFAULT_DONOR_SHIPS)
-    ap.add_argument("--variant", choices=("orbiter", "mun", "lander", "munsci", "solar"),
+    ap.add_argument("--variant", choices=("orbiter", "mun", "lander", "munsci", "solar",
+                                              "tour"),
                     default="orbiter",
                     help="orbiter = CS Orbiter (CS-4, cs-career-mc1); mun = CS Mun "
                     "Flyby (CS-5, cs-career-ts1); lander = CS Mun Lander (CS-7's first "
                     "cut, cs-career-mun2); munsci = CS Mun Science (CS-6c, "
-                    "cs-career-mun3); solar = CS Mun Solar Lander (CS-7, cs-career-mun4)")
+                    "cs-career-mun3); solar = CS Mun Solar Lander (CS-7, cs-career-mun4); "
+                    "tour = CS Tour Orbiter (TOUR-2, cs-career-mun4)")
     a = ap.parse_args(argv)
+    if a.variant == "tour" and not a.verify_donors:
+        if a.tanks != DEFAULT_TANKS:
+            ap.error("--tanks applies to the orbiter variant only")
+        if a.report:
+            tour_report()
+            return 0
+        if a.write:
+            bad = tour_problems()
+            if bad:
+                print("\n".join(bad))
+                return 1
+            with open(TOUR_OUT, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(tour_build())
+            print("wrote %s" % TOUR_OUT)
+            tour_report()
+            return 0
+        bad = tour_check()
+        print("\n".join(bad) or "OK committed craft matches the derivation")
+        return 1 if bad else 0
     if a.variant == "solar" and not a.verify_donors:
         if a.tanks != DEFAULT_TANKS:
             ap.error("--tanks applies to the orbiter variant only")

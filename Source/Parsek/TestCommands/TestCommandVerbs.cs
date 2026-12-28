@@ -27,7 +27,7 @@ namespace Parsek.TestCommands
     /// </summary>
     internal static class TestCommandVerbs
     {
-        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel + FrameProbe + CheatTeleport + MenusKey + SetVesselOrbit + RaceCommand + RaceSetup): 78 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
+        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel + FrameProbe + CheatTeleport + MenusKey + SetVesselOrbit + TrackingStationTerminate + DifficultySettings + TrackingStationWarpToSpawn + RaceCommand + RaceSetup): 81 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
         // the SET below is the authority - test_hlib's
         // test_the_implemented_verb_tuple_mirrors_the_c_sharp_initializer reads that
         // initializer out of this file and pins it against hlib.IMPLEMENTED_SEAM_VERBS as
@@ -128,12 +128,10 @@ namespace Parsek.TestCommands
             // driven run could create or operate a supply route, so every committed
             // route fixture in the suite is a HARVEST of a hand-flown session.
             // SealSlot is the Unfinished Flights per-row Seal button
-            // (UnfinishedFlightSealHandler.TrySeal), which is what closes the candidacy
-            // gate RouteCandidateFinder.IsTreeFullySealed reads; RouteCommand is the
+            // (UnfinishedFlightSealHandler.TrySeal); RouteCommand is the
             // Logistics window's Create Route button (through the shared
             // RouteCreationService funnel) plus the three row operations
             // (RouteOrchestrator.TrySendOneCycleNow / TryPause / TryActivate).
-            // Ordered so seal-then-create is the readable pair.
             "SealSlot",
             "RouteCommand",
             // (DeleteRecording, the Recordings-table per-row delete, was here from
@@ -331,7 +329,7 @@ namespace Parsek.TestCommands
             //   PartAction button=undock|decouple|controlfrom|deploy|retract|startconverter|
             //     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff
             //     (later also activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
-            //     breakpanel|breakwheel|takedata|collectall)
+            //     breakpanel|breakwheel|takedata|collectall|takeall)
             //     [part=] [converter=] [all=true] [pid=] presses one button of one part's stock
             //     right-click menu (all=true: every candidate)
             //     (ModuleDockingNode.Undock, ModuleDecouplerBase.Decouple,
@@ -535,6 +533,28 @@ namespace Parsek.TestCommands
             // TestCommandRaceSetup; TWO-PHASE on NewGame's machinery, RequiresGameLoaded (Space
             // Center only, NewGame's typed REJECTED), 300 s, world-mutating.
             "RaceSetup",
+            // TrackingStationTerminate. ADDITIVE (76 -> 77 implemented, reserved unchanged at
+            // 4): a player terminates a ship from the Tracking Station (select, Delete,
+            // confirm: SpaceTracking.OnVesselDeleteConfirm), issued IN the Tracking Station
+            // between GoToTrackingStation and LeaveTrackingStation; a Delete that is greyed
+            // refuses (tsterminate-button-locked). Contract on
+            // TestCommandTrackingStationTerminate; TWO-PHASE, RequiresGameLoaded, 60 s,
+            // world-mutating.
+            "TrackingStationTerminate",
+            // DifficultySettings. ADDITIVE (77 -> 78 implemented, reserved unchanged at 4):
+            // the career's difficulty sliders changed through stock's own mid-career dialog
+            // (DifficultyOptionsMenu, Accept), or read with no args. Contract on
+            // TestCommandDifficultySettings; a change is TWO-PHASE, a read single-phase;
+            // RequiresGameLoaded (the executor refuses outside FLIGHT and the Space Center),
+            // 60 s, world-mutating.
+            "DifficultySettings",
+            // TrackingStationWarpToSpawn. ADDITIVE (78 -> 79 implemented, reserved unchanged at
+            // 4): the player clicks a ghost's icon in the Tracking Station and presses the
+            // popup's Warp to Spawn (lane TSW-1), issued IN the Tracking Station; a greyed
+            // button refuses (tswarp-button-greyed). Contract on
+            // TestCommandTrackingStationWarpToSpawn; TWO-PHASE, RequiresGameLoaded, 60 s,
+            // world-mutating.
+            "TrackingStationWarpToSpawn",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.

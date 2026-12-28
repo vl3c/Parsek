@@ -127,7 +127,7 @@ class RoverRelayCRecordedFixtureDriftTests(unittest.TestCase):
     def test_the_seal_state_pin_holds(self):
         """The seal absence, which any create verdict's ATTRIBUTION rests on:
         `ClassifyCreateRefusal` reports the first failing gate, so an unsealed tree
-        hides the analysis behind `tree-not-sealed`."""
+        hides the analysis behind `tree-not-finished`."""
         scn = self.builder.parsek_scenario(self.lines)
         self.assertIsNotNone(scn, "no ParsekScenario node")
         problems = self.builder.verify_seal_state(self.lines, scn)
@@ -383,7 +383,7 @@ class RoverRelayCRecordedFixtureDriftTests(unittest.TestCase):
         Cycle 0: B holds 200 against a 154.4 pickup manifest (fits), and A has
         exactly 200 of LiquidFuel headroom against a 200 delivery manifest -
         a run is partial only when what fits is SHORT, so an exact fit is a full fit.
-        Cycle 1: A would be at 400/400 with no slot left, so nothing fits and the
+        Cycle 1: A would be at 400/400, so no fuel fits and the
         run is held for the destination (which is looked at first; B, down to 45.6,
         could not cover the pickup either). That is why RVR-7 drives ONE send-once,
         and why it can forbid both hold tokens."""
@@ -857,6 +857,8 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
             self.assertAlmostEqual(headroom, capacity - staged, places=9, msg=name)
             if headroom == 0.0:
                 # A full tank alone would not hold the run: the parts would fit.
+                # Cleared first, or the kits would land on A's half full stack.
+                self.assertEqual("clear", entry["inventory"], name)
                 self.assertEqual(3, entry["fill"]["slots"], name)
                 self.assertIn("Delivery write:", self._forbidden(name), name)
                 self.assertIn("Inventory store:", self._forbidden(name), name)
@@ -992,7 +994,8 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
         argument, so a divergence cannot be attributed to anything else."""
         rvr7 = load_toml(os.path.join(SCENARIOS_DIR, "RVR-7-rover-relay-c-dispatch.toml"))
         rvr9 = self.spec["RVR-9-rover-relay-c-surface-cadence.toml"]
-        self.assertEqual([], savepatch.declared_live_state(rvr9["fixture"]))
+        self.assertEqual(savepatch.declared_live_state(rvr7["fixture"]),
+                         savepatch.declared_live_state(rvr9["fixture"]))
         a = [dict(s) for s in rvr7["driver"]["steps"]]
         b = [dict(s) for s in rvr9["driver"]["steps"]]
         self.assertEqual(len(a), len(b))

@@ -514,3 +514,11 @@ min = 60.0
 [params.landedSurfaceClassMark]
 required = false
 type = "bool"
+
+# false ends the mission at the settled landed dwell with the recording RUNNING: no
+# CommitTree is sent and there is no treeCommitted row, so the spec's own steps go on with
+# the same recording (MRW-29's moonwalk) and commit it. Refused with
+# landedSurfaceClassMark = true (its mark goes out with the commit). Absent = true.
+[params.surfaceCommitEnabled]
+required = false
+type = "bool"

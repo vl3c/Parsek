@@ -331,6 +331,8 @@ forbidden = [
 # contract chain adds no
 # time to the profile - it happens inside the commit-time recalc.
 budgetSeconds = 1980
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

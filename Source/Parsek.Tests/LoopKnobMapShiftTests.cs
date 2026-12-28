@@ -422,8 +422,9 @@ namespace Parsek.Tests
         [Fact]
         public void TailAnchorAndWorldPositionReads_TakeTheStampedShift()
         {
-            Assert.Contains("ResolveBodyFixedShiftSeconds(body)",
-                EntryBody(Positioner("OrbitTailContinuity"), "Vector3d TurnContinuityAnchorBack("));
+            string tailAnchor = EntryBody(Positioner("OrbitTailContinuity"), "bool TryResolvePredictedOrbitTailContinuityAnchorWorldPosition(");
+            Assert.Equal(2, tailAnchor.Split(new[] { "turnBack.BodyFixedShiftFor(lastPoint.bodyName)" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("turnBack.AnchoredBodyFixedShiftFor(", tailAnchor);
             string world = Positioner("WorldPosition");
             // Four sample reads: checkpoint frames, Absolute, flat points, a landing-turned window's.
             Assert.Equal(4, world.Split(new[] { "worldPos, knobShift);" }, StringSplitOptions.None).Length - 1);

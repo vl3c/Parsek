@@ -193,6 +193,15 @@ namespace Parsek
                         && Instance.activeTree.BackgroundMap.ContainsKey(persistentId)));
 
         /// <summary>
+        /// True when the live flight's tree holds a recording of the vessel, a finished one
+        /// included; false off-flight.
+        /// </summary>
+        internal static bool LiveTreeRecordsVessel(RecoveredVesselIdentity identity, uint persistentId)
+            => IsLiveFlightVesselForTagging(persistentId)
+                || (Instance != null
+                    && ParsekScenario.TreeRecordsVessel(Instance.activeTree, identity, persistentId));
+
+        /// <summary>
         /// The recording of the active tree's BACKGROUND member <paramref name="persistentId"/>
         /// (the tree's vessel the player is not flying), or null off-flight, for 0 or for a
         /// vessel the tree does not background.
@@ -776,6 +785,7 @@ namespace Parsek
                 + " absorbed; its destroy is no unrecorded departure");
             // It now leaves the world with whatever vessel holds its root part.
             ParsekScenario.NoteUnrecordedDockAbsorption(from, to);
+            ParsekScenario.NoteStockFateVesselMerged(from, to, "couple");
         }
 
         private bool IsDockAbsorption(uint pid)
@@ -1298,6 +1308,8 @@ namespace Parsek
             engine.IsPlacedGroundPart = GroundPartPlacement.IsCommittedPlacedPartMember;
             // A chain seam hands the ended piece's ghost to the next piece (todo SEAM-GHOST-HANDOVER).
             engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
+            // A breakup's ending explodes only the parts no piece carries on.
+            engine.ResolvePartsCarriedOn = BreakupCarriedParts.OfEnding;
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.
@@ -1631,7 +1643,7 @@ namespace Parsek
         // after-draw hover checks and the screen clamps all read scaled-root units here.
         private void DrawFlightWindows()
         {
-            windowRect.height = 0f;
+            windowRect = ParsekUiScale.ContentSizedRequest(windowRect, Event.current.type);
             var mainWindowStyle = ui.GetMainWindowStyle();
             if (mainWindowStyle == null)
                 return;

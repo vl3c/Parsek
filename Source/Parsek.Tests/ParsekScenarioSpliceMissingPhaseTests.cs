@@ -201,6 +201,40 @@ namespace Parsek.Tests
             Assert.Single(loaded.BranchPoints);
         }
 
+        // A refreshed copy stays clean only when it is the committed copy that is on disk and the
+        // loaded recording had nothing of its own to write; the active one is always written.
+        [Theory]
+        [InlineData(3, false, false, false, false, false, false)]
+        [InlineData(0, false, false, false, false, false, true)]
+        [InlineData(3, true, false, false, false, false, true)]
+        [InlineData(3, false, true, false, false, false, true)]
+        [InlineData(3, false, false, true, false, false, true)]
+        [InlineData(3, false, false, false, true, false, true)]
+        [InlineData(3, false, false, false, false, true, true)]
+        public void Recordings_RefreshedOne_IsDirtyUnlessItIsTheCopyOnDisk(
+            int epoch, bool committedDirty, bool committedAdvancePending,
+            bool loadedDirty, bool loadedAdvancePending, bool active, bool expectDirty)
+        {
+            Recording committedB = Rec("b", 2);
+            committedB.SidecarEpoch = epoch;
+            committedB.FilesDirty = committedDirty;
+            committedB.SidecarEpochAdvancePending = committedAdvancePending;
+            Recording loadedB = Rec("b", 5);
+            loadedB.SidecarEpoch = epoch;
+            loadedB.FilesDirty = loadedDirty;
+            loadedB.SidecarEpochAdvancePending = loadedAdvancePending;
+            int spliced = 0, refreshed = 0, full = 0, preserved = 0;
+
+            ParsekScenario.SpliceMissingCommittedRecordingsPhaseSpliceAndRefreshRecordings(
+                TreeOf(loadedB), TreeOf(committedB), active ? "b" : null,
+                new List<string>(), new List<string>(),
+                ref spliced, ref refreshed, ref full, ref preserved);
+
+            Assert.Equal(1, refreshed);
+            Assert.Equal(2, loadedB.Points.Count);
+            Assert.Equal(expectDirty, loadedB.FilesDirty);
+        }
+
         [Fact]
         public void BranchPoints_NoCommittedBranchPoints_LeavesANullLoadedListNull()
         {

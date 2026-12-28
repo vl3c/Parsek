@@ -31,9 +31,14 @@ namespace Parsek.Tests.LoopRules
         internal double NowUT;
         /// <summary>How the ground of a body it lands on is timed: as the game builds every loop and route.</summary>
         internal TransitedBodyRotationMode Mode = ParsekSettings.LandingBodyAlignmentMode;
+        /// <summary>The player asked for the recorded timing (<c>ParsekSettings.forceFaithfulLoopPlayback</c>).</summary>
+        internal bool Faithful;
         /// <summary>The first recording of the ship <see cref="RuleAudit"/> follows, by the start of its id: with several ships let
         /// go by one carrier each is held to the rules by itself. Null: the one that goes to the most bodies.</summary>
         internal string AuditedShip;
+        /// <summary>What a test does to a ghost before anyone sees it (null: it is not drawn), to plant a fault that a check has
+        /// to find. The map is asked separately and never planted.</summary>
+        internal Func<ProbeGhost, double, ProbeGhost?> Planted;
 
         internal static void ResetProduct()
         {
@@ -90,6 +95,12 @@ namespace Parsek.Tests.LoopRules
                 World = world, Name = name, Trees = trees, Tree = tree, Committed = committed,
                 NowUT = tree.Recordings.Values.Max(r => r.EndUT),
             };
+        }
+
+        internal LoopFlight OnRecordedTiming(bool faithful)
+        {
+            Faithful = faithful;
+            return this;
         }
 
         /// <summary>Loops it as the player does today: switched on now, as often as it can, on true transfer windows
@@ -152,7 +163,7 @@ namespace Parsek.Tests.LoopRules
         /// on, and nothing left in the product's memory.</summary>
         internal LoopFlight Reload(double ut)
         {
-            var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut };
+            var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut, Faithful = Faithful };
             if (Route != null)
             {
                 double lasts = Unit.SpanEndUT - Unit.SpanStartUT;
@@ -233,7 +244,7 @@ namespace Parsek.Tests.LoopRules
         {
             World.BuildUT = NowUT;
             KeepSearchesOf(World);
-            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode, Faithful);
             PlaybackRows.Publish(all.Ships?.Rows);
             ships = null;
             besideStations = all.BesideStations;
@@ -282,7 +293,7 @@ namespace Parsek.Tests.LoopRules
             var of = new LoopFlight
             {
                 World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
-                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, AuditedShip = AuditedShip,
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, AuditedShip = AuditedShip, Planted = Planted,
             };
             of.SetUnit(ships[ship]);
             return of;

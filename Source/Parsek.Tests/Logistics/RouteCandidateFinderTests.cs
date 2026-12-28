@@ -62,7 +62,7 @@ namespace Parsek.Tests.Logistics
         // ---- DeriveCandidates ----
 
         [Fact]
-        public void DeriveCandidates_EligibleSealedTree_ReturnsCandidate()
+        public void DeriveCandidates_EligibleTree_ReturnsCandidate()
         {
             RecordingTree tree = BuildEligibleTree("t1");
             var candidates = RouteCandidateFinder.DeriveCandidates(
@@ -74,16 +74,64 @@ namespace Parsek.Tests.Logistics
             Assert.True(candidates[0].Analysis.IsEligible);
         }
 
+        // The usual cargo flight: the transporter undocked and was thrown away, so its half of
+        // the split can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
         [Fact]
-        public void DeriveCandidates_UnsealedTree_Skipped()
+        public void DeriveCandidates_FlightThatCanStillBeReflown_IsOffered()
         {
             RecordingTree tree = BuildEligibleTree("t1");
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            foreach (Recording rec in tree.Recordings.Values)
+                rec.MergeState = MergeState.CommittedProvisional;
 
-            var candidates = RouteCandidateFinder.DeriveCandidates(
-                new List<RecordingTree> { tree }, new List<Route>());
+            RouteCandidateFinder.DeriveCandidatesAndNearMisses(
+                new List<RecordingTree> { tree }, new List<Route>(), null,
+                out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses);
 
-            Assert.Empty(candidates);
+            Assert.Same(tree, Assert.Single(candidates).Tree);
+            Assert.Empty(nearMisses);
+            Assert.False(RouteCandidateFinder.IsTreeFullySealed(tree));
+        }
+
+        [Fact]
+        public void DeriveCandidates_FlightNotCommittedYet_Skipped()
+        {
+            RecordingTree tree = BuildEligibleTree("t1");
+            tree.Recordings["mid"].MergeState = MergeState.NotCommitted;
+
+            Assert.False(RouteCandidateFinder.IsTreeFinished(tree));
+            Assert.Empty(RouteCandidateFinder.DeriveCandidates(
+                new List<RecordingTree> { tree }, new List<Route>()));
+        }
+
+        // The refusal of a Re-Fly of a route's flight is read only when the Re-Fly starts, so a
+        // running one must keep its own flight, and no other, out of the list.
+        [Fact]
+        public void DeriveCandidates_WhileItsReFlyRuns_OnlyThatFlightIsHeldBack()
+        {
+            RecordingTree reflown = BuildEligibleTree("t-refly");
+            RecordingTree other = BuildEligibleTree("t-other");
+            var trees = new List<RecordingTree> { reflown, other };
+            var scenario = new ParsekScenario
+            {
+                ActiveReFlySessionMarker = new ReFlySessionMarker { SessionId = "s", TreeId = "t-refly" },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            try
+            {
+                RouteCandidateFinder.DeriveCandidatesAndNearMisses(trees, new List<Route>(), null,
+                    out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses);
+                Assert.Same(other, Assert.Single(candidates).Tree);
+                RouteNearMiss held = Assert.Single(nearMisses);
+                Assert.Same(reflown, held.Tree);
+                Assert.True(held.NotFinished);
+
+                scenario.ActiveReFlySessionMarker = null;
+                Assert.Equal(2, RouteCandidateFinder.DeriveCandidates(trees, new List<Route>()).Count);
+            }
+            finally
+            {
+                ParsekScenario.SetInstanceForTesting(null);
+            }
         }
 
         [Fact]
@@ -129,16 +177,16 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: the window's one sweep giving other lists than the candidate derivation, or a
-        // tree on both lists: an eligible tree, an unsealed one, a refused one and an empty one.
+        // tree on both lists: an eligible tree, an unfinished one, a refused one and an empty one.
         [Fact]
         public void OneSweep_FillsBothLists_AndLogsBothSummaries()
         {
             RecordingTree eligible = BuildEligibleTree("t-ok");
-            RecordingTree unsealed = BuildEligibleTree("t-open");
-            unsealed.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            RecordingTree unfinished = BuildEligibleTree("t-open");
+            unfinished.Recordings["mid"].MergeState = MergeState.NotCommitted;
             RecordingTree refused = BuildUntrackedGainTree("t-refused");
             var trees = new List<RecordingTree>
-                { eligible, null, unsealed, refused, new RecordingTree { Id = "t-empty" } };
+                { eligible, null, unfinished, refused, new RecordingTree { Id = "t-empty" } };
             var lines = new List<string>();
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => lines.Add(line);
@@ -147,11 +195,11 @@ namespace Parsek.Tests.Logistics
                 out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses);
 
             Assert.Same(eligible, Assert.Single(candidates).Tree);
-            Assert.Equal(new[] { unsealed, refused }, nearMisses.ConvertAll(n => n.Tree));
-            Assert.True(nearMisses[0].NotSealed);
+            Assert.Equal(new[] { unfinished, refused }, nearMisses.ConvertAll(n => n.Tree));
+            Assert.True(nearMisses[0].NotFinished);
             Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, nearMisses[1].Status);
-            Assert.Contains(lines, l => l.Contains("DeriveCandidates: trees=5 candidates=1 notSealed=2 ineligible=1"));
-            Assert.Contains(lines, l => l.Contains("DeriveNearMisses: trees=5 nearMisses=2 notSealed=1 ineligible=1"));
+            Assert.Contains(lines, l => l.Contains("DeriveCandidates: trees=5 candidates=1 notFinished=2 ineligible=1"));
+            Assert.Contains(lines, l => l.Contains("DeriveNearMisses: trees=5 nearMisses=2 notFinished=1 ineligible=1"));
         }
 
         // catches (M1, D7): a sealed tree whose root proves neither a KSC launch
@@ -173,7 +221,7 @@ namespace Parsek.Tests.Logistics
 
             Assert.Empty(candidates);
             RouteNearMiss nm = Assert.Single(nearMisses);
-            Assert.False(nm.NotSealed);
+            Assert.False(nm.NotFinished);
             Assert.Equal(RouteAnalysisStatus.UndockedStartOrigin, nm.Status);
         }
 
@@ -201,7 +249,7 @@ namespace Parsek.Tests.Logistics
 
                 Assert.Empty(candidates);
                 RouteNearMiss nm = Assert.Single(nearMisses);
-                Assert.False(nm.NotSealed);
+                Assert.False(nm.NotFinished);
                 Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, nm.Status);
                 Assert.Equal("Ore: 120.0 gained, 0.0 harvested", nm.RejectDetail);
                 Assert.Contains(lines, l =>

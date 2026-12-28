@@ -126,8 +126,8 @@ namespace Parsek.Tests.Race
                     Assert.False(Load(lane, "fresh-career"));
                     break;
                 case Unscored:
-                    mods.Add(new RaceInstalledMod { Folder = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true });
-                    mods.Add(new RaceInstalledMod { Folder = "ProbesBeforeCrew", Title = "Probes Before Crew", Version = "2.93", IsGameplay = true });
+                    mods.Add(new RaceInstalledMod { FolderName = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true });
+                    mods.Add(new RaceInstalledMod { FolderName = "ProbesBeforeCrew", Title = "Probes Before Crew", Version = "2.93", IsGameplay = true });
                     seen.Nodes.RemoveAt(0);
                     Assert.False(Load(lane, "fresh-career"));
                     break;

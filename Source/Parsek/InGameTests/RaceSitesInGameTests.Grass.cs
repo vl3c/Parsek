@@ -19,7 +19,7 @@ namespace Parsek.InGameTests
                 return;
             }
             foreach (SiteRow site in Rows)
-                CheckGrass(site == HomeSite ? SpaceCenter.Instance.GetComponentInParent<PQSCity>().gameObject : Copy(site.Slot), site);
+                CheckGrass(site == HomeSite ? SpaceCenter.Instance.GetComponentInParent<PQSCity>().gameObject : Copy(site.SiteSlot), site);
         }
 
         [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,
@@ -51,9 +51,9 @@ namespace Parsek.InGameTests
                 if (!right && wrong == null)
                     wrong = r.name + " has " + last + ", want " + (site.HasGrassTint ? want.ToString() : "nothing laid over it");
             });
-            ParsekLog.Info(Tag, "Grass: slot=" + site.Slot + " on " + center.name + " plates=" + plates + " last=" + last);
-            InGameAssert.IsTrue(plates >= FewestPlates, "grass plates at site " + site.Slot + ": " + plates);
-            InGameAssert.IsTrue(wrong == null, "the grass at site " + site.Slot + ": " + wrong);
+            ParsekLog.Info(Tag, "Grass: slot=" + site.SiteSlot + " on " + center.name + " plates=" + plates + " last=" + last);
+            InGameAssert.IsTrue(plates >= FewestPlates, "grass plates at site " + site.SiteSlot + ": " + plates);
+            InGameAssert.IsTrue(wrong == null, "the grass at site " + site.SiteSlot + ": " + wrong);
         }
     }
 }

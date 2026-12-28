@@ -949,6 +949,7 @@ namespace Parsek.Tests
                     "private void HandleRewindOnLoad("),
                 "HandleRewindOnLoadPhaseStripFutureVessels();",
                 "ApplyRewindVesselHolds(RewindContext.RewindAdjustedUT);",
+                "RemoveWaitingShipsTheHoldMissed(",
                 "ApplyRestoredWorldStaleVessels(",
                 "ApplyUnrecordedWorldVessels(",
                 "ReconcileSpawnStateAfterStrip(",

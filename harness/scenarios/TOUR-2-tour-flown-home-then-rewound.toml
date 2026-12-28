@@ -1,0 +1,241 @@
+schema = 1
+# =====================================================================================
+# TOUR-2: A TOURIST IS FLOWN TO ORBIT AND HOME, THE TOUR PAYS, AND THE PLAYER REWINDS TO THE LAUNCH.
+#
+# WHAT NO LANE PLAYS (checked 2026-12-27 over every committed spec). No lane completes a
+# tourism contract: TOUR-1 cancels its tour, and the contract lanes that cross a completion
+# after a rewind (CRP-1, CPR-1, RW-17) complete a part test or a World-Firsts goal, which end
+# in the air. A tour ends at the RECOVERY of the ship, in two payments (the destination in
+# flight, the tour itself at the recovery), and stock then sends the tourist home for good.
+#
+# WHAT A PLAYER DOES. He accepts a tour of Kerbin orbit, puts the tourist alone in the pod of
+# a ship with a probe core, flies it to orbit and back, recovers it and is paid. Then he
+# rewinds to the launch. The tour is open again, the tourist is held for the flight that is
+# still to come, and he may not ride another ship meanwhile. When the clock passes the
+# recovery the tour is done and has paid once.
+#
+# WHAT COULD BREAK, AND WHERE.
+#   - The rewind leaves a payment in the pools, or the crossing pays one of the three rows
+#     (destination 3250 funds, tour 9750 funds, contract 20 reputation before stock's curve)
+#     twice or not at all: LedgerOrchestrator, ContractsModule.
+#   - The live contract is not closed at the crossing, so the player could fly and be paid for
+#     it again: KspStatePatcher.ContractRemoval (MirrorCommittedContractOutcomes).
+#   - The tourist is freed while the timeline still has him aboard, or comes back as hired crew
+#     or with a stand-in: KerbalsModule.Walk, VesselSpawner.CrewRoster.
+#
+# THE HOST, `cs-career-mun4`: career, UT 185734, funds 157546.18, reputation 115, Orbit and
+# Kerbin/ReturnFromOrbit already reached (CS-4), so the flight should earn no milestone. It
+# offers TourismContract 416f0fad: tourist Jebbro Kerman, one stop, Kerbin orbit; the figures
+# above are its own `values`. In the save he is `Unowned`; stock's accept makes him a Tourist
+# and Available (decompiled TourismContract.OnAccepted).
+#
+# THE CRAFT, `CS Tour Orbiter` (harness/tools/build_cs_orbiter_craft.py --variant tour, gate
+# harness/lib/test_cs_orbiter_craft.py): CS-4's proven CS Orbiter plus a Z-200 and an OKTO
+# above the pod. A tourist gives a pod no control (decompiled ModuleCommand), so the OKTO
+# flies it. 27 parts, 6582 funds, 3877 m/s, liftoff thrust-to-weight 1.20.
+#
+# THE FLIGHT is CS-4's, parameter for parameter (`2026-10-26_0521`, 773 s of mission).
+#
+# THE TOURIST AFTER THE CROSSING. Stock removes a toured tourist from the roster at the
+# recovery; the lane pins that before the rewind. After the crossing Parsek closes the contract
+# without stock's end-of-contract code, so nothing removes him again: by the code he stays in
+# the roster, a Tourist marked Assigned, aboard nothing (todo TOURIST-LEFT-AFTER-REWOUND-TOUR).
+# The lane pins what holds in both cases, that he can not be seated, and accepts either refusal
+# (`kerbal-already-assigned` today, `unknown-kerbal` once he is removed). The saves tour2-03
+# and persistent answer it by hand.
+#
+# GUESSES THE FIRST FLIGHT CONFIRMS:
+#   - the pod falls shield first with 0.11 t more on its nose, and the ascent holds as CS-4's;
+#   - no milestone pays, so the reputation stays 115.00 until the recovery row;
+#   - the recordings count: CS-4's flight added 6, so 34 + 6 = 40;
+#   - the editor's crew list shows the tourist after the accept (decompiled
+#     BaseCrewAssignmentDialog.CreateAvailList lists Tourist, Available).
+#
+# FAST-LANE CHECKLIST: (1) no lane has a tour in flight to add this to; CS-4 flies the same
+# ascent on another save with a pilot; (2) waits are explicit UTs, on rails at the Space Center
+# except the last minute; (3) no dwell keys; (4) burns at 1x, the mission's own; (5) no b5
+# coast; (6) a refused seat or launch ends the lane before the ascent, and the mission's own
+# gates end a bad one; `[retry] once` as on CS-4, for MechJeb's ascent; (7) the count is a
+# window; (8) wall about 1150 s (CS-4 860 s, plus a rewind, one more editor visit and about
+# 1900 s of rails time), so operator; (9) run tools/flight_efficiency.py after the first green.
+#
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1142`, 982 s).
+# =====================================================================================
+id = "TOUR-2-tour-flown-home-then-rewound"
+tier = "operator"
+description = "A tour is flown to the end and rewound: on cs-career-mun4 the player accepts a Kerbin orbit tour, flies the tourist alone in a probe-driven pod to orbit and back, recovers and is paid, then rewinds to the launch. The tour is open again and unpaid, the tourist is held as a passenger and can not be seated in another ship; when the clock passes the recovery the contract is closed, every reward is back once, and the career equals KSP's own save."
+instanceProfile = "stock-tree"
+tags = ["TOUR-2", "tourist", "contracts", "contract-complete", "career", "kerbals", "ledger", "rewind",
+        "rewind-to-launch", "editor", "mechjeb", "orbit", "reentry", "recovery", "auto-commit",
+        "ground-truth", "ingame-batch", "timeline-ops", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind    = "autopilot"
+mission = "b4_reentry_career"
+
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "true" },        expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  # The tour, accepted well before the launch the rewind goes back to.
+  { cmd = "WarpToUT",       args = { ut = "185760", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "416f0fad-aba6-46d1-9bc5-115ce30c0809" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "185840", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # The tourist alone in the pod; the seat is emptied first (the dialog's own Clear).
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Tour Orbiter" },        expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Jebbro Kerman" },   expect = "OK", budget = 60 },
+  { cmd = "LaunchFromEditor",                                     label = "tour",          expect = "OK", budget = 180 },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 2100 },
+  { cmd = "MissionMark",    args = { label = "tour2-home" },                               expect = "OK" },
+
+  # The recovery ends the tour and leaves the flight; the tree commits by itself.
+  { cmd = "Recover",        args = { pid = "${tour.pid}" },                                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "tour2-recovered" }, label = "rec",           expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "REJECTED" },
+  { cmd = "SaveGame",       args = { name = "tour2-01-recovered" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "tour2-before-rewind" },                      expect = "OK" },
+
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "tour2-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "tour2-02-rewound" },                         expect = "OK", budget = 120 },
+
+  # Held: he may not ride another ship while his flight is still to come.
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Jebbro Kerman" },   expect = "REJECTED", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "editor", act = "close" },                    expect = "OK", budget = 120 },
+
+  # A minute before the recovery nothing has paid; a minute after, everything has, once.
+  { cmd = "WarpToUT",       args = { ut = "${rec.ut-60}", maxRate = "100" },               expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "tour2-before-crossing" },                    expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${rec.ut+60}", maxRate = "10" },                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "tour2-crossed" },                            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "tour2-03-crossed" },                         expect = "OK", budget = 120 },
+
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Jebbro Kerman" },   expect = "REJECTED", budget = 60 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "${rec.ut+100}" },                               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# CS-4's values, unchanged (thresholds and budgets, never a golden trajectory).
+[driver.missionParams]
+targetApoapsisMeters      = 80000
+targetPeriapsisMeters     = 80000
+apoErrorMeters            = 5000
+periErrorMeters           = 5000
+ascentTimeoutSeconds      = 420
+circularizeTimeoutSeconds = 300
+deorbitPeriapsisMeters    = 25000
+retroSettleSeconds        = 10
+warpAboveAltMeters        = 70000
+warpHopSeconds            = 120
+chuteDeployAltMeters      = 12000
+reentryStageCount         = 1
+deorbitTimeoutSeconds     = 600
+reentryTimeoutSeconds     = 3600
+descentTimeoutSeconds     = 900
+landedSituations          = ["LANDED", "SPLASHED"]
+circularizeMode           = "native"
+circTargetPeriapsisMeters = 75000
+circPeriapsisDebounceFrames = 2
+circStartVerticalSpeedMps = 30
+circPitchGainDegPerMps    = 0.5
+circPitchMinDeg           = -10
+circPitchMaxDeg           = 45
+headingDeg                = 90
+circIgniteFrames          = 20
+mjEngageConfirmFrames     = 20
+autostageLimit            = 2
+skipCircularization       = true
+ascentType                = 0
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D8  = ["kerbals", "contracts"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED (header): 34 + 6. The first flight pins it.
+count = { min = 38, max = 43 }
+
+[expectations.logContracts]
+required = [
+  # --- the tour is accepted and the tourist flies alone ---
+  "kscaction action=accept-contract target=416f0fad-aba6-46d1-9bc5-115ce30c0809 applied=true",
+  "kscaction action=assign-crew target=Jebbro Kerman applied=true [\\s\\S]*?launchfromeditor start ship=CS Tour Orbiter parts=27 site=LaunchPad crew=1 ",
+  # --- the destination pays in flight, the tour and the contract at the recovery ---
+  "launchfromeditor complete scene=FLIGHT vessel=CS Tour Orbiter (?:(?!MISSIONMARK label=tour2-home )[\\s\\S])*?Game state: ContractParameterCompleted '[^\\r\\n]*' param=[^\\r\\n]*\\(funds=3250, ",
+  "MISSIONMARK label=tour2-home (?:(?!MISSIONMARK label=tour2-before-rewind )[\\s\\S])*?Game state: ContractParameterCompleted '[^\\r\\n]*' param=[^\\r\\n]*\\(funds=9750, ",
+  "MISSIONMARK label=tour2-home (?:(?!MISSIONMARK label=tour2-before-rewind )[\\s\\S])*?Game state: ContractCompleted '[^\\r\\n]*' \\(funds=0, rep=20, ",
+  # --- stock sends him home ---
+  "MISSIONMARK label=tour2-home (?:(?!MISSIONMARK label=tour2-before-rewind )[\\s\\S])*?Game state: CrewRemoved 'Jebbro Kerman'",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\S+ rep=1(?!15\\.00)[1-4][0-9]\\.[0-9]{2} (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tour2-before-rewind ",
+  # --- the rewind takes the reward back and holds him as a passenger ---
+  "MISSIONMARK label=tour2-before-rewind [\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=tour2-rewound ut=1858[0-9]{2}\\.",
+  "MISSIONMARK label=tour2-before-rewind (?:(?!MISSIONMARK label=tour2-before-crossing )[\\s\\S])*?Tourist hold: 'Jebbro Kerman' held until ",
+  "MISSIONMARK label=tour2-rewound (?:(?!MISSIONMARK label=tour2-before-crossing )[\\s\\S])*?kscaction refused action=assign-crew reason=(?:kerbal-already-assigned|blocked-committed) target=Jebbro Kerman",
+  "MISSIONMARK label=tour2-before-rewind [\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=\\S+ rep=115\\.00 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tour2-before-crossing ",
+  # --- the crossing closes the contract and gives every reward back once ---
+  "MISSIONMARK label=tour2-before-crossing (?:(?!MISSIONMARK label=tour2-crossed )[\\s\\S])*?filed ended contract 416f0fad-aba6-46d1-9bc5-115ce30c0809 [^\\r\\n]* as Completed ",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tour2-before-rewind [\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tour2-crossed ",
+  # --- he is still not for hire or for seating ---
+  "MISSIONMARK label=tour2-crossed [\\s\\S]*?kscaction refused action=assign-crew reason=(?:kerbal-already-assigned|unknown-kerbal) target=Jebbro Kerman",
+  # --- the career against KSP's own save ---
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warptout refused",
+  "invokerewindtolaunch refused",
+  # Stock pays the tour a second time, or the closing goes wrong.
+  "MISSIONMARK label=tour2-rewound [\\s\\S]*Game state: Contract(?:Parameter)?Completed '[^\\r\\n]*' [^\\r\\n]*\\(funds=(?:0, rep=20|3250|9750), ",
+  "MISSIONMARK label=tour2-rewound [\\s\\S]*Complete: contractId='416f0fad-aba6-46d1-9bc5-115ce30c0809' effective=false",
+  "could not file ended contract",
+  "Game state: ContractFailed ",
+  # The tourist as hired crew, with a slot or a stand-in, or lost.
+  "Created missing (?:crew|tourist) 'Jebbro Kerman'",
+  "Created slot for 'Jebbro Kerman'",
+  "for slot 'Jebbro Kerman' depth",
+  "Game state: CrewHired 'Jebbro Kerman'",
+  "Game state: CrewStatusChanged 'Jebbro Kerman' [^\\r\\n]*(?:Dead|Missing)",
+  "\\[TakeBack\\] Took back ",
+  "take-back shortfall",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "result: hardFailures=[1-9]",
+]
+
+[runtime]
+# The mission 2100, the load and the rewind 300 each, the batch 540, two launches 180, the recovery,
+# three editor visits with their crew screen, six waits and four saves 120 each, the fast verbs.
+budgetSeconds = 6300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

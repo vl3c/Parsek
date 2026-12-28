@@ -20,7 +20,8 @@ namespace Parsek
             out string anchorSource,
             bool useCache = true,
             GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn),
-            Vector3d orbitJoin = default(Vector3d))
+            Vector3d orbitJoin = default(Vector3d),
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             weightedOffset = Vector3d.zero;
             rawOffset = Vector3d.zero;
@@ -40,6 +41,8 @@ namespace Parsek
             if (weight <= 1e-6)
                 return false;
 
+            // A loop turns the point by the offset of each launch, so what one launch measured is not the next one's.
+            useCache &= !turnBack.IsActive;
             string cacheKey = BuildPredictedOrbitTailContinuityCacheKey(traj, segment, anchorUT);
             bool cacheHit = false;
             if (useCache
@@ -54,7 +57,7 @@ namespace Parsek
             else
             {
                 if (!TryResolvePredictedOrbitTailContinuityAnchorWorldPosition(
-                        traj, out Vector3d anchorWorld, out double resolvedAnchorUT, out anchorSource))
+                        traj, turnBack, playbackUT, out Vector3d anchorWorld, out double resolvedAnchorUT, out anchorSource))
                 {
                     return false;
                 }
@@ -150,8 +153,14 @@ namespace Parsek
             return playbackUT <= lastPointUT + blendSeconds + 1e-6;
         }
 
+        /// <summary>
+        /// The place in space the last recorded point was at, at its own time: its samples give a place over
+        /// the ground, which <see cref="ContinuityAnchorInSpace"/> takes back to that time.
+        /// </summary>
         private bool TryResolvePredictedOrbitTailContinuityAnchorWorldPosition(
             IPlaybackTrajectory traj,
+            LoopTurnBack turnBack,
+            double playbackUT,
             out Vector3d anchorWorld,
             out double anchorUT,
             out string source)
@@ -189,6 +198,8 @@ namespace Parsek
                                     out anchorWorld))
                             {
                                 source = "relative-body-fixed-primary";
+                                anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT - anchorUT,
+                                    turnBack.AnchoredBodyFixedShiftFor(GhostPlaybackLogic.TurnBackAnchorKey(section), lastPoint.bodyName));
                                 return true;
                             }
                         }
@@ -213,7 +224,8 @@ namespace Parsek
                                 out anchorWorld))
                         {
                             source = "absolute-section";
-                            anchorWorld = TurnContinuityAnchorBack(lastPoint.bodyName, anchorWorld);
+                            anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT - anchorUT,
+                                turnBack.BodyFixedShiftFor(lastPoint.bodyName));
                             return true;
                         }
                     }
@@ -226,7 +238,8 @@ namespace Parsek
             if (TryResolveTrajectoryPointWorldPosition(lastPoint, out anchorWorld))
             {
                 source = "flat-point";
-                anchorWorld = TurnContinuityAnchorBack(lastPoint.bodyName, anchorWorld);
+                anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT - anchorUT,
+                    turnBack.BodyFixedShiftFor(lastPoint.bodyName));
                 return true;
             }
 
@@ -234,23 +247,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A loop's body-fixed continuity anchor, turned like the recorded stretch it ends
-        /// (ResolveBodyFixedShiftSeconds: the replay offset on an orbit-only body, else the phasing
-        /// knob's shift, which the ground-ending tail turn carries too), so the offset it measures
-        /// against the conic is the original flight's. Identity outside a loop and, without a
-        /// retimed coast, on every other body.
+        /// A place over the ground as it stands in this frame, taken back to where it was in space
+        /// <paramref name="secondsAgo"/> earlier: the conic is read at the point's own time, and the ground has
+        /// turned since (176 m each second at Kerbin's surface), by a different amount for every ghost that asks
+        /// first at another delay. A loop adds <paramref name="drawnShift"/>, the turn the recorded stretch before the
+        /// tail is drawn with, so the offset it measures against the conic is the original flight's.
         /// </summary>
-        private Vector3d TurnContinuityAnchorBack(string bodyName, Vector3d anchorWorld)
-        {
-            if (!activeLoopTurnBack.IsActive)
-                return anchorWorld;
-            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-            BodyFixedTurn shift = ResolveBodyFixedShiftSeconds(body);
-            if (shift.IsNone
-                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
-                return anchorWorld;
-            return turn.Apply(body.position, anchorWorld);
-        }
+        private static Vector3d ContinuityAnchorInSpace(
+            string bodyName, Vector3d groundWorld, double secondsAgo, BodyFixedTurn drawnShift)
+            => TurnWorldPositionAboutBody(bodyName, drawnShift.WithSeconds(drawnShift.Seconds + secondsAgo), groundWorld);
 
         /// <summary>
         /// Whether the continuity offset may read the last flat point as lat/lon/alt when the

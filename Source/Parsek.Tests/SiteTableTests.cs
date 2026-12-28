@@ -27,7 +27,7 @@ namespace Parsek.Tests
         [Fact]
         public void OneRowPerSeat_AndAnUnknownIdHasNone()
         {
-            Assert.Equal(Enumerable.Range(0, RaceLinkCodec.MaxSiteSlot + 1), Rows.Select(r => r.Slot));
+            Assert.Equal(Enumerable.Range(0, RaceLinkCodec.MaxSiteSlot + 1), Rows.Select(r => r.SiteSlot));
             Assert.Null(SiteTable.Get("kerbin-equator-2"));
             Assert.Null(SiteTable.Get(null));
         }
@@ -72,9 +72,9 @@ namespace Parsek.Tests
         {
             foreach (SiteRow r in SiteTable.Get(RaceFormat.SiteTableKerbinEquator1))
             {
-                Assert.Equal(r.Slot != 0, r.HasGrassTint);
+                Assert.Equal(r.SiteSlot != 0, r.HasGrassTint);
                 foreach (float channel in new[] { r.GrassRed, r.GrassGreen, r.GrassBlue })
-                    Assert.InRange(channel, r.Slot == 0 ? 1f : 0.5f, r.Slot == 0 ? 1f : 0.8f);
+                    Assert.InRange(channel, r.SiteSlot == 0 ? 1f : 0.5f, r.SiteSlot == 0 ? 1f : 0.8f);
             }
         }
 

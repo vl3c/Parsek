@@ -105,7 +105,7 @@ namespace Parsek
             .With("PARACHUTE", new PublicKeys("parachuteName", "baseParachuteName", "capName",
                 "preDeploymentAnimation", "deploymentAnimation", "preDeploymentSpeed", "deploymentSpeed",
                 "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
-                "referenceDiameter", "canopyCount", "depState"))
+                "referenceDiameter", "canopyCount", "depState", "time"))
             .With("CHUTE", new PublicKeys("chuteID", "modelID"))
             .With(StoredParts, new PublicKeys().With("STOREDPART", new PublicKeys("partName")));
 

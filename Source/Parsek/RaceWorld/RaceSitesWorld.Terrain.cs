@@ -45,7 +45,7 @@ namespace Parsek
             foreach (SiteRow site in sites)
             {
                 // Not a copy of the stock object: whatever else hangs on that would come along.
-                var go = new GameObject(PatchName + site.Slot.ToString(CultureInfo.InvariantCulture));
+                var go = new GameObject(PatchName + site.SiteSlot.ToString(CultureInfo.InvariantCulture));
                 patches.Add(go);
                 go.transform.SetParent(sphere.transform, false);
                 RaceSitePatch patch = go.AddComponent<RaceSitePatch>();
@@ -58,7 +58,7 @@ namespace Parsek
                 patch.absoluteOffset = stock.absoluteOffset + site.HeightAboveStockMeters;
                 ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                     "Ground laid: slot={0} position={1:F1},{2:F1},{3:F1} angle={4:F4} offset={5:F2}",
-                    site.Slot, patch.position.x, patch.position.y, patch.position.z, patch.angle, patch.absoluteOffset));
+                    site.SiteSlot, patch.position.x, patch.position.y, patch.position.z, patch.angle, patch.absoluteOffset));
             }
             return ReadTerrainParts(sphere);
         }

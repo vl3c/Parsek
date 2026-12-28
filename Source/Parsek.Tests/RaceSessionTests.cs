@@ -334,7 +334,7 @@ namespace Parsek.Tests
         public void NoFolder()
         {
             RaceStatus status = RaceSession.Open(Link(), new InMemoryRaceFolder()).Runtime.ReadStatus(false);
-            Assert.Equal("missing", status.Folder);
+            Assert.Equal("missing", status.FolderName);
             Assert.Empty(status.Seats);
             Assert.Null(status.Clash);
         }
@@ -346,7 +346,7 @@ namespace Parsek.Tests
             RaceSession session = RaceSession.Open(Link(), WholeLocal().With("local.cfg", LocalCfg(sharedFolder: gone)));
             Assert.True(session.HasFolder);
             RaceStatus status = session.Runtime.ReadStatus(false);
-            Assert.Equal("no-race:not-found", status.Folder);
+            Assert.Equal("no-race:not-found", status.FolderName);
             Assert.Equal("not-found", status.PlayersReason);
         }
 
@@ -357,7 +357,7 @@ namespace Parsek.Tests
             RaceStatus status = Status(Shared()
                 .WithPlayer(PlayerCfg(PlayerId('a'), "Bob", 1, 1, "2026-12-22T18:00:00Z"))
                 .WithPlayer(PlayerCfg(name: "Old name", look: 0, slot: 0)), look: 2);
-            Assert.Equal("ok", status.Folder);
+            Assert.Equal("ok", status.FolderName);
             Assert.Null(status.PlayersReason);
             Assert.Equal("a:1:1 f:2:2", Seats(status));
             Assert.Equal("Vera", status.Seats[1].DisplayName);
@@ -447,7 +447,7 @@ namespace Parsek.Tests
         {
             InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg(OtherRace)).WithPlayer(PlayerCfg());
             RaceStatus status = Status(shared);
-            Assert.Equal("other-race", status.Folder);
+            Assert.Equal("other-race", status.FolderName);
             Assert.Empty(status.Seats);
             Assert.Equal(new[] { "race.cfg" }, shared.Reads);
         }

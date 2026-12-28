@@ -57,9 +57,10 @@ namespace Parsek
         /// </summary>
         internal static string FormatEndPosition(Recording rec, string parentVesselName = null)
         {
-            if (!rec.TerminalStateValue.HasValue)
+            if (!rec.TerminalStateValue.HasValue || RecordingChainQueries.EndingWasFlownPast(rec))
             {
-                // No terminal state (chain mid-segment or interior tree recording).
+                // No terminal state (chain mid-segment or interior tree recording), or a predicted
+                // one the ship flew on from.
                 // Fallback: display body path -> SegmentBodyName -> last trajectory point body -> StartBodyName.
                 string segBody = RecordingSegmentLabels.GetSegmentBodyDisplayLabel(rec);
 
@@ -97,6 +98,8 @@ namespace Parsek
                 case TerminalState.Disassembled:
                     return !string.IsNullOrEmpty(body) ? "Disassembled, " + body : "Disassembled";
                 case TerminalState.SubOrbital:
+                    if (EscapingEnding.Is(rec))
+                        return EscapeTrajectoryTerminal.EndingWord + " " + rec.TerminalOrbitBody;
                     return !string.IsNullOrEmpty(body) ? "Sub-orbital, " + body : "Sub-orbital";
                 case TerminalState.Boarded:
                     return !string.IsNullOrEmpty(parentVesselName)

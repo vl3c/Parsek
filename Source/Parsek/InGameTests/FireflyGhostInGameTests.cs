@@ -239,8 +239,13 @@ namespace Parsek.InGameTests
                 // Heat shield first, seen from the side: the trails run up the screen, the real
                 // ship on the left and its ghost on the right.
                 Vector3 Flow() => -real.transform.up;
-                Vector3 Side() => real.transform.right;
-                Vector3 Toward() => real.transform.forward;
+                // Seen away from the planet: it moves behind the two between the dark picture and the lit
+                // one, and that change would count as the light of the one in front of it.
+                Vector3 view = real.transform.InverseTransformDirection(FireflyGhostCompare.ViewAwayFrom(
+                    real.transform.up, real.transform.forward,
+                    (Vector3)(body.position - (Vector3d)real.transform.position)));
+                Vector3 Toward() => real.transform.TransformDirection(view);
+                Vector3 Side() => Vector3.Cross(real.transform.up, Toward());
                 void Frame(float separation, float distance, float lift)
                 {
                     cameraFocus = real.transform;
@@ -562,6 +567,18 @@ namespace Parsek.InGameTests
     /// <summary>The pure half of <see cref="FireflyGhostInGameTests"/>.</summary>
     internal static class FireflyGhostCompare
     {
+        /// <summary>
+        /// The way to look at a ship from the side with the planet as far behind the camera as it goes.
+        /// <paramref name="fallback"/> (at right angles to <paramref name="up"/>) where the ship points straight
+        /// at or away from it, since every side view is the same then.
+        /// </summary>
+        internal static Vector3 ViewAwayFrom(Vector3 up, Vector3 fallback, Vector3 toPlanet)
+        {
+            Vector3 across = toPlanet.normalized;
+            across -= up * Vector3.Dot(across, up);
+            return across.magnitude < 0.05f ? fallback : -across.normalized;
+        }
+
         /// <summary>
         /// The light the fire added to the left half (the real ship) and the right half (its
         /// ghost) of the frame: the mean rise of each pixel's brightest channel over the dark

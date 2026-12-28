@@ -1042,6 +1042,8 @@ class ShellTests(unittest.TestCase):
 
 
 class SchemaAndSpecTests(unittest.TestCase):
+    # B13 ends at its landing; the return lanes leave LANDED-SETTLE for their own moonwalk.
+    B13_ONLY_KEYS = {"surfaceCommitEnabled"}
     OWN_KEYS = set(SURFACE_PARAMS) | {"evaKerbalName", "ascentCoastWheelRelease",
                                       "evaRagdollRecoverSeconds",
                                       "evaRecoverConfirmFrames",
@@ -1058,6 +1060,9 @@ class SchemaAndSpecTests(unittest.TestCase):
         b13 = _schema("b13_mun_landing")["params"]
         for source in (mor, b13):
             for key, decl in source.items():
+                if key in self.B13_ONLY_KEYS:
+                    self.assertNotIn(key, mine)
+                    continue
                 self.assertEqual(decl, mine.get(key), key)
         self.assertEqual(self.OWN_KEYS, set(mine) - set(mor) - set(b13))
 

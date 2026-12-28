@@ -24,7 +24,7 @@ namespace Parsek
     internal class RaceGameMod
     {
         /// <summary>Its folder under <c>GameData</c> (<see cref="RaceModCatalog.FolderOf"/>): what makes two copies one mod.</summary>
-        internal string Folder;
+        internal string FolderName;
         internal string Title;
         internal string Version;
     }
@@ -179,7 +179,7 @@ namespace Parsek
 
         internal static T Find<T>(IEnumerable<T> mods, string folder) where T : RaceGameMod
         {
-            return mods.FirstOrDefault(m => string.Equals(m.Folder, folder, StringComparison.OrdinalIgnoreCase));
+            return mods.FirstOrDefault(m => string.Equals(m.FolderName, folder, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>The name and the version of a KSP-AVC <c>.version</c> file; false when it says no version.</summary>

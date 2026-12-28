@@ -357,7 +357,7 @@ namespace Parsek.InGameTests
             List<RaceInstalledMod> mods = RaceModProbe.Read().FindAll(m => m.IsGameplay && !m.IsTestTool);
             DialogGUIToggle relaxed = Toggle(RaceSetupText.OthersUnscored), strict = Toggle(RaceSetupText.OthersRefused);
             List<DialogGUIToggle> ticks = Ticks().FindAll(t => t != relaxed && t != strict);
-            ParsekLog.Info(Tag, "mods page: rows=" + ticks.Count + " mods=" + string.Join(",", mods.Select(m => m.Folder).ToArray()));
+            ParsekLog.Info(Tag, "mods page: rows=" + ticks.Count + " mods=" + string.Join(",", mods.Select(m => m.FolderName).ToArray()));
             InGameAssert.AreEqual(mods.Count, ticks.Count, "one tick for each gameplay mod");
             InGameAssert.IsTrue(ticks.All(t => t.toggle.isOn), "every mod is ticked at first");
             InGameAssert.IsTrue(relaxed.toggle.isOn && !strict.toggle.isOn, "others can play without scoring at first");

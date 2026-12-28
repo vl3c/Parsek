@@ -479,6 +479,14 @@ namespace Parsek
         // Persisted sparse as stockHeldUT (written only when finite).
         public double StockHeldVesselUT = double.NaN;
 
+        // The UT at which the vessel of a predicted ending stopped being one of its own in the
+        // current timeline: another ship absorbed it in a dock or a grab (Part.Couple destroys
+        // the absorbed Vessel, and an undock gives the piece a new Vessel.id), or its kerbal
+        // boarded. No vessel carries its launch guid from then on, so its absence is not stock's
+        // deletion. NaN = not merged. Cleared like StockHeldVesselUT by a time-travel load to
+        // before it. Persisted sparse as mergedAwayUT (written only when finite).
+        public double MergedAwayUT = double.NaN;
+
         // The kerbals stock actually recovered with the vessel, read from the recovered
         // ProtoVessel (or, for the flight-scene Recover, the live vessel when the request armed)
         // at the recovery, before the end snapshot is dropped. A kerbal named here is Recovered
@@ -728,7 +736,8 @@ namespace Parsek
         public double ExplicitStartUT = double.NaN;
         public double ExplicitEndUT = double.NaN;
 
-        // Cached recording statistics (transient, recomputed on demand).
+        // Cached recording statistics (transient, recomputed on demand): the counts and peaks of
+        // RecordingStatsCalculator.ComputePeakStats, the only figures the table shows.
         // Tracks point count at cache time so continuation (which appends
         // points after commit) automatically invalidates the cache.
         internal RecordingStats? CachedStats;
@@ -1500,6 +1509,7 @@ namespace Parsek
             ExplodedAtEnd = source.ExplodedAtEnd;
             GroundScanEndOrbit = source.GroundScanEndOrbit;
             StockHeldVesselUT = source.StockHeldVesselUT;
+            MergedAwayUT = source.MergedAwayUT;
             RecoveredCrewNames = source.RecoveredCrewNames != null
                 ? new List<string>(source.RecoveredCrewNames)
                 : null;

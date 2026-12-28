@@ -829,7 +829,7 @@ namespace Parsek
             {
                 if (!IsUpAcross(rows, changeUT, request) || way.Flies(committed[rows[0]].VesselPersistentId))
                     continue;
-                bool stands = StandsOnTheGround(rows, changeUT, committed);
+                bool stands = StandsOnTheGround(rows, changeUT, committed, request.Settings.KnowsLoneStands);
                 if (!stands && !GoesOnAlone(rows, changeUT, Math.Max(LongestBesideSeconds, longest), maxGapMeters, request.Tree, committed, request.Bodies))
                 {
                     reason = $"'{committed[rows[0]].VesselName}' flies on beside the ship [{way}]";

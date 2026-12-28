@@ -792,7 +792,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("inRange", groupBlock);
 
             int blockStart = rowsSrc.IndexOf("// Rewind / Forward button for chain and grouped recording blocks.", StringComparison.Ordinal);
-            int blockEnd = rowsSrc.IndexOf("GUILayout.Label(\"\", bodyCellLabel, GUILayout.Width(ColW_ReFly));", blockStart, StringComparison.Ordinal);
+            int blockEnd = rowsSrc.IndexOf("GUILayout.Label(\"\", bodyCellLabel, KeptGUILayout.Width(ColW_ReFly));", blockStart, StringComparison.Ordinal);
             string blockTemporal = SourceScanText.StripCSharpComments(rowsSrc).Substring(blockStart, blockEnd - blockStart);
 
             Assert.Contains("RewindLauncher.CanFastForward(forwardRec, out ffReason, isRecording: isRecording)", blockTemporal);

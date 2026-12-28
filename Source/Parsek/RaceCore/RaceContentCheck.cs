@@ -13,7 +13,7 @@ namespace Parsek
         internal int EntryCost;
         internal GameplayValues Values;
         /// <summary>The mod it comes from (<see cref="RaceModCatalog.FolderOf"/>).</summary>
-        internal string Folder;
+        internal string FolderName;
     }
 
     /// <summary>What a race content table is compared with: this install's tech tree, resources and parts.</summary>

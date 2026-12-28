@@ -183,6 +183,10 @@ namespace Parsek.TestCommands
         /// <summary>The first source problem the revalidation would see
         /// (<c>RouteStore.DescribeSourceState</c>); null reads <c>none</c>.</summary>
         internal string SourceDrift;
+
+        /// <summary><see cref="Logistics.RouteCargoConfig.Describe"/>; empty reads
+        /// <c>none</c>.</summary>
+        internal string CargoSettings;
     }
 
     /// <summary>
@@ -710,7 +714,7 @@ namespace Parsek.TestCommands
         /// route&lt;i&gt;dispatched route&lt;i&gt;debited route&lt;i&gt;pickedUp
         /// route&lt;i&gt;delivered route&lt;i&gt;paused route&lt;i&gt;resumed
         /// route&lt;i&gt;held route&lt;i&gt;sources route&lt;i&gt;sourceIds
-        /// route&lt;i&gt;sourceEpochs route&lt;i&gt;sourceDrift</c>.
+        /// route&lt;i&gt;sourceEpochs route&lt;i&gt;sourceDrift route&lt;i&gt;cargo</c>.
         ///
         /// <para>The read-back a reload lane takes right after a load and before the next
         /// tick: the loop cursor and the event counts are what tell "the load put the route
@@ -730,6 +734,9 @@ namespace Parsek.TestCommands
         /// <c>no-sources</c>). A reflight of the route's transport that changed a source
         /// would read <c>sidecar-epoch:&lt;id&gt;</c> here before the next load flips the
         /// route.</para>
+        ///
+        /// <para><c>cargo</c> is what the player set for the route's cargo
+        /// (<see cref="Logistics.RouteCargoConfig.Describe"/>), <c>none</c> while nothing is set.</para>
         /// </summary>
         internal static List<KeyValuePair<string, string>> BuildRoutesPayload(
             IReadOnlyList<RouteRow> rows, int dormant)
@@ -780,6 +787,7 @@ namespace Parsek.TestCommands
                 body.Add(Kv(prefix + "sourceIds", JoinCapped(row.SourceIds, v => v ?? string.Empty, MaxSourcesPerRoute)));
                 body.Add(Kv(prefix + "sourceEpochs", JoinCapped(row.SourceEpochs, v => v ?? string.Empty, MaxSourcesPerRoute)));
                 body.Add(Kv(prefix + "sourceDrift", string.IsNullOrEmpty(row.SourceDrift) ? NoneValue : row.SourceDrift));
+                body.Add(Kv(prefix + "cargo", string.IsNullOrEmpty(row.CargoSettings) ? NoneValue : row.CargoSettings));
             }
 
             var payload = new List<KeyValuePair<string, string>>
@@ -801,7 +809,7 @@ namespace Parsek.TestCommands
             "segment", "pendingStop", "cycleStartUT", "pendingDeliveryUT", "sendOnce", "pauseAfter",
             "origin", "stops", "stopPids", "stopFired", "dispatched", "debited", "pickedUp",
             "delivered", "paused", "resumed", "held", "sources", "sourceIds", "sourceEpochs",
-            "sourceDrift",
+            "sourceDrift", "cargo",
         };
 
         /// <summary>

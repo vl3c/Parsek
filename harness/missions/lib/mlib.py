@@ -6222,6 +6222,16 @@ class B5Params:
                                            # default) leaves every landing lane
                                            # byte-identical. Spec key
                                            # landedSurfaceClassMark.
+    surface_commit_enabled: bool = field(default=True, repr=False)
+                                           # False hands the settled lander over
+                                           # with its recording RUNNING: the dwell
+                                           # exit ends the mission, no CommitTree
+                                           # is sent, no treeCommitted row. For a
+                                           # spec whose seam steps go on with the
+                                           # same recording (an EVA) and commit it
+                                           # themselves. Not in the repr, so the
+                                           # composed machines' trace digests hold.
+                                           # Spec key surfaceCommitEnabled.
     # --- PRE-TRANSFER JETTISON (armed by B19; default-off everywhere else) -----
     # > 0 ARMS a JETTISON phase between the ORBIT waypoint and PLAN-TRANSFER:
     # pop stages, thrust-safe, until the INTENDED transfer engine is the one
@@ -6524,6 +6534,14 @@ def b5_params_from_dict(params: Dict) -> B5Params:
             "DESCENT phase is the capture lane's PARK dwell, so landingEnabled "
             "alone is INERT and the mission would silently degrade to the "
             "flyby machine and its flyby assertion rows")
+    if not bool(params.get("surfaceCommitEnabled", True)):
+        if not bool(params.get("landingEnabled", False)):
+            raise ValueError("surfaceCommitEnabled = false is the landing's own "
+                             "terminal: without landingEnabled it does nothing")
+        if bool(params.get("landedSurfaceClassMark", False)):
+            raise ValueError("surfaceCommitEnabled = false ends the mission at the "
+                             "settled dwell, so the landedSurfaceClassMark mark is "
+                             "never sent and its row could not be met")
     aero = _b5_aero_params_from_dict(params)
     if bool(params.get("startInPark", False)):
         if not (bool(params.get("startInOrbit", False))
@@ -6930,6 +6948,7 @@ def b5_params_from_dict(params: Dict) -> B5Params:
         landed_debounce=int(params.get("landedDebounceFrames", 3)),
         landed_timeout=float(params.get("landedTimeoutSeconds", 600.0)),
         landed_surface_class_mark=bool(params.get("landedSurfaceClassMark", False)),
+        surface_commit_enabled=bool(params.get("surfaceCommitEnabled", True)),
         # Pre-transfer jettison: absent (0) unless a spec arms it.
         jettison_activations=int(params.get("jettisonMaxActivations", 0)),
         jettison_timeout=float(params.get("jettisonTimeoutSeconds", 600.0)),
@@ -19247,6 +19266,12 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
             # landed_debounce settled frames" also satisfies it. Inherited
             # verbatim from the LIVE-PROVEN PARK / forge_lko gate and
             # deliberately NOT strengthened here in isolation.
+            if not st.params.surface_commit_enabled:
+                # HANDED OVER: the settled gate is met, the recording runs on and
+                # the spec's own steps commit it. SURFACE-COMMIT is entered so the
+                # landedStable row reads as on every landing lane.
+                return replace(_b5_enter(st, B5_SURFACE_COMMIT, snapshot.ut, peak),
+                               done=True), []
             commit_actions = [Action(ACTION_PARSEK_COMMIT_TREE)]
             if st.params.landed_surface_class_mark:
                 # The mark goes out BEFORE the commit (the runner performs a
@@ -25858,8 +25883,9 @@ def evaluate_b5_assertions(frames, params: B5Params,
 
         # startInPark flies no transfer: nothing reaches ORBIT or TARGET-FLYBY.
         transfer_rows = [] if params.start_in_park else [orbit, soi, flyby]
-        return transfer_rows + [captured, parked, on_body, settled,
-                                committed] + mark_rows + start_rows + relay_rows + pad_rows
+        commit_rows = [committed] if params.surface_commit_enabled else []
+        return (transfer_rows + [captured, parked, on_body, settled] + commit_rows
+                + mark_rows + start_rows + relay_rows + pad_rows)
 
     if params.capture_enabled:
         cap_ap = getattr(state, "capture_apoapsis", None)
@@ -45295,5 +45321,156 @@ def evaluate_bgd_assertions(frames, params: BgdParams,
             {"vesselsAtHandoff": st.start_vessel_count if st is not None else None,
              "vesselsAfterDock": st.docked_vessel_count if st is not None else None,
              "focus": st.last_vessel_name if st is not None else None,
+             "phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# CS-8 landed transmit (mission landed_transmit). Pure.
+#
+# The seam hands over a recorded ship that has stood on the ground for a while with science
+# data aboard. No seam verb transmits, so this machine does the one thing kRPC is needed
+# for: it waits for the ship to read landed with data and for the career science pool to
+# read, presses Transmit, and ends when the pool has risen. The ship stays where it is.
+#
+# A ship that is not landed, or holds no data, is a MISSION-ASSERT-FAIL (the case was not
+# set up); a transmission that credits nothing is one too (no antenna, power or link).
+# ---------------------------------------------------------------------------
+
+LTX_READY = "LTX-READY"
+LTX_SEND = "LTX-SEND"
+LTX_DONE = "LTX-DONE"
+LTX_OBSERVE_K = 2
+LTX_RESEND_SECONDS = 15.0
+LTX_RESEND_LIMIT = 3
+
+
+@dataclass(frozen=True)
+class LtxParams:
+    min_science_gain: float = 0.5
+    max_experiments: int = 1
+    ready_timeout: float = 30.0
+    transmit_timeout: float = 90.0
+
+
+def ltx_params_from_dict(params: Dict) -> LtxParams:
+    p = LtxParams(
+        min_science_gain=float(params.get("transmitMinScienceGain", 0.5)),
+        max_experiments=int(params.get("transmitMaxExperiments", 1)),
+        ready_timeout=float(params.get("readyTimeoutSeconds", 30.0)),
+        transmit_timeout=float(params.get("transmitTimeoutSeconds", 90.0)),
+    )
+    if p.min_science_gain <= 0.0:
+        raise ValueError("transmitMinScienceGain must be above 0")
+    if p.max_experiments < 1:
+        raise ValueError("transmitMaxExperiments must be at least 1")
+    return p
+
+
+@dataclass(frozen=True)
+class LtxState:
+    params: LtxParams
+    phase: str = LTX_READY
+    start_ut: Optional[float] = None
+    phases_reached: Tuple[str, ...] = (LTX_READY,)
+    done: bool = False
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    ready_streak: int = 0
+    gain_streak: int = 0
+    baseline: Optional[float] = None
+    last_science: Optional[float] = None
+    last_situation: str = ""
+    last_data: int = SCIENCE_COUNT_UNREAD
+    sends: int = 0
+    last_send_ut: float = 0.0
+    sent_ut: Optional[float] = None
+    credited_ut: Optional[float] = None
+
+
+def ltx_initial_state(params: LtxParams) -> LtxState:
+    return LtxState(params=params)
+
+
+def _ltx_fail(state: LtxState, reason: str) -> LtxState:
+    return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                   loss_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _ltx_send(state: LtxState, ut: float) -> Tuple[LtxState, List[Action]]:
+    return (replace(state, sends=state.sends + 1, last_send_ut=ut),
+            [Action(ACTION_TRANSMIT_SCIENCE, float(state.params.max_experiments))])
+
+
+def ltx_decide(state: LtxState, snapshot: TelemetrySnapshot) -> Tuple[LtxState, List[Action]]:
+    """Advance the landed-transmit machine one frame; return (new_state, actions).
+
+      - LTX-READY: landed, one experiment holding data and a readable science pool on two
+        frames in a row -> Transmit -> LTX-SEND. Over ``readyTimeoutSeconds`` ->
+        MISSION-ASSERT-FAIL naming what was read.
+      - LTX-SEND: the pool ``transmitMinScienceGain`` above the baseline on two frames ->
+        LTX-DONE. Re-sent every 15 s, three times at most (the runner's cap counts sends that
+        returned, so a re-send never transmits a second experiment). Over
+        ``transmitTimeoutSeconds`` -> MISSION-ASSERT-FAIL.
+    A lost vessel is a MISSION-ASSERT-FAIL in any phase."""
+    if state.done:
+        return state, []
+    p = state.params
+    ut = float(snapshot.ut)
+    if snapshot.vessel_lost:
+        return _ltx_fail(state, "vessel-lost (unreadable after repeated telemetry "
+                                "failures)"), []
+    st = replace(state, start_ut=ut if state.start_ut is None else state.start_ut,
+                 last_situation=snapshot.situation or state.last_situation,
+                 last_data=snapshot.science_data_count)
+    pool = snapshot.career_science if _is_finite(snapshot.career_science) else None
+    if pool is not None:
+        st = replace(st, last_science=float(pool))
+
+    if st.phase == LTX_READY:
+        ready = (snapshot.situation in ("LANDED", "SPLASHED")
+                 and snapshot.science_data_count >= 1 and pool is not None)
+        st = replace(st, ready_streak=st.ready_streak + 1 if ready else 0)
+        if st.ready_streak >= LTX_OBSERVE_K:
+            st = replace(st, phase=LTX_SEND, sent_ut=ut, baseline=float(pool),
+                         phases_reached=st.phases_reached + (LTX_SEND,))
+            return _ltx_send(st, ut)
+        if ut - st.start_ut > p.ready_timeout:
+            return _ltx_fail(st, "never ready to transmit in %.0f s: situation=%s data=%d "
+                             "science=%s" % (p.ready_timeout, st.last_situation or "<unread>",
+                                             st.last_data, _obs_fmt(st.last_science))), []
+        return st, []
+
+    gained = pool is not None and pool - st.baseline >= p.min_science_gain
+    st = replace(st, gain_streak=st.gain_streak + 1 if gained else 0)
+    if st.gain_streak >= LTX_OBSERVE_K:
+        return replace(st, phase=LTX_DONE, credited_ut=ut, done=True,
+                       phases_reached=st.phases_reached + (LTX_DONE,)), []
+    if ut - st.sent_ut > p.transmit_timeout:
+        return _ltx_fail(st, "transmit-credited-no-science: the pool went %s -> %s in %.0f s "
+                         "over %d send(s)" % (_obs_fmt(st.baseline), _obs_fmt(st.last_science),
+                                              p.transmit_timeout, st.sends)), []
+    if not gained and st.sends < LTX_RESEND_LIMIT and ut - st.last_send_ut >= LTX_RESEND_SECONDS:
+        return _ltx_send(st, ut)
+    return st, []
+
+
+def evaluate_ltx_assertions(frames, params: LtxParams,
+                            state: Optional[LtxState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read."""
+    st = state
+    return [
+        AssertionOutcome(
+            "landedShipTransmitted", bool(st is not None and st.phase == LTX_DONE),
+            (st.last_science - st.baseline
+             if st is not None and st.phase == LTX_DONE else None),
+            {"minScienceGain": params.min_science_gain,
+             "scienceBefore": st.baseline if st is not None else None,
+             "sentUT": st.sent_ut if st is not None else None,
+             "creditedUT": st.credited_ut if st is not None else None,
+             "sends": st.sends if st is not None else 0,
+             "situation": st.last_situation if st is not None else None,
              "phasesReached": list(st.phases_reached) if st is not None else []}),
     ]

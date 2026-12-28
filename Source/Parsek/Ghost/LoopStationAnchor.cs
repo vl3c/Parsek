@@ -539,8 +539,13 @@ namespace Parsek
         internal const double DockingApproachMeters = DistanceThresholds.RelativeFrame.DockingApproachMeters;
 
         /// <summary>The final stretch returns the skew to 0 only when the recorded relative
-        /// timeline keeps moving forward at no less than 1 - this rate.</summary>
+        /// timeline keeps moving forward at no less than 1 - this rate (a late ship then plays at most
+        /// 1.9 times as fast).</summary>
         internal const double MaxFinalReturnRate = 0.9;
+
+        /// <summary>The same limit for a late ship whose flight ends at the dock
+        /// (<see cref="EarlierHandOverEndUT"/>): at most 2.5 times as fast.</summary>
+        internal const double MaxLateReturnRateAtTheEnd = 1.5;
 
         /// <summary>The largest slope of the smoothstep 3x^2 - 2x^3 (at x = 0.5).</summary>
         internal const double SmoothstepPeakSlope = 1.5;
@@ -633,6 +638,40 @@ namespace Parsek
                 end = dockUT;
             return end;
         }
+
+        /// <summary>
+        /// Where the hand-over ends for a ship <paramref name="lateSeconds"/> late whose flight ends at the dock: early
+        /// enough for the last stretch to make the time up within <see cref="MaxFinalReturnRate"/>, but never under
+        /// <see cref="MinHandOverSeconds"/> after the meeting. The time is not made up during the hand-over: there the ship
+        /// is still drawn partly on its own orbit, where a second is kilometres. When even that stretch would play faster
+        /// than <see cref="MaxLateReturnRateAtTheEnd"/>, <paramref name="handOverEndUT"/> as it was. Pure.
+        /// </summary>
+        internal static double EarlierHandOverEndUT(
+            double meetingUT, double handOverEndUT, double dockUT, double lateSeconds)
+        {
+            double needed = lateSeconds * (1.0 + SmoothstepPeakSlope / MaxFinalReturnRate);
+            double end = Math.Min(handOverEndUT, Math.Max(meetingUT + MinHandOverSeconds, dockUT - needed));
+            return LateReturnRate(dockUT - end, lateSeconds) <= MaxLateReturnRateAtTheEnd ? end : handOverEndUT;
+        }
+
+        // With a docked stay the rest of a late ship's approach runs into the stay at its own speed
+        // (GhostPlaybackLogic.DockedHoldUT). A flight that ends at this dock has no stay, and would stop being
+        // drawn short of the port.
+        private static bool IsLateAtItsEnd(LoopStationApproachPlan plan, double appliedLeftoverSeconds)
+            => appliedLeftoverSeconds < 0.0 && double.IsNaN(plan.DockedHoldEndUT);
+
+        /// <summary>Where the hand-over of a launch ends whose ship is <paramref name="appliedLeftoverSeconds"/> early
+        /// (negative: late), given the plan's own dates on any one axis. Pure.</summary>
+        internal static double HandOverEndOf(
+            LoopStationApproachPlan plan, double appliedLeftoverSeconds, double meetingUT, double handOverEndUT, double dockUT)
+            => IsLateAtItsEnd(plan, appliedLeftoverSeconds)
+                ? EarlierHandOverEndUT(meetingUT, handOverEndUT, dockUT, -appliedLeftoverSeconds) : handOverEndUT;
+
+        /// <summary>The largest rate at which a last stretch of <paramref name="recordedSeconds"/> gives
+        /// <paramref name="lateSeconds"/> back; infinite when it is no longer than they are. Pure.</summary>
+        private static double LateReturnRate(double recordedSeconds, double lateSeconds) =>
+            recordedSeconds > lateSeconds
+                ? SmoothstepPeakSlope * lateSeconds / (recordedSeconds - lateSeconds) : double.PositiveInfinity;
 
         /// <summary>
         /// A re-anchored approach run (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION) is split in
@@ -847,6 +886,9 @@ namespace Parsek
                 return frame;
             }
 
+            bool lateAtItsEnd = IsLateAtItsEnd(plan, l);
+            h = HandOverEndOf(plan, l, e, h, d);
+
             double u = loopUT + l;
             if (u < h)
             {
@@ -861,7 +903,8 @@ namespace Parsek
             frame.Weight = 1.0;
             double c = h - l;
             double span = d - c;
-            if (span > 0.0 && SmoothstepPeakSlope * Math.Abs(l) / span <= MaxFinalReturnRate)
+            double maxRate = lateAtItsEnd ? MaxLateReturnRateAtTheEnd : MaxFinalReturnRate;
+            if (span > 0.0 && SmoothstepPeakSlope * Math.Abs(l) / span <= maxRate)
             {
                 double s = Smoothstep((loopUT - c) / span);
                 frame.SkewSeconds = l * (1.0 - s);
@@ -874,7 +917,7 @@ namespace Parsek
             {
                 // A final stretch too short to return the skew without running the recorded
                 // relative timeline backwards: keep it, holding the docked pose (positive) or
-                // ending short of the port (negative).
+                // still short of the port at the dock (negative).
                 frame.SkewSeconds = l;
                 frame.PositionUT = double.IsNaN(d) ? u : Math.Min(u, d);
             }

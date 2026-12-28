@@ -412,6 +412,65 @@ namespace Parsek.Tests
             Assert.Equal(plan.DockUT, f.PositionUT, 9); // held on the port
         }
 
+        // catches: a flight that ends at its dock stops being drawn 12 to 16 s short of the port, because the ship came
+        // late and its last stretch is short (todo LOOP-BACK-TO-THE-SAME-STATION). With a docked stay the rest of the
+        // approach runs into the stay instead, at its own speed.
+        [Theory]
+        [InlineData(27.8, double.NaN)]
+        [InlineData(16.0, double.NaN)]
+        [InlineData(15.0, double.NaN)]
+        [InlineData(5.0, double.NaN)]
+        [InlineData(27.8, 600.0)]
+        public void Final_ALateShipOnAShortLastStretch_ReachesThePort_WhenTheFlightEndsThere(
+            double lastStretch, double staySeconds)
+        {
+            LoopStationApproachPlan plan = LivePlan();
+            plan.HandOverEndUT = plan.DockUT - lastStretch;
+            plan.DockedHoldEndUT = plan.DockUT + staySeconds;
+            const double late = -15.56;
+            double applied = LoopStationAnchor.ClampLeftoverToRate(late, 1000.0, out _);
+            LoopStationApproachFrame atDock = LoopStationAnchor.ComputeFrame(plan, plan.DockUT, late);
+            Assert.Equal(StationApproachStretch.Final, atDock.Stretch);
+            Assert.Equal(double.IsNaN(staySeconds) ? plan.DockUT : plan.DockUT + applied, atDock.PositionUT, 9);
+
+            double last = double.NaN;
+            for (double t = plan.MeetingUT - applied; t <= plan.DockUT; t += 0.1)
+            {
+                double u = LoopStationAnchor.ComputeFrame(plan, t, late).PositionUT;
+                // At most 1.9 times as fast: the approach is long enough to begin the last stretch earlier.
+                Assert.True(double.IsNaN(last) || (u > last && u - last < 0.1901), "step " + (u - last) + " at " + t);
+                last = u;
+            }
+        }
+
+        // The last stretch begins earlier only as far as the hand-over keeps its 20 s, and the ship plays at most 2.5 times as
+        // fast; a shorter approach leaves it short of the port, as before.
+        [Theory]
+        [InlineData(55.6, 27.8, true)]
+        [InlineData(52.0, 5.0, true)]
+        [InlineData(50.0, 5.0, false)]
+        [InlineData(30.0, 5.0, false)]
+        public void Final_ALateShipOnAShortApproach_ReachesThePort_OnlyAtAModestSpeed(
+            double approachSeconds, double lastStretch, bool reaches)
+        {
+            LoopStationApproachPlan plan = LivePlan();
+            plan.MeetingUT = plan.DockUT - approachSeconds;
+            plan.HandOverEndUT = plan.DockUT - lastStretch;
+            const double late = -15.56;
+            double atDock = LoopStationAnchor.ComputeFrame(plan, plan.DockUT, late).PositionUT;
+            Assert.Equal(reaches ? plan.DockUT : plan.DockUT + late, atDock, 9);
+
+            double last = double.NaN, lastWeight = 0.0;
+            for (double t = plan.MeetingUT - late; t <= plan.DockUT; t += 0.05)
+            {
+                LoopStationApproachFrame f = LoopStationAnchor.ComputeFrame(plan, t, late);
+                Assert.True(double.IsNaN(last) || (f.PositionUT > last && f.PositionUT - last < 0.1251), "at " + t);
+                Assert.True(f.Weight >= lastWeight && f.Weight - lastWeight < 0.02, "weight at " + t);
+                last = f.PositionUT;
+                lastWeight = f.Weight;
+            }
+        }
+
         // --- Timing only ---
 
         [Fact]

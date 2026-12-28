@@ -1869,21 +1869,16 @@ namespace Parsek.InGameTests
         /// body-fixed projection.
         ///
         /// This is the only path that exercises the live <c>body.rotationPeriod</c> +
-        /// <c>initialRotation</c> + <c>GetRelSurfacePosition</c> + <c>Orbit.UpdateFromStateVectors</c>
-        /// together (xUnit cannot run any of those). It asserts: (a) the inertial seed succeeds;
+        /// <c>initialRotation</c> + <c>GetRelSurfacePosition</c> + <c>Planetarium.Zup</c> together. It asserts: (a) the inertial seed succeeds;
         /// (b) OrbitReseed reconstructs the inertial longitude as lon lifted by the recorded rotation
         /// phase (initialRotation + recordedUT * 360 / period) -- this is the regression guard: it fails
         /// if the seed mis-reconstructs the inertial longitude; (c) the live-BodyFrame body-fixed
         /// projection of the same gap point sits far (more than 100 km) off the recorded inertial line
         /// point, the ~90 deg teleport the inertial reconstruction removes.
-        /// NOTE: this does NOT magnitude-compare the seeded orbit's world position against the recorded
-        /// inertial line point. Those two quantities live in different KSP frames: the orbit's pos is
-        /// seeded in the static <c>Planetarium.Zup</c> world frame by <c>Orbit.UpdateFromStateVectors</c>
-        /// and read back through <c>ZupAtT(epochUT)</c> (a ~187.9 deg loop-shifted rotation for Kerbin),
-        /// while the line point is a frameless <c>GetRelSurfacePosition</c> spherical vector carrying no
-        /// Zup/ZupAtT rotation. A magnitude comparison between them is a frame-mismatch artifact (~1.29 Mm
-        /// on a 731 km orbit), not a co-location proof. True icon-on-line co-location is a playtest
-        /// concern; the longitude-reconstruction assert below is the frame-clean regression guard.
+        /// (d) the seeded orbit runs through the recorded inertial point, both read in the element
+        /// frame stock measures the LAN in: a seed through <c>Orbit.UpdateFromStateVectors</c> turned
+        /// it by <c>Planetarium.InverseRotAngle</c> (todo TAIL-SEED-ZUP-TURN-ON-THE-MAP), which is not
+        /// zero in a session that has flown below 100 km over Kerbin.
         /// </summary>
         [InGameTest(Category = "GhostMap", Scene = GameScenes.FLIGHT,
             Description = "Looped gap glide seeds the recorded inertial position (icon stays on the orbit lines, no ~90 deg teleport)")]
@@ -1938,10 +1933,7 @@ namespace Parsek.InGameTests
             InGameAssert.ApproxEqual(epochUT, gapSeed.SeedEpochUT, 1e-6);
 
             // Propagate the seeded orbit to liveUT (== epochUT) to confirm the seed yields a finite,
-            // physically-valid orbit (no NaN elements). The resulting orbit.pos lives in the
-            // ZupAtT(epochUT) readout frame, so it is NOT magnitude-compared against the frameless
-            // recorded inertial line point below (see the method doc for why that comparison would be a
-            // frame-mismatch artifact); the longitude-reconstruction assert is the frame-clean guard.
+            // physically-valid orbit (no NaN elements).
             inertialOrbit.Init();
             inertialOrbit.UpdateFromUT(epochUT);
             Vector3d inertialIconWorld = kerbin.position + inertialOrbit.pos;   // body-relative -> world
@@ -1966,18 +1958,27 @@ namespace Parsek.InGameTests
             // separation is large (the teleport the fix removes). Both terms here are body-relative
             // world offsets (live BodyFrame vs the recorded inertial line point), so the magnitude is a
             // meaningful "how far did the live-rotation seed wander off the recorded inertial geometry"
-            // statement. The inertial-seed orbit's pos is NOT compared against this line point: that
-            // orbit pos lives in the ZupAtT(epochUT) readout frame (see the method doc), so the seeded
-            // icon's exact co-location with the line is left to playtest, not asserted by magnitude.
+            // statement.
             Vector3d bodyFixedWorld = kerbin.GetWorldSurfacePosition(lat, lon, alt);
             double bodyFixedVsLine = (bodyFixedWorld - recordedInertialWorld).magnitude;
             InGameAssert.IsGreaterThan(bodyFixedVsLine, 100000.0,
                 $"the body-fixed seed ({bodyFixedVsLine:F0} m from the inertial line point) must be far off " +
                 $"the inertial line (the ~90 deg teleport): if this fails the loop-shift regression model is stale");
 
+            // (d) The seeded orbit runs through the recorded inertial point. getRelativePositionAtUT is
+            // Zup.WorldToLocal of the element-frame position, so LocalToWorld gives that frame back.
+            Vector3d seededInElementFrame =
+                Planetarium.Zup.LocalToWorld(inertialOrbit.getRelativePositionAtUT(epochUT));
+            double seededOff = (seededInElementFrame
+                - kerbin.GetRelSurfacePosition(lat, recordedInertialLon, alt).xzy).magnitude;
+            InGameAssert.IsLessThan(seededOff, 100.0,
+                $"the seeded orbit must run through the recorded inertial point (off by {seededOff:F0} m, " +
+                $"InverseRotAngle={Planetarium.InverseRotAngle:F2} deg)");
+
             ParsekLog.Info("TestRunner",
                 $"GhostMapGapGlideSeedsInertialPositionUnderLoopShift: inertialLon={inertialLon:F2} " +
                 $"recordedInertialLon={recordedInertialLon:F2} bodyFixedVsLine={bodyFixedVsLine:F0}m " +
+                $"seededOff={seededOff:F1}m inverseRotAngle={Planetarium.InverseRotAngle:F2} " +
                 $"rotPeriod={rotationPeriod:F0}s initialRot={initialRotation:F2}");
         }
 

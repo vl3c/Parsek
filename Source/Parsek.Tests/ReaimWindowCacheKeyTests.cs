@@ -18,7 +18,12 @@ namespace Parsek.Tests
     public class ReaimWindowCacheKeyTests : IDisposable
     {
         public ReaimWindowCacheKeyTests() => Reset();
-        public void Dispose() => Reset();
+        public void Dispose()
+        {
+            Reset();
+            // Left true, it silences the lines the loop tests that run later in the process look for.
+            MissionLoopUnitBuilder.SuppressLogging = false;
+        }
 
         private static void Reset()
         {

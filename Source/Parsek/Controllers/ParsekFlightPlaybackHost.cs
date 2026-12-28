@@ -934,7 +934,8 @@ namespace Parsek
                     // as FXMonger merges; the length-sized single blast only when none resolves.
                     if (previewGhostState != null
                         && GhostPlaybackLogic.TryPlayVesselEndBlasts(previewGhostState,
-                            GhostVisualBuilder.GetGhostSnapshot(previewRecording), len, false, previewContext))
+                            GhostVisualBuilder.GetGhostSnapshot(previewRecording), len, false, previewContext,
+                            BreakupCarriedParts.OfEnding(previewRecording)))
                     {
                         GhostPlaybackLogic.HideAllGhostParts(previewGhostState);
                     }
@@ -3443,6 +3444,9 @@ namespace Parsek
             {
                 Recording rec = FindTipRecordingById(entry.FlyingRecordingIds[r]);
                 VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(rec, entry.Pid, logContext);
+                VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
+                    entry.FlyingRecordingIds[r], rec, entry.Pid, logContext,
+                    PendingTreeSlot.PendingTree, host.activeTree);
             }
         }
 

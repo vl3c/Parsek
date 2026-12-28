@@ -14,7 +14,8 @@ namespace Parsek.Tests
     /// playback resolver, the render-anchor world-frame resolver, flight timeline playback,
     /// the background recorder and the active recorder. Each delegate is read from the
     /// context its host builds (never by the delegate's own name), so the cells survive a
-    /// change of which method a host passes. Four hosts pass the shared pose; the
+    /// change of which method a host passes. Four hosts pass the shared pose, flight
+    /// playback and the recorders moved to the anchor's root part (<see cref="AnchorOrbitJoins"/>); the
     /// render-anchor resolver passes its boundary-instant pose (todo
     /// REFLY-ANCHOR-EPSILON-1300KM), which picks the segment and misses the same way.
     /// <para>

@@ -66,6 +66,11 @@ namespace Parsek
         /// </para>
         /// </summary>
         public static IReadOnlyList<Recording> ComputeMembers()
+            => ComputeMembers(new EffectiveState.RewindSlotClaims());
+
+        /// <summary><see cref="ComputeMembers()"/> at the start of a pass whose rows ask the
+        /// same questions again: <paramref name="claims"/> then holds the answers.</summary>
+        internal static IReadOnlyList<Recording> ComputeMembers(EffectiveState.RewindSlotClaims claims)
         {
             var ers = EffectiveState.ComputeERS();
             var members = new List<Recording>();
@@ -75,7 +80,6 @@ namespace Parsek
                 return members;
             }
 
-            var claims = new EffectiveState.RewindSlotClaims();
             for (int i = 0; i < ers.Count; i++)
             {
                 var rec = ers[i];
@@ -84,6 +88,7 @@ namespace Parsek
                     members.Add(rec);
             }
 
+            claims.LogFirstSeenSummary();
             LogRecompute(members.Count);
             return members;
         }

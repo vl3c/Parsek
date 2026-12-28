@@ -14,8 +14,13 @@ tier = "nightly"
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo and is held `DestinationFull` only when
 # nothing fits at any stop). The second run used to be held for its fuel; it now delivers the
-# 4.8 that fits and its three parts. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on
+# 4.8 that fits and its kit. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on
 # `2026-09-03_2153`, last flown on `2026-09-10_2130`.
+#
+# RE-PINNED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more, and a part goes on a stack of its kind
+# before it takes an empty slot). NOT FLOWN SINCE. Run 1 is unchanged; run 2 stores one kit on
+# the stack of run 1 and holds the other two parts back.
 #
 # THREE CLAIMS:
 #   1. THE SUBSTITUTION HAPPENS. The named vessel is deleted, so the pid step misses; the
@@ -30,8 +35,8 @@ tier = "nightly"
 # THE AMOUNTS. `A` (pid 2875537755) starts at 297.6 / 400 LiquidFuel with six cleared slots; one
 # run carries 97.6 LiquidFuel and three stored parts.
 #   * Run 1 (`cycle-0`): everything fits. 297.6 -> 395.2, three parts into the first container.
-#   * Run 2 (`cycle-1`): 4.8 of fuel room and three slots. 395.2 -> 400, three parts into the
-#     second container. A partial delivery that counts as a completed run.
+#   * Run 2 (`cycle-1`): 4.8 of fuel room. 395.2 -> 400; the kit goes on the stack run 1 made,
+#     the other two part types already have their one space each. A partial delivery that counts as a completed run.
 #
 # WHY PROXIMITY RUNS AT ALL. The resolver walks root part, then pid, then a surface search within
 # 500 m. This fixture's stop endpoint is the window's `ENDPOINT_AT_DOCK`, which carries no root
@@ -44,10 +49,10 @@ tier = "nightly"
 # `RoverRouteEndpointMatrixTests` re-derives the geometry and the launch identities.
 #
 # WHY A's CONTAINERS ARE CLEARED. As committed it has one free slot, so most parts would have
-# nowhere to go; cleared, both runs store all three parts and every store names the vessel the
+# nowhere to go; cleared, run 1 stores all three parts and every store names the vessel the
 # cargo reached.
 # =====================================================================================
-description = "The endpoint the route names is gone, another craft stands on the spot, and the route transfers itself onto it (operator ruling 2026-09-04): the pid step misses, the transport is excluded, the proximity step picks A, the stop is rebound (transfer line, root-part step on the second run, destinationVesselPids in the produced save), and both runs deliver into A: the first its full 97.6 LiquidFuel and three parts (297.6 -> 395.2), the second the 4.8 LiquidFuel that still fits and three more parts (395.2 -> 400). RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); the second run used to be held DestinationFull. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2153, last flown on 2026-09-10_2130."
+description = "The endpoint the route names is gone, another craft stands on the spot, and the route transfers itself onto it (operator ruling 2026-09-04): the pid step misses, the transport is excluded, the proximity step picks A, the stop is rebound (transfer line, root-part step on the second run, destinationVesselPids in the produced save), and both runs deliver into A: the first its full 97.6 LiquidFuel and three parts (297.6 -> 395.2), the second the 4.8 LiquidFuel that still fits and one kit on the stack (395.2 -> 400). RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); the second run used to be held DestinationFull. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2153, last flown on 2026-09-10_2130. RE-PINNED 2026-12-27 for the cargo settings (one space per part type, stacks filled first), not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "partial-delivery",
         "endpoint-resolve",
@@ -80,7 +85,7 @@ remove = true
 
 [[fixture.liveState]]
 # THE TRANSFER TARGET'S SLOTS. Vessel `A` holds five of its six inventory slots; clearing both
-# containers leaves room for the three stored parts of both runs. The LiquidFuel is left at the
+# containers leaves room for the three stored parts of run 1. The LiquidFuel is left at the
 # fixture's 297.6 / 400, so the second run has 4.8 of fuel room, as in RVR-2.
 pid       = 2875537755
 inventory = "clear"
@@ -153,7 +158,7 @@ count = { min = 5, max = 5 }
 #         again, which is why the transfer line fires once.
 #   10    room found at `A`.
 #   11-15 RUN 1, all of it, into `A`.
-#   16-19 RUN 2, the 4.8 that fits and three parts, `partial=1`, and the armed pause spent as a
+#   16-19 RUN 2, the 4.8 that fits and one kit, `partial=1`, and the armed pause spent as a
 #         completed run.
 required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
@@ -173,7 +178,7 @@ required  = [
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0",
   "Delivery write: route=.* dest=A pid=2875537755 resource=LiquidFuel requested=4\\.(?:79[0-9]+|8(?:0[0-9]*)?) written=4\\.(?:79[0-9]+|8(?:0[0-9]*)?) tankBefore=395\\.(?:19[0-9]+|2(?:0[0-9]*)?) tankAfter=400 capacity=400 path=loaded",
   "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6(?!;)",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=1",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=1/1 inventoryUnitsSkipped=0 partial=1",
   "LifecycleMarker: route .* type=RoutePaused reason=delivered-partial-then-paused",
 ]
 forbidden = [
