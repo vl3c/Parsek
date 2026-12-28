@@ -1,0 +1,81 @@
+schema = 1
+id = "KSCE-2-ksc-enhanced-career-money"
+# =====================================================================================
+# KSCE-2: PAYING FOR A KSC ENHANCED LAUNCH PAD, LOSING IT AND RECOVERING BESIDE IT, IN A CAREER.
+# Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner request 2026-12-28).
+# LIVE-PROVEN 2026-12-28: `2026-12-28_1355` PASS attempt 1, all four cells.
+#
+# WHAT ONLY THE REAL MOD CAN PROVE. The xUnit layer runs the rules on stand-ins; here the hooks bind
+# to Kerbal Konstructs 1.12.3.0 and every cell calls the mod's own methods on "Launch Pad 2":
+#   * opening it (282,000 funds) and closing it again (141,000 back) file one row each under the pad's
+#     name, and a recalculation has nothing to adjust (before: a Cheat row);
+#   * a building of it that is destroyed shows on the Timeline by the pad's name and stays down; the
+#     pad opened again stands it up and it stays up (before: the next recalculation knocked it down),
+#     and so do two buildings the mod's "repair all" rebuilds at once;
+#   * the extra money the mod pays for a ship recovered near an open pad, on top of stock's, is one row
+#     under the ship's name (before: no row of its own, so a rewind lost it or paid it twice).
+# The first cell (each site is its own place) runs here too.
+#
+# THE HOST is `fresh-career` (500,000 funds, no vessel) on `modded-sites`; all four sites start closed.
+#
+# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, one short rails warp off UT 0.
+# =====================================================================================
+tier = "operator"
+description = "KSC Enhanced (owner request 2026-12-28) in a career at the Space Center: the price and the refund of Launch Pad 2 are on the ledger once under its name, a destroyed building of it stands again and stays up when the pad is reopened, and the extra money for a recovery beside it is filed once. Flies on modded-sites only."
+instanceProfile = "modded-sites"
+tags = ["KSCE-2", "ksc-enhanced", "kerbal-konstructs", "modded-sites", "ingame-batch", "ledger", "career", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "30", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "KscEnhanced" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "ksce2-space-center" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["facilities", "funds", "ksp-state-patcher"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=KscEnhanced scene=SPACECENTER",
+  "\\[KerbalKonstructs\\] Hooks resolved for launch site prices: 2 of 2",
+  "\\[KerbalKonstructs\\] Hooks resolved for opened launch sites: 1 of 1",
+  "\\[KerbalKonstructs\\] Hooks resolved for closed launch sites: 1 of 1",
+  "\\[KerbalKonstructs\\] Hooks resolved for repaired buildings: 1 of 1",
+  "\\[KerbalKonstructs\\] Hooks resolved for recovery near a launch site: 1 of 1",
+  "\\[KerbalKonstructs\\] Launch site 'Launch Pad 2' opened by the player - its money is filed as 'Kerbal Konstructs: Launch Pad 2'",
+  "\\[KscEnhancedTest\\] opening check passed: site='Launch Pad 2' price=282000 refund=141000 adjustments=0",
+  "\\[KscEnhancedTest\\] building check passed: id=[0-9a-f-]{36}_[0-9]+ collapseRows=1 repairRows=1 standsAfterRecalculation=1",
+  "\\[KscEnhancedTest\\] repair all check passed: buildings=2 stand=2",
+  "\\[KscEnhancedTest\\] recovery check passed: extra=20 rows=1 adjustments=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[KerbalKonstructs\\] Kerbal Konstructs is loaded but",
+]
+
+[runtime]
+budgetSeconds = 720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
