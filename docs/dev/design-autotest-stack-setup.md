@@ -656,7 +656,8 @@ it (Scatterer, EVE volumetric clouds, Parallax, TUFX, Firefly, ReStock, Waterfal
 rest), so the render lanes of todo RENDER-PROBE-WHITE-MASK can fly where the owner sees
 the white mask; no other profile carries Scatterer or EVE. The provisioned copy is
 PERMANENT (owner, 2026-12-03): it is kept for later mod-compatibility testing, and
-nothing tears it down or removes it automatically (`--remove` refuses copy 1 by design,
+nothing tears it down or removes it automatically (`--remove` refuses copy 1 and
+`--remove-finished-profile` refuses this profile, both by design,
 no tool deletes a copy on its own, a full run provisions only the profiles its plan
 flies). Five profile keys, all optional and absent from every other profile
 (`test_base_install.SteamMirrorProfileTests` pins that), make it work; a profile without
@@ -1083,6 +1084,13 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   tree, so the delete can never follow a junction into the dev install. It logs
   to stdout only, since the instance's `provision-log.txt` is being deleted.
   `--remove` with `--repair` is refused.
+- **A finished profile's own copy (`--remove-finished-profile`; owner, 2026-12-28:
+  "yes, if they're disposable").** The one option that deletes copy 1, for the owner's
+  cleanup command; a test session never passes it. Same guards as above, no other
+  option beside it but `--dry-run`, and `EC-PRE` for `provlib.ALWAYS_KEPT_PROFILES`
+  (stock-minimal, steam-mirror, modded-parts). Whether a profile is finished is the
+  cleanup command's list, not decided here. The gain is small: 3.44 GB of
+  each copy are hard links to the dev install, so a copy frees 0.3 to 3 GB.
 
 ## Edge Cases
 

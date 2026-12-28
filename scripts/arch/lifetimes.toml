@@ -734,6 +734,11 @@ name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
 
+[[type]]
+name = "Parsek.GhostDecalCopies"
+default = "process"
+reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
