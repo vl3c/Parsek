@@ -16,6 +16,8 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public partial class LaunchListTests : IDisposable
     {
+        /// <summary>Each launch is worked out alike, so two of a loop show what twelve would.</summary>
+        private const int FewBetweenPlanets = 2;
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;
         private readonly List<string> log = new List<string>();
@@ -25,6 +27,7 @@ namespace Parsek.Tests.LoopRules
             this.output = output;
             Reset();
             LaunchList.LongMsForTesting = double.PositiveInfinity;
+            LaunchList.BetweenPlanetsForTesting = FewBetweenPlanets;
             world = LoopWorld.Stock();
         }
 
@@ -37,6 +40,7 @@ namespace Parsek.Tests.LoopRules
         private static void Reset()
         {
             LaunchList.LongMsForTesting = null;
+            LaunchList.BetweenPlanetsForTesting = null;
             LoopTails.Show(null);
             LoopTails.Forget();
             PlaybackRows.Clear();
@@ -270,7 +274,49 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [MemberData(nameof(EveryLoopBetweenPlanets))]
         public void EveryLaunchBetweenPlanets_IsReadBack_AsTheOwnGameDrawsIt(string fixture)
-            => ReadBack(fixture, LaunchList.MostAheadBetweenPlanets, LaunchList.MostAheadBetweenPlanets);
+            => ReadBack(fixture, FewBetweenPlanets, FewBetweenPlanets);
+
+        // catches: a loop to another planet that is told no further than its next window, and one that is searched for at every look.
+        [Fact]
+        public void ALoopBetweenPlanets_TellsTwelve_AndMoreOnlyWhenFourAreLeft()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).ToList();
+            Assert.InRange(at.Count(ut => ut > flight.NowUT), 11, 12);
+            int read = Reads();
+            string token = source.LoopsToken(rows);
+            foreach (double ut in at.Take(at.Count - 5))
+            {
+                PlannedLoops.Note(PlannedLoops.Units, world.Bodies, ut + 5);
+                Assert.Equal(token, source.LoopsToken(rows));
+            }
+            Assert.Equal(read, Reads());
+            Share(at[at.Count - 5] + 5);
+            Assert.Equal(12, rows.Single().Launches.Count(l => l.UT > at[at.Count - 5] + 5));
+            Assert.Equal(at, rows[0].Launches.Take(at.Count).Select(l => l.UT));
+            Assert.Equal(read + 1, Reads());
+        }
+
+        // catches: a list that ends at its first launch, which takes long once in every run of KSP, and one that goes on searching.
+        [Fact]
+        public void LaunchesThatAreHardToFind_AreReadTwoAtATime()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            LaunchList.LongMsForTesting = 0.0;
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            Assert.Equal(2, rows.Single().Launches.Count);
+            double next = rows[0].Launches.First(l => l.UT > flight.NowUT).UT;
+            int read = Reads();
+            Share(next - 5);
+            Assert.Equal((2, read), (rows.Single().Launches.Count, Reads()));
+            Share(next + 5);
+            Assert.Equal((4, read + 1), (rows.Single().Launches.Count, Reads()));
+        }
+
+        private int Reads() => log.Count(l => l.Contains("loop launches read"));
 
         [Fact]
         public void TheToken_ChangesWhenLaunchesRunLow_AndWhenTheLoopChanges_AndNotOtherwise()

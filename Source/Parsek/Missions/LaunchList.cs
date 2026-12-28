@@ -18,11 +18,14 @@ namespace Parsek
     {
         /// <summary>So many launches ahead of the clock are read.</summary>
         internal const int MostAhead = 12;
-        /// <summary>The same between planets, where each has an arc of its own to be worked out and the next is years away.</summary>
-        internal const int MostAheadBetweenPlanets = 2;
+        /// <summary>The same between planets, where each has an arc of its own to be worked out.</summary>
+        internal const int MostAheadBetweenPlanets = 12;
         /// <summary>So many that have left are kept; behind by more than that it begins anew.</summary>
         internal const int MostPast = 40;
-        /// <summary>A launch that took longer than this was searched for.</summary>
+        /// <summary>In place of it: a launch between planets takes a test long. Null in the game.</summary>
+        internal static int? BetweenPlanetsForTesting;
+        /// <summary>Two launches one after the other that took longer than this are hard to find. One alone may be the first that this
+        /// run of KSP works out, or a pause of the game.</summary>
         internal const double LongMs = 100.0;
         /// <summary>In place of <see cref="LongMs"/>: how many launches a test finds must not hang on the machine. Null in the game.</summary>
         internal static double? LongMsForTesting;
@@ -41,6 +44,7 @@ namespace Parsek
         private long newest = -1L;
         private double restsUntilUT = double.NegativeInfinity;
         private double totalMs, longestMs;
+        private int longOnes;
 
         private LaunchList(Mission mission, RecordingTree tree, int ship, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
             IReadOnlyList<Recording> rows, IBodyInfo bodies)
@@ -92,7 +96,7 @@ namespace Parsek
         /// <summary>A supply route flies it, and a launch may stay home.</summary>
         internal bool IsOfARoute => mission.IsRouteOwned;
 
-        private int Wanted => IsBetweenPlanets ? MostAheadBetweenPlanets : MostAhead;
+        private int Wanted => IsBetweenPlanets ? BetweenPlanetsForTesting ?? MostAheadBetweenPlanets : MostAhead;
 
         /// <summary><see cref="PlaybackRows.WithoutTails"/>, with the members of one loop drawn on as its launches draw them.</summary>
         private sealed class DrawnRows : IReadOnlyList<Recording>
@@ -152,6 +156,7 @@ namespace Parsek
                 return;
             IsRead = false;
             totalMs = longestMs = 0.0;
+            longOnes = 0;
             long active;
             bool flies;
             using (ReaimPlaybackResolver.Ask(beside))
@@ -219,8 +224,9 @@ namespace Parsek
             double ms = watch.Elapsed.TotalMilliseconds;
             totalMs += ms;
             longestMs = Math.Max(longestMs, ms);
+            longOnes = ms > (LongMsForTesting ?? LongMs) ? longOnes + 1 : 0;
             int ahead = Ahead(nowUT);
-            if (any && ahead < Wanted && ms <= (LongMsForTesting ?? LongMs))
+            if (any && ahead < Wanted && longOnes < 2)
                 return true;
             IsRead = true;
             restsUntilUT = ahead > 0 && ahead < Wanted ? looked[looked.Count - ahead] : double.NegativeInfinity;
