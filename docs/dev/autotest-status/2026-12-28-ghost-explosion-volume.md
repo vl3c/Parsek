@@ -7,6 +7,6 @@ three more cells (`GhostExplosionVolumeInGameTests`), `total=12`:
   quarter of stock's volume; a real part's blast, and one that a ghost and a real part share, at stock's.
 - `GhostExplosion_AtZero_IsSilent`: at 0% the explosion is drawn and its source is at volume 0.
 - `OneShotUnderWay_FollowsTheVolumeSetAfterIt`: measures the output of a sound started by `PlayOneShot` before and after
-  its source is turned down. It skips on a machine that gives no audio output.
+  its source is turned down. It skips on a machine that gives no audio output, and then the lane does not prove the fix: look for `One-shot under way: peak` in the log.
 
 Not flown yet: `passed=` and `skipped=` stay open in the spec, and H30 is in `INTERIM_PIN_IDS`, until the first flight.

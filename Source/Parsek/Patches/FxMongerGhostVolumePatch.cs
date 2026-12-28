@@ -10,7 +10,7 @@ namespace Parsek.Patches
     {
         static void Prefix(FXMonger __instance)
         {
-            if (!GhostExplosionVolume.HasGhostBlasts) return;
+            if (!GhostExplosionVolume.StartFrame()) return;
             if (ParsekGameModeGate.CheckInert("FxMongerGhostVolumePatch.Prefix")) return; // S9 game-mode gate
             GhostExplosionVolume.BeforeStockPlays(__instance, GhostVisualBuilder.ResolveFxMongerExplosionObjects());
         }

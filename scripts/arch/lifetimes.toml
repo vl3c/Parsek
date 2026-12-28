@@ -1204,7 +1204,7 @@ name = "Parsek.GhostExplosionVolume"
 reason = "which of the explosions stock plays this frame are a ghost's"
 [type.fields]
 ghostBlasts = "process: the FXMonger queue entries ghosts made since its last LateUpdate, which empties the list; an entry of a queue that is gone is never met again"
-playedNow = "scoped: filled before and emptied after one FXMonger.LateUpdate"
+playedNow = "scoped: filled before and emptied after one FXMonger.LateUpdate, and emptied before the next"
 firstPlayedNow = "scoped: set before one FXMonger.LateUpdate and read after it"
 queueField = "process: cached FieldInfo of a stock field"
 warned = "process: one warning in a session"

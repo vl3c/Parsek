@@ -40,14 +40,18 @@ namespace Parsek
                 ghostBlasts.Add(queue[queue.Count - 1]);
         }
 
-        /// <summary>Whether a ghost queued a blast since stock last played its queue.</summary>
-        internal static bool HasGhostBlasts => ghostBlasts.Count > 0;
+        /// <summary>Whether a ghost queued a blast since stock last played its queue. Drops the last frame's answers, which
+        /// stay when stock's LateUpdate throws.</summary>
+        internal static bool StartFrame()
+        {
+            playedNow.Clear();
+            return ghostBlasts.Count > 0;
+        }
 
         /// <summary>Before <c>FXMonger.LateUpdate</c>: which of the effect objects it is about to add to
         /// <paramref name="objects"/> are a ghost's.</summary>
         internal static void BeforeStockPlays(FXMonger monger, List<FXObject> objects)
         {
-            playedNow.Clear();
             try
             {
                 if (objects == null)

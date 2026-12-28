@@ -27,18 +27,18 @@ namespace Parsek.InGameTests
             {
                 ParsekSettings.Current.ghostAudioVolume = Setting;
                 HashSet<FXObject> known = Known();
-                Real(real, 0);
-                Ghost(1);
-                Real(real, 2);
-                Ghost(2);
-                Ghost(3);
-                Real(real, 3);
-                Ghost(4);
-                Ghost(4);
+                Vector3[] places = Places(5);
+                Real(real, places[0]);
+                Ghost(places[1]);
+                Real(real, places[2]);
+                Ghost(places[2]);
+                Ghost(places[3]);
+                Real(real, places[3]);
+                Ghost(places[4]);
+                Ghost(places[4]);
                 yield return null;
 
-                float[] volumes = NewVolumes(known);
-                InGameAssert.AreEqual(5, volumes.Length, "one effect for each place");
+                float[] volumes = NewVolumes(known, places);
                 float stock = volumes[0];
                 InGameAssert.IsTrue(stock > 0f, "stock's own source is silent");
                 InGameAssert.ApproxEqual(stock * Setting, volumes[1], 0.001f, "a ghost's blast");
@@ -64,10 +64,10 @@ namespace Parsek.InGameTests
             {
                 ParsekSettings.Current.ghostAudioVolume = 0f;
                 HashSet<FXObject> known = Known();
-                Ghost(0);
+                Vector3[] places = Places(1);
+                Ghost(places[0]);
                 yield return null;
-                float[] volumes = NewVolumes(known);
-                InGameAssert.AreEqual(1, volumes.Length, "the explosion is not drawn");
+                float[] volumes = NewVolumes(known, places);
                 InGameAssert.ApproxEqual(0f, volumes[0], 0.0001f, "a muted ghost's blast");
             }
             finally
@@ -94,20 +94,25 @@ namespace Parsek.InGameTests
             {
                 AudioSource source = go.AddComponent<AudioSource>();
                 source.spatialBlend = 0f;
-                // The engine may drop a voice nobody can hear, and a test install is muted.
+                // The engine may drop a voice nobody can hear, a test install is muted, and stock's VolumeNormalizer
+                // pulls the listener back to MASTER_VOLUME in every Update: so set in every frame.
                 AudioListener.volume = 0.01f;
                 source.PlayOneShot(clip, 1f);
                 float loud = 0f;
                 for (float t0 = Time.realtimeSinceStartup; loud < 0.1f && Time.realtimeSinceStartup - t0 < 1f;)
                 {
                     yield return null;
+                    AudioListener.volume = 0.01f;
                     loud = Loudness(source);
                 }
                 if (loud < 0.1f)
                     InGameAssert.Skip("this machine gives no audio output to measure");
                 source.volume = Setting;
                 for (float t0 = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t0 < 0.3f;)
+                {
                     yield return null;
+                    AudioListener.volume = 0.01f;
+                }
                 float quiet = Loudness(source);
                 ParsekLog.Info("TestRunner", $"One-shot under way: peak {loud.ToString("F3", IC)} -> {quiet.ToString("F3", IC)} at volume {Setting.ToString("F2", IC)}");
                 InGameAssert.IsTrue(quiet > 0.001f && quiet < 0.5f * loud,
@@ -137,21 +142,32 @@ namespace Parsek.InGameTests
         }
 
         // Places 100 m apart, a kilometre over the ship: stock joins blasts within 10 m.
-        private static Vector3 Place(int i)
+        private static Vector3[] Places(int count)
         {
             Vector3 up = ((Vector3)FlightGlobals.upAxis).normalized;
             Vector3 side = Vector3.Cross(up, Math.Abs(up.x) < 0.9f ? Vector3.right : Vector3.forward).normalized;
-            return FlightGlobals.ActiveVessel.transform.position + 1000f * up + 100f * i * side;
+            Vector3 first = FlightGlobals.ActiveVessel.transform.position + 1000f * up;
+            return Enumerable.Range(0, count).Select(i => first + 100f * i * side).ToArray();
         }
 
-        private static void Real(Part part, int place) => FXMonger.Explode(part, Place(place), 0.5);
+        private static void Real(Part part, Vector3 place) => FXMonger.Explode(part, place, 0.5);
 
-        private static void Ghost(int place) => InGameAssert.IsTrue(
-            GhostVisualBuilder.TryTriggerStockExplosionFx(Place(place), 0.5, out string failure), failure);
+        private static void Ghost(Vector3 place) => InGameAssert.IsTrue(
+            GhostVisualBuilder.TryTriggerStockExplosionFx(place, 0.5, out string failure), failure);
 
         private static HashSet<FXObject> Known() => new HashSet<FXObject>(GhostVisualBuilder.ResolveFxMongerExplosionObjects());
 
-        private static float[] NewVolumes(HashSet<FXObject> known) => GhostVisualBuilder.ResolveFxMongerExplosionObjects()
-            .Where(o => !known.Contains(o) && o.effectObj != null).Select(o => o.effectObj.GetComponent<AudioSource>().volume).ToArray();
+        // The volume of the one new effect at each place. The replays the batch flies among may blow up in the same frame.
+        private static float[] NewVolumes(HashSet<FXObject> known, Vector3[] places)
+        {
+            FXObject[] added = GhostVisualBuilder.ResolveFxMongerExplosionObjects()
+                .Where(o => !known.Contains(o) && o.effectObj != null).ToArray();
+            return places.Select((place, i) =>
+            {
+                FXObject[] here = added.Where(o => (o.effectObj.transform.position - place).magnitude < 40f).ToArray();
+                InGameAssert.AreEqual(1, here.Length, "effects at place " + i.ToString(IC));
+                return here[0].effectObj.GetComponent<AudioSource>().volume;
+            }).ToArray();
+        }
     }
 }
