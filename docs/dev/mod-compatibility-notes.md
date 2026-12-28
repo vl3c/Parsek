@@ -1005,7 +1005,7 @@ Known gaps:
 
 - A launch tower that is loaded again after its arms swung stands with the arms at rest, in the game and on the replay alike: the mod does not save that they moved.
 - Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
-- USI's Orion and Medusa pulse engines throw their charges by the recorded throttle, so a replay is not flash for flash the flight, and a pulse drive that ran out of charges with its engine still open goes on flashing (the charges it had left are not recorded). Close to the ground and at walking speed the real cloud stays where it was thrown; the replay's stays with the ship.
+- USI's Orion and Medusa pulse engines throw their charges by the recorded throttle, so a replay is not flash for flash the flight, and a pulse drive that ran out of charges with its engine still open goes on flashing (the charges it had left are not recorded). A Medusa whose sail is folded in mid-burn goes dark on the replay; in the game the mod forgets to switch its emitters off, so the real one glows on. Close to the ground and at walking speed the real cloud stays where it was thrown; the replay's stays with the ship.
 - FTT's 'Honeybadger' engine has thrusters that puff nothing in the game either: its config names a nozzle transform (`RCSThruster`) the model does not have.
 - Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
 - The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.

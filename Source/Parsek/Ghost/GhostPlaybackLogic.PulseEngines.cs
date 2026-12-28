@@ -92,14 +92,14 @@ namespace Parsek
             pulse.running = false;
             pulse.progress = 0f;
             SwitchBlast(pulse, false);
-            if (pulse.engine != null)
+            if (pulse.engine != null && pulse.engine.pulsed)
                 for (int i = 0; i < pulse.engine.particleSystems.Count; i++) ClearBlast(pulse.engine.particleSystems[i]);
         }
 
         private static void SwitchBlast(GhostPulseEngine pulse, bool on)
         {
             pulse.emitting = on;
-            if (pulse.engine == null) return;
+            if (pulse.engine == null || !pulse.engine.pulsed) return;
             for (int i = 0; i < pulse.engine.kspEmitters.Count; i++) SwitchEmitter(pulse.engine.kspEmitters[i], on);
         }
 

@@ -396,11 +396,6 @@ namespace Parsek
             => fxObjectName != null && fxObjectName.Contains(LegacyFxKeepPositionMark) ? authoredPosition : fxOffset;
 
         /// <summary>
-        /// Processes legacy PART-level fx_* child entries when no EFFECTS node is present.
-        /// Clones particle systems from prefab children onto ghost thrust anchors.
-        /// Returns true if any particle systems were added to the info.
-        /// </summary>
-        /// <summary>
         /// The emitters in the part's own model, for an engine whose pulse module switches them on with each
         /// charge (<see cref="PulseChargePlan"/>). Flight scene only: the module does nothing in any other.
         /// They emit in world space, but stock moves only the particles it finds through EFFECTS, an FXGroup
@@ -434,6 +429,11 @@ namespace Parsek
             return info.pulsed;
         }
 
+        /// <summary>
+        /// Processes legacy PART-level fx_* child entries when no EFFECTS node is present.
+        /// Clones particle systems from prefab children onto ghost thrust anchors.
+        /// Returns true if any particle systems were added to the info.
+        /// </summary>
         private static bool ProcessEngineLegacyFx(
             Part prefab, ModuleEngines engine, EngineGhostInfo info,
             string partName, int moduleIndex,

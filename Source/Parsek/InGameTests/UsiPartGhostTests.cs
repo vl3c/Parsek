@@ -143,6 +143,8 @@ namespace Parsek.InGameTests
                 AddEvent(rec, t0 + 100.0, PartEventType.EngineIgnited, 1f);
                 AddEvent(rec, t0 + 200.0, PartEventType.DeployableExtended);
                 AddEvent(rec, t0 + 300.0, PartEventType.EngineShutdown);
+                AddEvent(rec, t0 + 301.0, PartEventType.EngineIgnited, 1f);
+                AddEvent(rec, t0 + 400.0, PartEventType.EngineShutdown);
                 GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(rec, "ParsekTest_PulseDrive");
                 InGameAssert.IsNotNull(build?.root, ap.name + ": no ghost built");
                 try
@@ -185,8 +187,21 @@ namespace Parsek.InGameTests
                     if (silent > 0) problems.Add($"{ap.name}: {silent} emitter(s) threw nothing");
                     if (moved == 0) problems.Add(ap.name + ": the shock moves nothing");
 
+                    // Out and lit again within one frame; the next charge is due a frame or two later.
                     Play(rec, state, t0 + 350.0);
+                    int relit = 0;
+                    for (int i = 0; i < 10; i++)
+                    {
+                        GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+                        relit = Math.Max(relit, Emitting(pulse));
+                        yield return null;
+                    }
+                    if (relit != emitters)
+                        problems.Add($"{ap.name}: {relit} of {emitters} emitters on after a second ignition");
+
+                    Play(rec, state, t0 + 450.0);
                     GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+                    if (Emitting(pulse) != 0) problems.Add($"{ap.name}: {Emitting(pulse)} emitters on after the shutdown");
                     yield return null;
                     int left = Particles(pulse);
                     frames = RunFrames(state, 20);
@@ -214,6 +229,9 @@ namespace Parsek.InGameTests
                 yield return null;
             }
         }
+
+        private static int Emitting(GhostPulseEngine pulse)
+            => pulse.engine.kspEmitters.FindAll(e => e.emitter is KSPParticleEmitter k && k.emit).Count;
 
         private static int Particles(GhostPulseEngine pulse)
         {

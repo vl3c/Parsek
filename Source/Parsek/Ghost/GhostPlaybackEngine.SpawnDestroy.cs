@@ -482,7 +482,8 @@ namespace Parsek
             {
                 foreach (var info in state.engineInfos.Values)
                 {
-                    if (lingerParticleSystems)
+                    // The emitters of a part's own model go with the part, and so does what they threw.
+                    if (lingerParticleSystems && !info.pulsed)
                         GhostPlaybackLogic.DetachAndLingerParticleSystems(info.particleSystems, info.kspEmitters);
                     else
                         GhostPlaybackLogic.StopAndClearParticleSystems(info.particleSystems, info.kspEmitters);

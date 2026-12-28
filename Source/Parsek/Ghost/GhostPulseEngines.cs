@@ -60,21 +60,6 @@ namespace Parsek
                 if (module.GetValue("name") == moduleName) return module;
             return null;
         }
-
-        /// <summary>The defaults are the module's own.</summary>
-        internal static PulseEnginePlan Parse(ConfigNode module, bool needsSail)
-            => new PulseEnginePlan
-            {
-                animationName = module.GetValue("shockAnimationName") ?? "shockAnimation",
-                charges = new PulseChargePlan
-                {
-                    fullInterval = PulseEnginePlan.Number(module.GetValue("minPulseTime"), 1f),
-                    idleInterval = PulseEnginePlan.Number(module.GetValue("maxPulseTime"), 1f),
-                    emitSeconds = PulseEnginePlan.Number(module.GetValue("particleLife"), 0.12f),
-                    clipSpeed = PulseEnginePlan.Number(module.GetValue("animationSpeed"), 0f),
-                    needsSail = needsSail,
-                },
-            };
     }
 
     /// <summary>
@@ -112,10 +97,25 @@ namespace Parsek
                 if (module.GetValue("name") == ModuleName) plans.Add(Parse(module));
             ConfigNode drive = PulseChargePlan.FindModule(partConfig, PulseChargePlan.ModuleName);
             if (drive != null)
-                plans.Add(PulseChargePlan.Parse(
+                plans.Add(ParseCharges(
                     drive, PulseChargePlan.FindModule(partConfig, PulseChargePlan.SailModuleName) != null));
             return plans;
         }
+
+        /// <summary>An engine that throws charges; the defaults are the module's own.</summary>
+        private static PulseEnginePlan ParseCharges(ConfigNode module, bool needsSail)
+            => new PulseEnginePlan
+            {
+                animationName = module.GetValue("shockAnimationName") ?? "shockAnimation",
+                charges = new PulseChargePlan
+                {
+                    fullInterval = Number(module.GetValue("minPulseTime"), 1f),
+                    idleInterval = Number(module.GetValue("maxPulseTime"), 1f),
+                    emitSeconds = Number(module.GetValue("particleLife"), 0.12f),
+                    clipSpeed = Number(module.GetValue("animationSpeed"), 0f),
+                    needsSail = needsSail,
+                },
+            };
 
         internal static PulseEnginePlan Parse(ConfigNode module)
         {
@@ -166,7 +166,7 @@ namespace Parsek
 
         private static bool IsTrue(string raw) => bool.TryParse(raw ?? "", out bool value) && value;
 
-        internal static float Number(string raw, float fallback)
+        private static float Number(string raw, float fallback)
             => float.TryParse(raw ?? "", System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out float value) ? value : fallback;
 
