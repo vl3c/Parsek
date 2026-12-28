@@ -127,7 +127,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories, Camera
 # Tools, Kerbal Engineer, Easy Vessel Switch and Impact!, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48,
 # PP-51, PP-52, PP-91 and PP-92,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 and of EVS-1
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3 and of EVS-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
