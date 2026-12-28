@@ -279,6 +279,18 @@ required = true
 pin = "freeiva"
 reason = "Named by the owner 2026-12-28: FreeIva 0.2.20.2, a seat in another part against the kerbal holds; lane CRM-1."
 
+[[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "2026-12-28: the shader loader Conformal Decals needs; no parts."
+
+[[optionalMods]]
+name = "ConformalDecals"
+required = true
+pin = "conformaldecals"
+reason = "2026-12-28: flags, texts and signs drawn on other parts; the PartOverlays cells, lane PP-51."
+
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"
