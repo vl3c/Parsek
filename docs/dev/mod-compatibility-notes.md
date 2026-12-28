@@ -248,7 +248,7 @@ BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the sou
 - **What it looks like.** The ship stands on the ground at its own height over the terrain, nose along the way, tilted with the slope.
 - **Orders.** An order given, changed or cancelled during a visit leaves no trace in a recording, so it counts as a change of its own and the visit is kept (`SwitchSegmentNoOpClassifier`). The change is kept in the same save node until the visit is committed, so a quickload does not lose it.
 - **Ships Parsek puts back.** The mod makes controllers at a scene's start only, so a ship put back with an order would stand until the next scene. Parsek makes the controller at once (`StartController`, with the mod's own `Create`).
-- **Loads.** The log belongs to the loaded world: a cold load takes the save's copy, every other load forgets the points after the loaded world's UT (`LoadStateCategory.AwayDrives`), since the ship drives that stretch again.
+- **Loads.** The log belongs to the loaded world: a cold load (F9 and every Load menu are cold) takes the save's copy, every other load (a revert, a rewind, a scene change) forgets the points after the loaded world's UT (`LoadStateCategory.AwayDrives`), since the ship drives that stretch again.
 - **A time jump** does not stop a drive: the rover drives through the skipped time, as a ship in orbit flies on.
 - **Not covered.** A supply route looks for its depot where the depot stood when the route was made, so do not send a route's depot on a drive (todo BONVOYAGE-DRIVES-NOT-RECORDED).
 - The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.

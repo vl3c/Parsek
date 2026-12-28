@@ -161,6 +161,37 @@ namespace Parsek.Tests
                     LoadReconcilePolicy.Decide(kind, LoadStateCategory.AwayDrives).Action);
         }
 
+        // catches: save A with an order and a drive, F9 or the Load menu to an older save, then A again:
+        // the drive starting too late on the replay, the visit that gave the order dropped.
+        [Fact]
+        public void AnOlderSaveLoadedInBetween_LosesNothingOfTheNewer()
+        {
+            Assert.Equal(EarlyLoadKind.Cold, LoadReconcilePolicy.ClassifyEarly(true, false, false, false,
+                saveFileLoadPending: true, revertPending: false));
+            ConfigNode older = Saved();
+            AwayDriveLog.NoteOrderChange(Ship, 7, 90);
+            Logged(Ship, At(100, 0), At(200, 0.1), At(300, 0.2));
+            ConfigNode newer = Saved();
+
+            Loaded(older);
+            Assert.Equal(0, AwayDriveLog.Count);
+            Assert.False(AwayDriveLog.OrderChangedSince(Ship, 7, 0));
+            // Another way driven in the older world is no part of the newer one.
+            Logged(Ship, At(100, 0), At(150, 0.5));
+            Loaded(newer);
+            Assert.Equal(new[] { 100.0, 200.0, 300.0 }, AwayDriveLog.Find(Ship).Points.Select(p => p.UT));
+            Assert.True(AwayDriveLog.OrderChangedSince(Ship, 7, 80));
+
+            ConfigNode Saved()
+            {
+                var node = new ConfigNode();
+                AwayDriveLog.SaveInto(node);
+                return node;
+            }
+            void Loaded(ConfigNode node)
+                => AwayDriveLog.Replace(AwayDriveLog.LoadFrom(node), AwayDriveLog.LoadOrdersFrom(node), "test");
+        }
+
         [Fact]
         public void AnUnreadablePoint_IsLeftOut()
         {

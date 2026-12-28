@@ -39,7 +39,8 @@ steps = [
   # The order: the cell asks the mod for a route and starts the autopilot.
   { cmd = "RunTests",            args = { category = "AwayDriveOrder" },                  expect = "OK", budget = 240 },
   # A batch ends by loading the state from before it; the cell left a save with the order.
-  { cmd = "LoadGame",            args = { save = "${runSave}", name = "pp131-ordered" },  expect = "OK", budget = 300 },
+  # playerLoad: like F9 and the Load menu this reads the save's copy, not memory's.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "pp131-ordered", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -108,8 +109,8 @@ required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=AwayDriveOrder scene=FLIGHT",
   "\\[TestRunner\\] Drive ordered: pid=110406740 ",
   "\\[AwayDrive\\] Drive order of pid=110406740 changed at UT [0-9.]+: none -> ",
-  # The order is in the save the lane goes on from.
-  "(?s)\\[TestRunner\\] Drive ordered: .*\\[AwayDrive\\] Drives replaced \\(load Cold\\): before=0 after=0 order changes before=0 after=1",
+  # The batch's end forgot the order (an older world); the load of the save brings it back.
+  "(?s)\\[TestRunner\\] Drive ordered: .*loadgame start save=\\S+ name=pp131-ordered [^\\r\\n]*playerLoad=true.*\\[AwayDrive\\] Drives replaced \\(load Cold\\): before=0 after=0 order changes before=0 after=1",
   "MISSIONMARK label=pp131-committed-1-[0-9a-f]{32} ",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # Put back with its order, and a controller of its own.

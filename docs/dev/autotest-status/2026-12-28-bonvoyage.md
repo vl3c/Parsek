@@ -8,8 +8,8 @@ First flight 2026-12-28 on f26b3606 (run `2026-12-28_2113_PP-131-bonvoyage-drive
 the last cell only. The drive was logged from UT 404 to 1213 (3037 m) and recorded by the visit's
 commit. The replay was never drawn: the cell's own playback engine had no distance answer, so a replay
 built over several frames read as out of range and its build stopped. The flight's engine asks the
-positioner, which needs no drawn object. Fixed in the cell; the lane now also requires that the order
-came back with the save it loads. Waits for its second flight.
+positioner, which needs no drawn object. Fixed in the cell; the lane now loads its save the way
+a player does (`playerLoad`) and requires that the order came back with it. Waits for its second flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
