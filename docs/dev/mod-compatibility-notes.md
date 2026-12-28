@@ -666,7 +666,7 @@ Todo KERBAL-AIRCRAFT-EXPANSION. Version 2.8.1.2 (net-lisias-ksp/KAX), read 2026-
 - The jump jet cannot run in KSP 1.12.5, in any install: its config hangs a light on the `power` effect, and stock's `ModuleEngines.SetupFXGroups` throws on that (it clears the flameout lights, then counts through them with the power ones). Nothing to replay, so nothing for Parsek to do.
 - Smoke: `PREFAB_PARTICLE` on `fxTransform`, which three of the four vintage models have twice. Stock uses the first (`Part.FindModelTransform`); the replay put an emitter on both until 2026-12-28 (`EngineFxBuilder.KeepStockMounts`). Neither side gives a particle at these settings, so it was never seen here.
 
-**Status:** lane PP-127 flown once, 2026-12-28 (`2026-12-28_1857`): all 16 parts stand as the real ones do, and the propellers, rotors and blur discs turn as theirs do. A second flight on the smoke fix is owed.
+**Status:** lane PP-127, 2026-12-28 (`2026-12-28_1938`): all 40 cases match. The 16 parts stand as the real ones do, and the propellers, rotors, blur discs and smoke emitters work as theirs do.
 
 ## B9 Aerospace, SXT Continued and Ven's Stock Revamp (with SmokeScreen and B9 Animation Modules)
 Todo B9-SXT-VEN-PARTS, read 2026-12-24 from the packs' configs and the decompiled DLLs. Most parts use stock modules, B9PartSwitch and Firespitter modules and replay as those do (the section above). Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.

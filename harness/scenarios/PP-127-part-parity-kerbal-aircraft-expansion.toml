@@ -40,13 +40,13 @@ tier = "operator"
 # keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# FLOWN ONCE, 2026-12-28 (run `2026-12-28_1857`, PASS, 441 s): 16 of 16 stowed parts alike; of 22
-# air cases the propellers differed by their angle alone, three vintage propellers carried a second
-# smoke emitter on the ghost, and the jump jet did not start. All three are handled since, NOT FLOWN
-# again yet.
-description = "FLOWN ONCE 2026-12-28, its findings fixed, second flight owed (todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers and rotors burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN TWICE, 2026-12-28. `2026-12-28_1857` (PASS, 441 s): 16 of 16 stowed parts alike; of 22 air
+# cases the propellers differed by their angle alone, three vintage propellers carried a second smoke
+# emitter on the ghost, and the jump jet did not start. With all three handled, `2026-12-28_1938`
+# (PASS, 487 s): all 40 cases match.
+description = "FLOWN 2026-12-28 (`2026-12-28_1938` PASS, 40 of 40 cases match; todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers and rotors burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-planes"
-tags = ["part-parity", "ghost-visual", "modded-planes", "PP-127"]
+tags = ["part-parity", "ghost-visual", "modded-planes", "flown", "PP-127"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"

@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays [owner go 2026-12-28, "one test flight"; ghosts, low; first flight read and its findings fixed; OPEN: PP-127 flies again]
+## KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays [owner go 2026-12-28, "one test flight"; ghosts, low; flown green in PP-127 the same day; OPEN: PP-60 for the smoke rule]
 
 - Read: all 16 parts use stock and Firespitter modules Parsek already replays (`mod-compatibility-notes.md`, "Kerbal Aircraft Expansion"). The GitHub release holds the files of its tagged source.
 - Built: the pin, the mod on the `modded-planes` install, lane PP-127 (every engine in the air, every part stowed, the electric propeller and the jump jet's glow in orbit, and the `PartPacks` cells for its propellers and paints).
@@ -30,7 +30,8 @@ An entry that is only partly done stays here with what is left, and its full tex
   - 6, the vintage propellers Extra, S and SS: FIXED, a real fault of the replay. A `PREFAB_PARTICLE` goes on the first transform of its name in stock and went on every one in ours; these models have two. Any engine with such an effect and two mounts of one name had it. Here neither side gives a particle, so nobody saw it.
   - 2, the jump jet: stock cannot start it (`mod-compatibility-notes.md`). The sweep leaves such an engine out as `fx-engine-cannot-start`.
   - The batch: 4 of 8, the 4 skipped are for modules of Bluedog, Tantares and Tundra, as in PP-31.
-- Owed: PP-127 again, with PP-7 and PP-60 beside it for the smoke rule on stock and on B9 and Ven's engines.
+- Second flight, `2026-12-28_1938`, PASS: all 40 cases match, the three vintage propellers with one emitter on both sides. PP-7 on the same build, `2026-12-28_1951`, PASS: nothing past the baseline on the stock engines.
+- Owed: PP-60, for the smoke rule on B9's, SXT's and Ven's engines.
 
 ---
 
