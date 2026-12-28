@@ -33,12 +33,10 @@ namespace Parsek
     {
         internal const string StockParachuteModuleName = "ModuleParachute";
         internal const string StockEvaChuteModuleName = "ModuleEvaChute";
-        internal const string RealChuteModuleName = "RealChuteModule";
-        internal const string RealChuteCanopyNodeName = "PARACHUTE";
+        internal const string RealChuteModuleName = RealChuteNode.ModuleName;
+        internal const string RealChuteCanopyNodeName = RealChuteNode.CanopyNodeName;
         // RealChute does not persist it; RealChuteLiveRead adds it to the node of a loaded part.
         internal const string RealChuteCurrentAreaKey = "currentArea";
-        // Written by FerramChuteRead only: the canopy's diameter, not RealChute's share, grows evenly.
-        internal const string EvenDiameterGrowthKey = "evenDiameterGrowth";
 
         private const string Deployed = "DEPLOYED";
         private const string SemiDeployed = "SEMIDEPLOYED";
@@ -266,7 +264,7 @@ namespace Parsek
                 FullDrag = full,
                 ElapsedSeconds = elapsed,
                 TotalSeconds = total,
-                EvenDiameter = canopy.HasValue(EvenDiameterGrowthKey),
+                EvenDiameter = canopy.HasValue(RealChuteNode.EvenDiameterGrowthKey),
             };
             return true;
         }

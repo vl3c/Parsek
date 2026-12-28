@@ -25,13 +25,13 @@ namespace Parsek
     internal static class RealChuteLiveRead
     {
         internal const string CanopyListFieldName = "parachutes";
-        internal const string CanopyStateFieldName = "depState";
-        internal const string CanopyDeployAltFieldName = "deploymentAlt";
-        internal const string CanopyPreDeployedDiameterFieldName = "preDeployedDiameter";
-        internal const string CanopyDeployedDiameterFieldName = "deployedDiameter";
+        internal const string CanopyStateFieldName = RealChuteNode.StateName;
+        internal const string CanopyDeployAltFieldName = RealChuteNode.DeployAltName;
+        internal const string CanopyPreDeployedDiameterFieldName = RealChuteNode.PreDeployedDiameterName;
+        internal const string CanopyDeployedDiameterFieldName = RealChuteNode.DeployedDiameterName;
         internal const string CanopyPreDeploymentSpeedFieldName = "preDeploymentSpeed";
-        internal const string CanopyDeploymentSpeedFieldName = "deploymentSpeed";
-        internal const string CanopyTimeFieldName = "time";
+        internal const string CanopyDeploymentSpeedFieldName = RealChuteNode.DeploymentSpeedName;
+        internal const string CanopyTimeFieldName = RealChuteNode.TimeName;
 
         private const BindingFlags InstanceFields =
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;

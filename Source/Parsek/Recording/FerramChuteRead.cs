@@ -117,7 +117,7 @@ namespace Parsek
         /// </summary>
         internal static ConfigNode BuildSavedNode(ConfigNode values, object prefabModule)
         {
-            return BuildNode(CanonicalState(values?.GetValue(RealChuteLiveRead.CanopyStateFieldName)),
+            return BuildNode(CanonicalState(values?.GetValue(RealChuteNode.StateName)),
                 ParseNumber(values?.GetValue(DeployAltitudeName)), ParseNumber(values?.GetValue(CurrentAreaName)),
                 prefabModule);
         }
@@ -125,19 +125,19 @@ namespace Parsek
         private static ConfigNode BuildNode(string state, double deployAltitude, double currentArea, object sizes)
         {
             var node = new ConfigNode("MODULE");
-            node.AddValue("name", ParachuteProtoModuleRead.RealChuteModuleName);
-            ConfigNode c = node.AddNode(ParachuteProtoModuleRead.RealChuteCanopyNodeName);
+            node.AddValue("name", RealChuteNode.ModuleName);
+            ConfigNode c = node.AddNode(RealChuteNode.CanopyNodeName);
             if (state != null)
-                c.AddValue(RealChuteLiveRead.CanopyStateFieldName, state);
+                c.AddValue(RealChuteNode.StateName, state);
             double pre = ReadNumber(sizes, PreDeployedDiameterName);
             double full = ReadNumber(sizes, DeployedDiameterName);
             double seconds = ClipSeconds(ReadNumber(sizes, DeploymentSpeedName));
-            AddNumber(c, RealChuteLiveRead.CanopyDeployAltFieldName, deployAltitude);
-            AddNumber(c, RealChuteLiveRead.CanopyPreDeployedDiameterFieldName, pre);
-            AddNumber(c, RealChuteLiveRead.CanopyDeployedDiameterFieldName, full);
-            AddNumber(c, RealChuteLiveRead.CanopyDeploymentSpeedFieldName, seconds);
-            AddNumber(c, RealChuteLiveRead.CanopyTimeFieldName, OpeningElapsed(currentArea, pre, full, seconds));
-            c.AddValue(ParachuteProtoModuleRead.EvenDiameterGrowthKey, "True");
+            AddNumber(c, RealChuteNode.DeployAltName, deployAltitude);
+            AddNumber(c, RealChuteNode.PreDeployedDiameterName, pre);
+            AddNumber(c, RealChuteNode.DeployedDiameterName, full);
+            AddNumber(c, RealChuteNode.DeploymentSpeedName, seconds);
+            AddNumber(c, RealChuteNode.TimeName, OpeningElapsed(currentArea, pre, full, seconds));
+            c.AddValue(RealChuteNode.EvenDiameterGrowthKey, "True");
             return node;
         }
 

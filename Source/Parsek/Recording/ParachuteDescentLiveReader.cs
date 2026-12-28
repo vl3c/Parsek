@@ -183,8 +183,11 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(partName))
                 return null;
-            AvailablePart info = PartLoader.getPartInfoByName(partName.Replace('_', '.'));
-            return PartStatePoller.FindRealChuteModule(info?.partPrefab);
+            Part prefab = PartLoader.getPartInfoByName(partName.Replace('_', '.'))?.partPrefab;
+            for (int m = 0; prefab?.Modules != null && m < prefab.Modules.Count; m++)
+                if (FerramChuteRead.IsModuleName(prefab.Modules[m]?.moduleName))
+                    return prefab.Modules[m];
+            return null;
         }
 
         /// <summary>
