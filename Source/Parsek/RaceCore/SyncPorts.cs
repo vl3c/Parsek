@@ -50,6 +50,8 @@ namespace Parsek
         internal RaceFinal Final;
         /// <summary>What the player was told in this visit of the save; null before the first time.</summary>
         internal RaceTold Told;
+        /// <summary>What was said of the game's end; null before the first scene of this visit.</summary>
+        internal RaceEndNotices EndNotices;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
         /// <summary>
@@ -136,6 +138,8 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
         internal RaceTold Told;
+        /// <summary>What was said of the game's end before this visit of the save.</summary>
+        internal RaceEndNotices EndNotices;
         /// <summary>The save's folder name.</summary>
         internal string SaveFolder;
         /// <summary>The same, when <c>local.cfg</c> has to be told as the scene begins; else null.</summary>

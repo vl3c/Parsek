@@ -385,7 +385,7 @@ Owner: "we need notification messages in the color of the player when they do so
 Owner: "multiplayer saves should only be able to be opened with Parsek".
 
 - **The way (read in stock 1.12.5, not tried):** `Game(ConfigNode)` and `LoadGameDialog` refuse a save whose version is below 0.21.0; Resume Saved then
-  shows it as incompatible and its Load button stays grey. So Parsek writes such a version into a race save's files and keeps the real one in the race mark, and puts it
+  shows it as incompatible and does not open it. So Parsek writes such a version into a race save's files and keeps the real one in the race mark, and puts it
   back in the loaded node before stock reads it. Without Parsek, or with a Parsek before 1.1.0, KSP refuses the save.
 - **Look at first:** every way stock writes a save (persistent, quicksave, named save, autosave copies, the backup folder) and reads one (Resume Saved, F9, the two
   Load windows, the harness's LoadGame); the save's own upgrade steps (`KSPUpgradePipeline`), which must see the real version; the `.loadmeta` beside
@@ -398,13 +398,16 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
   `docs/dev/research/race-save-lock-2026-12-27.md`. What the look changed in the text above:
   - The version is `0.0.0.Parsek`, not a plain old one. Below 0.21.0 all of stock's upgrade steps refuse, but one passing step of a mod is enough for stock to
     run all of them over the save and write it back.
-  - The Load button of an incompatible save is not grey in 1.12.5: a click asks once more, and then stock says that the load failed.
+  - The Load button of an incompatible save is not grey in 1.12.5: a click asks once more, Ok then does nothing, and the
+    question stays until Cancel.
   - The real version stands beside the locked one and not in the race mark, which is written back as it was read and could be older than the save.
   - A lock Parsek cannot open would lose the save, because the Space Center writes a new `persistent.sfs` when it cannot load one. So nothing is locked
     unless both patches that open a locked save applied.
   - The switch is `RaceSaveLockIo.Writes`. Off, no more locked files are written, and the ones there are still open.
-  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
-    the DLL, and the harness drives KSP through it. A cell turns Parsek's readers off instead. One look by hand on such a copy would still be good.
+  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. No lane flies a KSP without Parsek, since every lane is
+    driven through it; a cell turns Parsek's readers off instead.
+  - Seen in a KSP without Parsek on 2026-12-28 (the owner's request): refused in the main menu, at the Space Center and in flight, and no save file
+    changed. At the Space Center the Load window is stuck afterwards, which needs a multiplayer quicksave copied by hand into another save. `python tools/save_without_parsek.py` in a copy provisioned with `--without-parsek`; the table is in the research note.
 
 ### R7-12 Rivals' loops and supply routes are drawn
 
@@ -490,7 +493,8 @@ rivals' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15
 a Fable agent"; both agreed on all three, each is easy to change later, and the owner sees them in the morning)
 
 1. *Your rival stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
-   moon or another planet for as many launches as his game listed (12: about a month of Mun trips, about 25 years of Duna trips). Not taken: only up to his own date; one year past it.
+   moon or another planet for as many launches as his game listed. Corrected 2026-12-28: up to 12 for a moon (about a month of Mun trips), but as built only 2 of each ship between
+   planets (about 4 years of Duna trips, not the 25 said here first; "How many ahead" below). Not taken: only up to his own date; one year past it.
 2. *A rival's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
    once it waits, none until one leaves again. A planned ship never stands in the Timeline or in a message. Not taken: only ships that really left, which leaves the sky empty for whoever plays ahead.
 3. *Ten loops of each rival are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a rival hides his loops too. If it is too much, the lines
@@ -593,7 +597,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Waiting in space:* where a clock waits while the ship hangs at one place, the part says `hangs` and the orbit it hangs on. The viewer writes it as samples that go back over the ground, one
   for each 0.05 degrees, at most 7,200 a launch: 111 m off at most, at the edge of the pull of Duna.
 - *An older build* (pull request 2, parts A and B) reads the first ship's row and passes over the others (`loops-overlap`); a row with `hangs` it passes over and shows the flight once.
-- *How many ahead:* two of each ship, one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once, 128 and 275 ms for two tours of Jool's moons (mono, in the tests; Jool with its moons the longest). One that
+- *How many ahead:* two of each ship (chosen for the time a launch takes to work out, with the next one years away; not weighed against question 1 above, which said 12), one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once, 128 and 275 ms for two tours of Jool's moons (mono, in the tests; Jool with its moons the longest). One that
   took over 100 ms is the last until the next has left. 1.2 to 7.2 KB a launch.
 - *How exact:* 3 launches, 50 dates each and 5 of each stage, through the written file and the loader, against the owner's own ghost: 6 mm at most, half way too, and 0.11 m on one
   (`eve-gilly`, on its way round the Sun). The arcs of another launch, an orbit a thousandth too wide, a turn or a hanging place one degree off are 800 km to 15 million km off.
@@ -1027,8 +1031,8 @@ The readings are written in the head of each lane. For V's eye are the pictures 
 
 ### Seen while writing them
 
-- Nothing in a flight tells a player that the game has ended: the first exchange at the Space Center does (RACE-41).
-  Somebody can fly for an evening hour that no longer counts. Whether the flight should say it is V's to choose.
+- ~~Nothing in a flight tells a player that the game has ended.~~ Since 2026-12-28 one message comes an hour before the end and
+  one when it passes, in every scene (design 7.10, `RaceEndNotices`, RACE-41). Who won is still told at the Space Center.
 - A new name or suit goes out with the next scene, not in the one it was changed in: the exchange takes the look when a
   scene begins, so "Sync now" right after "Save" says there is nothing new. The page promises no more ("once your game
   has been shared again"), and RACE-39 shares it by coming back.

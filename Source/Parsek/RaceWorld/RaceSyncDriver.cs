@@ -55,7 +55,7 @@ namespace Parsek
         private bool frozen;
         /// <summary>The player asked for a poll now.</summary>
         private bool requested;
-        private DateTime lastLook, lastPoll;
+        private DateTime lastLook, lastPoll, lastEndLook;
         /// <summary><see cref="IPublicStateSource.ChangeToken"/> at the last run; null when it failed in a flight.</summary>
         private ulong? sharedToken;
         /// <summary><see cref="IPublicStateSource.HasPendingFlight"/> at the last run.</summary>
@@ -126,6 +126,7 @@ namespace Parsek
             inputs = start;
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport, Payload = payload };
             inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
+            inputs.Memory.EndNotices = inputs.Memory.EndNotices ?? inputs.EndNotices ?? new RaceEndNotices();
             Guarded(() =>
             {
                 if (inputs.LoadedSave)
@@ -151,7 +152,11 @@ namespace Parsek
         /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
         {
-            if (inputs == null || stopped || !HasWork && !frozen && !requested && !IsTimeToLook())
+            if (inputs == null || stopped)
+                return false;
+            if (IsPast(lastEndLook, LookEvery))
+                Guarded(TellTheEnd);
+            if (!HasWork && !frozen && !requested && !IsTimeToLook())
                 return false;
             Guarded(() =>
             {
@@ -185,6 +190,32 @@ namespace Parsek
                     NoteSync();
             });
             return HasWork;
+        }
+
+        /// <summary>
+        /// The messages about the game's end, by the real clock and in every scene. Also while no race file may be written:
+        /// the note that they were said follows when it may.
+        /// </summary>
+        private void TellTheEnd()
+        {
+            lastEndLook = ports.Clock.UtcNow;
+            if (inputs.Leaving)
+                return;
+            RaceEndNotices notices = inputs.Memory.EndNotices;
+            string text = notices.Look(RaceEndNotices.CurrentEnd(inputs.Race), lastEndLook, inputs.InFlight);
+            if (text != null)
+                PostOne(text);
+            if (!notices.IsUnsaved || !RaceFreeze.WritesAllowed(out _))
+                return;
+            // A file that cannot be written now is no reason to try each second.
+            notices.IsUnsaved = false;
+            NoteLocal("END", node =>
+            {
+                if (notices.SoonOf != null)
+                    node.SetValue(RaceManifestCodec.KeyEndSoonTold, notices.SoonOf, true);
+                if (notices.PassedOf != null)
+                    node.SetValue(RaceManifestCodec.KeyEndPassedTold, notices.PassedOf, true);
+            });
         }
 
         private bool IsTimeToLook()
@@ -506,13 +537,12 @@ namespace Parsek
         internal void Post(SyncResult result)
         {
             foreach (RaceMessage message in result.Messages)
-            {
-                SettledSceneNotices.Post(message.ForScreen(), MessageSeconds, scene => scene != GameScenes.MAINMENU,
-                    () => ParsekLog.Info(Tag, "Message posted: " + message.ForLog()));
-            }
+                PostOne(message);
             result.Messages.Clear();
             if (result.Told == null)
                 return;
+            if (result.Final != null)
+                inputs.Memory.EndNotices.NoteResult(RaceEndNotices.CurrentEnd(inputs.Race));
             bool isNew = result.Told != (inputs.Memory.Told ?? inputs.Told);
             inputs.Memory.Told = result.Told;
             if (isNew)
@@ -523,6 +553,12 @@ namespace Parsek
                     node.AddNode(result.Told.Write());
                 });
             }
+        }
+
+        private static void PostOne(RaceMessage message)
+        {
+            SettledSceneNotices.Post(message.ForScreen(), MessageSeconds, scene => scene != GameScenes.MAINMENU,
+                () => ParsekLog.Info(Tag, "Message posted: " + message.ForLog()));
         }
 
         private void Say(string kind, string line)
