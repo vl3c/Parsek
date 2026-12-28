@@ -160,6 +160,17 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 
 ---
 
+## TECHNICOLOR-PAINT-ON-REPLAYS: with Technicolor (from the mod Resurfaced), a replay shows the model's own colours, not the paint the player chose [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual, low; OPEN, needs the owner's go]
+
+- Matters mostly with ReStockPBR (alpha), which makes most stock and ReStock parts paintable. What the mods do: `mod-compatibility-notes.md`, "Resurfaced and Technicolor".
+- **Where the paint is.** `ModuleTechnicolor` in the snapshot holds one `COLORZONE_DATA` per zone (`Name`, `PrimarySwatch`, `SecondarySwatch`). The zones' meshes are the `transform` names of the part config's `COLORZONE` nodes (none = every mesh). The colours are the `PRESET_SWATCH` nodes of `TECHNICOLOR_SWATCHES`. All of it is config data, so no call into the mod is needed. Painting is editor only: nothing to record, and old recordings made with the mod gain their paint.
+- **Fix.** For each painted mesh, a copy of its material with the ten `_TC1*` / `_TC2*` values, kept per material and swatch pair and shared by every ghost with that look. After the variant and B9PartSwitch rules, before lamps, heat, colour changers and the reentry copies. Values on the material, not in a property block: `SwitchOffPartRim` and others write whole blocks over it. A swatch that no longer exists reads as the mod's plain white one.
+- **Fairing panels** need the mod's own fairing shader and the config's `FAIRING_TEXTURES`, in the zone `shrouds`.
+- **Together with Textures Unlimited** (its owner's go is of 2026-12-28): the store of shared materials, its place in the build order and the parity sweep cases are the same work. Only the reader differs: that mod's look comes from calling its code, this one from config. Losket's marks (extra see-through meshes that grow in flight) share only the order: they go on last.
+- Size: small after step 1 of Textures Unlimited, small to medium alone, plus a test install with ReStockPBR.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.

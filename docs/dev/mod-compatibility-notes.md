@@ -786,6 +786,25 @@ Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBl
 - **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
 - **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
 
+## Resurfaced and Technicolor (read on 2026-12-28)
+Read from the public source (Tantares/Resurfaced, GPL-3.0, release v1.3 of 2025-05-25) after the owner's question. Not flown with Parsek. No support is built.
+
+- **Two mods in one zip.** Resurfaced is two shader bundles and one config: metal and paint materials other mods can ask for. Technicolor is a paint tool for the editor. It needs Shabby (so Harmony), which Deferred needs too.
+- **What was checked.** The GitHub zip is the file CKAN lists (same sha256). The shipped `Technicolor.dll` is the one in the repository's v1.3 tag; it was decompiled, its method list compared with the source and its paint code read beside it: no difference found, and no network use or file writes. The compiled shader bundles cannot be compared with their source.
+- **CKAN installs the shaders only**, not Technicolor. By hand, leave out `Technicolor/Plugins/0Harmony.dll`: it is a second copy of Harmony, and HarmonyKSP then warns about multiple installations at every start. Take the release, not the repository's `GameData`: the newer DLL there calls code that Shabby 0.4.2 does not have.
+- **Alone it changes nothing the player sees.** Only parts whose mod names its shaders use them: MirrorShields, Boring Crew Services, Big Blue Refilled, and newer builds of Tantares and Bluedog Design Bureau. Stock and ReStock parts get them, and the paint tool, from ReStockPBR (Nertea and Kavaeric; alpha 0.0.6; 477 paint modules in its configs; brings its own test builds of Shabby and Technicolor, which were not checked).
+- **Replays: the materials are right.** They sit on the part's model, and a ghost takes the prefab's materials. The shaders keep stock's names for tint and glow (`_Color`, `_EmissiveColor`).
+- **Replays: the chosen paint is missing** (todo TECHNICOLOR-PAINT-ON-REPLAYS). Technicolor puts the colours on the real part's renderers from its part module (a property block), which a ghost does not have. The ghost shows the colours stored in the model file, for example white with black trim on the one ReStockPBR tank looked at: not pink, not black. Fairing panels show the texture of the stock fairing module.
+- **Real ships keep their paint**, also ones Parsek spawns: it is saved with the part, and so in every recording made with the mod.
+- **Deferred** is recommended by the author, and required by ReStockPBR. Textures Unlimited can be installed beside it as long as no part gets both.
+
+## MirrorShields (read on 2026-12-28)
+MirrorShields 1.3 (Lonelykermit, GPL-3.0) is one part: a mirror in five shapes with a choice of pattern, frame and tint. Read from its public repository after the owner's question. Not flown with Parsek.
+
+- **No code.** One config, one model, three pictures. It needs Resurfaced (with Shabby), B9PartSwitch and ModuleManager. CKAN downloads it from SpaceDock; that zip was not opened, but its unpacked size on CKAN is that of the repository's files to the byte. The folder `GameData/MirrorShields` of the GitHub tag 1.3 is the whole mod.
+- **Replays, by reading: nothing to build.** The mirror is the model's own material, which a ghost takes over. Shape, pattern, frame and tint are B9PartSwitch choices made with `transform` lists and `scaleOffset`, both of which ghosts already follow (`GhostB9Subtypes`).
+- **Reflections** come from the game's reflection box round the flown ship, 500 m wide in stock (`FlightReflectionProbe`, decompiled). A mirror watched farther away can lose them, a real one as well as a replayed one. Deferred makes the box much larger.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
