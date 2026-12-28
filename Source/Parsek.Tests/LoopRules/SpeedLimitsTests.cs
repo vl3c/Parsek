@@ -153,9 +153,114 @@ namespace Parsek.Tests.LoopRules
                 l.Mission.LoopRules107FromUT = loadUT;
                 l = l.Reload(loadUT);
                 Assert.False(l.Unit.Limits.AreStock);
-                List<double> now = LaunchTable.First(l.Unit, 3).Select(x => x.UT).ToList();
-                Assert.All(now.Zip(fresh.Skip(1), (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
+                Assert.All(LaunchesFrom(l.Unit, loadUT, 3).Zip(fresh.Skip(1), (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
+                Assert.False(l.Unit.At(fresh[1]).Limits.AreStock);
                 Assert.InRange(MostMoved(l, uts, was), 0.0, 1.0);
+            }
+        }
+
+        private static List<double> LaunchesFrom(in GhostPlaybackLogic.LoopUnit unit, double ut, int count)
+        {
+            var launches = new List<double>();
+            for (; launches.Count < count; ut = launches[launches.Count - 1] + 1.0)
+                launches.Add(GhostPlaybackLogic.NextLoopLaunchUT(unit, ut));
+            return launches;
+        }
+
+        // catches: a loop with an interval of its own, shorter or longer than its flight, that skips or shifts a launch at the
+        // update; one whose copies share one path that moves those which are up.
+        [Theory]
+        [InlineData("jnsq:kerbin-two-stations", 0.3, false)]
+        [InlineData("jnsq:kerbin-two-stations", 0.3, true)]
+        [InlineData("2.5x:kerbin-tilted-orbit-landing", 0.3, false)]
+        [InlineData("jnsq:kerbin-tilted-orbit-landing", 0.3, false)]
+        [InlineData("2.5x:kerbin-station-minmus-station-ground-and-back", 0.3, false)]
+        [InlineData("jnsq:kerbin-bop-tylo-landing", 1.7, false)]
+        [InlineData("jnsq:kerbin-bop-tylo-landing", 2.6, false)]
+        [InlineData("jnsq:kerbin-two-stations", 1.7, false)]
+        public void ALoopWithAnIntervalOfItsOwn_KeepsItsLaunchesAtTheUpdate(string name, double flights, bool from105)
+        {
+            using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
+            {
+                RescaledFlights.Make(w, name).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, name);
+                double lasts = l.Tree.Recordings.Values.Max(r => r.EndUT) - l.Tree.Recordings.Values.Min(r => r.StartUT);
+                l = l.Loop(m =>
+                {
+                    m.LoopTimeUnit = LoopTimeUnit.Sec;
+                    m.LoopIntervalSeconds = Math.Round(flights * lasts);
+                });
+                void Update(double ut)
+                {
+                    l.Mission.LoopRules107FromUT = ut;
+                    if (from105)
+                        l.Mission.LoopTrueWindowsFromUT = ut;
+                }
+                Update(l.NowUT + 60.0 * Situations.YearSeconds);
+                GhostPlaybackLogic.LoopUnit old = l.Build().Unit.At(l.NowUT);
+                Assert.True(old.Limits.AreStock);
+                double loadUT = LaunchTable.First(old, 2)[1].UT + 0.1 * lasts;
+                List<double> due = LaunchesFrom(old, loadUT, 5);
+
+                Update(loadUT);
+                l = l.Reload(loadUT);
+                Assert.All(LaunchesFrom(l.Unit, loadUT, 5).Zip(due, (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
+                Assert.True(l.Unit.At(loadUT).Limits.AreStock);
+                Assert.Equal(GhostPlaybackLogic.OverlapsItself(old), l.Unit.At(due[4]).Limits.AreStock);
+            }
+        }
+
+        // catches: several ships that are taken over by their numbers, on a loop that leaves out its first laps from the update on, and
+        // aimed anew on their way down.
+        [Fact]
+        public void ShipsTakenOverByTheirNumbers_KeepTheirLimits()
+        {
+            using (LoopWorld w = WorldOf("2.5x"))
+            {
+                FlightForge.Forge(w, ForgedFlights.FromUT, Stop.Orbit("Kerbin", 250e3, 12.0), Stop.Ground("Kerbin", 0.0, 40.0)).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, "laps").Loop(m => OneShipAtATimeTests.Every(m, 30.0));
+                Assert.True(l.Unit.LapsLeftOutSeconds > 0.0);
+                l.Mission.LoopRules107FromUT = l.NowUT + 60.0 * Situations.YearSeconds;
+                GhostPlaybackLogic.LoopUnit old = l.Build().Unit.At(l.NowUT);
+                double loadUT = LaunchTable.First(old, 6)[5].UT + 100.0;
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                Assert.True(l.Unit.LapsLeftOutSeconds > 0.0 && l.Unit.EarlierRun != null && GhostPlaybackLogic.OverlapsItself(old));
+                Assert.True(l.Unit.Limits.AreStock);
+            }
+        }
+
+        // catches: a window that none of the ships of a flight between planets flies after the update, and one of them aimed anew
+        // while it is up.
+        [Theory]
+        [InlineData(0.1)]
+        [InlineData(0.5)]
+        public void EveryShipOfAFlightBetweenPlanets_KeepsItsLaunchesAtTheUpdate(double share)
+        {
+            const string name = "jnsq:kerbin-lindor-orbit";
+            using (LoopWorld w = WorldOf("jnsq"))
+            {
+                RescaledFlights.Make(w, name).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, name).Loop();
+                double lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT, far = l.NowUT + 600.0 * Situations.YearSeconds;
+                l.Mission.LoopRules107FromUT = far;
+                double loadUT = LaunchTable.First(l.Build().Unit.At(l.NowUT), 2)[1].UT + share * lasts;
+                List<List<double>> Launches(LoopFlight f) => Enumerable.Range(0, f.Ships).Select(ship => LaunchesFrom(f.EveryShip[ship], loadUT, 2)).ToList();
+                l.Mission.LoopRules107FromUT = far;
+                l = l.Reload(loadUT);
+                List<List<double>> due = Launches(l);
+                Assert.Equal(7, due.Count);
+
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                List<List<double>> now = Launches(l);
+                Assert.Equal(due.Count, now.Count);
+                for (int ship = 0; ship < due.Count; ship++)
+                {
+                    Assert.All(now[ship].Zip(due[ship], (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
+                    Assert.True(l.EveryShip[ship].At(loadUT).Limits.AreStock, "ship " + ship + " is aimed anew");
+                    Assert.False(l.EveryShip[ship].At(now[ship][0]).Limits.AreStock);
+                }
             }
         }
 

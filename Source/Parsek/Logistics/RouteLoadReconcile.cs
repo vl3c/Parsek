@@ -595,7 +595,7 @@ namespace Parsek.Logistics
                 // were counted: on the save's older anchor the route would owe every run since.
                 if (kept.IsLoopRoute && newerRow != null && newerRow.Type == RouteEventType.RouteResumed)
                 {
-                    RouteOrchestrator.RestartLoopObservation(kept, newerRow.UT);
+                    RouteOrchestrator.RestartLoopObservation(kept, newerRow.UT, shipsFlyOn: true);
                     // Its ships since that press were checked in the time that went on, not at this load.
                     kept.ClearLaunchChecks();
                     continue;

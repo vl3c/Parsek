@@ -24,7 +24,7 @@ namespace Parsek
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
             KeepsFarBurns = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106 && !mission.IsRouteOwned;
-            LimitsOfHome = !timing.EarlierRules && !timing.IsOf106 && (!mission.IsRouteOwned || mission.RouteLimitsOfHome);
+            LimitsOfHome = !timing.EarlierRules && !timing.IsOf106 && !timing.StockLimits && (!mission.IsRouteOwned || mission.RouteLimitsOfHome);
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -81,7 +81,8 @@ namespace Parsek
         internal readonly bool FollowsTimingOf106;
 
         /// <summary>The limits that are speeds grow with the home planet (<see cref="Reaim.SpeedLimits"/>). Off for the launches of
-        /// 1.0.6 and before, which knew no others, and for a supply route that has not started since (<see cref="Mission.RouteLimitsOfHome"/>):
+        /// 1.0.6 and before, which knew no others, for a loop with several copies up at the update
+        /// (<see cref="UnitTiming.WithStockLimits"/>), and for a supply route that has not started since (<see cref="Mission.RouteLimitsOfHome"/>):
         /// its deliveries are counted by the launches it has.</summary>
         internal readonly bool LimitsOfHome;
 

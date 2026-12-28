@@ -328,7 +328,9 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps and the 2 m/s from
   which a station counts as moved stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
   larger", "JNSQ") and in the game (`SpeedLimits`). A loop that ran before the update flies the run under way with stock's numbers and has
-  the grown ones from its next launch. A supply route that ran before it keeps stock's numbers, and so all its launch dates, until it is paused and started again.
+  the grown ones from its next launch; no launch is skipped for it. One whose copies follow each other faster than one flight lasts shows them all on one
+  path, so it keeps stock's numbers until it is switched on again. A supply route that ran before the update keeps them, and so all its launch dates, until
+  it is paused and started again, or takes a new interval or docked stay between two runs.
 
 The simulator flies G1 to G7, and G9 for aiming. Only a ship that would wait more than 30 years for its window (Jool and Eeloo, Neidon and Plock) takes the cheapest path of those 30 years, which may be more than 20% off. Its orbits are round, so only a moon or a ground that has to be in place ever changes the flight time there. Not
 shown: the shares of G8, tilted and stretched stations in whole routes, and the tanks of a destination.
