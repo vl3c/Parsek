@@ -582,7 +582,7 @@ right: without it Kopernicus' "Missing Textures" window stays open in flight and
 pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
 
 `modded-strategia.toml` (2026-12-28, todo STRATEGIA-SUPPORT) is `stock-minimal` plus three pinned mods:
-ReStrategia 2.0.0 and the CustomBarnKit 1.1.22.0 and Contract Configurator 2.14.0.0 it needs. It is a
+ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.0.0 it needs. It is a
 profile of its own because the mod removes stock's strategies, which the strategy lanes on
 `stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50500. Lanes SGA-1 and SGA-2.

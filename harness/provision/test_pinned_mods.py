@@ -510,7 +510,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         want = {
             "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
                             ["ReStrategia"]),
-            "custombarnkit": ("1.1.22.0", "bbebf72e4488d4289099cdb6daa8957302d2679308e5ac4393054744a4e5d5fb",
+            "custombarnkit": ("1.1.23.1", "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b",
                               ["CustomBarnKit"]),
         }
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))

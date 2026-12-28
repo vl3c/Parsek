@@ -7,7 +7,8 @@ id = "SGA-2-strategia-slot-and-exclusion-after-rewind"
 # THE HOST. `career-pad-craft` on `modded-strategia`. At the first Administration level the mod
 # gives CustomBarnKit a limit of 2 and keeps one of the two free for a level change, so ONE
 # strategy runs at a time (`StrategiaStrategy.CanActivate`). Reputation +60 by the cheat menu
-# before the launch: the three Focus strategies need 50.
+# before the launch: the three Focus strategies need 50. The mod's CustomBarnKit settings pay 2.5 more
+# for the recovered pilot, which the ledger keeps as a pool adjustment.
 #
 # THE RULE UNDER TEST. Pilot Focus I is activated after a committed launch. After the rewind it
 # lies in the timeline's future, and `StrategyReservationPredicates.EvaluateActivation` refuses
@@ -50,6 +51,7 @@ steps = [
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   # ---- the committed activation ----
   { cmd = "WarpToUT",       args = { ut = "200", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga2-commit" },                              expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
   { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "PilotFocus1" }, expect = "OK", budget = 60 },
   { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
@@ -105,7 +107,8 @@ forbidden = [
   "this Strategia rule is not applied",
   "CanBeActivated threw",
   "PatchStrategies: threw",
-  "filed StockPoolAdjustment amount=",
+  # Before the commit mark one is right: the recovered pilot's reputation (header).
+  "MISSIONMARK label=sga2-commit ut=[\\s\\S]*filed StockPoolAdjustment amount=",
   "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
   "MISSIONMARK label=sga2-rewound ut=[\\s\\S]*kscaction action=(?:activate|press)-strategy target=[A-Za-z0-9]+ applied=true",
 ]

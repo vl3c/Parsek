@@ -2,7 +2,7 @@
 
 Branch `claude/project-thread-o68cww`, todo STRATEGIA-SUPPORT, second and third part. Host
 `career-pad-craft` on the new install `modded-strategia` (stock-minimal plus ReStrategia 2.0.0,
-CustomBarnKit 1.1.22.0 and Contract Configurator 2.14.0.0, kRPC port base 50500). The mod reads the open
+CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.0.0, kRPC port base 50500). The mod reads the open
 Administration screen in `CanBeActivated`, so the lanes activate with that screen open. The ground
 truth tally's split of SGA-1 stays a pattern until its first green flight.
 

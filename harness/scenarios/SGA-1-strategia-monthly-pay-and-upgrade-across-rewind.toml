@@ -15,8 +15,9 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 # off by the player, a level takes that reputation back.
 #
 # PLAN (UTs are the plan):
-#   boot       Space Center, the Flea recovered, the Administration at level 2, +245 reputation
-#              by the cheat menu (244.6 after stock's curve), all BEFORE the launch.
+#   boot       Space Center, the Flea recovered, the Administration at level 2, +240 reputation
+#              by the cheat menu, all BEFORE the launch. The mod's CustomBarnKit settings pay 2.5
+#              reputation for the recovered pilot, which the ledger keeps as a pool adjustment.
 #   launch     100: the Settings Probe, recorded, committed: the rewind target.
 #   commit     200 level I; ~648,200 the monthly payment; 648,400 +60 reputation; 648,500 level II.
 #   rewind     to the launch: level I and level II both lie in the timeline's future.
@@ -32,7 +33,7 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 # FIRST THINGS TO READ if the first flight reds:
 #   - `CanBeActivated threw`: the Administration screen was not open.
 #   - `strategy-cannot-activate ... reputation`: the cheat or the ticker moved reputation by
-#     another amount than computed (244.55, 247.00, 306.12).
+#     another amount than computed (242.1 before the launch, 244.6 after the month, 303.7).
 #   - `Money scope resolved on` fewer methods than asked: the mod's class names changed.
 #
 # STATUS: AUTHORED 2026-12-28, not flown yet.
@@ -57,7 +58,7 @@ steps = [
   { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
   { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
   { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Administration" }, expect = "OK", budget = 60 },
-  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "reputation", amount = "245" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "reputation", amount = "240" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },                         expect = "OK", budget = 120 },
   # ---- the committed launch the rewind goes back to ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
@@ -165,7 +166,8 @@ forbidden = [
   "this Strategia rule is not applied",
   "CanBeActivated threw",
   "PatchStrategies: threw",
-  "filed StockPoolAdjustment amount=",
+  # Before the commit mark one is right: the recovered pilot's reputation (header).
+  "MISSIONMARK label=sga1-commit ut=[\\s\\S]*filed StockPoolAdjustment amount=",
   "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
   "MISSIONMARK label=sga1-rewound ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?kscaction action=activate-strategy target=[A-Za-z0-9]+ applied=true",
   # Nothing Parsek switches after the crossing: the level changes there are the player's.
