@@ -137,8 +137,17 @@ namespace Parsek
 
         /// <summary>Pure: this pose's target from its live or saved text; null when it says none.</summary>
         internal float? ReadTarget(string raw)
-            => kind != ModPoseKind.Label ? ModPartPoses.ParseTarget(raw)
+            => kind != ModPoseKind.Label ? ParseTarget(raw)
                 : string.IsNullOrEmpty(raw) ? (float?)null : TextCode(raw.Trim());
+
+        /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
+        internal static float? ParseTarget(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
+            return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
+        }
 
         /// <summary>
         /// Pure: a text as a number an event can carry: its 24-bit FNV-1a hash, which a float holds exactly,
@@ -213,14 +222,8 @@ namespace Parsek
                 : ReadTarget(pose.target, module) - pose.row.restValue;
         }
 
-        /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
-        internal static float? ParseTarget(string raw)
-        {
-            if (string.IsNullOrEmpty(raw)) return null;
-            if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
-            return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
-                && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
-        }
+        /// <summary><see cref="ModPoseRow.ParseTarget"/>, which stands on the row so the row needs no recorder.</summary>
+        internal static float? ParseTarget(string raw) => ModPoseRow.ParseTarget(raw);
 
         internal static bool IsTrue(string raw) => string.Equals(raw, "True", StringComparison.OrdinalIgnoreCase);
 
