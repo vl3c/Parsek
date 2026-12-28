@@ -236,7 +236,7 @@ Background Resource Processing (Phantomical, MIT, read at 0.3.4; the release mat
 - **Part ids.** Its nodes `INVENTORY` and `CONVERTER` name parts by flight id, so a ship put back under new ids needs them mapped.
 - It ships an add-on for BonVoyage, which feeds a driving rover's power use to it.
 
-**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, not flown yet.
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, live-proven 2026-12-28.
 
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 

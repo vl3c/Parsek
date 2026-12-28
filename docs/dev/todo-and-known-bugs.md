@@ -144,7 +144,7 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
-## ~~BACKGROUND-RESOURCE-PROCESSING: the mod Background Resource Processing changes the tanks of ships nobody flies, and Parsek did not know~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 0.3.4; BUILT 2026-12-28, unit tests, lane PP-130 not flown yet]
+## ~~BACKGROUND-RESOURCE-PROCESSING: the mod Background Resource Processing changes the tanks of ships nobody flies, and Parsek did not know~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 0.3.4; BUILT 2026-12-28, unit tests, lane PP-130 live-proven the same day (`2026-12-28_1852`)]
 
 The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its own vessel module and writes the ship's saved tanks only when a rate changes. What went wrong beside Parsek, and what is done now (`BackgroundResourceBridge`):
 
