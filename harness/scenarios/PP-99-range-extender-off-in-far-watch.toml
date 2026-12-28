@@ -5,7 +5,7 @@ id = "PP-99-range-extender-off-in-far-watch"
 # AUTHORED 2026-12-28 (todo PHYSICS-RANGE-EXTENDER-SUPPORT, owner go 2026-12-28;
 # docs/dev/design-far-watch.md). FIRST FLIGHT 2026-12-28_1817 INVALID (driver): it watched a loop 5 km from the
 # Mallard, and a far watch hands back at once when its ship is within 150 km of the player's. Rewritten
-# for a ship at the Mun; NOT YET FLOWN in this shape.
+# for a ship at the Mun: GREEN on its first flight in this shape, 2026-12-28_2101 (PASS, 211 s, maxGhostDevM=0.2).
 #
 # THE HOST: `mallard-splashed`, the Mallard afloat (pid 601857151) and the GS1 booster (pid 2200110033) landed
 # on the pad, about 9 km away, so the mod keeps it loaded. The made-up flight `forged-mun-orbit-landing`
@@ -33,7 +33,7 @@ id = "PP-99-range-extender-off-in-far-watch"
 # Takes no mouse, no focus.
 # =====================================================================================
 tier = "operator"
-description = "Physics Range Extender on modded-range, mallard-splashed with a looped ship at the Mun (preset forged-mun-orbit-landing): a far watch of that ship switches the mod's long range off, the landed booster 9 km from the Mallard unloads, and after the watch the range, the booster and the Mallard's focus are back (todo PHYSICS-RANGE-EXTENDER-SUPPORT). Not flown yet in this shape."
+description = "Physics Range Extender on modded-range, mallard-splashed with a looped ship at the Mun (preset forged-mun-orbit-landing): a far watch of that ship switches the mod's long range off, the landed booster 9 km from the Mallard unloads, and after the watch the range, the booster and the Mallard's focus are back (todo PHYSICS-RANGE-EXTENDER-SUPPORT)."
 instanceProfile = "modded-range"
 tags = ["PP-99", "physics-range-extender", "modded", "far-watch", "loop-playback", "watch-mode",
         "forged-flight", "kerbin", "mun", "sandbox"]

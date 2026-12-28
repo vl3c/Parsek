@@ -274,7 +274,7 @@ Nothing to change (read): replays keep their 2.3 / 2.5 km limits for a relative 
 
 Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. One small far ship costs nothing measurable: 6.34 ms a frame without it, 6.36 ms with it (PP-98, 2026-12-28). The mod's window sets the range and has an off switch.
 
-**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording, green 2026-12-28) and PP-99 (far watch, not green yet) on `modded-range`.
+**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording) and PP-99 (far watch) on `modded-range`, both green 2026-12-28.
 
 ## Magico13's small mods, read on 2026-12-28
 Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
