@@ -21,12 +21,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LOOP-OVERLAP-BY-ROUNDING: a loop a rounding error longer than its period counts as several ships at once~~ [FOUND 2026-12-28 by the multiplayer work, computed; mission loops, low; FIXED 2026-12-28, unit tests only]
+## STRATEGIA-SUPPORT: Strategia / ReStrategia with the career timeline, contract packs first [owner go 2026-12-28 "Full support, contract packs first"; career with mods; IN WORK]
 
-- `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
-- Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
-- Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
-- Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
+Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 2.14.0.0, and from decompiled stock. Three parts, each with a flown lane:
+
+1. **Contract packs across a rewind.** Contract Configurator knows only the contracts of the loaded game, so after a rewind it offered, or accepted on its own (every Strategia program is such a contract), a second copy of a contract the timeline accepts later, and its advance was paid twice. Fix, built 2026-12-28: a contract the timeline accepts later takes its place in the pack's own limits, and the pack's offer list and counts follow the contract patch (design 3.15 step 8, "Contract packs"; `ContractPackRuleTests`). Done: lane CCR-1 is green (2026-12-28_1401).
+2. **Programs and direct payments counted once.** Free Ice Cream, Orbit Weight Bonus, Exploration Funding, Science Booster and Media Circus pay under `TransactionReasons.Strategies`, which becomes a nameless pool adjustment and can count twice after a rewind. `ModMoneyScope` is the model (item 9 of design 3.15); its currency query capture lacks reputation. The setup cost and refund of a level upgrade and the hire price modifier show only as a correction row.
+3. **Levels, exclusions, slots, effect memory.** The levels I / II / III of one strategy are one family for the block and the patcher; `IncompatibleRequirement` and the group limit; `GetStrategySlots` says 1 / 3 / 5, the mod allows 1 / 2 / 3; `StrategyStatePatcher.BuildActivationNode` writes no EFFECT nodes, so an effect's saved values (last check, random values, bonus given) are lost when the timeline switches a strategy on again. Unchecked: Astronaut Training's experience after a rewind. The design's 11.8 ("stock only is sufficient") changes with this part.
+
+---
+
+## CONTRACT-PACK-ACCEPT-EFFECTS: a contract pack's contract the timeline puts back does not do again what it did when accepted [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with contract packs, low; OPEN]
+
+- After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
+- Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
 
 ---
 
@@ -666,6 +674,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
 - Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
 - Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+
+---
+
+## ~~LOOP-OVERLAP-BY-ROUNDING: a loop a rounding error longer than its period counts as several ships at once~~ [FOUND 2026-12-28 by the multiplayer work, computed; mission loops, low; FIXED 2026-12-28, unit tests only]
+
+- `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
+- Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
+- Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
+- Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
 
 ---
 
