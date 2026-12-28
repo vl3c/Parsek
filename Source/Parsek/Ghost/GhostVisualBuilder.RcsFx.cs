@@ -36,14 +36,14 @@ namespace Parsek
                     Quaternion localRotation = Quaternion.identity;
                     Vector3 parsedVector;
                     // Stock ModelMultiParticleFX reads localPosition; it has no localOffset key.
-                    string rawOffset = mmpNodes[mp].GetValue("localPosition");
+                    string rawOffset = GhostFxCurve.LastValue(mmpNodes[mp], "localPosition");
                     if (string.IsNullOrEmpty(rawOffset) && !stockNodes)
                         rawOffset = mmpNodes[mp].GetValue("localOffset");
                     if (TryParseVector3(rawOffset, out parsedVector))
                         localOffset = parsedVector;
-                    if (TryParseVector3(mmpNodes[mp].GetValue("localScale"), out parsedVector))
+                    if (TryParseVector3(GhostFxCurve.LastValue(mmpNodes[mp], "localScale"), out parsedVector))
                         localScale = parsedVector;
-                    TryParseFxLocalRotation(mmpNodes[mp].GetValue("localRotation"), out localRotation);
+                    TryParseFxLocalRotation(GhostFxCurve.LastValue(mmpNodes[mp], "localRotation"), out localRotation);
 
                     fxDefinitions.Add(new FxModelDefinition
                     {
@@ -157,7 +157,7 @@ namespace Parsek
             Dictionary<Transform, Transform> cloneMap,
             bool raiseRcsVisualOnly,
             Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize,
-            HashSet<int> waterfallPlumeModules = null)
+            HashSet<string> hiddenNames, HashSet<int> waterfallPlumeModules = null)
         {
             // Find all ModuleRCS on the part (catches both ModuleRCS and ModuleRCSFX)
             int midx = 0;
@@ -205,7 +205,7 @@ namespace Parsek
                 // Stock's plain ModuleRCS never plays an EFFECTS group: it puffs its own prefab.
                 bool ownPuffs = rcsFX == null && !hasPlume;
                 if (ownPuffs && BuildPlainRcsPuffs(prefab, rcs, info, partName, modelRoot, ghostModelNode,
-                        cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize))
+                        cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, hiddenNames, partSize))
                 {
                     result.Add(info);
                     continue;
@@ -239,7 +239,7 @@ namespace Parsek
                 {
                     if (hasPlume)
                     {
-                        CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+                        CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, hiddenNames, info);
                         result.Add(info);
                     }
                     continue;
@@ -247,7 +247,7 @@ namespace Parsek
 
                 info.emissionCurve = emissionCurve;
                 info.speedCurve = speedCurve;
-                CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+                CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, hiddenNames, info);
                 // The recorded nozzle mask is usable only when every FX transform of every definition
                 // is a stock nozzle's emitter (no mixing of mapped and unmapped puffs in a block).
                 bool maskUsable = true;
@@ -454,7 +454,7 @@ namespace Parsek
             Part prefab, ModuleRCS rcs, RcsGhostInfo info, string partName,
             Transform modelRoot, Transform ghostModelNode, Dictionary<Transform, Transform> cloneMap,
             bool raiseRcsVisualOnly, Dictionary<string, bool> selectedVariantGameObjects,
-            GhostPartScaleResult partSize)
+            HashSet<string> hiddenNames, GhostPartScaleResult partSize)
         {
             Transform[] nozzles = prefab.FindModelTransforms(rcs.thrusterTransformName);
             var puff = string.IsNullOrEmpty(rcs.fxPrefabName)
@@ -468,7 +468,7 @@ namespace Parsek
                 return false;
             }
 
-            CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+            CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, hiddenNames, info);
             bool inherits = LegacyPlumeInheritsPartScale(prefab, rcs, partSize);
             for (int n = 0; n < nozzles.Length; n++)
             {
@@ -525,20 +525,23 @@ namespace Parsek
 
         /// <summary>
         /// The nozzles the recorded power is the mean over (stock's <c>thrusterTransforms</c> walk,
-        /// other part variants' included) and those the selected variant leaves active.
+        /// other part variants' included) and those the selected variant and the shown B9PartSwitch
+        /// subtypes (<paramref name="hiddenNames"/>) leave active. Sterling Systems' cluster thruster
+        /// keeps 57 nozzles in its model and shows as few as one, so its mean is 1/57 at full power.
         /// </summary>
         private static void CountRcsNozzles(
             Part prefab, ModuleRCS rcs, Transform modelRoot,
-            Dictionary<string, bool> selectedVariantGameObjects, RcsGhostInfo info)
+            Dictionary<string, bool> selectedVariantGameObjects, HashSet<string> hiddenNames, RcsGhostInfo info)
         {
             Transform[] nozzles = prefab.FindModelTransforms(rcs.thrusterTransformName);
             if (nozzles == null || nozzles.Length == 0) return;
             int active = nozzles.Length;
-            if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)
-                for (int i = 0; i < nozzles.Length; i++)
-                    if (!IsRendererEnabledByVariantRule(
-                            nozzles[i], modelRoot, selectedVariantGameObjects, out _, out _))
-                        active--;
+            bool variants = selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0;
+            for (int i = 0; i < nozzles.Length; i++)
+                if (IsRendererOnDamagedTransform(nozzles[i], hiddenNames)
+                    || (variants && !IsRendererEnabledByVariantRule(
+                            nozzles[i], modelRoot, selectedVariantGameObjects, out _, out _)))
+                    active--;
             info.recordedNozzles = nozzles.Length;
             info.activeNozzles = active > 0 ? active : nozzles.Length;
         }

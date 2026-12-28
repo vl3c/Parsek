@@ -426,6 +426,7 @@ namespace Parsek
             clip.moduleIndex = module.moduleIndex;
             clip.cargoBay = module.cargoBay;
             clip.clipLayer = module.layer;
+            clip.notHeldOnLoad = module.row != null && module.row.clipStartsState;
             // The part's own key holds the length of whichever clip was sampled last.
             clip.clipLengthSeconds = ResolveDeployableClipSeconds(
                 ClipLengthKey(ProceduralPartCopy.CacheName(prefab), module.animationName));
