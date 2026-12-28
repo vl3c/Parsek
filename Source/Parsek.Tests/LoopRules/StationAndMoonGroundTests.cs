@@ -71,36 +71,37 @@ namespace Parsek.Tests.LoopRules
         private ForgedFlight Forge(string shape) => FlightForge.Forge(world, ForgedFlights.FromUT, Shape(shape));
 
         // catches: a launch that misses the station or the ground, one that jumps at the edge of the moon's space, and a flight
-        // that leaves once in many months because station and ground have to stand as recorded by themselves. The step where a
-        // wait in a tilted or stretched orbit ends is the limit of LandingWait: 2% of the distance to the moon's middle.
+        // that leaves once in many months because station and ground have to stand as recorded by themselves. A ship that
+        // brakes from its wait right down to the ground has no coast to take up what it is beside its way down, and steps by
+        // what LandingWait allows: 2% of the distance to the moon's middle.
         [Theory]
-        [InlineData("down", false, 0.02 * 80e3, 60.0)]
-        [InlineData("down", true, 0.02 * 80e3, 60.0)]
+        [InlineData("down", false, 5.0, 60.0)]
+        [InlineData("down", true, 5.0, 60.0)]
         [InlineData("down-level", false, 5.0, 10.0)]
         [InlineData("down-level", true, 5.0, 10.0)]
-        [InlineData("down-steep", false, 0.02 * 80e3, 260.0)]
-        [InlineData("down-steep", true, 0.02 * 80e3, 260.0)]
+        [InlineData("down-steep", false, 5.0, 260.0)]
+        [InlineData("down-steep", true, 5.0, 260.0)]
         [InlineData("down-stretched", false, 0.02 * 168e3, 60.0)]
-        [InlineData("down-from-station", false, 0.02 * 80e3, 60.0)]
-        [InlineData("down-from-station", true, 0.02 * 80e3, 60.0)]
-        [InlineData("down-two-stations", false, 0.02 * 80e3, 60.0)]
-        [InlineData("down-two-stations", true, 0.02 * 80e3, 60.0)]
-        [InlineData("down-gilly", false, 0.02 * 28e3, 30.0)]
-        [InlineData("up", false, 0.02 * 80e3, 60.0)]
-        [InlineData("up", true, 0.02 * 80e3, 60.0)]
-        [InlineData("up-and-home", false, 0.02 * 80e3, 60.0)]
-        [InlineData("visit-and-home", false, 0.02 * 80e3, 60.0)]
-        [InlineData("visit-and-home", true, 0.02 * 80e3, 60.0)]
-        [InlineData("visit-between-stations", false, 0.02 * 80e3, 110.0)]
-        [InlineData("visit-between-stations", true, 0.02 * 80e3, 110.0)]
-        [InlineData("visit-and-on", false, 0.02 * 80e3, 60.0)]
-        [InlineData("visit-and-on", true, 0.02 * 80e3, 60.0)]
+        [InlineData("down-from-station", false, 5.0, 60.0)]
+        [InlineData("down-from-station", true, 5.0, 60.0)]
+        [InlineData("down-two-stations", false, 5.0, 60.0)]
+        [InlineData("down-two-stations", true, 5.0, 60.0)]
+        [InlineData("down-gilly", false, 5.0, 30.0)]
+        [InlineData("up", false, 5.0, 60.0)]
+        [InlineData("up", true, 5.0, 60.0)]
+        [InlineData("up-and-home", false, 5.0, 60.0)]
+        [InlineData("visit-and-home", false, 5.0, 60.0)]
+        [InlineData("visit-and-home", true, 5.0, 60.0)]
+        [InlineData("visit-between-stations", false, 5.0, 110.0)]
+        [InlineData("visit-between-stations", true, 5.0, 110.0)]
+        [InlineData("visit-and-on", false, 5.0, 60.0)]
+        [InlineData("visit-and-on", true, 5.0, 60.0)]
         [InlineData("visit-from-its-station", false, 5.0, 60.0)]
         [InlineData("visit-from-its-station", true, 5.0, 60.0)]
         [InlineData("visit-the-ground-from-its-station", false, 5.0, 60.0)]
         [InlineData("visit-the-ground-from-its-station", true, 5.0, 60.0)]
-        [InlineData("visit-from-an-orbit", false, 0.02 * 110e3, 60.0)]
-        [InlineData("visit-from-an-orbit", true, 0.02 * 110e3, 60.0)]
+        [InlineData("visit-from-an-orbit", false, 5.0, 60.0)]
+        [InlineData("visit-from-an-orbit", true, 5.0, 60.0)]
         public void ItMeetsItsStationAndTheGround_OnEveryLaunch(string shape, bool route, double mostStepMeters, double longestDays)
         {
             LoopFlight f = Fly(Forge(shape), shape, route);

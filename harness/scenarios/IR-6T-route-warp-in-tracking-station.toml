@@ -35,7 +35,7 @@ tier = "operator"
 # HOST AND ARITHMETIC: IR-6's, unchanged (`rover-route-recorded`, the rover route's one stop
 # `rover fuel 0` pid 2123618197; liveState LiquidFuel 200 / 400, inventory as committed, so two
 # deliveries of 97.6 LiquidFuel plus one kit on the stack fit, then 4.8 LiquidFuel and no item;
-# RE-PINNED 2026-12-27 for the cargo settings, NOT FLOWN SINCE).
+# RE-PINNED 2026-12-27 for the cargo settings, FLOWN GREEN `2026-12-27_2243`).
 # Measured on IR-6: activation at ~981.2, `PhaseLock APPLIED ... anchor 981.2->983.5 P=5 cadence 45.04->50`, cycle-0 at ~1029.4,
 # cycle-1 at ~1079.4. The route is created and activated in FLIGHT exactly as IR-6 does it (the
 # measured anchor), then the lane exits to the Space Center, saves and loads straight into the

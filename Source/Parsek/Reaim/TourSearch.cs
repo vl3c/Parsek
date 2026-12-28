@@ -271,20 +271,22 @@ namespace Parsek.Reaim
                 TourGrid.Way way = ways[Math.Max(0, tried - kinds + 1)];
                 bool turnsAStay = false;
                 for (int a = 0; a < n - 1; a++)
-                    turnsAStay |= plan.Arcs[a].Stay != null && (others >> a & 1) != 0;
+                    turnsAStay |= (plan.Arcs[a].Stay != null || plan.Arcs[a].Burn != null) && (others >> a & 1) != 0;
                 if (turnsAStay)
                     continue;
                 var unrolled = (bool[])way.Unrolled.Clone();
                 double[] times = grid.TimesOf(way);
                 for (int a = 0; a < unrolled.Length; a++)
                     unrolled[a] ^= (others >> a & 1) != 0;
-                foreach (bool _ in Descend(times, t => aimer.RoughCost(t, unrolled), HeldAtFirst(n), 1.0, fromUT))
+                var burns = (BurnPlace[])way.Burns?.Clone();
+                double Rough(double[] t) => burns != null ? aimer.RoughCost(t, unrolled, burns) : aimer.RoughCost(t, unrolled);
+                foreach (bool _ in Descend(times, Rough, HeldAtFirst(n), 1.0, fromUT))
                     yield return null;
                 // On a flight past others only a launch that fits is worth the work: this one is one of many.
-                double rough = aimer.RoughCost(times, unrolled);
+                double rough = Rough(times);
                 if (tried > 0 && (plan.PassesOthers && rough > FitsSpeed || found != null && rough >= Score(found)))
                     continue;
-                foreach (TourAim part in MakeExact(times, fromUT))
+                foreach (TourAim part in MakeExact(times, fromUT, burns))
                     if (part == null)
                         yield return null;
                     else if (found == null || Score(part) < Score(found))
@@ -295,19 +297,19 @@ namespace Parsek.Reaim
         }
 
         // Ends with the launch near these times, if there is one; null after each part of the work.
-        private IEnumerable<TourAim> MakeExact(double[] times, double fromUT)
+        private IEnumerable<TourAim> MakeExact(double[] times, double fromUT, BurnPlace[] burns = null)
         {
             int n = times.Length;
             bool[] held = HeldAtFirst(n);
-            Vector3d[] hinges = aimer.ChooseHinges(times);
-            foreach (bool _ in Descend(times, t => Cost(t, hinges, false), held, 0.25, fromUT))
+            Vector3d[] hinges = aimer.ChooseHinges(times, burns: burns);
+            foreach (bool _ in Fit(times, hinges, false, burns, held, 0.25, fromUT))
                 yield return null;
             // An arc of nearly half a lap flies in quite another plane from edge to edge than from middle to middle, and
             // its best times are days off: what fits only between the middles is moved on with the edges counted.
-            TourAim atTheEdges = aimer.Aim(times, hinges, true);
+            TourAim atTheEdges = aimer.Aim(times, hinges, true, burns: burns);
             bool edges = atTheEdges != null && !Fits(atTheEdges);
             if (edges)
-                foreach (bool _ in Descend(times, t => Cost(t, hinges, true), held, 0.5, fromUT))
+                foreach (bool _ in Fit(times, hinges, true, burns, held, 0.5, fromUT))
                     yield return null;
             bool tied = false;
             for (int i = 0; i < n; i++)
@@ -317,7 +319,7 @@ namespace Parsek.Reaim
                 for (int i = 0; i < n; i++)
                     if (plan.Pieces[i].Ties.Count > 0 && !Follows(i))
                     {
-                        TourAim now = aimer.Aim(times, hinges, edges);
+                        TourAim now = aimer.Aim(times, hinges, edges, burns: burns);
                         if (now == null)
                             yield break;
                         times[i] += ToTies(i, times[i], now.TurnDeg[i], EarliestUT(i, times, fromUT));
@@ -326,21 +328,21 @@ namespace Parsek.Reaim
                 for (int a = 0; a < n - 1; a++)
                     if (plan.IsInOrbit(a))
                     {
-                        TourAim now = aimer.Aim(times, hinges, edges);
+                        TourAim now = aimer.Aim(times, hinges, edges, burns: burns);
                         if (now == null)
                             yield break;
                         ToTheLap(a, times, now);
                         held[a] = held[a + 1] = true;
                     }
                 yield return null;
-                hinges = aimer.ChooseHinges(times);
-                foreach (bool _ in Descend(times, t => Cost(t, hinges, edges), held, 0.25, fromUT))
+                hinges = aimer.ChooseHinges(times, burns: burns);
+                foreach (bool _ in Fit(times, hinges, edges, burns, held, 0.25, fromUT))
                     yield return null;
             }
             TourAim aim = null;
             for (int bent = 0; bent < 2 && aim == null; bent++)
                 foreach (TourAim part in OntoTheGround(
-                    (double[])times.Clone(), bent == 0 ? hinges : aimer.ChooseHinges(times, everyArcBends: true)))
+                    (double[])times.Clone(), bent == 0 ? hinges : aimer.ChooseHinges(times, everyArcBends: true, burns: burns), burns))
                     if ((aim = part) == null)
                         yield return null;
             for (int i = 0; aim != null && i < n; i++)
@@ -352,7 +354,7 @@ namespace Parsek.Reaim
                     for (int a = 0; a < n - 1; a++)
                         if (plan.IsInOrbit(a))
                             ToTheLap(a, times, aim);
-                    foreach (TourAim part in OntoTheGround(times, aim.Hinge))
+                    foreach (TourAim part in OntoTheGround(times, aim.Hinge, aim.Burns))
                         if ((aim = part) == null)
                             yield return null;
                 }
@@ -386,8 +388,9 @@ namespace Parsek.Reaim
                 var times = (double[])aim.AnchorUT.Clone();
                 times[0] += by / moonRate;
                 Vector3d[] hinges = aim.Hinge;
+                BurnPlace[] burns = aim.Burns;
                 aim = null;
-                foreach (TourAim part in OntoTheGround(times, hinges, turned))
+                foreach (TourAim part in OntoTheGround(times, hinges, burns, turned))
                     if ((aim = part) == null)
                         yield return null;
                 if (aim == null)
@@ -443,6 +446,8 @@ namespace Parsek.Reaim
             times[moves] = At(best);
         }
 
+        private const int BurnStepsPerTime = 6;
+
         // Moves one time after the other by a share of its grid step that halves, as long as less is left over; stops
         // for a breath after each time.
         private IEnumerable<bool> Descend(double[] times, Func<double[], double> costOf, bool[] held, double from, double fromUT)
@@ -471,11 +476,21 @@ namespace Parsek.Reaim
                 }
         }
 
-        private double Cost(double[] times, Vector3d[] hinges, bool edgeToEdge)
+        // Moves the times to where the solved arcs fit best, and ends with the burns where these want them.
+        private IEnumerable<bool> Fit(double[] times, Vector3d[] hinges, bool edgeToEdge, BurnPlace[] burns, bool[] held, double from, double fromUT)
         {
-            if (!aimer.InOrder(times))
+            foreach (bool _ in Descend(times, t => Cost(t, hinges, edgeToEdge, burns), held, from, fromUT))
+                yield return true;
+            if (burns != null)
+                aimer.TryMoveTheBurns(times, hinges, burns, TourAimer.CloseSteps);
+        }
+
+        // The burns go with the times: for each they are moved from where they were to where they fit best.
+        private double Cost(double[] times, Vector3d[] hinges, bool edgeToEdge, BurnPlace[] burns)
+        {
+            if (!aimer.InOrder(times) || burns != null && !aimer.TryMoveTheBurns(times, hinges, burns, BurnStepsPerTime))
                 return double.PositiveInfinity;
-            TourAim aim = aimer.Aim(times, hinges, edgeToEdge);
+            TourAim aim = aimer.Aim(times, hinges, edgeToEdge, burns: burns);
             return aim != null ? Score(aim) + aimer.OffTimeCost(times) : double.PositiveInfinity;
         }
 
@@ -544,7 +559,7 @@ namespace Parsek.Reaim
         // null when that cannot be reached. The turn of a
         // piece hardly changes within one of its days, so a step by the ground's lag comes nearer each time.
         // On a body that turns about as slowly as the turn itself changes the step is taken from the last two.
-        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges, double homeOffDeg = 0.0)
+        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges, BurnPlace[] burns, double homeOffDeg = 0.0)
         {
             int n = times.Length;
             var lastTime = new double[n];
@@ -554,7 +569,7 @@ namespace Parsek.Reaim
                 gap[a] = times[a + 1] - times[a];
             for (int pass = 0; pass < 40; pass++)
             {
-                TourAim aim = aimer.Aim(times, hinges, true, homeOffDeg);
+                TourAim aim = aimer.Aim(times, hinges, true, homeOffDeg, burns);
                 if (aim == null)
                     yield break;
                 bool exact = true;

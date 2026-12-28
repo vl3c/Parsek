@@ -135,6 +135,34 @@ namespace Parsek.Tests
             Assert.Equal(docks[3], at[1], 0);
         }
 
+        // catches: a run that is paid at another time, twice or not at all because the ship under way is drawn on the path it left
+        // on, and one drawn so past its own run. What it left by is not saved: after a load it flies by the stations as they are.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStationPushedOnTheWay_ChangesNoDeliveryOfThatRun(bool load)
+        {
+            double pushed = 0.5 * (launches[1] + docks[1]);
+            Pass(flight.NowUT, pushed);
+            Holds(1);
+            world.DriftStation(MinmusStation, 60.0);
+            Pass(pushed + 1.0, pushed + 5000.0);
+            Assert.NotNull(Only.CachedLoopUnit.Value.ShipOnItsWay);
+            Assert.Single(lines.Where(l => l.Contains("flies on as it left")));
+            if (load)
+                SaveAndLoad(pushed + 5000.0);
+            Pass(pushed + 5001.0, docks[1] - 5.0);
+            Holds(1);
+            Assert.Equal(load, Only.CachedLoopUnit.Value.ShipOnItsWay == null);
+            Pass(docks[1] - 4.0, docks[1] + 5.0);
+            Holds(2);
+            GhostPlaybackLogic.LoopUnit unit = Only.CachedLoopUnit.Value;
+            double next = GhostPlaybackLogic.NextLoopLaunchUT(unit, docks[1] + 5.0);
+            Pass(docks[1] + 6.0, next + 1.0);
+            Holds(2);
+            Assert.Null(Only.CachedLoopUnit.Value.EarlierRunAt(next + 1.0));
+        }
+
         // catches: a save on the way that loses the ship in the air, pays it twice or counts its launches from one again.
         [Theory]
         [InlineData(false)]

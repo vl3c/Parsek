@@ -22,6 +22,7 @@ RecordingStore.committedTrees cleared by the cold branch (ClearCommittedInternal
 RecordingStore.ghostHiddenRuleInstalled write-once marker of the type initialiser that installs Recording.GhostHiddenRule, not save state
 RecordingStore.launchIdentityRulesInstalled write-once marker of the type initialiser that installs the VesselLaunchIdentity rules, not save state
 RecordingStore.SaveGameForTesting test seam
+ReFlyReturnSave.SaveGameForTesting test seam
 RecordingStore.StateVersion monotonic change counter; readers compare it for change, so it never goes back
 RecordingStore.SuppressLogging test logging switch
 GameStateStore.SuppressLogging test logging switch

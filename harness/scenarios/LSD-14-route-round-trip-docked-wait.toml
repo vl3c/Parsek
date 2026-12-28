@@ -8,6 +8,10 @@ tier = "operator"
 # stations, keeps the pick over a player's load while docked, and its ship is drawn again after
 # it leaves B.
 #
+# RE-PINNED 2026-12-27, re-flight owed: a route may turn its path at each dock now (todo ROUTE-DOCKED-TIME-IN-RUN). No
+# launch here does, the two stations go round almost together (they line up once in 4.3 million s), so launches, waits
+# and docks are as flown; only the `Route station ladder:` line is new, it says why (`afterDock=recorded-places ...`).
+#
 # RE-PINNED 2026-12-23 to the owner ruling "S pays at each stop": Station A pays 15 at B's dock and
 # 5 at the return dock, which gets them back, where it paid all 20 at B's dock. FLOWN GREEN `2026-12-23_1419`.
 #
@@ -177,7 +181,7 @@ required = [
   "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=(?:1955|1956)(?:\\.[0-9]+)?s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=(?:1956|1957)(?:\\.[0-9]+)?s [^\\r\\n]*stay=\\[653\\.8[0-9]\\.\\.10438\\.5[0-9] lap=1957\\.3[0-9]s recorded=4 used\\] [^\\r\\n]*base=\\[none\\] firstCycle=0 firstLaunch=(?:21990|21991|21992|21993|21994)(?:\\.[0-9]+)? firstRung=1 firstLaps=0 firstWaits=\\[DockedLaps@653\\.8[0-9] \\-4x1957\\.3[0-9]s\\] ",
   "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?station ladder: base=\\[none\\] [^\\r\\n]*return=strict stay=\\[653\\.8[0-9]\\.\\.10438\\.5[0-9] lap=1957\\.3[0-9]s recorded=4\\]",
   "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=c0c2547f16dc4f85870b935bcace407a [^\\r\\n]*dock=647\\.03 ",
-  "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9]+\\.[0-9]{2} rung=1 extraLaps=0 destErr=-?[0-9]\\.[0-9]{2} tol=[0-9]+\\.[0-9]{2} returnErr=-?[0-9]{1,2}\\.[0-9]{2} waits=\\[DockedLaps@653\\.8[0-9] \\-4x1957\\.3[0-9]s\\] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=(?:21990|21991|21992|21993|21994)(?:\\.[0-9]+)? ",
+  "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9]+\\.[0-9]{2} rung=1 extraLaps=0 destErr=-?[0-9]\\.[0-9]{2} tol=[0-9]+\\.[0-9]{2} returnErr=-?[0-9]{1,2}\\.[0-9]{2} afterDock=recorded-places \\(a turned path does not meet the next station\\) waits=\\[DockedLaps@653\\.8[0-9] \\-4x1957\\.3[0-9]s\\] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=(?:21990|21991|21992|21993|21994)(?:\\.[0-9]+)? ",
   # The way back closes on live Station A too (one-wait plan 4.4, the second approach).
   "station approach plan: mode=LiveApproach station=2710512000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=c13c233b877a4ce88d817c02bbc524cf [^\\r\\n]*dock=12638\\.23 ",
   # The first run launched with its wait, and docks at B next to the player.

@@ -288,12 +288,15 @@ namespace Parsek
                 : ground != null && ground.Down == null ? launch.ArrivesAfterSeconds
                 : moon.TurnRadians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * moon.MoonDaySeconds;
 
+        // The last one first.
+        internal override IEnumerable<LowOrbitWait> LowOrbitWaits => new[]
+        {
+            homeWay?.Tie.Hop?.Beside, homeWay?.LowOrbit, ground?.Up?.LowOrbit, ground?.Down?.LowOrbit, OutWay?.LowOrbit, OutWay?.Tie.Hop?.Beside,
+        };
+
         internal override double LastWaitBefore(double ut)
         {
-            foreach (LowOrbitWait wait in new[]
-                     {
-                         homeWay?.Tie.Hop?.Beside, homeWay?.LowOrbit, ground?.Up?.LowOrbit, ground?.Down?.LowOrbit, OutWay?.LowOrbit, OutWay?.Tie.Hop?.Beside,
-                     })
+            foreach (LowOrbitWait wait in LowOrbitWaits)
                 if (wait != null && wait.LeaveUT < ut)
                     return wait.LeaveUT;
             return double.NegativeInfinity;

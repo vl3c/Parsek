@@ -141,13 +141,13 @@ namespace Parsek.Tests
             return g;
         }
 
-        // The whole trip of a landing whose arrival may not turn. It is aimed at the target's centre, and the
-        // arrival stands at the sphere's edge as recorded: one step of one sphere, as every aimed landing has whose arrival is refused.
-        // catches: a landing left flying into empty space; a jump at the launch planet, at the burn or at a kept orbit's end.
+        // The whole trip of a landing that passes a moon on its way in: aimed from the burn, and turned at the target's edge.
+        // catches: a landing left flying into empty space; a jump at the launch planet, at the burn, at a kept orbit's end or
+        // at the target's edge.
         [Theory]
-        [InlineData(Duna3, "moon-pass", 2, 4.9, 1126.0, 3.1)]
-        public void ALandingWhoseArrivalKeepsItsPlace_IsAimedFromTheBurn(
-            string fixture, string why, int windows, double mostBurnTurn, double mostDv, double mostArrive)
+        [InlineData(Duna3, 2, 4.9, 1126.0, 3.3)]
+        public void ALandingPastAMoon_IsAimedFromTheBurn_AndMeetsThePathAtTheEdge(
+            string fixture, int windows, double mostBurnTurn, double mostDv, double mostArrive)
         {
             using (var stock = new StockReaimBodies())
             {
@@ -156,9 +156,9 @@ namespace Parsek.Tests
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='" + fixture + "' "));
                 output.WriteLine(built);
                 Assert.Contains(" loop=aimed reason=none ", built);
-                Assert.EndsWith(" arrival=" + why + " launch=hour refusedLaunches=0/11", built);
-                Assert.False(ReaimPlaybackResolver.MayTurnArrival(u.Plan));
-                Assert.Equal(why, u.Plan.LandingTurnDecline);
+                Assert.EndsWith(" arrival=turned launch=hour refusedLaunches=0/11", built);
+                Assert.True(ReaimPlaybackResolver.MayTurnArrival(u.Plan));
+                Assert.Equal(new[] { "Ike" }, u.Plan.PassedMoons);
                 Assert.Equal(windows, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
                 Assert.Equal(u.Unit.CadenceSeconds, u.Unit.OverlapCadenceSeconds); // one ship at a time
                 Gaps g = MeasureAimed(stock, u, out List<double> burns, out List<double> dvs, out List<double> mids, out List<double> arrives);
@@ -167,10 +167,7 @@ namespace Parsek.Tests
                 output.WriteLine("after:  " + Say(g));
                 output.WriteLine(string.Format(IC, "burn turn {0}, dv {1:F0} to {2:F0} m/s, mid-course {3}, arrive {4}",
                     ReaimKeptFirstLegTests.Med(burns), dvs.Min(), dvs.Max(), ReaimKeptFirstLegTests.Med(mids), ReaimKeptFirstLegTests.Med(arrives)));
-                double sphere = stock[u.Plan.TargetBody].sphereOfInfluence;
-                Assert.True(g.LaunchEdge < 1000.0); Assert.True(g.Joins < 1000.0);
-                Assert.True(g.TargetCentre < 1000.0, g.TargetCentre.ToString("R", IC));
-                Assert.InRange(g.LeastTargetEdge / sphere, 0.99, 1.01); Assert.InRange(g.TargetEdge / sphere, 0.99, 1.01);
+                Assert.True(g.LaunchEdge < 1000.0); Assert.True(g.Joins < 1000.0); Assert.True(g.TargetEdge < 1000.0);
                 Assert.True(was.LaunchEdge > 1e9 && was.TargetEdge > 1e9);
                 Assert.True(burns.Max() < mostBurnTurn && dvs.Max() < mostDv && arrives.Max() < mostArrive);
             }
@@ -220,18 +217,18 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(Duna3, false)]
-        [InlineData(Moho2, true)]
-        public void TheLanding_ComesDownOverTheRecordedGround(string fixture, bool turns)
+        [InlineData(Duna3)]
+        [InlineData(Moho2)]
+        public void TheLanding_ComesDownOverTheRecordedGround(string fixture)
         {
             using (var stock = new StockReaimBodies())
             {
                 Loaded u = ReaimKeptFirstLegTests.Load(fixture);
-                Assert.Equal(turns, u.Plan.LandingTurnEligible);
+                Assert.True(u.Plan.LandingTurnEligible);
                 LandsOverTheRecordedGround(stock, u, Lander[fixture], w =>
                 {
                     Assert.True(ReaimKeptFirstLegTests.Ask(u, w, out _, out ReaimPlaybackResolver.WindowDecision d));
-                    Assert.Equal(turns, d.OrbitArrivalTurnDeg != 0.0);
+                    Assert.NotEqual(0.0, d.OrbitArrivalTurnDeg);
                     return d.OrbitArrivalTurnDeg;
                 });
             }

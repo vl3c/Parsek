@@ -297,7 +297,7 @@ so no plain orbit arrival; an end in orbit, so no landing.
 | Orbit raised after the pass, then a parking orbit | the same; the parking orbit is played WHOLE (below) |
 | Capture in the air, a landing later | a landing as before, parking orbit whole |
 | A heat shield or stage dropped in the air or left in orbit there | the landing's rider rule, unchanged |
-| A pass of a moon of the target | `moon-pass`, today's look (owner ruling) |
+| A pass of a moon of the target | turned since 2026-12-27, with the moon in place where one turn has both (`Reaim/PassedMoonClock.cs`, todo LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET); `moon-pass`, the look of 1.0.6, only for the run an older loop still finishes |
 | Burned up, docked, or left the planet again after the pass | `not-landing`, today's look |
 | Landed, then lifted off to orbit | `not-landing`, today's look; not covered here |
 | Low pass over an airless planet (no air section) | as an air pass since 2026-12-23, for a flight that ends in orbit (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP); a flight that lands after it is timed for the landing |

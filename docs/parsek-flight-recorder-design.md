@@ -1282,6 +1282,7 @@ SurfaceCheckpoint
 
 - Session start (all on-rails vessels)
 - Focus switch (vessel going on rails)
+- A background ship that a mod moves to another orbit while it is on rails: stock sends no event for that, so the recorder compares the live orbit with the open segment every 30 frames and cuts the segment when the two put the ship more than 100 m apart, now or a quarter turn on (`BackgroundRecorder.OrbitWasMoved`, todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
 - Time warp enter/exit (all session vessels): only a real change of the warp rate. Stock fires its warp-rate event again at 1x every frame for a while after a warp exit, and those repeats at an unchanged rate are skipped, so a background vessel's orbit is not cut into hundreds of tiny checkpoints (todo BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
 - Scene change (all session vessels)
 - A save made during time warp: the active vessel's open rails orbit segment is closed at the save UT into the section the save writes and goes on from there with the same elements, so the save holds the whole on-rails span and a load of it resumes from the save (a segment of a spinning vessel, whose attitude is rebuilt from the segment start, is kept whole; todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP)

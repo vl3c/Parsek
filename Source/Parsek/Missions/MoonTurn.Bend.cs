@@ -87,6 +87,7 @@ namespace Parsek
                 PeriodSeconds = anyTime ? moon.Period / AnyTimeSteps : TwoPi / Math.Abs(rate),
                 MissLimitMeters = MissShareOfReach * moonReachMeters,
             };
+            ways.Planet = planet;
             string moonName = trip.MoonName;
             if (homeStation != null)
             {
@@ -173,11 +174,19 @@ namespace Parsek
         /// False when it asks too much of its ship. Pure.</summary>
         internal bool TryAimOne(MoonBend bend, double offsetSeconds, MoonLaunch.Way way, out MoonBend.Aim aim)
         {
+            aim = default;
+            MoonBend.Aim? carrier = null;
+            if (bend.Carrier != null)
+            {
+                if (!TryAimOne(bend.Carrier, offsetSeconds, way, out MoonBend.Aim with))
+                    return false;
+                carrier = with;
+            }
             double pathTurn = TurnRadians(offsetSeconds) % TwoPi;
             double moonSideTurn = touchesMoon || bend.EndsWithGround ? TwoPi / MoonDaySeconds * offsetSeconds % TwoPi : pathTurn;
             moon.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
             return bend.TryAim(pathTurn, moonSideTurn, position, velocity, out aim, way, TiltAt(bend.Moon, offsetSeconds, moonSideTurn),
-                    bend.Leg == MoonLeg.Home ? HomeTiltAt(offsetSeconds + way.ExtraSeconds) : null)
+                    bend.Leg == MoonLeg.Home ? HomeTiltAt(offsetSeconds + way.ExtraSeconds) : null, carrier)
                 && bends.Limit.Allow(aim);
         }
 
@@ -186,6 +195,7 @@ namespace Parsek
         private double ReadAimedShare()
         {
             var edgeSteps = new double[AimCells];
+            var carriers = new Dictionary<MoonBend, MoonBend.Aim>();
             var ahead = new double[AimCells];
             for (int i = 0; i < AimCells; i++)
             {
@@ -193,10 +203,15 @@ namespace Parsek
                 ahead[i] = followsMoon ? AheadOfItsMean(share * moon.Period) : 0.0;
                 for (int b = 0; b < bends.All.Count && !double.IsInfinity(edgeSteps[i]); b++)
                 {
+                    MoonBend.Aim? carrier = null;
+                    // A ship that is let go comes after the one it begins on.
+                    if (bends.All[b].Carrier != null)
+                        carrier = carriers[bends.All[b].Carrier];
                     PlaceOnLap(bends.All[b].CrossingUT, share, out Vector3d position, out Vector3d velocity, out double turn);
                     edgeSteps[i] = bends.All[b].TryAim(turn, turn, position, velocity, out MoonBend.Aim aim,
-                            planetTilt: bends.All[b].Leg == MoonLeg.Home ? HomeTiltNear(share * moon.Period) : null)
+                            planetTilt: bends.All[b].Leg == MoonLeg.Home ? HomeTiltNear(share * moon.Period) : null, carrier: carrier)
                         && bends.Limit.Allow(aim) ? Math.Max(edgeSteps[i], aim.EdgeStep) : double.PositiveInfinity;
+                    carriers[bends.All[b]] = aim;
                 }
             }
             bool Allowed(int cell, double apart) => edgeSteps[cell]

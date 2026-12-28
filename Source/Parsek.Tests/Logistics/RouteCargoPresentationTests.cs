@@ -97,8 +97,8 @@ namespace Parsek.Tests.Logistics
             int budget = TooltipEchoBudgetTests.BudgetChars(LogisticsWindowUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
             foreach (string text in new[]
                      {
-                         RouteCargoPresentation.DeliverTooltip, RouteCargoPresentation.SpacesTooltip,
-                         RouteCargoPresentation.FewerSpacesTooltip, RouteCargoPresentation.MoreSpacesTooltip,
+                         RouteCargoPresentation.DeliverTooltip, RouteCargoPresentation.SlotsTooltip,
+                         RouteCargoPresentation.FewerSlotsTooltip, RouteCargoPresentation.MoreSlotsTooltip,
                          RouteCargoPresentation.AtFewestReason, RouteCargoPresentation.AtMostReason,
                          RouteCargoPresentation.LeftOutReason,
                      })

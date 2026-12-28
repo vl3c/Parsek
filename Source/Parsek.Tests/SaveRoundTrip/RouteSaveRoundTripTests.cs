@@ -94,7 +94,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 // The cached loop unit's launches, runtime state as the unit is.
                 new FieldSpec(typeof(GhostPlaybackLogic.LoopUnit)).Fill("Launches", () => new EvenLaunches()),
                 new FieldSpec(typeof(TurnedBodies)).Fill("Tilts", () => null),
-                new FieldSpec(typeof(MissionRelaunchSchedule)).Fill("searched", () => null),
+                new FieldSpec(typeof(MissionRelaunchSchedule)).Fill("searched", () => null).Fill("WaysDown", () => new IWayDown[0]),
                 new FieldSpec(typeof(LaunchTimingEntry)).Fill("Path", () => null),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 7L)

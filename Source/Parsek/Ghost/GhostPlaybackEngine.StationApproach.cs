@@ -244,6 +244,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The body-fixed shift of a ship drawn at an approach frame's recorded instant, with
+        /// <paramref name="knobShiftSeconds"/> the member's own at the span clock. A path that turns with a station takes
+        /// the skew at that station's rate and not at the planet's, so it is read at the drawn instant itself, as the map
+        /// does (<see cref="GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds"/>). Pure.
+        /// </summary>
+        internal static double ResolveApproachShiftSeconds(
+            in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double knobShiftSeconds,
+            ref LoopStationApproachFrame frame)
+        {
+            LoopPathTurn turn = unit.TakesLaunchCut ? null : unit.Launches.PathTurn;
+            if (turn != null && !ReferenceEquals(turn, LoopPathTurn.WithGround) && unit.Launches.TurnsItsPathAt(currentUT))
+                knobShiftSeconds = frame.SkewSeconds + frame.WrapSeconds
+                    + unit.Launches.PlanetTurnSeconds(currentUT, frame.PositionUT, onStationClock: true, member: memberIndex);
+            frame.KnobShiftSeconds = knobShiftSeconds;
+            return frame.BodyFixedShiftSeconds;
+        }
+
+        /// <summary>
         /// The approach frame of member <paramref name="memberIndex"/> at shared loop time
         /// <paramref name="spanLoopUT"/>: <see cref="StationApproachStretch.None"/> (skew 0,
         /// PositionUT = loopUT) unless the unit carries a plan, the member is its carrier, and the
@@ -288,7 +306,8 @@ namespace Parsek
             GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
                 unit.Launches, currentUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT,
                 GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, currentUT, spanLoopUT));
-            return GhostPlaybackLogic.ComputeStationApproachFrame(plan, spanLoopUT, leftover, timeline);
+            return GhostPlaybackLogic.ComputeStationApproachFrame(
+                plan, spanLoopUT, leftover, timeline, unit.Launches.ComesTurnedToDock(currentUT, plan.DockUT));
         }
 
         /// <summary>
@@ -311,7 +330,7 @@ namespace Parsek
                 || !unit.Launches.TryGetStartStation(
                     out uint pid, out double bias, out double period, plan.DockUT))
                 return default(StartStationPhase);
-            return new StartStationPhase(pid, bias, period);
+            return new StartStationPhase(pid, unit.Launches.ComesTurnedToDock(currentUT, plan.DockUT) ? double.NaN : bias, period);
         }
 
         /// <summary>

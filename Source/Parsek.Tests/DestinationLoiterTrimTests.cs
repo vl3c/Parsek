@@ -90,6 +90,45 @@ namespace Parsek.Tests
             Assert.Equal(100.0, r.AlignPeriodSeconds, 9);
         }
 
+        // 328 laps of 47411 s round Duna after a pass of Ike, as duna3-landing-stock has them.
+        private sealed class DunaFake : IBodyInfo
+        {
+            internal double IkeLap = 65517.862;
+            public double RotationPeriod(string b) => b == Target ? 65517.859 : double.NaN;
+            public double OrbitPeriod(string b) => b == "Ike" ? IkeLap : double.NaN;
+            public string ReferenceBodyName(string b) => b == Target ? "Sun" : b == "Ike" ? Target : null;
+            public double SoiRadius(string b) => b == "Ike" ? 1049598.9 : double.NaN;
+            public double OrbitalVelocity(string b) => b == "Ike" ? 306.9 : double.NaN;
+            public double GravParameter(string b) => double.NaN;
+            public double Radius(string b) => 320000.0;
+            public bool TryGetVesselOrbit(uint pid, string guid, out double p, out string ob)
+            { p = double.NaN; ob = null; return false; }
+        }
+
+        // catches: laps left out between a moon that is passed and the landing by which that moon stands somewhere else (Ike
+        // was missed by 5.6 of its spheres of influence), more laps kept than that takes, and a cut that begins before the
+        // ship is back on its recorded orbit.
+        [Theory]
+        [InlineData("Ike", 65517.862, 6)]
+        [InlineData("Ike", 211926.0, 2)] // a moon with a lap of its own is met by arriving later
+        [InlineData(null, 65517.862, 0)]
+        public void LapsAfterAPassedMoon_AreCutInWholeDays(string passed, double moonLap, int keeps)
+        {
+            const double lap = 47410.99, day = 65517.859, arrival = 1000.0, first = 61000.0;
+            var runs = new List<ReaimLoiterCompressor.LoiterRun> { Run(Target, first, lap, 328) };
+            double down = first + 328 * lap + 20000.0;
+            DestinationLoiterTrim.DestinationLoiterTrimResult r = DestinationLoiterTrim.SolveTrimAndHold(
+                runs, null, Landing(), Rotation(Target, day), Launch, Target, arrival, down, day, 500.0, 0.0, 1e9,
+                TransitedBodyRotationMode.Loose, DestinationLoiterTrim.DefaultMaxKeepRevs, new DunaFake { IkeLap = moonLap }, passed);
+            Assert.True(r.Applied && r.HasDestinationCut);
+            if (keeps > 0)
+                Assert.Equal(keeps, r.DestinationKeepRevs);
+            Assert.Equal(first + (passed != null ? lap : 0.0), r.DestinationCut.StartUT, 3);
+            double off = Math.Abs(Math.IEEERemainder(r.DestinationCut.LengthSeconds, day)) * 306.9 / 1049598.9;
+            if (keeps == 6)
+                Assert.InRange(off, 0.0, DestinationLoiterTrim.PassedMoonReach);
+        }
+
         [Fact]
         public void Applied_AlignmentInvariant_DeorbitLandsOnRecordedPhase()
         {

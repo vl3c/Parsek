@@ -407,6 +407,17 @@ def store_misses(load_body, cleared_by=None, **kw):
     return result["findings"]["coldLoadMisses"], result["problems"]
 
 
+class ColdClosureTests(unittest.TestCase):
+    def test_it_walks_through_generated_code_no_method_owns(self):
+        # catches: a crash on `Type::(generated)`, which has no entry among the methods, and its calls lost.
+        class Index:
+            methods = {"P.A::Root()": {"calls": ["P.B::(generated)"]}, "P.C::Reached()": {"calls": []}}
+            types = {"P.B": {"unattributed": {"calls": ["P.C::Reached()"]}}}
+            implementers = {}
+
+        self.assertEqual(lifetimes.cold_closure(Index, ["P.A::Root()"]), {"P.A::Root()", "P.C::Reached()"})
+
+
 class ColdClearTests(unittest.TestCase):
     """coldLoadMisses counts only a write that can empty or replace the value."""
 

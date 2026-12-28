@@ -824,7 +824,7 @@ namespace Parsek
             // windowed basis), in the value cell both steppers share.
             GUILayout.Label(
                 windowed ? RouteWindowBasisPresentation.FormatWindowedCadence(n) : FormatCadence(route),
-                detailStyle, GUILayout.Width(stepperValueWidth));
+                stepperValueStyle, GUILayout.Width(stepperValueWidth));
 
             if (RewatchEditLock.Button("logistics-cadence", new GUIContent("+", "Run less often"), GUI.skin.button,
                     GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth)))
@@ -839,7 +839,7 @@ namespace Parsek
         }
 
         // The cargo settings (owner rulings 2026-12-27): per recorded item a tick that says whether
-        // a run delivers it and, for a stored part, how many inventory spaces it may fill. The
+        // a run delivers it and, for a stored part, how many inventory slots it may fill. The
         // rows are the cached list, so every pass of a frame draws the same controls.
         private void DrawCargoRows(Route route, List<RouteCargoPresentation.Row> rows)
         {
@@ -868,12 +868,13 @@ namespace Parsek
                 if (row.IsPart)
                 {
                     GUILayout.Label(
-                        new GUIContent(RouteCargoPresentation.SpacesLabel, RouteCargoPresentation.SpacesTooltip),
-                        detailStyle, GUILayout.Width(RouteCargoPresentation.SpacesLabelWidth));
-                    DrawCargoSpacesStep(route, row, "-", -1, RouteCargoPresentation.FewerSpacesTooltip);
-                    GUILayout.Label(row.Spaces.ToString(CultureInfo.InvariantCulture),
-                        detailStyle, GUILayout.Width(RouteCargoPresentation.SpacesValueWidth));
-                    DrawCargoSpacesStep(route, row, "+", +1, RouteCargoPresentation.MoreSpacesTooltip);
+                        new GUIContent(RouteCargoPresentation.SlotsLabel, RouteCargoPresentation.SlotsTooltip),
+                        detailStyle, GUILayout.Width(RouteCargoPresentation.SlotsLabelWidth));
+                    DrawCargoSpacesStep(route, row, "-", -1, RouteCargoPresentation.FewerSlotsTooltip);
+                    GUILayout.Label(
+                        new GUIContent(row.Spaces.ToString(CultureInfo.InvariantCulture), RouteCargoPresentation.SlotsTooltip),
+                        stepperValueStyle, GUILayout.Width(RouteCargoPresentation.SlotsValueWidth));
+                    DrawCargoSpacesStep(route, row, "+", +1, RouteCargoPresentation.MoreSlotsTooltip);
                 }
                 GUILayout.FlexibleSpace();
                 DrawDetailSlotCell();
@@ -935,7 +936,7 @@ namespace Parsek
             }
             GUI.enabled = true;
 
-            GUILayout.Label(p.ToString(CultureInfo.InvariantCulture), detailStyle, GUILayout.Width(stepperValueWidth));
+            GUILayout.Label(p.ToString(CultureInfo.InvariantCulture), stepperValueStyle, GUILayout.Width(stepperValueWidth));
 
             if (RewatchEditLock.Button("logistics-priority", new GUIContent("+", "Run later when routes are due at once"), GUI.skin.button,
                     GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth)))

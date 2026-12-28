@@ -108,6 +108,11 @@ namespace Parsek.Reaim
         // The moon of the target that ArrivalMoon goes round, on a flight that ends at a moon of a moon; else null.
         public string ArrivalOuterMoon;
 
+        // The moons of the target a landing passes on its way in, in the order it comes to them: their orbits turn with
+        // the target's, but the clock still waits for the landing place (ArrivesOffTheGround stays false). Set only with
+        // LandingTurnEligible; null on every other flight.
+        public string[] PassedMoons;
+
         // The real station round the target the flight docks with (OrbitArrivalTurn.DecideStationArrival): the clock
         // waits by its lap instead of the target's day. Set only with LandingTurnEligible; 0 on every other flight.
         public uint ArrivalStationPid;
@@ -189,7 +194,17 @@ namespace Parsek.Reaim
         /// <summary>The bodies whose orbits window <paramref name="window"/>, whose arrival is turned by
         /// <paramref name="psiDeg"/>, turns.</summary>
         internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
-            => MoonAimIn(window)?.BodiesAt(TargetBody, psiDeg) ?? new TurnedBodies(TargetBody, ArrivalMoon) { Axis = ArrivalAxis };
+            => MoonAimIn(window)?.BodiesAt(TargetBody, psiDeg)
+                ?? (PassedMoons != null ? PassedBodies() : new TurnedBodies(TargetBody, ArrivalMoon) { Axis = ArrivalAxis });
+
+        // Each moon's orbits by as much as the target's.
+        private TurnedBodies PassedBodies()
+        {
+            var others = new System.Collections.Generic.KeyValuePair<string, double>[PassedMoons.Length - 1];
+            for (int i = 0; i < others.Length; i++)
+                others[i] = new System.Collections.Generic.KeyValuePair<string, double>(PassedMoons[i + 1], 0.0);
+            return new TurnedBodies(TargetBody, PassedMoons[0], otherMoons: others.Length == 0 ? null : others);
+        }
 
         /// <summary>How much further window <paramref name="window"/>, whose arrival is turned by <paramref name="psiDeg"/>,
         /// turns the way on from an orbit it waits in, and from when (<see cref="IMoonWindowAim.WayOnExtraDegrees"/>).</summary>

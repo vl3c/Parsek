@@ -365,11 +365,23 @@ def cold_closure(index, roots):
         if key in seen:
             continue
         seen.add(key)
-        for callee in index.methods[key]["calls"]:
+        for callee in _attributed_calls(index, key):
             if callee not in seen:
                 pending.append(callee)
             pending.extend(impl for impl in index.implementers.get(callee, ()) if impl not in seen)
     return seen
+
+
+GENERATED = "::(generated)"  # ilfacts.UNATTRIBUTED, kept here so the module imports nothing of the tree
+
+
+def _attributed_calls(index, key):
+    """The calls of a method; a call of `Type::(generated)`, which is no method, is given as the calls of that code."""
+    for callee in index.methods[key]["calls"]:
+        if callee.endswith(GENERATED):
+            yield from index.types[callee[:-len(GENERATED)]]["unattributed"]["calls"]
+        else:
+            yield callee
 
 
 def static_setters(index):

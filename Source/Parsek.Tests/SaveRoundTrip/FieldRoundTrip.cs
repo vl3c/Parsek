@@ -271,6 +271,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 return node;
             }
 
+            if (typeof(Delegate).IsAssignableFrom(t))
+                return null; // wiring, as in GetFields
+
             if (depth > MaxDepth)
                 return t.IsValueType ? Activator.CreateInstance(t) : null;
 

@@ -40,6 +40,33 @@ namespace Parsek
         /// GhostPlaybackLogic.ResolveLoopTurnBackBodies.</summary>
         internal LoopPathTurn PathTurn { get; set; }
 
+        private LoopTurnBackBodies asRecorded;
+
+        /// <summary>The same set for a launch that is flown where it was recorded, on a schedule that turns the paths of others
+        /// (<see cref="LaunchTimings.TurnsItsPathAt"/>).</summary>
+        internal LoopTurnBackBodies AsRecorded
+        {
+            get
+            {
+                if (PathTurn == null)
+                    return this;
+                if (asRecorded != null)
+                    return asRecorded;
+                asRecorded = new LoopTurnBackBodies(surfaceCoupled, memberIds, memberSections)
+                {
+                    DrawnInSpace = DrawnInSpace,
+                    ConicsTurnFromUT = ConicsTurnFromUT,
+                };
+                if (drawnWith != null)
+                {
+                    asRecorded.drawnWith = new Dictionary<string, LoopTurnBackBodies>(StringComparer.Ordinal);
+                    foreach (KeyValuePair<string, LoopTurnBackBodies> entry in drawnWith)
+                        asRecorded.drawnWith[entry.Key] = ReferenceEquals(entry.Value, this) ? asRecorded : entry.Value;
+                }
+                return asRecorded;
+            }
+        }
+
         /// <summary>
         /// True for a loop whose every part is drawn where it stood in space, turned as a whole (a tour,
         /// <c>Reaim.TourLaunch</c>): a part tied to the ground is flown when the turned ground is back under it, so the
@@ -377,6 +404,16 @@ namespace Parsek
                 seams.ConicsTurnFromUT = beforeStartUT;
             return seams;
         }
+
+        /// <summary>
+        /// True for a leg from <paramref name="legStartUT"/> on that is not flown from where the orbit before it (from
+        /// <paramref name="beforeStartUT"/>) is drawn: the path turns otherwise from the wait between the two on. The ship
+        /// leaves that orbit at another place than the recorded one, or beside it (<see cref="WayDownCoast"/>), so only
+        /// the orbit after the leg says where it is. Pure.
+        /// </summary>
+        internal bool LeavesTheOrbitBefore(double legStartUT, double beforeStartUT)
+            => (legStartUT >= ConicsTurnFromUT && beforeStartUT < ConicsTurnFromUT)
+                || (PathTurn != null && PathTurn.IndexAt(beforeStartUT) != PathTurn.IndexAt(legStartUT));
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();

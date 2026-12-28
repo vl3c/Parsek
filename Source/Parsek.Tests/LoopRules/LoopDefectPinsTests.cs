@@ -199,20 +199,19 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(1.0, seconds * world.Bodies.OrbitalVelocity(moon) / world.Bodies.SoiRadius(moon), 6);
         }
 
-        // Duna turns once in 65517.859 s, Ike goes round in 65517.862 s. The wait at Duna counts Duna's days, so Ike is one
-        // second further on at each launch: nothing in a new career (0.0007 of its sphere), 0.078 in a save 580 years old.
-        [Fact]
-        public void TheWaitAtDuna_CountsDunasDays_NotIkesOrbits()
+        // Duna turns once in 65517.859 s, Ike goes round in 65517.862 s. Until 1.0.6 a landing past Ike waited for Duna's days
+        // alone, so Ike was one second further on at each launch: 0.078 of its sphere off in a save 580 years old. Now the
+        // way in is turned and Ike met on it, however old the save.
+        [Theory]
+        [InlineData(null)]
+        [InlineData(7.2e7)]
+        public void ALandingPastIke_MeetsIkeInAnOldSaveToo(double? switchOnUT)
         {
-            using (var old = new ReplayLaneModel("duna-one-recorded"))
+            using (var save = new ReplayLaneModel("duna-one-recorded", null, switchOnUT ?? double.NaN))
             {
-                Assert.Equal(old.World.Bodies.RotationPeriod("Duna"), old.Unit.ArrivalAlignPeriodSeconds);
-                Assert.True(old.World.Bodies.OrbitPeriod("Ike") - old.Unit.ArrivalAlignPeriodSeconds > 0.003);
-                Assert.True(old.SwitchOnUT > 5.0e9);
-                Assert.InRange(old.Cross(old.Edges().Single(e => e.To == "Ike"), 0).Ratio, 0.07, 0.09);
+                Assert.Equal(switchOnUT == null, save.SwitchOnUT > 5.0e9);
+                Assert.True(save.Cross(save.Edges().Single(e => e.To == "Ike"), 0).Ratio < 0.001);
             }
-            using (var young = new ReplayLaneModel("duna-one-recorded", null, 7.2e7))
-                Assert.True(young.Cross(young.Edges().Single(e => e.To == "Ike"), 0).Ratio < 0.001);
         }
 
         // ------------------------------------------------------------------ no bug: the body table

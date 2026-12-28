@@ -29,12 +29,18 @@ namespace Parsek.Reaim
         private readonly List<Run> found = new List<Run>();
         private double notBeforeUT;
         private bool searching;
+        // The launches as they were before the way they are worked out changed, until all that had left by then are taken over.
+        private TourLaunches earlier;
+        // When that was; no launch of this tour leaves before it.
+        private double changedUT = double.NegativeInfinity;
 
         // One launch, and the launches of the ships that part from it. The paths are made when they are asked for.
         private sealed class Run
         {
             internal readonly TourLaunch[] Ships;
             internal readonly TourPath[] Paths;
+            // Worked out as 1.0.6 did (MissionTour.AsOf106), and drawn so.
+            internal bool IsOf106;
 
             internal Run(int ships)
             {
@@ -45,7 +51,7 @@ namespace Parsek.Reaim
             // For another search that goes on from this launch: a path made for it there is not this one's.
             internal Run Copy()
             {
-                var copy = new Run(Ships.Length);
+                var copy = new Run(Ships.Length) { IsOf106 = IsOf106 };
                 Ships.CopyTo(copy.Ships, 0);
                 Paths.CopyTo(copy.Paths, 0);
                 return copy;
@@ -135,24 +141,54 @@ namespace Parsek.Reaim
         internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double leftByUT)
             : this(tour, firstNotBeforeUT, spacingSeconds, oneShip)
         {
+            earlier = before.earlier;
+            HandsOver = before.HandsOver;
+            changedUT = before.changedUT;
+            notBeforeUT = Math.Max(notBeforeUT, changedUT);
+            TakeOver(before, leftByUT, false);
+        }
+
+        // Its launches up to a time, as they are.
+        private void TakeOver(TourLaunches before, double leftByUT, bool asOf106)
+        {
             for (int i = 0; i <= before.IndexAt(leftByUT); i++)
             {
                 // One of a further ship that was not drawn yet is made on that ship's rows when it is.
                 for (int parted = 0; i % Ships == 0 && parted < ships.Length; parted++)
                     before.PathOf(i, parted);
-                found.Add(before.found[i].Copy());
+                Run run = before.found[i].Copy();
+                run.IsOf106 |= asOf106;
+                found.Add(run);
                 notBeforeUT = NextNotBefore();
             }
         }
+
+        /// <summary>
+        /// The launches of a loop that ran before big burns far from any planet were kept (<see cref="Mission.LoopRules107FromUT"/>):
+        /// those of <paramref name="before"/>, the same flight as 1.0.6 worked it out, that had left by <paramref name="changedUT"/>,
+        /// then those of <paramref name="tour"/>. What had left by then takes a search as well, done first by <see cref="Step"/>.
+        /// </summary>
+        internal static TourLaunches HandedOver(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double changedUT)
+            => new TourLaunches(tour, firstNotBeforeUT, spacingSeconds, oneShip)
+            {
+                earlier = before, HandsOver = true, changedUT = changedUT, notBeforeUT = Math.Max(firstNotBeforeUT, changedUT),
+            };
+
+        /// <summary>A run under way when the rules of 1.0.7 began is finished by these launches themselves; stays true once
+        /// they have been taken over, since a later rebuild asks again.</summary>
+        internal bool HandsOver { get; private set; }
+
+        // Nothing more will leave up to that time.
+        private bool KnowsAllUntil(double liveUT) => IsKnownAfter(liveUT) || notBeforeUT > liveUT;
 
         // After the run of the ship that flies the next one, and not from the window of the last launch again.
         private double NextNotBefore()
         {
             double windowUT = found[found.Count - 1].Ships[0].LaunchUT + 0.5 * windowSeconds;
             if (found.Count < Ships)
-                return windowUT;
+                return Math.Max(windowUT, changedUT);
             Run own = found[found.Count - Ships];
-            return Math.Max(windowUT, Math.Max(own.EndsUT, own.Ships[0].LaunchUT + spacingSeconds));
+            return Math.Max(Math.Max(windowUT, changedUT), Math.Max(own.EndsUT, own.Ships[0].LaunchUT + spacingSeconds));
         }
 
         public string RootBody => plan.Root;
@@ -183,7 +219,7 @@ namespace Parsek.Reaim
         {
             Run run = found[index];
             if (run.Paths[0]?.IsOnRowsOf(rows) != true)
-                run.Paths[0] = new TourPath(rows, run.Ships[0]);
+                run.Paths[0] = new TourPath(run.IsOf106 ? rows.AsOf106 ?? rows : rows, run.Ships[0]);
             return run.Paths[0];
         }
 
@@ -226,6 +262,17 @@ namespace Parsek.Reaim
         {
             if (Ended)
                 return false;
+            if (earlier != null)
+            {
+                if (!earlier.KnowsAllUntil(changedUT))
+                {
+                    earlier.Step();
+                    return false;
+                }
+                TakeOver(earlier, changedUT, true);
+                earlier = null;
+                return found.Count > 0;
+            }
             if (making != null)
                 return StepTheOthers();
             if (!searching)

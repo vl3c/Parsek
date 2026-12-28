@@ -62,6 +62,22 @@ namespace Parsek.TestCommands
             return RewindCompletionDecision.RewindFailed;
         }
 
+        /// <summary>The optional <c>reflyFault=</c> arg (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD): the
+        /// one accepted value makes the Re-Fly fail after its load, because its ship never loads.
+        /// Automation-only (<c>RewindInvoker.ArmAutomationShipMissingFault</c>).</summary>
+        internal const string FaultKey = "reflyFault";
+        internal const string FaultShipMissingValue = "ship-missing";
+
+        /// <summary>Reject reason for a <c>reflyFault=</c> that is not the one accepted value.</summary>
+        internal const string FaultArgInvalidReason = "refly-fault-arg-invalid";
+
+        /// <summary>Parses <c>reflyFault=</c>, fail-closed and case-sensitive: absent arms nothing.</summary>
+        internal static bool TryParseFault(string raw, out bool shipMissing)
+        {
+            shipMissing = raw == FaultShipMissingValue;
+            return raw == null || shipMissing;
+        }
+
         /// <summary>The gate-decline <c>msg</c>: the real <c>RewindInvoker.CanInvoke</c>
         /// reason surfaced VERBATIM behind a stable <c>refly-gate</c> prefix so the
         /// orchestrator sees WHY, not a bare failure.</summary>

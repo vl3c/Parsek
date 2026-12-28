@@ -63,7 +63,9 @@ namespace Parsek.Tests
                 CelestialBody body = stock(s.bodyName);
                 Vector3d at = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
-                return s.bodyName == "Sun" ? at : at + body.orbit.getRelativePositionAtUT(liveUT);
+                for (; body.bodyName != "Sun"; body = body.orbit.referenceBody)
+                    at += body.orbit.getRelativePositionAtUT(liveUT);
+                return at;
             }
 
             public bool TryGapMeters(OrbitSegment a, double aUT, OrbitSegment b, double bUT, double liveUT, out double m)
@@ -221,17 +223,17 @@ namespace Parsek.Tests
         }
 
         // A landing: the same two launches, and beside the ship through the burn round the Sun, the capture burn
-        // with the parking orbit cut after it, and the way down. Its arrival may not turn (it passes Ike), so the one
-        // step left is at Duna's edge, one sphere of Duna, and the lane reads it by name.
+        // with the parking orbit cut after it, and the way down. Its way in passes Ike and is turned: the edges of
+        // Duna and Ike join too. The moon's place needs the bodies' orbits, so these are the game's own.
         [Fact]
         public void V3S_StopsAtTheEdges_TheBurns_AndTheLanding_AndItsPatternsReadTheCodesOwnLines()
         {
             const string landing = "duna3-landing-stock", landingTree = "3b58b100326e4084bae00c66f682a19e";
             const double switchOnUT = 149661300.0; // the save's clock and the lane's first steps
             string spec = DepartureTurnLaneSyncTests.ReadSpec("V3S-duna-sun-burn-landing-loop.toml");
-            using (var stock = new StockReaimBodies())
+            using (LoopRules.LoopWorld stock = LoopRules.LoopWorld.StockAsTheGameReadsIt())
             {
-                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(landing, switchOnUT, out Recording rec);
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(landing, switchOnUT, out Recording rec, bodies: stock.Bodies);
                 Assert.True(unit.PhaseAnchorUT > switchOnUT + 1000.0);
                 ReaimMissionPlan plan = unit.ReaimPlan.Value;
                 GhostPlaybackLogic.LoopCut cut = Assert.Single(unit.LoiterCuts);
@@ -256,8 +258,14 @@ namespace Parsek.Tests
                     Stop(w, plan.RecordedDepartureUT, -120.0, -108.0, "Sun");
                     if (w == 0) Stop(w, plan.RecordedDepartureUT, -90.0, 30.0, null); // the engine burns from -71 to -19
                     Stop(w, plan.RecordedDepartureUT, 120.0, 132.0, "Sun");
-                    Stop(w, plan.RecordedArrivalUT - 1.0, -59.0, -47.0, "Sun");
-                    Stop(w, plan.RecordedArrivalUT - 1.0, 181.0, 193.0, "Duna");
+                    // The ship gets to the edge as late as the turn needs, so the edge is read a moment inside it.
+                    Stop(w, plan.RecordedArrivalUT + 1.0, -61.0, -49.0, "Sun");
+                    Stop(w, plan.RecordedArrivalUT + 1.0, 179.0, 191.0, "Duna");
+                    OrbitSegment[] ike = rec.OrbitSegments.Where(o => o.bodyName == "Ike").ToArray();
+                    Stop(w, ike[0].startUT, -60.0, -48.0, "Duna");
+                    Stop(w, ike[0].startUT, 180.0, 192.0, "Ike");
+                    Stop(w, ike[ike.Length - 1].endUT, -60.0, -48.0, "Ike");
+                    Stop(w, ike[ike.Length - 1].endUT, 180.0, 192.0, "Duna");
                     if (w != 0) continue;
                     Stop(w, cut.StartUT - 0.5, -90.0, 30.0, null); // the capture burn and the cut at its end
                     Stop(w, 66368868.3, -60.0, 330.0, null); // the watch starts, the air, the parachutes, the touchdown at 66369159.8
@@ -284,27 +292,30 @@ namespace Parsek.Tests
                 string nose = lines.First(l => l.Contains("source=as-recorded"));
                 List<string> pinned = DepartureTurnLaneSyncTests.Patterns(spec, "required");
                 Assert.Contains(pinned, p => Regex.IsMatch(nose, p));
-                Check(spec, 16,
+                Check(spec, 21,
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
                     "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=jump ratio=1.250 ",
+                    "landing turn not eligible reason=moon-pass",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=jump ratio=1.000 ",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Duna to=Ike verdict=jump ratio=1.250 ",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Ike to=Duna verdict=unmeasured ratio=",
                     "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=unmeasured ratio=",
                     "seam-join pid=1 recId=0a cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody");
             }
         }
 
-        // The ship waits beside Duna on an approach aimed under Duna's ground, with nothing recorded there before
-        // it. The Director held the Sun's orbit over that wait and the re-aim skip then hid ship and line (run
+        // A loop from before 1.0.7 that finishes its run: the ship waits beside Duna on an approach aimed under Duna's
+        // ground, with nothing recorded there before it. The Director held the Sun's orbit over that wait and the re-aim skip then hid ship and line (run
         // 2026-12-23_1551); now the approach itself is the orbit both draw.
         [Fact]
         public void V3S_TheWaitBesideDuna_HasItsOrbitOnTheMap()
         {
-            using (var stock = new StockReaimBodies())
+            using (LoopRules.LoopWorld stock = LoopRules.LoopWorld.StockAsTheGameReadsIt())
             {
                 GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(
-                    "duna3-landing-stock", 149661300.0, out Recording rec);
+                    "duna3-landing-stock", 149661300.0, out Recording rec, bodies: stock.Bodies, rules107FromUT: 1e10).EarlierRun.Unit;
                 int frame = 500;
                 MapRenderTrace.FrameCounterOverrideForTesting = () => frame;
                 MapRenderTrace.ForceEnabledForTesting = true;
@@ -322,7 +333,7 @@ namespace Parsek.Tests
                         BodySurface = (string name, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
                         {
                             info = default;
-                            if (!stock.Has(name)) return false;
+                            if (stock[name] == null) return false;
                             info.radius = stock[name].Radius;
                             info.gravParameter = stock[name].gravParameter;
                             return true;
