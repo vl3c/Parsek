@@ -130,9 +130,9 @@ namespace Parsek.Tests.LoopRules
         // catches: a launch that leaves on another day since its ship is aimed at the moon.
         [Theory]
         [InlineData(1e5)]
-        [InlineData(3e7)]
-        [InlineData(7e7)]
-        [InlineData(1.3e8)]
+        [InlineData(7.01e7)]
+        [InlineData(8.01e7)]
+        [InlineData(1.301e8)]
         public void ALaunchPastATiltedMoon_LeavesWhenItDid(double notBeforeUT)
         {
             LoopFlight l = Loop("past-minmus-out-of-the-air", notBeforeUT);

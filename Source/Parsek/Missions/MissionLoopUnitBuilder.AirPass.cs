@@ -74,9 +74,10 @@ namespace Parsek
                     plan, destSet, mode, bodyInfo, wholeHold, wholeCuts, spanStartUT, spanEndUT, effectiveCadence,
                     launchHoldPeriodSeconds, triggerStays, memberIndices, tm, members,
                     CollectLoopRiders(committed, memberIndices, tree));
-                // Both came with 1.0.7.
+                // These came with 1.0.7.
                 asked.TurnsPastMoons = turnsPastMoons;
                 asked.FollowsAnchorsThroughSplits = landsWithItsProbes;
+                asked.StagesMayLeaveFromUT = landsWithItsProbes ? spanEndUT : (double?)null;
                 // The same ship flown on later is part of the line the turn takes along. Another ship at the
                 // target is not asked for (TurnsCompanions stays off): the cut serves its way down.
                 asked.TurnedLinePieces = LandingTurnLinePieces(IdentifyUnitLaterPieces(

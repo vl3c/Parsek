@@ -82,6 +82,33 @@ namespace Parsek.Tests.LoopRules
         private void Drop(ForgedFlight f, Recording from, double ut)
         {
             OrbitSegment way = from.OrbitSegments.Last(s => s.bodyName == "Duna" && s.startUT <= ut && s.endUT > ut + 1.0);
+            Add(f, Debris(f, from, "bit", way, ut), ut + 1.0, TerminalState.Destroyed, "Duna");
+        }
+
+        // A stage that leaves the ship on its way to Ike and goes on into Ike's space as the ship does. No member of the loop either.
+        private void DropBeforeIke(ForgedFlight f, double ut)
+        {
+            List<OrbitSegment> flown = ShipRows(f).SelectMany(r => r.OrbitSegments).OrderBy(s => s.startUT).ToList();
+            OrbitSegment way = flown.Single(s => s.bodyName == "Duna" && s.startUT <= ut && s.endUT > ut + 1.0), ike = flown.First(s => s.bodyName == "Ike");
+            Recording stage = Debris(f, ShipRows(f)[0], "stage", way, ut);
+            way.startUT = ut + 1.0;
+            ike.endUT -= 100.0;
+            stage.OrbitSegments = new List<OrbitSegment> { way, ike };
+            Add(f, stage, ike.endUT, TerminalState.Orbiting, "Ike");
+        }
+
+        private static void Add(ForgedFlight f, Recording r, double endUT, TerminalState end, string at)
+        {
+            r.ExplicitEndUT = endUT;
+            r.TerminalStateValue = end;
+            r.EndpointBodyName = at;
+            f.Tree.AddOrReplaceRecording(r);
+            f.Committed.Add(r);
+        }
+
+        // Its samples of the first second, on the orbit the ship is on.
+        private Recording Debris(ForgedFlight f, Recording from, string id, in OrbitSegment way, double ut)
+        {
             TrajectoryMath.BoundaryFrame.BodyRotation duna = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Duna").Value;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, duna.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
             var samples = new List<TrajectoryPoint>();
@@ -91,19 +118,17 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(orbit.GetPositionAtUT(at), duna, at, out double lat, out double lon, out double alt));
                 samples.Add(new TrajectoryPoint { ut = at, bodyName = "Duna", latitude = lat, longitude = lon, altitude = alt, rotation = UnityEngine.Quaternion.identity });
             }
-            var bit = new Recording
+            var debris = new Recording
             {
-                RecordingId = "bit", TreeId = from.TreeId, VesselName = "Bit", VesselPersistentId = 992u, RecordedVesselGuid = "bit-launch", IsDebris = true,
-                ParentAnchorRecordingId = ShipRows(f)[0].RecordingId, ExplicitStartUT = ut, ExplicitEndUT = ut + 1.0, TerminalStateValue = TerminalState.Destroyed,
-                EndpointBodyName = "Duna", Points = samples,
+                RecordingId = id, TreeId = from.TreeId, VesselName = id, VesselPersistentId = id == "bit" ? 992u : 993u, RecordedVesselGuid = id + "-launch", IsDebris = true,
+                ParentAnchorRecordingId = ShipRows(f)[0].RecordingId, ExplicitStartUT = ut, Points = samples,
             };
-            bit.TrackSections.Add(new TrackSection
+            debris.TrackSections.Add(new TrackSection
             {
                 environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = ut, endUT = ut + 1.0,
                 frames = new List<TrajectoryPoint>(samples), checkpoints = new List<OrbitSegment>(),
             });
-            f.Tree.AddOrReplaceRecording(bit);
-            f.Committed.Add(bit);
+            return debris;
         }
 
         // The probe names the first recording of the ship, which ended long before the moon.
@@ -151,6 +176,49 @@ namespace Parsek.Tests.LoopRules
                 ProbeGhost piece = Assert.Single(shown);
                 Assert.True(piece.Placed, piece.Reason);
                 Assert.InRange((piece.Pos - Drawn(l, view, live, false).Pos).magnitude, 0.0, 5.0);
+            }
+        }
+
+        // catches: a stage let go on the way to the moon put beside its ship twice, as the piece of the landing it is and as one that is
+        // no member of the loop, so that it is off by the whole step to the new coast; and its path worked out anew in every frame.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStageLetGoBeforeTheMoon_IsBesideItsShip(bool route)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, PastIke);
+            FlightForge.Piece toIke = f.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Duna");
+            double parts = 0.5 * (toIke.StartUT + toIke.EndUT);
+            DropBeforeIke(f, parts);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
+            l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
+            l.Mission.IsRouteOwned = route;
+            l.Build();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
+            int stage = l.Committed.FindIndex(r => r.RecordingId == "stage");
+            Assert.DoesNotContain(stage, l.Unit.MemberIndices);
+            Assert.True(l.Unit.ReaimPlan.Value.TryGetSubstitutedPiece("stage", out _, out _, out _));
+
+            var view = new ReplayProbe(l);
+            for (long k = 0; k < 4; k++)
+            {
+                // The ship of a route burns for the moon as soon as they have parted, by up to 10 m/s here.
+                double live = LiveAt(l, k, parts + (route ? 0.1 : 0.5));
+                var shown = new List<ProbeGhost>();
+                view.Member(stage, live, shown);
+                ProbeGhost piece = Assert.Single(shown);
+                Assert.True(piece.Placed, piece.Reason);
+                Assert.InRange((piece.Pos - Drawn(l, view, live, false).Pos).magnitude, 0.0, 1.0);
+                Assert.Same(Points(live), Points(live + 0.02));
+            }
+
+            List<TrajectoryPoint> Points(double live)
+            {
+                var rows = new List<IPlaybackTrajectory>(l.Committed);
+                ParsekFlightPlaybackHost.SubstituteLaterPieces(l.Unit, live, rows);
+                return rows[stage].Points;
             }
         }
 
