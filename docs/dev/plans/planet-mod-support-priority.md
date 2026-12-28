@@ -171,6 +171,10 @@ Downloads are CKAN lifetime totals (section 5).
 | Small total conversions (Beyond Home, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |
 | Kerbol Origins | 0.04M | No public source found, so not supported (rule of 2026-12-28). |
 
+The README's table "Not supported yet" (owner, 2026-12-28) names other star systems and planet packs (ranks 1, 3, 4 and 6, but
+for the two packs that are done) and interstellar engines (rank 9) with the reason: "we may support them in the future
+but not yet". The PR that adds one takes it out of that table.
+
 ## 5. Suggested first step, and how popularity was measured
 
 First step when resumed: the calendar fix (rank 2, built 2026-12-21) plus one test install with Outer Planets Mod
