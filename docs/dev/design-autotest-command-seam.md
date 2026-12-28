@@ -6699,9 +6699,11 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `JetpackIsThrusting` is recomputed every frame.
 
 **Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
-seconds=<0.1..30> [stow=true|false]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+seconds=<0.1..30> [stow=true|false] [lamp=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+`lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
+unless it already is as asked.
 Arg-class refusals: `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
-`evamove-stow-invalid`.
+`evamove-stow-invalid`, `evamove-lamp-invalid`.
 
 **Behavior.** Dispatch defers `not-eva` until the active vessel is an EVA kerbal. REJECTED
 (gate-class, nothing moved): `evamove-not-eva`, `evamove-no-jetpack`, `evamove-no-fuel`,

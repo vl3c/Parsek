@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-terrain`, `modded-strategia` and `modded-cryo`.
+  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-background` and `modded-cryo`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -598,6 +598,12 @@ ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.
 profile of its own because the mod removes stock's strategies, which the strategy lanes on
 `stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
+
+`modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
+Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
+`modded-terrain`, each pinned: the install for mods that change ships while the player is away.
+`test_provlib.ModdedBackgroundProfileTests` asserts every other key equal to stock-minimal's. kRPC port
+base 50620. Lane PP-130.
 
 `modded-cryo.toml` (2026-12-28, todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD) is `stock-minimal` plus three
 pinned mods: DeepFreeze Updated 1.33.0.3, the Background Resources 0.18.0.0 it needs (out of the TAC Life
@@ -1029,7 +1035,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-cryo 50700) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-background 50620, modded-cryo 50700) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

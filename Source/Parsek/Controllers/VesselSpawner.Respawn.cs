@@ -367,6 +367,8 @@ namespace Parsek
             // Science data names its holding part by flightID (an aborted send returns there).
             int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
             int frozenCrewRemapped = FrozenCrewSnapshot.RemapPartUids(spawnNode, uidMap);
+            // Background Resource Processing names its tanks and converters' parts by flightID.
+            int backgroundRemapped = BackgroundResourceBridge.RemapFlightIds(spawnNode, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -376,6 +378,7 @@ namespace Parsek
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
                 $" scienceDataRemapped={scienceDataRemapped} frozenCrewRemapped={frozenCrewRemapped}" +
+                (backgroundRemapped > 0 ? $" backgroundRemapped={backgroundRemapped}" : "") +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +

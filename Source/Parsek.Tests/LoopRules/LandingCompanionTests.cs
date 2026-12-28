@@ -302,9 +302,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         // A probe let go on the way down that names the ship by its first recording, on a landing that passes no moon.
-        // catches: the landing of a supply route turned too, and the ship of a loop under way at the update moved to the turned path.
-        [Fact]
-        public void AProbeThatNamesAnEarlierRecording_TurnsTheLandingOfALoop_FromItsNextLaunchOn()
+        // catches: a landing left unturned for its probe, and the ship of a loop or a supply route under way at the update moved to
+        // the turned path.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AProbeThatNamesAnEarlierRecording_TurnsTheLanding_FromTheNextLaunchOn(bool route)
         {
             ForgedFlight f = Make("kerbin-duna-direct-landing");
             List<Recording> ship = ShipRows(f);
@@ -333,18 +336,13 @@ namespace Parsek.Tests.LoopRules
 
             LoopFlight l = Looped(f);
             Mission m = l.Mission;
+            m.IsRouteOwned = route;
             m.LoopRules107FromUT = m.LoopAnchorUT;
             l.Build();
             ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
             Assert.True(plan.LandingTurnEligible, plan.LandingTurnDecline);
             Assert.True(plan.LandsWithItsProbes);
             Assert.Null(plan.PassedMoons);
-
-            m.IsRouteOwned = true;
-            l.Build();
-            Assert.False(l.Unit.ReaimPlan.Value.LandingTurnEligible);
-            Assert.Contains(OrbitArrivalTurn.CompanionRelativeAnchor, l.Unit.ReaimPlan.Value.LandingTurnDecline);
-            m.IsRouteOwned = false;
 
             m.LoopRules107FromUT = m.LoopAnchorUT + 2e9;
             l.Build();

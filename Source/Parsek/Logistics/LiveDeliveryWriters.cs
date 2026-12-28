@@ -52,6 +52,8 @@ namespace Parsek.Logistics
             this.plan = plan;
             this.isLoaded = isLoaded;
             this.partScope = EndpointPartScope.ForBranch(partScope, isLoaded, nameof(LiveDeliveryWriters));
+            // A mod may keep an unloaded ship's tanks to itself between two changes.
+            if (!isLoaded) BackgroundResourceBridge.Settle(this.vessel, nameof(LiveDeliveryWriters));
             this.actualPerResource = new Dictionary<string, double>(
                 plan.Resources?.Count ?? 0, StringComparer.Ordinal);
             this.inventoryUnitsStored = 0;
@@ -84,6 +86,7 @@ namespace Parsek.Logistics
                 else
                 {
                     actual = WriteResourceUnloaded(resourceName, amount);
+                    if (actual > 0.0) BackgroundResourceBridge.NoteTanksChanged(vessel, nameof(LiveDeliveryWriters));
                 }
             }
             catch (Exception ex)

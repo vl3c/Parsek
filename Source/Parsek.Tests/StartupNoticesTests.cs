@@ -45,6 +45,8 @@ namespace Parsek.Tests
         [InlineData("AlarmAppSwitchToPatch", "vessel switch recording")]
         [InlineData("ConsoleSwitchCommandPatch", "vessel switch recording")]
         [InlineData("KerbalEngineerSwitchPatch", "vessel switch recording")]
+        [InlineData("EasyVesselSwitchClickPatch", "vessel switch recording")]
+        [InlineData("EasyVesselSwitchFocusPatch", "Easy Vessel Switch camera focus while watching")]
         [InlineData("CheatRendezvousTargetPatch", "ghost vessels")]
         [InlineData("CheatCometKillPatch", "ghost vessels")]
         [InlineData("GhostTrackingFlyPatch", "ghost vessels")]
