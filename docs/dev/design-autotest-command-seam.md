@@ -5864,7 +5864,10 @@ Atmospheric branch), and `SpinVessel` only rotates.
 **Grammar.** `cmd=DriveVessel wheelThrottle=<f> seconds=<s>`, issued in FLIGHT. `wheelThrottle`
 is a finite invariant-culture float in [-1, 1] and not 0 (`drivevessel-throttle-arg-missing` /
 `-invalid`); `seconds` is GAME seconds in (0, 30] (`drivevessel-seconds-arg-missing` /
-`-invalid`). All four arg refusals are deterministic.
+`-invalid`). All four arg refusals are deterministic. An optional `maxSpeed=<m/s>` in (0, 10]
+(`drivevessel-maxspeed-arg-invalid`; 2026-12-28, lane RVR-36) holds the throttle only below that
+speed: a rover at 28 m/s spins round when the brakes go on, one at 6 m/s keeps its line, so it
+can be driven back to its place.
 
 **Behavior.** Refuses with no active vessel (`drivevessel-no-active-vessel`), a packed or unloaded
 one (`drivevessel-vessel-packed`), one not LANDED / SPLASHED / PRELAUNCH
@@ -5904,8 +5907,8 @@ hysteresis initializes SurfaceStationary.
 wheelThrottle=<t> seconds=<s> untilDocked=true [maxSpeed=<m/s>]` drives into a docking port on
 the surface. `untilDocked` is closed to the string `true` (`drivevessel-dock-arg-invalid`) and
 cannot pair with `settleBelow` (`drivevessel-dock-arg-conflict`); `maxSpeed` is a finite
-invariant-culture float in (0, 1], default 0.25 (`drivevessel-maxspeed-arg-invalid`), only with
-`untilDocked` (`drivevessel-maxspeed-arg-unexpected`); all deterministic. The gate adds
+invariant-culture float in (0, 1], default 0.25 (`drivevessel-maxspeed-arg-invalid`); a settle
+and a crash drive take none (`drivevessel-maxspeed-arg-unexpected`); all deterministic. The gate adds
 `drivevessel-no-docking-port` (no `ModuleDockingNode` on the vessel whose FSM state is `Ready`,
 gate-class). The callback holds the throttle at 0 while srfSpeed is above `maxSpeed` (stock's
 capture refuses a relative speed above `captureMaxRvel`, 0.3 m/s for the stock ports), and a

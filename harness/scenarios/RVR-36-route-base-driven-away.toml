@@ -15,20 +15,24 @@ tier = "operator"
 # delivers at A at P + 116.02. Run 2 comes to B at P + 160.40, run 3 at P + 276.42.
 #
 #   P + 118        the first delivery is in (A 0 -> 200).
-#   .. P + ~150    A drives 20 s at full throttle and brakes: about 200 m (TSS-1's rover: 365 m in
-#                  30 s). The hold starts with one message.
+#   .. P + ~146    A drives 25 s at 6 m/s and brakes: about 145 m. The hold starts with one message.
 #   P + 200        run 2 came to B at P + 160.40 and was held: no pickup, no delivery.
-#   .. P + ~235    A drives back 20 s in reverse and stops within 100 m of its place. One message.
+#   .. P + ~228    A drives back 25 s in reverse and stops within 100 m of its place. One message.
 #   P + 355        run 3 left at P + 232.04, docked at B at P + 276.42 and delivered at P + 348.06
 #                  (A 200 -> 400, B 245.6 -> 91.2).
 #
 # A'S BRAKES. The save holds A with its brakes group off and its four wheels braked (`brakeInput = 1`);
 # DriveVessel lets such wheels go too and puts the brakes back on after the drive.
 #
-# FIRST-FLIGHT RISKS: which way A faces, how far 20 s carry it, and how near the way back ends. All
-# three are read from `Route base left its place` / `is back in its place` and `drivevessel` lines.
+# WHY 6 M/S, AND THE WAIT AT THE START (flights 2026-12-28_2049 and _2051_a2, both red on the driving
+# alone; the hold itself worked). At full throttle A reached 28 m/s in 20 s, spun round when the
+# brakes went on, and the way back in reverse ended 723 m from its place. With the drive capped it
+# keeps its line, and a way back as long as the way out ends within 100 m even when it is 40 degrees
+# off. The first flight never drove: the warp began while A still bounced after the load, stock chose
+# physics warp for a rover that is not still (TimeWarp.Update), and A landed on its roof. Once A
+# stands still stock warps on rails.
 # =====================================================================================
-description = "A supply route whose destination base, a rover on the ground, is driven more than 100 m from its place after the first delivery holds (one paused message, the next run held at its first dock with stop-1-endpoint-station-off-orbit:LeftItsPlace, no cargo moved), and goes on by itself when the rover is driven back (one resumed message, the next run delivers). Host rover-relay-c-recorded with RVR-22's staged cargo. NOT FLOWN YET."
+description = "A supply route whose destination base, a rover on the ground, is driven more than 100 m from its place after the first delivery holds (one paused message, the next run held at its first dock with stop-1-endpoint-station-off-orbit:LeftItsPlace, no cargo moved), and goes on by itself when the rover is driven back (one resumed message, the next run delivers). Host rover-relay-c-recorded with RVR-22's staged cargo. The hold was seen in flight, the way back not yet."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "live-state", "recorded-fixture", "RVR-36"]
 
@@ -55,6 +59,8 @@ steps = [
   { cmd = "DiscardTree",                                                      expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # Rover A stands still before the first warp.
+  { cmd = "DriveVessel",  args = { settleBelow = "0.05", seconds = "30" },     expect = "OK" },
   { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" },   expect = "OK", budget = 120 },
@@ -63,14 +69,14 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, expect = "OK" },
   # Away: over 100 m before run 2 comes to B at P + 160.40.
   { cmd = "MissionMark",  args = { label = "rvr36-drive" },                    expect = "OK" },
-  { cmd = "DriveVessel",  args = { wheelThrottle = "1", seconds = "20" },      expect = "OK" },
+  { cmd = "DriveVessel",  args = { wheelThrottle = "1", seconds = "25", maxSpeed = "6" },  expect = "OK" },
   { cmd = "DriveVessel",  args = { settleBelow = "0.05", seconds = "30" },     expect = "OK" },
   { cmd = "MissionMark",  args = { label = "rvr36-away" },                     expect = "OK" },
   { cmd = "WarpToUT",     args = { ut = "${act.ut+200}", maxRate = "50" },     expect = "OK", budget = 180 },
   { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:245.6", tolerance = "0.01" }, expect = "OK" },
   # And back.
   { cmd = "MissionMark",  args = { label = "rvr36-return" },                   expect = "OK" },
-  { cmd = "DriveVessel",  args = { wheelThrottle = "-1", seconds = "20" },     expect = "OK" },
+  { cmd = "DriveVessel",  args = { wheelThrottle = "-1", seconds = "25", maxSpeed = "6" }, expect = "OK" },
   { cmd = "DriveVessel",  args = { settleBelow = "0.05", seconds = "30" },     expect = "OK" },
   { cmd = "MissionMark",  args = { label = "rvr36-back" },                     expect = "OK" },
   { cmd = "WarpToUT",     args = { ut = "${act.ut+355}", maxRate = "50" },     expect = "OK", budget = 240 },

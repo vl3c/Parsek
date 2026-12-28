@@ -24227,7 +24227,11 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("if (settle || untilDocked)", text)
         self.assertIn("internal const double MaxDockSpeed = %.1f;" % hlib.DRIVEVESSEL_MAX_DOCK_SPEED,
                       text)
-        self.assertIn("parsed <= 0.0 || parsed > MaxDockSpeed", text)
+        self.assertIn("internal const double MaxDriveSpeed = %.1f;"
+                      % hlib.DRIVEVESSEL_MAX_DRIVE_SPEED, text)
+        self.assertIn("ParseMaxSpeed(maxSpeedRaw, MaxDockSpeed, out cap)", text)
+        self.assertIn("ParseMaxSpeed(maxSpeedRaw, MaxDriveSpeed, out maxSpeed)", text)
+        self.assertIn("parsed <= 0.0 || parsed > most", text)
         self.assertIn("internal const double MaxSettleBelow = %.1f;"
                       % hlib.DRIVEVESSEL_MAX_SETTLE_BELOW, text)
         self.assertIn("parsed <= 0.0 || parsed > MaxSettleBelow", text)
@@ -24252,7 +24256,7 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
         applier = self._source("TestCommands", "ParsekTestCommandAddon.DriveVessel.cs")
         self.assertIn("v.OnFlyByWire += DriveVesselFlyByWire;", applier)
         self.assertIn("v.OnFlyByWire -= DriveVesselFlyByWire;", applier)
-        self.assertIn("s.wheelThrottle = driveThrottle;", applier)
+        self.assertIn("s.wheelThrottle = TestCommandDriveVessel.ResolveDriveThrottle(driveThrottle,", applier)
         # The dock drive ends on stock's own couple of one of the vessel's Ready ports, and
         # every exit path unhooks it.
         self.assertIn("GameEvents.onPartCouple.Add(OnDriveVesselPartCouple);", applier)
@@ -24326,9 +24330,18 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
                              "maxSpeed": bad})
                 self.assertEqual(1, len(errs), errs)
                 self.assertIn("drivevessel-maxspeed-arg-invalid", errs[0])
-        errs = v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": "0.2"})
-        self.assertEqual(1, len(errs), errs)
-        self.assertIn("drivevessel-maxspeed-arg-unexpected", errs[0])
+        # A plain drive takes a cap of its own range; a settle and a crash drive take none.
+        self.assertEqual([], v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": "6"}))
+        for bad in ("0", "10.5", "nan"):
+            with self.subTest(driveMaxSpeed=bad):
+                errs = v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": bad})
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn("drivevessel-maxspeed-arg-invalid", errs[0])
+        for args in ({"settleBelow": "0.05"}, {"wheelThrottle": "1", "untilCrash": "true"}):
+            with self.subTest(args=args):
+                errs = v(0, dict(args, seconds="30", maxSpeed="6"))
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn("drivevessel-maxspeed-arg-unexpected", errs[0])
         # Crash mode: untilCrash=true (the STRING), never with settle or dock.
         self.assertEqual([], v(0, {"wheelThrottle": "1", "seconds": "25", "untilCrash": "true"}))
         for bad in ("True", "1", True, "yes"):

@@ -83,7 +83,8 @@ namespace Parsek.TestCommands
             string untilDockedArg = ArgOrNull(cmd, TestCommandDriveVessel.UntilDockedKey);
             string maxSpeedArg = ArgOrNull(cmd, TestCommandDriveVessel.MaxSpeedKey);
             reason = TestCommandDriveVessel.ValidateDock(untilDockedArg, maxSpeedArg, settle,
-                out bool untilDocked, out double maxSpeed);
+                out bool untilDocked, out double maxSpeed,
+                crash: ArgOrNull(cmd, TestCommandDriveVessel.UntilCrashKey) != null);
             if (reason != null)
             {
                 RejectDriveVessel(reason, $"{TestCommandDriveVessel.UntilDockedKey}={untilDockedArg ?? string.Empty} " +
@@ -242,7 +243,8 @@ namespace Parsek.TestCommands
             else if (driveUntilCrash)
                 s.wheelThrottle = TestCommandDriveVessel.ResolveCrashThrottle(driveThrottle, driveCrashed);
             else
-                s.wheelThrottle = driveThrottle;
+                s.wheelThrottle = TestCommandDriveVessel.ResolveDriveThrottle(driveThrottle,
+                    v != null ? v.srfSpeed : 0.0, driveMaxSpeed);
             if (v == null)
                 return;
             double speed = v.srfSpeed;
