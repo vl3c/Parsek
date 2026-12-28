@@ -674,13 +674,13 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 | Exploration Pack, Freight Transport Technologies, Karbonite | 0.55M / 0.54M / 0.46M | Supported, section above |
 | USI Core, USI Tools, Community Resource Pack, Community Category Kit | 0.68M / 0.77M / 2.35M / 1.36M | Nothing to build; the test install `modded-usi` carries the first two. The Category Kit only adds editor categories |
 | Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are filed there (USI-PULSE-ENGINES-NO-BLASTS). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
-| Konstruction | 0.48M | Worth it, medium, no go yet |
-| MKS (Kolonization Systems) | 0.52M | Its parts: small, no go yet. Its career, logistics and WOLF: left as limits, large |
-| Life Support | 0.58M | Works with the stated limit |
+| Konstruction | 0.48M, every MKS install included | Worth it, medium; owner go 2026-12-28 |
+| MKS (Kolonization Systems) | 0.52M | The missing part motions: small, owner go 2026-12-28. Its career, logistics and WOLF: limits for now |
+| Life Support | 0.58M | Works with the stated limit, except its CryoTank: a kerbal left frozen counts as dead |
 | Alcubierre warp drive | 0.34M | Advised against |
 
 **Konstruction.**
-- Welding (`ModuleWeldablePort`). Two docked ships become one: the two ports explode and the parts behind them are joined. `NodeUtilities.SwapLinks` gives the far part its new parent first and then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` at once (decompiled, 1.12.5). `FlightRecorder.OnPartJointBreak` therefore sees a structural break and writes a Decoupled event, and the replay hides that part with everything behind it, though nothing separated. "Compress" also moves the welded half closer by the ports' thickness, which no event records.
+- Welding (`ModuleWeldablePort`). Two docked ships become one: the two ports explode and the parts behind them are joined. `NodeUtilities.SwapLinks` gives the far part its new parent first and then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` at once (decompiled, 1.12.5). `FlightRecorder.OnPartJointBreak` therefore sees a structural break and writes a Decoupled event, and the replay hides that part with everything behind it, though nothing separated. Every weld also moves that half closer by the ports' thickness, which no event records.
 - `ModuleServo` (cranes, claw, gripper, forklift, stabilizer, two wheels) turns or slides named transforms inside one part and saves them in `transformDeltas`. The replay keeps them as they were at the start.
 - The orbital shipyards (`USI_DeployableMeshModule`, `USI_BasicDeployableModule`) show their frame by the saved `PartialDeployPercentage`. Not read, so a frame built up in flight is not drawn.
 - A ship built at an orbital shipyard (`OrbitalKonstructorModule`) appears 100 m away as a new vessel and takes the focus through `FlightGlobals.SetActiveVessel`. Its link to the yard is the gap of Extraplanetary Launchpads (`plans/launch-site-mod-support-priority.md`, rank 3, with the owner's ruling). The yard refuses to build with any vessel within 200 m and counts `FlightGlobals.Vessels`, so the map vessel of a replay close by could block it.
@@ -688,15 +688,15 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 
 **MKS.**
 - Parts. 26 configs fold out through `USIAnimation`, drills through stock animation groups, looks through Firespitter: all replayed today. Not drawn: the spin of the Tundra habitation ring (`secondaryAnimationName`) and the one tank that inflates with its fill (`USIAnimatedFuelTank`).
-- Colony rewards and WOLF payments are paid under stock's contract reward reason or none, so they are not booked on the timeline. After a rewind the mod's own count is back too and can pay again.
+- Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason. Parsek keeps the money, as money the timeline has no row for, but cannot tell it was already paid: after a rewind the mod's own count is back too and can pay again. `ModMoneyScope`, built for ResearchBodies, is the model for a fix: small to medium, reputation would be new.
 - It replaces the Astronaut Complex hire panel. Its button calls `GetNewKerbal` and takes the money itself, never `KerbalRoster.HireApplicant`, so Parsek's checks and the hire row are skipped.
 - Its planetary, local and orbital logistics move resources between ships without docking, and stock kept per planet lives in the mod's scenario. They are no Parsek supply routes. After a rewind they start again from the old state, while the recorded flights stay.
 - WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the family of DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 - Colony figures are kept by vessel guid, so a ship Parsek puts back under a new guid starts without them.
 
-**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit.
+**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing, so a recording that ends with him frozen counts him as dead (`KerbalsModule.InferCrewEndState`), as with DeepFreeze (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 
-**Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), up to six times the speed of light, while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
+**Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
