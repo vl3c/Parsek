@@ -167,7 +167,7 @@ Downloads are CKAN lifetime totals (section 5).
 | Scatterer, EVE, Parallax, Distant Object | 2.71M / 4.47M / 2.09M / 0.89M | Works already: README and the `steam-mirror` install. |
 | PlanetShine | 0.72M | Works: tested in game by the owner (2026-12-24, README). |
 | Kopernicus Expansion | 0.39M | Expected to work for its looks; its wormholes are frozen on CKAN, and Kcalbeloh's wormhole is covered by rank 6. |
-| Rational Resources | 0.09M | Nothing to build expected: supply routes move resources by name. |
+| Rational Resources | 0.09M | Supply routes move resources by name; the second gas it gives every intake is still counted as cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). |
 | Small total conversions (Beyond Home, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |
 | Kerbol Origins | 0.04M | No public source found, so not supported (rule of 2026-12-28). |
 
