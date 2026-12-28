@@ -20,8 +20,6 @@ namespace Parsek
             this.host = host;
         }
 
-        /// <summary>Above this altitude, skip the per-frame terrain clamp (no terrain risk in flight).</summary>
-        const double TerrainClampAltitudeLimit = 10000;
 
 
         private GhostPlaybackState previewGhostState;
@@ -786,7 +784,9 @@ namespace Parsek
 
                 Vector3d pos = e.ghost.transform.position;
                 double alt = body.GetAltitude(pos);
-                if (alt > TerrainClampAltitudeLimit) continue;
+                if (alt > DistanceThresholds.GhostFlight.TerrainClampLeastCeilingMeters
+                    && alt > DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(
+                        OrbitClearance.ResolveMaxTerrainAltitude(body))) continue;
 
                 double lat = body.GetLatitude(pos);
                 double lon = body.GetLongitude(pos);
@@ -2921,14 +2921,42 @@ namespace Parsek
         internal static int SubstituteLaterPieces(
             in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
+            int besideTheShip = SubstituteLetGo(unit, currentUT, trajectories);
             if (!TurnsPieces(unit))
-                return 0;
+                return besideTheShip;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
-            return SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
+            return besideTheShip + SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
                 + SubstitutePieces(unit, unit.ReaimPlan.Value.LaunchPieces, transferKey, window, trajectories)
                 + SubstitutePieces(unit, unit.ReaimPlan.Value.ClimbPieces, transferKey, window, trajectories);
+        }
+
+        // The stages and debris of a landing past a moon that rode with the ship when it let them go on its aimed coast. They are no
+        // unit members, so only this puts them beside it, unless they are turned as pieces: that does it too, and twice is a step too far.
+        private static int SubstituteLetGo(
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
+        {
+            if (unit.ReaimPlan?.PassedMoons == null || unit.ReaimPlan.Value.MoonAim == null || unit.ArrivalTurnSource == null)
+                return 0;
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
+            double turnDeg = unit.ArrivalTurnSource.TurnDegrees(window);
+            int put = 0;
+            bool turnsPieces = TurnsPieces(unit);
+            for (int i = 0; turnDeg != 0.0 && i < trajectories.Count; i++)
+            {
+                IPlaybackTrajectory recorded = trajectories[i];
+                if (recorded == null || recorded.LoopSyncParentIdx < 0 || Array.IndexOf(unit.MemberIndices, i) >= 0
+                    || Array.IndexOf(unit.MemberIndices, recorded.LoopSyncParentIdx) < 0
+                    || (turnsPieces && unit.ReaimPlan.Value.TryGetSubstitutedPiece(recorded.RecordingId, out _, out _, out _)))
+                    continue;
+                IPlaybackTrajectory beside = unit.ReaimPlan.Value.MoonAimIn(window)?.TrajectoryOf(recorded, turnDeg) ?? recorded;
+                if (ReferenceEquals(beside, recorded))
+                    continue;
+                trajectories[i] = beside;
+                put++;
+            }
+            return put;
         }
 
         private static int SubstitutePieces(

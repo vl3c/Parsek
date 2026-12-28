@@ -223,6 +223,24 @@ namespace Parsek
             handler(repairedBuildingIds);
         }
 
+        /// <summary>
+        /// <see cref="ReportStructuresReset"/> for buildings a mod stood up outside any stock call:
+        /// one batch for all of them, because the recalculation after a first row alone would find
+        /// the others intact with a collapse as their last row, and knock them down again.
+        /// </summary>
+        internal static void ReportStructuresResetTogether(string by, IList<string> repairedBuildingIds)
+        {
+            BeginScope(by, null);
+            try
+            {
+                ReportStructuresReset(repairedBuildingIds);
+            }
+            finally
+            {
+                EndScope("reported");
+            }
+        }
+
         internal static void ResetForTesting()
         {
             scopeActive = false;

@@ -69,11 +69,19 @@ namespace Parsek
             double day = unit.TargetRotationPeriodSeconds, lap = bodies.OrbitPeriod(moon);
             bool comesWithTheGround = OrbitArrivalTurn.KeepsItsSide(lap, day);
             HashSet<string> touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, request.MemberIndices, request.Committed);
-            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(target, moon, unit.RecordedArrivalUT,
-                touched.Contains(moon) && !comesWithTheGround && OrbitArrivalTurn.KeepsItsSide(lap, bodies.RotationPeriod(moon))
-                    ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath,
-                request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, bodies, out string reason,
-                passesWithThePlanet: comesWithTheGround);
+            MoonArrivalAim aim = null;
+            string reason = null;
+            for (int with = request.Settings.RidesPastMoons ? 1 : 0; with >= 0 && aim == null; with--)
+            {
+                if (reason != null && !SuppressLogging)
+                    ParsekLog.Verbose("Reaim", $"MissionLoopUnit: mission='{request.Mission.Name}' what is let go on the way from {moon} "
+                        + "holds the ship to its recorded path until they part reason=" + reason);
+                aim = MoonArrivalAim.AimAtTheMoon(target, moon, unit.RecordedArrivalUT,
+                    touched.Contains(moon) && !comesWithTheGround && OrbitArrivalTurn.KeepsItsSide(lap, bodies.RotationPeriod(moon))
+                        ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath,
+                    request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, bodies, out reason,
+                    passesWithThePlanet: comesWithTheGround, takesRiders: with == 1);
+            }
             if (aim == null)
                 return reason;
             // The ship is on its recorded orbit again before any time is left out.

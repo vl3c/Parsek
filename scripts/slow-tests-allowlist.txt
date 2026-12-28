@@ -39,4 +39,4 @@ Parsek.Tests.Race.Race6LaneLogTests.ASecondShareOfTheFlight_IsGreenOnlyWhenItsFi
 Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-moho-eeloo-landing", host: "pad-runway-pair", route: False)	11.08
 # 2026-12-26: one example flown one way (KSC, Nissee station and back, as a route). Two of its first six launches take about 3.5 s each to
 # search for, and the page shows all six, so it cannot be split. Three pins from 2026-12-24 went: 4 to 8 s each on their own.
-Parsek.Tests.LoopRules.SimulatorGameTests.TheSimulator_ShowsWhatTheGameDoes(part: 131)	15.33
+Parsek.Tests.LoopRules.SimulatorGameTests.TheSimulator_ShowsWhatTheGameDoes(part: 133)	15.76

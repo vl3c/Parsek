@@ -13,7 +13,8 @@ namespace Parsek
     /// destructible buildings (<c>SpaceCenter/LaunchPad/Facility/&lt;part&gt;</c>), and some
     /// producers write the bare id (<c>LaunchPad</c>). All three reduce to the facility id
     /// (<see cref="FacilityIdForBuilding"/>), which is named by stock's own localized name
-    /// when KSP can answer, else by the humanized id.
+    /// when KSP can answer, else by the humanized id. A building a mod added has a fourth shape
+    /// (<see cref="AddedBuildings"/>): its id reduces to the placed object, which the mod names.
     /// </summary>
     internal static class FacilityDisplayNames
     {
@@ -38,6 +39,8 @@ namespace Parsek
         internal static string FacilityIdForBuilding(string buildingId)
         {
             if (string.IsNullOrEmpty(buildingId)) return "";
+            string added = AddedBuildings.ObjectIdOf(buildingId);
+            if (added != null) return added;
             const string prefix = "SpaceCenter/";
             string rest = buildingId.StartsWith(prefix, StringComparison.Ordinal)
                 ? buildingId.Substring(prefix.Length)
@@ -66,6 +69,7 @@ namespace Parsek
         internal static string ResolveFacilityDisplayName(string facilityId)
         {
             if (string.IsNullOrEmpty(facilityId)) return facilityId;
+            if (AddedBuildings.ObjectIdOf(facilityId) != null) return AddedBuildings.DisplayName(facilityId);
             var lookup = FacilityNameLookupForTesting;
             string stock;
             if (lookup != null)

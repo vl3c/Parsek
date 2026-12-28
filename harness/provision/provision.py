@@ -815,6 +815,11 @@ def _fetch_artifact(ctx: ProvisionContext, art: "provlib.PinnedArtifact"
     if decision.action == provlib.FETCH_USE_CACHE:
         log(ctx, "Info", "Download", "%s %s %s (no download)" % (art.name, decision.reason, entry))
         return cached, decision
+    if art.seed_only:
+        abort(ctx, "Download", "EC-6", "%s %s %s, and its pin is seedOnly: never downloaded. Seed the "
+              "cache from a folder that holds the zip (provision.py --seed-cache-from <folder>)"
+              % (art.name, decision.reason, entry))
+        return None, decision
     if decision.reason == provlib.FETCH_REASON_CORRUPT:
         log(ctx, "Warn", "Download", "%s %s: %s does not hash to the pinned sha256; "
             "ignoring it and downloading" % (art.name, decision.reason, entry))

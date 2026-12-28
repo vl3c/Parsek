@@ -222,6 +222,86 @@ namespace Parsek.Tests
         }
 
         // ================================================================
+        // A mod's own RDTech.UnlockTech (todo MOD-FREE-TECH-UNLOCK-CHARGED)
+        // ================================================================
+
+        // catches: a node a mod opens without taking science being booked at its price, which
+        // emptied the pool and left a debt.
+        [Fact]
+        public void Research_WithNoScienceCharge_IsFiledAsAFreeUnlock()
+        {
+            new GameStateRecorder().CaptureTechResearch(GiftTech, 90f, new[] { "liquidEngine2" }, 5000.0, 20.0);
+
+            var row = Assert.Single(TechRows());
+            Assert.Equal(GiftTech, row.NodeId);
+            Assert.Equal(0f, row.Cost);
+            Assert.Equal("cost=0;free=1;nodeCost=90;parts=liquidEngine2", Assert.Single(TechEvents()).detail);
+            Assert.Contains(logLines, l => l.Contains("TechResearched '" + GiftTech + "' free unlock")
+                && l.Contains("reason=UnlockTech with no science charge"));
+        }
+
+        // catches: an ordinary research read as free, also when a strategy paid the whole price
+        // (value unchanged) or the charge is the first science change the recorder sees (NaN).
+        [Theory]
+        [InlineData(100.0)]
+        [InlineData(10.0)]
+        [InlineData(double.NaN)]
+        public void Research_AfterStocksCharge_IsFiledAtItsPrice(double scienceBefore)
+        {
+            var recorder = new GameStateRecorder();
+            recorder.NoteTechCharge("RnDTechResearch", scienceBefore, 10.0, 5000.0);
+            recorder.CaptureTechResearch(GiftTech, 90f, new[] { "a", "b" }, 5000.0, 10.0);
+
+            Assert.Equal(90f, Assert.Single(TechRows()).Cost);
+            var evt = Assert.Single(TechEvents());
+            Assert.Equal("cost=90;parts=a,b", evt.detail);
+            Assert.Equal(100.0, evt.valueBefore);
+            Assert.Equal(10.0, evt.valueAfter);
+        }
+
+        // catches: a charge that is not this research's (another reason, a refund, an earlier
+        // moment, or one an earlier research already took) making a free unlock read as paid.
+        [Theory]
+        [InlineData("Progression", 100.0, 10.0, 5000.0)]
+        [InlineData("RnDTechResearch", 10.0, 100.0, 5000.0)]
+        [InlineData("RnDTechResearch", 100.0, 10.0, 4990.0)]
+        public void Research_AfterAnUnrelatedChange_IsFree(string reason, double before, double after, double ut)
+        {
+            var recorder = new GameStateRecorder();
+            recorder.NoteTechCharge(reason, before, after, ut);
+            recorder.CaptureTechResearch(GiftTech, 90f, null, 5000.0, 10.0);
+            Assert.Equal(0f, Assert.Single(TechRows()).Cost);
+        }
+
+        // catches: the science handler no longer noting the charge, which would file every
+        // ordinary research as free (the cells here call NoteTechCharge themselves).
+        [Fact]
+        public void ScienceHandler_NotesTheCharge_BeforeAnyReturn()
+        {
+            string source = SourceScanText.StripCSharpComments(
+                TooltipEchoBudgetTests.ReadParsekSource("GameActions/GameStateRecorder.cs"));
+            int start = source.IndexOf("private void OnScienceChanged(", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            int note = source.IndexOf("NoteTechCharge(reason.ToString(), oldScience, newScience", start, StringComparison.Ordinal);
+            int firstReturn = source.IndexOf("return;", start, StringComparison.Ordinal);
+            Assert.True(note > start && note < firstReturn);
+        }
+
+        [Fact]
+        public void Research_OneChargePaysForOneNode_TwoChargesAtOneMomentPayForTwo()
+        {
+            var recorder = new GameStateRecorder();
+            recorder.NoteTechCharge("RnDTechResearch", 100.0, 55.0, 5000.0);
+            recorder.CaptureTechResearch("paidA", 45f, null, 5000.0, 55.0);
+            recorder.NoteTechCharge("RnDTechResearch", 55.0, 10.0, 5000.0);
+            recorder.CaptureTechResearch("paidB", 45f, null, 5000.0, 10.0);
+            recorder.CaptureTechResearch("free", 90f, null, 5000.0, 10.0);
+
+            Assert.Equal(new[] { "paidA:45", "paidB:45", "free:0" },
+                TechRows().Select(r => r.NodeId + ":" + r.Cost.ToString("R", CultureInfo.InvariantCulture)));
+        }
+
+        // ================================================================
         // The walk
         // ================================================================
 

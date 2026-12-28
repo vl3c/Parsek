@@ -420,7 +420,8 @@ the updates below record how each verb arrived.
 > framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
 > before stock's own pitch clamp runs. The framing is not stored in the watch controller's
 > per-mode camera state, so a later automatic camera-mode change can restore that mode's
-> remembered distance.
+> remembered distance. In a Mission Rewatch the verb frames the ghost already watched and refuses
+> any other `REJECTED far-watch-active` (EVA-27, 2026-12-28); a plain far watch refuses it outright.
 
 > Update (ships at every window, 2026-12-24): `EnterWatchMode` also takes `rec=<recording id>`,
 > as `FarWatch op=start` / `op=markermenu` / `op=iconmenu` do, and on all of them `rec=` and
@@ -5770,14 +5771,18 @@ way a player clicks them, and read the part's module state back.
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall>
 [part=<part name>]
-[converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
+[converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
 name (dot form, `Decoupler.1`), REQUIRED for every button but `undock`
 (`partaction-part-arg-missing`), OPTIONAL for `undock`; `converter=` OPTIONAL and only for
 `startconverter` / `stopconverter` (on any other button `partaction-converter-arg-unexpected`):
 it keeps the converter modules whose `BaseConverter.ConverterName` equals it (exact, ordinal), so
-a part with several converters (the Convert-O-Tron's four) names one; `all=` OPTIONAL, closed to
+a part with several converters (the Convert-O-Tron's four) names one; `experiment=` OPTIONAL and only
+for `experiment` (on any other button `partaction-experiment-arg-unexpected`): it keeps the
+`ModuleScienceExperiment` whose `experimentID` equals it, so an EVA kerbal, whose part carries the
+surface sample and every EVA kit experiment, names one, and an id no module on the named part
+carries is `partaction-experiment-not-found`; `all=` OPTIONAL, closed to
 the string `true` (any other value, a TOML bool included since step args are sent with
 `str(value)`, is `partaction-all-arg-invalid`), allowed on every button but `undock`,
 `decouple` and `controlfrom`, whose one press reshapes or re-points the vessel
