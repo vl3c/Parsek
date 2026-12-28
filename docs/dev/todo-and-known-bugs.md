@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays [owner go 2026-12-28, "one test flight"; ghosts, low; flown green in PP-127 the same day; OPEN: PP-60 for the smoke rule]
+## ~~KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays~~ [owner go 2026-12-28, "one test flight"; ghosts, low; DONE 2026-12-28, flown in PP-127]
 
 - Read: all 16 parts use stock and Firespitter modules Parsek already replays (`mod-compatibility-notes.md`, "Kerbal Aircraft Expansion"). The GitHub release holds the files of its tagged source.
 - Built: the pin, the mod on the `modded-planes` install, lane PP-127 (every engine in the air, every part stowed, the electric propeller and the jump jet's glow in orbit, and the `PartPacks` cells for its propellers and paints).
@@ -31,7 +31,7 @@ An entry that is only partly done stays here with what is left, and its full tex
   - 2, the jump jet: stock cannot start it (`mod-compatibility-notes.md`). The sweep leaves such an engine out as `fx-engine-cannot-start`.
   - The batch: 4 of 8, the 4 skipped are for modules of Bluedog, Tantares and Tundra, as in PP-31.
 - Second flight, `2026-12-28_1938`, PASS: all 40 cases match, the three vintage propellers with one emitter on both sides. PP-7 on the same build, `2026-12-28_1951`, PASS: nothing past the baseline on the stock engines.
-- Owed: PP-60, for the smoke rule on B9's, SXT's and Ven's engines.
+- PP-60 (B9, SXT, Ven's engines) with it, `2026-12-28_2325`: INVALID, out of time after 217 of 222 cases, 185 pass, 13 warn, 11 fail, 8 error. The smoke rule met no engine there (its log line never appears), so nothing in it comes from this change. Two fails are new since `2026-12-25_0450`: `b9.engine.vs1` at both throttles, its glow bands turned by half a turn, the limit of the test in `done/todo-and-known-bugs-v14.md` (Firespitter turns the holder only on the active vessel; the ghost poses it since later that day). Six cases went from pass to warn with the same flames on both sides. The five cases not reached (three solid boosters, two spotlights) fly with the next PP-60.
 
 ---
 

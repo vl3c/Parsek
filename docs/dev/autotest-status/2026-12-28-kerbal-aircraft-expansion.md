@@ -10,4 +10,7 @@ that sweeps in the air and in orbit in one flight: the pad host is put in orbit 
 
 Flown beside it on the same build, because the fix touches every engine with that kind of smoke:
 PP-7, `2026-12-28_1951` PASS (925 s): 128 cases, 121 match, 6 warn, 1 accepted fail, nothing past the
-baseline. PP-60 (B9 Aerospace, SXT Continued, Ven's engines) is owed.
+baseline. PP-60 (B9 Aerospace, SXT Continued, Ven's engines), `2026-12-28_2325` at 984b7d5ba: INVALID
+(parity-incomplete), out of time with 217 of 222 cases; no case is touched by the fix (its log line never
+appears). `b9.engine.vs1` fails twice since the ghost poses its holder, a limit of the test (todo
+KERBAL-AIRCRAFT-EXPANSION). PP-60 needs a longer time box or fewer cases; the next flight is with RealPlume.
