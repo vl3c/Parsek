@@ -340,6 +340,12 @@ namespace Parsek.Tests.LoopRules
                 launch.UT += 5000.0;
             Share(later);
             Assert.Equal(12, rows.Single(r => !r.UntilUT.HasValue).Launches.Count(l => l.UT > later));
+
+            // The last of the two that are read tells it.
+            source = Source();
+            rows.Single(r => !r.UntilUT.HasValue).Launches.Where(l => l.UT > later).ElementAt(1).UT += 5000.0;
+            Share(later);
+            Assert.Equal(12, rows.Single(r => !r.UntilUT.HasValue).Launches.Count(l => l.UT > later));
         }
 
         private int Reads() => log.Count(l => l.Contains("loop launches read"));

@@ -88,14 +88,26 @@ namespace Parsek
                 StandingLoop row;
                 if (InFlight && list.IsBetweenPlanets)
                     continue;
-                int ahead = open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT);
-                list.IsKnown = row != null && ahead > LoopLaunches.FewAhead && IsSoFar(row, list, home, nowUT);
-                if (ahead <= LoopLaunches.FewAhead || (list.IsBetweenPlanets && !list.IsKnown && list.Ahead(nowUT) <= LoopLaunches.FewAhead))
-                    list.FillUp(nowUT);
+                open.TryGetValue(list, out row);
+                AskForMore(list, row, home, nowUT);
+                bool wasRead = list.IsRead;
                 while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook && list.ReadOne(nowUT)) { }
+                // The last one read may be the first that is not as it was shared: all of them are read before anything is said.
+                if (list.IsRead && !wasRead)
+                    AskForMore(list, row, home, nowUT);
                 if (list.IsRead)
                     loopReader.SayRead(list);
             }
+        }
+
+        private void AskForMore(LaunchList list, StandingLoop row, Dictionary<string, LoopDepartures> home, double nowUT)
+        {
+            int ahead = row != null ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT);
+            LoopDepartures route;
+            list.FewAreEnough = home.TryGetValue(list.TreeId, out route) && !route.SendsOn
+                || row != null && ahead > LoopLaunches.FewAhead && IsSoFar(row, list, home, nowUT);
+            if (ahead <= LoopLaunches.FewAhead || (list.IsBetweenPlanets && !list.FewAreEnough && list.Ahead(nowUT) <= LoopLaunches.FewAhead))
+                list.FillUp(nowUT);
         }
 
         /// <summary>What is read of the list so far is in the row, so that it stays as it is.</summary>

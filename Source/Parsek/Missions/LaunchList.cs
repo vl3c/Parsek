@@ -20,8 +20,8 @@ namespace Parsek
         internal const int MostAhead = 12;
         /// <summary>The same between planets, where each has an arc of its own to be worked out.</summary>
         internal const int MostAheadBetweenPlanets = 12;
-        /// <summary>So many tell that a loop between planets flies as it was shared (<see cref="IsKnown"/>).</summary>
-        internal const int AheadOfAKnownOne = 2;
+        /// <summary>Of a loop between planets, where these are enough (<see cref="FewAreEnough"/>).</summary>
+        internal const int FewAheadBetweenPlanets = 2;
         /// <summary>So many that have left are kept; behind by more than that it begins anew.</summary>
         internal const int MostPast = 40;
         /// <summary>In place of it: a launch between planets takes a test long. Null in the game.</summary>
@@ -98,11 +98,11 @@ namespace Parsek
         /// <summary>A supply route flies it, and a launch may stay home.</summary>
         internal bool IsOfARoute => mission.IsRouteOwned;
 
-        /// <summary>The launches ahead are shared already, and those read so far are among them. A list is made anew in every scene, and
-        /// an arc between planets takes long to work out: no more of them are then.</summary>
-        internal bool IsKnown { get; set; }
+        /// <summary>The launches ahead are shared already, and those read so far are among them, or no ship is sent now. A list is made anew
+        /// in every scene, and an arc between planets takes long to work out: no more of them are then.</summary>
+        internal bool FewAreEnough { get; set; }
 
-        private int Wanted => !IsBetweenPlanets ? MostAhead : BetweenPlanetsForTesting ?? (IsKnown ? AheadOfAKnownOne : MostAheadBetweenPlanets);
+        private int Wanted => !IsBetweenPlanets ? MostAhead : BetweenPlanetsForTesting ?? (FewAreEnough ? FewAheadBetweenPlanets : MostAheadBetweenPlanets);
 
         /// <summary><see cref="PlaybackRows.WithoutTails"/>, with the members of one loop drawn on as its launches draw them.</summary>
         private sealed class DrawnRows : IReadOnlyList<Recording>

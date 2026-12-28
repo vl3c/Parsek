@@ -276,6 +276,33 @@ namespace Parsek.Tests.LoopRules
             SaysNothingOfTheRoute(StandingCodec.LoopsText(rows));
         }
 
+        // catches: twelve arcs of every ship of a waiting route worked out in every scene, with none of them told, and a route that sends
+        // again and tells two.
+        [Fact]
+        public void ARouteBetweenPlanetsThatWaits_ReadsTwo_AndTellsTwelveWhenItSendsAgain()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            FlyRoute("kerbin-ground-duna-base");
+            Route route = flight.Route;
+            Share(flight.NowUT);
+            Assert.Equal(12, LoopLaunches.Ahead(rows.Single(), flight.NowUT));
+            // The first one left, the next one stays home.
+            double next = rows[0].Launches.Where(l => l.UT > flight.NowUT).ElementAt(1).UT, now = next + 5.0;
+            route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = next } };
+            Share(now);
+            Assert.True(rows.Single().Launches.Last().UT < next);
+            string text = StandingCodec.LoopsText(rows);
+
+            source = Source();
+            Share(now);
+            Assert.Contains(" ahead=2 ", log.Last(l => l.Contains("loop launches read")));
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+
+            route.HeldLaunches[0] = new HeldLaunch { LaunchUT = next, Passed = true };
+            Share(now);
+            Assert.Equal(12, rows.Where(r => r.UntilUT == null).Sum(r => LoopLaunches.Ahead(r, now)));
+        }
+
         private List<StandingLoop> Next()
             => LoopRows.Next(rows, source.Loops(), flight.Tree.Recordings.Keys.ToDictionary(id => id, id => flight.Tree.Id), new string[0]);
 
