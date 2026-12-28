@@ -1,7 +1,7 @@
 # Supply route simulator
 
 One page that builds a supply route (a start, any number of stops, an end; on the ground or in orbit) in the stock Kerbal
-system or with Outer Planets Mod, flies it again and again, and shows every flight phase, every wait and the time between deliveries.
+system, with Outer Planets Mod, or among larger planets (stock 2.5 times larger, JNSQ), flies it again and again, and shows every flight phase, every wait and the time between deliveries.
 
 - **Open it:** double click `index.html`. It needs no server and no network.
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
@@ -19,7 +19,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Today's game, a trip of the tab "All trips" | The same, for a flight from every place of the stock planets to every other: `src/trips.json`, written by `SimulatorTripsTests` beside it |
 | Today's game, any other setup | An estimate by `src/today.js`, for supply routes only, checked against flight logs by `check/flown-lanes.js`. It can be far off for moons and bases, so the page links the nearest example beside it |
 
-Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
+Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, `&x25` for stock 2.5 times larger, `&jnsq` for JNSQ, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
 ("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today` or `&two=...` behind it. `#examples` and `#trips` open those
 tabs; `#trips&from=Mun%20base&to=Duna&by=off` narrows the trips to a start and an end (a body, or one place) and sorts them (`off`: largest difference first, `rare`: rarest today first, `wrong`: faults first). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
@@ -46,7 +46,9 @@ The page draws the ship on a curve through a few points of each part. `Simulator
 distance from the body.
 
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
-names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
+names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`. A system that replaces the
+stock bodies instead of adding to them is named in `OTHER` too. A block with `grow` is stock made larger by those factors. The speed limits of the rules grow with
+the home planet (`GROW`, rule G9), and long waits are counted in its years (`HY`); all times are written in days and years of stock.
 
 What a ship does at a moment (engine on, coasting, circling whole laps, at a stop, waiting) is decided in one place for the Ideal and for Today's game,
 `src/kinds.js`. The colours of every chart, the numbers under it and the words come from there, so the two rows can be compared. A coast to a station is
@@ -73,7 +75,7 @@ for routes and loops (`rare`, `sinceRare`).
 
 | File | What it holds |
 |---|---|
-| `src/bodies.json` | Size, orbit and turning of every body of the stock system and of Outer Planets Mod, read from the installed game |
+| `src/bodies.json` | Size, orbit and turning of every body of the stock system and of Outer Planets Mod, read from the installed game, of JNSQ, read from its files, and how much larger the 2.5 times larger system is |
 | `src/bodies.js` | The bodies as the page draws them, and what the rules ask about a body (ground, air, always the same side, steep orbit) with every limit in one place |
 | `src/model.js` | The trips and the 2% circling rule for one pair of places |
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body, straight up or, for a station in a level orbit, round or stretched, by the low orbit that was flown |
@@ -94,15 +96,15 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/tours.json` | The recorded flight and the launches of the examples that pass several bodies, written by `check/tours.js` |
 | `check/orbits.js` | The real orbits, tilted and stretched, with the cheapest path between two bodies: for numbers that the flat page cannot give |
 | `check/rules.js` | Loads `src/` for the other checks, as one script |
-| `check/launches.js` | `node check/launches.js [stock or opm] [route or loop]`: the first six Ideal launches of every numbered example that the planets have, as JSON, to compare them with the game or another program |
+| `check/launches.js` | `node check/launches.js [stock, opm, x25 or jnsq] [route or loop]`: the first six Ideal launches of every numbered example that the planets have, as JSON, to compare them with the game or another program |
 | `check/examples.js` | Every numbered example with its own planets, as a route, as a looped mission and in today's game, against `check/examples.json`; `--write` after a change that was meant |
-| `check/pairs.js` | Writes `src/pairs.json` (about 20 seconds); `--check 7` compares every 7th pair with the rules |
+| `check/pairs.js` | Writes `src/pairs.json` (about a minute; `check/pairs.js jnsq` writes that system only); `--check 7` compares every 7th pair with the rules |
 | `check/tours.js` | Finds the flights past several bodies and writes `src/tours.json` (some minutes). Only needed for a new one |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/game.js` | Every way in `src/game.json` and `src/trips.json`: each part begins where the one before ends, docks are at their places, and what the game does wrong is told on the page |
 | `check/kinds.js` | What the ship does in every flight of the examples and of "All trips", both rows: no gaps, the engine on only for climbs and landings, circling only for whole laps |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
-| `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, that no ship starts earlier than its delivery needs, that ships of a route overlap only on a trip from one planet to another that lasts longer than the window (worked out in the check itself, from the laps of the bodies), and that a rare window is used once. The same seed gives the same routes; exit code 1 when one is wrong |
+| `check/random-routes.js` | `node check/random-routes.js 300 [stock, opm, x25 or jnsq] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, that no ship starts earlier than its delivery needs, that ships of a route overlap only on a trip from one planet to another that lasts longer than the window (worked out in the check itself, from the laps of the bodies), and that a rare window is used once. The same seed gives the same routes; exit code 1 when one is wrong |
 
 Simplified: round orbits in one plane ("Two stations in detail" also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
 The font is Overpass (SIL Open Font License 1.1).
