@@ -590,5 +590,6 @@ Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, 
 - **Contract packs that count vessels can count ghosts.** A replaying ghost looks like the vessel it replays, so a contract from a contract pack (Contract Configurator) that asks for a number of vessels somewhere, such as stations in orbit, may count a ghost as one of them. A ghost is only a replay: its flight's real vessel appears when that flight ends.
 - **Do not add or remove a planet pack, or change the size of the planets with a rescale mod, in a game you are playing.** Saved flights keep the names and orbits of the planets they flew to. Stock KSP has the same limit.
 - **Life support mods** keep each kerbal's supplies in their own data, so a rewind puts those timers back to the rewind point.
+- **Frozen kerbals stay with their ship.** A kerbal frozen with DeepFreeze, or in the CryoTank of USI Life Support, counts as aboard. After a rewind the ship comes back with them still frozen. In a flight you saved with an older Parsek, a kerbal left frozen with DeepFreeze still counts as lost.
 
 None of this happens with stock KSP alone. If a mod's state matters to your game, a regular save before a rewind lets you go back with F9.

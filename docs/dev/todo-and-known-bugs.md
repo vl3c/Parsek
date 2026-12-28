@@ -127,20 +127,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28: build it with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, after the current bug fixes; OPEN]
+## ~~DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28, unit tests, lane FRZ-1 not flown yet]
 
-A frozen kerbal is in no seat and in no crew list. Who is frozen, and in which ship and part, stands only in the mod's own save node (`DFGameSettings`, by kerbal name, with the ship's guid and the part's flight id).
+A kerbal frozen by DeepFreeze, or by the CryoTank of USI Life Support, is in no seat and in no crew list. DeepFreeze keeps him in a save node of its own, the CryoTank in the part.
 
-- **He counts as dead.** `KerbalsModule.InferCrewEndState`: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` then holds him for good (until his respawn date with respawn on). Thawing him in a later flight, or recovering the ship later, does not lift the hold: the crew dialog refuses him and he has a stand-in. It is the usual way to use the mod: freeze the crew, leave the ship in orbit, end the recording. A flight that ends recovered, or that thaws him again, is right, as long as the ship does not split (undock, decouple) while he is frozen: then no piece's start crew names him, the split has no hand-over for him, and he is held with no end even when the ship is recovered.
-- **After a rewind he is not aboard.** The recorded ship comes back from an end snapshot without him, and the mod's list is that of the save the rewind went back to. Where that list has him frozen and the recorded flight thawed him, he is seated while the roster still has him `Unowned` and `Dead`.
-- **A Re-Fly can kill him.** `PostLoadStripper` and the other removals call `Vessel.Die()`, which fires `onVesselWillDestroy`; the mod then kills everyone frozen in that ship. Parsek hears nothing of it (crew events are suppressed there).
-- **The freeze itself is not recorded:** nothing on the Timeline. In the cabin view of a watched ship his seat goes empty from then on (`CrewSeatingTracker` reads the seats). The Cryofreezer's outside doors, which move only with JSI Advanced Transparent Pods installed, stay shut on replays.
-
-What works: Parsek's replays have no freezer the mod could find, so it neither freezes, thaws nor kills on them, and Glykerol is an ordinary resource, so supply routes carry it.
-
-USI Life Support's CryoTank (`ModuleCryoFreezer`) has the same fault. It has no entry in that list: it saves the frozen kerbals' names in the part (`KerbalName`, split by `|`), so the ship's snapshot holds them, takes them out of the part and sets them `Missing`, not `Unowned` and `Dead` (read 2026-12-28).
-
-Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, found by name). At the end of a recording a kerbal frozen in that ship is aboard, not dead, which needs a mark on the recording, since the end crew alone cannot tell him from one who left. When Parsek puts a recorded ship back, it gives the mod's list its entry back under the new ship's guid and part id; when it removes a ship, it takes the entries out first. The first point overlaps with "a kerbal taken out on the pad while a recording runs counts as dead", filed for the mod Crew Manifest (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, PR 3952): that one left the ship and is free, a frozen one is still aboard, so decide both in one place. Needs the mod and BackgroundResources in a test install, and one lane (freeze, end the recording, rewind, watch the ship come back, thaw).
+- **He counted as dead** when the recording ended: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` held him for good, and neither a later thaw nor the recovery of the ship lifted it.
+- **After a rewind he was not aboard** the ship that came back.
+- **A Re-Fly or a rewind could kill him:** `Vessel.Die()` fires `onVesselWillDestroy`, and DeepFreeze then kills everyone frozen in that ship.
+- Fix: a ship snapshot notes who is frozen aboard (`PARSEK_FROZEN_CREW`), so he reads as crew of that ship everywhere; Parsek frees him before it removes a ship and freezes him again on the ship it brings back. Rules and code: `design-frozen-kerbals.md`.
+- Still open, looks only: the seat of a frozen kerbal is empty in the cabin view, and the Cryofreezer's outside doors (with JSI Advanced Transparent Pods) stay shut on replays. A flight saved earlier with a DeepFreeze kerbal frozen at its end still counts him as lost.
 
 ---
 
