@@ -267,6 +267,19 @@ namespace Parsek
             }
         }
 
+        /// <summary>The ghost's own materials that the deploy clips write.</summary>
+        private static void AddDeployColorMaterials(DeployableGhostInfo deployable, HashSet<Material> into)
+        {
+            if (deployable == null) return;
+            int count = deployable.clips?.Count ?? 1;
+            for (int i = 0; i < count; i++)
+            {
+                List<DeployableColorState> colors = (deployable.clips != null ? deployable.clips[i] : deployable).colors;
+                for (int c = 0; colors != null && c < colors.Count; c++)
+                    if (colors[c].material != null) into.Add(colors[c].material);
+            }
+        }
+
         /// <summary>
         /// The colours a ModuleAnimationGroup's running clip animates (Sterling Systems' fuel cells
         /// and excavators pulse and move nothing). They run on the loop's own phase; a colour another
@@ -275,7 +288,8 @@ namespace Parsek
         private static void AddConverterLoopColors(
             Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName, HeatGhostInfo heatInfo, LightGhostInfo lightInfo,
-            List<ColorChangerGhostInfo> colorChangerInfos, ref SynthesizedMotionGhostInfos synth)
+            List<ColorChangerGhostInfo> colorChangerInfos, DeployableGhostInfo deployable,
+            ref SynthesizedMotionGhostInfos synth)
         {
             Dictionary<Material, HashSet<string>> owned = null;
             for (int i = 0, group = 0; prefab?.Modules != null && i < prefab.Modules.Count; i++)
@@ -288,8 +302,12 @@ namespace Parsek
                 ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clipName);
                 if (samples == null || samples.colors.Count == 0) continue;
                 if (owned == null) owned = CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos);
-                ModClipGhostInfo clip = BindModClip(
-                    samples, modelRoot, modelNode, cloneMap, new HashSet<Material>(owned.Keys));
+                // Stock plays both clips of the group on one material: the deploy clip lights a fuel
+                // cell's lamp, the running clip pulses it. A second copy would leave the deploy clip
+                // writing one that nothing shows.
+                var materials = new HashSet<Material>(owned.Keys);
+                AddDeployColorMaterials(deployable, materials);
+                ModClipGhostInfo clip = BindModClip(samples, modelRoot, modelNode, cloneMap, materials);
                 if (clip == null) continue;
                 clip.transforms.Clear();
                 int left = clip.colors.RemoveAll(c => owned.TryGetValue(c.material, out HashSet<string> taken)

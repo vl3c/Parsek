@@ -1700,7 +1700,7 @@ namespace Parsek
                 BuildRestockConverterClips(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
                     heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
             AddConverterLoopColors(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
-                heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
+                heatInfo, lightInfo, colorChangerInfos, deployableInfo, ref synthesizedMotionInfos);
 
             BuildPulseEngines(prefab, modelRoot, modelNode.transform, cloneMap, animatedColors, heatInfo, lightInfo,
                 colorChangerInfos, waterfallPlumeSets, pulseEngines, persistentId, partName);

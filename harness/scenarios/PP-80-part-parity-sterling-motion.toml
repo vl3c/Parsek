@@ -28,7 +28,7 @@ tier = "operator"
 # flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every transforming part pressed and photographed through its motion beside its Parsek ghost in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every transforming part pressed and photographed through its motion beside its Parsek ghost in LKO, over 9 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-80"]
 
@@ -54,8 +54,12 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp80", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp80", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp80", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp80", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # Modular Launch Pads.
   { cmd = "PartParitySweep", args = { label = "pp80pad", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp80pad", op = "run", source = "ModularLaunchPads", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp80pad", op = "run", source = "ModularLaunchPads", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp80pad", op = "run", source = "ModularLaunchPads", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp80pad", op = "run", source = "ModularLaunchPads", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp80pad", op = "run", source = "ModularLaunchPads", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -92,7 +96,7 @@ forbidden = [
 
 [runtime]
 # The step budgets come to 3360 s; the rest is the slower boot of the modded install.
-budgetSeconds = 3600
+budgetSeconds = 5760
 
 [retry]
 policy = "none"

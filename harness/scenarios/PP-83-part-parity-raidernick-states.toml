@@ -32,8 +32,9 @@ tier = "operator"
 # at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
 # flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: every transforming part deployed, open or lit beside its Parsek ghost in LKO, over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-28, FLOWN ONCE 2026-12-28 (2026-12-28_1440), 257 of 257 cases, 4 of 4 cells;
+# owed again with the shroud fix.
+description = "AUTHORED 2026-12-28, flown once 2026-12-28 and owed again (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: every transforming part deployed, open or lit beside its Parsek ghost in LKO, over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-raidernick"
 tags = ["part-parity", "ghost-visual", "modded-raidernick", "PP-83"]
 

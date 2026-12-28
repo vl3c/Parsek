@@ -99,6 +99,10 @@ namespace Parsek.Reaim
             /// declined the unit.</summary>
             internal readonly List<Recording> TurnedCompanions = new List<Recording>();
             internal string DeclinedCompanionId;
+
+            /// <summary>One of them turns only by what came with 1.0.7 (<see cref="LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>,
+            /// <see cref="LandingEligibilityInputs.StagesMayLeaveFromUT"/>), so a loop under way at the update did not turn.</summary>
+            internal bool NeedsRulesOf107;
         }
 
         /// <summary>The rotation hold must sit at the recorded SOI entry (the turn's wait is added
@@ -122,6 +126,14 @@ namespace Parsek.Reaim
             /// <summary>A landing that passes a moon of the target on its way in turns too; false keeps it as it is
             /// recorded (the timing of 1.0.6).</summary>
             public bool TurnsPastMoons;
+            /// <summary>What was recorded against a ship is asked about the recording that ship flew at that time, as it
+            /// is drawn (<see cref="RelativeSectionIsBodyFixed"/>); false asks the recording named alone (the timing of
+            /// 1.0.6).</summary>
+            public bool FollowsAnchorsThroughSplits;
+            /// <summary>The recorded time at which the flight is over. A dropped stage whose predicted path leaves the
+            /// target's space only after it turns with the ship and ends at the edge
+            /// (<see cref="EndsWhereItLeaves"/>). Null: it keeps the ship from being turned (the timing of 1.0.6).</summary>
+            public double? StagesMayLeaveFromUT;
             public bool DropMode;
             /// <summary>The unit's final arrival hold: applied, a plain rotation hold (not station,
             /// joint or moon configuration), its align period and where it sits.</summary>
@@ -210,6 +222,7 @@ namespace Parsek.Reaim
             {
                 riders.TurnedRiderIds.Clear();
                 riders.TurnedCompanions.Clear();
+                riders.NeedsRulesOf107 = false;
             }
             return reason;
         }
@@ -305,7 +318,10 @@ namespace Parsek.Reaim
                         return riderReason;
                     }
                     if (kind == LandingRiderKind.Turned && riders != null)
+                    {
                         riders.TurnedRiderIds.Add(rider.RecordingId);
+                        riders.NeedsRulesOf107 |= ClassifyLandingRider(rider, AsOf106(i), out _) == LandingRiderKind.Declined;
+                    }
                 }
             }
             return null;
@@ -323,8 +339,19 @@ namespace Parsek.Reaim
             if (reason != null && outcome != null)
                 outcome.DeclinedCompanionId = other.RecordingId;
             if (turned && outcome != null)
+            {
                 outcome.TurnedCompanions.Add(other);
+                outcome.NeedsRulesOf107 |= ClassifyLandingCompanion(other, AsOf106(i), out _) != null;
+            }
             return reason == null;
+        }
+
+        // The probes and stages asked as 1.0.6 asked them.
+        private static LandingEligibilityInputs AsOf106(LandingEligibilityInputs i)
+        {
+            i.FollowsAnchorsThroughSplits = false;
+            i.StagesMayLeaveFromUT = null;
+            return i;
         }
 
         /// <summary>
@@ -376,7 +403,7 @@ namespace Parsek.Reaim
                     reason = ReasonDebrisBeforeLoiterCut;
                 else if (AnyBodyAfter(rider, arr, b => IsMoonOf(b, target, refOf)))
                     reason = ReasonDebrisMoon;
-                else if (!RelativeSectionsAreBodyFixed(rider, arr, i.Members, i.LoopRiders))
+                else if (!RelativeSectionsAreBodyFixed(rider, arr, i.Members, i.LoopRiders, i.FollowsAnchorsThroughSplits))
                     reason = ReasonDebrisRelativeAnchor;
             }
             return reason == null ? LandingRiderKind.Turned : LandingRiderKind.Declined;
@@ -439,7 +466,8 @@ namespace Parsek.Reaim
         // holds only body-fixed data over the section, so the anchor-local fallback is placed on a
         // pose the planet carries.
         private static bool RelativeSectionsAreBodyFixed(Recording rider, double arr,
-            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, Func<TrackSection, bool> placedOtherwise = null)
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, bool throughSplits,
+            Func<TrackSection, bool> placedOtherwise = null)
         {
             if (rider.TrackSections == null)
                 return true;
@@ -449,21 +477,40 @@ namespace Parsek.Reaim
                 if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative
                     || placedOtherwise?.Invoke(sec) == true)
                     continue;
-                if (!RelativeSectionIsBodyFixed(sec, rider, members, riders))
+                if (!RelativeSectionIsBodyFixed(sec, rider, members, riders, throughSplits))
                     return false;
             }
             return true;
         }
 
-        /// <summary>One Relative section of <see cref="RelativeSectionsAreBodyFixed"/>. Pure.</summary>
+        /// <summary>One Relative section of <see cref="RelativeSectionsAreBodyFixed"/>. The section names its anchor by
+        /// the first recording of that ship. Where the ship's flight is stored in several, the pose comes from the one
+        /// that covers the time (<c>RelativeAnchorResolver</c>, the same chain), which <paramref name="throughSplits"/>
+        /// asks about too. Pure.</summary>
         internal static bool RelativeSectionIsBodyFixed(TrackSection sec, Recording owner,
-            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, bool throughSplits = false)
         {
             if (BodyFixedFramesCoverSection(sec))
                 return true;
             Recording anchor = FindRecordingById(sec.anchorRecordingId, members, riders);
-            return anchor != null && !ReferenceEquals(anchor, owner)
-                && IsBodyFixedOver(anchor, sec.startUT, sec.endUT);
+            if (anchor == null || ReferenceEquals(anchor, owner))
+                return false;
+            if (!throughSplits || string.IsNullOrEmpty(anchor.ChainId) || anchor.ChainIndex < 0)
+                return IsBodyFixedOver(anchor, sec.startUT, sec.endUT);
+            bool fixedThere = false;
+            foreach (IReadOnlyList<Recording> list in new[] { members, riders })
+                for (int r = 0; list != null && r < list.Count; r++)
+                {
+                    Recording piece = list[r];
+                    if (piece == null || piece.ChainIndex < anchor.ChainIndex || piece.ChainBranch != anchor.ChainBranch
+                        || !string.Equals(piece.ChainId, anchor.ChainId, StringComparison.Ordinal)
+                        || !HoldsDataOver(piece, sec.startUT, sec.endUT))
+                        continue;
+                    if (ReferenceEquals(piece, owner) || !IsBodyFixedOver(piece, sec.startUT, sec.endUT))
+                        return false;
+                    fixedThere = true;
+                }
+            return fixedThere;
         }
 
         private static bool BodyFixedFramesCoverSection(TrackSection sec)
@@ -495,6 +542,11 @@ namespace Parsek.Reaim
                         return riders[r];
             return null;
         }
+
+        // True when an orbit or a section of rec overlaps [startUT, endUT].
+        private static bool HoldsDataOver(Recording rec, double startUT, double endUT)
+            => (rec.OrbitSegments != null && rec.OrbitSegments.Exists(s => s.startUT < endUT && s.endUT > startUT))
+                || (rec.TrackSections != null && rec.TrackSections.Exists(s => s.startUT < endUT && s.endUT > startUT));
 
         // True when rec has Absolute (body-fixed) section data overlapping [startUT, endUT] and
         // nothing inertial or anchor-relative there: no orbit segment, no checkpoint or
@@ -753,8 +805,9 @@ namespace Parsek.Reaim
         // segments (predicted included; for the transfer member the segment must START after the
         // arrival less the slack, so the heliocentric leg that ends at the arrival does not count),
         // points, section frames and checkpoints, and a terminal orbit.
+        // An orbit that starts at untilUT or later does not count, and neither does the ending of a rec that goes on past it.
         internal static bool AnyBodyAfter(Recording rec, double arrivalUT, Func<string, bool> accept,
-            double segmentStartSlack = double.NaN)
+            double segmentStartSlack = double.NaN, double untilUT = double.PositiveInfinity)
         {
             if (rec == null)
                 return false;
@@ -766,7 +819,7 @@ namespace Parsek.Reaim
                     bool after = double.IsNaN(segmentStartSlack)
                         ? seg.endUT > arrivalUT
                         : seg.startUT >= arrivalUT - segmentStartSlack;
-                    if (after && accept(seg.bodyName))
+                    if (after && seg.startUT < untilUT && accept(seg.bodyName))
                         return true;
                 }
             }
@@ -792,7 +845,7 @@ namespace Parsek.Reaim
                                 return true;
                 }
             }
-            if (!string.IsNullOrEmpty(rec.TerminalOrbitBody) && LastDataUT(rec) > arrivalUT
+            if (!string.IsNullOrEmpty(rec.TerminalOrbitBody) && LastDataUT(rec) > arrivalUT && LastDataUT(rec) <= untilUT
                 && TerminalOrbitIsFlown(rec) && accept(rec.TerminalOrbitBody))
                 return true;
             return false;
