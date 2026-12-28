@@ -10,16 +10,17 @@ tier = "operator"
 # runs from a host on the pad (PP-77's shape); the rest needs a host in orbit (PP-30's and PP-69's
 # shapes). So the lane sweeps the air first, then puts the pad host in orbit with stock's own Set
 # Orbit (CheatTeleport op=orbit-direct, as RVT-1 does with a ship from the pad) and goes on there.
-# The orbit starts over the lit side of Kerbin, whatever the time (mean anomaly 0 at the jump), and
-# stays lit for over 700 s.
+# The orbit starts at mean anomaly 0, which is the lit side of Kerbin in this fixture's first days,
+# and stays lit for over 700 s.
 #   pp127    every air-breathing engine burning full and low, held over the KSC showcase band:
 #            plume, smoke, and the propeller disc at speed.
 #   pp127st  every part stowed, in every sweep skin.
 #   pp127fx  what works without air: the electric propeller and the jump jet's heat glow.
-# The PartPacks batch between them runs every propeller up and down and paints both radial engines
-# in their saved colours, which no sweep skin does; it also gives the ship time to settle in orbit.
+# The closing PartPacks batch runs every propeller up and down and paints both radial engines in
+# their saved colours, which no sweep skin does. It comes last because a batch reloads the flight.
 #
-# SIZING. About 44 air cases in waves of four (PP-77: 598 s for 39 cases), then 16 parts stowed at
+# SIZING. 11 air-breathing engines at two throttles, 22 air cases, and four controls in waves of
+# four (PP-77: 598 s for 39 cases); a big propeller's run-up makes a wave longer. Then 16 parts stowed at
 # under a second each and a handful of effect cases. A run step stops itself after its `maxSeconds`
 # and the next one resumes; a last step that answers `done=false` reads INVALID(parity-incomplete):
 # add run steps, never a longer step.
@@ -38,7 +39,7 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, NEVER FLOWN. The case counts were read from the mod's configs.
-description = "AUTHORED 2026-12-28, never flown (todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers, rotors and jump jet burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels and the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers, rotors and jump jet burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-planes"
 tags = ["part-parity", "ghost-visual", "modded-planes", "PP-127"]
 
@@ -64,13 +65,16 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp127", op = "run", source = "KAX", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # The host goes to orbit, 150 km up.
   { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
-  { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
+  # Two frames or more: stock reads the ship as ORBITING only a frame after the jump.
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
   # Every part stowed, every skin.
   { cmd = "PartParitySweep", args = { label = "pp127st", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp127st", op = "run", source = "KAX", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # What works without air.
   { cmd = "PartParitySweep", args = { label = "pp127fx", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp127fx", op = "run", source = "KAX", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

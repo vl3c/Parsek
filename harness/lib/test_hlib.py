@@ -23110,11 +23110,13 @@ class PartParityKaxLaneShapeTests(unittest.TestCase):
         order = []
         for step in load_spec(self.NAME)["driver"]["steps"]:
             name = step["args"]["label"] if step["cmd"] == hlib.PARTPARITY_VERB else step["cmd"]
-            if name in self.LABELS or name in ("CheatTeleport", "RunTests"):
+            if name in self.LABELS or name in ("CheatTeleport", "RecordingState", "RunTests"):
                 if not order or order[-1] != name:
                     order.append(name)
-        # The batch between the jump and the next sweep gives the ship its seconds to settle.
-        self.assertEqual(["pp127", "CheatTeleport", "RunTests", "pp127st", "pp127fx"], order)
+        # A step after the jump, for the frame stock takes to call the ship ORBITING, and the
+        # batch last, because it reloads the flight.
+        self.assertEqual(["pp127", "CheatTeleport", "RecordingState", "pp127st", "pp127fx",
+                          "RunTests"], order)
 
     def test_the_pins_match_the_tools_own_lines(self):
         required = load_spec(self.NAME)["expectations"]["logContracts"]["required"]
@@ -23127,12 +23129,12 @@ class PartParityKaxLaneShapeTests(unittest.TestCase):
             lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
                          "elapsed=301.4s label=%s done=true next=29" % (label, label))
         lines += [
-            head + "fx cases: fx=all contexts=air install=120 (plume=120) planned=44",
+            head + "fx cases: fx=all contexts=air install=120 (plume=120) planned=22",
             head + "case kaxturboprop--default--burn-full--air--0c14133b: held in the air at "
                    "lat=-0.09000 lon=-74.53000 alt=1600m (fell 1.00m before the hold",
             "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside the "
             "player scope vessel=Jumping Flea from=Kerbin to=Kerbin bodyIndex=1 sma=750000 ut=700.5",
-            head + "fx cases: fx=all contexts=none install=90 (plume=90) planned=6",
+            head + "fx cases: fx=all contexts=none install=90 (plume=90) planned=4",
             "BATCH_COMPLETE v1 total=8 passed=4 failed=0 skipped=4 category=PartPacks scene=FLIGHT",
         ]
         self.assertEqual(len(lines), len(required))
