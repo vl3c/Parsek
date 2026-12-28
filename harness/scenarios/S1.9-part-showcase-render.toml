@@ -111,9 +111,8 @@ id = "S1.9-part-showcase-render"
 # alone would need ~120 steps, which is why the window is TRAVERSED by a jump staircase
 # instead and the probes only buy the frames each phase needs:
 #   * 12 probes after the entry jump  = 3.0 s of frames for the spawn census. Source
-#     bound: all 243 hit the UNTHROTTLED first-advance spawn (GhostPlaybackEngine does
-#     not call `TryReserveSpawnSlot` there) and only continuations are capped at
-#     `MaxSpawnsPerFrame = 2`, so 243 builds need at most ~122 frames ~= 2.0 s at 60 fps.
+#     bound: every spawn, first ones included, is capped at `MaxSpawnsPerFrame = 2`, so
+#     243 builds need 122 frames ~= 2.0 s at 60 fps (the hold is WarpToUT ut=58 now).
 #   * 4 probes (1.0 s) at each of three interior phases, so part events are consumed and
 #     applied with the mesh on screen at several points of the clip.
 #   * deltaSeconds 5 + 3 x 8 = 29 s of clock (after the 1x hold to UT 58, 2026-10-12) traverses
@@ -307,8 +306,9 @@ steps = [
   # 3 s. At most two ghosts are built a frame, so 243 need 122 frames, and the game counts at most
   # 0.03 s a frame (settings.cfg PHYSICS_FRAME_DT_LIMIT): 3.66 s of clock on any PC, however slow
   # its frames. 3 s was enough only while frames took under 25 ms; the green 2026-11-24_0845
-  # already got its last two ghosts at UT 63, after the next jump, and 2026-12-27_0012 (225) and
-  # 2026-12-28_1323 (230) ran out. 5.5 s still reds when only one ghost is built a frame (7.3 s).
+  # already got its last seven ghosts at UT 63, after the next jump, and 2026-12-27_0012 (225) and
+  # 2026-12-28_1323 (230) ran out. One ghost built a frame would need 7.3 s, so
+  # 5.5 s still reds on it at today's frame times (over about 24 ms).
   # It does not measure frame time: GUI-9's FrameProbe does.
   { cmd = "WarpToUT",   args = { ut = "58", maxRate = "1" },                      expect = "OK", budget = 120 },
   # STEPS 20-34. THE STAIRCASE. Every one is `deltaSeconds`, so it is forward BY

@@ -61,7 +61,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: Parsek builds two ghosts a frame at most, so 243 need 122 frames, and the game counts at most 0.03 s a frame: up to 3.66 s of clock. The lane held 3 s. It also asked for `FX magnitude (rcs)`, a line gone since da9aff8f14 (2026-11-24).
 - Fix: the hold is 5.5 s, all 243 ghosts still required; the thruster line is `RCS FX power:` with a power above zero.
 - Not a new slowdown: the build of 2026-12-12, when the owner closed MAP-ICON-FRAME-COST (29.8 ms a frame with 243 ghosts in map view), built 34.3 and 45.2 ghosts a second, today's 42.1 and 32.3, flown in turn on one copy.
-- What it does not catch: slower frames alone never red this lane, because the game's clock slows with them. One ghost a frame instead of two does (7.3 s). GUI-9 records the frame time and no lane fails on it.
+- What it does not catch: slower frames alone never red this lane, because the game's clock slows with them. One ghost a frame instead of two does (7.3 s), at today's frame times (over about 24 ms). GUI-9 records the frame time and no lane fails on it.
 
 ---
 
