@@ -49,6 +49,7 @@ namespace Parsek.Tests.Race
         [InlineData("friend-supply-route")]
         [InlineData("friend-supply-route-paused")]
         [InlineData("rival-long-stay")]
+        [InlineData("rival-tour-route")]
         public void ACommittedFolder_TellsTheLoopsTheExportTellsToday(string name)
         {
             RaceFolderBuilder race = FlownLoopFolders.Build(name);
@@ -77,7 +78,20 @@ namespace Parsek.Tests.Race
 
         private static string WithoutHash(string path) => System.Text.RegularExpressions.Regex.Replace(path, "\\.[0-9a-f]{16}(?=[._])", "");
 
-        private static string[] Words(string text) => text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        // Where a circular orbit is lowest is the last digit of its numbers: the ship's place is told by the two angles together.
+        private static string[] Words(string text)
+        {
+            string[] words = text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            double Number(int i) => double.Parse(words[i], CultureInfo.InvariantCulture);
+            for (int i = 0; i + 8 < words.Length; i++)
+                if (words[i] == StandingCodec.KeyOrbit && words[i + 1] == "=" && char.IsLetter(words[i + 2][0]) && Number(i + 4) < 1e-9)
+                {
+                    double place = (Number(i + 7) + Number(i + 8) * 180.0 / Math.PI) % 360.0;
+                    words[i + 7] = (place < 0.0 ? place + 360.0 : place).ToString("R", CultureInfo.InvariantCulture);
+                    words[i + 8] = "0";
+                }
+            return words;
+        }
 
         private static bool IsSame(string a, string b)
         {

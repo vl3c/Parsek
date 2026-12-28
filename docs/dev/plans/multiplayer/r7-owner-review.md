@@ -673,7 +673,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *While a launch is searched for:* each start of KSP finds the launches of a tour anew, for seconds. Until the search is past the clock the list counts as not read (`LaunchList.IsSearchedFor`), so the row
   the others have stays as it is; the other loops are read meanwhile.
 - *Two turns at one body:* a `LAUNCH` may have several `tilt` lines for one body, and a part names the one it takes with a seventh word. The first needs no word, so rows as before read as before.
-- *Beside another ship:* a section that names a ship of the flight itself only by its number in the game is that ship's, and is told (`IsBesideAKnownShip`).
+- *Beside another ship:* where a recording names the ship beside it by its number in the game alone, the own game draws the ship on its own samples (`ForeignAnchorSection`), so it is told, whether that other
+  ship is still there or not (`IsBesideAKnownShip`).
+- *A station that is gone or was moved:* `ALoopWhoseStationIsGoneOrMoved_IsSeenAsItsOwnerSeesIt` flies the loops with their station lost, and 60 degrees further along its orbit. A loop goes on without it, and
+  a friend sees it as its owner does. Over to a station that far away the ship crosses hundreds of km in 20 s; there a friend's copy is up to 180 m beside it, 0.03% of the way, and within 2 cm once it is there.
 - *The orbit:* a fast pass of a very light moon has an axis of less than a metre on a path of kilometres. The own game measures such a path by its lowest point, and `StockOrbitLimits` does the same now, down
   to a thousandth of a millimetre; stock's solver ends there within a few steps (`AFastPassOfALightMoon_IsSolvedInAFewSteps`).
 - *Told now:* 73 of the 76 loops and 167 of the 168 routes (one more than the parts before counted). Left out: `station-stay-recorded` as a route, `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c`
@@ -682,7 +685,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   Told as that orbit alone, the ship would jump by as much when the wait begins, so it stays out (`beside-another-ship`).
 - *How exact:* three launches, 50 dates: the tours within a millimetre, the route home by the first station within 4 cm.
 - *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
-- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. No lane shows a tour or two turns yet.
+- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna; no lane shows two turns.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 

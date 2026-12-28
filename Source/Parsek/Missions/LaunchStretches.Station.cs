@@ -173,23 +173,17 @@ namespace Parsek
 
         // ------------------------------------------------------------------ on the way out
 
-        // The flight's own ships are told by their recordings, also one that a section names by its vessel alone, and a station
-        // that one of them flies to by its plan. Any other may be a vessel of the game that nobody asked about.
-        private bool IsBesideAKnownShip(in TrackSection section)
+        // The flight's own ships are told by their recordings. Beside a vessel that a section names by its number alone a ship is
+        // drawn on its own samples (ForeignAnchorSection), and beside the real one only where a plan leads it there, which is told
+        // apart. A recording looped beside a live vessel is neither.
+        private bool IsBesideAKnownShip(in TrackSection section, Recording rec)
         {
             if (Stations == null)
                 return false;
             string anchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
             if (!string.IsNullOrEmpty(anchor))
                 return tree != null && tree.Recordings.ContainsKey(anchor);
-            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.StationPid == section.anchorVesselId)
-                    return true;
-            if (tree != null && section.anchorVesselId != 0u)
-                foreach (Recording own in tree.Recordings.Values)
-                    if (own.VesselPersistentId == section.anchorVesselId)
-                        return true;
-            return false;
+            return ForeignAnchorSection.IsForeignAnchored(section, rec.LoopAnchorVesselId);
         }
 
         /// <summary>

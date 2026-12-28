@@ -6,6 +6,8 @@
 from the dock no ship is there: it stayed home. The third is 10 s from the dock again. Then the friend's next share is laid in the folder: she paused
 the route while the fourth was under way. In the Tracking Station that one is on the map before the pause and gone after it, and the fifth never comes.
 
+On 2026-12-28 it was red on the merged version (run `2026-12-28_1306`): the lane had looked at the folder before the pause was laid in it (todo MP-LANE-47-READS-THE-OLD-FOLDER). It asks for a new look now.
+
 The run of a route ends at its last dock, as in its owner's game, so the ship is gone from that date on. The cell stops watching there.
 
 The folders `friend-supply-route` and `friend-supply-route-paused` are a made-up flight, sent as the route the game offers of it. The game's own export

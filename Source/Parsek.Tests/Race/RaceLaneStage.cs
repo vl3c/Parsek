@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -682,7 +683,7 @@ namespace Parsek.Tests.Race
             }
             double orbitStart = place.PlaceKind == RivalMapKind.Orbit ? place.Segment.startUT : double.NaN;
             if (orbitOnMap.TryGetValue(flight.RecordingId, out double before) && place.PlaceKind == RivalMapKind.Orbit && orbitStart != before)
-                ParsekLog.Verbose(RivalFlight.LogTag, string.Format("map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1} lan={5:F2}",
+                ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture, "map orbit pid={0} body={1} sma={2:F0} ecc={3:F4} startUT={4:F1} lan={5:F2}",
                     1001, body, place.Segment.semiMajorAxis, place.Segment.eccentricity, orbitStart, place.Segment.longitudeOfAscendingNode));
             orbitOnMap[flight.RecordingId] = orbitStart;
             if (onMap.Add(flight.RecordingId))

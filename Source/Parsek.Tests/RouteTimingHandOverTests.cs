@@ -52,7 +52,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = null;
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
