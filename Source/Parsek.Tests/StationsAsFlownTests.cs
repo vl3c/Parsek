@@ -363,7 +363,7 @@ namespace Parsek.Tests
 
             Route route = StationRoute();
             Assert.All(BuildBacking(f, route).UnitsByOwner.Values, u => Assert.Null(u.StationsAsRecorded));
-            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
         }
 
         // An old loop recorded before the player raised the station, and a loop recorded after: each has its own answer.

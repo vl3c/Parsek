@@ -1523,8 +1523,13 @@ namespace Parsek.TestCommands
         };
 
         /// <summary>A lamp the model authors with range 0 (Ven's spot lights) stays dark on the real
-        /// part, so it cannot be a plate control's subject.</summary>
-        internal static bool CanLightThePlate(float range) => range > 0.001f;
+        /// part, so it cannot be a plate control's subject. A point light must also reach well past
+        /// its plate, <see cref="PlatePointDistanceM"/> away: FASA's gear bay lamp has a range of
+        /// 0.2 m, and lamps of 1.0 to 1.3 m lit nothing of it either.</summary>
+        internal static bool CanLightThePlate(float range, string lightType)
+            => string.Equals(lightType, LightTypePoint, StringComparison.Ordinal)
+                ? range >= 2.0 * PlatePointDistanceM
+                : range > 0.001f;
 
         /// <summary>A control's preference list, or null for the point-light control (any part
         /// of the install whose prefab light is a point light, in the stable part order).</summary>

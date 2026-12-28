@@ -248,8 +248,33 @@ vessel's ranges (PhysicsRangeExtender writes larger load / unload / pack / unpac
 each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Prefix on
 `Vessel.Load` that refuses a ghost map vessel whatever its ranges say, with one Verbose
 `Refused Vessel.Load for ghost map vessel` line per ghost; a mod that calls `Vessel.Load`
-itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
-the part, turns off its colliders and renderers. Not checked on a modded install yet.
+itself is refused the same way. The refusal also zeroes the ranges again, so stock asks once per
+range change and not every frame. If a load still happens, `GhostVesselLoadedInertPatch` hardens
+the part, turns off its colliders and renderers.
+
+## Physics Range Extender
+Supported since 1.0.7 (jrodrigv, Unlicense; read at 1.22.0, source commit 7abbcd4; the released DLL is the one in the
+repository byte for byte, which decompiles to the same code as a build of the source). Todo
+PHYSICS-RANGE-EXTENDER-SUPPORT. With the mod absent none of the patches is applied and nothing below runs.
+
+What the mod does, at its default of 100 km: it writes new `vesselRanges` on every vessel whenever one is created, loaded, unpacked or switched to; raises the
+`FloatingOrigin` threshold to 1.2 times the range; moves the flight camera's near clip plane out by the distance to the active ship; and, for a landed ship that loads
+more than 2.5 km away, makes that ship the active vessel for about two seconds so that KSP builds the ground under it, lifts it, lets it down and gives the focus back.
+
+- **The focus jump is no ship switch.** Read as one, it ended the recording of the ship the player flies, voided a supply run being proven and could start a recording on the
+  far ship. `Patches/PhysicsRangeExtenderPatches.cs` brackets the mod's one method that moves the focus (`TerrainExtender.FixedUpdate`), and `BorrowedFocus` says what a focus change
+  means: borrowed, returned, or taken by the player (a switch he makes meanwhile is an ordinary switch, and so is a focus the mod does not give back). Every recorder and flight site that means "the ship he flies" reads `BorrowedFocus.FlownVessel()`; raw `ActiveVessel` stays where stock itself computes for the active vessel.
+- **A lifted ship's recording stands still.** While the mod holds a ship for its ground, the background recorder takes no sample of it and no rails change, and catches up when the mod lets go (`BackgroundRecorder.ModHold.cs`). A supply route finds its depot by its id, not by its landed state, so a lifted depot is still the depot.
+- **The long range is off while the camera is away** from the player's ship: in a far watch from its start to its return, and in a Mission Rewatch. The camera drone is far from everything, so ships would load around it and the mod would take the focus from it. The mod's own steps are skipped; its settings and its file are never written, and a mod the player switched off stays off. After a far watch the range comes back only when the hand-back is finished (ground under the ship, settle check, warp rate; `FarWatchController.HandbackIsUnfinished`), so that the mod's focus jump cannot interrupt it.
+  This cannot lose a ship: the ship check counts every ship by the range in force at the start (`FarWatchShipSafety.IsExposed`), so a ship flying in air that only the long range keeps alive refuses the watch, as one near the player's ship always did. A spent stage with no crew and no control is let go, by the same rule as without the mod. Landed ships past stock's range unload and come back after the watch.
+- **A far watch waits for the jump.** It is refused with `pending-borrowed-focus` while the mod has the focus (about 2 s) or still holds a ship: it lets a ship down at 0.4 m/s from one ship's size up, so a tall ship takes up to about a minute. A Warp to that moves the player's orbiting group beside a replay is refused while the focus is lent.
+- **The near clip plane is Parsek's while a replay is watched.** The mod measures it from the player's ship, which cut off a watched ship close to the camera.
+
+Nothing to change (read): replays keep their 2.3 / 2.5 km limits for a relative place, because they come from the recording and not from the load range; a loaded far ship is sampled as `parsek-flight-recorder-design.md` 7.2 says; dropped stages are still recorded for 60 s and their crash is taken from the live ship; a route writes a loaded depot through its live parts; a time jump carries every loaded ship.
+
+Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. One small far ship costs nothing measurable: 6.34 ms a frame without it, 6.36 ms with it (PP-98, 2026-12-28). The mod's window sets the range and has an off switch.
+
+**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording) and PP-99 (far watch) on `modded-range`, both green 2026-12-28.
 
 ## Magico13's small mods, read on 2026-12-28
 Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
@@ -443,7 +468,7 @@ SystemHeat and stock radiators. SystemHeat renames `ModuleActiveRadiator` on sto
 
 Adding a module: a mod part that deploys on its own module is one Deploy row in `ModPartModuleTable.Rows` (module name, state field, the state texts when they are not True / False, clip field or clip name, which end is deployed). The recorders, seeds and ghost builder need no change, also when a part carries several such modules.
 
-Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
+Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. The clip of a one-shot module (StagedAnimation, the animated decouplers) is held by nothing until it is played, because those modules only set its layer and time in OnStart; one played before the recording left its pose on the part and had stopped the other clips of its layer. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
 
 Propellers. `WBIPropSpinner` turns `rotorTransformName` about `rotorRotationAxis` (default 0,0,1, the rotor's own frame) at `rotorRPM` * 60 degrees per second. `mirrorRotation` and `reverseThrust` are saved per part and each turn it round. `standardBladesName` is a comma list (propfan and turboprop name eight blades each). The disc shows from `minThrustRotorBlur` percent of maximum thrust, 30 on every Near Future part, and turns itself at `blurredRotorRPM` * 60. Parsek's 30% reads the recorded throttle, so the switch can come slightly earlier or later than live.
 
@@ -698,6 +723,21 @@ A part whose builder throws logs `ProceduralShape failed part='..'` once per sha
 
 Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
 
+## Decoupler Shroud - shrouds on any decoupler, and a decoupler of any diameter
+Todo DECOUPLER-SHROUD-SUPPORT. Read 2026-12-28 from the source of linuxgurugamer's 0.9.2 (MIT); the DLL of the release decompiles to the same code as that source. It needs ModuleManager and SpaceTuxLibrary.
+
+ModuleManager puts `ModuleDecouplerShroud` on every part with a `ModuleDecouple`, switched off, except heat shields, engine plates and cargo shrouds; the module takes itself off a part with no `top` or `InnerNode` node. The mod's own part carries `ModuleDecouplerScaler` too. Both build on part start from saved fields, so they go through the hidden copy of the section above (`ProceduralPartShape`, `ProceduralPartCopy`), with these differences:
+- **A second step, not a kind of its own only.** A decoupler of Procedural Parts carries the shroud module as well, so the copy is shaped first and the shroud attached after it. A part whose only shaping module is the shroud has kind `DecouplerShroud`. The built line says `shroud=yes`.
+- **No copy without need.** The key is null for a decoupler with no shroud to show and no size of its own, so a ship full of bare decouplers costs nothing.
+- **What runs on the copy.** `getTextureNames`, `generateShroud` and `changeMaterial`. Not `createNewShroudGO`: in flight it renders a drag cube. The shells are built from the meshes and materials those three leave, under an object named `DecouplerShroud`, the mod's own name in English, so that the parity sweep pairs them with the real ones. The module's material list is then cleared, because its `OnDestroy` would destroy materials the ghosts share.
+- **Whether it still stands** (`ShowsShroud`): switched on, not `jettisoned`, not `invisibleShroud`. In the frame of a staging the snapshot can hold a fired decoupler whose shroud the mod has not thrown yet, so with two or more shells a fired decoupler with an empty top node shows none. A shroud in "Stay" mode (one shell) never leaves its decoupler.
+- **Throwing it.** The mod throws the shells when the part above changes after a decouple, or with its Jettison button; both set `jettisoned`. The table row has no `presentField`: with one, a bare decoupler would record a throw.
+- **Parsek's other rules leave the shells alone**: the switched-off renderer filter, the texture rules of part variants (stock lists the part's materials before the shroud exists), and the splash box, which is the decoupler's.
+
+Known gaps. Loose shells vanish at the throw; the real ones drift off for a while. They are physics objects without a vessel, so nothing records their path, and stock engine shrouds and fairing panels vanish on replays the same way. A decoupler that carries a stock `ModuleJettison` as well keeps that one's events, so its Decoupler Shroud stays until the decoupler leaves. A flight recorded before this support holds no throw event: a shroud thrown with the button, or by a decoupler that stays on the recorded ship, stays drawn there. The paint of Textures Unlimited is not drawn, on the shroud or on the ring. On Procedural Parts' decoupler the live shroud can float: a save does not hold node positions (`AttachNodeSnapshot`, decompiled), so after a load in flight the shroud module's `Start` reads the top node of the part config, 0.5 m up, before Procedural Parts moves it in `OnStartFinished`; the default decoupler, 0.2 m high, then shows a 0.4 m gap. In the editor and at launch, where the craft file holds the node, it sits on the decoupler, and the replay always draws it so. A shroud on a decoupler resized with TweakScale is placed as TweakScale Rescaled's source places it; not flown.
+
+**Status:** xUnit-proven (`ProceduralPartShapeTests`, `ModPartModuleTests` over both recorders). On `modded-procedural`: in-game cells `DecouplerShroud` (3, FLIGHT) and the picture sweep over the stock, ReStock+ and mod decouplers green in PP-93 (`2026-12-28_1754`, 54 of 54 pictures match); PP-94 (`2026-12-28_1757`) shows a staging and its replay.
+
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
 
@@ -739,6 +779,26 @@ Supply routes. A route needs a docking port or a claw, so a stop joined by a doc
 Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
 
 **Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
+
+## Flexible Docking - docking tubes that bend to the other port
+Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, needs ModuleManager), read in full 2026-12-28 from its source. Three parts (0.625, 1.25 and 2.5 m) with one module, `FlexoTube`, a subclass of stock's `ModuleDockingNode`. Stock's docking events and Parsek's dock recording see it as a docking port.
+
+| What the tube does | What the module does | Recorded as |
+| --- | --- | --- |
+| Goes out and in | plays the clip `Extend`; `IsDeployed` flips at the press on the way out, and on the way in when the clip starts | the deploy events, at the start of the clip |
+| Turns its head to a port in reach | every drawn frame moves four clips (`TranslateXAxis` / `YAxis`, `RotateXAxis` / `YAxis`) at most 2 frames of 401 towards the port, both of a pair at equal weight | `ModulePoseSet` per clip, in frames from the middle: one each 10 frames, and where it comes to stand |
+| Holds the port while docked | keeps the four frames | nothing new |
+| Undocked, goes back to the middle | 1 frame per drawn frame | the same events |
+| Told to go in while it reaches for a port | 2 frames per drawn frame to the middle, then the clip backwards | the same events, then the deploy event |
+
+- **Where a ship starts or ends docked.** The module saves the four targets and goes back to them only when its saved docking state begins with `Docked`; else it starts in the middle. The start snapshot is read the same way. A ship put back at the end of its recording keeps its docking state, targets and partner (`VesselNameSpawn.RemapDockRecordUids`), so its tube stands bent as it was.
+- **Two clips on the same bones.** The deploy clip moves what the four clips move, so the ghost writes them only while the tube stands fully out, half of each clip of a pair (`ModPoseKind.ClipPair`). The bones of the hose are in the four clips alone, so the ghost puts those back once when the tube stops standing out, on Retract and at the start of a loop's next cycle.
+- **Not a player's action.** The head moves by itself, so a flight continued only to look at a docked ship is still dropped as unchanged.
+- **Supply routes.** A stop through a tube is a dock at a docking port, and the docked ship's own parts are found behind it.
+- **Stock's port rotation** is off on these parts.
+- **Speeds.** The module moves by drawn frames, so the real tube is faster at 100 frames a second than at 50. The ghost runs at the speed of 60, or as fast as the recorded events follow each other when that is faster.
+
+**Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
@@ -825,7 +885,7 @@ Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and 
 **Status:** read from the source, not flown; the time jump is xUnit-proven (`ConverterJumpPolicyTests`).
 
 ## Infernal Robotics Next - hinges, rotators and pistons
-Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
+Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions (next section). All names and rules are in `Recording/InfernalRoboticsServo.cs`.
 
 A Breaking Ground servo turns a transform inside its part. An Infernal Robotics servo (`ModuleIRServo_v3`) moves the servo PART and everything attached below it against its parent, along or about its `axis`, and draws one half of its own mesh back so that half stays with the parent.
 
@@ -835,9 +895,61 @@ A Breaking Ground servo turns a transform inside its part. An Infernal Robotics 
 - On the ghost the servo gets a joint frame at the part's snapshot pose. The part and all parts below it follow that frame through the machinery of the stock servos (`ServoFollowerPlanner`).
 - A locked, stalled or free servo needs nothing of its own: `commandedPosition` is what the mod itself places the parts by.
 
-Known gaps. A servo in rotor mode is recorded as positions four times a second for as long as it spins, not as a speed: a fast one looks wrong and its recording grows. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part has no parent to move against and stands still. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The latching parts of IR-ConnectionSystem were not tested. The old Infernal Robotics (`MuMechToggle`) is another module and is not covered.
+Rotor mode (`RoboticSpin`). A servo in rotor mode turns up to about 500 times a minute, which four angles a second cannot show. It is recorded as a speed (`RoboticSpinRate`, signed turns a minute) with the angle where it starts and where it comes to rest. Below 60 a minute the angle is written again whenever a replay would be 10 degrees off, and after a gap in the recording. The replay's angle depends on the time alone (`SpinAngleAt`), so it is the same after a jump in time, on a replay that starts in the middle, and in the second half of a cut recording.
 
-**Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
+Known gaps. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part stands still, as in the game: it has no parent to move against. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The old Infernal Robotics (`MuMechToggle`) is another module and is not covered (owner, 2026-12-28).
+
+**Status:** xUnit-proven (`InfernalRoboticsServoTests`, `RoboticSpinTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle. Both flown again 2026-12-28 with the packs below installed, same results. Rotor mode: a cell of `InfernalArms`, lane PP-101, green 2026-12-28.
+
+## Infernal Robotics Next - ConnectionSystem, Canadarm and Kinematics
+Todo INFERNAL-ROBOTICS-CONNECTION-PACKS. IR-ConnectionSystem 1.0.13, DockingFunctions 1.0.11, IR-Canadarm 1.0.3 and IR-Kinematics 1.0.307, read 2026-12-28 from their source; the released DLLs were decompiled and agree on every name Parsek uses.
+
+- **ConnectionSystem** brings the latching end of an arm (`ModuleIRLEE`), the grapple fixture it takes hold of (`ModuleIRGF`), a berthing ring (`ModuleIRBM`) and a magnet / grasper (`ModuleIRAttachment`).
+- **Canadarm** is part configs and models: servos, latching ends and fixtures of the kinds above. Its licence does not allow copies, so none of its files are in this repository.
+- **Kinematics** is a window that works out the joint angles for a wanted hand position and sends them through the servo API. No parts, no saved data: the joints it moves are recorded like any other. Nothing to build.
+
+Docks. None of the three ports derives from `ModuleDockingNode`, but their dock is stock's: `Part.Couple`, a `DockedVesselInfo` on each side in `vesselInfo`, the partner in `dockedPartUId`, the same save keys. `Recording/DockingPortModules.cs` is the one place that knows the four port modules. "Captured" and "Latched" hold two ships together with a physics joint and stay two ships, as a KAS pipe does.
+
+| Where | What it does with these ports |
+|---|---|
+| `ConnectionProducerClassifier` | a latching end on a fixture, and two berthing rings, are a dock of kind `DockingPort`, so a supply route accepts the stop |
+| `RouteEndpointPartScope` | cuts a docked visitor off at such a seam, so cargo goes to the station's own tanks |
+| `DockingPortSeparation` | a clicked Undock of two ports joined in the editor counts as an undock, not as staging; these ports let go at the end of the frame, so the note holds half a second |
+| `FarWatchPathGatherer` | a far watch waits while a port of the player's ship is capturing another, as with stock ports |
+| `VesselSpawner` | a port whose partner is not on the spawned ship is set free, as for stock ports |
+
+The arm that walks. Docked at both ends, it lets go of one. `DockingHelper.UndockVessels` then keeps ONE ship: it turns the arm's part tree round and attaches it by the end that still holds. No undock event fires, but one attach joint breaks inside the call. The recorder used to read that break as a decoupling, and the arm vanished from the replay. Now:
+
+- `Patches/DockingHelperUndockPatch.cs` marks the call, and a joint break inside it is no part event.
+- It records one `DockedEndSwitched` (`Recording/DockedEndSwitch.cs`): the part that holds from now on, the part it holds on to, the part that let go, and how the first stands on the second.
+- The ghost keeps the part tree of its snapshot. The links that let go cut it into bodies, and the recorded links say where each body stands: after the last joint write of a frame every body is moved as one so that its holding part stands as recorded (`GhostPlaybackLogic.DockedEnds`). The same joint angles now swing the other end, and a module the arm put down stays where it was put.
+
+Known gaps, none worth its own code today:
+
+- `ModuleIRAttachment` takes hold of any part, and the mod itself forgets the docked ship on the next load. A route refuses such a stop (kind `Unknown`); the replay shows the parts right.
+- The status lamps on the latching parts keep the colour of the snapshot.
+- A lamp or camera stuck to the side of a servo rides the servo part. After a walk the mod turns that part with its other half, so the lamp should change halves in the game and not on the replay. Read from the source, not seen in the game.
+- A rewind that removes the ship an arm was latched to leaves the arm's end waiting for a partner that is gone; the mod's own menu frees it.
+- HabTech2's arms get these ports from a patch of ConnectionSystem. The two are not on one test install together, so that pair is read, not flown.
+
+**Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
+
+## KerBalloons Continued - balloons
+Todo KERBALLOONS-SUPPORT, version 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT), read 2026-12-28 from its source; the DLL of the GitHub release decompiles to it. It needs B9PartSwitch, Toolbar Controller, ClickThroughBlocker and SpaceTuxLibrary. All names and rules are in `Recording/KerBalloonModule.cs`.
+
+- The part `universalBalloonHP` carries `ModuleKerBalloon` and two B9PartSwitch modules (size and planet). The module scales the model's `Balloon`, turns `balloonPoint` and `Rope` upright and hides all of them with `Cap` once the balloon is let out or has burst. It fills in 4 s and empties in 2 s of game time.
+- Recorded: one `ModulePoseSet` event when the balloon goes out and one when it goes, from the module's five saved flags. The value 2 carries the share of the full size it was let out from as its fraction; a plain 2 is gone at once: a burst, or a balloon let out after a load (next point).
+- The mod does not save how full a balloon is (`scaleInc`). Let out after the ship was loaded, by a quickload or a scene change, the real balloon vanishes in one physics step in place of emptying over 2 s, and the replay shows the same.
+- Worked out on the ghost each frame, because it follows from where the ghost is: the size, from the air pressure there between the module's saved limits (`minAtmoPressure`, `maxAtmoPressure`, `minScale`, `maxScale`), and the tilt, straight up.
+- The part config names a rope the model does not have. The mod's editor code writes the right name into every craft built with it, so a ship launched from the editor works and one spawned from the bare config throws inside the mod.
+- The planet colours and the folded size are B9PartSwitch subtypes, which ghosts already draw.
+- The other parts (parachutes, service bays, three small instruments) run on stock modules or have nothing that moves.
+- The lift is a force on the loaded part, so the recorded path has it. A balloon ship left behind in the air is taken for falling and ends as a crash, which is also what KSP does with a ship it stops simulating in thick air.
+- A rewind point keeps the module's saved flags like any part's, so a payload that is flown again starts with the balloon as it was.
+
+Known gaps. A balloon still filling at the start of a recording or at a split stands full at once. A fill in physics warp is drawn at the normal pace. The mod's sounds are not on replays.
+
+**Status:** xUnit-proven (`KerBalloonTests`). In-game cells `KerBalloonGhost` (3, FLIGHT, skip without the mod) on the `modded-parts` install, lane BLN-1; the parts beside their ghosts, lane PP-105. Both green 2026-12-28.
 
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.
@@ -865,6 +977,48 @@ Known gaps. Bumps are not seen (no spring motion between resting and hanging), n
 
 **Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases, and PP-67 and PP-68 press the airbags, floats, life raft, landing frame, legs and landing gears beside their replays. No sweep drives over ground, so rolling, steering, belts and the pressed-in suspension are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only, with the frame time per part beside KSP's own wheels. All four are green (2026-12-25): 227 of 231 folded parts match, every folding wheel and every inflatable matches the real part, standing and in motion, and so do 87 of the 88 effects that could be compared in orbit. The engines that burn intake air or water (the ducted fans and `FTT.Engine.375.02`, Karbonite's jets and propfans, the mini-sub) were flown near the KSC and under the sea by PP-77 (2026-12-25): the air-breathing ones match; the mini-sub's bubbles left a standing ghost twice as fast, fixed, and match since. Known limit: the mini-sub pod's 25 thrusters are one more than a recording tells apart, so on a replay they all fire at their average power.
 
+## Sterling Systems, Modular Launch Pads, the Raidernick packs and smaller part packs
+Todo STERLING-AND-SMALL-PACKS, installs `modded-sterling` and `modded-raidernick`, and four packs more in `modded-usi`. Read 2026-12-28 from the packs' part configs and models and from the public source of every plugin they ship or need: Sterling Systems 0.7 (JadeOfMaar), StagedAnimation 2.0 (KSP-RO), BDAnimationModules 0.6.7.1 (Raidernick), Animated Decouplers 1.5.0 (Starwaster).
+
+| Mod module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleStagedAnimation` (Modular Launch Pads' swing arms, umbilicals and hold-downs) | on from the moment its clip runs; the mod never sets its own `hasPlayed` | the clip, from the staging. Nothing holds it before: the mod only sets the clip's layer and time when the craft loads, so an arm that a button of the part moves too stands where the button put it (`DeployableGhostInfo.notHeldOnLoad`) |
+| `ModuleAnimateGenericExtra` (StagedAnimation) | as stock's `ModuleAnimateGeneric`, whose code and saved keys it has | as stock's |
+| `BDFSanimateGeneric` (Raidernick's doors and booms) | deployed, at the press; it is Firespitter's `FSanimateGeneric` under another name | the clip |
+| `BDAnimatedDec`, `BDAnimDecAnchor`, `ModuleAnimatedDecoupler`, `ModuleAnimatedAnchoredDecoupler` | open from the moment the clip runs, which can be before the part lets go | the clip, from its own start; until then as the row above |
+| `AnimatedEngine` (four Raidernick engines) | nothing of its own, the engine's events | the clip, from the ignition |
+| `BDFSmeshSwitch`, `BDFStextureSwitch2` | nothing | the saved shape and paint, by the rules of Firespitter's modules (`GhostMeshSwitches`) |
+| `ModuleDualAxisSolarPanel`, `ModuleDualAxisDeployableRadiator` (Sterling Systems) | deployed, as stock's panel | turns as stock's, then tilts the second pivot to the sun's height within the part's own limits (`GhostSunPitch`) |
+| a stock deployable whose clip only changes colours (Sterling Systems' 34 fixed antennas) | deployed, as stock's | the dish lights up and goes dark |
+| `ModuleAnimationGroup` whose running clip changes colours (Sterling Systems' fuel cells, excavators) | converter on and off, as stock's | the glow pulses at the clip's own pace |
+
+ReStock's converters (`ModuleRestockISRUAnimation`) are in the ReStock section below.
+
+- Heat, stored charge and the like (ThermalPower, StoredCharge, WasteHeat of the Community Resource Pack) are never supply route cargo, as electricity is not. The rule is by weight and transfer mode, not by name: `docs/parsek-logistics-supply-routes-design.md` 19.4, the transferability rule.
+- Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, FASA, Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets needed no code of their own beyond Animated Decouplers. HabTech Robotics 1.0.1 is the same part folder, byte for byte, that HabTech2's zip bundles, so lanes PP-62 to PP-65 cover it.
+
+Known gaps:
+
+- A launch tower that is loaded again after its arms swung stands with the arms at rest, in the game and on the replay alike: the mod does not save that they moved.
+- Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
+- USI's Orion and Medusa pulse engines fly on without their blasts on a replay: `USI_PulseDrive` switches on emitters of the part's own model, for 0.03 s per charge, and plays a shock clip; neither is drawn (todo USI-PULSE-ENGINES-NO-BLASTS).
+- FTT's 'Honeybadger' engine has thrusters that puff nothing in the game either: its config names a nozzle transform (`RCSThruster`) the model does not have.
+- Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
+- The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
+- Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).
+- The Light action group switches a lamp and the glow of a colour changer on one part together, in the recording and on the replay; Knes' `.Knes.mrk` parts have both, and pressing only one of them in the game shows only that one there.
+- Swing arms of Modular Launch Pads whose umbilical has two clips on one animation layer (the general and the Saturn tower arm): the plug at the tip starts its replayed swing up to 0.3 m from where the real one starts and ends in the same place: two resting clips of one layer blend in the game, and the replay shows the later one.
+- `AnimatedEngine` lights its engine only once the clip has come part of the way; on the replay the clip starts with the flame.
+- Raidernick's Venera 1 (`rn_venera1`) has a stock solar panel beside a `BDFSanimateGeneric` of its own, the dish. The stock panel owns the part's deploy events, so the dish stands on the replay as it was saved when the recording began, and opening it later is not shown.
+- A part repainted in flight keeps the paint it was launched with, as with Firespitter.
+- Overheating glow of two kinds of Sterling part. The preheaters' own glow follows their coolant loop (`ModuleSystemHeatColorAnimator`), which is not recorded, and hides the overheating glow the replay shows; the heat shields' is brighter in the game, where `ModuleRestockHeatEffects` adds to it.
+- Knes' `x.knes.l3s.pap` booster burns with a flame about a quarter longer on a replay. Its nozzle is stretched unevenly in the model and tilted, and Unity turns that stretch when the game hangs the flame there (`NestToParent`); the ghost keeps it along the nozzle's own axes.
+- Rational Resources' `RREngineMET` has a blue disc in its nozzle that is lit in the model itself, with no module that switches it. A replay darkens every such light, so the disc is dark.
+- `rn.parom.rcs` has 32 thruster nozzles in one module, more than the 24 a recording can tell apart, so all of them puff weakly on a replay. A thruster the game barely opens (`rn.titan34d.transtage.rcs`) shows a small puff on the replay and none in the game.
+- Two module names in Sterling's 0.7 configs are in no plugin of that release, so those parts do nothing in the game either: `ModuleAnimateActiveSecondary` (three parts), and `ModuleDualAxisDeployableRadiator` (one radiator), whose source is public already and which Parsek reads once a release brings it.
+
+**Status:** xUnit-proven (`ConverterClipAndSunTiltTests`, `PartPackModuleTests`, `StationPackModuleTests`, `ResourceTransferabilityTests`). PP-79 and PP-83 (parts deployed) were flown 2026-12-28 and again with the first fixes: PASS, `SterlingParts` 7 of 7, `RaidernickParts` 4 of 4. The stowed sweeps PP-78 and PP-82, the motion sweep PP-84 and the effect sweep PP-85 passed the same day. Together these showed ten faults, all fixed at once: staged launch pad arms covered the pose of the part's own buttons, fuel cells and heaters wrote their glow on a copy nothing showed, battery bands kept the default colour, a shroud modelled at a hundredth of its size (FASA) was drawn 100 times too large, a motion marked at its start did not stop the other clip of its layer, launch tower lifts slower than 30 s were played in 30 s, the dish of Venera 1 stood open whatever was saved, the nozzle bell of the IUS second stage did not move with its bars, clips shorter than 0.25 s were played in 0.25 s, and an engine with the old `fx_*` flame on a part whose thrusters have an `EFFECTS` node burned with the thrusters' puff. The motion sweep PP-80 passed too, and the effect sweep PP-81, which showed three faults more, fixed and flown again: engines whose glow starts late (Knes, 14 s) glowed at once, an engine with its glow modules twice (Rational Resources' NERVA-R) never glowed (the second driver lights it at once, without the ramp), and a thruster whose shape shows few of the nozzles in its model (Sterling's cluster) had no flame. PP-82 to PP-85 have flown again with the fixes and show no fault of the replay. PP-66 to PP-68 were flown again 2026-12-28 for the four packs added to `modded-usi` and show nothing new; PP-69 passed again with the BNTR-50's flame fixed.
+
 ## Umbra Space Industries - the whole family, read on 2026-12-28
 Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mods of the author's page were read from their public GitHub source and part configs; nothing below was flown for this, and no plugin was compared with its source. All are version 112.0.1 of May 2022, for KSP 1.8 to 1.12, with no change since. Code and configs are GPLv3 (Community Resource Pack and Community Category Kit CC-BY-NC-SA). Todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS.
 
@@ -875,7 +1029,7 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 | Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are filed there (USI-PULSE-ENGINES-NO-BLASTS). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
 | Konstruction | 0.48M, every MKS install included | Worth it, medium; owner go 2026-12-28 |
 | MKS (Kolonization Systems) | 0.52M | The missing part motions: small, owner go 2026-12-28. Its career, logistics and WOLF: limits for now |
-| Life Support | 0.58M | Works with the stated limit, except its CryoTank: a kerbal left frozen counts as dead |
+| Life Support | 0.58M | Works with the stated limit. A kerbal frozen in its CryoTank stays aboard since 1.0.7 (`design-frozen-kerbals.md`) |
 | Alcubierre warp drive | 0.34M | Advised against |
 
 **Konstruction.**
@@ -890,10 +1044,10 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 - Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason. Parsek keeps the money, as money the timeline has no row for, but cannot tell it was already paid: after a rewind the mod's own count is back too and can pay again. `ModMoneyScope`, built for ResearchBodies, is the model for a fix: small to medium, reputation would be new.
 - It replaces the Astronaut Complex hire panel. Its button calls `GetNewKerbal` and takes the money itself, never `KerbalRoster.HireApplicant`, so Parsek's checks and the hire row are skipped.
 - Its planetary, local and orbital logistics move resources between ships without docking, and stock kept per planet lives in the mod's scenario. They are no Parsek supply routes. After a rewind they start again from the old state, while the recorded flights stay.
-- WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the family of DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+- WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the support for frozen kerbals does not cover them: they are aboard no ship).
 - Colony figures are kept by vessel guid, so a ship Parsek puts back under a new guid starts without them.
 
-**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing, so a recording that ends with him frozen counts him as dead (`KerbalsModule.InferCrewEndState`), as with DeepFreeze (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing; Parsek counts him as aboard, as with DeepFreeze (`design-frozen-kerbals.md`).
 
 **Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
@@ -978,7 +1132,7 @@ Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Eng
 - A Vessel readout of a later version that is not on the list of path readouts shows "--".
 - While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
 - A ship on the ground shows its speeds over the ground between two ticks (`GroundSpeeds`), not the drone's follow velocity, which is a free fall through both points and reads `g dt / 2` downward for a parked ship (98 m/s at 1000x on Kerbin).
-- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there, while stock's altimeter reads the camera's (84.8 m): todo WATCH-ALTIMETER-READS-THE-CAMERA.
+- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there. Stock's own gauges read the same values (`FarWatchGaugePatch`, design-far-watch.md 12.1).
 - Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
 - In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
 - In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.
@@ -1058,7 +1212,7 @@ Read from the public repositories of github.com/JadeOfMaar after the owner's que
 ## DeepFreeze - frozen kerbals
 DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
 
-- Not supported yet: a kerbal still frozen when a recording ends counts as dead for good (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). A flight that thaws everyone before it ends, or ends with the ship recovered, is booked right, unless the ship undocked or dropped something while a kerbal was frozen.
+- Supported since 1.0.7: a frozen kerbal counts as aboard his ship, the ship comes back with him still frozen, and a ship Parsek removes harms nobody frozen in it. Rules, code and limits: `design-frozen-kerbals.md`; lane FRZ-1 on `modded-cryo`, flown green 2026-12-28.
 - A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
 - Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
 - It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.
@@ -1165,14 +1319,14 @@ Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<na
 ## Crew Manifest - moves crew past the kerbal holds
 Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
 
-It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
+It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). A kerbal it takes out of a ship that is being recorded is free from then on, and its crew changes on the pad start no recording.
 
 **Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
 
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.
 
-- **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who then reads as dead. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
+- **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
 - **TRP-Hire 0.6.11.1** (linuxgurugamer): its hires are paid for but have no row, so after a rewind the money goes again and the kerbals do not come back. It can spend reserved money.
 - **Crew R&R 1.1.11.5** (linuxgurugamer): works with Parsek as it is. Held kerbals are swapped for their stand-ins in the crew dialog, and rest times go back with a rewind.
 
@@ -1291,12 +1445,21 @@ from the decompiled Waterfall 0.11:
 
 - Engine glow: ReStock drives `ModuleColorChanger` (`heatColor`, `throttleColor`) through stock's
   `FXModuleThrottleEffects`; `GhostVisualBuilder.BuildThrottleGlows` plays it from the recorded power.
-  Stock shows the module's own ramp (`animRate` per second, on from half throttle). With
+  Stock shows the module's own ramp (`animRate` per second, on from half throttle). The setter reaches
+  that half after its own delay: at once on ReStock's parts, after 14 s on Knes' (`responseSpeed`
+  0.002; `GhostPlaybackLogic.NozzleGlowSwitchDelay`). With
   KSPCommunityFixes' ModuleColorChangerOptimization the module writes only while the ramp moves, so a
   ramp that stands shows the throttle itself; read from the Harmony owners of
   `ModuleColorChanger.Update` (`KSPCommunityFixes`), once per process.
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
+- Ore converters (todo STERLING-AND-SMALL-PACKS): ReStock moves both by its own
+  `ModuleRestockISRUAnimation`, which unfolds the part when a converter starts, runs a loop, and folds it
+  when the last one stops, first ending the loop's turn where the part says so. Converter on and off was
+  always recorded, so flights recorded before 1.0.7 show it too. The pose is a closed form of the time
+  and the last two edges (`GhostConverterClips.ConverterClipAt`). Not shown: ReStock also folds a
+  converter while the ship has no electricity, which nothing records, and the heat glow of
+  `ModuleRestockHeatEffects`, which begins at 798 K.
 
 ## IndicatorLights lamps on ghosts
 
@@ -1333,15 +1496,16 @@ ghost applies each `ModuleB9PartSwitch` module's shown subtype itself (`Ghost/Gh
 value: the first subtype with the highest `defaultSubtypePriority`), its `TRANSFORM` offsets
 (position added, rotation multiplied in, scale multiplied per axis) and the `transform` enable
 lists (a transform is shown when, for every B9 module, the shown subtype lists it or no other
-subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT` and `TEXTURE` go on the first
+subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT`, `COLOR` and `TEXTURE` go on the first
 material of the renderers they pick (`transform` = on the transform, `baseTransform` = on and below
 it, neither = the whole model); `currentTexture` is compared with the prefab's texture, and a property
 belongs to the first module that changes it. Station Parts' default surface (Insulated) and its white,
 metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
-the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
-uses one on a part) and most `MODULE` rules; the parity sweep flags a subtype carrying either
+the part config and the snapshot. A colour is read as B9 writes it, `#RGB` to `#RRGGBBAA` or three to four
+numbers from 0 to 1 (Sterling Systems' battery bands, SimpleRepaint's paints). Not modelled: a colour
+given by name and most `MODULE` rules; the parity sweep flags a subtype carrying either
 `skin-not-modelled:b9`. A `MODULE` rule is matched to a module by every value of its `IDENTIFIER`
 (`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`),
 `ModuleDeployableEngine` (`moduleActive`) and `ModuleWaterfallFX`, whose plume the ghost draws; a rule on an engine, a gimbal, a converter and the like that

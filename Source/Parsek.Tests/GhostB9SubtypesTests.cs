@@ -169,7 +169,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("MODULE", null)]
         [InlineData("MATERIAL", "COLOR")]
-        public void Resolve_ASubtypeWithModuleRulesOrAMaterialColour_IsUnmodelled(string node, string child)
+        public void Resolve_ASubtypeWithModuleRulesOrAnUnreadableColour_IsUnmodelled(string node, string child)
         {
             var part = new ConfigNode("PART");
             ConfigNode m = B9Module(part, "plumeSwitch");
@@ -509,6 +509,49 @@ namespace Parsek.Tests
             Assert.Null(sel.MaterialRules[2].TexturePath);
             Assert.Equal(0.08f, sel.MaterialRules[2].Value);
         }
+
+        // Sterling Systems' batteries: each chemistry has a coloured band.
+        [Fact]
+        public void Resolve_AMaterialsColour_IsAPaintOfTheMainColour()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode mat = Subtype(B9Module(part, "fuelSwitch"), "Li_poly").AddNode("MATERIAL");
+            mat.AddValue("transform", "IDBand");
+            mat.AddNode("COLOR").AddValue("color", "#DCB558");
+            B9ModuleSelection sel = Assert.Single(GhostB9Subtypes.Resolve(part, null));
+            Assert.True(sel.Modelled);
+            B9MaterialRule rule = Assert.Single(sel.MaterialRules);
+            Assert.Equal("_Color", rule.ShaderProperty);
+            Assert.Null(rule.TexturePath);
+            Assert.True(rule.Picks(new[] { "IDBand" }));
+            Assert.Equal(220 / 255f, rule.Color.Value.r, 0.0001f);
+            Assert.Equal(88 / 255f, rule.Color.Value.b, 0.0001f);
+        }
+
+        [Theory]
+        [InlineData("#f80", 1f, 8 / 15f, 0f, 1f)]
+        [InlineData("#f808", 1f, 8 / 15f, 0f, 8 / 15f)]
+        [InlineData("#FF000080", 1f, 0f, 0f, 128 / 255f)]
+        [InlineData("1, 0.5,0", 1f, 0.5f, 0f, 1f)]
+        [InlineData("0 0.25 1 0.5", 0f, 0.25f, 1f, 0.5f)]
+        public void AColour_IsReadAsB9ReadsIt(string text, float r, float g, float b, float a)
+        {
+            Assert.True(GhostB9Subtypes.TryParseColor(text, out UnityEngine.Color c));
+            Assert.Equal(r, c.r, 0.0001f);
+            Assert.Equal(g, c.g, 0.0001f);
+            Assert.Equal(b, c.b, 0.0001f);
+            Assert.Equal(a, c.a, 0.0001f);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("red")]
+        [InlineData("#12345")]
+        [InlineData("#GG0000")]
+        [InlineData("213, 213, 213, 255")]
+        [InlineData("1,1")]
+        public void AColourB9Refuses_OrAName_IsNotRead(string text)
+            => Assert.False(GhostB9Subtypes.TryParseColor(text, out _));
 
         [Fact]
         public void AMaterialRule_PicksByTransform_ByBaseTransformAndBelow_OrEverything()

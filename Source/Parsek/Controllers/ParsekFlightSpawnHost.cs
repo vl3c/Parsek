@@ -981,7 +981,7 @@ namespace Parsek
                 $"{recordings?.Count ?? 0} committed recording(s), " +
                 $"preExistingWhitelist={preExistingWhitelist?.Count ?? 0} pid(s), " +
                 $"{FlightGlobals.Vessels.Count} loaded vessel(s)");
-            var activeVessel = FlightGlobals.ActiveVessel;
+            var activeVessel = BorrowedFocus.FlownVessel();
             uint activePid = activeVessel != null ? activeVessel.persistentId : 0;
             int recovered = 0;
             int keptPreExisting = 0;
@@ -1460,7 +1460,7 @@ namespace Parsek
         {
             if (Time.timeScale < 0.01f)
                 return "game paused";
-            if (FlightGlobals.ActiveVessel == null)
+            if (BorrowedFocus.FlownVessel() == null)
                 return "no active vessel";
             return "unknown guard in FlightRecorder.StartRecording";
         }
@@ -1582,10 +1582,10 @@ namespace Parsek
             // No proximity scan, notice or Real Spawn Control candidate while a watch runs.
             if (SkipProximityForWatch()) return;
 
-            if (FlightGlobals.ActiveVessel == null) return;
+            if (BorrowedFocus.FlownVessel() == null) return;
 
-            Vector3d activePos = FlightGlobals.ActiveVessel.GetWorldPos3D();
-            uint activePid = FlightGlobals.ActiveVessel.persistentId;
+            Vector3d activePos = BorrowedFocus.FlownVessel().GetWorldPos3D();
+            uint activePid = BorrowedFocus.FlownVessel().persistentId;
             if (activePid != lastProximityActiveVesselPid)
             {
                 if (lastProximityActiveVesselPid != 0 && host.proximityVelocitySamples.Count > 0)
@@ -1857,7 +1857,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -2000,7 +2000,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -2261,7 +2261,7 @@ namespace Parsek
             Recording rec, double currentUT, double departureUT)
         {
             return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateLeavesMoveGate(
-                rec, currentUT, departureUT, FlightGlobals.ActiveVessel));
+                rec, currentUT, departureUT, BorrowedFocus.FlownVessel()));
         }
 
         /// <summary>
@@ -2271,7 +2271,7 @@ namespace Parsek
         private MoveGateVerdict EvaluateReadyMoveGateForScan(Recording rec, double currentUT)
         {
             return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateReadyMoveGate(
-                rec, currentUT, FlightGlobals.ActiveVessel));
+                rec, currentUT, BorrowedFocus.FlownVessel()));
         }
 
         internal static MoveGateVerdict LogMoveGateOnChange(Recording rec, MoveGateVerdict verdict)

@@ -35,10 +35,10 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
-        /// The longest motion an end-marked family plays, and so the look-ahead bound: the 30 s
+        /// The longest motion an end-marked family plays, and so the look-ahead bound: the 120 s
         /// clip clamp at the slowest stock speed factor (a landing leg extends at 0.5).
         /// </summary>
-        internal const double MaxEndMarkedMotionSeconds = 60.0;
+        internal const double MaxEndMarkedMotionSeconds = 240.0;
 
         /// <summary>A speed factor at or below this is unreadable; the clip then plays at 1.</summary>
         internal const float MinEndMarkedSpeedFactor = 0.01f;

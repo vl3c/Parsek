@@ -413,6 +413,7 @@ namespace Parsek
                 // the new vessel's persistentId is known. Only RESERVED
                 // rescues are collected — unreserved rescues have no stand-in
                 // lifecycle for the marker to suppress.
+                RemoveCrewFrozenElsewhere(spawnNode);
                 var rescuedNames = new List<string>();
                 RescueReservedMissingCrewInSnapshot(spawnNode, rescuedNames);
                 RemoveDeadCrewFromSnapshot(spawnNode);
@@ -423,6 +424,7 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                PrepareFrozenCrew(spawnNode, excludeCrew, rescuedNames);
                 if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "SpawnAtPosition"))
                     return 0;
 
@@ -434,6 +436,7 @@ namespace Parsek
                 {
                     ParsekLog.Info("Spawner", "SpawnAtPosition: preserving vessel identity (chain-tip spawn)");
                 }
+                ReleaseAbsentPortPartners(spawnNode, "SpawnAtPosition");
                 VesselNameSpawn.ApplySpawnStamp(spawnNode, nameSource, "SpawnAtPosition");
                 VesselSnapshotOps.EnsureSpawnReadiness(spawnNode);
 
@@ -489,6 +492,7 @@ namespace Parsek
 
                 AssignSpawnedCrew(spawnNode, "SpawnAtPosition");
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
+                FrozenCrewKeeper.Restore(spawnNode, pv.vesselRef.id, pv.vesselRef.vesselName, "SpawnAtPosition");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,

@@ -24,6 +24,7 @@ namespace Parsek
                 {
                     if (proto?.vesselRef != null)
                     {
+                        FrozenCrewKeeper.Release(proto, logContext);
                         using (RemovedReplayFlags.BeginParsekRemoval())
                             proto.vesselRef.Die();
                     }
@@ -97,6 +98,7 @@ namespace Parsek
                 // the new vessel's persistentId is known. Only RESERVED
                 // rescues are collected — unreserved rescues have no stand-in
                 // lifecycle for the marker to suppress.
+                RemoveCrewFrozenElsewhere(spawnNode);
                 var rescuedNames = new List<string>();
                 RescueReservedMissingCrewInSnapshot(spawnNode, rescuedNames);
 
@@ -116,6 +118,7 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                PrepareFrozenCrew(spawnNode, excludeCrew, rescuedNames);
                 if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "RespawnVessel"))
                     return 0;
 
@@ -127,6 +130,7 @@ namespace Parsek
                 {
                     ParsekLog.Info("Spawner", "RespawnVessel: preserving vessel identity (chain-tip spawn)");
                 }
+                ReleaseAbsentPortPartners(spawnNode, "RespawnVessel");
                 VesselNameSpawn.ApplySpawnStamp(spawnNode, nameSource, "RespawnVessel");
                 VesselSnapshotOps.EnsureSpawnReadiness(spawnNode);
 
@@ -182,6 +186,7 @@ namespace Parsek
 
                 AssignSpawnedCrew(spawnNode, "RespawnVessel");
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "RespawnVessel");
+                FrozenCrewKeeper.Restore(spawnNode, pv.vesselRef.id, pv.vesselRef.vesselName, "RespawnVessel");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
@@ -363,6 +368,7 @@ namespace Parsek
             int seatOccupantsRemapped = VesselSnapshotOps.RemapSeatOccupantUids(spawnNode, uidMap);
             // Science data names its holding part by flightID (an aborted send returns there).
             int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
+            int frozenCrewRemapped = FrozenCrewSnapshot.RemapPartUids(spawnNode, uidMap);
             // Background Resource Processing names its tanks and converters' parts by flightID.
             int backgroundRemapped = BackgroundResourceBridge.RemapFlightIds(spawnNode, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
@@ -373,13 +379,26 @@ namespace Parsek
                 $"{oldPartPids.Count} old PID(s) cleaned from registry" +
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
-                $" scienceDataRemapped={scienceDataRemapped}" +
+                $" scienceDataRemapped={scienceDataRemapped} frozenCrewRemapped={frozenCrewRemapped}" +
                 (backgroundRemapped > 0 ? $" backgroundRemapped={backgroundRemapped}" : "") +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +
                 $" linkTargetsRemapped={linkTargetsRemapped}");
             return uidMap;
+        }
+
+        /// <summary>
+        /// A ConnectionSystem port that held another ship when the snapshot was taken spawns open
+        /// (<see cref="DockingPortModules.ReleasePortsWithAbsentPartner"/>). After the identity
+        /// step, which gives the parts the numbers the ports name.
+        /// </summary>
+        private static void ReleaseAbsentPortPartners(ConfigNode spawnNode, string context)
+        {
+            int released = DockingPortModules.ReleasePortsWithAbsentPartner(spawnNode);
+            if (released > 0)
+                ParsekLog.Info("Spawner",
+                    $"{context}: {released} latched docking port(s) released, their partner part is not aboard");
         }
 
         // Kept out of RegenerateVesselIdentity so the Release JIT cannot inline the Unity

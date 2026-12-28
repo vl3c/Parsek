@@ -73,8 +73,8 @@ Universal Storage 2, USI Exploration Pack, Freight Transport Technologies, Karbo
 Foundries (the packs from TweakScale on part by part, not in a whole flight). Also
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
-classic TweakScale, StageRecovery. Known gap in a supported mod: ReStock's two ore converters do not
-open on replays (section 9).
+classic TweakScale, StageRecovery. Built and flown 2026-12-28 (PP-66 to PP-69, PP-78 to PP-85): the
+mods of section 9 marked so, ReStock's ore converters with them.
 
 ## 3. The ranked list
 
@@ -91,9 +91,16 @@ Downloads are CKAN lifetime totals (section 6).
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
-| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
+| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. ConnectionSystem, Canadarm and Kinematics: built and flown green 2026-12-28 (lanes PP-100, PP-101). The legacy version is not covered (owner, 2026-12-28) | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Medium to large for Textures Unlimited; picked by the owner 2026-12-28, not started (section 10) |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
+
+Not ranked, built 2026-12-28 on the owner's go: KerBalloons Reinflated (todo KERBALLOONS-SUPPORT).
+Lanes BLN-1 and PP-105, both green.
+
+Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
+the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave
+them. Lanes PP-93 and PP-94.
 
 Not ranked, in work since the owner's go of 2026-12-28, not supported yet: the career mods Contract
 Configurator (contracts across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown)
@@ -157,7 +164,9 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
    resource scan rule of 2026-10-06 applied to maps; he confirmed it on 2026-12-23.
 10. Infernal Robotics Next. Built and flown green 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): its servos are
     recorded by the stock robotics poll (`PartStatePoller.PollRobotics`) and turn or slide on the
-    ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`).
+    ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`). Its packs
+    (ConnectionSystem, Canadarm, Kinematics; owner go 2026-12-28) are todo
+    INFERNAL-ROBOTICS-CONNECTION-PACKS: walking arms, rotor mode and docks by their own ports.
 11. Skin, mesh and recolour switchers. The parity sweep already tags these modules as not
     modelled (`PartParityCaseAuthoring.TextureSwitchModules`, `skin-not-modelled:b9`). One
     adapter per switcher reads the chosen skin from the recording and applies it. B9 texture
@@ -171,6 +180,9 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
     (bigger files and a save format addition; the old `.pcrf` ghost geometry sidecar was
     retired). Built 2026-12-23 the first way, on a hidden copy of the
     part, for all three mods (todo PROCEDURAL-PART-SUPPORT).
+
+Picked outside the ranks (owner, 2026-12-28): Flexible Docking. Its tubes go out, bend and come back
+on replays and count as docking ports for routes (todo FLEXIBLE-DOCKING-TUBE).
 
 ## 5. Left out or only noted
 
@@ -188,7 +200,7 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 | Kerbal Powers Armory | 0.02M | Not supported (owner, 2026-12-28): weapons, and it needs BDArmory. |
 | Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
 | Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
-| Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
+| Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built, except that a kerbal frozen in USI's CryoTank, or with DeepFreeze, stays aboard his ship (`docs/dev/design-frozen-kerbals.md`). |
 | Community Resource Pack | 2.34M | Supply routes already move its resources; its intake gases are still counted as cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). |
 
 Since 2026-12-28 the README has a table "Not supported yet" with the reason for each group, on the owner's word: "make sure we
@@ -298,16 +310,16 @@ per row:
 
 ## 9. In work since 2026-12-28
 
-Owner's go of 2026-12-28 ("The small ones plus RealPlume"). Apart from ReStock itself none of these is supported yet. The gaps are read from
-the mods' files and Parsek's code; nothing was flown. Each PR that finishes one updates its row.
+Owner's go of 2026-12-28 ("The small ones plus RealPlume"). What replays and what does not: compatibility notes, "Sterling Systems, Modular Launch Pads, the Raidernick
+packs and smaller part packs". The code is read and unit tested; the lanes are not flown yet. Each PR that finishes one updates its row.
 
-| Mod | CKAN downloads | What a player sees wrong today | State |
+| Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
-| Sterling Systems | 0.60M, all its packages counted together | Nearly all parts replay already; its heat resource can count as supply route cargo, some glows do not change, and four solar dishes turn but do not tilt | In work |
-| ReStock, already supported | 1.96M | Its two ore converters do not open on replays | In work |
-| Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs do not move at launch | In work |
-| Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules are not replayed | In work |
-| Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Probably nothing: pictures to compare | To check |
+| Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
+| ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
+| Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
+| Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flown 2026-12-28) |
+| Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flown 2026-12-28). HabTech Robotics is the part folder HabTech2 bundles, already covered |
 | RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
 
