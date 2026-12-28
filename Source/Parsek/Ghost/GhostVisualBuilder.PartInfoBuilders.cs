@@ -1519,6 +1519,9 @@ namespace Parsek
                 + " transforms [depth:name[components](INACTIVE)] " + hierarchy;
         }
 
+        /// <summary>Pure: whether a prefab's transform is scaled away to nothing, not merely modelled small.</summary>
+        internal static bool IsCollapsedScale(Vector3 scale) => scale.sqrMagnitude < 1e-10f;
+
         private static string DescribeJettisonMesh(Transform jettison)
         {
             var jmf = jettison.GetComponent<MeshFilter>();
@@ -1680,7 +1683,8 @@ namespace Parsek
                             $"    Jettison '{jettisonName}' was inactive on ghost — activating", 60.0);
                         ghostJettison.gameObject.SetActive(true);
                     }
-                    if (ghostJettison.localScale.sqrMagnitude < 0.001f)
+                    // A model built in centimetres carries a scale of 0.01 (FASA), which is its size.
+                    if (IsCollapsedScale(ghostJettison.localScale))
                     {
                         ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_rescale_{partName}_{jettisonName}",
                             $"    Jettison '{jettisonName}' had near-zero scale {ghostJettison.localScale} — resetting to (1,1,1)", 60.0);

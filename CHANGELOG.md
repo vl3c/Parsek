@@ -8,6 +8,14 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
+  upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
+- **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
+  doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
+  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
+  (STERLING-AND-SMALL-PACKS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,

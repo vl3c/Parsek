@@ -187,6 +187,7 @@ namespace Parsek
             List<ModSpinGhostInfo> spins = ModSpinsOf(state);
             for (int i = 0; spins != null && i < spins.Count; i++)
                 ResetModSpin(spins[i]);
+            ResetConverterClips(state);
             ResetModClips(state);
             ResetModPoses(state);
             ResetModLamps(ModLampsOf(state));
