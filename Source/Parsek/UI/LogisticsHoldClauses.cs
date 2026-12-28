@@ -69,10 +69,10 @@ namespace Parsek
             + " - delivers when there is more";
 
         /// <summary>DestinationFull, a stored part whose type already fills the player's number of
-        /// inventory spaces there (the route's cargo settings).</summary>
+        /// inventory slots there (the route's cargo settings).</summary>
         internal const string DestinationHasPartNumber =
             "destination already has its set number of '{0}'"
-            + " - delivers when some are used, or raise its Spaces";
+            + " - delivers when some are used, or raise its Slots";
 
         /// <summary>DestinationFull, every recorded item left out by the player.</summary>
         internal const string AllCargoLeftOut =

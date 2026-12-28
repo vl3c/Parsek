@@ -609,6 +609,8 @@ namespace Parsek
         private GUIStyle statusStyleCyan;    // New / Sending one run / Pausing after this run
         private GUIStyle statusStyleWhite;   // Scheduled
         private GUIStyle detailStyle;
+        // A stepper's value, centred between its "-" and "+".
+        private GUIStyle stepperValueStyle;
         // The Every / Priority steppers' shared value-cell width (measured with detailStyle).
         private float stepperValueWidth = LogisticsRoutePresentation.StepperValueMinWidth;
         // The Every / Priority steppers' shared row height (a slot-button line's height).
@@ -1243,10 +1245,11 @@ namespace Parsek
 
             detailStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
             detailStyle.normal.textColor = ParsekUI.MutedTextColor;
+            stepperValueStyle = new GUIStyle(detailStyle) { alignment = TextAnchor.UpperCenter };
             // The Every / Priority steppers' shared value cell, measured once with the
             // style that draws it.
             stepperValueWidth = LogisticsRoutePresentation.StepperValueCellWidth(
-                text => detailStyle.CalcSize(new GUIContent(text)).x);
+                text => stepperValueStyle.CalcSize(new GUIContent(text)).x);
 
             routeNameStyle = new GUIStyle(GUI.skin.label) { wordWrap = false, clipping = TextClipping.Clip };
             routeFromToStyle = new GUIStyle(routeNameStyle);

@@ -154,7 +154,7 @@ namespace Parsek.Tests.Logistics
 
             c.Add(C("DestinationHasPartNumber",
                 "destination already has its set number of 'radialDrill'"
-                    + " - delivers when some are used, or raise its Spaces",
+                    + " - delivers when some are used, or raise its Slots",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "part-number:radialDrill", 0.0)));
             c.Add(C("DestinationHasPartNumberInHistory",
                 "destination already has its set number of 'Drill'",
