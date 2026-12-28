@@ -1649,7 +1649,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 - The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost.
 - One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for.
 - Karbonite's generator keeps its red lamp and dim vents while it runs; expected fixed with GHOST-STOWED-LAMP-LENS-LIT (2026-12-27), to be seen in PP-67.
-- Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
+- Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours (drawn since 2026-12-28, TEXTURES-UNLIMITED-SUPPORT), a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
@@ -2155,21 +2155,22 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
 - In work since 2026-12-28 (plan section 9): Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a check of the packs that probably work, then RealPlume. Strategia and Contract Configurator are in work on their own.
-- Left of the list: steps 2 and 3 of Textures Unlimited (rank 11, TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
+- Left of the list: step 3 of Textures Unlimited (rank 11, TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## TEXTURES-UNLIMITED-SUPPORT: replays show the skins and paint of Textures Unlimited [owner go 2026-12-28 "Yes, plus paint changed in flight", step 1 (skins and paint) BUILT 2026-12-28, waits for the flights of PP-142 and PP-143; steps 2 and 3 OPEN; mods, ghosts, recorder, medium]
+## TEXTURES-UNLIMITED-SUPPORT: replays show the skins and paint of Textures Unlimited [owner go 2026-12-28 "Yes, plus paint changed in flight", steps 1 (skins and paint) and 2 (parts built on the spot, fairing panels) BUILT 2026-12-28, wait for the flights of PP-142, PP-143 and PP-157; step 3 OPEN; mods, ghosts, recorder, medium]
 
 - Before step 1 a replay showed the default look of a part whose texture set or colours the player picked. Only replays: real ships kept their paint.
 - Three steps, with the traps found while reading, in `docs/dev/plans/part-mod-support-priority.md` section 10: skins and paint from the saved part; fairing panels, B9 Procedural Wings and Procedural Parts; paint changed in flight (Lazy Painter), as one recorded event per repaint.
 - **Step 1, built.** The mod's own code paints the saved set and colours on a throwaway copy, once per look; every ghost with that look shares the materials (`GhostPaintStore`, `TexturesUnlimitedPaint`). The store takes other mods' paint too, Technicolor's next (TECHNICOLOR-PAINT-ON-REPLAYS). How, and the gaps: `mod-compatibility-notes.md`, "Textures Unlimited".
 - Kerbal Foundries' wheels carry the same modules, so their skins show too. Its picture sweep PP-66 was flown before; fly it again with step 2.
-- **Step 2, open.** Procedural Parts, stock fairing panels and B9 Procedural Wings with a set; a decoupler that carries a shroud of Decoupler Shroud, ring and shroud; the canopies of parachutes, which are copied from the part's own model and keep the default look.
-- **Step 3, open.** Paint changed in flight.
+- **Step 2, built.** Procedural Parts, B9 Procedural Wings, decouplers with a Decoupler Shroud and Kerbal Foundries' mirrored wheels load their paint on the hidden copy their replay is made from; stock fairing panels get a painted material where the mod paints the real ones. Lane PP-157. Its first flight tells whether the stock fairings start their panels before their variant (line `GhostPaint made ... fairing=`); if not, real panels are never painted in flight.
+- Left out of step 2: the canopies of parachutes, which are copied from the part's own model and keep the default look. No pack read paints one so far as known; look again if a player reports it.
+- **Step 3, open.** Paint changed in flight. Part event 56 is reserved for it (coordinator, 2026-12-28); Technicolor's paint may need the same event, so it must say which mod's paint it holds.
 
 ---
 

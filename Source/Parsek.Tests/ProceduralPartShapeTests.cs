@@ -65,6 +65,57 @@ namespace Parsek.Tests
             Assert.Null(Key(Part(Module("ProceduralShapeCone"))));
         }
 
+        // The hidden copy wears the paint, so two colours are two copies.
+        [Fact]
+        public void ShapeKey_ChangesWithThePaintOfTexturesUnlimited()
+        {
+            string Key(string set, string colours)
+            {
+                ConfigNode tank = Tank("3");
+                tank.AddNode(Module("KSPTextureSwitch", "currentTextureSet", set, "persistentData", colours));
+                return ProceduralPartShape.ShapeKey(ProceduralPartKind.ProceduralPart, "tank", tank);
+            }
+            Assert.Equal(Key("Metal", "1,0,0"), Key("Metal", "1,0,0"));
+            Assert.NotEqual(Key("Metal", "1,0,0"), Key("Metal", "0,1,0"));
+            Assert.NotEqual(Key("Metal", "1,0,0"), Key("Foil", "1,0,0"));
+            // Paint alone makes no copy: a bare decoupler is painted like any other part.
+            Assert.Null(ProceduralPartShape.ShapeKey(ProceduralPartKind.DecouplerShroud, "decoupler",
+                Part(Module(Shroud), Module("KSPTextureSwitch", "currentTextureSet", "Metal"))));
+        }
+
+        // ProceduralPart.OnLoad: a part saved without the switch gets it on.
+        [Theory]
+        [InlineData("True", true)]
+        [InlineData("False", false)]
+        [InlineData(null, true)]
+        public void ATankWithLegacyTexturesShowsNoPaint(string legacy, bool covered)
+            => Assert.Equal(covered, ProceduralPartShape.DrawsOverPaint(Part(legacy == null
+                ? Module("ProceduralPart") : Module("ProceduralPart", "forceLegacyTextures", legacy))));
+
+        [Fact]
+        public void OnlyATankHasLegacyTextures()
+            => Assert.False(ProceduralPartShape.DrawsOverPaint(Part(Module("WingProcedural"))));
+
+        [Fact]
+        public void APaintedShroudIsOfferedOnlyWithAPaintMod_AndReadsBackInTheModsNumberFormat()
+        {
+            bool IsIt(PartParityShapeCase c) => c.Label == "painted-shroud";
+            ConfigNode bare = TopNode(Part(Module(Shroud), Module(Ring)));
+            Assert.DoesNotContain(PartParityShapeRules.CasesOf(bare), IsIt);
+            ConfigNode config = TopNode(Part(Module(Shroud), Module(Ring), Module("KSPTextureSwitch"), Module("KSPTextureSwitch")));
+            var o = PartParityShapeRules.EnumerateOptions(config, 1).Single(x => IsIt(x.Shape));
+            ConfigNode part = config.CreateCopy();
+            Assert.True(PartParityShapeRules.Author(part, config, o));
+            Assert.Equal("True", GhostPartScale.FindModule(part, Shroud).GetValue("turdRecolor"));
+            ConfigNode colours = GhostPartScale.FindModule(part, "KSPTextureSwitch");
+            Assert.Equal(PartParityPaintRules.Colours, colours.GetValue("persistentData"));
+            PartParitySkinProof proof = PartParitySkinRules.NewProof(o, null, null);
+            colours.SetValue("persistentData", "1.0,0,1,0.50,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1");
+            Assert.Equal("painted-shroud", PartParitySkinRules.SnapshotSkin(part, proof));
+            colours.SetValue("persistentData", "1,1,1,0.5,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1");
+            Assert.NotEqual("painted-shroud", PartParitySkinRules.SnapshotSkin(part, proof));
+        }
+
         [Fact]
         public void ShapeKey_LeavesOutTheWingsShadowFields()
         {
@@ -272,7 +323,8 @@ namespace Parsek.Tests
         public void EveryShroudShapeIsOneTheGhostDraws()
         {
             int[] shells = { 1, 2, 3, 4, 6 };
-            ConfigNode config = Part(Module("ProceduralPart"), Module("ProceduralShapePill"), Module(Shroud), Module(Ring));
+            ConfigNode config = Part(Module("ProceduralPart"), Module("ProceduralShapePill"), Module(Shroud), Module(Ring),
+                Module("KSPTextureSwitch"));
             int seen = 0;
             foreach (PartParityShapeCase c in PartParityShapeRules.All)
             {
@@ -284,7 +336,7 @@ namespace Parsek.Tests
                 ConfigNode m = GhostPartScale.FindModule(part, Shroud);
                 Assert.Equal(m.GetValue("segments"), shells[int.Parse(m.GetValue("segmentIndex"))].ToString());
             }
-            Assert.Equal(4, seen);
+            Assert.Equal(5, seen);
         }
 
         [Fact]

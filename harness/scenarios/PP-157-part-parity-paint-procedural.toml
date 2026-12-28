@@ -1,0 +1,103 @@
+schema = 1
+id = "PP-157-part-parity-paint-procedural"
+tier = "operator"
+# PART GHOST PARITY OF PAINTED PARTS THAT ARE BUILT ON THE SPOT (todo TEXTURES-UNLIMITED-SUPPORT,
+# step 2), on the modded-paint install (harness/provision/profiles/modded-paint.toml).
+#
+# THREE LABELS. `pp157` (`skins=painted`) is every part of Procedural Parts, B9 Procedural Wings and
+# Decoupler Shroud in magenta, yellow and cyan (`PartParityPaintRules`). `pp157s` (`skins=shaped`) is
+# the parts of those mods and of Procedural Fairings in every shape: with Textures Unlimited a
+# reshaped tank or wing wears the mod's paintable set, and one decoupler has a painted shroud.
+# `pp157f` is the stock fairings with a gold set from ParsekTestPaint, closed and open.
+#
+# WHAT THE LOG PROVES. `ProceduralShape built` with `paint=` and the loud colours, once for a tank
+# and once for a wing: the hidden copy the ghost is made from wears them. The fairing line
+# (`GhostPaint made ... fairing=`) is NOT required: it appears only when the stock part starts its
+# fairing before its variant, which the first flight tells; if not, the real panels stay plain too.
+# `ProceduralShape failed` and `GhostPaint failed` anywhere fail the lane.
+#
+# GATES. The instrument gates gate; the part verdicts are REPORT-ONLY
+# (`[expectations.partParity] gating = false`).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-33's host and steps. (2) The
+# one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
+# flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-28).
+description = "Todo TEXTURES-UNLIMITED-SUPPORT, step 2: part ghost parity of painted Procedural Parts, B9 Procedural Wings and Decoupler Shroud parts, of their shapes and of painted stock fairings on modded-paint, beside their Parsek ghosts in LKO over three PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-paint"
+tags = ["part-parity", "ghost-visual", "modded-paint", "PP-157"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Painted, in the shape the mods place them.
+  { cmd = "PartParitySweep", args = { label = "pp157", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp157", op = "run", source = "ProceduralParts,B9_Aerospace_ProceduralWings,DecouplerShroud", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Reshaped: two time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp157s", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp157s", op = "run", source = "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp157s", op = "run", source = "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The stock fairings, closed and open.
+  { cmd = "PartParitySweep", args = { label = "pp157f", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp157f", op = "run", filter = "fairingSize*", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp157 op=run ok=true label=pp157 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp157 elapsed=[0-9.]+s label=pp157 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp157s op=run ok=true label=pp157s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp157s elapsed=[0-9.]+s label=pp157s done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp157f op=run ok=true label=pp157f done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp157f elapsed=[0-9.]+s label=pp157f done=true ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=ProceduralPart copy=#[0-9]+ ms=[0-9.]+ paint=tu;set0=[^ ]+\\[1,0,1,[^ ]+\\] kept=",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=Wing copy=#[0-9]+ ms=[0-9.]+ paint=tu;set0=[^ ]+\\[1,0,1,[^ ]+\\] kept=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "ProceduralShape failed part=",
+  "GhostPaint failed part=",
+]
+
+[runtime]
+# LoadGame 300, the warp 120, three resets of 120 s and four run steps of 540 s come to 2940 s;
+# the rest is the boot.
+budgetSeconds = 3120
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

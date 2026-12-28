@@ -107,6 +107,18 @@ namespace Parsek.Tests
             Assert.NotEqual(GhostPaintStore.StoreKey("tank", 1, keys[0]), GhostPaintStore.StoreKey("tank", 2, keys[0]));
         }
 
+        // Stock starts a part's modules in order: the fairing spawns its panels, the variant is applied, and
+        // the mod paints the panels it then finds.
+        [Fact]
+        public void FairingPanelsArePainted_OnlyWhenTheVariantIsAppliedAfterThem()
+        {
+            bool Painted(params string[] modules) => TexturesUnlimitedPaint.PanelsStandBeforeTheVariant(modules.ToList());
+            Assert.True(Painted("ModuleProceduralFairing", null, "ModulePartVariants", "TUPartVariant"));
+            Assert.False(Painted("ModulePartVariants", "ModuleProceduralFairing", "TUPartVariant"));
+            Assert.False(Painted("ModuleProceduralFairing", "TUPartVariant"));
+            Assert.False(Painted("ModulePartVariants", "TUPartVariant"));
+        }
+
         // ----- the sweep's painted cases -----
 
         private static bool Any(string set) => true;

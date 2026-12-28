@@ -11617,6 +11617,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
         "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
+        "PP-157-part-parity-paint-procedural.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT, step 2): Procedural Parts, B9 Procedural Wings and Decoupler Shroud in loud colours and in every shape, and stock fairings with a test set; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -23338,8 +23339,8 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
 
 
 class PartParityPaintLanesShapeTests(unittest.TestCase):
-    """PP-142 and PP-143 (todo TEXTURES-UNLIMITED-SUPPORT): painted ReStock parts standing still and
-    at work, report-only."""
+    """PP-142, PP-143 and PP-157 (todo TEXTURES-UNLIMITED-SUPPORT): painted ReStock parts standing still
+    and at work, and painted parts that are built on the spot, report-only."""
 
     LANES = {
         "PP-142-part-parity-paint-stowed.toml": {
@@ -23349,6 +23350,11 @@ class PartParityPaintLanesShapeTests(unittest.TestCase):
         "PP-143-part-parity-paint-moving.toml": {
             "pp143st": ({"states": "all", "skins": "painted"}, 3),
             "pp143fx": ({"fx": "all", "skins": "painted"}, 4)},
+        "PP-157-part-parity-paint-procedural.toml": {
+            "pp157": ({"source": "ProceduralParts,B9_Aerospace_ProceduralWings,DecouplerShroud", "skins": "painted"}, 1),
+            "pp157s": ({"source": "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings,DecouplerShroud",
+                        "skins": "shaped"}, 2),
+            "pp157f": ({"filter": "fairingSize*", "states": "all"}, 1)},
     }
     LOUD = "1,0,1,0.5,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1"  # PartParityPaintRules.Colours
 
@@ -23388,6 +23394,15 @@ class PartParityPaintLanesShapeTests(unittest.TestCase):
                           "MissingMethodException: x; the ghost keeps the default look")
                 self.assertTrue(any(re.search(p, failed) for p in contracts["forbidden"]))
                 hits = lambda text: sum(bool(re.search(p, text)) for p in contracts["required"])
+                if "pp157" in labels:
+                    # Built on the spot: the hidden copy the ghost is made from wears the colours.
+                    shape = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='x' pid=3 kind=%s copy=#7 "
+                             "ms=12.5 paint=tu;set0=Metal-Vanguard[%s];set1=Foil-Default[%s] kept=4")
+                    for kind in ("ProceduralPart", "Wing"):
+                        self.assertEqual(1, hits(shape % (kind, self.LOUD, self.LOUD)))
+                        self.assertEqual(0, hits(shape % (kind, "", "")))
+                    self.assertEqual(0, hits(shape.split(" paint=")[0] % "Wing" + " kept=4"))
+                    continue
                 self.assertEqual(1, hits(painted))
                 # The look the part comes with, and a paint that reached no mesh, prove nothing.
                 self.assertEqual(0, hits(painted.replace("_Paint", "_Default")))

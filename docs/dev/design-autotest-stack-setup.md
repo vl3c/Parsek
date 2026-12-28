@@ -619,9 +619,11 @@ base 50620. Lane PP-130.
 Unlimited 1.6.4.30 (the pin of `modded-usi`) and ReStock Recolour 1.00.005, configs and pictures that make
 most ReStock parts paintable: a profile of its own because the pack gives every such part new materials.
 The committed folder `gamedata/ParsekTestPaint` defines the Making History panel sets the pack names but
-leaves to the TURD pack.
+leaves to the TURD pack, and puts a gold set on two stock fairings. For lane PP-157 it also carries
+`modded-procedural`'s shaping mods and Decoupler Shroud, whose own paintable sets only show beside Textures
+Unlimited.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base 50740.
-Lanes PP-142 and PP-143.
+Lanes PP-142, PP-143 and PP-157.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder

@@ -53,6 +53,9 @@ namespace Parsek
         internal const string EnableMethod = "enable";
         internal const string DefaultColoursField = "maskColors";
         internal const string MaterialsField = "textureData";
+        internal const string FairingField = "stockFairing";
+        internal const string FairingModule = "ModuleProceduralFairing";
+        internal const string StockVariantModule = "ModulePartVariants";
         internal const string MaterialType = "KSPShaderTools.TextureSetMaterialData";
 
         private readonly List<KeyValuePair<PartModule, TexturesUnlimitedChoice>> switches
@@ -98,7 +101,45 @@ namespace Parsek
             return paint.LookKey == null ? null : paint;
         }
 
+        /// <summary>The key of the skins and colours alone, for a part whose own modules put them on
+        /// (<see cref="ProceduralPartCopy"/>).</summary>
+        internal static string SwitchLook(Part part, ConfigNode partNode)
+        {
+            TexturesUnlimitedPaint paint = For(part, partNode, null);
+            return paint == null ? null : KeyOf(paint.switches.ConvertAll(s => s.Value), new TexturesUnlimitedChoice[0], null);
+        }
+
+        /// <summary>
+        /// The reader for the panels of a stock fairing, or null when they keep the stock look. A
+        /// <c>TUPartVariant</c> with <c>stockFairing</c> writes its set on the panels the fairing has at the moment
+        /// the stock variant is applied: in flight in <c>ModulePartVariants.OnStart</c>, so only on a part whose
+        /// fairing module stands before it and has spawned them. It is the last to write: it listens for the
+        /// variant since <c>OnLoad</c>, the fairing since <c>OnStart</c>, and stock's <c>EventData.Fire</c> calls
+        /// the oldest listener last.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static TexturesUnlimitedPaint ForFairing(Part prefab, ConfigNode partNode, string variantName)
+        {
+            TexturesUnlimitedPaint paint = For(prefab, partNode, variantName);
+            if (paint == null) return null;
+            var names = new List<string>();
+            foreach (PartModule module in prefab.Modules) names.Add(module?.moduleName);
+            if (!PanelsStandBeforeTheVariant(names)) return null;
+            paint.switches.Clear();
+            paint.variants.RemoveAll(v => !(Field(v.Key, FairingField) is bool on && on));
+            paint.LookKey = KeyOf(new TexturesUnlimitedChoice[0], paint.variants.ConvertAll(v => v.Value), paint.variant?.Name);
+            return paint.LookKey == null ? null : paint;
+        }
+
         // ----- pure rules -----
+
+        /// <summary>Whether a part's fairing spawns its panels before its stock variant is applied: stock starts
+        /// the modules in their order on the part.</summary>
+        internal static bool PanelsStandBeforeTheVariant(List<string> moduleNames)
+        {
+            int fairing = moduleNames.LastIndexOf(FairingModule);
+            return fairing >= 0 && moduleNames.LastIndexOf(StockVariantModule) > fairing;
+        }
 
         /// <summary>What a <c>KSPTextureSwitch</c> shows: the saved set, else (a recording made before the mod
         /// was installed) the one the part loads with. Saved colours belong to the saved set.</summary>
@@ -208,15 +249,35 @@ namespace Parsek
             return find.Invoke(null, new object[] { setName });
         }
 
-        private static void Enable(object set, Transform root, string savedColours, GhostPaintCopy copy)
+        /// <summary>Writes the look on a fairing panel's own material (TUPartVariant.applyConfig): the first
+        /// MATERIAL of the set, whatever meshes it names.</summary>
+        internal void PaintPanel(Material panel)
+        {
+            foreach (KeyValuePair<PartModule, TexturesUnlimitedChoice> v in variants)
+            {
+                if (v.Value.SetName == null) continue;
+                object set = FindSet(v.Key, v.Value.ModelShader ? FindModelShaderSetMethod : FindSetMethod, v.Value.SetName);
+                if (set == null) continue;
+                object data = ((Array)ProceduralPartCopy.FieldOf(set.GetType(), MaterialsField).GetValue(set)).GetValue(0);
+                Call(data, "apply", panel, false);
+                Call(data, "applyRecoloring", panel, ColoursOf(set, v.Value.Colours));
+            }
+        }
+
+        private static void Call(object target, string method, params object[] args)
+            => (ProceduralPartCopy.MethodOf(target.GetType(), method, args)
+                ?? throw new MissingMethodException(target.GetType().Name, method)).Invoke(target, args);
+
+        private static Array ColoursOf(object set, string saved)
         {
             var own = (Array)ProceduralPartCopy.FieldOf(set.GetType(), DefaultColoursField).GetValue(set);
-            Array colours = savedColours == null ? own : ParseColours(own.GetType().GetElementType(), savedColours);
-            var args = new object[] { root, colours, false };
-            MethodInfo enable = ProceduralPartCopy.MethodOf(set.GetType(), EnableMethod, args)
-                ?? throw new MissingMethodException(set.GetType().Name, EnableMethod);
+            return saved == null ? own : ParseColours(own.GetType().GetElementType(), saved);
+        }
+
+        private static void Enable(object set, Transform root, string savedColours, GhostPaintCopy copy)
+        {
             Material[] before = copy.FirstMaterials();
-            enable.Invoke(set, args);
+            Call(set, EnableMethod, root, ColoursOf(set, savedColours), false);
             if (ReplacesMaterials(set)) copy.MarkReplaced(before);
         }
 

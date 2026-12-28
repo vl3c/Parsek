@@ -13,7 +13,7 @@ instanceDir = "automation/modded-procedural"   # created by CLONE
 # SerializationFix: both pinned. Decoupler Shroud needs SpaceTuxLibrary, which every modded-restock
 # install carries. KSPCommunityFixes, Harmony and ModuleManager: the dev install's.
 #
-# NO TWEAKSCALE, NO TEXTURES UNLIMITED (its paint on these parts is not drawn on ghosts) and no
+# NO TWEAKSCALE, NO TEXTURES UNLIMITED (these mods look different with it: modded-paint) and no
 # RealFuels.
 #
 # EVERY other key is modded-restock's, byte for byte in meaning, as on modded-planes.

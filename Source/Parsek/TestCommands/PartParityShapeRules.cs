@@ -87,6 +87,12 @@ namespace Parsek.TestCommands
                 "segments=1", "textureName=LogoHawk7", "shroudFlagURL=Squad/Flags/default")),
             Case("wide-ring", ProceduralPartKind.DecouplerShroud, Ring, 4.0, With(Ring + ".diameter=3.75", ShroudFields(
                 "topWidth=3.75", "botWidth=3.75", "height=1", "segmentIndex=1", "segments=2", "textureName=Orange"))),
+            // The recolour of a shroud texture, offered only with Textures Unlimited: its colours sit in the
+            // first texture switch of the part.
+            Case("painted-shroud", ProceduralPartKind.DecouplerShroud, Ring, 3.0, With(Ring + ".diameter=2.5", With(
+                TexturesUnlimitedPaint.SwitchModule + "." + TexturesUnlimitedPaint.ColoursKey + "=" + PartParityPaintRules.Colours,
+                ShroudFields("topWidth=2.5", "botWidth=2.5", "height=2", "segmentIndex=1", "segments=2",
+                    "textureName=Striped", "turdRecolor=True")))),
             // Procedural Parts' decoupler has the two pill shapes and no other. A length of 1 m keeps its top
             // node where the part config has it: on a part loaded from a save the mod hangs the shroud on that
             // node before Procedural Parts moves it, so a shorter one floats on the live part.
@@ -241,6 +247,7 @@ namespace Parsek.TestCommands
         private static bool Same(string a, string b)
         {
             if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return true;
+            if (a == PartParityPaintRules.Colours) return PartParityPaintRules.Same(a, b);
             return double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
                 && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out double y) && Math.Abs(x - y) < 1e-3;
         }

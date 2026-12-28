@@ -10,6 +10,10 @@ instanceDir = "automation/modded-paint"   # created by CLONE
 # this repository, defines them with stock pictures.
 # The part ghost parity lanes PP-142 and PP-143 photograph painted parts beside their ghosts.
 #
+# With them, for lane PP-157, modded-procedural's mods whose parts are built on the spot: Procedural
+# Parts, Procedural Fairings, B9 Procedural Wings and Decoupler Shroud. The first, the third and the
+# last bring paintable sets of their own, which only an install with Textures Unlimited has.
+#
 # The pack gives every part it knows new materials, so it does not belong on another install.
 #
 # EVERY other key is modded-restock's, byte for byte in meaning, as on modded-procedural.
@@ -80,12 +84,48 @@ required = true
 pin = "restockrecolour"
 reason = "Owner go 2026-12-28: ReStock Recolour 1.00.005, the paintable sets of ReStock's parts."
 
+[[optionalMods]]
+name = "ProceduralParts"
+required = true
+pin = "proceduralparts"
+reason = "Procedural Parts 2.8.0.0, painted tanks; lane PP-157."
+
+[[optionalMods]]
+name = "ProceduralFairings"
+required = true
+pin = "proceduralfairings"
+reason = "Procedural Fairings 6.8.1.0: has no paintable set, and must keep its look beside the mod; lane PP-157."
+
+[[optionalMods]]
+name = "B9ProceduralWings"
+required = true
+pin = "b9proceduralwings"
+reason = "B9 Procedural Wings (B9-PWings-Modified) 0.46.1, painted wings; lane PP-157."
+
+[[optionalMods]]
+name = "ROUtils"
+required = true
+pin = "routils"
+reason = "Required by Procedural Parts and Procedural Fairings."
+
+[[optionalMods]]
+name = "SerializationFix"
+required = true
+pin = "serializationfix"
+reason = "Required by ROUtils."
+
+[[optionalMods]]
+name = "DecouplerShroud"
+required = true
+pin = "decouplershroud"
+reason = "Decoupler Shroud 0.9.2, a painted shroud; lane PP-157."
+
 # Committed in this repository, not downloaded: copied from harness/provision/<repoFolder>.
 [[optionalMods]]
 name = "ParsekTestPaint"
 required = true
 repoFolder = "gamedata/ParsekTestPaint"
-reason = "The panel sets ReStock Recolour names and does not define (lane PP-142)."
+reason = "The panel sets ReStock Recolour names and does not define (lane PP-142), and a set on the stock fairings (PP-157)."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

@@ -1254,6 +1254,7 @@ namespace Parsek
                 if (appliedSkin == null)
                     appliedSkin = new GhostAppliedSkin();
                 appliedSkin.proceduralShape = true;
+                appliedSkin.paint = ProceduralPartCopy.PaintOf(prefab);
             }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
@@ -1397,7 +1398,7 @@ namespace Parsek
             if (skinnedCloned > 0)
                 added = true;
 
-            // Paint before every rule below: the mod puts it on as the part loads.
+            // Paint before every rule below: the mod puts it on as the part loads. A hidden copy wears its own.
             var paintedOver = new HashSet<Renderer>();
             IGhostPaintReader paint = proceduralShape
                 ? null : TexturesUnlimitedPaint.For(prefab, partNode, selectedVariantName);

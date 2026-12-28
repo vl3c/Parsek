@@ -154,7 +154,8 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   paintable one, and a variant-driven part on its last variant that names a set, all in magenta, yellow
   and cyan, so a ghost without the set or without the colours cannot match. Sets the install does not
   define are left out. `ghost` reads `loud` only when the look the builder put on at least one mesh
-  (`GhostAppliedSkin.paint`) holds every authored set and colour, else that look's key.
+  (`GhostAppliedSkin.paint`) holds every authored set and colour, else that look's key. A part built on
+  the spot wears the paint of its hidden copy. Its shapes come unpainted, but for `shape=painted-shroud`.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

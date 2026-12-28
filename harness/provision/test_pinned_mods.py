@@ -404,7 +404,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-procedural.toml"}, holders)
+        self.assertEqual({"modded-procedural.toml", "modded-paint.toml"}, holders)
 
     def test_the_nertea_engine_and_tank_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.

@@ -51,6 +51,7 @@ namespace Parsek
 
         internal const string ShapeNameKey = "shapeName";
         internal const string MirroredKey = "isClone";
+        internal const string LegacyTexturesKey = "forceLegacyTextures";
 
         // Saved beside the shape and not part of it: the wing's shadow copies of its own fields, and the
         // cost, mass and staging numbers.
@@ -140,7 +141,8 @@ namespace Parsek
         /// Names one built shape: the part and every saved field that shapes it, so two parts with one
         /// key look the same. Null when no module of <paramref name="kind"/> is saved on the part, and for a
         /// decoupler that has neither a shroud to draw nor a size of its own. A part of another kind that
-        /// has a shroud too (<see cref="ShowsShroud"/>) has it in its key.
+        /// has a shroud too (<see cref="ShowsShroud"/>) has it in its key, and one that Textures Unlimited
+        /// paints its skins and colours, because the hidden copy wears them.
         /// </summary>
         internal static string ShapeKey(ProceduralPartKind kind, string partName, ConfigNode partNode)
         {
@@ -156,7 +158,8 @@ namespace Parsek
             for (int i = 0; i < modules.Length; i++)
             {
                 string moduleName = modules[i].GetValue("name");
-                if (moduleName == ShroudModuleName ? !shroud : !ShapesPart(kind, moduleName)) continue;
+                if (moduleName == ShroudModuleName ? !shroud
+                    : moduleName != TexturesUnlimitedPaint.SwitchModule && !ShapesPart(kind, moduleName)) continue;
                 any |= KindOfModule(moduleName) == kind;
                 key.Append('|').Append(moduleName);
                 foreach (ConfigNode.Value v in modules[i].values)
@@ -165,6 +168,15 @@ namespace Parsek
             // The shroud stays the player's size on a part resized with a resize mod.
             if (shroud) key.Append("|size=").Append(GhostPartScale.ResolveFactor(partNode).ToString("R", CultureInfo.InvariantCulture));
             return any ? key.ToString() : null;
+        }
+
+        /// <summary>Whether a saved Procedural Parts part draws the mod's own textures over the paint of Textures
+        /// Unlimited: its "Legacy Textures" switch, which the mod takes as on for a part saved without it
+        /// (<c>ProceduralPart.OnLoad</c>).</summary>
+        internal static bool DrawsOverPaint(ConfigNode partNode)
+        {
+            ConfigNode tank = GhostPartScale.FindModule(partNode, PartModuleName);
+            return tank != null && (!tank.HasValue(LegacyTexturesKey) || IsTrue(tank, LegacyTexturesKey));
         }
 
         internal static bool IsShapeField(string field)

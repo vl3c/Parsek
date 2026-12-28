@@ -6,7 +6,7 @@ rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 202
 lanes flew 2026-12-21, a recorded flight flew 2026-12-25 (RCH-1). Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
 Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
-(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Textures Unlimited of rank 11, picked 2026-12-28: step 1 built, waits for its flights (section 10). In work since the owner's go of 2026-12-28:
+(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Textures Unlimited of rank 11, picked 2026-12-28: steps 1 and 2 built, wait for their flights (section 10). In work since the owner's go of 2026-12-28:
 the mods of section 9. The ranking below is the owner's order of 2026-12-16 (13:46Z to
 13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
@@ -92,7 +92,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
-| 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited: skins and paint built 2026-12-28, not flown yet | What is left of Textures Unlimited: small, then small to medium (section 10, steps 2 and 3) |
+| 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited: skins and paint, parts built on the spot and fairing panels built 2026-12-28, not flown yet | What is left of Textures Unlimited: small to medium (section 10, step 3) |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
 
 Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
@@ -317,8 +317,8 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 
-Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight". Step 1 is built and not flown
-yet (lanes PP-142 and PP-143). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
+Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight". Steps 1 and 2 are built and
+not flown yet (lanes PP-142, PP-143 and PP-157). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
 todo TEXTURES-UNLIMITED-SUPPORT.
 
 **Rule: a replay shows the skin and the paint the ship had at that moment of the flight.** A
@@ -339,12 +339,16 @@ spawns keeps its paint.
      written there and stays out of the store. Losket's marks go on last.
    - The rules copy a shared material before they change it, so a stored one is never written on.
    - The sweep's `skins=painted` (`PartParityPaintRules`) is where another paint mod's cases go.
-2. **Left over (small).** Stock fairing panels, B9 Procedural Wings and Procedural Parts with a set.
+2. **Parts built on the spot, and fairing panels (built 2026-12-28).** Procedural Parts, B9 Procedural
+   Wings, Decoupler Shroud and mirrored wheels: the mod's own module loads the paint on the hidden copy the
+   replay is made from. Stock fairing panels: a painted material, where the mod paints the real ones.
+   Compatibility notes, same section.
 3. **Paint changed in flight (small to medium).** The Lazy Painter mod can repaint a flying ship, and a
    pack may let a set be switched in flight (`canChangeInFlight`; no config read so far does). The
    recorder stores one event per finished repaint of a part, never a sample per frame, and the
    replay swaps to that look at that time, forwards and backwards. New recordings only. Read Lazy
-   Painter's source again, and settle the event's shape, before building.
+   Painter's source again, and settle the event's shape, before building. It is part event 56, and its data
+   names the mod whose paint it is, because Technicolor's may use it too.
 
 ## 11. JadeOfMaar's other packs, read 2026-12-28
 

@@ -156,7 +156,7 @@ namespace Parsek.TestCommands
         }
 
         // The mod writes the colours out again with its own number format.
-        private static bool Same(string wanted, string got)
+        internal static bool Same(string wanted, string got)
         {
             if (got == null) return false;
             if (wanted != Colours) return string.Equals(wanted, got, StringComparison.OrdinalIgnoreCase);
