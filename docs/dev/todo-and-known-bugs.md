@@ -154,7 +154,7 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
-## ~~BONVOYAGE-DRIVES-NOT-RECORDED: a rover the mod BonVoyage drives while nobody flies it stood still on its replay and then jumped~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 1.5.1.4; BUILT 2026-12-28, unit tests; the first flight of lane PP-131 recorded the drive, its replay cell was at fault and waits for a second flight]
+## ~~BONVOYAGE-DRIVES-NOT-RECORDED: a rover the mod BonVoyage drives while nobody flies it stood still on its replay and then jumped~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 1.5.1.4; BUILT 2026-12-28, unit tests, lane PP-131 live-proven the same day (`2026-12-28_2159`)]
 
 The mod moves unloaded ships along a path once per real second. What went wrong beside Parsek, and what is done now (`BonVoyageBridge`, `AwayDriveLog`, `AwayDriveInsert`; rules in `docs/parsek-flight-recorder-design.md` 5.4):
 

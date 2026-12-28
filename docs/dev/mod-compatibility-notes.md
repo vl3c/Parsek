@@ -253,7 +253,7 @@ BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the sou
 - **Not covered.** A supply route looks for its depot where the depot stood when the route was made, so do not send a route's depot on a drive (todo BONVOYAGE-DRIVES-NOT-RECORDED).
 - The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.
 
-**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, whose first flight recorded the drive; its replay cell waits for a second flight.
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`).
 
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 

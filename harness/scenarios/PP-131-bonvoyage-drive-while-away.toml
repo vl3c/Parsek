@@ -1,8 +1,8 @@
 schema = 1
 id = "PP-131-bonvoyage-drive-while-away"
 tier = "operator"
-# BonVoyage 1.5.1.4 (todo BONVOYAGE-DRIVES-NOT-RECORDED) on the install modded-background. Flown
-# once, red in the replay cell (docs/dev/autotest-status/2026-12-28-bonvoyage.md).
+# BonVoyage 1.5.1.4 (todo BONVOYAGE-DRIVES-NOT-RECORDED) on the install modded-background. Green
+# 2026-12-28 (docs/dev/autotest-status/2026-12-28-bonvoyage.md).
 #
 # HOST: `miner-rover-autopilot`: "Mining Rover RC" (pid 110406740), a crewless rover landed west of
 # the KSC, with the mod's autopilot part, and `Observer Probe` in low Kerbin orbit, which keeps
