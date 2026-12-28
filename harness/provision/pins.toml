@@ -1419,6 +1419,311 @@ downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
 
+# ---------------------------------------------------------------------------
+# Sterling Systems, launch pads, the Raidernick packs and smaller part packs (2026-12-28, todo
+# STERLING-AND-SMALL-PACKS), of modded-sterling, modded-raidernick and modded-usi. Every plugin in
+# them has public source; what Parsek follows of it was read. Each zip hashed to the digest CKAN records for it when it
+# was downloaded. None of their files is ever committed here. ModuleManager and B9PartSwitch copies
+# the zips bundle stay in the zips.
+# ---------------------------------------------------------------------------
+
+[sterlingcore]
+# Sterling Systems 0.7 (JadeOfMaar), the plugin (two-way solar panels and radiators), resources and tank types.
+# Configs CC-BY-SA-4.0, models and textures all rights reserved; it names no licence for the
+# plugin, whose source is public. Its nine zips share one GameData folder, so each pin owns its
+# own subfolders.
+# 684362 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Core_0.7.zip"
+sha256 = "a4b150d8253a02b62b718fe727ed5d4ab95cfde35d4732d99e357f5403b99038"
+gamedataFolders = ["SterlingSystems/Agency"]
+
+[sterlingcommunication]
+# Sterling Systems 0.7 (JadeOfMaar), fixed antennas.
+# 2848413 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Communication_0.7.zip"
+sha256 = "dc7e5ff54d75678780e676aefa7ce2da700ae909ed88341a9732b3f16b20e0dc"
+gamedataFolders = ["SterlingSystems/Communication"]
+
+[sterlingelectrics]
+# Sterling Systems 0.7 (JadeOfMaar), generators, fuel cells, solar panels.
+# 37093546 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Electrics_0.7.zip"
+sha256 = "fdca2d92807fd46037e8a5c8a0bba4fa1ac3d614ba89e1b3a48402e57bc9a1a5"
+gamedataFolders = ["SterlingSystems/Electrics", "SterlingSystems/ElectricsFuelCell", "SterlingSystems/ElectricsPhotoVoltaic"]
+
+[sterlingengines]
+# Sterling Systems 0.7 (JadeOfMaar), engines and thermal nozzles.
+# 44447196 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Engines_0.7.zip"
+sha256 = "f286e3691319510d62e08afd913b8980792a2f950a6e84da18a56e8b54a9fe4e"
+gamedataFolders = ["SterlingSystems/Engines", "SterlingSystems/EnginesAntimatter", "SterlingSystems/EnginesFission", "SterlingSystems/EnginesFusion", "SterlingSystems/EnginesThermalNozzle"]
+
+[sterlingstructural]
+# Sterling Systems 0.7 (JadeOfMaar), structural parts.
+# 5852913 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Structural_0.7.zip"
+sha256 = "779e9da210f9313ca21f0c1264814e03b6e96912f0a90ff3878d4ad23169f854"
+gamedataFolders = ["SterlingSystems/Structural"]
+
+[sterlingtankage]
+# Sterling Systems 0.7 (JadeOfMaar), tanks.
+# 13592645 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Tankage_0.7.zip"
+sha256 = "9192ba16e98010ad6db7c9f32220d16d2d62782f2570fdf71a66e46d9b51a823"
+gamedataFolders = ["SterlingSystems/Tankage"]
+
+[sterlingthermals]
+# Sterling Systems 0.7 (JadeOfMaar), reactors and radiators.
+# 63148941 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Thermals_0.7.zip"
+sha256 = "d78ae202fa18505dcc04e55ea79d31340b91df986db2be6cf0af832d6c9aae82"
+gamedataFolders = ["SterlingSystems/Thermals", "SterlingSystems/ThermalsExotic", "SterlingSystems/ThermalsPower"]
+
+[sterlingutilities]
+# Sterling Systems 0.7 (JadeOfMaar), converters, printers and excavators.
+# 31994730 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Utilities_0.7.zip"
+sha256 = "56ccb2e4efb9e90f7466523cced5be60048a9842f5bdcc3c489aaf5bbed6ccfd"
+gamedataFolders = ["SterlingSystems/Utilities", "SterlingSystems/UtilitiesConstruction"]
+
+[sterlingworldpower]
+# Sterling Systems 0.7 (JadeOfMaar), large ground solar panels, antennas and turbines.
+# 53024661 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_WorldPower_0.7.zip"
+sha256 = "df00a0ed669c8cd7158c868979d2bb7f3ac7f9bf4f86722c75b3c9823f72fb24"
+gamedataFolders = ["SterlingSystems/WorldPower"]
+
+[communityresourcepack]
+# Community Resource Pack 112.0.1 (UmbraSpaceIndustries), its own release: resource definitions only.
+# CC-BY-NC-SA-4.0. 36328 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/CommunityResourcePack/releases/download/v112.0.1/CommunityResourcePack_112.0.1.zip"
+sha256 = "e6c264137c391bd96b2cdd996b163ec4d7f200eccee0b2555edaf8bae19db2ed"
+gamedataFolders = ["CommunityResourcePack"]
+
+[modularlaunchpads]
+# AlphaMensae's Modular Launch Pads 2.9.1: launch towers, stands and swing arms. CC-BY-NC-SA-4.0. This
+# pin also owns the StagedAnimation 2.0 (KSP-RO) and CommunityCategoryKit its zip bundles.
+# 56192047 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.9.1"
+downloadUrl = "https://github.com/AlphaMensae/Modular-Launch-Pads/releases/download/2.9.1/ModularLaunchPads_v2.9.1.zip"
+sha256 = "ff7931a094437a661432ed4fc4998462b7157caa0c289e3086176247fc18a958"
+gamedataFolders = ["ModularLaunchPads", "StagedAnimation", "CommunityCategoryKit"]
+
+[fueltanksplus]
+# Fuel Tanks Plus 2.2.1.1. CC-BY-NC-SA.
+# 10011880 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/FuelTanksPlus/releases/download/2.2.1.1/FuelTanksPlus-1.12.5-2.2.1.1.zip"
+sha256 = "7281d5f2d50af4b7c6caa53738ce6c695891a2b5e7f7629610abc69fe74c7aa7"
+gamedataFolders = ["FuelTanksPlus"]
+
+[munarindustries]
+# Munar Industries Fuel Tank Expansion 0.9.7.1. CC-BY-NC-SA-4.0.
+# 9343608 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.7.1"
+downloadUrl = "https://github.com/linuxgurugamer/ModularFuelTankExpansion/releases/download/0.9.7.1/FuelTankExpansion-1.12.0-0.9.7.1.zip"
+sha256 = "71b41d1fecf08c7eb8e99b760471dd90e262dc209629fd7acece6b697c0de09f"
+gamedataFolders = ["MunarIndustries"]
+
+[rationalresourcesparts]
+# Rational Resources Parts 3.9 (JadeOfMaar): the part folder of the zip only. MIT.
+# 43920192 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.9"
+downloadUrl = "https://github.com/JadeOfMaar/RationalResources/releases/download/3.9/RationalResources-3.9.zip"
+sha256 = "edcc1fc28be81896274fada9ff8c14937d16fce3cf38341b78a52ae9b4367d5a"
+gamedataFolders = ["RationalResourcesParts"]
+
+[knes]
+# Knes 1.9.9: European rockets and spacecraft. CC-BY-NC-ND-4.0. Needs Waterfall.
+# 105142628 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.9.9"
+downloadUrl = "https://github.com/AstroWell/Knes/releases/download/v1.9.9/Knes_1.9.9.zip"
+sha256 = "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe"
+gamedataFolders = ["Knes"]
+
+[bdanimationmodules]
+# BDAnimationModules 0.6.7.1 (Raidernick), the plugin of the seven packs below. CC-BY-SA-2.0. Its folder
+# is named BahaSP.
+# 125521 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.7.1"
+downloadUrl = "https://github.com/raidernick/BDAnimationModules/releases/download/v0.6.7.1/BDanim_v0.6.7.1.zip"
+sha256 = "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef"
+gamedataFolders = ["BahaSP"]
+
+[rnsovietrockets]
+# Raidernick Soviet Rockets 3.11. CC-BY-NC-ND-3.0.
+# 121685636 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.11"
+downloadUrl = "https://github.com/KSP-RO/SovietRockets/releases/download/v3.11/RN_Soviet_Rockets_v3.11.zip"
+sha256 = "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc"
+gamedataFolders = ["RN_Soviet_Rockets"]
+
+[rnusrockets]
+# Raidernick US Rockets 1.5.0. CC-BY-NC-ND-3.0.
+# 148075081 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.0"
+downloadUrl = "https://github.com/KSP-RO/USRockets/releases/download/v1.5.0/RN_US_Rockets_v1.5.0.zip"
+sha256 = "e66ba74b6348bfd03b4c2a1d6f28a632021ec4c278faf2da086125dbc3135ef0"
+gamedataFolders = ["RN_US_Rockets"]
+
+[rnsovietspacecraft]
+# Raidernick Soviet Spacecraft 1.8.9. CC-BY-NC-ND-3.0.
+# 103182291 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.9"
+downloadUrl = "https://github.com/KSP-RO/SovietSpacecraft/releases/download/v1.8.9/RN_SovietSpacecraft_v1.8.9.zip"
+sha256 = "4ac9a376122ce243a4d821a1240dff8dd67f1ff205a2a63de4ccdbbaa3e0486d"
+gamedataFolders = ["RN_Soyuz"]
+
+[rnsalyutstations]
+# Raidernick Salyut Stations 3.8. CC-BY-NC-ND-3.0.
+# 37414140 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.8"
+downloadUrl = "https://github.com/KSP-RO/SalyutStations/releases/download/v3.8/RN_SalyutStations_v3.8.zip"
+sha256 = "35086234951855d639979a61a6b7bea3ced33ec5a563d1cbed791299f5032b50"
+gamedataFolders = ["RN_Salyut"]
+
+[rnskylab]
+# Raidernick Skylab 1.8.7. CC-BY-NC-ND-3.0.
+# 7573072 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.7"
+downloadUrl = "https://github.com/KSP-RO/Skylab/releases/download/v1.8.7/RN_Skylab_v1.8.7.zip"
+sha256 = "ee853477752093610f0b1d699fecf024db78e463c2fbf2756b89313f6912010f"
+gamedataFolders = ["RN_Skylab"]
+
+[rnsovietprobes]
+# Raidernick Soviet Probes 3.5. CC-BY-NC-ND-3.0.
+# 42080591 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.5"
+downloadUrl = "https://github.com/KSP-RO/SovietProbes/releases/download/v3.5/RN_Soviet_Probes_v3.5.zip"
+sha256 = "d1d6d3e3e74c78000ac7dc082292c0570b699a414bdac43271657bb52b902fcb"
+gamedataFolders = ["RN_Soviet_Probes"]
+
+[rnusprobes]
+# Raidernick US Probes 0.88. CC-BY-NC-ND-3.0.
+# 139165935 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.88"
+downloadUrl = "https://github.com/KSP-RO/USProbesPack/releases/download/v0.88/RN_US_Probes_v0.88.zip"
+sha256 = "a964aecb118d8d83f549e11c3de3a113aaa1c0a1e60ffdcaef610c72028b71d4"
+gamedataFolders = ["RN_US_Probes"]
+
+[fasa]
+# FASA 7.2.7 (the KSP-RO release): Mercury, Gemini and Apollo parts. CC-BY-SA.
+# 93330738 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "7.2.7"
+downloadUrl = "https://github.com/KSP-RO/FASA-RO/releases/download/v7.2.7/FASA_v7.2.7.zip"
+sha256 = "47474881ca5b643bc4495416f1be37ccf97cfb983eba05e39e3d4096380ac52c"
+gamedataFolders = ["FASA"]
+
+[asteroidrecycling]
+# Asteroid Recycling Technologies 112.0.1. Code and configs GPL-3.0, models and textures all rights
+# reserved, as for the next three. The core parts it bundles come from [freighttransport].
+# 53745493 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/ART/releases/download/v112.0.1/ART_112.0.1.zip"
+sha256 = "b1afe43f1ce36fcbf55819e64797238cafba903e31eecc0fdca037b373de42c8"
+gamedataFolders = ["UmbraSpaceIndustries/ART"]
+
+[malemuterover]
+# Malemute Rover 112.0.1.
+# 37475051 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/Malemute/releases/download/v112.0.1/Malemute_112.0.1.zip"
+sha256 = "ceb12e352b646b7bf9445fa9d2c17b5bfd0078426f519af085a0c4c73c0d96df"
+gamedataFolders = ["UmbraSpaceIndustries/Malemute"]
+
+[usinuclearrockets]
+# USI Nuclear Rockets 112.0.1.
+# 54643417 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/NuclearRockets/releases/download/v112.0.1/NuclearRockets_112.0.1.zip"
+sha256 = "56fcf81aa8a64f9553a60560b395745fb7c832495fbd99d812c51d9212f74090"
+gamedataFolders = ["UmbraSpaceIndustries/NuclearRockets"]
+
+[soundingrockets]
+# USI Sounding Rockets 112.0.1.
+# 4240793 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/SoundingRockets/releases/download/v112.0.1/SoundingRockets_112.0.1.zip"
+sha256 = "7dc0e9cdf2df9fed0d157520c23241b122c9f5215ce2e86f56d0f05da01447c0"
+gamedataFolders = ["UmbraSpaceIndustries/SoundingRockets"]
+
+[animateddecouplers]
+# Animated Decouplers 1.5.0 (Starwaster). CC-BY-SA-4.0. With it the two payload fairings of Sounding
+# Rockets open as they decouple.
+# 6828 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.0"
+downloadUrl = "https://github.com/Starwaster/AnimatedDecouplers/releases/download/v1.5.0/AnimatedDecouplers_v1.5.0.zip"
+sha256 = "41feed4ae9628a2170adf0185383417370d9828f915a3be34c4feb4e21805493"
+gamedataFolders = ["AnimatedDecouplers"]
+
 [deepfreeze]
 # DeepFreeze Updated 1.33.0.3 (linuxgurugamer): kerbals frozen in cryo parts (todo
 # DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). CC-BY-NC-SA-4.0, so its files are never committed here.
