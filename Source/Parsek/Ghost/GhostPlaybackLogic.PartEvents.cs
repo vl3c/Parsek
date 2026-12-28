@@ -435,8 +435,7 @@ namespace Parsek
                         ApplyConverterEvent(state, evt, trajectoryStartUT));
                     break;
                 // S4: all six EVA members share one applier so the plume gate lives in one
-                // place. The RAGDOLL pair is recorded and applied but renders no POSE - it
-                // gates the plume and marks the timeline (see PartEventType.EvaRagdollStarted).
+                // place. The RAGDOLL pair gates the plume; the limp body itself is an EvaMotion.
                 case PartEventType.EvaJetpackDeployed:
                 case PartEventType.EvaJetpackStowed:
                 case PartEventType.EvaJetpackThrustStarted:
@@ -450,6 +449,11 @@ namespace Parsek
                         ApplyEvaStateWithOutcome(
                             state, evt.eventType, allowTransientEffects, evt.ut, currentUT,
                             trajectoryStartUT));
+                    break;
+                // Drawn every frame by GhostKerbalAnimator from the event list itself.
+                case PartEventType.EvaMotionChanged:
+                    tally.Record(evt.eventType, GhostPartEventSurface.Eva, evt.partPersistentId,
+                        GhostPartEventOutcome.DeferredToDriver);
                     break;
                 case PartEventType.ThermalAnimationHot:
                     tally.Record(
@@ -2176,6 +2180,10 @@ namespace Parsek
                 ? FlagReplayOutcome.Spawned
                 : FlagReplayOutcome.Failed;
         }
+
+        /// <summary>Would the walk above plant this flag: none stands there and the player removed none?</summary>
+        internal static readonly Func<FlagEvent, bool> ReplayWouldPlant =
+            evt => RemovedReplayFlags.FindBlocking(evt) < 0 && !FlagExistsAtPosition(evt, false);
 
         /// <summary>
         /// Pure: is a standing flag of the given name, at the given squared distance from the event's

@@ -217,6 +217,12 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 - Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
 - Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
 
+## KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; OPEN, needs the owner's go]
+
+- Five seconds after a flight starts, KOE 0.18.5 (`StockDormantPartTextures`) unloads the large textures of Squad and expansion parts that are on no vessel, empties the slot on the prefab's material and brings the texture back only when stock asks for it: `ProtoPartSnapshot.Load`, `GameDatabase.GetTexture` / `GetModel` and their variants, `ModulePartVariants.ApplyVariant`. No option turns it off.
+- A ghost built after that takes the prefab's `sharedMaterials` or a copy of them (`GhostVisualBuilder.AddPartVisuals`, `GhostAssetOwner.Copy`), which asks for nothing. A copied material never gets the texture back. Ghosts already shown at that moment keep theirs. Parts that ReStock redraws are not affected.
+- **Fix, if wanted:** before a ghost part is built, ask the game database for the part's models (`GetModelPrefab`), which restores them, only with KOE loaded. Notes: `mod-compatibility-notes.md` "Kerbal OverEngineering".
+
 ## CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; OPEN]
 
 - `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
@@ -257,6 +263,15 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 - Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then takes an attitude along the path (`ParsekFlight.GhostPositioning.cs`, `TryResolveOrbitalAnchorPose` -> `ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset is turned by the difference to the real one.
 - The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre. The later sections, with a mothership of known attitude, are right too.
 - Fix: draw from `bodyFixedFrames` when the anchor's attitude is not recorded. To check with it: a loop, where the offset is what keeps two ghosts together.
+
+---
+
+## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+
+- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
+- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
+- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
+- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
 
 ---
 

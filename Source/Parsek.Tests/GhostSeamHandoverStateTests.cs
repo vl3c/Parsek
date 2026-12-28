@@ -179,6 +179,9 @@ namespace Parsek.Tests
             { "heldPartVisualVariant", Decision.Reset },
             { "heldPartBuildFailed", Decision.Reset },
             { "heldPartShownSampleUT", Decision.Reset },
+            // Found again on the next frame: the rigs are components of the ghost that moves.
+            { "ghostKerbals", Decision.Reset },
+            { "kerbalAlone", Decision.Reset },
             { "hadVisibleRenderersLastFrame", Decision.Reset },
             { "appearanceCount", Decision.Reset },
             { "initialRelativeActivationHiddenPrimed", Decision.Reset },
