@@ -102,6 +102,18 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## KRASH-PRACTICE-JOINS-THE-TIMELINE: a practice flight of the mod KRASH is committed like a real one [FOUND 2026-12-28 by reading the mod's source, stock and our code after the owner's question, not seen in the game; mod support; OPEN, needs the owner's go]
+
+- KRASH (`mod-compatibility-notes.md` "KRASH") ends a practice by loading its own save from before it. No revert is armed, so the load is `InSessionOther` and memory's recordings and ledger stay, with the practice committed on the way out (`ParsekFlightMergeFlow.CommitTreeSceneExit`, then the auto-commit outside flight). It replays, spawns its ship, holds or kills its kerbals and pays its rewards. A quit in mid-practice ends the same way at the next start.
+- By reading, a rarer case loses the restore itself: when the player switched to another ship in the practice and changed nothing there, leaving auto-discards that visit and `SceneExitInterceptor.SafeWritePersistent` writes the practice world over the `persistent` file KRASH has just restored, which the editor then loads.
+- Shape of a fix (one PR, a second cause for the existing off-timeline state of `design-teleport-test-mode.md`):
+  1. A load whose `KRASHPersistent` node has `shelterSimulationActive = True` puts Parsek off the timeline: nothing recorded, booked, replayed or held. The marker is in the save, so a restart and a quit in mid-practice are covered.
+  2. The return is an unmarked save in the same folder, which `OffTimelineMode.DecideLoad` already reads as `ReturnToTimeline` and loads cold, so nothing of the practice stays, the ship's price KRASH paid in included.
+  3. KRASH's price for the practice gets a name of its own for each practice (`ModMoneyScope`), so a rewind keeps it and a second practice is not taken for the first. Parsek must not move the funds between the return and KRASH's exact comparison; to be measured.
+  4. A line of its own instead of the teleport wording, unit tests, and one lane: a practice with a milestone, ended, then timeline, funds and roster equal to before except the price; one cell with a quit in mid-practice.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
