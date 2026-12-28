@@ -1854,6 +1854,7 @@ namespace Parsek
             if (inertForGameMode)
                 return; // never subscribed, never became Instance (S9 game-mode gate)
             Instance = null;
+            BorrowedFocus.Reset("flight-destroy");
             PostPhysicsPoseCache.Clear();
             TimeJumpManager.DropPendingPlacement("scene-change");
             // #267: clear the static restore-reentrancy guard. The restore coroutines
@@ -2130,6 +2131,9 @@ namespace Parsek
             farWatch?.Tick();
         }
 
+        /// <summary>A mod lifted this ship and set it down again: its recording goes on from here.</summary>
+        internal void OnShipReleasedByMod(uint pid) => backgroundRecorder?.ResumeAfterModHold(pid);
+
         void OnVesselSwitchingForFarWatch(Vessel from, Vessel to)
         {
             // First: the hand-over reads stock's own camera.
@@ -2141,7 +2145,7 @@ namespace Parsek
         /// <summary>The far-watch entry inputs (design 8.3 pending windows, scene and vessel).</summary>
         internal FarWatchEntryInputs BuildFarWatchEntryInputs(int recordingIndex, bool alreadyActive, bool follow)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool ghostResolvable = recordingIndex >= 0 && recordingIndex < committed.Count
                 && committed[recordingIndex] != null
@@ -2166,6 +2170,7 @@ namespace Parsek
                 TimeJumpPlacementArmed = TimeJumpManager.HasPendingPlacement,
                 TimeJumpPlacementWatched = TimeJumpManager.HasWatchedPlacement,
                 RestoringActiveTree = restoringActiveTree,
+                FocusBorrowed = BorrowedFocus.IsLent || BorrowedFocus.HoldsShips,
                 ShipPhysicsHold = active != null && active.HoldPhysics,
                 ReFlyActive = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null,
                 GhostResolvable = ghostResolvable,
@@ -2389,6 +2394,9 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+
+        /// <summary>A far watch runs, or the hand-back after it still has work on the player's ship.</summary>
+        internal bool FarWatchHoldsPlayerShip => farWatch != null && (farWatch.IsRunning || farWatch.HandbackIsUnfinished);
         /// <summary>A near or far watch drives the flight camera: no other mod may take it.</summary>
         internal bool HoldsFlightCameraForWatch => (watchMode != null && watchMode.IsWatchingGhost) || IsFarWatchRunningForWatch;
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
@@ -2510,7 +2518,7 @@ namespace Parsek
 
             // Also propagate to pending split recorder — joint break may have already
             // moved recorder to pendingSplitRecorder (making recorder null)
-            if (pendingSplitRecorder != null && v == FlightGlobals.ActiveVessel
+            if (pendingSplitRecorder != null && v == BorrowedFocus.FlownVessel()
                 && !pendingSplitRecorder.VesselDestroyedDuringRecording)
             {
                 pendingSplitRecorder.VesselDestroyedDuringRecording = true;
@@ -2529,7 +2537,7 @@ namespace Parsek
                 hasActiveTree: activeTree != null,
                 isRecording: recorder != null && recorder.IsRecording,
                 vesselDestroyedDuringRecording: recorder != null && recorder.VesselDestroyedDuringRecording,
-                isActiveVessel: v == FlightGlobals.ActiveVessel,
+                isActiveVessel: v == BorrowedFocus.FlownVessel(),
                 shouldDeferForTree: shouldDefer,
                 treeDestructionDialogPending: treeDestructionDialogPending);
 

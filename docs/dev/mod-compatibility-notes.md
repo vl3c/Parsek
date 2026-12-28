@@ -265,8 +265,33 @@ vessel's ranges (PhysicsRangeExtender writes larger load / unload / pack / unpac
 each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Prefix on
 `Vessel.Load` that refuses a ghost map vessel whatever its ranges say, with one Verbose
 `Refused Vessel.Load for ghost map vessel` line per ghost; a mod that calls `Vessel.Load`
-itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
-the part, turns off its colliders and renderers. Not checked on a modded install yet.
+itself is refused the same way. The refusal also zeroes the ranges again, so stock asks once per
+range change and not every frame. If a load still happens, `GhostVesselLoadedInertPatch` hardens
+the part, turns off its colliders and renderers.
+
+## Physics Range Extender
+Supported since 1.0.7 (jrodrigv, Unlicense; read at 1.22.0, source commit 7abbcd4; the released DLL is the one in the
+repository byte for byte, which decompiles to the same code as a build of the source). Todo
+PHYSICS-RANGE-EXTENDER-SUPPORT. With the mod absent none of the patches is applied and nothing below runs.
+
+What the mod does, at its default of 100 km: it writes new `vesselRanges` on every vessel whenever one is created, loaded, unpacked or switched to; raises the
+`FloatingOrigin` threshold to 1.2 times the range; moves the flight camera's near clip plane out by the distance to the active ship; and, for a landed ship that loads
+more than 2.5 km away, makes that ship the active vessel for about two seconds so that KSP builds the ground under it, lifts it, lets it down and gives the focus back.
+
+- **The focus jump is no ship switch.** Read as one, it ended the recording of the ship the player flies, voided a supply run being proven and could start a recording on the
+  far ship. `Patches/PhysicsRangeExtenderPatches.cs` brackets the mod's one method that moves the focus (`TerrainExtender.FixedUpdate`), and `BorrowedFocus` says what a focus change
+  means: borrowed, returned, or taken by the player (a switch he makes meanwhile is an ordinary switch, and so is a focus the mod does not give back). Every recorder and flight site that means "the ship he flies" reads `BorrowedFocus.FlownVessel()`; raw `ActiveVessel` stays where stock itself computes for the active vessel.
+- **A lifted ship's recording stands still.** While the mod holds a ship for its ground, the background recorder takes no sample of it and no rails change, and catches up when the mod lets go (`BackgroundRecorder.ModHold.cs`). A supply route finds its depot by its id, not by its landed state, so a lifted depot is still the depot.
+- **The long range is off while the camera is away** from the player's ship: in a far watch from its start to its return, and in a Mission Rewatch. The camera drone is far from everything, so ships would load around it and the mod would take the focus from it. The mod's own steps are skipped; its settings and its file are never written, and a mod the player switched off stays off. After a far watch the range comes back only when the hand-back is finished (ground under the ship, settle check, warp rate; `FarWatchController.HandbackIsUnfinished`), so that the mod's focus jump cannot interrupt it.
+  This cannot lose a ship: the ship check counts every ship by the range in force at the start (`FarWatchShipSafety.IsExposed`), so a ship flying in air that only the long range keeps alive refuses the watch, as one near the player's ship always did. A spent stage with no crew and no control is let go, by the same rule as without the mod. Landed ships past stock's range unload and come back after the watch.
+- **A far watch waits for the jump.** It is refused with `pending-borrowed-focus` while the mod has the focus (about 2 s) or still holds a ship: it lets a ship down at 0.4 m/s from one ship's size up, so a tall ship takes up to about a minute. A Warp to that moves the player's orbiting group beside a replay is refused while the focus is lent.
+- **The near clip plane is Parsek's while a replay is watched.** The mod measures it from the player's ship, which cut off a watched ship close to the camera.
+
+Nothing to change (read): replays keep their 2.3 / 2.5 km limits for a relative place, because they come from the recording and not from the load range; a loaded far ship is sampled as `parsek-flight-recorder-design.md` 7.2 says; dropped stages are still recorded for 60 s and their crash is taken from the live ship; a route writes a loaded depot through its live parts; a time jump carries every loaded ship.
+
+Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. One small far ship costs nothing measurable: 6.34 ms a frame without it, 6.36 ms with it (PP-98, 2026-12-28). The mod's window sets the range and has an off switch.
+
+**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording) and PP-99 (far watch) on `modded-range`, both green 2026-12-28.
 
 ## Magico13's small mods, read on 2026-12-28
 Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
@@ -857,7 +882,7 @@ Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and 
 **Status:** read from the source, not flown; the time jump is xUnit-proven (`ConverterJumpPolicyTests`).
 
 ## Infernal Robotics Next - hinges, rotators and pistons
-Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
+Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions (next section). All names and rules are in `Recording/InfernalRoboticsServo.cs`.
 
 A Breaking Ground servo turns a transform inside its part. An Infernal Robotics servo (`ModuleIRServo_v3`) moves the servo PART and everything attached below it against its parent, along or about its `axis`, and draws one half of its own mesh back so that half stays with the parent.
 
@@ -867,9 +892,44 @@ A Breaking Ground servo turns a transform inside its part. An Infernal Robotics 
 - On the ghost the servo gets a joint frame at the part's snapshot pose. The part and all parts below it follow that frame through the machinery of the stock servos (`ServoFollowerPlanner`).
 - A locked, stalled or free servo needs nothing of its own: `commandedPosition` is what the mod itself places the parts by.
 
-Known gaps. A servo in rotor mode is recorded as positions four times a second for as long as it spins, not as a speed: a fast one looks wrong and its recording grows. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part has no parent to move against and stands still. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The latching parts of IR-ConnectionSystem were not tested. The old Infernal Robotics (`MuMechToggle`) is another module and is not covered.
+Rotor mode (`RoboticSpin`). A servo in rotor mode turns up to about 500 times a minute, which four angles a second cannot show. It is recorded as a speed (`RoboticSpinRate`, signed turns a minute) with the angle where it starts and where it comes to rest. Below 60 a minute the angle is written again whenever a replay would be 10 degrees off, and after a gap in the recording. The replay's angle depends on the time alone (`SpinAngleAt`), so it is the same after a jump in time, on a replay that starts in the middle, and in the second half of a cut recording.
 
-**Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
+Known gaps. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part stands still, as in the game: it has no parent to move against. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The old Infernal Robotics (`MuMechToggle`) is another module and is not covered (owner, 2026-12-28).
+
+**Status:** xUnit-proven (`InfernalRoboticsServoTests`, `RoboticSpinTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle. Both flown again 2026-12-28 with the packs below installed, same results. Rotor mode: a cell of `InfernalArms`, lane PP-101, green 2026-12-28.
+
+## Infernal Robotics Next - ConnectionSystem, Canadarm and Kinematics
+Todo INFERNAL-ROBOTICS-CONNECTION-PACKS. IR-ConnectionSystem 1.0.13, DockingFunctions 1.0.11, IR-Canadarm 1.0.3 and IR-Kinematics 1.0.307, read 2026-12-28 from their source; the released DLLs were decompiled and agree on every name Parsek uses.
+
+- **ConnectionSystem** brings the latching end of an arm (`ModuleIRLEE`), the grapple fixture it takes hold of (`ModuleIRGF`), a berthing ring (`ModuleIRBM`) and a magnet / grasper (`ModuleIRAttachment`).
+- **Canadarm** is part configs and models: servos, latching ends and fixtures of the kinds above. Its licence does not allow copies, so none of its files are in this repository.
+- **Kinematics** is a window that works out the joint angles for a wanted hand position and sends them through the servo API. No parts, no saved data: the joints it moves are recorded like any other. Nothing to build.
+
+Docks. None of the three ports derives from `ModuleDockingNode`, but their dock is stock's: `Part.Couple`, a `DockedVesselInfo` on each side in `vesselInfo`, the partner in `dockedPartUId`, the same save keys. `Recording/DockingPortModules.cs` is the one place that knows the four port modules. "Captured" and "Latched" hold two ships together with a physics joint and stay two ships, as a KAS pipe does.
+
+| Where | What it does with these ports |
+|---|---|
+| `ConnectionProducerClassifier` | a latching end on a fixture, and two berthing rings, are a dock of kind `DockingPort`, so a supply route accepts the stop |
+| `RouteEndpointPartScope` | cuts a docked visitor off at such a seam, so cargo goes to the station's own tanks |
+| `DockingPortSeparation` | a clicked Undock of two ports joined in the editor counts as an undock, not as staging; these ports let go at the end of the frame, so the note holds half a second |
+| `FarWatchPathGatherer` | a far watch waits while a port of the player's ship is capturing another, as with stock ports |
+| `VesselSpawner` | a port whose partner is not on the spawned ship is set free, as for stock ports |
+
+The arm that walks. Docked at both ends, it lets go of one. `DockingHelper.UndockVessels` then keeps ONE ship: it turns the arm's part tree round and attaches it by the end that still holds. No undock event fires, but one attach joint breaks inside the call. The recorder used to read that break as a decoupling, and the arm vanished from the replay. Now:
+
+- `Patches/DockingHelperUndockPatch.cs` marks the call, and a joint break inside it is no part event.
+- It records one `DockedEndSwitched` (`Recording/DockedEndSwitch.cs`): the part that holds from now on, the part it holds on to, the part that let go, and how the first stands on the second.
+- The ghost keeps the part tree of its snapshot. The links that let go cut it into bodies, and the recorded links say where each body stands: after the last joint write of a frame every body is moved as one so that its holding part stands as recorded (`GhostPlaybackLogic.DockedEnds`). The same joint angles now swing the other end, and a module the arm put down stays where it was put.
+
+Known gaps, none worth its own code today:
+
+- `ModuleIRAttachment` takes hold of any part, and the mod itself forgets the docked ship on the next load. A route refuses such a stop (kind `Unknown`); the replay shows the parts right.
+- The status lamps on the latching parts keep the colour of the snapshot.
+- A lamp or camera stuck to the side of a servo rides the servo part. After a walk the mod turns that part with its other half, so the lamp should change halves in the game and not on the replay. Read from the source, not seen in the game.
+- A rewind that removes the ship an arm was latched to leaves the arm's end waiting for a partner that is gone; the mod's own menu frees it.
+- HabTech2's arms get these ports from a patch of ConnectionSystem. The two are not on one test install together, so that pair is read, not flown.
+
+**Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
 
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.

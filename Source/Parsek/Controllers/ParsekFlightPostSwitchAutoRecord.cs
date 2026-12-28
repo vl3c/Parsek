@@ -1800,8 +1800,8 @@ namespace Parsek
         /// </summary>
         internal void HandleDeferredAutoRecordEva()
         {
-            bool hasActiveVessel = FlightGlobals.ActiveVessel != null;
-            if (hasActiveVessel && CameraDrone.Is(FlightGlobals.ActiveVessel))
+            bool hasActiveVessel = BorrowedFocus.FlownVessel() != null;
+            if (hasActiveVessel && CameraDrone.Is(BorrowedFocus.FlownVessel()))
             {
                 ParsekLog.VerboseRateLimited("FarWatch", "deferred-autorecord-eva-drone",
                     "HandleDeferredAutoRecordEva: skipped while the far-watch camera drone is active");
@@ -1811,10 +1811,10 @@ namespace Parsek
                 host.pendingAutoRecord,
                 host.IsRecording,
                 hasActiveVessel,
-                activeVesselIsEva: hasActiveVessel && FlightGlobals.ActiveVessel.isEVA))
+                activeVesselIsEva: hasActiveVessel && BorrowedFocus.FlownVessel().isEVA))
                 return;
 
-            uint activePid = FlightGlobals.ActiveVessel?.persistentId ?? 0u;
+            uint activePid = BorrowedFocus.FlownVessel()?.persistentId ?? 0u;
             string invalidHeadReason;
             if (!ParsekFlight.CanStartRecorderWithActiveTreeHead(host.activeTree, activePid, out invalidHeadReason))
             {

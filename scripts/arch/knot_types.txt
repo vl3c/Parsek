@@ -430,6 +430,9 @@ RoundLaunch                             cut 1
 Route                                   cut 4
 RouteAnalysisEngine                     core
 RouteBackingMission                     core
+RouteBaseGate                           core
+RouteBasePlace                          core
+RouteBaseReadings                       core
 RouteBuildOutcome                       cut 4
 RouteBuilder                            core
 RouteCadence                            core

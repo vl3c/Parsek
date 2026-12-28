@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    SCN-1, TRJ-1, KER-1, EVS-1) is modded-restock
+    PP-100, PP-101, SCN-1, TRJ-1, KER-1, EVS-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -307,9 +307,10 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
              "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
              "infernalroboticsnext", "irconnectionsystem", "dockingfunctions",
+             "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact"]
+             "impact", "shabby", "conformaldecals"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -647,6 +648,31 @@ class ModdedTerrainProfileTests(unittest.TestCase):
             provlib.plan_pinned_mod_install(names, plugins), plugins))
         self.assertEqual(["000_KSPBurst/com.unity.burst@1.7.4.zip"], provlib.pinned_mod_missing_entries(
             provlib.plan_pinned_mod_install(names[:5], compiler), compiler))
+
+
+class ModdedRangeProfileTests(unittest.TestCase):
+    """modded-range (todo PHYSICS-RANGE-EXTENDER-SUPPORT, lanes PP-98 and PP-99) is stock-minimal plus
+    EXACTLY Physics Range Extender."""
+
+    def test_it_adds_exactly_physics_range_extender_to_stock_minimal(self):
+        def load(name):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                return tomllib.load(fh)
+        sm, mr = load("stock-minimal.toml"), load("modded-range.toml")
+        self.assertEqual(["physicsrangeextender"], [o.get("pin") for o in mr["optionalMods"]])
+        self.assertTrue(mr["optionalMods"][0]["required"])
+        self.assertEqual("modded-range", mr["name"])
+        self.assertEqual("automation/modded-range", mr["instanceDir"])
+        for key in set(sm) | set(mr):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mr.get(key), key)
+
+    def test_the_pin_carries_ckans_digest_and_one_install_holds_it(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pin = tomllib.load(fh)["physicsrangeextender"]
+        self.assertEqual(("1.22.0", "96cfacac37cddcd188ca1018d463941e769268168082ac514833a8bf1801d5f6"),
+                         (pin["version"], pin["sha256"]))
+        self.assertIsNone(provlib.validate_pinned_mod_pin("physicsrangeextender", pin))
 
 
 class ModdedDiscoveryProfileTests(unittest.TestCase):

@@ -734,6 +734,11 @@ name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
 
+[[type]]
+name = "Parsek.GhostDecalCopies"
+default = "process"
+reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
@@ -1680,6 +1685,16 @@ members = "process: the reflection handles of the mod's types, null without the 
 nextSampleRealtime = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
 orders = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
 driving = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+
+[[type]]
+name = "Parsek.BorrowedFocus"
+default = "scene"
+reason = "the focus Physics Range Extender borrows for about two seconds and the ships it lifts; Reset drops them when the flight scene goes"
+
+[[type]]
+name = "Parsek.Patches.PhysicsRangeExtenderClipPatch"
+default = "scoped"
+reason = "true while a replay is watched, written again on every camera step of the mod"
 
 [[type]]
 name = "Parsek.FerramChuteRead"
