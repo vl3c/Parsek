@@ -130,6 +130,10 @@ namespace Parsek.TestCommands
         /// <summary>"Jettison" on a shroud: the event is named the same on stock's
         /// <c>ModuleJettison</c> and on Decoupler Shroud's <c>ModuleDecouplerShroud</c>.</summary>
         Jettison,
+        /// <summary>Any other button of the part's right-click menu, by its event name
+        /// (<c>event=</c>): one a mod adds to the part itself or to a module of its own
+        /// (DeepFreeze's "Freeze &lt;kerbal&gt;", USI's <c>CryoFreeze</c>).</summary>
+        Menu,
         /// <summary>Paints a part with Textures Unlimited's own methods (<see cref="RepaintPress"/>).</summary>
         Repaint,
     }
@@ -261,6 +265,13 @@ namespace Parsek.TestCommands
     /// on the named part's CONTAINER, which hands over everything the part holds in one press
     /// (gates and tail as <c>takedata</c>, plus <c>container-not-found</c>).</para>
     ///
+    /// <para><c>menu</c> presses the part-menu event named <c>event=</c> (exact, ordinal
+    /// <c>BaseEvent.name</c>), on the named part itself or on one of its modules, when it is
+    /// live. It is for the buttons mods add; a stock button keeps its own token, whose gates it
+    /// would skip. No <c>event=</c> is <c>event-arg-missing</c>, one on another button
+    /// <c>event-arg-unexpected</c>, and an event that is not there or not live
+    /// <c>event-unavailable</c>.</para>
+    ///
     /// <para><b>Packed vessels.</b> Nothing here refuses a PACKED (on-rails) vessel: it is still
     /// loaded and its part modules and events still exist, so a press in rails warp runs the same
     /// KSPEvent a player's PAW click runs then. Stock applies it at once (the converter's
@@ -270,7 +281,7 @@ namespace Parsek.TestCommands
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
-    /// takedata|collectall|takeall|jettison|repaint [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// takedata|collectall|takeall|jettison|menu|repaint [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -416,6 +427,8 @@ namespace Parsek.TestCommands
         /// whose button to press, on a part that carries several (an EVA kerbal: the surface sample
         /// and every experiment of the EVA kit).</summary>
         internal const string ExperimentKey = "experiment";
+        /// <summary>Required on <c>menu</c>, refused elsewhere: the <c>BaseEvent.name</c> to press.</summary>
+        internal const string EventKey = "event";
         internal const string AllKey = "all";
         internal const string ExpectSnapshotKey = "expectSnapshot";
         internal const string RecKey = "rec";
@@ -455,6 +468,7 @@ namespace Parsek.TestCommands
         internal const string CollectAllToken = "collectall";
         internal const string TakeAllToken = "takeall";
         internal const string JettisonToken = "jettison";
+        internal const string MenuToken = "menu";
         internal const string RepaintToken = "repaint";
 
         /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
@@ -513,7 +527,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
-            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, RepaintToken,
+            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, MenuToken, RepaintToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -560,6 +574,8 @@ namespace Parsek.TestCommands
         internal const string ConverterNotFoundReason = "partaction-converter-not-found";
         internal const string ExperimentArgUnexpectedReason = "partaction-experiment-arg-unexpected";
         internal const string ExperimentNotFoundReason = "partaction-experiment-not-found";
+        internal const string EventArgMissingReason = "partaction-event-arg-missing";
+        internal const string EventArgUnexpectedReason = "partaction-event-arg-unexpected";
         internal const string PartAmbiguousReason = "partaction-part-ambiguous";
         internal const string EventUnavailableReason = "partaction-event-unavailable";
         internal const string ExperimentNoDataReason = "partaction-experiment-no-data";
@@ -645,6 +661,8 @@ namespace Parsek.TestCommands
             "partaction-collect-not-active-vessel",
             "partaction-experiment-arg-unexpected",
             "partaction-experiment-not-found",
+            "partaction-event-arg-missing",
+            "partaction-event-arg-unexpected",
         };
 
         /// <summary>The post-call ERROR vocabulary.</summary>
@@ -692,6 +710,7 @@ namespace Parsek.TestCommands
                 case CollectAllToken: kind = PartActionKind.CollectAll; return null;
                 case TakeAllToken: kind = PartActionKind.TakeAll; return null;
                 case JettisonToken: kind = PartActionKind.Jettison; return null;
+                case MenuToken: kind = PartActionKind.Menu; return null;
                 case RepaintToken: kind = PartActionKind.Repaint; return null;
                 default: return ButtonArgInvalidReason;
             }
@@ -731,6 +750,7 @@ namespace Parsek.TestCommands
                 case PartActionKind.CollectAll: return CollectAllToken;
                 case PartActionKind.TakeAll: return TakeAllToken;
                 case PartActionKind.Jettison: return JettisonToken;
+                case PartActionKind.Menu: return MenuToken;
                 case PartActionKind.Repaint: return RepaintToken;
                 default: return "unknown";
             }
@@ -935,6 +955,15 @@ namespace Parsek.TestCommands
                 return ExperimentArgUnexpectedReason;
             }
             return null;
+        }
+
+        /// <summary>Parses <c>event=</c>: required on the menu button, refused on any other.</summary>
+        internal static string ParseEvent(string raw, PartActionKind kind, out string eventName)
+        {
+            eventName = kind == PartActionKind.Menu && !string.IsNullOrEmpty(raw) ? raw : null;
+            if (kind == PartActionKind.Menu)
+                return eventName == null ? EventArgMissingReason : null;
+            return string.IsNullOrEmpty(raw) ? null : EventArgUnexpectedReason;
         }
 
         /// <summary>The <c>experiment=</c> gate, asked before the candidate gate: an id no

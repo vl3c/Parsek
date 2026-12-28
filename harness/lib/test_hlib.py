@@ -19404,6 +19404,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
                       text)
         self.assertIn("if (experimentId != null && kind != PartActionKind.Experiment)", text)
         self.assertEqual(("experiment",), hlib.PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT)
+        # The menu button's required event name.
+        self.assertIn('internal const string EventKey = "%s";' % hlib.PARTACTION_EVENT_KEY, text)
+        self.assertEqual(("menu",), hlib.PARTACTION_BUTTONS_ACCEPTING_EVENT)
+        self.assertIn("if (kind == PartActionKind.Menu)", text)
         # The inspect-only snapshot args: keys, the true/false parse, inspect alone.
         self.assertIn('internal const string ExpectSnapshotKey = "%s";'
                       % hlib.PARTACTION_EXPECT_SNAPSHOT_KEY, text)
@@ -19424,7 +19428,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
-                  "JettisonToken", "RepaintToken")
+                  "JettisonToken", "MenuToken", "RepaintToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -19576,6 +19580,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                        "partaction-part-arg-missing", "partaction-pid-arg-invalid",
                        "partaction-converter-arg-unexpected", "partaction-all-arg-invalid",
                        "partaction-experiment-arg-unexpected",
+                       "partaction-event-arg-missing", "partaction-event-arg-unexpected",
                        "partaction-all-arg-unexpected", "partaction-expect-snapshot-arg-invalid",
                        "partaction-snapshot-arg-unexpected", "partaction-expect-snapshot-needs-rec",
                        "partaction-rec-arg-invalid", "partaction-tolerance-arg-invalid"):
@@ -19609,6 +19614,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
                                    "experiment": "evaScience"}))
         self.assertIn("partaction-experiment-arg-unexpected",
                       v(0, {"button": "deploy", "part": "x", "experiment": "evaScience"})[0])
+        freeze = {"button": "menu", "part": "CRY-1300Freezer", "event": "Freeze Bob Kerman"}
+        self.assertEqual([], v(0, freeze))
+        self.assertIn("partaction-event-arg-missing", v(0, dict(freeze, event=""))[0])
+        self.assertIn("partaction-event-arg-unexpected", v(0, dict(freeze, button="deploy"))[0])
         self.assertIn("partaction-button-arg-missing", v(0, {})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "Undock"})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "stage"})[0])
@@ -19701,7 +19710,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         # all= is the string "true", on every button but undock / decouple / controlfrom.
         for button in hlib.PARTACTION_BUTTONS_ACCEPTING_ALL:
             with self.subTest(all_on=button):
-                self.assertEqual([], v(0, {"button": button, "part": "MiniDrill", "all": "true"}))
+                args = {"button": button, "part": "MiniDrill", "all": "true"}
+                if button in hlib.PARTACTION_BUTTONS_ACCEPTING_EVENT:
+                    args["event"] = "Freeze Bob Kerman"
+                self.assertEqual([], v(0, args))
         self.assertEqual([], v(0, {"button": "deploy", "part": "MiniDrill", "all": ""}))
         self.assertEqual([], v(0, {"button": "radiatoroff", "part": "radPanelSm", "all": "true"}))
         self.assertEqual([], v(0, {"button": "startconverter", "part": "MiniISRU",

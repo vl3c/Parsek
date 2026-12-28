@@ -1111,6 +1111,14 @@ namespace Parsek
                     crew++;
                     if (kerbal.LostInStock) lost++;
                 }
+                foreach (string name in vesselOf.Keys)
+                {
+                    // Off the crew list while DeepFreeze has him frozen.
+                    ProtoCrewMember pcm = HighLogic.CurrentGame.CrewRoster[name];
+                    if (pcm == null || !FrozenCrewReader.LooksFrozen(pcm.type, pcm.rosterStatus)) continue;
+                    rows.Add(BuildRosterKerbal(pcm, vesselOf, evaCrew));
+                    crew++;
+                }
                 foreach (ProtoCrewMember pcm in HighLogic.CurrentGame.CrewRoster.Applicants)
                 {
                     if (pcm == null || string.IsNullOrEmpty(pcm.name)) continue;
@@ -1150,8 +1158,9 @@ namespace Parsek
                 Trait = pcm.trait ?? "",
                 AssignedVesselName = vessel,
                 AssignedVesselIsEva = vessel != null && evaCrew != null && evaCrew.Contains(pcm.name),
-                LostInStock = pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
-                    || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing
+                // Dead or Missing and aboard a ship: frozen by a mod.
+                LostInStock = vessel == null && (pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
+                    || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing)
             };
         }
 
@@ -1170,12 +1179,16 @@ namespace Parsek
             {
                 var all = FlightGlobals.Vessels;
                 if (all == null) return map;
+                FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
                 for (int v = 0; v < all.Count; v++)
                 {
                     Vessel vessel = all[v];
                     if (vessel == null) continue;
                     if (GhostMapPresence.IsGhostMapVessel(vessel.persistentId)) { ghosts++; continue; }
                     vessels++;
+                    if (frozen != null)
+                        foreach (string name in frozen.Aboard(vessel))
+                            map[name] = vessel.vesselName ?? "";
                     var vesselCrew = vessel.GetVesselCrew();
                     if (vesselCrew == null) continue;
                     for (int c = 0; c < vesselCrew.Count; c++)

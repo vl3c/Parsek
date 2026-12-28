@@ -5562,8 +5562,8 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison|repaint>
-[part=<part name>]
+jettison|menu|repaint>
+[part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
@@ -5681,6 +5681,13 @@ tail are `takedata`'s (`partaction-takedata-not-eva`, `dataBefore= dataAfter=`, 
 without a container is `partaction-container-not-found`, one holding nothing `partaction-event-unavailable`. Stock asks
 no confirmation on this route, so `takedata-needs-confirm` never applies. No distance check, as on `takedata`: stock
 shows the button within the container's `storageRange` only, so a lane presses it from the ladder.
+
+**Menu (2026-12-28, the frozen kerbal lane).** `button=menu part=<name> event=<event name>` presses the
+live part-menu event whose `BaseEvent.name` is exactly that, on the part's own event list or on one of its
+modules: the buttons mods add (DeepFreeze puts `Freeze <kerbal>` and `Thaw <kerbal>` on the part, USI's
+`CryoFreeze` is a module event). `event=` is REQUIRED on `menu` (`partaction-event-arg-missing`) and
+refused elsewhere (`partaction-event-arg-unexpected`); an event that is not there or not live is
+`partaction-event-unavailable`. Stock buttons keep their own tokens, whose gates this one does not have.
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the

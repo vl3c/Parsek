@@ -168,6 +168,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
+# of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
 # parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -179,7 +181,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
-                                      "modded-background", "modded-paint")
+                                      "modded-background", "modded-cryo", "modded-paint")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1148,7 +1150,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)
+    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -4943,6 +4945,7 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
 # decouple / controlfrom; `pid=` is OPTIONAL with Recover's grammar. `expectSnapshot=` (true |
 # false), `rec=` (a recording id) and `tolerance=` (a decimal >= 0) are for inspect only;
 # expectSnapshot=true needs rec=, and rec= / tolerance= need expectSnapshot=true.
+# `event=` (a BaseEvent.name) is REQUIRED on menu and refused on every other button.
 # `partPid=` (any button) is OPTIONAL with the same uint grammar as `pid=`; `resource=` is
 # REQUIRED on transfer and refused on every other button.
 PARTACTION_VERB = "PartAction"
@@ -4965,12 +4968,14 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall", "jettison", "repaint",
+    "collectall", "takeall", "jettison", "menu", "repaint",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
 PARTACTION_BUTTONS_ACCEPTING_CONVERTER: Tuple[str, ...] = ("startconverter", "stopconverter")
 PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT: Tuple[str, ...] = ("experiment",)
+PARTACTION_EVENT_KEY = "event"
+PARTACTION_BUTTONS_ACCEPTING_EVENT: Tuple[str, ...] = ("menu",)
 PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
@@ -5002,6 +5007,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
     "partaction-collect-not-active-vessel",
     "partaction-experiment-arg-unexpected", "partaction-experiment-not-found",
+    "partaction-event-arg-missing", "partaction-event-arg-unexpected",
 )
 
 
@@ -5048,6 +5054,19 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
             "seam answers REJECTED partaction-experiment-arg-unexpected"
             % (index, PARTACTION_EXPERIMENT_KEY,
                " / ".join(PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT), act))
+    raw_event = step_args.get(PARTACTION_EVENT_KEY)
+    has_event = raw_event is not None and str(raw_event) != ""
+    if act is not None and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES:
+        if str(act) in PARTACTION_BUTTONS_ACCEPTING_EVENT and not has_event:
+            errors.append(
+                "driver.steps[%d].args.%s: button=%s REQUIRES it; the seam answers REJECTED "
+                "partaction-event-arg-missing" % (index, PARTACTION_EVENT_KEY, act))
+        elif str(act) not in PARTACTION_BUTTONS_ACCEPTING_EVENT and has_event:
+            errors.append(
+                "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+                "seam answers REJECTED partaction-event-arg-unexpected"
+                % (index, PARTACTION_EVENT_KEY,
+                   " / ".join(PARTACTION_BUTTONS_ACCEPTING_EVENT), act))
     raw_all = step_args.get(PARTACTION_ALL_KEY)
     if raw_all is not None and str(raw_all) != "" and "${" not in str(raw_all):
         # Step args are wire-encoded with str(value), so a TOML bool `true` is sent as `True`,
@@ -16135,6 +16154,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-part-arg-missing": "driver-arg",
     "partaction-converter-arg-unexpected": "driver-arg",
     "partaction-experiment-arg-unexpected": "driver-arg",
+    "partaction-event-arg-missing": "driver-arg",
+    "partaction-event-arg-unexpected": "driver-arg",
     "partaction-experiment-not-found": "driver-arg",
     "partaction-all-arg-invalid": "driver-arg",
     "partaction-all-arg-unexpected": "driver-arg",
@@ -17339,6 +17360,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-resource-arg-unexpected",
     "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-experiment-arg-unexpected",
+    "partaction-event-arg-missing",
+    "partaction-event-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",
