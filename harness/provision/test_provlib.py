@@ -263,6 +263,39 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
                              "modded-realchute differs from modded-restock at %r" % key)
 
 
+class ModdedFerramProfileTests(unittest.TestCase):
+    """modded-ferram (todo FERRAM-CHUTES-AND-FLAPS, lanes FERR-1, FERR-2, PP-88, PP-90) is
+    modded-restock plus EXACTLY Ferram's pin and the two it needs, appended after
+    modded-restock's own optional mods, and never beside RealChute."""
+
+    ADDED = ["kspburst", "scaleredist", "ferram"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_ferram_adds_exactly_ferram_and_its_dependencies(self):
+        mr = self._load("modded-restock.toml")
+        mf = self._load("modded-ferram.toml")
+        n = len(mr["optionalMods"])
+        self.assertEqual(mr["optionalMods"], mf["optionalMods"][:n])
+        self.assertEqual(self.ADDED, [o["pin"] for o in mf["optionalMods"][n:]])
+        self.assertTrue(all(o["required"] for o in mf["optionalMods"][n:]))
+        for name in ("ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll"):
+            self.assertIn(name, mf["devSourcedMods"])
+
+    def test_modded_ferram_matches_modded_restock_everywhere_else(self):
+        mr = self._load("modded-restock.toml")
+        mf = self._load("modded-ferram.toml")
+        self.assertEqual("modded-ferram", mf["name"])
+        self.assertEqual("automation/modded-ferram", mf["instanceDir"])
+        for key in set(mr) | set(mf):
+            if key in ("name", "instanceDir", "optionalMods"):
+                continue
+            self.assertEqual(mr.get(key), mf.get(key),
+                             "modded-ferram differs from modded-restock at %r" % key)
+
+
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
     SCN-1, TRJ-1, KER-1, EVS-1) is modded-restock
@@ -312,7 +345,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
 
 class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
-    PP-35), modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50),
+    PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
+    PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
@@ -328,7 +362,7 @@ class PartPackProfileTests(unittest.TestCase):
                            "kspcommunitypartmodules"],
         "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
-                              "routils", "serializationfix"],
+                              "routils", "serializationfix", "decouplershroud"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
@@ -343,7 +377,7 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
                            "DeployableEngines", "SystemHeat", "Waterfall",
                            "CommunityResourcePack", "Firefly", "FireflyAPI"},
-        "modded-procedural": {"ROUtils", "000_SerializationFix"},
+        "modded-procedural": {"ROUtils", "000_SerializationFix", "SpaceTuxLibrary"},
         "modded-stations": {"htRobotics", "HabTechProps", "Benjee10_sharedAssets",
                             "CommunityResourcePack"},
         "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",

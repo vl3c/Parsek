@@ -39,6 +39,12 @@ namespace Parsek.Tests
         }
 
         // Stand-ins with the mods' saved field names (public fields, as KSPFields are).
+        internal class DecouplerShroudStub : PartModule
+        {
+            public bool shroudEnabled;
+            public bool jettisoned;
+        }
+
         internal class HabitatStub : PartModule
         {
             public bool Deployed;
@@ -269,6 +275,30 @@ namespace Parsek.Tests
             module.fairingEnabled = true;
             module.isJettisoned = true;
             Assert.Equal(ModPartStateRead.On, entry.ReadState());
+        }
+
+        // Decoupler Shroud's module is on every decoupler, most of them without a shroud.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ADecouplerShroud_IsRecordedOnceWhenThrown_AndNeverForABareDecoupler(bool background)
+        {
+            var bare = Module<DecouplerShroudStub>("ModuleDecouplerShroud");
+            Side none = background ? BackgroundSide(MakeVessel("decoupler", bare)) : ActiveSide(MakeVessel("decoupler", bare));
+            none.Poll(1010.0);
+            none.Poll(1020.0);
+            Assert.Empty(none.Events());
+
+            var shroud = Module<DecouplerShroudStub>("ModuleDecouplerShroud");
+            shroud.shroudEnabled = true;
+            Vessel v = MakeVessel("decoupler", shroud);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            side.Poll(1010.0);
+            shroud.jettisoned = true;
+            side.Poll(1020.0);
+            side.Poll(1021.0);
+            Assert.Equal(new[] { (PartEventType.ShroudJettisoned, 1020.0) },
+                side.Events().Select(e => (e.eventType, e.ut)));
         }
 
         [Theory]

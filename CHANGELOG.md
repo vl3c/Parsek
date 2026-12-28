@@ -16,6 +16,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
+  gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
@@ -58,6 +60,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
+  with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
   camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
@@ -132,6 +136,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
+  a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 - **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
@@ -168,6 +174,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
+  stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 - **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
