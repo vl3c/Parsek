@@ -9,7 +9,7 @@
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
 # 405 leaks in 5 modules.
-# Pinned from Parsek.dll 2026-12-27
+# Pinned from Parsek.dll 2026-12-28
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
@@ -40,7 +40,7 @@ modules = [
     { name = "Recording", headless = false, methods = 4933, reachMethods = 1056, directMethods = 688, instructions = 382033, reachInstructions = 122723, directInstructions = 73003 },
     { name = "Logistics", headless = false, methods = 1940, reachMethods = 374, directMethods = 109, instructions = 171897, reachInstructions = 57122, directInstructions = 16005 },
     { name = "MapRender", headless = false, methods = 888, reachMethods = 141, directMethods = 59, instructions = 37838, reachInstructions = 13050, directInstructions = 7049 },
-    { name = "Rewind", headless = false, methods = 1512, reachMethods = 323, directMethods = 124, instructions = 129966, reachInstructions = 44832, directInstructions = 14483 },
+    { name = "Rewind", headless = false, methods = 1513, reachMethods = 323, directMethods = 124, instructions = 130017, reachInstructions = 44853, directInstructions = 14484 },
     { name = "Crew", headless = false, methods = 425, reachMethods = 100, directMethods = 73, instructions = 34279, reachInstructions = 12507, directInstructions = 7250 },
     { name = "Rendering", headless = false, methods = 220, reachMethods = 52, directMethods = 32, instructions = 17625, reachInstructions = 7745, directInstructions = 3570 },
     { name = "Display", headless = false, methods = 400, reachMethods = 96, directMethods = 73, instructions = 35360, reachInstructions = 17129, directInstructions = 14868 },
