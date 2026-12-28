@@ -48,9 +48,10 @@ namespace Parsek.Patches
         // What the gauges show beside what the camera itself does.
         private static void LogShown(AltitudeTumbler altimeter, Vessel drone)
         {
-            ParsekLog.VerboseRateLimited(Tag, "watch-gauges", () =>
+            LentVesselFields.TryRead(out WatchedShipReadings ship);
+            // Keyed by the source, so a changed one prints at once.
+            ParsekLog.VerboseRateLimited(Tag, "watch-gauges-" + ship.From, () =>
             {
-                LentVesselFields.TryRead(out WatchedShipReadings ship);
                 SpeedDisplay speed = SpeedDisplay.Instance;
                 return string.Format(CultureInfo.InvariantCulture,
                     "gauges show the watched ship: altimeter={0:F1} mode={1} shipAlt={2:F1} shipHeight={3:F1} vertical={4:F1} {5} speed='{6}' throttle={7:F2} onSurface={8} from={9} cameraAlt={10:F1} cameraVertical={11:F1}",

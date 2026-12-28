@@ -425,7 +425,11 @@ namespace Parsek
                 && host.WatchedGhostStateForFarWatch(index)?.dockedHold == null
                 && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec)))
             {
-                if (!CoastOverSeam(index, rec, playbackUT))
+                // Over a seam (at most a second) the last reading stands: beside a landed ship the
+                // drone coasts above it, not on its path.
+                if (CoastOverSeam(index, rec, playbackUT))
+                    shipSampled = shipSampledBefore;
+                else
                     HoldPastRecordingEnd(index, rec, playbackUT);
                 return false;
             }
