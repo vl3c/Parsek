@@ -1387,7 +1387,7 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies or Kerbal Konstructs method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"
@@ -1398,6 +1398,22 @@ reason = "the depth one draw of the mod's site window opened at, closed by the p
 name = "Parsek.AddedBuildings"
 default = "process"
 reason = "the installed mod's name lookup, set once when its patches are applied"
+
+[[type]]
+name = "Parsek.CrewRecoveryScope"
+default = "scoped"
+reason = "open while stock recovers one ship and pays for its crew, closed by the patches' Finalizers"
+
+[[type]]
+name = "Parsek.StrategyStockCallScope"
+default = "scoped"
+reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
+
+[[type]]
+name = "Parsek.Patches.StrategiaCompat"
+reason = "Strategia's money scopes; ModMoneyScope holds the open one"
+[type.fields]
+plainReasons = "process: weak table keyed by live strategy effects; a load builds new effects"
 
 [[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
