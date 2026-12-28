@@ -46,6 +46,8 @@ Not released yet.
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
+- **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and
+  the real ship is back. (RENAMED-DRILL-STOPS-AFTER-A-REPLAY)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**

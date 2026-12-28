@@ -33,15 +33,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## RENAMED-DRILL-STOPS-AFTER-A-REPLAY: with a mod that renames the stock drills, a miner put back after its recording can stop mining [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mod support, low; OPEN]
+## ~~RENAMED-DRILL-STOPS-AFTER-A-REPLAY: a miner with a mod's own ground drills can stop mining when it is put back after its recording~~ [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mods, low; FIXED 2026-12-28, unit tests]
 
-- `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It finds them by the exact module name `ModuleResourceHarvester`.
-- WBIResources (needed by MOLE and Pathfinder) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they are passed over and stay off.
-- Fix: take every subclass of `ModuleResourceHarvester`, as `ConverterJumpPolicy.IsConverterModuleName` does for converters, and match a drill by its own module name.
+- `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It found them by the exact module name `ModuleResourceHarvester`.
+- WBIResources (needed by MOLE and Pathfinder) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they were passed over and stayed off. MKS drills are `USI_Harvester`, a subclass too, with the same ground check (`ImpactTransform` set). Karbonite's are the same class but leave `ImpactTransform` out, so stock never switches them off for it and they were not affected.
+- Fix: a harvester is known by its type (`IsHarvesterModuleName`, `IsHarvesterType`), in the ship's snapshot, in the save and on the live ship. Asteroid and comet drills derive from `BaseDrill` directly and have no ground check. Tests: `SpawnedHarvesterRestoreTests`.
 
 ---
 
-## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; OPEN, no go to build yet]
+## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; owner go 2026-12-28: first part of the Wild Blue support, after the current bug fixes; OPEN]
 
 - Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger files no row for either reason, and the next update books the change as a nameless `StockPoolAdjustment` on that date.
 - After a rewind the station is back at the earlier time and earns the same science again, while the old row still comes back on its date.
@@ -50,7 +50,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; OPEN, no go to build yet]
+## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; owner go 2026-12-28, with WILD-BLUE-LAB-SCIENCE-TWICE; OPEN]
 
 - `ConverterJumpPolicy` moves only stock's `lastUpdateTime`, so that a jump is not production time. `WBIOmniConverter` (WBIResources) and `WBIResourceConverter` (WBIScience, the base of the experiment laboratory) count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
 - Fix: move `cycleStartTime` of both too, on loaded ships, unloaded ships and ships put back after a jump.
@@ -66,7 +66,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE and Pathfinder, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; OPEN, no go to build yet]
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE and Pathfinder, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28: second part of the Wild Blue support; OPEN]
 
 - Wet workshops (`WBIWetWorkshop`): tank and workshop are drawn at once, and the conversion in flight is not recorded.
 - Station and drydock lights (`MOLEModuleLight`) and the lamps of Pathfinder and Mk-33 (`WBILight`, `WBIGaslight`) stay dark. The Skylab solar panel (`WBIModuleMirroredSolarPanel`) shows both sides.
