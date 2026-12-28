@@ -98,7 +98,7 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 
 - **Ids of a caught booster.** Carry the old to new part ids into `LHZHookProbe.receiverId`, `LHZNetController.hookRopePairs` and `animatedExtraHookIds`, and the flight id map into `sourceRootFlightId`, beside `RemapDockRecordUids` in `VesselSpawner.RegenerateVesselIdentity`.
 - **Longer tanks.** A builder like `GhostAdjustableFairing`: `segments` from the snapshot, segment length and the three transforms from the part's config, half of the length below and half above.
-- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does.
+- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does. The "MangoTech Remade" plume of the cluster and the single TQ-12A also needs Waterfall's `VELOCITYCONTROLLER` in `WaterfallPlumePlan`.
 - **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
 - **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
 - Needs a test install with B9PartSwitch, Waterfall and RealChute, built from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).

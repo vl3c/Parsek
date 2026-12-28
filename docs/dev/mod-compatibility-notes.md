@@ -747,13 +747,14 @@ Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC B
 
 - **No clash found.** The plugins patch nothing of stock and read loaded ships only, so they leave replays alone. The one Harmony patch goes on the old TweakScale, when that is installed. Its part patches name its own parts.
 - **What it needs.** ModuleManager and B9PartSwitch; Waterfall for the engine flames; RealChute for the parachutes of Shenzhou, Mengzhou and Tianwen-1, which its CKAN entry does not say. The clone's mod folder is 2.0 GB. CKAN carries the versions of July 2026, from SpaceDock, not opened. The net, the CZ-10B and the longer tanks came to the repository in September and October, so by those dates they are in its GitHub copy only.
-- **What should replay already, by reading.** Stock engines, decouplers, solar panels, hinges, wheels and lights, B9PartSwitch and stock variants, RealChute, and Waterfall plumes, with the exception below. `PusherAnimatedInterstage` plays a stock `ModuleAnimateGeneric`, which is recorded. `ModuleUnifiedGimbalController` only sets stock gimbals. `ModuleWaterfallRemapControllerFix` only repairs Waterfall's live values.
+- **What should replay already, by reading.** Stock engines, decouplers, solar panels, hinges, wheels and lights, B9PartSwitch and stock variants, RealChute, and Waterfall plumes, with the exceptions below. `PusherAnimatedInterstage` plays a stock `ModuleAnimateGeneric`, which is recorded. `ModuleUnifiedGimbalController` only sets stock gimbals. `ModuleWaterfallRemapControllerFix` only repairs Waterfall's live values.
 
 | What the player does | What a replay shows | Why |
 | --- | --- | --- |
-| Lengthens a tank (`ConfigurableTank`: CZ-10B and CZ-12B stages 1 and 2, CZ-8A stage 2) | The shortest tank, with gaps to the parts above and below. The CZ-10B first stage has one extra metre by default, so it always shows a gap | The module moves the tank's ends and copies its middle in `OnStart`; Parsek does not read its saved `segments` |
+| Lengthens a tank (`ConfigurableTank`: CZ-10B and CZ-12B stages 1 and 2, CZ-8A stage 2) | The shortest tank, with gaps to the parts above and below. The CZ-10B first stage has one extra metre by default, so it shows a gap unless the player sets it to 0 | The module moves the tank's ends and copies its middle in `OnStart`; Parsek does not read its saved `segments` |
 | Fires the Zhuque-3 nine-engine cluster | Smoke or a stand-in flame, not its Waterfall flame | The four plumes (1, 3, 5 and 9 engines) take their throttle from a Waterfall `custom` controller that `ModuleTQEngineModeSwitch_v3` sets, which Parsek does not know. No other part of the pack does this |
-| Launches from the CZ-10B launch tower (`CZ10BLaunchErector`) | A tower that stands still at its shortest height. Letting go of the rocket is stock `LaunchClamp.Release`, so the split and the refund take the stock path | The five clips and `heightSegments` belong to the mod's own module |
+| Picks the "MangoTech Remade" plume on the TQ-12A engine or the cluster | Only part of the flame | Seven of its effects read a Waterfall `VELOCITYCONTROLLER` (`speed`), which Parsek does not model (`WaterfallPlumePlan`). The default "KIU Original" plume does not read it |
+| Launches from the CZ-10B launch tower (`CZ10BLaunchErector`) | A tower that stands still at its default height, 1 m above the shortest. Letting go of the rocket is stock `LaunchClamp.Release`, so the split and the refund take the stock path | The five clips and `heightSegments` belong to the mod's own module |
 | Puts markings on a Procedural Fairings fairing (`ModuleProceduralFairingDecal`) | No markings | Made at run time; cosmetic |
 | Catches a booster in the net (`KIUNetRecovery`) | The booster at least about 8 m too high, its hooks fully open, no cables, and the ship without its extra mast height | The mod sinks the booster's model on the cables while its parts stay put, and draws the cables at run time |
 
@@ -763,7 +764,7 @@ Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC B
 - A booster dropped and left behind is never caught, because it is not loaded; Parsek judges its fall as any stage's. Re-Fly of the booster is how a player flies both, and the Re-Fly design lets a re-flown ship dock with a real one. The save it goes back to must already have the recovery ship in place.
 - A likely fault: `receiverId`, `hookRopePairs` and `animatedExtraHookIds` name parts by `persistentId`. When Parsek puts a ship with a caught booster into the world at the end of its recording, the parts get new ids (`VesselSnapshotOps.RegeneratePartIdentities`) and these keep the old ones. The mod then does not know its booster: Release does nothing and the joint is not locked. `sourceRootFlightId` goes stale the same way, so the released booster would lose its old name.
 
-**Size of support:** the tanks, the cluster's flame and the ids are small; the launch tower and the look of a catch are medium. Todo KIU-PACK-SUPPORT.
+**Size of support:** the tanks, the two flames and the ids are small; the launch tower and the look of a catch are medium. Todo KIU-PACK-SUPPORT.
 
 **Status:** read from the source and configs; nothing flown. Not read: the release zips on GitHub and SpaceDock.
 
