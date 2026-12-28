@@ -30,8 +30,8 @@ Not released yet.
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message says when a rival reaches a milestone for the first time,**
   or takes a first from you, in their color, also after you were away. (MP-RACE-MESSAGES)
-- **When a multiplayer game's end date has passed, the Space Race window and a message name the
-  winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
+- **When a multiplayer game's end date has passed, the winner is named, and you can play on.**
+  Messages come an hour before it and when it passes, also in flight. (MP-RACE-END)
 - **Your rivals' flights replay beside yours, on the map and in the Tracking Station too,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
 - **A rival's looped missions and supply routes keep flying in your game too,** to moons, planets

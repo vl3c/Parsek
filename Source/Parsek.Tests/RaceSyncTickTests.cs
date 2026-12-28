@@ -499,9 +499,10 @@ namespace Parsek.Tests
             Finish(driver);
             source.Flights.Add(b);
             transport.PerStep = 1;
-            transport.StepMs = 20;
+            // Long beside the 15 ms that a sleep may take too long on Windows.
+            transport.StepMs = 60;
             transport.Sent.Clear();
-            driver.Leave(130);
+            driver.Leave(390);
             Assert.InRange(transport.Sent.Count, 0, 3);
             Assert.Equal(1, Shared());
             Assert.Equal("2: a b", Newest());
