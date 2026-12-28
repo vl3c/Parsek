@@ -46,19 +46,18 @@ namespace Parsek
             => partName != null && partName.StartsWith("kerbalEVA", StringComparison.Ordinal);
 
         internal static bool HasEyes(Transform part)
-            => GhostKerbalRig.FindBelow(part, LeftEyeBone) != null && GhostKerbalRig.FindBelow(part, RightEyeBone) != null;
+            => part.GetComponent<GhostKerbalRig>() != null && GhostKerbalRig.FindBelow(part, LeftEyeBone) != null && GhostKerbalRig.FindBelow(part, RightEyeBone) != null;
 
-        /// <summary>The head of a ghost kerbal, null for a model without stock's eye bones.</summary>
+        /// <summary>The head of a ghost kerbal, null for a model without stock's eye bones, or without the
+        /// rig: which meshes are his helmet is known from the suit it was built from.</summary>
         internal static GhostKerbalHead Of(Transform part)
         {
+            if (!HasEyes(part)) return null;
             Transform left = GhostKerbalRig.FindBelow(part, LeftEyeBone);
             Transform right = GhostKerbalRig.FindBelow(part, RightEyeBone);
-            if (left == null || right == null) return null;
-
             GhostKerbalRig rig = part.GetComponent<GhostKerbalRig>();
-            KerbalEVA suit = rig != null ? rig.prefab : null;
-            Transform helmet = DrawnFor(rig, suit != null ? suit.helmetTransform : null);
-            Transform neckRing = DrawnFor(rig, suit != null ? suit.neckRingTransform : null);
+            Transform helmet = DrawnFor(rig, rig.prefab.helmetTransform);
+            Transform neckRing = DrawnFor(rig, rig.prefab.neckRingTransform);
             Transform neck = GhostKerbalRig.FindBelow(part, NeckBone);
             var found = new List<Renderer>();
             foreach (Renderer renderer in part.GetComponentsInChildren<Renderer>(true))

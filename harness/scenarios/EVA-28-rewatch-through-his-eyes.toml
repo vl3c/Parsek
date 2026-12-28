@@ -76,7 +76,7 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "eva28-on-foot-down" },                    expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "ahead" },  expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "left" },   expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",          args = { ut = "${ex.ut+9}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+10}", maxRate = "1" },                expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva28-on-foot-left" },                    expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "ahead" },  expect = "OK", budget = 60 },
   { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },

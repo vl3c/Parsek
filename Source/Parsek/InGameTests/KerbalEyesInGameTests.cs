@@ -68,7 +68,8 @@ namespace Parsek.InGameTests
                         suit.name + ": his helmet is in the picture");
                     // Eyes, pupils, teeth and head: seven or eight meshes in stock's suits.
                     InGameAssert.IsTrue(gone.OfType<SkinnedMeshRenderer>().Count() >= 8, suit.name + ": only " + gone.Count + " meshes hidden");
-                    InGameAssert.IsTrue(gone.OfType<SkinnedMeshRenderer>().All(r => r.shadowCastingMode == ShadowCastingMode.ShadowsOnly),
+                    InGameAssert.IsTrue(all.Where((r, i) => gone.Contains(r) && shadowsBefore[i] != ShadowCastingMode.Off)
+                            .All(r => r.enabled && !r.forceRenderingOff && r.shadowCastingMode == ShadowCastingMode.ShadowsOnly),
                         suit.name + ": his shadow loses its head");
                     InGameAssert.IsTrue(Mathf.Abs(inBody.x) < 0.03f && inBody.y > 0.1f && inBody.y < 0.6f && inBody.z > 0f,
                         suit.name + ": his eyes are at " + inBody.ToString("F3"));

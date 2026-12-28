@@ -12,7 +12,7 @@ Parsek runs in Career, Science and Sandbox games only. In Making History mission
 | **[** or **]** | Stop watching: the camera returns to your vessel, from any distance. In a Mission Rewatch: step to the previous / next vessel of the mission |
 | **W** | While watching, step to the next flying ghost near the camera (does nothing in a Mission Rewatch) |
 | **F** | In a Mission Rewatch: open or close the mission's Profile, to warp to a moment of the mission |
-| **V** | While watching: change the camera between Free Orbit and Horizon-Locked, then through each camera on the ship you watch (HullcamVDS Continued mod) each crewed cabin (IVA) and the eyes of each kerbal on EVA or in an outside seat |
+| **V** | While watching: change the camera between Free Orbit and Horizon-Locked, then through each camera on the ship you watch (HullcamVDS Continued mod), each crewed cabin (IVA) and the eyes of each kerbal on EVA or in an outside seat |
 | **Esc** | Close the Parsek window in front, as its Close button does (the main window last; closing the main window closes every Parsek window). With no Parsek window open, Esc works as in stock |
 | **Ctrl+Shift+T** | Open the in-game Test Runner (any scene) |
 
