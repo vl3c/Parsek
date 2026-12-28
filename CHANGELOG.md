@@ -140,6 +140,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
   stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
+- **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
+  your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
