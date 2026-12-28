@@ -289,13 +289,15 @@ mod installed gain them once step 1 is built.
      `variantApplied`, not from the saved name alone; the colours count only while the saved
      `variantName` is that variant. Goes after the stock variant rules.
    - Both before lamps, heat, colour changers and the reentry copies.
-   - A missing shader makes `enable` throw: catch it, log it, keep the default look.
+   - A missing shader makes `enable` throw for a set that creates its material, and is assigned as null
+     for one that updates it: check for both, log it, keep the default look.
    - `GhostAssetOwnershipGateTests` reads Parsek's own code and cannot see materials the mod makes. The
      cache owns them itself and never destroys one a ghost still draws.
    - The part parity sweep only tags such modules as not modelled (`PartParityCaseAuthoring`), so it
      needs cases for sets and colours, and a test install needs a recolour pack.
 2. **Left over (small).** Stock fairing panels, B9 Procedural Wings and Procedural Parts with a set.
-3. **Paint changed in flight (small to medium).** The Lazy Painter mod can repaint a flying ship. The
+3. **Paint changed in flight (small to medium).** The Lazy Painter mod can repaint a flying ship, and a
+   pack may let a set be switched in flight (`canChangeInFlight`; no config read so far does). The
    recorder stores one event per finished repaint of a part, never a sample per frame, and the
    replay swaps to that look at that time, forwards and backwards. New recordings only. Read Lazy
    Painter's source again, and settle the event's shape, before building.
