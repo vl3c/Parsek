@@ -789,6 +789,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[easyvesselswitch]
+# Easy Vessel Switch 2.3 (ihsoft, Unlicense): Alt + click on a ship switches to it, O + click aims
+# the camera at a part (todo EASY-VESSEL-SWITCH-SKIPS-GATES). It needs no other mod and adds no parts;
+# it does nothing until a key is held, except ease the camera over after a switch (0.3 s). The
+# checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/EasyVesselSwitch/ only. 161675 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.3"
+downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/EasyVesselSwitch_v2.3.zip"
+sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
+gamedataFolders = ["EasyVesselSwitch"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.

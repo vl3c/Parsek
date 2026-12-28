@@ -15,7 +15,8 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and Trajectories (2026-12-24, todo TRAJECTORIES-OFF-IN-WATCH; no parts, off until switched on),
 # and Camera Tools Continued (2026-12-24, todo CAMERA-TOOLS-IN-WATCH; no parts, idle until started),
 # and Kerbal Engineer Redux (2026-12-25, todo KER-SWITCH-TO-TARGET-SKIPS-GATES; two still parts,
-# its readouts are IMGUI, which the pictures hide).
+# its readouts are IMGUI, which the pictures hide),
+# and Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held).
 # The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
@@ -252,6 +253,12 @@ name = "KerbalEngineer"
 required = true
 pin = "kerbalengineer"
 reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button; lane KER-1."
+
+[[optionalMods]]
+name = "EasyVesselSwitch"
+required = true
+pin = "easyvesselswitch"
+reason = "Todo EASY-VESSEL-SWITCH-SKIPS-GATES 2026-12-28: Easy Vessel Switch 2.3, its switch and camera clicks; lane EVS-1."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

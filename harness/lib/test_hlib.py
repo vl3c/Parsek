@@ -22818,7 +22818,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader",
                     "IRConnectionSystem", "DockingFunctions", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
-                    "KerbalEngineer"}
+                    "KerbalEngineer",
+                    "EasyVesselSwitch"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

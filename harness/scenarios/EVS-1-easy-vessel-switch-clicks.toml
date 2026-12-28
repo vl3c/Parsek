@@ -1,0 +1,125 @@
+schema = 1
+id = "EVS-1-easy-vessel-switch-clicks"
+# =====================================================================================
+# EVS-1: EASY VESSEL SWITCH'S CLICK TAKES PARSEK'S SWITCH RULES, AND ITS CAMERA CLICK LEAVES A
+# WATCH ALONE. AUTHORED 2026-12-28 (branch `claude/project-thread-qcf2ws`, todo
+# EASY-VESSEL-SWITCH-SKIPS-GATES; docs/dev/mod-compatibility-notes.md "Easy Vessel Switch").
+# NEVER FLOWN.
+#
+# THE HOST. TRJ-1's and KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km,
+# `Kerbal X Probe` pid 2614652043 16 m beside it) on `modded-parts`, which pins the mod.
+#
+# THE FLIGHT is TRJ-1's near watch: Kerbal X is recorded for 60 s and committed, then
+# Rewind-to-Launch with the probe focused and the ghost 16 m away.
+#
+# THE ACT is two in-game cells of one category. Each takes a part off the probe for a second ship, so
+# they run isolated: the runner loads the flight again after each. A click is the mod's own method,
+# with the part under the mouse written where stock keeps it and the mod's mouse button set to none for
+# the length of the call.
+#   1. Click_TakesTheSwitchRules: in a Re-Fly that owns neither ship (the live session is faked)
+#      nothing switches; with nothing to decide the mod switches there and back; from a switch segment
+#      on the second ship (the map's Switch To, while recording) the click back decides that segment
+#      first (autoMerge on, so no dialog) and that step switches. It discards what it recorded.
+#   2. Clicks_InAWatch: the camera click does nothing in the watch, the switch click ends the watch
+#      and then switches, and after it the camera click aims the camera at the part.
+#
+# NOT HERE. A click during a far watch or a Mission Rewatch and a ghost (the patches of the stock
+# method, unchanged), a target of another committed mission (`TryTakePreSwitch`'s Case C, unit
+# tests), and a real mouse click.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: TRJ-1's build, one
+# recording; its cells are about another mod and its switched-on settings. 2 explicit-UT WarpToUT
+# only. 3 dwells: 60 s recorded, as TRJ-1. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1.
+# 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (authored 2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES). On eva2-lko-crewed with Easy Vessel Switch, the mod's click between the probe and a part taken off it is refused in a Re-Fly, switches by itself with nothing to decide, and from a switch segment after that segment is decided; in a near watch of Kerbal X its camera click leaves the camera on the ghost and its switch click ends the watch first."
+instanceProfile = "modded-parts"
+tags = ["EVS-1", "easy-vessel-switch", "modded-parts", "vessel-switch", "watch-mode", "rewind-to-launch",
+        "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 180 },
+  # ---- the flight to watch ----
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "540", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- the clicks, from the probe beside the ghost ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "evs1-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "evs1-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "485", maxRate = "5" }, expect = "OK", budget = 180 },
+  { cmd = "RunTests",   args = { category = "EasyVesselSwitch", isolated = "true" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[EasyVesselSwitch\\] Easy Vessel Switch found: version=",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=EasyVesselSwitch scene=FLIGHT",
+  "PASSED: EasyVesselSwitchInGameTests\\.Click_TakesTheSwitchRules ",
+  "PASSED: EasyVesselSwitchInGameTests\\.Clicks_InAWatch ",
+  # 1a. The click in a Re-Fly: refused, and the probe still flown half a second later.
+  "(?s)Switch refused sess=evs-ingame-test path=easyVesselSwitch target=[0-9]+ .*?\\[EasyVesselSwitch\\] Easy Vessel Switch click targetPid=[0-9]+ route=RefuseReFly preSwitch=NotTaken watchEnded=False.*?Easy Vessel Switch refused in a Re-Fly: active=2614652043 ",
+  # 1b. Nothing to decide: the mod's own switch, there and back.
+  "(?s)Easy Vessel Switch click targetPid=[0-9]+ route=StockSwitch preSwitch=NotTaken watchEnded=False.*?Easy Vessel Switch switch: active=[0-9]+ .*?Easy Vessel Switch click targetPid=2614652043 route=StockSwitch preSwitch=NotTaken watchEnded=False.*?Easy Vessel Switch switch back: active=2614652043 ",
+  # 1c. From a segment on the second ship: it is decided first and that step switches, not the mod.
+  "(?s)Easy Vessel Switch map switch: active=([0-9]+) recording=True session=\\1.*?pre-switch auto-resolve: resolution=(?:Merge|Discard) case=A-session .*?targetPid=2614652043.*?Easy Vessel Switch click targetPid=2614652043 route=PreSwitch preSwitch=AutoResolved watchEnded=False.*?Easy Vessel Switch click back from a segment: active=2614652043 ",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # 2. In the watch: the camera click, then the switch click, then the camera click after it.
+  "(?s)\\[EasyVesselSwitch\\] Easy Vessel Switch camera focus skipped: a watch holds the flight camera.*?Easy Vessel Switch focus click left the watch alone.*?Easy Vessel Switch click targetPid=[0-9]+ route=StockSwitch preSwitch=NotTaken watchEnded=True.*?Easy Vessel Switch switch out of a watch: .*?Easy Vessel Switch focus click works after the watch",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Easy Vessel Switch has another shape than the version read",
+  "pre-switch-dialog opening",
+  "invokerewindtolaunch (?:refused|failed)",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3600
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
