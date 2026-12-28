@@ -2896,8 +2896,8 @@ Step 5 (flip):
 ## 13. Version 5: the same rules with the system's own bodies (2026-12-28)
 
 Built 2026-12-28 for 1.0.7 (owner, 2026-12-28, card "Shall I build the rest of the support for JNSQ and
-rescales?": "Yes, both parts"; todo RESCALED-SYSTEMS-SUPPORT). Not flown yet: the 2.5 times larger test install
-of `docs/dev/plans/planet-mod-support-priority.md` section 6 is its proof lane.
+rescales?": "Yes, both parts"; todo RESCALED-SYSTEMS-SUPPORT). Proven in the 2.5 times larger test install
+of `docs/dev/plans/planet-mod-support-priority.md` section 6 by lane PP-136 (`2026-12-28_1931`).
 
 **The game rule.** A flight is divided into rows by what its burns did in the system it was flown in. The same
 flight in a system 2.5 times larger is divided at the same places. In the stock system nothing changes, and a flight

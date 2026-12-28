@@ -2,7 +2,7 @@ schema = 1
 id = "PP-136-rescaled-pad-flag-commit"
 # =====================================================================================
 # PLANETS 2.5 TIMES LARGER: A FLIGHT RECORDED THERE IS CUT BY THE REAL BODIES (TODO RESCALED-SYSTEMS-SUPPORT).
-# AUTHORED 2026-12-28. NEVER FLOWN.
+# AUTHORED 2026-12-28. LIVE-PROVEN the same day, run 2026-12-28_1931 (PASS attempt 1).
 #
 # EVA-1's steps on the install `modded-rescale`: the pod on the pad, a kerbal gets out, plants a flag, boards, and
 # the flight is committed. Before it, one batch of two categories: the bodies of the install, and the seven terrain cells of H43.
@@ -17,13 +17,13 @@ id = "PP-136-rescaled-pad-flag-commit"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: EVA-1 on another install, with a batch in the same boot.   2 waits: none.   3/4/5 not applicable.
-#   6 fail fast: retry "none".   7 windows: exact recording count.   8 tier: operator; expected wall about 200 s.
+#   6 fail fast: retry "none".   7 windows: exact recording count.   8 tier: operator; measured wall 66 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
 description = "On the install with planets 2.5 times larger: the bodies fit together, no ground stands above the height ghosts are kept over, and a flight flown on the pad (a kerbal plants a flag and boards) is committed with the split rules that read the real bodies."
 instanceProfile = "modded-rescale"
-tags = ["PP-136", "rescaled-system", "planet-pack", "modded-rescale", "split-rules", "terrain", "eva", "flag-plant", "kerbin", "ingame-batch"]
+tags = ["PP-136", "rescaled-system", "planet-pack", "modded-rescale", "split-rules", "terrain", "eva", "flag-plant", "kerbin", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -61,10 +61,9 @@ count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
-  # The split of TerrainClearance stays open until the first flight: 7 / 0 predicted, as on H43.
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SystemBodies scene=FLIGHT",
   "SystemBodies \\(FLIGHT\\) PASS: bodies=17 splitRulesOfNewRecordings=5",
-  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=TerrainClearance scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=TerrainClearance scene=FLIGHT",
   "\\[TerrainCorrect\\] Terrain clamp ceilings PASS: bodies=[0-9]+ groundAboveLeastCeiling=[1-9]",
   "Recording started",
   "Tree branch created: type=EVA",

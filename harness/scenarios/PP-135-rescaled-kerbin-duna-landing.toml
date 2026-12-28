@@ -2,7 +2,7 @@ schema = 1
 id = "PP-135-rescaled-kerbin-duna-landing"
 # =====================================================================================
 # PLANETS 2.5 TIMES LARGER: A LOOPED LANDING ON DUNA MEETS IT ON THREE LAUNCHES (TODO RESCALED-SYSTEMS-SUPPORT).
-# AUTHORED 2026-12-28. NEVER FLOWN. READ IT FIRST of the lanes of the install `modded-rescale`: it reads the numbers.
+# AUTHORED 2026-12-28. LIVE-PROVEN the same day, run 2026-12-28_1927 (PASS attempt 1). READ IT FIRST of the lanes of the install `modded-rescale`: it reads the numbers.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
 # the recorded place. Nothing in them is a stock size but the limits in m/s of rule G9, which this flight stays under.
@@ -27,13 +27,13 @@ id = "PP-135-rescaled-kerbin-duna-landing"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no lane flies in a larger system.   2 waits: explicit-UT.   3 dwells: 12 s at 1x a stop.
 #   4/5 not applicable.                          6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.            8 tier: operator; expected wall about 420 s, the first boot longer.
+#   7 windows: exact recording count.            8 tier: operator; measured wall 223 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-x25-kerbin-duna-landing) from the pad to a landing on Duna in the stock system 2.5 times larger, looped for three launches running: no step at the edges of Kerbin and Duna. It also holds the numbers of six bodies of the install to the table the made-up flights are computed with."
 instanceProfile = "modded-rescale"
-tags = ["PP-135", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "duna", "map-render", "ingame-batch"]
+tags = ["PP-135", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "duna", "map-render", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
