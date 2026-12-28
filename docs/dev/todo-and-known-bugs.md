@@ -254,6 +254,15 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
+## MOD-LIGHTS-ON-REPLAYS: the lights of Engine Lighting Relit, Aviation Lights and Surface Mounted Lights are missing or wrong on replays [FILED 2026-12-28 from the owner's go, "yes to all, separate PRs"; mod support, ghosts, visual; lamps BUILT 2026-12-28, not flown; engine lights OPEN]
+
+- What should happen: a replay is lit as the flight was. What happened: Aviation Lights' lamps were dark, since the recorders read `ModuleLight` and `ModuleColorChanger` only. Surface Mounted Lights makes every stock lamp a `ModuleLightEva`, which the snapshot reader did not know by name, so a lamp lit at the start, its range and its beam were missed; its 4-way lamp followed one side only. Engine Lighting Relit's light comes from no recorded module.
+- **Rule: a part can have several lamps, each switched on its own (`ModPartLamps`).** LightOn / LightOff name the lamp in `moduleIndex`. 0 is the lamp every recording has (the part's first `ModuleLight`, else its first switchable `ModuleColorChanger`) and its value is still never read, so an old recording and a stock lamp look as before. Any other module with a `Lamp` row in `ModPartModuleTable` is numbered by its place among the part's modules, plus 1. No format change.
+- **A flashing lamp is one event per switch, never one per flash:** the value is Aviation Lights' `navLightSwitch` (1 flash, 2 double flash, 3 interval, 4 steady) and the ghost works the flashes out from the playback time, so a loop and a time jump show what the flight had. Above 4x warp a flashing lamp is drawn steadily lit. Light events were already no reason to keep a visit or to claim a ship, and stay so.
+- Cost: a lamp's Unity light is off beyond 1 km from the camera and casts no shadow; its lens glows on.
+- A replay whose light mod was removed later builds as its parts are now, dark.
+- Known gaps: an Aviation Lights lamp that goes dark for want of electricity burns on; the range and beam a kerbal gives a Surface lamp during the flight are shown as the start of the recording has them.
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.

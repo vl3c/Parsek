@@ -1586,6 +1586,13 @@ namespace Parsek.TestCommands
             {
                 case PartParityStateRules.FamilyLight:
                 case PartParityStateRules.FamilyCabinLight:
+                    ModLampGhostInfo lamp = GhostPlaybackLogic.ModLampOf(state, pid, 0);
+                    if (lamp != null)
+                    {
+                        g.HasInfo = true;
+                        g.On = lamp.on;
+                        break;
+                    }
                     bool has = opt.Family == PartParityStateRules.FamilyLight
                         ? state.lightInfos != null && state.lightInfos.ContainsKey(pid)
                         : HasCabinLight(state, pid);

@@ -23,6 +23,9 @@ namespace Parsek
         /// <summary>Transforms the module moves by code to a target it keeps, no clip
         /// (<see cref="ModPartModuleRow.poses"/>): ModulePoseSet.</summary>
         Pose,
+        /// <summary>A lamp beside the part's stock one, or of a mod's own kind: LightOn / LightOff with the
+        /// lamp's number (<see cref="ModPartLamps"/>).</summary>
+        Lamp,
     }
 
     /// <summary>One reading of a row's state.</summary>
@@ -176,6 +179,11 @@ namespace Parsek
         internal string transformField;
         /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
         internal ModLampRow[] lamps;
+        /// <summary>Lamp rows: the only part, by runtime name, whose modules of this name are lamps. Null
+        /// for every part.</summary>
+        internal string lampPartName;
+
+        internal bool IsLampOf(string partName) => lampPartName == null || lampPartName == partName;
 
         internal float StowedTime => deployedTime >= 0.5f ? 0f : 1f;
 
@@ -395,6 +403,10 @@ namespace Parsek
         internal const float WingFramesPerSecond = 60f;
         internal const string ScanSatModuleName = "SCANsat";
         internal const string WindTurbineModuleName = "ModulePETTurbine";
+        /// <summary>Aviation Lights' lamp, which flashes by a pattern of its own.</summary>
+        internal const string NavLightModuleName = "ModuleNavLight";
+        /// <summary>One of the four lamps of Surface Mounted Lights' 4-way lamp, a ModuleLight.</summary>
+        internal const string MultiPointLightModuleName = "ModuleMultiPointSurfaceLight";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -694,6 +706,17 @@ namespace Parsek
                         sign = -1f, rate = 50f,
                     },
                 },
+            },
+            // Aviation Lights: off, or one of four modes, which the ghost plays (GhostModLamps).
+            new ModPartModuleRow
+            {
+                moduleName = NavLightModuleName, family = ModPartStateFamily.Lamp,
+                stateField = "navLightSwitch", numericState = true,
+            },
+            // Surface Mounted Lights' 4-way lamp: four of these, each switched alone.
+            new ModPartModuleRow
+            {
+                moduleName = MultiPointLightModuleName, family = ModPartStateFamily.Lamp, stateField = "isOn",
             },
         };
 
@@ -995,6 +1018,19 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(name) && !members.Contains(name)) members.Add(name);
         }
 
+        internal const string StockLightModuleName = "ModuleLight";
+        /// <summary>What Surface Mounted Lights makes of every stock lamp, and its own two single lamps: a
+        /// ModuleLight with the same saved state, so lamp 0.</summary>
+        internal const string EvaLightModuleName = "ModuleLightEva";
+
+        /// <summary>Whether the snapshot reader reads this ModuleLight's saved state as the part's lamp 0.</summary>
+        internal static bool IsSavedLight(string moduleName)
+            => moduleName == StockLightModuleName || moduleName == EvaLightModuleName;
+
+        /// <summary>Whether a LightOn / LightOff names a lamp switched by number (<see cref="ModPartLamps"/>),
+        /// not the part's stock lamp.</summary>
+        internal static bool IsNumberedLamp(int eventModuleIndex) => eventModuleIndex > 0;
+
         internal static bool TryGetRow(string moduleName, ModPartStateFamily family, out ModPartModuleRow row)
         {
             ModPartModuleRow[] rows = RowsOf(moduleName);
@@ -1025,7 +1061,7 @@ namespace Parsek
         /// The row of <paramref name="family"/> that applies to module <paramref name="moduleIndex"/> of
         /// a part, given the part's module names. Pure half of the one-owner rules the recorders, the snapshot
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
-        /// Every deploy and pose module owns its row, since each has its own pose on the ghost; of the
+        /// Every deploy, pose and lamp module owns its row, since each has its own state on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
         /// lamp, one glow and one spin. Several DMagic modules (<see cref="SharesDeployClip"/>) that
         /// play the same clip have one owner, the first, which answers for the others
@@ -1054,13 +1090,15 @@ namespace Parsek
                     if (moduleNames.Contains("ModuleJettison")) return false;
                     break;
                 case ModPartStateFamily.Light:
-                    if (moduleNames.Contains("ModuleLight") || moduleNames.Contains("ModuleColorChanger")) return false;
+                    if (moduleNames.Contains(StockLightModuleName) || moduleNames.Contains(EvaLightModuleName)
+                        || moduleNames.Contains("ModuleColorChanger")) return false;
                     break;
                 case ModPartStateFamily.HeatGlow:
                     if (moduleNames.Contains("ModuleAnimateHeat")) return false;
                     break;
             }
-            bool onePerPart = family != ModPartStateFamily.Deploy && family != ModPartStateFamily.Pose;
+            bool onePerPart = family != ModPartStateFamily.Deploy && family != ModPartStateFamily.Pose
+                && family != ModPartStateFamily.Lamp;
             for (int i = 0; onePerPart && i < moduleIndex; i++)
                 if (TryGetRow(moduleNames[i], family, out _)) return false;
             row = found;

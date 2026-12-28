@@ -194,6 +194,7 @@ namespace Parsek
         private HashSet<uint> spinningParts = new HashSet<uint>();
         private Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
         private Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
+        private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
         /// <summary>

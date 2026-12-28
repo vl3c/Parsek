@@ -221,6 +221,7 @@ namespace Parsek
             if (fact.hasModBreak) SetOn(shown.brokenDeployables, pid, spawn.deployableBroken);
             ApplySpawnModClips(shown, fact, spawn);
             ApplySpawnModPoses(shown, fact, spawn);
+            ApplySpawnModLamps(shown, fact, spawn);
             if (fact.hasGear && spawn.gearDeployed.HasValue)
                 SetOn(shown.deployedGear, pid, spawn.gearDeployed.Value);
             if (fact.hasTrackedCargoBay && spawn.cargoBayOpen.HasValue)
@@ -265,9 +266,10 @@ namespace Parsek
                 FlightRecorder.DecodeEngineKey(heatKeys[i], out uint heatPid, out _);
                 if (heatPid == pid) shown.animateHeatLevels.Remove(heatKeys[i]);
             }
-            // What the snapshot does save of these two, ApplySpawnModClips and ApplySpawnModPoses put back.
+            // What the snapshot does save of these three, the ApplySpawnMod* methods put back.
             RemovePart(shown.modClipLevels, pid);
             RemovePart(shown.modPoseTargets, pid);
+            RemovePart(shown.modLamps, pid);
             if (fact.chuteOutsideSnapshotReader)
                 shown.parachuteStates.Remove(pid);
             if (!fact.deployableOutsideSnapshotReader) return;
@@ -299,6 +301,19 @@ namespace Parsek
                     ModPartPoses.SetTarget(shown.modPoseTargets,
                         FlightRecorder.EncodeEngineKey(fact.pid, spawn.modPoseTargets[i].Key),
                         spawn.modPoseTargets[i].Value);
+        }
+
+        /// <summary>The numbered lamps the start snapshot saves lit, of those the live part has.</summary>
+        private static void ApplySpawnModLamps(
+            PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
+        {
+            if (fact.stockModLamp > 0)
+                SetOn(shown.lightsOn, fact.pid,
+                    spawn.modLamps != null && spawn.modLamps.Exists(l => l.Key == fact.stockModLamp));
+            for (int i = 0; spawn.modLamps != null && i < spawn.modLamps.Count; i++)
+                if (fact.modLamps != null && fact.modLamps.Contains(spawn.modLamps[i].Key))
+                    shown.modLamps[FlightRecorder.EncodeEngineKey(fact.pid, spawn.modLamps[i].Key)] =
+                        spawn.modLamps[i].Value;
         }
 
         /// <summary>The mod clip levels the start snapshot saves, over the live part's own limits.</summary>
@@ -489,7 +504,10 @@ namespace Parsek
                     break;
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
-                    SetOn(shown.lightsOn, pid, evt.eventType == PartEventType.LightOn);
+                    if (ModPartModuleTable.IsNumberedLamp(evt.moduleIndex))
+                        ModPartLamps.SetRecorded(shown.modLamps, evt);
+                    else
+                        SetOn(shown.lightsOn, pid, evt.eventType == PartEventType.LightOn);
                     break;
                 case PartEventType.LightBlinkEnabled:
                     shown.blinkingLights.Add(pid);
@@ -645,6 +663,8 @@ namespace Parsek
                 hasModBreak = ModPartModulePoll.HasBreakModule(p),
                 savedModClips = ModPartModulePoll.SavedClipLimits(p),
                 modPoses = ModPartModulePoll.PoseOrdinals(p),
+                modLamps = ModPartModulePoll.LampNumbers(p),
+                stockModLamp = ModPartLamps.StockModLamp(p),
                 hasFairing = p.FindModuleImplementing<ModuleProceduralFairing>() != null,
                 hasSnapshotReadableLight = HasSnapshotReadableLight(p),
             };
@@ -677,14 +697,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether the seeder and the snapshot reader read the same lamp: a ModuleLight by its
-        /// exact name, else the part's FIRST ModuleColorChanger when the seeder tracks it
+        /// Whether the seeder and the snapshot reader read the same lamp: a ModuleLight by a name
+        /// the reader knows, else the part's FIRST ModuleColorChanger when the seeder tracks it
         /// (toggleInFlight).
         /// </summary>
         private static bool HasSnapshotReadableLight(Part p)
         {
             var light = p.FindModuleImplementing<ModuleLight>();
-            if (light != null) return light.moduleName == "ModuleLight";
+            if (light != null) return ModPartModuleTable.IsSavedLight(light.moduleName);
             var colorChanger = p.FindModuleImplementing<ModuleColorChanger>();
             if (colorChanger == null) return ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Light);
             return colorChanger.moduleName == "ModuleColorChanger" && colorChanger.toggleInFlight;

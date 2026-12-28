@@ -468,6 +468,7 @@ namespace Parsek
                 brokenDeployables = state.brokenDeployables,
                 clipLevels = state.modClipLevels,
                 poseTargets = state.modPoseTargets,
+                lamps = state.modLamps,
             }, ut, BindPollSink(state, treeRec));
         }
 

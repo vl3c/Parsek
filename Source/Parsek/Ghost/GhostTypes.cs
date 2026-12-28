@@ -847,6 +847,8 @@ namespace Parsek
         public List<ModClipGhostInfo> modClips;
         /// <summary>The transforms mod modules move by code: flaps, slats, air brakes, tilting engines.</summary>
         public List<ModPoseGhostInfo> modPoses;
+        /// <summary>The lamps switched by number, each on its own.</summary>
+        public List<ModLampGhostInfo> modLamps;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
         /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
@@ -860,6 +862,7 @@ namespace Parsek
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
+            && (modLamps == null || modLamps.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0)
             && (kspWheels == null || kspWheels.parts.Count == 0);
     }
