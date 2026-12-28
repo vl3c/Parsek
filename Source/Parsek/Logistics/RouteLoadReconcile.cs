@@ -464,7 +464,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Routes just read from a save: today's launch timing counts from the loaded clock, so a run under way
         /// there is finished on the clock it was started with
-        /// (<see cref="Route.TrueWindowsFromUT"/>). An unreadable clock leaves the routes on today's timing.
+        /// (<see cref="Route.TrueWindowsFromUT"/>). So do the rules of 1.0.7 on a route saved before them
+        /// (<see cref="Route.Rules107FromUT"/>). An unreadable clock leaves the routes on today's timing.
         /// </summary>
         internal static void CountTodaysTimingFrom(IReadOnlyList<Route> routes, double loadedSaveUT)
         {
@@ -474,12 +475,17 @@ namespace Parsek.Logistics
                     if (routes[i] != null && routes[i].IsLoopRoute)
                     {
                         routes[i].TrueWindowsFromUT = loadedSaveUT;
+                        routes[i].Rules107FromUT = Rules107From(routes[i], loadedSaveUT);
                         count++;
                     }
             ParsekLog.Verbose(LogTag,
                 $"Route timing hand-over: {count.ToString(IC)} loop route(s) count today's timing from " +
                 loadedSaveUT.ToString("R", IC));
         }
+
+        // A date later than the loaded clock is one of a time that is gone.
+        internal static double Rules107From(Route saved, double loadedSaveUT)
+            => saved.Rules107FromUT <= loadedSaveUT ? saved.Rules107FromUT : loadedSaveUT;
 
         /// <summary>
         /// After the shared reconcile, gives each kept route back the loop position the loaded
@@ -632,6 +638,7 @@ namespace Parsek.Logistics
                 kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
                 kept.BackingLaunches = saved.BackingLaunches;
                 kept.ShipsFromUT = saved.ShipsFromUT;
+                kept.Rules107FromUT = Rules107From(saved, loadedSaveUT);
                 kept.OpenRuns = saved.OpenRuns == null ? null : new List<OpenRouteRun>(saved.OpenRuns);
                 kept.DroppedRunIds = saved.DroppedRunIds == null ? null : new List<string>(saved.DroppedRunIds);
                 kept.CountedLaunch = saved.CountedLaunch;

@@ -51,7 +51,7 @@ namespace Parsek
             MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, out string reason);
             if (tour == null)
                 return reason;
-            if ((tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
+            if ((tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.TourRules107FromUT > request.ReferenceUT)
                 tour.AsOf106 = Read(request, false, false, out _);
             if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
                 // A supply route is one ship's; its other readers know no more than that one.
@@ -135,14 +135,14 @@ namespace Parsek
             ulong Of(ulong flight)
             {
                 ulong of = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(flight, referenceUT), spacing), oneShip ? 1 : 0);
-                return tour.AsOf106 == null ? of : ReaimWindowDigest.Mix(of, mission.LoopRules107FromUT);
+                return tour.AsOf106 == null ? of : ReaimWindowDigest.Mix(of, mission.TourRules107FromUT);
             }
             ulong digest = Of(tour.Digest);
             // Launches searched from the start are the same for every loop and route of this flight.
             TourLaunches Fresh() => tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest,
                 tour.AsOf106 == null ? new TourLaunches(tour, referenceUT, spacing, oneShip)
                     // Its run under way is finished as it left.
-                    : TourLaunches.HandedOver(tour, referenceUT, spacing, oneShip, new TourLaunches(tour.AsOf106, referenceUT, spacing, oneShip), mission.LoopRules107FromUT));
+                    : TourLaunches.HandedOver(tour, referenceUT, spacing, oneShip, new TourLaunches(tour.AsOf106, referenceUT, spacing, oneShip), mission.TourRules107FromUT));
             if (tour.StationsDigest == 0UL)
                 return Fresh();
             // A station that was pushed moves the launches to come, and none that has left.
@@ -185,7 +185,7 @@ namespace Parsek
                 (tour.Plan.LeftOut.Count > 0 ? $"leftOut={string.Join("-", tour.Plan.LeftOut)} " : "") + BurnsOf(tour) +
                 (tour.MeetsAMoonBesideTheGround ? "moonBesideTheGround=aimed " : "") +
                 (tour.MeetsAMoonOnlyPassed ? "moonOnlyPassed=aimed " : "") +
-                (tour.AsOf106 != null ? $"asOf106Until={request.Mission.LoopRules107FromUT.ToString("F0", CultureInfo.InvariantCulture)} " : "") +
+                (tour.AsOf106 != null ? $"asOf106Until={request.Mission.TourRules107FromUT.ToString("F0", CultureInfo.InvariantCulture)} " : "") +
                 $"recordings={tour.Line.Count.ToString(CultureInfo.InvariantCulture)} of {tour.Members.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"notBefore={request.ReferenceUT.ToString("F0", CultureInfo.InvariantCulture)}", 60.0);
         }

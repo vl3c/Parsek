@@ -181,6 +181,7 @@ namespace Parsek.Tests.LoopRules
                 RouteCodec.SerializeInto(Route, node);
                 again.Route = RouteCodec.DeserializeFrom(node);
                 Assert.NotNull(again.Route);
+                again.Route.Rules107FromUT = RouteLoadReconcile.Rules107From(again.Route, ut);
                 RouteStore.ResetForTesting();
                 RouteStore.AddRoute(again.Route);
             }

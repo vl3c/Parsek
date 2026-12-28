@@ -238,15 +238,15 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(-1.0, pushes.z, 3);
         }
 
-        // catches: a supply route whose launches move at the update, though its deliveries are counted by them.
-        [Fact]
-        public void ARoute_AndTheLaunchesOf106_LeaveTheBurnOut()
+        // catches: the launches of 1.0.6 flown with the burn, on a loop or a supply route.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void OnlyTheLaunchesOf106_LeaveTheBurnOut(bool route)
         {
-            var loop = new Mission("m", "t", "Loop");
-            Assert.True(LaunchSettings.For(loop).KeepsFarBurns);
-            Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).KeepsFarBurns);
-            loop.IsRouteOwned = true;
-            Assert.False(LaunchSettings.For(loop).KeepsFarBurns);
+            var mission = new Mission("m", "t", "Trip") { IsRouteOwned = route };
+            Assert.True(LaunchSettings.For(mission).KeepsFarBurns);
+            Assert.False(LaunchSettings.For(mission, default(UnitTiming).AsOf106()).KeepsFarBurns);
         }
     }
 }

@@ -313,6 +313,8 @@ namespace Parsek.Tests
         [InlineData("FFL-38-ground-station-duna-station-route.toml", true)]
         [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", false)]
         [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", true)]
+        [InlineData("FFL-144-kerbin-past-eve-burn-moho-station-route.toml", false)]
+        [InlineData("FFL-144-kerbin-past-eve-burn-moho-station-route.toml", true)]
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", false)]
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]

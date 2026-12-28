@@ -308,6 +308,10 @@ namespace Parsek.Logistics
             }
             if (!double.IsNaN(route.ShipsFromUT))
                 node.AddValue("shipsFromUT", route.ShipsFromUT.ToString("R", ic));
+            // Absent on a route that ran in a save of 1.0.6 or earlier, which is how a load knows its launches are of then; one
+            // that was never switched on has none and says nothing.
+            if (!double.IsNaN(route.Rules107FromUT) && route.IsLoopRoute && route.LoopAnchorUT >= 0.0)
+                node.AddValue("rules107FromUT", route.Rules107FromUT.ToString("R", ic));
             // Sparse (additive key): absent on a route of 1.0.5 or one still finishing its run.
             if (route.RunsTodaysTiming)
                 node.AddValue("runsTodaysTiming", route.RunsTodaysTiming.ToString());
@@ -605,6 +609,7 @@ namespace Parsek.Logistics
             if (!route.HasBackingClock)
                 route.ClearBackingClock();
             TryParseDoubleWithDefault(node.GetValue("shipsFromUT"), inv, ic, double.NaN, out route.ShipsFromUT);
+            TryParseDoubleWithDefault(node.GetValue("rules107FromUT"), inv, ic, double.NaN, out route.Rules107FromUT);
             TryParseLong(node.GetValue("countedLaunch"), ic, -1L, out route.CountedLaunch);
             TryParseDoubleWithDefault(node.GetValue("countedLaunchUT"), inv, ic, double.NaN,
                 out route.CountedLaunchUT);

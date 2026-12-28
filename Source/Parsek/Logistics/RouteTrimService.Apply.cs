@@ -248,7 +248,7 @@ namespace Parsek.Logistics
             Route scratch = preview.Scratch;
             string missionId = RouteBackingMission.MissionIdFor(scratch);
             double runLength = scratch.RunLengthSeconds, interval = scratch.DispatchInterval, anchor = scratch.LoopAnchorUT;
-            double shipsFrom = scratch.ShipsFromUT;
+            double shipsFrom = scratch.ShipsFromUT, rulesFrom = scratch.Rules107FromUT;
             StationLoopCancel.ForgetTrialBuild(missionId);
             GhostPlaybackLogic.LoopUnit? unit;
             try
@@ -261,6 +261,7 @@ namespace Parsek.Logistics
                     scratch.DispatchInterval = RouteCadence.DeriveDispatchInterval(scratch.CadenceMultiplier, scratch.RunSeconds);
                     scratch.LoopAnchorUT = currentUT;
                     scratch.ShipsFromUT = double.NaN;
+                    scratch.Rules107FromUT = 0.0;
                     unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
                     if (unit.HasValue && RouteOrchestrator.StartsWithFurtherShips(unit.Value))
                     {
@@ -272,6 +273,7 @@ namespace Parsek.Logistics
             finally
             {
                 scratch.ShipsFromUT = shipsFrom;
+                scratch.Rules107FromUT = rulesFrom;
                 scratch.RunLengthSeconds = runLength;
                 scratch.DispatchInterval = interval;
                 scratch.LoopAnchorUT = anchor;
@@ -660,6 +662,7 @@ namespace Parsek.Logistics
             to.CountedUntilUT = from.CountedUntilUT;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
             to.ShipsFromUT = from.ShipsFromUT;
+            to.Rules107FromUT = from.Rules107FromUT;
             to.OpenRuns = from.OpenRuns;
             to.DroppedRunIds = from.DroppedRunIds;
             to.RunsTodaysTiming = from.RunsTodaysTiming;

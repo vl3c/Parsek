@@ -797,6 +797,15 @@ namespace Parsek.Logistics
         /// </summary>
         internal double ShipsFromUT = double.NaN;
 
+        /// <summary>
+        /// The UT from which the rules that came with 1.0.7 time this route's trips past other planets
+        /// (<c>Mission.RouteRules107FromUT</c> of the backing mission): the launches that had left by then stay as they
+        /// were, and those after them are counted on. The loaded clock for a running route of an earlier release; 0 for
+        /// one created or started since, which has none of the old launches. NaN only while a loaded route has not been
+        /// given its date (<c>RouteLoadReconcile.CountTodaysTimingFrom</c>). Saved (additive key).
+        /// </summary>
+        internal double Rules107FromUT;
+
         /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0

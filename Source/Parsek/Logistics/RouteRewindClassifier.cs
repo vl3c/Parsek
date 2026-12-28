@@ -159,6 +159,8 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
             route.ShipsFromUT = double.NaN;
+            if (route.Rules107FromUT > cutoffUT)
+                route.Rules107FromUT = cutoffUT;
             route.OpenRuns = null;
             route.DroppedRunIds = null;
             route.ClearLadderBase();
@@ -708,6 +710,7 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
             route.ShipsFromUT = double.NaN;
+            route.Rules107FromUT = 0.0;
             route.OpenRuns = null;
             route.DroppedRunIds = null;
             route.ClearLadderBase();

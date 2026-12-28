@@ -1,0 +1,147 @@
+schema = 1
+id = "FFL-144-kerbin-past-eve-burn-moho-station-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE PAST EVE THAT MAKES A BIG BURN FAR FROM ANY PLANET KEEPS THE BURN AND DOCKS WITH THE REAL STATION, TWICE.
+# AUTHORED 2026-12-28, NEVER FLOWN (todo LOOP-TOUR-LEAVES-OUT-A-BIG-BURN).
+#
+# In gameplay terms: from the pad past Eve, a burn of 1,100 m/s half way round the Sun, and a dock 80 km over Moho, 10 LiquidFuel
+# handed over. The route's ship makes that burn too, as a loop's does (lane FFL-142), and both of its docks are at the station.
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 14): loops and routes fly past planets by the same rules (owner, 2026-12-23).
+#
+# THE FLIGHT IS MADE UP: `kerbin-past-eve-burn-moho-station` of `ForgedFlights`. The preset (`LoopRules/ForgedSave.cs`) writes it
+# into `pad-runway-pair` and stands the station in the save, pid 2710512000, a tank of 660 of 720 LiquidFuel, a port and a probe
+# core.
+#
+# THE DRIVE is FFL-92's: make and start the route on the pad and jump over the years with no launch; from the Space Center warp
+# to just before the dock, see the ship dock from beside the station; the same dock one launch later.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): docks 61697274.69 and 76255124.28. In the
+# game FFL-92's second dock came 2 s from its number, for standing beside a station moves its orbit by a hair: hence its window.
+#
+# WHAT IT PROVES: 1. the plan keeps the burn (`farBurn=` on the unit's line). 2. The drawn ship reaches the live station twice
+# (`dock reached ... ghostToStation=` under 100 m). 3. 10 LiquidFuel come out of the ship each time, once.
+# A RED MEANS: at `tour=`, the burn was left out; at `dock reached`, the ship is drawn off the live station; at `FIRED`, the
+# route's clock and the drawn flight went apart.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the flight of FFL-142 ends in a free orbit, which no route can fly to.
+#   2 explicit-UT waits only.                  3 dwells: 20 s at 1x at each dock.
+#   4 the years at 100000x, 25,000 s at 1000x. 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 550 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-past-eve-burn-moho-station) from the pad past Eve and over a burn of 1,100 m/s half way round the Sun to a station round Moho, run as a supply route: the ship keeps the burn and docks with the real station twice, 10 LiquidFuel each time (todo LOOP-TOUR-LEAVES-OUT-A-BIG-BURN)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-144", "forged-flight", "logistics", "route", "tour", "station", "docking", "kerbin", "eve", "moho", "far-burn"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-past-eve-burn-moho-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "de1244891ea785b77d9099a3de86ed8b", name = "FFL144 Moho Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL144 Moho Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl144-active" }, expect = "OK" },
+  # The years with no launch are jumped over from the pad, for a jump beside the station would move it on its orbit;
+  # the ship is flown for real from before its launch.
+  { cmd = "TimeJump", args = { ut = "56518000" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Dock 1, 61697274.69, seen from the station.
+  { cmd = "WarpToUT", args = { ut = "61685274", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "61696874", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl144-near1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "61697260", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "61697280", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl144-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  # The same to the next launch.
+  { cmd = "SaveGame", args = { name = "ffl144-between" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl144-between", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "70388000" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Dock 2, 76255124.28, seen from the station.
+  { cmd = "WarpToUT", args = { ut = "76243124", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "76254724", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl144-near2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "76255110", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "76255134", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl144-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["kerbin", "eve", "moho", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=de1244891ea785b77d9099a3de86ed8b route=[^ \\r\\n]+ name='FFL144 Moho Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL144 Moho Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "tree=de1244891ea785b77d9099a3de86ed8b tour=Kerbin\\*2-Eve-Moho\\*1 farBurn=1100m/s@31614756 recordings=2 of 2 ",
+  "station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=32790901\\.53 ",
+  "(?s)MISSIONMARK label=ffl144-near1 (?:(?!MISSIONMARK label=ffl144-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=(?:61697273|61697274|61697275)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl144-near1 (?:(?!MISSIONMARK label=ffl144-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station M pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl144-near1 (?:(?!MISSIONMARK label=ffl144-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=32790901\\.53 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl144-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL144 Moho Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl144-near2 (?:(?!MISSIONMARK label=ffl144-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=(?:76255116|76255117|76255118|76255119|76255120|76255121|76255122|76255123|76255124|76255125|76255126|76255127|76255128|76255129|76255130|76255131|76255132)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl144-near2 (?:(?!MISSIONMARK label=ffl144-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station M pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl144-near2 (?:(?!MISSIONMARK label=ffl144-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=32790901\\.53 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl144-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL144 Moho Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "its station is not timed past other planets: ",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

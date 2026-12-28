@@ -80,6 +80,13 @@ namespace Parsek
         // clock above is then the whole flight's. NaN on every other mission.
         internal double RouteShipsFromUT = double.NaN;
 
+        // A route's backing mission only, never saved (Route.Rules107FromUT): LoopRules107FromUT of a route, read by its trips
+        // past other planets alone. Its other timing keeps the clock its deliveries are counted on.
+        internal double RouteRules107FromUT = double.NaN;
+
+        /// <summary>From when on a trip past other planets follows the rules of 1.0.7, for a loop and for a route.</summary>
+        internal double TourRules107FromUT => IsRouteOwned ? RouteRules107FromUT : LoopRules107FromUT;
+
         // True on a supply route's backing mission (RouteBackingMission.BuildMission; never saved):
         // the route plans its own docked time (DockedStayCuts), so the loop-unit build plans none.
         public bool IsRouteOwned;
@@ -277,6 +284,7 @@ namespace Parsek
         {
             of.IsRouteOwned = IsRouteOwned;
             of.RouteShipsFromUT = RouteShipsFromUT;
+            of.RouteRules107FromUT = RouteRules107FromUT;
             if (RouteHiddenPartPidsByRecordingId != null)
             {
                 of.RouteHiddenPartPidsByRecordingId = new Dictionary<string, HashSet<uint>>();

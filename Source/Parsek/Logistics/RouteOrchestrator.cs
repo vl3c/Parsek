@@ -323,6 +323,7 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
             route.ShipsFromUT = double.NaN;
+            route.Rules107FromUT = 0.0;
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a

@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            KeepsFarBurns = MeetsMoonsBesideTheGround = !timing.IsOf106 && !mission.IsRouteOwned;
+            KeepsFarBurns = MeetsMoonsBesideTheGround = !timing.IsOf106;
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -80,8 +80,7 @@ namespace Parsek
         internal readonly bool FollowsTimingOf106;
 
         /// <summary>A flight past other planets makes a big burn it made far from all of them (<see cref="Reaim.TourKeptBurn"/>).
-        /// Off for the launches of 1.0.6, and for a supply route: its deliveries are counted by launches it has no
-        /// date to change from.</summary>
+        /// Off for the launches of 1.0.6 (<see cref="Mission.TourRules107FromUT"/>).</summary>
         internal readonly bool KeepsFarBurns;
 
         /// <summary>A flight past other planets that touches the ground of one of them is aimed at the moon there that comes round

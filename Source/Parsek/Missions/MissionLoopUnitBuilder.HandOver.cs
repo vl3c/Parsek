@@ -762,8 +762,8 @@ namespace Parsek
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             var ic = CultureInfo.InvariantCulture;
-            if (m.LoopRules107FromUT > m.LoopAnchorUT)
-                sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');
+            if (m.TourRules107FromUT > m.LoopAnchorUT)
+                sb.Append("R7:").Append(m.TourRules107FromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
             sb.Append("TF:").Append(m.LoopTrueWindowsFromUT.ToString("R", ic));
