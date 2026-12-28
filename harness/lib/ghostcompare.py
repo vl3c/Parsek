@@ -130,34 +130,44 @@ class _Bodies(object):
     def changes(self, rows, prefix=""):
         """How the speed of a ship changes besides gravity, from its first way on: m/s along, across and out of its first way, in axes that
         do not turn. Two flights of one burn give the same numbers wherever they are. None for fewer than two ways."""
-        body = rows[0][prefix + "body"]
-        chord = min(CHORD_SECONDS, max(0.4, (rows[-1]["ut"] - rows[0]["ut"]) / 4.0))
-        kept = rows[:1]
-        for r in rows[1:]:
-            if r["ut"] - kept[-1]["ut"] >= chord:
-                kept.append(r)
-        if len(kept) < 3 or body not in self.pull:
+        body, ways = rows[0][prefix + "body"], _ways([r["ut"] for r in rows])
+        if not ways or body not in self.pull:
             return None
         mu, turn = self.pull[body]
-        at = []
-        for r in kept:
+        at, fell, falls, before = [], (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), None
+        for r in rows:
             t = r[prefix + "ut"] - rows[0][prefix + "ut"]
             (a, b, c), cos, sin = self.place(r, prefix), math.cos(turn * t), math.sin(turn * t)
-            at.append((t, (a * cos - b * sin, a * sin + b * cos, c)))
-        out, fell, before, first, axes = [], (0.0, 0.0, 0.0), None, None, None
-        for (t0, a), (t1, b) in zip(at, at[1:]):
-            speed, middle = tuple((q - p) / (t1 - t0) for p, q in zip(a, b)), tuple(0.5 * (p + q) for p, q in zip(a, b))
-            now = (0.5 * (t0 + t1), tuple(-mu * p / _size(middle) ** 3 for p in middle))
-            if before is None:
-                first, along, out_of = speed, speed, _cross(middle, speed)
-                if not _size(out_of):
-                    return None
-                axes = [tuple(p / _size(v) for p in v) for v in (along, _cross(out_of, along), out_of)]
-            else:
-                fell = tuple(f + 0.5 * (now[0] - before[0]) * (p + q) for f, p, q in zip(fell, now[1], before[1]))
+            p = (a * cos - b * sin, a * sin + b * cos, c)
+            now = (t, tuple(-mu * q / _size(p) ** 3 for q in p))
+            if before is not None:             # how far and how fast gravity alone has taken it since the first sample
+                dt = t - before[0]
+                fell = tuple(f + v * dt + dt * dt * (2.0 * g + h) / 6.0 for f, v, g, h in zip(fell, falls, before[1], now[1]))
+                falls = tuple(v + 0.5 * dt * (g + h) for v, g, h in zip(falls, before[1], now[1]))
             before = now
-            out.append(tuple(_dot(axis, tuple(v - f - g for v, f, g in zip(speed, first, fell))) for axis in axes))
-        return out
+            at.append((t, p, tuple(q - f for q, f in zip(p, fell))))
+        speeds = [tuple((q - p) / (at[j][0] - at[i][0]) for p, q in zip(at[i][2], at[j][2])) for i, j in ways]
+        (i, j), first = ways[0], speeds[0]
+        along = tuple(q - p for p, q in zip(at[i][1], at[j][1]))
+        out_of = _cross(at[i][1], along)
+        if not _size(out_of):
+            return None
+        axes = [tuple(p / _size(v) for p in v) for v in (along, _cross(out_of, along), out_of)]
+        return [tuple(_dot(axis, tuple(v - f for v, f in zip(speed, first))) for axis in axes) for speed in speeds]
+
+
+def _ways(times):
+    """The ways (from, to) the speeds of a burn are read over, the first one first; none where two do not fit one after the other.
+    Every sample begins or ends one, and from each there is one a sample longer too: ways of one length alone would never hold the
+    odd samples of a steady run to the even ones."""
+    chord = min(CHORD_SECONDS, max(0.4, (times[-1] - times[0]) / 4.0))
+    after = [next((j for j in range(i + 1, len(times)) if times[j] - t >= chord), None) for i, t in enumerate(times)]
+    if after[0] is None or after[after[0]] is None:
+        return []
+    before = [next((i for i in range(j - 1, -1, -1) if t - times[i] >= chord), None) for j, t in enumerate(times)]
+    ways = {(i, k) for i, j in enumerate(after) if j is not None for k in (j, j + 1) if k < len(times)}
+    ways |= {(k, j) for j, i in enumerate(before) if i is not None for k in (i, i - 1) if k >= 0}
+    return sorted(ways)
 
 
 def _dot(a, b):

@@ -244,9 +244,9 @@ class GhostCompareTests(unittest.TestCase):
             self.run_ = Run()
             self.assertEqual(gc.FAULT, self.carried(**kw)["verdict"])
 
-    def burn(self, thrust=0.0, swing=0.0, across=0):
+    def burn(self, thrust=0.0, swing=0.0, across=0, aside=lambda t: 0.0):
         """Recorded 25 to 40 is a burn of 20 m/s2 in orbit; the loop flies that time elsewhere and at another speed, under ``thrust``,
-        and swings ``swing`` metres off its way in the middle."""
+        and swings ``swing`` metres off its way in the middle, or ``aside(seconds into the burn)`` metres."""
         self.run_ = Run()
         self.run_.e = [e for e in self.run_.e if e.get("event") not in ("Liftoff", "Landing")]
         mu, day = 3.5316e12, 21549.4
@@ -275,7 +275,7 @@ class GhostCompareTests(unittest.TestCase):
             t = x["rut"] - T0 - 25
             put(x, "r", way(t, 0.0, RADIUS + 200000.0, 2100.0, 20.0)[0], 10.0, t)
             at = way(t, 0.0, RADIUS + 300000.0, 2000.0, thrust)[0]
-            at[across] += swing * math.sin(math.pi * t / 15.0)
+            at[across] += swing * math.sin(math.pi * t / 15.0) + aside(t)
             put(x, "", at, 80.0, t)
             g.update({k: x[k] for k in ("lat", "lon", "alt")})
         s = self.ship(self.run_.compare())
@@ -291,6 +291,29 @@ class GhostCompareTests(unittest.TestCase):
                 self.assertEqual(gc.FAULT, self.burn(thrust, 1000.0, across).get(other), (thrust, across))
         # Half the burn is neither.
         self.assertEqual(gc.FAULT, self.burn(10.0).get(other))
+
+    def test_no_sample_of_a_burn_may_leave_its_way(self):
+        asides = {"one sample": lambda t: 10000.0 if abs(t - 7.5) < 0.1 else 0.0,
+                  "the first sample": lambda t: 1000.0 if t < 0.1 else 0.0,
+                  "the last sample": lambda t: 1000.0 if t > 14.4 else 0.0,
+                  "every second sample": lambda t: 1000.0 * (round(t * 2) % 2),
+                  "a drift at the end": lambda t: max(0.0, t - 12.0) * 1000.0,
+                  "three seconds beside it": lambda t: 1000.0 if 4.4 < t < 7.6 else 0.0,
+                  "a bulge": lambda t: 1000.0 * math.sin(math.pi * (t - 4.0) / 4.0) ** 2 if 4.0 < t < 8.0 else 0.0,
+                  "a swing as long as a way": lambda t: 1000.0 * math.sin(math.pi * t / 4.0) ** 2}
+        for thrust in (20.0, 0.0):
+            for name, aside in asides.items():
+                for across in range(3):
+                    said = self.burn(thrust, across=across, aside=aside)
+                    self.assertEqual(gc.FAULT, said.get("a flown stretch has another shape than recorded"), (thrust, name, across, said))
+
+    def test_every_sample_begins_or_ends_a_way(self):
+        for times in ([0.5 * i for i in range(31)], [0.0, 0.02, 3.0, 3.02, 9.0, 9.1, 9.2, 30.0], [0.0, 10.0, 10.1, 20.0], [0.0, 0.4, 0.8]):
+            ways = gc._ways(times)
+            self.assertEqual(set(range(len(times))), {i for way in ways for i in way}, times)
+            self.assertEqual(0, ways[0][0])
+        for short in ([0.0], [0.0, 10.0], [0.0, 10.0, 10.1], [0.0, 0.3, 0.6]):
+            self.assertEqual([], gc._ways(short))
 
     def test_a_carried_burn_is_measured_past_the_frames_one_tick_away(self):
         # Where a ghost appears the run writes the frame before it too, so a sample can have both its neighbours within 0.2 s.

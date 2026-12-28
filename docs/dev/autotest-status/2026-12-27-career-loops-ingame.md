@@ -55,6 +55,8 @@ All eight flown runs were compared on 2026-12-28 with the part counts and the be
   committed lanes are as they were flown and get that with their next flight.
 - **Burns round the Sun** were called carried whatever their shape. In CLG-3 and mission 44 the calculated flight coasts on an aimed arc at the time of
   every one of them (1.9 km/s in mission 44), and the ghost of CLG-3 did so too. A planted swing of 100 m off that arc is a fault now.
+- **A sample between two ways of a burn** was not looked at (2026-12-28): one 10 km off read planned. Every sample begins or ends a way now; all 23 saved
+  comparisons read as before.
 - **The comparison was wrong once.** It called a burn of CLG-3 another shape than recorded, because the samples on both sides were less than 0.2 s
   away; it takes the next ones now.
 

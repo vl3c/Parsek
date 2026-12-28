@@ -1434,7 +1434,7 @@ of a kind the rules know (turned with its body, an aimed arc, a burn carried
 on that arc, an aimed arc in place of a burn, circling, beside the live station) and the calculated check
 of that launch passed; else it is a fault. What became of a burn elsewhere than recorded is
 told by its change of speed, with gravity and the turning of the body taken out: the recorded change (within a tenth and 8 m/s) is a carried burn, none
-(under 1.5 m/s) an aimed arc in its place, as round the Sun, and anything else is another shape, a fault; one too short for two ways
+(under 1.5 m/s) an aimed arc in its place, as round the Sun, and anything else is another shape, a fault, also where a single sample leaves the way; one too short for two ways
 of 0.4 s is held to the length of its way only, and one that keeps its height is called turned before this is asked. Each ship of each launch gets `ok`, `planned`, `not measured` or `fault`; a
 `note` changes no verdict. `--log` takes the path of the run's `KSP.log` also where a slim run left it compressed (`KSP.log.gz`) or only a
 pointer to it (`KSP.log.where.txt`), and reads it line by line, however long it is; a log with a part left out, or one that did not begin to
