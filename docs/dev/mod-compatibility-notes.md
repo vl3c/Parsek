@@ -686,6 +686,13 @@ Read from their public source after the owner's question; none of them was flown
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
 
+## Crew Manifest - moves crew past the kerbal holds
+Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
+
+It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
+
+**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
