@@ -448,7 +448,9 @@ namespace Parsek.TestCommands
                         n += PartParityAirPlan.AuthorRealChuteCanopies(modules[i], target, deployAltitude);
                         continue;
                     }
-                    if (!(prefab.Modules[i] is ModuleParachute)) continue;
+                    // Ferram's module keeps stock's key, on the module itself.
+                    if (!(prefab.Modules[i] is ModuleParachute)
+                        && !FerramChuteRead.IsModuleName(prefab.Modules[i]?.moduleName)) continue;
                     modules[i].SetValue("deployAltitude", deployAltitude.ToString("R", Ic), true);
                     n++;
                 }
@@ -714,8 +716,9 @@ namespace Parsek.TestCommands
             string ds = PartParityRealChute.CanopyState(part, run.Option.Canopy);
             if (!PartParityAirPlan.ShouldRaiseForFull(run.Option.State, ds, moving, run.FullRaised, true)) return;
             object canopy = PartParityRealChute.Canopy(PartParityRealChute.ModuleOf(part), run.Option.Canopy, out string failure);
-            float before = PartParityRealChute.ReadFloat(canopy, PartParityRealChute.CanopyFieldDeploymentAlt);
-            bool written = canopy != null && PartParityRealChute.SetField(canopy, PartParityRealChute.CanopyFieldDeploymentAlt,
+            string altitudeField = PartParityRealChute.DeployAltitudeField(canopy);
+            float before = PartParityRealChute.ReadFloat(canopy, altitudeField);
+            bool written = canopy != null && PartParityRealChute.SetField(canopy, altitudeField,
                 (float)PartParityStateRules.ChuteDeployAltitudeFull);
             run.FullRaised = true;
             double since = now - run.PressRealtime;
@@ -815,7 +818,7 @@ namespace Parsek.TestCommands
             wobble = double.NaN;
             PartModule module = PartParityRealChute.ModuleOf(part);
             object canopyObj = PartParityRealChute.Canopy(module, wc.State.Option.Canopy, out _);
-            string name = PartParityRealChute.ReadString(canopyObj, PartParityRealChute.CanopyFieldParachuteName);
+            string name = PartParityRealChute.CanopyName(canopyObj);
             Transform canopy = string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
             wc.State.CanopyTransform = canopy != null ? name : null;
             if (canopy != null)
@@ -825,7 +828,7 @@ namespace Parsek.TestCommands
             }
             Vector3 drag = part.dragVectorDir;
             if (canopy == null || drag == Vector3.zero) return;
-            bool reverse = PartParityRealChute.ReadBool(module, PartParityRealChute.FieldReverseOrientation);
+            bool reverse = PartParityRealChute.IsReversed(module);
             Vector3 aim = (reverse ? 1f : -1f) * drag;
             Vector3 up = part.transform.up;
             tilt = PartParityAirPlan.AngleDeg(up.x, up.y, up.z, aim.x, aim.y, aim.z);
