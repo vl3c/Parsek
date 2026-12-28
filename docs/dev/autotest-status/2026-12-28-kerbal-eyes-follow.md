@@ -10,4 +10,4 @@ the second seat of every cabin with two kerbals.
 
 Changed, not flown since: EVA-28 (the view follows him when he leaves the outside seat, was: the normal view), IVA-1 (four presses, was three),
 IVA-2 (the view goes with Valentina to the lab and with Bob to the pod, was: the normal view), HUL-1 (five presses, was four).
-Not covered by a flight: a watched loop whose kerbal climbs out (unit tests only).
+Not covered by a flight: a watched loop whose kerbal climbs out, and a separation with him aboard (unit tests only).

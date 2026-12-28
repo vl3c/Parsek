@@ -33,6 +33,8 @@ namespace Parsek
         private bool kerbalFollowed;
         // He left the watched row and the ghost he goes to is not there yet.
         private bool kerbalOnHisWay;
+        // He is on the watched row still and gets to another one within the look-ahead.
+        private bool kerbalAboutToLeave;
         private float kerbalWaitSinceReal = -1f;
         private int kerbalRowSeen = -1;
         private double kerbalWarpRowUT = double.NaN;
@@ -58,6 +60,7 @@ namespace Parsek
         {
             kerbalFollowed = false;
             kerbalOnHisWay = false;
+            kerbalAboutToLeave = false;
             kerbalWaitSinceReal = -1f;
             kerbalRowSeen = -1;
             kerbalWarpRowUT = double.NaN;
@@ -88,6 +91,9 @@ namespace Parsek
         /// <summary>He is on the watched row and followed, so his row and not the ship's controllers decide a separation.</summary>
         private bool KerbalFollowOwnsSplits => kerbalFollowed && kerbalRowSeen == watchedRecordingIndex;
 
+        /// <summary>He is between two rows: the part he sat in can be gone from the watched ghost already.</summary>
+        private bool KerbalIsChangingRows => kerbalOnHisWay || kerbalAboutToLeave;
+
         /// <summary>
         /// The row he is on when the watch on <paramref name="watched"/> has to move to it: its ghost is there
         /// and runs on the watched one's clock. <paramref name="watched"/> itself while he is on it, -1 when he
@@ -97,6 +103,7 @@ namespace Parsek
         {
             cycle = null;
             kerbalOnHisWay = false;
+            kerbalAboutToLeave = false;
             IReadOnlyList<Recording> rows = PlaybackRows.All;
             if (ViewedKerbal == null || watched < 0 || watched != watchedRecordingIndex || watched >= rows.Count || rows[watched] == null)
             {
@@ -109,6 +116,7 @@ namespace Parsek
             if (known && stay.Row == watched)
             {
                 NoteKerbalOnWatchedRow(watched);
+                kerbalAboutToLeave = itinerary.TryNext(ut, KerbalFollowLookAheadSeconds, out stay) && stay.Row != watched;
                 return watched;
             }
             if (!kerbalFollowed) return -1;

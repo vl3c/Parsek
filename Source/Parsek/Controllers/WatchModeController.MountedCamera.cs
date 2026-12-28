@@ -279,10 +279,10 @@ namespace Parsek
                 part = index >= 0 ? FindMountedPart(state, mountedCameras[index]) : null;
                 if (part != null)
                     TakeMountedCamera(mountedCameras[index]);
-                else if (kerbalOnHisWay)
+                else if (KerbalIsChangingRows)
                     // The last picture stays until the ghost he goes to is there.
-                    part = FindMountedPart(state, mountedChoice);
-                mountedMissingFrames = part != null || kerbalOnHisWay ? 0 : mountedMissingFrames + 1;
+                    part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, mountedChoice.PartPid);
+                mountedMissingFrames = part != null || KerbalIsChangingRows ? 0 : mountedMissingFrames + 1;
             }
             WatchMountedCameraView view = WatchMountedCameraRules.DecideView(
                 flightView, ghostDrawn, part != null, mountedMissingFrames, out string reason);
@@ -387,7 +387,9 @@ namespace Parsek
         private Transform FindChosenPart()
         {
             GhostPlaybackState state = FindWatchedGhostState();
-            return state != null && state.ghost != null ? FindMountedPart(state, mountedChoice) : null;
+            if (state == null || state.ghost == null) return null;
+            return KerbalIsChangingRows ? GhostVisualBuilder.FindGhostPartTransform(state.ghost, mountedChoice.PartPid)
+                : FindMountedPart(state, mountedChoice);
         }
 
         private bool WriteMountedView(Transform part)

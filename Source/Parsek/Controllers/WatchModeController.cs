@@ -4044,7 +4044,11 @@ namespace Parsek
             // A split the watched recording flies on past, where control left it (owner
             // 2026-12-19): the watch goes to the ship that took the controllers.
             if (KerbalFollowOwnsSplits)
-                ResetControlSplitFollow(watchedRecordingId, CurrentUTNow());
+            {
+                // Kept open while he changes rows: if the follow gives up, control decides that split after all.
+                if (!KerbalIsChangingRows)
+                    ResetControlSplitFollow(watchedRecordingId, CurrentUTNow());
+            }
             else if (TryFollowControlAtContinuingSplit())
                 return;
 

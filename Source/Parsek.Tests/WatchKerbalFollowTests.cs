@@ -120,13 +120,79 @@ namespace Parsek.Tests
             Assert.Equal(1, RowAt(Read(Jeb, rows), 199));
         }
 
-        // catches: the ship that started with him aboard hiding that he went out later (a flight without seats).
+        // catches: the ship that started with him aboard hiding that he went out later (a flight without seats),
+        // or taking him back when his own row ends.
         [Fact]
         public void WithoutRecordedSeats_HisOwnEvaComesBeforeTheShipHeStartedOn()
         {
             var rows = new List<Recording> { Row("ship", 0, 300, PodWith(Jeb)), Eva("eva", 100, 200, Jeb) };
             WatchKerbalItinerary jeb = Read(Jeb, rows);
-            Assert.Equal(new[] { 0, 1, 0 }, new[] { 50.0, 150.0, 250.0 }.Select(ut => RowAt(jeb, ut)));
+            Assert.Equal(new[] { 0, 1, -1 }, new[] { 50.0, 150.0, 250.0 }.Select(ut => RowAt(jeb, ut)));
+        }
+
+        private static Recording CutFrom(Recording first, string id, double start, double end, params CrewSeating[] seats)
+        {
+            Recording piece = Row(id, start, end, first.GhostVisualSnapshot.CreateCopy(), seats);
+            first.ChainId = piece.ChainId = "chain-" + first.RecordingId;
+            first.ChainIndex = 0;
+            piece.ChainIndex = 1;
+            piece.RecordedVesselGuid = first.RecordedVesselGuid;
+            return piece;
+        }
+
+        // His pod leaves the ship he started on at 100, and the ship's own row flies on.
+        // catches: the ship keeping him until its seats are read again, up to a second later.
+        [Fact]
+        public void HisPartSeparates_HeIsOnTheNewShipAtOnce()
+        {
+            var rows = new List<Recording>
+            {
+                Row("ship", 0, 300, PodWith(Jeb), At(0.2, (Pod, 0, Jeb)), At(100.6)),
+                Row("lander", 100, 300, PodWith(Jeb), At(100.6, (Pod, 0, Jeb))),
+            };
+            WatchKerbalItinerary jeb = Read(Jeb, rows);
+            Assert.Equal(new[] { 0, 1, 1, 1 }, new[] { 99.9, 100.0, 100.3, 101.0 }.Select(ut => RowAt(jeb, ut)));
+        }
+
+        // catches: the later piece of the ship's cut row, which opens with a copy of the first snapshot, taking him back.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AfterHisPartSeparated_ALaterPieceOfTheOldShipDoesNotHaveHim(bool outsideSeat)
+        {
+            ConfigNode With() => outsideSeat ? Ship(("probe", 5, new string[0]), ("kerbalEVA", 77, new[] { Jeb })) : PodWith(Jeb);
+            Recording ship = Row("ship", 0, 200, With());
+            var rows = new List<Recording> { ship, CutFrom(ship, "ship2", 200, 400), Row("lander", 100, 300, With()) };
+            WatchKerbalItinerary jeb = Read(Jeb, rows);
+            Assert.Equal(new[] { 0, 2, 2, -1 }, new[] { 50.0, 150.0, 250.0, 350.0 }.Select(ut => RowAt(jeb, ut)));
+        }
+
+        // The mirror: he never left, so the later piece has him to its end, with recorded seats and without.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACutRow_KeepsHimWhenHeStayed(bool seats)
+        {
+            CrewSeating[] first = seats ? new[] { At(0.2, (Pod, 0, Jeb)) } : new CrewSeating[0];
+            CrewSeating[] carried = seats ? new[] { At(200, (Pod, 0, Jeb)) } : new CrewSeating[0];
+            Recording ship = Row("ship", 0, 200, PodWith(Jeb, Bill), first);
+            var rows = new List<Recording> { ship, CutFrom(ship, "ship2", 200, 400, carried), Row("probe", 100, 400, PodWith()) };
+            WatchKerbalItinerary jeb = Read(Jeb, rows);
+            Assert.Equal(new[] { 0, 0, 1, 1, -1 }, new[] { 50.0, 199.9, 200.0, 399.0, 400.0 }.Select(ut => RowAt(jeb, ut)));
+        }
+
+        // catches: a cut between the separation and the next look at the seats, whose carried seats still have him.
+        [Fact]
+        public void ACutRightAfterTheSeparation_DoesNotTakeHimBack()
+        {
+            Recording ship = Row("ship", 0, 100.3, PodWith(Jeb), At(0.2, (Pod, 0, Jeb)));
+            var rows = new List<Recording>
+            {
+                ship, CutFrom(ship, "ship2", 100.3, 400, At(100.3, (Pod, 0, Jeb)), At(100.6)),
+                Row("lander", 100, 300, PodWith(Jeb), At(100.6, (Pod, 0, Jeb))),
+            };
+            WatchKerbalItinerary jeb = Read(Jeb, rows);
+            Assert.Equal(new[] { 2, 2, 2 }, new[] { 100.1, 100.4, 100.7 }.Select(ut => RowAt(jeb, ut)));
         }
 
         // The seats and snapshots name the kerbal a stand-in came for; the EVA carries the stand-in's own name.
@@ -276,6 +342,9 @@ namespace Parsek.Tests
             internal bool OnHisWay => (bool)typeof(WatchModeController)
                 .GetField("kerbalOnHisWay", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Watch);
 
+            internal bool ChangingRows => (bool)typeof(WatchModeController)
+                .GetProperty("KerbalIsChangingRows", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Watch);
+
             // What EnterWatchMode does to the follow when the player steps to another ship.
             internal void PlayerSwitchesTo(int row)
             {
@@ -313,6 +382,37 @@ namespace Parsek.Tests
                 Assert.Equal(new[] { 2, 3 }, rig.Transfers);
                 Assert.Equal(rows[3].RecordedVesselGuid, rig.Watch.WatchedIdentityGuid);
                 Assert.Contains(logLines, l => l.Contains("[CameraFollow]") && l.Contains("'" + Jeb + "' from=#0 a0 to=#2 b0"));
+            }
+        }
+
+        // catches: the view dropped, and the watch left with the empty ship, when his pod separates.
+        [Fact]
+        public void HisPartSeparates_TheWatchGoesWithIt()
+        {
+            List<Recording> Rows() => new List<Recording>
+            {
+                Row("ship", 0, 300, PodWith(Jeb), At(0.2, (Pod, 0, Jeb)), At(100.6)),
+                Row("lander", 100, 300, PodWith(Jeb), At(100.6, (Pod, 0, Jeb))),
+            };
+            using (var rig = new Rig(Rows(), Jeb, 0, 1))
+            {
+                Assert.False(rig.Frame(97, 1f));
+                Assert.False(rig.ChangingRows);
+                Assert.False(rig.Frame(99.5, 2f));
+                Assert.True(rig.ChangingRows);
+                Assert.True(rig.Frame(100.02, 3f));
+                Assert.False(rig.Frame(103, 4f));
+                Assert.Equal(new[] { 1 }, rig.Transfers);
+            }
+            RecordingStore.ResetForTesting();
+            // Its ghost is late: he is waited for, with the separation left open for the follow of the controllers.
+            using (var rig = new Rig(Rows(), Jeb, 0))
+            {
+                rig.Frame(99.5, 2f);
+                Assert.False(rig.Frame(100.02, 3f));
+                Assert.True(rig.ChangingRows);
+                rig.Ghost(1);
+                Assert.True(rig.Frame(100.3, 3.3f));
             }
         }
 
@@ -431,6 +531,8 @@ namespace Parsek.Tests
             string update = FarWatchSource.Body(watch, "internal void UpdateWatchCamera()");
             Before(update, "if (ProcessWatchEndHoldTimer())", "if (TryFollowKerbal())");
             Before(update, "if (TryFollowKerbal())", "TryFollowControlAtContinuingSplit()");
+            // A split he is taken away by stays open until he is followed or given up.
+            Before(update, "if (!KerbalIsChangingRows)", "ResetControlSplitFollow(watchedRecordingId, CurrentUTNow());");
             Before(FarWatchSource.Body(watch, "internal int FindNextWatchTarget(int currentIndex, Recording currentRec)"),
                 "FindKerbalRow(currentIndex", "GhostPlaybackLogic.FindNextWatchTarget(");
             Before(FarWatchSource.Body(watch, "internal void EnterWatchMode(int index)"),

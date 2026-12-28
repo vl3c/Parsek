@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -14,6 +15,9 @@ namespace Parsek
         internal bool Outside;
         /// <summary>Known from the recorded seats or his own EVA, not only from the ship as it started.</summary>
         internal bool Certain;
+        /// <summary>When the flight last said so: the row's start, a recorded seating, or for a later piece of a
+        /// cut row what its first piece had to say.</summary>
+        internal double SeenUT;
 
         internal bool Holds(double ut) => ut >= FromUT && ut < ToUT;
     }
@@ -26,6 +30,21 @@ namespace Parsek
     /// </summary>
     internal sealed class WatchKerbalItinerary
     {
+        // Two pieces of one cut row meet within this.
+        private const double CutSeamSeconds = 1.0;
+
+        // How a row ended for him, for the piece that goes on from it.
+        private struct RowEnd
+        {
+            internal double EndUT;
+            internal string Guid;
+            // The snapshot has him. A cut gives the later piece a copy of it.
+            internal bool InSnapshot;
+            // SeenUT of the stay that lasts to the row's end, NaN when he was not on it by then.
+            internal double SeenUT;
+        }
+
+        private readonly Dictionary<string, RowEnd> rowEnds = new Dictionary<string, RowEnd>(StringComparer.Ordinal);
         private readonly List<KerbalStay> stays = new List<KerbalStay>();
 
         internal string Kerbal { get; private set; }
@@ -41,22 +60,34 @@ namespace Parsek
         {
             var itinerary = new WatchKerbalItinerary { Kerbal = kerbal };
             if (string.IsNullOrEmpty(kerbal) || string.IsNullOrEmpty(treeId) || rows == null) return itinerary;
+            var flight = new List<int>();
             for (int i = 0; i < rows.Count; i++)
             {
                 Recording rec = rows[i];
-                if (rec == null || rec.IsDebris || !string.Equals(rec.TreeId, treeId, StringComparison.Ordinal)
-                    || ShipRowId.ShipOf(rec.RecordingId) != ship)
-                    continue;
+                if (rec != null && !rec.IsDebris && string.Equals(rec.TreeId, treeId, StringComparison.Ordinal)
+                    && ShipRowId.ShipOf(rec.RecordingId) == ship)
+                    flight.Add(i);
+            }
+            // A piece of a cut row comes after the one it goes on from.
+            flight.Sort((a, b) =>
+            {
+                int order = rows[a].Flown.StartUT.CompareTo(rows[b].Flown.StartUT);
+                if (order == 0) order = rows[a].Flown.ChainIndex.CompareTo(rows[b].Flown.ChainIndex);
+                return order != 0 ? order : a.CompareTo(b);
+            });
+            foreach (int i in flight)
+            {
                 int before = itinerary.stays.Count;
-                itinerary.AddStaysOn(i, rec, partNameOf);
+                itinerary.AddStaysOn(i, rows[i].Flown, partNameOf);
                 if (itinerary.stays.Count > before && ship == 0 && replaced(i))
                     itinerary.stays.RemoveRange(before, itinerary.stays.Count - before);
             }
+            itinerary.EndStaysHeLeft();
             return itinerary;
         }
 
-        /// <summary>Where he is at <paramref name="ut"/>. What is certain comes before a ship that only
-        /// started with him aboard, then the row that started last.</summary>
+        /// <summary>Where he is at <paramref name="ut"/>: where the flight saw him last. Of two rows that saw him
+        /// at the same moment the certain one counts, then the one that started last.</summary>
         internal bool TryAt(double ut, out KerbalStay stay)
         {
             stay = default(KerbalStay);
@@ -88,50 +119,88 @@ namespace Parsek
         }
 
         private static bool ComesBefore(KerbalStay a, KerbalStay b)
-            => a.Certain != b.Certain ? a.Certain : a.FromUT > b.FromUT;
+            => a.SeenUT != b.SeenUT ? a.SeenUT > b.SeenUT
+                : a.Certain != b.Certain ? a.Certain : a.FromUT > b.FromUT;
 
-        private void AddStaysOn(int row, Recording rec, Func<string, string> partNameOf)
+        // He is in one place at a time: a ship that flies on past the separation that took him away has nothing
+        // of its own that says he left, so its stay ends where a later sighting puts him elsewhere.
+        private void EndStaysHeLeft()
         {
-            Recording flown = rec.Flown;
+            var seen = stays.ToArray();
+            stays.Clear();
+            foreach (KerbalStay stay in seen)
+            {
+                KerbalStay kept = stay;
+                for (int i = 0; i < seen.Length; i++)
+                    if (seen[i].SeenUT > stay.SeenUT && seen[i].FromUT < kept.ToUT)
+                        kept.ToUT = seen[i].FromUT;
+                if (kept.ToUT > kept.FromUT) stays.Add(kept);
+            }
+        }
+
+        private void AddStaysOn(int row, Recording flown, Func<string, string> partNameOf)
+        {
             double start = flown.StartUT, end = flown.EndUT;
             ConfigNode snapshot = flown.GhostVisualSnapshot ?? flown.VesselSnapshot;
             ReadSnapshot(snapshot, partNameOf, out bool aboard, out bool outsidePart, out string onlyKerbal);
-            if (!string.IsNullOrEmpty(flown.EvaCrewName))
-            {
-                // The snapshot names a stand-in's kerbal as the seats do; the EVA name can be the stand-in's own.
-                if (string.Equals(onlyKerbal ?? flown.EvaCrewName, Kerbal, StringComparison.Ordinal))
-                    Add(row, start, end, outside: true, certain: true);
-                return;
-            }
-            // In an outside seat he is a part of the ship, which the recorded seats leave out.
-            if (outsidePart)
-            {
-                Add(row, start, end, outside: false, certain: true);
-                return;
-            }
+            bool eva = !string.IsNullOrEmpty(flown.EvaCrewName);
+            // The snapshot names a stand-in's kerbal as the seats do; the EVA name can be the stand-in's own.
+            if (eva) aboard = string.Equals(onlyKerbal ?? flown.EvaCrewName, Kerbal, StringComparison.Ordinal);
+
+            // The later piece of a cut row opens with copies, which are as old as what they were copied from.
+            double openingSeen = start;
+            bool openingIsCopy = TryGetRowEndBefore(flown, start, out RowEnd earlier) && (earlier.InSnapshot || !aboard);
+            if (openingIsCopy) openingSeen = earlier.SeenUT;
+            bool startsWithHim = aboard && !double.IsNaN(openingSeen);
+
+            int before = stays.Count;
             List<CrewSeating> seatings = flown.CrewSeatings;
-            int first = CrewSeatingList.FirstReadable(seatings);
-            if (first < 0)
-            {
-                if (aboard) Add(row, start, end, outside: false, certain: false);
-                return;
-            }
+            // In an outside seat he is a part of the ship, which the recorded seats leave out.
+            int first = eva || outsidePart ? -1 : CrewSeatingList.FirstReadable(seatings);
             // Before the first entry the ship is as it started (GhostCabinRules.SeatingAt).
-            if (aboard) Add(row, start, seatings[first].UT, outside: false, certain: false);
+            if (startsWithHim)
+                Add(row, start, first >= 0 ? Math.Min(end, seatings[first].UT) : end, outside: eva,
+                    certain: eva || outsidePart, seenUT: openingSeen);
             for (int i = first; i >= 0;)
             {
                 int next = NextReadable(seatings, i);
                 if (Seats(seatings[i], Kerbal))
                     Add(row, Math.Max(start, seatings[i].UT), next >= 0 ? Math.Min(end, seatings[next].UT) : end,
-                        outside: false, certain: true);
+                        outside: false, certain: true, seenUT: openingIsCopy && seatings[i].UT <= start && !double.IsNaN(openingSeen)
+                            ? openingSeen : seatings[i].UT);
                 i = next;
             }
+
+            string key = PieceKey(flown, flown.ChainIndex);
+            if (key == null) return;
+            bool toTheEnd = stays.Count > before && stays[stays.Count - 1].ToUT >= end;
+            rowEnds[key] = new RowEnd
+            {
+                EndUT = end, Guid = flown.RecordedVesselGuid, InSnapshot = aboard,
+                SeenUT = toTheEnd ? stays[stays.Count - 1].SeenUT : double.NaN
+            };
         }
 
-        private void Add(int row, double from, double to, bool outside, bool certain)
+        // The piece this row was cut from: the one before it in its chain, of the same ship, ending where it starts.
+        // A row that a separation, a dock or a board started has its own snapshot of that moment.
+        private bool TryGetRowEndBefore(Recording flown, double start, out RowEnd earlier)
+        {
+            earlier = default(RowEnd);
+            string key = string.IsNullOrEmpty(flown.ParentBranchPointId) ? PieceKey(flown, flown.ChainIndex - 1) : null;
+            return key != null && rowEnds.TryGetValue(key, out earlier)
+                && string.Equals(earlier.Guid, flown.RecordedVesselGuid, StringComparison.OrdinalIgnoreCase)
+                && Math.Abs(start - earlier.EndUT) <= CutSeamSeconds;
+        }
+
+        private static string PieceKey(Recording flown, int index)
+            => string.IsNullOrEmpty(flown.ChainId) || index < 0 ? null
+                : string.Concat(flown.ChainId, "|", flown.ChainBranch.ToString(CultureInfo.InvariantCulture), "|",
+                    index.ToString(CultureInfo.InvariantCulture));
+
+        private void Add(int row, double from, double to, bool outside, bool certain, double seenUT)
         {
             if (!(to > from)) return;
-            stays.Add(new KerbalStay { Row = row, FromUT = from, ToUT = to, Outside = outside, Certain = certain });
+            stays.Add(new KerbalStay { Row = row, FromUT = from, ToUT = to, Outside = outside, Certain = certain, SeenUT = seenUT });
         }
 
         private static int NextReadable(List<CrewSeating> seatings, int after)
