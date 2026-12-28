@@ -1,8 +1,8 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 226 tasks are merged into `multiplayer` and 11 spikes are
-flown; 17 are left, in 16 pull requests. One of the 17 is merged in part (R4-11; section A).
-Counts, waves and chains are of 2026-12-24, `multiplayer` cd2c89842 (#3724), worked out by script from the
+In progress: work resumed on 2026-12-21. 238 tasks are merged into `multiplayer` and 11 spikes are
+flown; 19 are left, in 20 pull requests (the total row of section A, checked against the merged pull requests on
+2026-12-28). One of the 19 is merged in part (R4-11; section A). The other counts, the waves and the chains are of 2026-12-24, `multiplayer` cd2c89842 (#3724), worked out by script from the
 rows of section A and the merged pull requests.
 
 This index joins the eleven task plans in this folder into one dependency graph. It lists every
@@ -26,10 +26,10 @@ plan's `Depends on` lines, not from hand counting.
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| `r7-owner-review.md` | r7 | 14 | 0 | 14 | 12 | 2 | 4 |
-| Total | | 285 | 17 | 268 | 249 | 18 | 19 |
+| `r7-owner-review.md` | r7 | 15 | 0 | 15 | 12 | 3 | 5 |
+| Total | | 286 | 17 | 269 | 249 | 19 | 20 |
 
-The fourteen R7 tasks came with the owner's review of 2026-12-26 (A.12, F.16). The waves, chains and counts below are
+The fifteen R7 tasks came with the owner's review of 2026-12-26, R7-15 with his ruling of 2026-12-28 (A.12, F.16). The waves, chains and counts below are
 older than they are and leave them out: "the 16 tasks left" and "the 15" mean the others.
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
@@ -453,7 +453,7 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-### A.12 `r7-owner-review.md` (14 tasks, 0 dropped, 12 merged, 4 pull requests left)
+### A.12 `r7-owner-review.md` (15 tasks, 0 dropped, 12 merged, 5 pull requests left)
 
 In the order to build them.
 
@@ -471,8 +471,9 @@ In the order to build them.
 | R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | merged #3882 |
 | R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | merged #3876 |
 | R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | RACE-42 | - | merged #3878 |
-| R7-12 | Rivals' loops and supply routes are drawn (eleven pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-50, RACE-51, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked #3909; RACE-50, RACE-51 and no blink between recordings #3912; ships that hurry to their station #3921; ships led along their station's orbit #3934; the last shapes: branch `mp/r7-12-last-shapes` |
+| R7-12 | Rivals' loops and supply routes are drawn (eleven pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-50, RACE-51, RACE-53, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked #3909; RACE-50, RACE-51 and no blink between recordings #3912; ships that hurry to their station #3921; ships led along their station's orbit #3934; the last shapes: branch `mp/r7-12-last-shapes` |
 | R7-14 | Small things left over from the review | S | R7-04, R7-10 | - | - | - | - | RACE-7 | - | merged #3889 |
+| R7-15 | Achievements as extra entries of the scoring table | M | R7-12 | - | - | ruled | flight, pictures | - | open |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.
@@ -1371,7 +1372,7 @@ ask for it.
 | R3W-26 | Watching a live rival ghost (optional) | 3 |
 | R5-06 | Watch overlay title carries the prefix (con... | 4 |
 
-### F.16 MS-11 The owner's review (14 tasks, 12 merged)
+### F.16 MS-11 The owner's review (15 tasks, 12 merged)
 
 DO / SEE: two rivals get in without asking anybody, see at a glance who leads and why, and neither loses points without a word;
 a rival's loops and routes fly in your world.

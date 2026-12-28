@@ -20,8 +20,8 @@ namespace Parsek
         private static readonly Stopwatch WorkClock = Stopwatch.StartNew();
         private static double workSliceFromMs = double.NegativeInfinity;
 
-        /// <summary>Set by a test: every search runs to its end when it is asked.</summary>
-        internal static bool SearchesAtOnceForTesting;
+        /// <summary>Set by a test: true, and every search runs to its end when it is asked; false, and none gets on.</summary>
+        internal static bool? SearchesAtOnceForTesting;
 
         /// <summary>True when each launch draws the mission its own way (<see cref="LaunchTimingEntry.Path"/>).</summary>
         internal bool DrawsEachLaunch => searched != null;
@@ -61,8 +61,8 @@ namespace Parsek
 
         private static bool MayWork()
         {
-            if (SearchesAtOnceForTesting)
-                return true;
+            if (SearchesAtOnceForTesting.HasValue)
+                return SearchesAtOnceForTesting.Value;
             double now = WorkClock.Elapsed.TotalMilliseconds;
             if (now - workSliceFromMs >= WorkEveryMs)
                 workSliceFromMs = now;

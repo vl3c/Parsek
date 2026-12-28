@@ -32,7 +32,7 @@ Not released yet.
   or takes a first from you, in their color, also after you were away. (MP-RACE-MESSAGES)
 - **When a multiplayer game's end date has passed, the Space Race window and a message name the
   winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
-- **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
+- **Your rivals' flights replay beside yours, on the map and in the Tracking Station too,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
 - **A rival's looped missions and supply routes keep flying in your game too,** to moons, planets
   and that rival's stations and bases. Hide the rival to hide them. (MP-RIVALS-LOOPS)

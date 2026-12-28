@@ -90,7 +90,7 @@ Damage. Read as every stock cheat switch and every debug button that hands out p
   they need no exception. The key is `allowTeleportTest` in `race.cfg` and in the race mark, written only as False; the seam's
   create step takes `teleport=on|off`. The creator's choice holds in a test game too. What was switched off stays off after the
   player leaves the game. Tests: `RaceCheatBlockTests`, `RaceFacts` cell `CheatsStayOffInARaceOnly`, lanes RACE-10, RACE-19,
-  RACE-20 (none flown yet).
+  RACE-20 (green 2026-12-27_0623, _0634 and 2026-12-26_2305).
 
 ### R7-04 The points follow stock's own payments
 
@@ -143,7 +143,7 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
     were. No committed career has a ladder fly-by without a flight; the case is built by hand in the tests.
   - A save from before this build has no such facts, and its fly-bys stay as they were.
   - Not covered: a second body met on one coast (Kerbin to the Sun to Duna with no flight in between).
-  - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
+  - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, green `2026-12-27_0005`. The board oracle dates a fly-by by
     the crossing too, and one with nobody flying by the date the game shares, so that a near tie is judged by the same
     two dates; the oracle does not check that date.
   - After the review (2026-12-26): a Re-Fly does not show the date of the flight it replaced by being flown then
@@ -291,6 +291,39 @@ Owner: "we need notification messages in the color of the player when they do so
     Left as it is: the game's own snapshot says "orbiting" for a ship whose low point is in the upper air, so two such ships would score.
   - *Parked ships* open from 80 km and are drawn from 50 km (design 7.7). That was decided on 2026-12-23 (a84f56900), only the design was not changed then.
   - *The index* names the pull requests of R7-06 to R7-13.
+
+### R7-15 Achievements as extra entries of the scoring table
+
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After R7-12 and before the first release with multiplayer:
+  until then `standard-1` can take rows, afterwards a new table needs a new id beside it.
+- **What the player gets:** the 23 rows of design 7.9 "Extra entries", in all three tabs and in the messages, like every other row.
+- **What is there already** (read in the code, not flown): stock's progress nodes `POI<world><name>`, `KSCLanding`,
+  `RunwayLanding` and `LaunchPadLanding` are once-ever nodes, the recorder takes every one of them (`GameStateRecorder`), and
+  the exporter writes every once-ever row, on the ladder or not (`RaceExportSource.Milestones`). A row takes several stock ids, whichever
+  came first (`LadderMilestone.StockIds`). So the anomalies and the three landings need no new key in the shared files.
+- **To build:**
+  1. The rows in `LadderStandard1`: one for the anomalies of each world with all of its ids except the seven launch sites, and the three
+     landings. `RaceLadder.BodyOf` finds no world in `POIMunUFO`, so the row has to say it, for the grouping of the tabs.
+  2. `MilestoneWords`: "Mun anomaly", "Back at the space center", "Back on the runway", "Back on the launch pad". A test that no id of an
+     anomaly and no name of one comes out of the words, the hovers or the messages.
+  3. The sets (moons, flags) are a second kind of row: worked out in `RaceBoard` from the entries that score, with the date and the
+     flight of the entry that completes the set. The flags read `FlagPlant` alone, because the row "EVA or flag" also takes a walk.
+     Under "no retakes" a set follows the date that completes it.
+  4. One place for the green monoliths in every player's game (read in the decompiled game, not flown). Stock puts each with
+     `PQSCity.Randomize`, which draws from `Game.Seed` and the names of the monolith and its world alone, and takes the first spot on dry land
+     at least 4 km from the space center. The seed is a public number that `Game` draws once for a new save and writes into it.
+     `ParsekRaceSetup`'s `Mark` runs for Create and Join before the first save is written: there the seed is set to a stable hash of the race id
+     (not `GetHashCode`, and never -1, which means "draw one"). It needs no key in any file, and saves that exist keep their monoliths. Stock
+     reads the seed for two more things: which free technology a monolith gives and which anomalies KerbNet shows on a day. Both are then alike
+     for everybody too. Only a spot within 4 km of one player's own space center would send that player's monolith on Kerbin elsewhere.
+  5. The golden table of `LadderStandard1Tests` (116 rows, 5243 points) with `StockPays` for `POINTOFINTEREST` and `STUNT`, the
+     window pictures and the user guide.
+- **To settle by a flight before the rows are trusted:**
+  1. No fixture holds a row of these nodes. One anomaly and one landing on the runway, read in the shared file.
+  2. The three landings at a space center that is not stock's: `landedAt` follows the buildings there, but only a ship
+     set down on the pad and the grounds was tried (`RaceSitesInGameTests.Science`).
+  3. Two saves of one game have their green monoliths at the same latitude and longitude, on Kerbin and on the Mun.
+  4. No player may get an anomaly for nothing at their own space center: the distance from the four sites to the nearest one.
 
 ### R7-11 A multiplayer save opens only with Parsek
 
@@ -673,7 +706,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *While a launch is searched for:* each start of KSP finds the launches of a tour anew, for seconds. Until the search is past the clock the list counts as not read (`LaunchList.IsSearchedFor`), so the row
   the others have stays as it is; the other loops are read meanwhile.
 - *Two turns at one body:* a `LAUNCH` may have several `tilt` lines for one body, and a part names the one it takes with a seventh word. The first needs no word, so rows as before read as before.
-- *Beside another ship:* a section that names a ship of the flight itself only by its number in the game is that ship's, and is told (`IsBesideAKnownShip`).
+- *Beside another ship:* where a recording names the ship beside it by its number in the game alone, the own game draws the ship on its own samples (`ForeignAnchorSection`), so it is told, whether that other
+  ship is still there or not (`IsBesideAKnownShip`).
+- *A station that is gone or was moved:* `WithItsStationMovedOrGone_AFriendSeesTheLoopGoOn_AsItsOwnerDoes` flies the loops with their station lost, and 60 degrees further along its orbit. A loop goes on without it, and
+  a friend sees it as its owner does. Over to a station that far away the ship crosses hundreds of km in 20 s; there a friend's copy is up to 180 m beside it, 0.03% of the way, and within 2 cm once it is there.
 - *The orbit:* a fast pass of a very light moon has an axis of less than a metre on a path of kilometres. The own game measures such a path by its lowest point, and `StockOrbitLimits` does the same now, down
   to a thousandth of a millimetre; stock's solver ends there within a few steps (`AFastPassOfALightMoon_IsSolvedInAFewSteps`).
 - *Told now:* 73 of the 76 loops and 167 of the 168 routes (one more than the parts before counted). Left out: `station-stay-recorded` as a route, `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c`
@@ -681,8 +717,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *The one route left:* its ship waits for its station while it is on the way over to it from the one it left. The own game draws it round an orbit then and part of the way over at once, up to 10 km beside that orbit.
   Told as that orbit alone, the ship would jump by as much when the wait begins, so it stays out (`beside-another-ship`).
 - *How exact:* three launches, 50 dates: the tours within a millimetre, the route home by the first station within 4 cm.
+- *An orbit that is only turned:* a turn about the pole gives an orbit other last digits, and which ones hangs on the angle and the machine. Up to 1e-9 degrees of tilt and lowest point are rounding, so the launch is
+  told on the recorded orbit with a turn at every angle (`LaunchStretchReader.TryRecordedTurned`); held to the digit, the same launch was told now that way and now on an orbit of its own.
 - *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
-- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. No lane shows a tour or two turns yet.
+- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna (green, run 2026-12-28_1700); no lane shows two turns.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 
@@ -716,7 +754,7 @@ person's part, as far as that goes: three new pairs of lanes, flown by the paral
 | Conflict copies, broken and newer files of the other | lane | RACE-2, from a fixture; the names real programs give: people |
 | KSP killed while it shares or takes in | simulator only | T-02's cut writes. A pair could do it, once the harness can kill one half on purpose |
 | Three or four players in one game, each at their own space center, with a winner at the end date | new game | RACE-34 and RACE-35, below: scripted flights, the players taking turns |
-| Weeks of flights, hundreds of files | lane, not flown | RACE-38: thirty flights of three rivals taken in at one look, over a hundred files, from a made-up folder |
+| Weeks of flights, hundreds of files | lane, green `2026-12-27_0212` | RACE-38: thirty flights of three rivals taken in at one look, over a hundred files, from a made-up folder |
 | OneDrive, Dropbox, Google Drive, Syncthing: waiting times, online-only files, files held open | people | step S8 |
 | A folder shared for viewing only, a paused or full sync program | people | S8; the game cannot tell |
 | Two clocks, two operating systems, a network drive whose PC sleeps | people | the owner list of `test-and-harness.md` section 1 |
@@ -935,7 +973,7 @@ The readings are written in the head of each lane. For V's eye are the pictures 
 ### As built (2026-12-27)
 
 - Patterns: `Race36LaneLogTests` to `Race41LaneLogTests` play the steps on the disk with the game's own exchange, import, board
-  and readback code; each kind of defect named there turns its lane red. None of the six has flown.
+  and readback code; each kind of defect named there turns its lane red. All six are green (2026-12-27 `_0206`, `_0210`, `_0212`, `_0316`, `_0218`, `_1316`).
 - New in the harness and the seam: the in-game cell `RaceRivalBeside`, `fromShip` in `ListHandles kind=rivals`, `axisUT` in
   `CheatTeleport op=orbit-direct`, a control by its place in `UiAction op=setup`, `endDate = "now+<seconds>"`. Three race
   folders and two overlays. Nothing in the game changed for a player.

@@ -124,6 +124,8 @@ namespace Parsek.Tests.LoopRules
                         double off = (place - ghosts[0].Pos).magnitude;
                         if (OffsetFades(f.Committed[i], ghosts[0].ReplayUT))
                         {
+                            // Told on its orbit, the ship stands there here; a rival's game draws it by the positioner, with the offset (LaunchListTests).
+                            off = Math.Max(0.0, off - (at.Orbit.HasValue ? OffsetAtTheLastSample(f, probe, i, at.Orbit.Value) : 0.0));
                             if (off >= told.WorstFadingMetres)
                             {
                                 told.WorstFadingMetres = off;
@@ -152,6 +154,15 @@ namespace Parsek.Tests.LoopRules
         // for first: two replays of one date differ there, a loop or not.
         private static bool OffsetFades(Recording rec, double ut)
             => rec.OrbitSegments.Any(o => ParsekFlightGhostPositioner.ShouldApplyPredictedOrbitTailContinuity(rec, o, ut));
+
+        // How far beside its orbit the last sample is: what the offset begins with.
+        private double OffsetAtTheLastSample(LoopFlight f, ReplayProbe probe, int i, OrbitSegment orbit)
+        {
+            double last = f.Committed[i].Points[f.Committed[i].Points.Count - 1].ut;
+            ProbeGhost was;
+            Assert.True(probe.Recorded(i, last, out was) && was.Body == orbit.bodyName, "the last sample of " + f.Committed[i].RecordingId + " is not placed");
+            return (was.Pos - world.BodyPos(was.Body, last) - world.OrbitPos(orbit, last)).magnitude;
+        }
 
         // What a friend's PC does: the recording as it was, at the recorded date, turned into a station's orbit where the launch is, and one
         // turn about the axis.
@@ -257,6 +268,38 @@ namespace Parsek.Tests.LoopRules
             Assert.Empty(told.Refused);
             Assert.True(told.Jumps > 0, "no wait was changed");
             Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
+        }
+
+        // The last digits an orbit has after a turn hang on the angle: told by them, the same launch was one with an orbit of its own
+        // at one share and one on the recorded orbit at the next.
+        [Theory]
+        [InlineData(0.097200000000000009, 270.00071172741349)]
+        [InlineData(0.01, 12.0)]
+        [InlineData(28.5, 359.99999999999994)]
+        [InlineData(179.9, 0.0)]
+        public void ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle(double inclination, double argPe)
+        {
+            var orbit = new OrbitSegment
+            {
+                bodyName = "Kerbin", startUT = 100.0, endUT = 500.0, epoch = 100.0, semiMajorAxis = 682000.0, inclination = inclination,
+                longitudeOfAscendingNode = 134.15874597259, argumentOfPeriapsis = argPe, meanAnomalyAtEpoch = 0.28872161752510278,
+            };
+            var rec = new Recording { RecordingId = "turned", ExplicitStartUT = 100.0, ExplicitEndUT = 500.0 };
+            rec.OrbitSegments.Add(orbit);
+            int otherDigits = 0;
+            for (double angle = 0.5; angle < 360.0; angle += 0.5)
+            {
+                OrbitSegment turned = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), angle).Turn(orbit);
+                otherDigits += turned.inclination != orbit.inclination || turned.argumentOfPeriapsis != orbit.argumentOfPeriapsis ? 1 : 0;
+                Assert.True(LaunchStretchReader.TryRecordedTurned(rec, turned, 300.0, out OrbitSegment recorded, out double degrees), angle + " degrees");
+                Assert.Equal(orbit.inclination, recorded.inclination);
+                Assert.Equal(orbit.argumentOfPeriapsis, recorded.argumentOfPeriapsis);
+                Assert.Equal(0.0, Math.IEEERemainder(degrees - angle, 360.0), 8);
+            }
+            Assert.True(otherDigits > 0, "no turn changed a digit");
+            // Another plane, however near, is no turn about the pole.
+            OrbitSegment tilted = TrajectoryMath.AxisTurn.About(new Vector3d(1.0, 0.0, 0.0), 1e-3).Turn(orbit);
+            Assert.False(LaunchStretchReader.TryRecordedTurned(rec, tilted, 300.0, out _, out _));
         }
 
         private double Lap(OrbitSegment o) => 2.0 * Math.PI * Math.Sqrt(Math.Pow(o.semiMajorAxis, 3) / world[o.bodyName].gravParameter);

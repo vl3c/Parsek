@@ -93,7 +93,8 @@ steps = [
   # ---- her next share: the route was paused at 180395 s, with its fourth ship under way ----
   { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
   { harness = "raceFolder",    args = { op = "replace", from = "fixtures/race/friend-supply-route-paused", path = "players/p_11111111111111111111111111111111" } },
-  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  # The look the Space Center took at the folder as it came up may be from before that.
+  { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
   { cmd = "MissionMark",       args = { label = "race47-paused" },                           expect = "OK" },
   { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
   # Between two launches at normal speed, so the icon of the one before is gone and the fourth gets its own.

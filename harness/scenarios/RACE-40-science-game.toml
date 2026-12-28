@@ -3,7 +3,7 @@ id = "RACE-40-science-game"
 tier = "operator"
 # =====================================================================================
 # A SCIENCE GAME: MY SCIENCE AND MY TECH TREE STAY MINE (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md
-# section 6, gap 5; design docs/dev/design-competitive-multiplayer.md 2, 9). AUTHORED 2026-12-27, NEVER FLOWN.
+# section 6, gap 5; design docs/dev/design-competitive-multiplayer.md 2, 9). AUTHORED 2026-12-27, green _0218.
 #
 # WHAT IT PROVES. The science game is the mode the design expects friends to pick, and every lane before this one
 # plays a career or a sandbox. Ana's science save has a hop and 18.5 science:

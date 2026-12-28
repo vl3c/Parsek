@@ -1562,7 +1562,7 @@ changes only the bodies at the clear sites. Lanes are owed once for the whole se
 
 ---
 
-## MP-CHEATS-OFF: KSP's cheats are off in a multiplayer game, and its creator chooses whether teleport test mode is allowed [BUILT 2026-12-26, branch `mp/r7-03-no-cheats`; multiplayer R7-03, design 7.2, 7.12; not seen in game]
+## MP-CHEATS-OFF: KSP's cheats are off in a multiplayer game, and its creator chooses whether teleport test mode is allowed [BUILT 2026-12-26, branch `mp/r7-03-no-cheats`; multiplayer R7-03, design 7.2, 7.12; its cells green on RACE-10 `2026-12-27_0623`]
 
 Owner: "we need to block these in multiplayer games, they're game breaking" and "this should be a toggle when creating the
 multiplayer game". Every scene of the save switches off what is on (`ParsekRaceCheatHold.Sweep`), and the debug menu's controls
@@ -1580,7 +1580,13 @@ What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own ti
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
 Fix: give the rival engine a resolver of its own over the rows of the rival's flight (branch point, pieces that split off at the ending); `TrajectoryRecordingCastGateTests.Sites` names the place.
 
-## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 to 2026-12-28 in 11 parts, lanes RACE-43 to RACE-51 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
+## ~~MP-LANE-47-READS-THE-OLD-FOLDER: lane RACE-47 was red because it looked at the shared folder too early~~ [FOUND 2026-12-28 on the merged version, run `2026-12-28_1306`; FIXED 2026-12-28 in the lane, green on run `2026-12-28_1705`; test lanes, low]
+
+What: `PARSEK-FAIL`, four patterns: the pause of the route was not taken in, so its ship flew on in the Tracking Station. Not a fault of Parsek. The lane lays the rival's next share in the folder just after the Space
+Center has come up, and that scene takes a look at the folder as it starts. A plain `RaceCommand sync` is satisfied with that look, which was from before the change; the share was taken in one scene later.
+Fix: the lane asks for a new look (`now = "true"`), as RACE-8 does; `test_a_sync_after_a_folder_step_asks_for_a_new_look` holds every lane to it.
+
+## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 to 2026-12-28 in 11 parts, lanes RACE-43 to RACE-51 and RACE-53 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
 
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
 time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
@@ -1606,7 +1612,13 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   wholly beside its station earlier than the plan has it (`LoopStationAnchor.HandOverEndOf`), and it is told so. Open: `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c` (`station-on-the-ground`).
 - Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. No lane shows one yet.
 - Built too (part 11, 2026-12-28): tours, two turns at one tilted body, a ship beside a vessel of its own flight named by number alone, and a fast pass of a light moon. 73 of the 76 loops and 167 of the 168
-  routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). No lane shows a tour yet.
+  routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). `RACE-53` flies a tour (a route past Eve to Duna).
+- One launch could be told in two ways: a recorded orbit that is turned about the pole comes out with other last digits (1e-11 degrees), which hang on the angle and on the machine, and `LaunchStretchReader.TryRecordedTurned`
+  held them to the digit. Then the launch was told on an orbit of its own instead of the recorded one with a turn; both are the same path, but `LoopLaunches.IsSameLaunch` would take the one for another launch than the other. Found 2026-12-28 by
+  `FlownLoopFoldersTests` on Linux (`rival-tour-route`). Fix: up to 1e-9 degrees of tilt and lowest point are rounding (`ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle`).
+- RACE-53, first flight: `PARSEK-FAIL`, run 2026-12-28_1443, two patterns: the station was looked for among the listed ghosts. Not a fault of Parsek: what a flight left that the player is not near is on the map only
+  (`RivalLaneVerdict.Far`). Every orbit of the tour came as told and the ship ended at the station's height. Fix: the lane reads the station by its map vessel; green on its second flight (run 2026-12-28_1700).
+- A loop at Duna whose station is gone was not told (`beside-another-ship`), though its owner's game flies it on without the station. Found and FIXED 2026-12-28 (`IsBesideAKnownShip`), unit tests.
 - RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
 - Open: loops launched again before they are over round one planet. Until then each shows its flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
@@ -1787,7 +1799,7 @@ The in-game category `RaceLaunch` (two Space Center cells, one editor cell) pass
 
 ---
 
-## MP-PROGRESSION-HELD: the nine progression settings of a race stay as it was created [BUILT 2026-12-23, branch `mp/r1-21-progression-held`; multiplayer R1-21, design 7.12; in-game cell never flown]
+## MP-PROGRESSION-HELD: the nine progression settings of a race stay as it was created [BUILT 2026-12-23, branch `mp/r1-21-progression-held`; multiplayer R1-21, design 7.12; its cell green on RACE-9 `2026-12-27_0622`]
 
 The three reward multipliers, the entry purchase bypass, resource abundance, the two part upgrade
 switches, kerbal experience and immediate level-up are set back to the race's values at every load of a
@@ -1918,7 +1930,7 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22 in two builds. Its
 recording had no orbit segments in either, so the bridge has its own
-cell, `RaceRivalLane.RivalCoastIsBridged` (multiplayer T-47), not flown yet.
+cell, `RaceRivalLane.RivalCoastIsBridged` (multiplayer T-47), green on RACE-24 `2026-12-26_2316`.
 
 ---
 
@@ -1968,7 +1980,7 @@ its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtW
 frame with 24 rival ghosts and 218 open flights, on a PC at 92 to 98 % of its processor and with the lane still
 opening flights; the cell now waits until none is left to open, and that number is not taken yet.
 A rival's kerbals wear the suit of the rival's look, whatever suit they flew in (R5-09, branch
-`mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is not flown. A rival whose orbit dips below the ground has an icon and no
+`mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is green on RACE-23 `2026-12-26_2317`. A rival whose orbit dips below the ground has an icon and no
 line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), the lanes RACE-3 and RACE-10 (T-26, T-35).
@@ -2101,7 +2113,7 @@ Decided in it:
   writers and the recorders in the race files is the second wall.
 
 Log: `[RivalStore] scene ready scene=S flights=M hiddenRivals=H`, `scene exit, dropped flights=M`. Gate:
-`RaceRuntimeTests`. In-game cell `RaceRivalLane.RaceRuntimeSceneCalls`, not flown. Owed: the flight scene
+`RaceRuntimeTests`. In-game cell `RaceRivalLane.RaceRuntimeSceneCalls`, green on RACE-23 `2026-12-26_2317`. Owed: the flight scene
 calls it (R3W-09), the switch that writes the rows (R4-10).
 
 ---
@@ -2126,7 +2138,7 @@ Decided in it:
 
 Log: `[RivalStore] built rivals=N flights=M unplayable=K ms=T keptOut[<reason>]=J`. Gates:
 `RivalStoreBuildTests`, `RivalCacheBuilderTests`. In-game cell
-`RaceRivalLane.RivalStoreBuildsFromScratchCache`, not flown. The import writes
+`RaceRivalLane.RivalStoreBuildsFromScratchCache`, green on RACE-23 `2026-12-26_2317`. The import writes
 `rivals/index.cfg` (MP-IMPORT) and the `REFUSED` rows (MP-WITNESS).
 
 ---
@@ -2837,12 +2849,36 @@ Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclos
 
 ---
 
+## LOOP-OVERLAP-BY-ROUNDING: a loop whose period is its flight's length can count as one with overlapping ships [OPEN, small, 2026-12-28; shared loop code, on main too]
+
+The flight of `refly-autopilot` lasts 145.000000000016 s and its loop repeats every 145 s. `QuantizeCadenceToMultipleOfP`
+(`MissionLoopUnitBuilder.cs`) forgives a shortfall of 1e-9 of a period when it rounds to whole periods, so
+`OverlapCadenceSeconds` (`MissionLoopUnitBuilder.WholePeriods.cs`) comes out 1.6e-11 s under the flight, and
+`GhostPlaybackLogic.UnitMemberOverlaps` takes the loop for one whose ships overlap. The engine then plays it on the path for
+overlapping ships (`UpdateUnitMemberSelfOverlap`), and in a multiplayer game its launches are not told to the others
+(`shorter-than-the-flight`): they see that flight once. By the numbers the ships overlap for far less than a frame; not
+looked at in the game.
+
+Likely fix, not tried: never let the rounded period be under the flight, as `MissionLoopUnitBuilder.StaticCuts.cs` does
+(`Math.Max(..., played)`). For the thread that owns loops, on main; then take `refly-autopilot` out of the loops left out
+in `LaunchStretchesTests`.
+
+---
+
+## MP-SITE-BIOMES: the biomes near each space center are not listed anywhere [OPEN, small, 2026-12-28; multiplayer, design 7.3]
+
+Design 7.3 said that the Space Race window shows what is near each site. No plan has a task for it, and the window shows
+the site and its height (`SpaceRaceText.Site`). If it is wanted: one line in the hover of the site, with the biomes read by
+the game's own function (`ScienceUtil.GetExperimentBiome`), not from the terrain survey, whose biome data is unreliable.
+
+---
+
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
 What: the window shows the real time left. After the end it opens on the final board, with the winner or the joint
 winners above it, and `Now` shows the present one. "The game has ended: Ana wins" is said once per
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
-what. A first that changes hands after the end sends no message.
+what. A first that changes hands after the end sends no message, nor does a player who is new then (2026-12-28).
 
 Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends on two PCs (T-57).
 
@@ -2998,7 +3034,7 @@ R3E-11 has to handle:
 
 Gates: `LadderStandard1Tests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`. Owed: the
 in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), on lane RACE-9-sc-batch
-(T-29, authored 2026-12-23, not flown).
+(T-29), green `2026-12-27_0622`.
 
 ---
 
@@ -3053,7 +3089,7 @@ Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests
 
 ---
 
-## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; in-game cell never flown]
+## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; its cell `RaceExchangeTests.AMoveCountsFromTheNextScene` green on RACE-9 `2026-12-27_0622`]
 
 What: two rivals who join before either's file has reached the other can get the same space center. At the
 first look at the shared folder that shows it, the later one (join time, then player id) gets the first free
@@ -3162,8 +3198,8 @@ Decided in it:
   version: no recording had a `ToolUses` list before this change, so no committed row is cut otherwise.
 - **A mark is compared at a recommit and kept by a sidecar repair**; both dropped it before.
 
-The single-player half of the in-game category `RaceFacts` is green on RACE-20 (`2026-12-24_0143`). Owed: the race half
-(RACE-10, not yet written). The stock cheat switches and the debug actions are
+The single-player half of the in-game category `RaceFacts` is green on RACE-20 (`2026-12-24_0143`). The race half is
+green on RACE-10 (`2026-12-27_0623`). The stock cheat switches and the debug actions are
 MP-DEBUG-TOOLS. R3E-15 keeps `TestToolingUsed` in the save.
 
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
@@ -3350,8 +3386,8 @@ Decided in it:
   have 150 different parts, and the trajectory gets the other half. A flight past either is not shared.
 
 Gates: `PublicGhostProjectionTests`, `PublicPayloadRoundTripTests` (every fixture flight through the real
-loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
-RACE-9; its save needs a committed flight or the cell skips itself).
+loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, green on
+RACE-8 `2026-12-24_0412`; RACE-9 has no committed flight, so it skips there.
 
 ---
 

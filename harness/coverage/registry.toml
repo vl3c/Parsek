@@ -874,7 +874,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.
 # `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop, RACE-45-thirty-loops,
-# RACE-46-friends-station-dock, RACE-47-friends-supply-route, RACE-48-friends-duna-loop, RACE-49-friends-mun-station, RACE-50-rivals-long-stay and RACE-51-rivals-base-route): the looped missions and supply routes of another player fly again and again in this player's game, until that player turned the loop off or paused the route, and are right again after a fast warp.
+# RACE-46-friends-station-dock, RACE-47-friends-supply-route, RACE-48-friends-duna-loop, RACE-49-friends-mun-station, RACE-50-rivals-long-stay, RACE-51-rivals-base-route and RACE-53-rivals-tour-route): the looped missions and supply routes of another player fly again and again in this player's game, until that player turned the loop off or paused the route, and are right again after a fast warp.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",

@@ -27,7 +27,7 @@ tier = "operator"
 #   RaceFactsTrackingStation  1 cell. A leftover deleted by stock's own confirm has main's one row.
 #
 # 1 / 7 / 6 / 1 / 1 pass, nothing is skipped. A boot's tally keeps every cell it has run, so the lines read 1, 8,
-# 14, 15 and 16. The seventh RaceFacts cell and the refused teleport (R7-03) have not flown yet. Each cell's own line is required below too.
+# 14, 15 and 16. The seventh RaceFacts cell and the refused teleport (R7-03) flew green 2026-12-27_0623. Each cell's own line is required below too.
 #
 # FIRST FLIGHT `2026-12-23_1814`: PARSEK-FAIL, 12 of the 13 passed, the lines read as predicted. The leftover's
 # delete cell selected its ship in the frame it was built in, before stock's map object knew its vessel; stock broke

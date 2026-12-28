@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -24,8 +25,8 @@ namespace Parsek
         private const string ResourceSuffix = ".cfg";
         private const string Tag = "Race";
 
-        private static readonly Dictionary<string, RaceContentTable> loaded =
-            new Dictionary<string, RaceContentTable>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<string, RaceContentTable> loaded =
+            new ConcurrentDictionary<string, RaceContentTable>(StringComparer.Ordinal);
 
         private static string[] ids;
 
@@ -52,7 +53,7 @@ namespace Parsek
             string reason;
             if (!RaceContentTable.TryParse(ReadResource(id), out table, out reason) || table.Id != id)
                 throw new InvalidDataException("race content table " + id + " does not read: " + (reason ?? "its id is " + table.Id));
-            loaded.Add(id, table);
+            loaded[id] = table;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Content table: id={0} parts={1} nodes={2}",
                 id, table.Parts.Count, table.Nodes.Count));
             return true;
@@ -75,7 +76,7 @@ namespace Parsek
                 reason = RaceReadReasons.OtherBytes;
                 return false;
             }
-            loaded.Add(id, table);
+            loaded[id] = table;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Content table: id={0} parts={1} nodes={2} mods={3} first={4}",
                 id, table.Parts.Count, table.Nodes.Count, table.Mods.Count, table.Mods[0].FolderName));
             return true;
@@ -85,7 +86,7 @@ namespace Parsek
         internal static void ResetGamesForTesting()
         {
             foreach (string id in loaded.Keys.Where(RaceGameTable.IsGameId).ToList())
-                loaded.Remove(id);
+                loaded.TryRemove(id, out _);
         }
 
         internal static string[] SortIds(IEnumerable<string> resources)

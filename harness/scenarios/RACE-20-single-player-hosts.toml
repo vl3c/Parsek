@@ -83,7 +83,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=TRACKSTATION mark=False active=False",
   # In the order the lane visits them.
   "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
-  # Pinned whole since 2026-12-24_0143, with R7-03's cell on top (not flown yet): the funds cell skips on a sandbox save, the tally runs on.
+  # Pinned whole since 2026-12-24_0143, with R7-03's cell on top (green 2026-12-26_2305): the funds cell skips on a sandbox save, the tally runs on.
   "(?s)BATCH_COMPLETE v1 total=7 passed=6 failed=0 skipped=1 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=8 passed=7 failed=0 skipped=1 category=RaceFactsTrackingStation scene=TRACKSTATION",
   # The cell read the single-player half, so the teleport itself was taken.
   "RaceFactsInGame: armed=0 uses=none",

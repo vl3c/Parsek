@@ -9,7 +9,7 @@ tier = "operator"
 # lane with ReStock and ReStock+ in the copy, `2026-12-23_1149`. Red before that on a pattern older than
 # R2-02 (`2026-12-23_0626`) and on the seam (todo SEAM-NEWGAME-BEFORE-START-SAVE);
 # red since (`2026-12-23_1936`) on patterns older than the sharing right after a create or a join,
-# corrected below: a green flight with them is owed.
+# corrected below: green with them 2026-12-24_0159.
 #
 # WHAT IT PROVES, in the live game and on a real shared folder (`${raceShared}`):
 #   create     A race save is made and started, and the race is in the folder. The save comes

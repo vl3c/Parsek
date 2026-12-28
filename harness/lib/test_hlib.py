@@ -11571,6 +11571,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-49-friends-mun-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-mun-station-loop`: a friend's looped ship comes over to the friend's station round the Mun in the plane of its orbit, docks near the player's own ship, watched by the in-game cell RaceRivalDock, and is gone when the launch is over (multiplayer R7-12). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1622)",
         "RACE-50-rivals-long-stay.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-long-stay`: a rival's supply route between three stations on tilted orbits, the player's own ship flying along with them: the ship leaves the first, docks with the second, stays with it for 34 minutes, watched by the in-game cell RaceRivalDock twice, and leaves (multiplayer R7-12). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1959, 501 s)",
         "RACE-51-rivals-base-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-base-route`: a rival's supply route from a station to a base beside the player's launch pad and back, watched by the in-game cell RaceRivalDock twice (multiplayer R7-12). LIVE-PROVEN 2026-12-28",
+        "RACE-53-rivals-tour-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-tour-route`: a rival's supply route past Eve to a station at Duna, each orbit of the launch by size and node, over warps and jumps until its run is over at the station (multiplayer R7-12). AUTHORED 2026-12-28",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
         "RACE-36-beside-a-friends-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the committed race folder `friend-nearby`: a teleport puts the player 300 m behind a rival's station and the in-game cell RaceRivalBeside watches it, before and over the end of its flight. AUTHORED 2026-12-27; owed: the first flight",
@@ -34883,6 +34884,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
                          "RACE-48-friends-duna-loop.toml", "RACE-49-friends-mun-station.toml",
                          "RACE-50-rivals-long-stay.toml", "RACE-51-rivals-base-route.toml",
+                         "RACE-53-rivals-tour-route.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -35181,6 +35183,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-49-friends-mun-station.toml": 1,
                             "RACE-50-rivals-long-stay.toml": 1,
                             "RACE-51-rivals-base-route.toml": 1,
+                            "RACE-53-rivals-tour-route.toml": 1,
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
@@ -35475,6 +35478,37 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
         self.assertEqual(self.HARNESS_STEP_SPECS | self.RACE_SAVE_STEP_SPECS | self.OWN_FOLDER_STEP_SPECS,
                          users)
 
+    @staticmethod
+    def syncs_that_may_read_the_old_folder(steps):
+        """The indexes of the syncs after a raceFolder step that do not ask for a new look. A scene looks at the
+        folder as it comes up, and a plain sync takes that look's answer, which may be from before the step."""
+        stale, late = False, []
+        for i, step in enumerate(steps):
+            args = step.get("args") or {}
+            if step.get("harness") == "raceFolder":
+                stale = True
+            elif step.get("cmd") == "UiAction" and args.get("setupFrom") == "settingsSync":
+                stale = False
+            elif step.get("cmd") == "RaceCommand" and args.get("action") == "sync":
+                if stale and args.get(hlib.RACECOMMAND_NOW_KEY) != "true":
+                    late.append(i)
+                stale = False
+        return late
+
+    def test_a_sync_after_a_folder_step_asks_for_a_new_look(self):
+        for name in sorted(self.OWN_FOLDER_STEP_SPECS):
+            steps = load_toml(os.path.join(SCENARIOS_DIR, name))["driver"]["steps"]
+            self.assertEqual([], self.syncs_that_may_read_the_old_folder(steps), name)
+
+    def test_a_plain_sync_after_a_folder_step_is_found(self):
+        folder = {"harness": "raceFolder", "args": {"op": "replace"}}
+        plain = {"cmd": "RaceCommand", "args": {"action": "sync"}}
+        asked = {"cmd": "RaceCommand", "args": {"action": "sync", "now": "true"}}
+        window = {"cmd": "UiAction", "args": {"op": "setup", "setupFrom": "settingsSync"}}
+        self.assertEqual([1], self.syncs_that_may_read_the_old_folder([folder, plain, plain]))
+        self.assertEqual([], self.syncs_that_may_read_the_old_folder([plain, folder, asked, plain]))
+        self.assertEqual([], self.syncs_that_may_read_the_old_folder([folder, window, plain]))
+
 
 class RaceParseRowSpecTests(unittest.TestCase):
     """Multiplayer T-38: the `[expectations.race]` spec block, the arming allowlist,
@@ -35511,6 +35545,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
                              "RACE-48-friends-duna-loop.toml", "RACE-49-friends-mun-station.toml",
                              "RACE-50-rivals-long-stay.toml", "RACE-51-rivals-base-route.toml",
+                             "RACE-53-rivals-tour-route.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",

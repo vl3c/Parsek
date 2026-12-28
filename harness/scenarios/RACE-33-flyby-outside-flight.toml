@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SHIP PASSES THE MUN WHILE THE PLAYER IS IN THE TRACKING STATION, AND THE FIRST IS HERS
 # (multiplayer R7-05; docs/dev/plans/multiplayer/r7-owner-review.md; design
-# docs/dev/design-competitive-multiplayer.md 7.8). AUTHORED 2026-12-26.
+# docs/dev/design-competitive-multiplayer.md 7.8). AUTHORED 2026-12-26, green 2026-12-27_0005.
 #
 # WHAT IT PROVES. Stock tells of a first fly-by for every ship in the game, also with nobody at the controls, and
 # Parsek's ledger then has no flight for it. Ana flies CS-5's ship to where it coasts into the Mun's sphere of
@@ -46,7 +46,7 @@ tier = "operator"
 # =====================================================================================
 description = "A first fly-by outside every flight (multiplayer R7-05): Ana flies to a coast that leads to the Mun, leaves the ship and warps past the encounter in the Tracking Station; the shared date is that of the ship's own orbit, the board gives her the point, and a load changes nothing."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-33", "career", "editor", "mechjeb", "mun", "cross-soi", "auto-commit", "tracking-station", "board", "pending-flight"]
+tags = ["race", "RACE-33", "career", "editor", "mechjeb", "mun", "cross-soi", "auto-commit", "tracking-station", "board"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-ts1"
