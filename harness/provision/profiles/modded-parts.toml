@@ -16,8 +16,9 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and Camera Tools Continued (2026-12-24, todo CAMERA-TOOLS-IN-WATCH; no parts, idle until started),
 # and Kerbal Engineer Redux (2026-12-25, todo KER-SWITCH-TO-TARGET-SKIPS-GATES; two still parts,
 # its readouts are IMGUI, which the pictures hide),
-# and Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52
+# Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
+# and Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91 and PP-92
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -259,6 +260,12 @@ name = "EasyVesselSwitch"
 required = true
 pin = "easyvesselswitch"
 reason = "Todo EASY-VESSEL-SWITCH-SKIPS-GATES 2026-12-28: Easy Vessel Switch 2.3, its switch and camera clicks; lane EVS-1."
+
+[[optionalMods]]
+name = "Impact"
+required = true
+pin = "impact"
+reason = "Owner request 2026-12-28: Impact! 1.9.2, its gun and its large spectrometer; lanes PP-91 / PP-92."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

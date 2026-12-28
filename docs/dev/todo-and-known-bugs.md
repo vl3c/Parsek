@@ -21,6 +21,25 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; with crew respawn off they can die before it comes back~~ [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; Re-Fly, crew, high; FIXED 2026-12-28, PR 3984, lane RF-32]
+
+- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
+- What happened: the Re-Fly takes every other ship of the separation out of the split's save, and their kerbals stayed Assigned to no ship. Stock (decompiled 1.12.5) sets such a kerbal Missing for 2000 s at the next save (`Game.Updated` -> `KerbalRoster.ValidateAssignments`), and the first load after that kills him when `MissingCrewsRespawn` is off (`KerbalRoster.Init` -> `CheckRespawnTimer`), as on Moderate and Hard. The end spawn rescues a Missing kerbal but gives a ship up when its whole crew is dead (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`).
+- Evidence: 1104 collected lane logs of a Re-Fly show the Missing step, a median 0.36 s after the load; one of them (SWL-4) with respawn off. None runs on for 2000 s; lane RF-32 without the fix does, and there the pilot dies at the merge's load and the ship is given up (`2026-12-28_1627`).
+- Fix: the scrub sets the removed ships' crew Available in the same save (`RewindInvoker.FreeCrewOfRemovedVessels`), and a disabled slot's ship leaves through `ClaimedVesselRemoval.Remove` instead of `Vessel.Die()`, which killed the crew of an unloaded ship at once.
+- What changes with it: the kerbals no longer pass through Missing, so the end spawn sets no rescue marker for them (`CrewReservationManager.MarkRescuePlaced`, #615) and their stand-in stays on the crew list while they are aboard the returned ship, as after a plain Rewind or an ordinary commit. If that ship's recording ends in its loss, they stay Available in stock's roster and Parsek's hold keeps them out, as after a plain Rewind.
+- A save where it already happened: a Missing kerbal still comes back with the ship if its recording ends before a load kills him. A dead one is not repaired; a Rewind to before the Re-Fly's mission brings him back with the old roster.
+
+---
+
+## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; step 1 BUILT and flown; step 2 OPEN]
+
+- Was: V in a watch had a view from a kerbal's seat inside a ship (IVA-VIEW-IN-WATCH) and nothing for one on EVA or in an outside command seat. The owner asked for the mission "from the eyes of a kerbal" and chose "Follow the kerbal everywhere".
+- Step 1, built: his eyes are one more stop on V (`WatchKerbalView`, `GhostKerbalHead`), his own head, helmet and neck ring left out of the picture. Design: `docs/dev/design-far-watch.md` 7.11. Lane EVA-29, green.
+- Step 2, open: V goes kerbal by kerbal and the view follows the chosen one between cabins, out of the hatch, onto a seat and aboard. Known traps: `GhostCabinSpec.SameCabin` and `WatchMountedCamera.SameCameraAs` do not look at who the viewer is; a recorded seat names a stand-in by the kerbal he stands in for; at an EVA the watch stays with the ship.
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
@@ -33,15 +52,31 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## RENAMED-DRILL-STOPS-AFTER-A-REPLAY: with a mod that renames the stock drills, a miner put back after its recording can stop mining [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mod support, low; OPEN]
+## ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO: a supply route counts the air in a ship's intakes as cargo when a mod adds IntakeAtm [FOUND 2026-12-28 by reading Rational Resources; the rule proven with a throwaway unit test, not seen in the game; supply routes with mods, small; OPEN]
 
-- `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It finds them by the exact module name `ModuleResourceHarvester`.
-- WBIResources (needed by MOLE and Pathfinder) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they are passed over and stay off.
-- Fix: take every subclass of `ModuleResourceHarvester`, as `ConverterJumpPolicy.IsConverterModuleName` does for converters, and match a drill by its own module name.
+- What should happen: air in the intakes is never cargo (`docs/parsek-logistics-supply-routes-design.md`, "EC and IntakeAir deltas -> ignored").
+- What happens: only the name `IntakeAir` is left out (`ResourceTransferability.IsAlwaysIgnored`). Community Resource Pack has a second one, `IntakeAtm`, with the same weight and transfer mode, and `IntakeLqd` for sea water. Mk2 Expansion and Near Future Aeronautics (both supported) and Rational Resources give every intake in the game a tank of `IntakeAtm`, stock intakes too; Karbonite, Freight Transport Technologies and KARE do so on parts of their own.
+- What the player can meet: a ship that undocks from an orbital depot with empty intakes and lands with an intake at a base in an atmosphere. Stock empties an intake in vacuum and fills it in air (`ModuleResourceIntake.FixedUpdate`, decompiled). The run then ends with air it did not start with, and the route can be refused as cargo gained with no recorded source, or because its amounts do not add up.
+- Proven on main b17da599. `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept` with `IntakeAtm` in place of `IntakeAir` fails: the air stays in the gains. A delivery window of 50 LiquidFuel with 3 units of the air drained from the ship and gained by the base: with `IntakeAir` the delivery is the fuel alone and `ComputeFlowClosure` closes, with `IntakeAtm` the 3 units are delivered cargo and the flow does not close. `AnalyzeRecording_IntakeAirDrift_StillEligible` passes with either name, so its twin proves nothing.
+- Fix idea: `IntakeAtm` and `IntakeLqd` join `IntakeAir` by name. Not by "what an intake gathers", since a mod's water intake can fill a tank the player delivers, and not by the rule for mod energies of PR 3945 (weightless and not transferable), which these two do not meet. That PR moves the rule to `EnergyResources`, so build it after it merges. Tests: the two cases above.
+
+## GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; OPEN]
+
+- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 teaches the ghost colours written as hex digits or numbers; a colour's name is still left out, and the sweeps flag the part `skin-not-modelled:b9`.
+- Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
+- Fix idea: the names B9PartSwitch's `ColorParser` takes: Unity's `Color`, stock KSP's `XKCDColors` and its own resource colours. Built with the four JadeOfMaar packs, which start when PR 3945 has merged (part plan section 11).
 
 ---
 
-## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; OPEN, no go to build yet]
+## ~~RENAMED-DRILL-STOPS-AFTER-A-REPLAY: a miner with a mod's own ground drills can stop mining when it is put back after its recording~~ [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mods, low; FIXED 2026-12-28, unit tests]
+
+- `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It found them by the exact module name `ModuleResourceHarvester`.
+- WBIResources (needed by MOLE and Pathfinder) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they were passed over and stayed off. MKS drills are `USI_Harvester`, a subclass too, with the same ground check (`ImpactTransform` set). Karbonite's are the same class but leave `ImpactTransform` out, so stock never switches them off for it and they were not affected.
+- Fix: a harvester is known by its type (`IsHarvesterModuleName`, `IsHarvesterType`), in the ship's snapshot, in the save and on the live ship. Asteroid and comet drills derive from `BaseDrill` directly and have no ground check. Tests: `SpawnedHarvesterRestoreTests`.
+
+---
+
+## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; owner go 2026-12-28: first part of the Wild Blue support, after the current bug fixes; OPEN]
 
 - Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger files no row for either reason, and the next update books the change as a nameless `StockPoolAdjustment` on that date.
 - After a rewind the station is back at the earlier time and earns the same science again, while the old row still comes back on its date.
@@ -50,7 +85,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; OPEN, no go to build yet]
+## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; owner go 2026-12-28, with WILD-BLUE-LAB-SCIENCE-TWICE; OPEN]
 
 - `ConverterJumpPolicy` moves only stock's `lastUpdateTime`, so that a jump is not production time. `WBIOmniConverter` (WBIResources) and `WBIResourceConverter` (WBIScience, the base of the experiment laboratory) count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
 - Fix: move `cycleStartTime` of both too, on loaded ships, unloaded ships and ships put back after a jump.
@@ -66,7 +101,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE and Pathfinder, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; OPEN, no go to build yet]
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE and Pathfinder, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28: second part of the Wild Blue support; OPEN]
 
 - Wet workshops (`WBIWetWorkshop`): tank and workshop are drawn at once, and the conversion in flight is not recorded.
 - Station and drydock lights (`MOLEModuleLight`) and the lamps of Pathfinder and Mk-33 (`WBILight`, `WBIGaslight`) stay dark. The Skylab solar panel (`WBIModuleMirroredSolarPanel`) shows both sides.
@@ -149,10 +184,15 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 ---
 
-## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
+## ~~GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too~~ [FOUND 2026-12-28 by reading, not seen in the game; low; FIXED 2026-12-28, live-proven the same day by lane H30 (`2026-12-28_1650`)]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
-- Direction: at 0% take the way the pause menu already takes, stock's explosion drawn as a silent copy (`SpawnFallbackExplosionFx`). Between 0 and 100% the same silent copy plus Parsek's own one-shot would follow the setting; check first that a breakup of many parts still sounds like stock's.
+- Fix: stock still draws and plays the explosion. `GhostExplosionVolume` remembers the entries ghosts put in `FXMonger`'s queue, and right after `FXMonger.LateUpdate` has played them (`FxMongerGhostVolumePatch`) it multiplies the volume of their AudioSources by the setting, in the same frame. At 100% nothing changes, and a breakup of many parts sounds like stock's, only quieter.
+- Stock's `VolumeController` on the effect sets the source's volume back to `SHIP_VOLUME` in its `Start`, one frame later (decompiled). The first flight of H30 found it (`2026-12-28_1645`: turned down, then read at 1.00). The fix does what that `Start` does itself, pitch included, and disables the script before it runs.
+- Stock joins blasts within 10 m into one. One that a real part takes part in stays at stock's volume. Another mod's blast without a part does too, unless it joins one a ghost made first.
+- The first direction noted here (stock's explosion as a silent copy plus Parsek's own one-shot) was dropped: Parsek's one-shot uses its own clips and one sound a ghost, so a breakup would sound different.
+- Unity's manual does not say that a volume set after `PlayOneShot` counts for the clip under way. It does: H30 measures it (`OneShotUnderWay_FollowsTheVolumeSetAfterIt`: the output falls to 0.25 of what it was at volume 0.25).
+- Not checked: whether stock's water splash effect, which a ghost also uses, brings a sound of its own. `FXMonger` plays none for it.
 - The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
 
 ---
@@ -197,6 +237,18 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 - After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
 - Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
 - The same for Orbital Material Science's Kemini contract, which on accept makes an experiment part that is not bought yet experimental (`KeminiExperimentContract.OnAccepted`). Parsek does that again for stock's `PartTest` only, so the part is missing until it is bought.
+
+---
+
+## ~~IMPACT-GUN-SHOTS: the shots of Impact!'s gun are missing on a replay, and its large spectrometer stays folded~~ [owner go 2026-12-28; parts of a mod, low; DONE 2026-12-28, lanes PP-91 and PP-92 green]
+
+Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from decompiled stock 1.12.5.
+
+- Shots: the gun builds its projectile with `AddComponent<Vessel>()` and `Vessel.Initialize()`, so stock raises no decouple, undock or joint break and Parsek never saw the shot leave. Built: `ParsekFlightSplitBrancher.FiredShots.cs` takes it from `onVesselCreate` and records it like a decoupled probe, whether the gun ship is the recorded one, a background one or a watched one (design 4.6).
+- A shot makes no Rewind Point: it cannot be steered (Re-Fly design 1.5; follows the rule for released rocks).
+- Spectrometer: a row in `ModPartModuleTable`.
+- Flown on `modded-parts`: PP-91 (`2026-12-28_1730`, 12 of 12 parts) and PP-92 (`2026-12-28_1754`, spectrometer 3 of 3, one shot through the live recorder and one through the background one). An earlier PP-92 run (`2026-12-28_1733`) failed on a wrong assumption of its own test cell.
+- Left out (coordinator, 2026-12-28): a crash result still unsent on a ship of an EARLIER mission is lost when the player rewinds to before the crash, and so is the contract's crash step. Science already sent or recovered stays.
 
 ---
 
@@ -255,6 +307,35 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 
 ---
 
+## CREW-MODS-SKIP-THE-KERBAL-RULES: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; OPEN]
+
+**Ship Manifest 6.0.8.0** (github.com/PapaJoesSoup/ShipManifest). Its roster and transfer windows call `Part.AddCrewmember` / `RemoveCrewmember` themselves, as Crew Manifest does, and it has the same gaps:
+
+- A held kerbal boards with the roster's Add (anywhere, not only on the pad) or with Fill Crew (`GetNextOrNewKerbal`; its button is off by default), and changes parts with a transfer started in its window (`TransferCrew`). A transfer started with stock's button is refused first: Parsek's prefix is on `CrewTransfer.Create`, the mod takes over later, at `onCrewTransferSelected`.
+- Edit renames an Available kerbal or changes his trait (`ModKerbal.SubmitChanges`), held ones too. Create, and Fill Crew with nobody available, make a kerbal with no row.
+- Remove takes a kerbal out of the ship in orbit too, on by default. He is Available at once, but the recording reads him as dead (`InferCrewEndState`).
+- Hire calls stock's `HireApplicant`, so the hire block and the row work, but not the reserved money check, which stands on the Astronaut Complex button only (`AstronautComplexHireRecruitPatch`). The mod can spend money a later flight needs.
+- It fires `onVesselChange` for the ship that is already active, after a transfer or a fill.
+- Its resource pumps change the tanks directly. A dock window reads the tanks of both sides before the dock and after the undock, so what a pump moves between docked ships counts for a route like stock's transfer. Its Fill makes resources from nothing (by default only on a recoverable ship). What the other side did not lose is no delivery or pickup (`min(transportLoss, endpointGain)`).
+
+**TRP-Hire 0.6.11.1** (github.com/linuxgurugamer/PHS) replaces the applicant list of the Astronaut Complex. `CustomAstronautComplexUI.kHire` takes its own price once with `AddFunds(CrewRecruited)`, then makes up to 20 kerbals with `GetNewKerbal`, renames them and sets their stats. `HireApplicant` never runs:
+
+- No hire row. After a rewind to before the hire, the price stays on the timeline as a nameless pool adjustment (`StockPoolAdjustment`), but the kerbals do not come back. A recorded flight that needs one gets a random kerbal with his name.
+- No reserved money check, and the hire is on no Timeline.
+
+**Crew R&R 1.1.11.5** (github.com/linuxgurugamer/CrewRandR) needs nothing. It empties and fills the crew dialog itself, held kerbals included, but hands the plan to `RefreshCrewLists`, where `CrewAutoAssignPatch` swaps held kerbals for their stand-ins. A resting kerbal has the status 9001 while the crew dialog is open only; a stand-in who rests cannot be placed then, so his seat is left empty. Rest times are in the mod's own save node and go back with a rewind.
+
+Direction, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
+
+1. `KerbalRoster.GetNextAvailableKerbal` passes over held and lost kerbals.
+2. `ProtoCrewMember.ChangeName`, the type and `KerbalRoster.SetExperienceTrait` (the trait itself is a plain field) refuse a change to a kerbal `KerbalsModule.ShouldBlockDismissal` protects.
+3. The kerbals the roster gained are filed when the scope closes, after the mod has set names and stats: one hire row each, with the stats `CheatKerbalCreation` rows carry. TRP-Hire takes one sum for all of them, so the rows share it and add up to exactly that sum (0 for free ones), and the charge itself files no money row, or it counts twice.
+4. A kerbal who left the ship and is in no ship when the mod is done gets a mark on the recording: taken out, free, not dead. That is the evidence CREW-MANIFEST-SKIPS-THE-KERBAL-RULES asks for. Ship Manifest takes him out in one step and seats him in a later one, so the mark waits for the end of the transfer. Boarding any ship again cancels the mark, or a later crash would leave a dead kerbal free.
+
+A mod's Add and transfer methods are refused at their entry instead (`ShouldAllowTransfer`), never at `Part.AddCrewmember`: by then the kerbal has left his seat and would be lost. Ship Manifest's transfer into a full part swaps two kerbals and picks the second one itself (`CrewTransferBegin`), so that one is asked about too. The paid hires (TRP-Hire's button, Ship Manifest's `HireKerbal`) ask the reserved money check with their own price first. A mod is then a short list of method names. Not checked: whether Harmony can stand on every one of these methods. Lanes: Ship Manifest and TRP-Hire in `modded-compat`; TRP-Hire changes the Astronaut Complex for every lane there, so check those lanes, or give it its own install.
+
+---
+
 ## FREEIVA-SEAT-MOVES-A-HELD-KERBAL: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES (owner, 2026-12-28)]
 
 - `FreeIva.MoveKerbalToSeat(crewMember, newSeat)` moves the kerbal with `RemoveCrewmember` / `AddCrewmemberAt`; no stock event can refuse it, and `onCrewTransferred` comes after the move. It matters only when that part, or a ship docked to it, later leaves with him: an EVA by the hatch is refused since COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD.
@@ -267,6 +348,19 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 - Kerbal Alarm Clock 3.14.2.7, `KerbalAlarmClock_WindowAlarm.JumpToVessel`. In flight it stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` calls `FlightGlobals.SetActiveVessel`: no Re-Fly check, no merge / discard step, no switch intent. A far watch and a Mission Rewatch are covered (`CameraDroneSwitchTokenPatch`).
 - Outside flight it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`. The save has no ghosts (`GhostMapPresence.StripFromSave`), the live list has them, so each ghost before the ship in the list opens the ship one place further on. A ship held for a later flight can be flown, too.
 - Direction: the rules stock's alarm dialog has (`AlarmJumpSwitchPatch`): a prefix on the mod's own method, found by name as `KerbalEngineerSwitchPatch` is; in flight `PrepareOwnedVesselSwitch`, elsewhere `DecideLive` and `PrepareNonFlightSwitch`. One pull request, one lane after KER-1, the mod in `modded-parts`.
+
+---
+
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything", after the current bug fixes; OPEN]
+
+What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What to build, smallest first:
+
+- **Ids of a caught booster.** Carry the old to new part ids into `LHZHookProbe.receiverId`, `LHZNetController.hookRopePairs` and `animatedExtraHookIds`, and the flight id map into `sourceRootFlightId`, beside `RemapDockRecordUids` in `VesselSpawner.RegenerateVesselIdentity`.
+- **Longer tanks.** A builder like `GhostAdjustableFairing`: `segments` from the snapshot, segment length and the three transforms from the part's config, half of the length below and half above.
+- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does. The "MangoTech Remade" plume of the cluster and the single TQ-12A also needs Waterfall's `VELOCITYCONTROLLER` in `WaterfallPlumePlan`.
+- **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
+- **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
+- Needs a test install with B9PartSwitch, Waterfall and RealChute, built from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---
 
@@ -296,19 +390,6 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - **Other visual mods.** The overlay goes on last, over the final material: the mod picks its Deferred shader by that material. Its author lists Deferred, ReStock and Textures Unlimited (1.6.0.26 and later) as tested. Textures Unlimited swaps the material itself, so the two share no code, only the order.
 - **Not advised for now: recording marks as they form.** 100 parts with 10 steps each are 1000 part events, 28 KB before compression, for one number per step. Soot and dust also keep a direction, a color and more (8 to 13 numbers), so several times that.
 - Size: two pull requests (scorch with the drawing, then soot and dust) and a test install with the mod. First measure the frame cost; if it is too high, only nearby replays show marks.
-
----
-
-## REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; on Moderate or Hard they can die before it comes back [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; the Missing half was seen in 2026-04, the death was not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
-
-- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
-- What the code does: before the load, `RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly` takes every other ship of the separation out of the save, but leaves its kerbals in the roster as Assigned. Nothing frees them on a Re-Fly start: `CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly only.
-- Stock (decompiled 1.12.5): the next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). A scene load after that (`KerbalRoster.Init` -> `CheckRespawnTimer`) kills them when `MissingCrewsRespawn` is off (Moderate and Hard).
-- Then the end spawn takes a Dead kerbal off the ship, and with all of its crew dead gives the ship up for good (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`). A Missing kerbal is rescued there (#608 / #609), so only the death does harm.
-- It needs: crew respawn off, a save in the Re-Fly, and a scene load more than 2000 s after that save but before the other ship's recording ends.
-- Side case: a ship of a DISABLED slot is not in the scrub's map and is removed by `Vessel.Die()` after the load (`RewindInvoker.SlotStrip.cs`), which leaves its crew the same way, and for an unloaded ship kills them at once (`MurderCrew`), as in CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW.
-- Same fault as the suborbital half of RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, fixed for a removed EVA only.
-- To do: confirm it with the conditions above. Then free the kerbals left without a ship after the Re-Fly load, as the plain rewind does (their reservation keeps them out of the crew lists), and remove a disabled slot's ship through `ClaimedVesselRemoval.Remove`.
 
 ---
 
@@ -1926,6 +2007,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
+- What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
 - In work since 2026-12-28 (plan section 9): Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a check of the packs that probably work, then RealPlume. Strategia and Contract Configurator are in work on their own.
 - Left of the list: Textures Unlimited (rank 11, now TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
@@ -1943,7 +2025,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; the rest waits for the owner; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; ships built at a base (rank 3 and USI Konstruction): owner go 2026-12-28, not started; the rest waits for the owner; mods, launch sites, logistics, medium]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
 - KSC Enhanced (owner request 2026-12-28), on every Kerbal Konstructs site and copied building. Fix: a start names the site the ship was launched to or stands on, before the stock name a copied pad or runway writes; the price and refund of a site are filed under its name instead of as a cheat, and the extra money for a recovery near an open site has its own row; a destroyed copied building is named by its site, and reopening the site or the mod's "repair all" files the repair, so it is not knocked down again. Limits, the mod's own: a ship on a copied pad can count as standing on the stock pad.

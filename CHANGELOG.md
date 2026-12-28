@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
+  Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
@@ -38,6 +40,8 @@ Not released yet.
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
+- **The crew of the ship you do not fly again no longer dies during a long Re-Fly** when crew
+  respawn is off, so the ship comes back with its crew. (REFLY-STRANDED-CREW-CAN-DIE)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
@@ -48,10 +52,14 @@ Not released yet.
   camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
+- **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and
+  the real ship is back. (RENAMED-DRILL-STOPS-AFTER-A-REPLAY)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
+- **Ghost explosions in flight follow the Ghost audio setting,** and 0% mutes them. They were as
+  loud as real ones. (GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
 - **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.
@@ -150,6 +158,8 @@ Not released yet.
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **With Impact!, the shots of its gun are now seen flying on a replay,** and its large spectrometer
+  unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a

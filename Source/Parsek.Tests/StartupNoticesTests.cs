@@ -69,6 +69,7 @@ namespace Parsek.Tests
         [InlineData("VesselRenameDialogGhostStartPatch", "vessel names")]
         [InlineData("PhysicsFramePatch", "flight recording")]
         [InlineData("FlagPickUpCapturePatch", "flight recording")]
+        [InlineData("FxMongerGhostVolumePatch", "the volume of explosions on ghosts")]
         [InlineData("HackGravityPatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravityTogglePatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravitySliderPatch", "the Hack Gravity cheat block")]
