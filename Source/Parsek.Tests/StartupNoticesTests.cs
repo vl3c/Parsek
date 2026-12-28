@@ -58,6 +58,7 @@ namespace Parsek.Tests
         [InlineData("ContractCompleteConversionCauseScopePatch", "strategy currency conversions")]
         [InlineData("SurveyConversionCauseScopePatch", "strategy currency conversions")]
         [InlineData("CrewDialogFillPatch", "crew reservations")]
+        [InlineData("ShipManifestAddPatch", "crew reservations")]
         [InlineData("RecoveryScopeVesselRetrievalPatch", "science and milestone rewards")]
         [InlineData("EvaConstructionPickupScopePatch", "flight recording")]
         [InlineData("ClawGrabKerbalScopePatch", "flight recording")]

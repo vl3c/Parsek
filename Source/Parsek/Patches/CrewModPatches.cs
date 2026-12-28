@@ -239,6 +239,7 @@ namespace Parsek.Patches
     /// is looked at on the next frame (<see cref="CrewTakenOutTracker"/>): the mod tells stock nothing.
     /// </summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp] // for Ship Manifest, see ShipManifestRules
     internal static class CrewModScopePatch
     {
         // Each patched method: the mod's name, and whether it moves a kerbal.

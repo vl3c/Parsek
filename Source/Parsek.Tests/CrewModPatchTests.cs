@@ -374,6 +374,41 @@ namespace Parsek.Tests
             Assert.Equal(moves, CrewFreeIvaSeatPatch.ChangesPart(same, alreadyItsCrew, crew, capacity));
         }
 
+        // catches: patching Ship Manifest at the start of the program. Its roster window's static
+        // constructor then throws without the mod's texts, and the mod is dead for the session.
+        [Fact]
+        public void ShipManifest_IsPatchedOnceAGameIsUp()
+        {
+            Assembly parsek = typeof(ParsekHarmony).Assembly;
+            List<Type> atStart = ParsekHarmony.PatchClasses(parsek, whenAGameIsUp: false);
+            List<Type> later = ParsekHarmony.PatchClasses(parsek, whenAGameIsUp: true);
+            Assert.Equal(new[]
+            {
+                "CrewModScopePatch", "ShipManifestAddPatch", "ShipManifestEditPatch",
+                "ShipManifestHirePatch", "ShipManifestMoveManyPatch", "ShipManifestMovePatch",
+            }, later.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal));
+            Assert.Empty(atStart.Intersect(later));
+            Assert.Contains(typeof(CrewModAddPatch), atStart);
+        }
+
+        private sealed class FakeTransfer
+        {
+            public ProtoCrewMember FromCrewMember { get; internal set; }
+            public bool IsStockXfer { get; internal set; }
+        }
+
+        // catches: a refused transfer that starts again every frame, or a kerbal lost on his way.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARefusedTransfer_DropsOnlyOneTakenOverFromStock(bool takenOver)
+        {
+            var transfer = new FakeTransfer { FromCrewMember = Kerbal(Jeb), IsStockXfer = takenOver };
+            ShipManifestMovePatch.DropTakenOver(transfer);
+            Assert.False(transfer.IsStockXfer);
+            Assert.Equal(takenOver, transfer.FromCrewMember == null);
+        }
+
         [Fact]
         public void StocksPick_ResolvesForTheHook()
         {

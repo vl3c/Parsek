@@ -11,6 +11,8 @@ namespace Parsek.Patches
     /// by name (<see cref="CrewModCompat"/>). Fill, Empty, Remove and the kerbals it makes are
     /// <see cref="CrewModScopePatch"/>'s. The mod calls these methods from its windows and shows
     /// nothing for a refusal, so the dialog the crew dialog and stock's Transfer show is raised.
+    /// Patched when a game is up: its roster window and its shared helper read the mod's texts and
+    /// textures in their static fields.
     /// </summary>
     internal static class ShipManifestRules
     {
@@ -58,6 +60,7 @@ namespace Parsek.Patches
     /// method is also the second half of a transfer, which must let him in or he is lost from the ship,
     /// so the refusal needs both methods that mark a transfer.</summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp]
     internal static class ShipManifestAddPatch
     {
         static bool Prepare() => CrewModCompat.IsShipManifestLoaded;
@@ -89,6 +92,7 @@ namespace Parsek.Patches
     /// one part goes ahead.
     /// </summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp]
     internal static class ShipManifestMovePatch
     {
         static bool Prepare() => CrewModCompat.IsShipManifestLoaded;
@@ -105,15 +109,27 @@ namespace Parsek.Patches
             if (StockUiFlightCrewDecoration.ShouldAllowTransfer(__0, __1, via)
                 && StockUiFlightCrewDecoration.ShouldAllowTransfer(ShipManifestRules.Exchanged(__1, __2), __2, via))
                 return true;
-            // A transfer the mod took over from stock's button is started again every frame until this is off.
-            AccessTools.PropertySetter(__instance.GetType(), "IsStockXfer")?.Invoke(__instance, new object[] { false });
+            DropTakenOver(__instance);
             return false;
+        }
+
+        // A transfer the mod took over from stock's button is started again every frame while IsStockXfer
+        // is on, and the kerbal it keeps would go along with the next transfer of selected ones. Any other
+        // refused transfer leaves both alone: the kerbal may be on his way in one that is running.
+        internal static void DropTakenOver(object transfer)
+        {
+            Type type = transfer.GetType();
+            if (!(AccessTools.PropertyGetter(type, "IsStockXfer")?.Invoke(transfer, null) is bool takenOver) || !takenOver)
+                return;
+            AccessTools.PropertySetter(type, "IsStockXfer")?.Invoke(transfer, new object[] { false });
+            AccessTools.PropertySetter(type, "FromCrewMember")?.Invoke(transfer, new object[] { null });
         }
     }
 
     /// <summary>The transfer of the selected kerbals is refused as a whole when one of them may not
     /// go; the dialog names him.</summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp]
     internal static class ShipManifestMoveManyPatch
     {
         static bool Prepare() => CrewModCompat.IsShipManifestLoaded;
@@ -138,6 +154,7 @@ namespace Parsek.Patches
     /// <summary>The roster editor's Apply refuses a new name or profession for a kerbal the timeline
     /// knows by name, in the line the mod's window shows for a name that is taken.</summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp]
     internal static class ShipManifestEditPatch
     {
         private static readonly Type Editor = AccessTools.TypeByName(CrewModCompat.ShipManifestEditorTypeName);
@@ -173,6 +190,7 @@ namespace Parsek.Patches
     /// <c>HireApplicant</c>, whose row and price Parsek files, but passes the check for money a later
     /// flight needs (<see cref="AstronautComplexHireRecruitPatch"/>).</summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp]
     internal static class ShipManifestHirePatch
     {
         static bool Prepare() => CrewModCompat.IsShipManifestLoaded;

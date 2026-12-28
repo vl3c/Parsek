@@ -67,6 +67,8 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   "\\[ModCrew\\] Ship Manifest found: crew scope on 8 of 8 method\\(s\\)",
+  # Not at the start of the program: that would break the mod's windows.
+  "Harmony patches applied once a game is up: 6 succeeded, 0 failed",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ShipManifest scene=FLIGHT",
   "PASSED: CrewModHireInGameTests\\.ShipManifest_FollowsTheKerbalHolds ",
   "Blocked crew assignment of '[^']+' via the mod's Add \\(Ship Manifest\\)",
