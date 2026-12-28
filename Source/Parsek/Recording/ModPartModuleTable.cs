@@ -289,6 +289,8 @@ namespace Parsek
         internal string[] clipNames;
         /// <summary>True when the far end is "the second engine mode runs" rather than "an engine runs".</summary>
         internal bool secondMode;
+        /// <summary>The module plays the clip on every animation of the model that holds it, not on the first.</summary>
+        internal bool everyAnimation;
     }
 
     /// <summary>What moves a <see cref="ModClipRow"/>'s clip.</summary>
@@ -775,8 +777,13 @@ namespace Parsek
                 secondMode = true,
             },
             // BDAnimationModules. The engine lights once the clip has run WaitForAnimation of its way; the
-            // events are the engine's, so the ghost's clip starts with the flame.
-            new ModEngineClipRow { moduleName = AnimatedEngineModuleName, clipField = "EngineAnimationName", clipNames = new string[0] },
+            // events are the engine's, so the ghost's clip starts with the flame. It plays every animation of
+            // that name: the IUS nozzle's bars have one, its bell another (Raidernick's ius_top).
+            new ModEngineClipRow
+            {
+                moduleName = AnimatedEngineModuleName, clipField = "EngineAnimationName", clipNames = new string[0],
+                everyAnimation = true,
+            },
         };
 
         internal static bool TryGetEngineClipRow(string moduleName, out ModEngineClipRow row)

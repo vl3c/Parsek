@@ -765,6 +765,11 @@ namespace Parsek.Tests
             Assert.True(ModPartModuleTable.TryGetEngineClipRow("ModuleDeployableEngine", out ModEngineClipRow row));
             Assert.Equal("EngineAnimationName", row.clipField);
             Assert.Equal(new[] { "ShroudOpen" }, row.clipNames);
+            Assert.False(row.everyAnimation);
+            // Read in BDAnimationModules: SetUpAnimation takes every animation of the name, not the first
+            // (the bars and the bell of the IUS nozzle).
+            Assert.True(ModPartModuleTable.TryGetEngineClipRow("AnimatedEngine", out row));
+            Assert.True(row.everyAnimation);
         }
 
         [Fact]
