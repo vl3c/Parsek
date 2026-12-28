@@ -949,8 +949,12 @@ namespace Parsek.Tests
             c = PartParityFxRules.ChooseControlSubject("ctl-plate-light-off-point", false, facts.Keys, Install(facts));
             Assert.Equal("aaPointLamp", c.Subject);
             // Ven's Stock Revamp darkens the stock lamps (range 0); B9's lamp stands in.
-            Assert.False(PartParityFxRules.CanLightThePlate(0f));
-            Assert.True(PartParityFxRules.CanLightThePlate(3f));
+            Assert.False(PartParityFxRules.CanLightThePlate(0f, "Spot"));
+            Assert.True(PartParityFxRules.CanLightThePlate(3f, "Spot"));
+            // FASA: a point lamp's range must reach well past the plate 1 m in front of it.
+            Assert.False(PartParityFxRules.CanLightThePlate(0.23f, "Point"));
+            Assert.False(PartParityFxRules.CanLightThePlate(1.3f, "Point"));
+            Assert.True(PartParityFxRules.CanLightThePlate(10f, "Point"));
             var ven = new Dictionary<string, PartParityFxSubjectFacts>
                 { ["spotLight1"] = F(false), ["B9.Utility.Light.A1.White"] = F(false, "Spot") };
             Assert.Equal("B9.Utility.Light.A1.White",

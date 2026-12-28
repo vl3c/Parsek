@@ -37,8 +37,80 @@ namespace Parsek
         /// <summary>The watched ghost's body name from the last follow tick, or null (the overlay's "near" body).</summary>
         internal string WatchedGhostBodyName => followGhost && ghostWarpValid && ghostWarpBody != null ? ghostWarpBody.bodyName : null;
 
+        /// <summary>The recording the drone follows, or null.</summary>
+        internal Recording WatchedRecording => followGhost && ghostIndex >= 0 && ghostIndex < PlaybackRows.All.Count
+            ? PlaybackRows.All[ghostIndex] : null;
+
+        /// <summary>
+        /// What the watched ship itself does, for stock's gauges and a mod, which read the active
+        /// vessel, here the drone (<see cref="Patches.LentVesselFields"/>). The drone follows the ship but is
+        /// held above the ground and never lands. Where the follow reads no ghost (past a recording's
+        /// end, between loop copies), a ship held on its spot stands still there, and a coasting one
+        /// flies as the drone does. False while the drone follows no ship.
+        /// </summary>
+        internal bool TryReadWatchedShip(out WatchedShipReadings readings)
+        {
+            readings = default(WatchedShipReadings);
+            if (!OwnsWarp || !followGhost || !ghostWarpValid || drone == null)
+                return false;
+            readings.RecordingId = ghostRecordingId;
+            readings.From = WatchedShipReadings.ChooseSource(shipSampled, surfaceHeld, shipPlaceRecordingId == ghostRecordingId);
+            switch (readings.From)
+            {
+                case WatchedShipReadings.Source.Follow:
+                    readings.ShipName = ghostShipName;
+                    readings.Altitude = ghostAltitude;
+                    readings.HeightAboveSurface = ghostHeight;
+                    readings.SetMotion(ghostEnvironment, ghostWarpBody != null && ghostWarpBody.atmosphere,
+                        ghostGroundVertical, ghostGroundHorizontal,
+                        ghostVUp, Math.Sqrt(Math.Max(0.0, ghostSrfSpeedSq - ghostVUp * ghostVUp)));
+                    readings.SetVelocity(ghostSurfaceVelocity, ghostUp, ghostGroundRotation);
+                    readings.OverWater = ghostOverWater;
+                    return true;
+                case WatchedShipReadings.Source.LastPlace:
+                    readings.Altitude = shipPlaceAltitude;
+                    readings.HeightAboveSurface = shipPlaceHeight;
+                    readings.SetMotion(ghostEnvironment, shipPlaceBody.atmosphere, 0.0, 0.0, 0.0, 0.0);
+                    readings.SetVelocity(Vector3d.zero, Vector3d.zero, shipPlaceBody.getRFrmVel(drone.GetWorldPos3D()));
+                    readings.OverWater = ghostOverWater;
+                    break;
+                default:
+                    readings.ReadFrom(drone);
+                    break;
+            }
+            Recording watched = WatchedRecording;
+            readings.ShipName = watched != null ? watched.VesselName : ghostShipName;
+            return true;
+        }
+
+        /// <summary>
+        /// Moves the ground sample to this tick's place. <paramref name="dt"/> is the game time since
+        /// the last sample; zero (a first sample, another body) reads as standing still, and NaN
+        /// (a jump of the playback position) keeps the last speeds.
+        /// </summary>
+        private void SampleGroundSpeeds(CelestialBody body, Vector3d world, double dt)
+        {
+            double lat = body.GetLatitude(world), lon = body.GetLongitude(world), alt = body.GetAltitude(world);
+            if (!double.IsNaN(dt))
+                WatchedShipReadings.GroundSpeeds(prevGroundLat, prevGroundLon, prevGroundAlt, lat, lon, alt,
+                    body.Radius, dt, out ghostGroundVertical, out ghostGroundHorizontal);
+            prevGroundLat = lat;
+            prevGroundLon = lon;
+            prevGroundAlt = alt;
+        }
+
         /// <summary>True while the drone holds focus for a running watch (the warp patches' gate).</summary>
         internal bool OwnsWarp => state == FarWatchState.Following || state == FarWatchState.HandoverOut;
+
+        private void NoteShipPlace(CelestialBody body, Vector3d world, string recordingId)
+        {
+            double terrain = SafeTerrain(body, body.GetLatitude(world), body.GetLongitude(world));
+            ghostOverWater = body.ocean && terrain < 0.0;
+            shipPlaceBody = body;
+            shipPlaceAltitude = body.GetAltitude(world);
+            shipPlaceHeight = shipPlaceAltitude - (ghostOverWater ? 0.0 : terrain);
+            shipPlaceRecordingId = recordingId;
+        }
 
         /// <summary>
         /// Refreshes the watched ghost's warp state from one follow tick's resolved ghost position
@@ -46,10 +118,8 @@ namespace Parsek
         /// </summary>
         private void UpdateGhostWarpState(CelestialBody body, Vector3d world, Vector3d r, Vector3d vObt, Vector3d vSrf, double ut)
         {
-            double alt = body.GetAltitude(world);
-            double terrain = SafeTerrain(body, body.GetLatitude(world), body.GetLongitude(world));
-            if (body.ocean && terrain < 0.0)
-                terrain = 0.0;
+            NoteShipPlace(body, world, ghostRecordingId);
+            shipSampled = true;
             Vector3d up = r.normalized;
             double g = body.gravParameter / Math.Max(1.0, r.sqrMagnitude);
             // An SOI hop restarts the gee window: the energy and angular momentum it compares
@@ -57,10 +127,13 @@ namespace Parsek
             if (FarWatchDecisions.ShouldRestartGeeWindow(ghostWarpBody != null ? ghostWarpBody.bodyName : null, body.bodyName))
                 prevGhostVUT = double.NaN;
             ghostWarpBody = body;
-            ghostAltitude = alt;
-            ghostHeight = alt - terrain;
+            ghostAltitude = shipPlaceAltitude;
+            ghostHeight = shipPlaceHeight;
             ghostVUp = Vector3d.Dot(vSrf, up);
             ghostSrfSpeedSq = vSrf.sqrMagnitude;
+            ghostSurfaceVelocity = vSrf;
+            ghostGroundRotation = vObt - vSrf;
+            ghostUp = up;
             ghostGravity = g;
             ghostLanded = ghostHeight < GhostLandedHeightMeters && Math.Sqrt(ghostSrfSpeedSq) < GhostLandedSpeed;
             if (double.IsNaN(prevGhostVUT) || ut < prevGhostVUT)

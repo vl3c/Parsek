@@ -67,6 +67,8 @@ namespace Parsek
             {
                 // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
                 UpdateNozzleGlows(state, currentUT);
+                // A lamp lit from the start blinks, and a helmet lamp minds the distance, without events too.
+                UpdateBlinkingLights(state, currentUT);
                 return;
             }
             if (state.ghost == null)
@@ -97,7 +99,11 @@ namespace Parsek
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
+            {
                 ClearRoboticSegments(state);
+                RestartDockedArms(state);
+                tree = state.partTree;
+            }
             // And the chutes: a canopy an earlier walk opened is stowed again before the replay.
             if (ShouldRestoreParachuteSpawnLookOnWalkRestart(evtIdx, state.parachuteEventsApplied))
                 RestoreParachuteSpawnLookForWalkRestart(state);
@@ -120,6 +126,9 @@ namespace Parsek
                     tally = new GhostPartEventApplyTally();
                     trajectoryStartUT = rec.StartUT;
                 }
+                // Joint events in a row are posed on the lifted arm; a burst or a part that comes off
+                // is drawn where the part stands.
+                if (!IsRoboticEventType(evt.eventType)) PlaceDockedArms(state);
                 ApplyOnePartEvent(
                     tally,
                     state,
@@ -137,6 +146,8 @@ namespace Parsek
                 ApplyNozzleGlowEvent(state, evt);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
+                if (evt.eventType == PartEventType.DockedEndSwitched)
+                    tree = state.partTree;
                 if (IsParachutePartEvent(evt.eventType))
                     state.parachuteEventsApplied = true;
                 if (evt.eventType == PartEventType.RoboticMotionStarted
@@ -145,6 +156,7 @@ namespace Parsek
                 evtIdx++;
             }
 
+            PlaceDockedArms(state);
             FinishPartEventWalk(recIdx, state, evtIdx, audioPowerTouched, tally);
             // A deploy whose event is still ahead may already be moving: stock's motion ended at
             // the event. Armed here, posed by UpdateActiveDeployables below.
@@ -427,20 +439,12 @@ namespace Parsek
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.
                 case PartEventType.ConverterActivated:
-                    tally.Record(
-                        evt.eventType,
-                        GhostPartEventSurface.ConverterLoop,
-                        evt.partPersistentId,
-                        ApplyConverterLoopStateWithOutcome(
-                            state, evt.partPersistentId, active: true, activeSinceUT: evt.ut));
-                    break;
                 case PartEventType.ConverterDeactivated:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.ConverterLoop,
                         evt.partPersistentId,
-                        ApplyConverterLoopStateWithOutcome(
-                            state, evt.partPersistentId, active: false, activeSinceUT: evt.ut));
+                        ApplyConverterEvent(state, evt, trajectoryStartUT));
                     break;
                 // S4: all six EVA members share one applier so the plume gate lives in one
                 // place. The RAGDOLL pair gates the plume; the limp body itself is an EvaMotion.
@@ -574,11 +578,19 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Robotic,
                         evt.partPersistentId,
                         ApplyRoboticEvent(state, evt, currentUT));
+                    break;
+                case PartEventType.DockedEndSwitched:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.Robotic,
+                        evt.partPersistentId,
+                        ApplyDockedEndSwitchEvent(state, evt));
                     break;
                 case PartEventType.InventoryPartPlaced:
                     tally.Record(

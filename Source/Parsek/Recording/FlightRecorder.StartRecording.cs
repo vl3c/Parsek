@@ -183,7 +183,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel v = FlightGlobals.ActiveVessel;
+            Vessel v = BorrowedFocus.FlownVessel();
             if (v == null)
             {
                 ParsekLog.Warn("Recorder", "Cannot start recording: no active vessel");
@@ -812,29 +812,28 @@ namespace Parsek
             {
                 Part p = v.parts[i];
                 if (p == null || p.Modules == null) continue;
-                ModuleDockingNode seamNode = null;
+                DockedVesselInfo seamInfo = null;
                 Part partnerPart = null;
-                for (int m = 0; m < p.Modules.Count && seamNode == null; m++)
+                for (int m = 0; m < p.Modules.Count && seamInfo == null; m++)
                 {
-                    ModuleDockingNode node = p.Modules[m] as ModuleDockingNode;
-                    if (node == null) continue;
-                    Part resolvedPartner = TryFindPartByFlightIdOnVessel(v, node.dockedPartUId);
+                    if (!DockingPortModules.TryRead(p.Modules[m], out DockingPortModules.PortState port)) continue;
+                    Part resolvedPartner = TryFindPartByFlightIdOnVessel(v, port.DockedPartUId);
                     if (!RouteProofCapture.IsSettledDockSeam(
-                            node.vesselInfo != null,
-                            node.dockedPartUId,
+                            port.VesselInfo != null,
+                            port.DockedPartUId,
                             resolvedPartner != null))
                     {
                         continue;
                     }
-                    seamNode = node;
+                    seamInfo = port.VesselInfo;
                     partnerPart = resolvedPartner;
                 }
-                if (seamNode == null) continue;
+                if (seamInfo == null) continue;
                 settledDockSeamCandidates++;
 
-                DockSeamHalfIdentity near = BuildSeamHalfIdentity(seamNode);
+                DockSeamHalfIdentity near = BuildSeamHalfIdentity(seamInfo);
                 DockSeamHalfIdentity far = BuildSeamHalfIdentity(
-                    FindDockingNodeFacingPart(partnerPart, p.flightID));
+                    FindDockRecordFacingPart(partnerPart, p.flightID));
                 DockSeamPairAdmission admission =
                     RouteProofCapture.ClassifyStartDockedSeamPair(near, far);
 
@@ -936,9 +935,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The docking node on <paramref name="partnerPart"/> that points BACK at the seam
+        /// The dock record of the docking port on <paramref name="partnerPart"/> that points BACK at the seam
         /// part (<paramref name="facingFlightId"/>). A part can carry several
-        /// <c>ModuleDockingNode</c>s (multi-port adapters, and the stock shielded ports),
+        /// docking port modules (multi-port adapters, and the stock shielded ports),
         /// and only the one whose <c>dockedPartUId</c> names our side of the seam describes
         /// THIS seam's far half.
         ///
@@ -950,7 +949,7 @@ namespace Parsek
         /// HalfIdentityMissing and the seam contribute no candidate - fail closed, which for
         /// this producer means "no proof", never "a proof about the wrong craft".</para>
         /// </summary>
-        private static ModuleDockingNode FindDockingNodeFacingPart(Part partnerPart, uint facingFlightId)
+        private static DockedVesselInfo FindDockRecordFacingPart(Part partnerPart, uint facingFlightId)
         {
             if (partnerPart == null || partnerPart.Modules == null)
                 return null;
@@ -959,19 +958,19 @@ namespace Parsek
             // The live half here is only the module walk; the DECISION - including the
             // fail-closed answer on a multi-port adapter - is pinned by
             // RouteProofCapture.SelectFacingSeamNodeIndex's own tests.
-            var nodes = new List<ModuleDockingNode>();
+            var infos = new List<DockedVesselInfo>();
             var records = new List<RouteProofCapture.SeamNodeRecord>();
             for (int m = 0; m < partnerPart.Modules.Count; m++)
             {
-                ModuleDockingNode node = partnerPart.Modules[m] as ModuleDockingNode;
-                if (node == null) continue;
-                nodes.Add(node);
+                if (!DockingPortModules.TryRead(partnerPart.Modules[m], out DockingPortModules.PortState port))
+                    continue;
+                infos.Add(port.VesselInfo);
                 records.Add(new RouteProofCapture.SeamNodeRecord(
-                    node.vesselInfo != null, node.dockedPartUId));
+                    port.VesselInfo != null, port.DockedPartUId));
             }
 
             int index = RouteProofCapture.SelectFacingSeamNodeIndex(records, facingFlightId);
-            return index >= 0 ? nodes[index] : null;
+            return index >= 0 ? infos[index] : null;
         }
 
         /// <summary>
@@ -1014,9 +1013,8 @@ namespace Parsek
             return records;
         }
 
-        private static DockSeamHalfIdentity BuildSeamHalfIdentity(ModuleDockingNode node)
+        private static DockSeamHalfIdentity BuildSeamHalfIdentity(DockedVesselInfo info)
         {
-            DockedVesselInfo info = node != null ? node.vesselInfo : null;
             if (info == null)
                 return new DockSeamHalfIdentity(false, null, -1, 0u);
             return new DockSeamHalfIdentity(true, info.name, (int)info.vesselType, info.rootPartUId);
