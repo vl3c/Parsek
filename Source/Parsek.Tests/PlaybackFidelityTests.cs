@@ -643,12 +643,17 @@ namespace Parsek.Tests
         [Fact]
         public void DustProbe_OnlyBelowTheHighestTerrainPlusTheReach()
         {
-            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(70.0, 30f));
-            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 30.0, 30f));
-            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 31.0, 30f));
-            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(80000.0, 50f));
-            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(double.NaN, 50f));
-            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(-20.0, float.NaN));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(70.0, 30f, 0.0));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 30.0, 30f, 0.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 31.0, 30f, 0.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(80000.0, 50f, 0.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(double.NaN, 50f, 0.0));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(-20.0, float.NaN, 0.0));
+            // Stock Bop's own peaks are under the fixed height; a Bop 2.5 times as large has them at about 41 km.
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(26000.0, 30f, 21800.0));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(41000.0, 30f, 41000.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(41031.0, 30f, 41000.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(26000.0, 30f, double.NaN));
         }
 
         [Fact]

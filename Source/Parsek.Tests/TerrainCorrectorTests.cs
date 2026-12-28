@@ -27,6 +27,16 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = false;
         }
 
+        // catches: a ghost on a peak above 10 km (stock Bop, any larger planet) left inside the ground or above it.
+        [Theory]
+        [InlineData(0.0, 10000.0)] // no terrain known
+        [InlineData(6764.1, 10000.0)]
+        [InlineData(21800.0, 21803.0)] // Bop, with the room a rover's clearance needs
+        [InlineData(double.NaN, 10000.0)]
+        [InlineData(double.PositiveInfinity, 10000.0)]
+        public void TerrainClampCeiling_IsTheBodysOwnHighestGround(double maxTerrain, double ceiling)
+            => Assert.Equal(ceiling, DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(maxTerrain), 6);
+
         // ComputeCorrectedAltitude removed (#309): terrain-relative correction buried
         // vessels recorded on mesh objects (Island Airfield, launchpad, KSC buildings)
         // because body.TerrainAltitude() is PQS-only and blind to placed colliders.

@@ -582,7 +582,7 @@ Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, 
 - **A Kerbal Konstructs launch site you opened stays open after a rewind.** In a career you can use it before the date you opened it, and its price leaves your funds once, on that date. The same goes for the pads and the runway of KSC Enhanced.
 - **Contract packs keep their own limits after a rewind.** With Contract Configurator, a contract you accept later on your timeline already counts for its pack. If the pack allows one such contract at a time, or one per career, you are not offered a second copy meanwhile, and the pack does not start one on its own.
 - **Contract packs that count vessels can count ghosts.** A replaying ghost looks like the vessel it replays, so a contract from a contract pack (Contract Configurator) that asks for a number of vessels somewhere, such as stations in orbit, may count a ghost as one of them. A ghost is only a replay: its flight's real vessel appears when that flight ends.
-- **Do not add or remove a planet pack in a game you are playing.** Saved flights keep the names and orbits of the planets they flew to. Stock KSP has the same limit.
+- **Do not add or remove a planet pack, or change the size of the planets with a rescale mod, in a game you are playing.** Saved flights keep the names and orbits of the planets they flew to. Stock KSP has the same limit.
 - **Life support mods** keep each kerbal's supplies in their own data, so a rewind puts those timers back to the rewind point.
 
 None of this happens with stock KSP alone. If a mod's state matters to your game, a regular save before a rewind lets you go back with F9.
