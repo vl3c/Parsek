@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Parsek.Patches;
 
 namespace Parsek
@@ -232,6 +234,8 @@ namespace Parsek
                 Type(ContractPackLive.PreLoaderTypeName, "Instance", "contracts"),
                 Type(ContractPackLive.GroupTypeName, "name", "parent", "maxSimultaneous:Int32", "maxCompletions:Int32"),
                 Type(ContractPackLive.DataStoreTypeName, "StoreToConfigNode")),
+            Mod("ReStrategia", "ReStrategia", StrategiaEffects("ReStrategia")),
+            Mod("Strategia", "Strategia", StrategiaEffects("Strategia")),
             Mod("HullcamVDS", new[] { HullcamBridge.AssemblyName, "HullcamVDS" },
                 Type(HullcamBridge.CameraTypeName, "sCurrentCamera", "RestoreMainCamera", "CycleCamera", "Activate",
                     "UpdateCamera", "cameraName", "cameraTransformName", "cameraPosition", "cameraForward", "cameraUp",
@@ -267,6 +271,17 @@ namespace Parsek
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),
             Mod("StageRecovery", StageRecoveryCompat.AssemblyName),
         };
+
+        /// <summary>The Strategia effects that pay directly, in the original's or the fork's
+        /// namespace (<see cref="StrategiaCompat"/>).</summary>
+        private static SupportedModType[] StrategiaEffects(string space)
+        {
+            return StrategiaCompat.SubjectMethods.Concat(StrategiaCompat.ScienceMethods).Concat(StrategiaCompat.PlainMethods)
+                .GroupBy(m => m.Key, m => m.Value)
+                .Select(g => Type(space + "." + g.Key,
+                    (g.Key == StrategiaCompat.ExplorationType ? g.Concat(new[] { "explorationType" }) : g).ToArray()))
+                .ToArray();
+        }
 
         private static SupportedMod Mod(string name, string assembly, params SupportedModType[] types)
             => Mod(name, new[] { assembly }, types);

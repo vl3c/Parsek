@@ -635,6 +635,27 @@ class ModdedDiscoveryProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), md.get(key), key)
 
 
+class ModdedStrategiaProfileTests(unittest.TestCase):
+    """modded-strategia (todo STRATEGIA-SUPPORT) is stock-minimal plus EXACTLY ReStrategia and the
+    two mods it needs."""
+
+    def test_it_adds_exactly_the_mod_and_its_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-strategia.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ms = loaded
+        self.assertEqual([("ContractConfigurator", "contractconfigurator"),
+                          ("CustomBarnKit", "custombarnkit"), ("ReStrategia", "restrategia")],
+                         [(o["name"], o.get("pin")) for o in ms["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ms["optionalMods"]))
+        self.assertEqual("modded-strategia", ms["name"])
+        self.assertEqual("automation/modded-strategia", ms["instanceDir"])
+        for key in set(sm) | set(ms):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ms.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus
