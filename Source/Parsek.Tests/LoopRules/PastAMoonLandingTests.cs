@@ -179,6 +179,61 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(GhostPlaybackLogic.NextLoopLaunchUT(f.Unit, overUT), nextUT - Day, nextUT + Day);
         }
 
+        // The recorded time each ship of the loop is at, the recorded flight's and the further ones' alike.
+        private static List<double> ShipsAt(LoopFlight f, double ut)
+        {
+            var all = new List<LoopFlight> { f };
+            all.AddRange(Enumerable.Range(1, f.Ships - 1).Select(f.FurtherShip));
+            return all.SelectMany(l => FirstPassLandingTests.ShipsAt(l, ut).Values.Take(1)).ToList();
+        }
+
+        // 1.0.6 sent two ships in turn: the first at 83025211, 122315611, 161606011, the second at 102681211, 141971611. The
+        // numbers are that version's own, read off its code: a loop imitated by today's would lack what is lost today.
+        // catches: the second ship gone at the update, or sent on another launch; one launch flown by two ships after it.
+        [Theory]
+        [InlineData(102682211.0, 102681211.0)] // the recorded flight lands soon after: it must not take the same launch
+        [InlineData(103681211.0, 102681211.0)]
+        [InlineData(107673389.0, 102681211.0)]
+        [InlineData(142988347.0, 141971611.0)]
+        [InlineData(84025211.0, 83025211.0)]
+        public void TheSecondShipOfALoopOf106_FliesToItsEnd(double updateUT, double launchUT)
+        {
+            LoopFlight f = Flown(Duna3);
+            Assert.True(f.Ships > 1);
+            Mission m = f.Mission;
+            m.LoopTrueWindowsFromUT = m.LoopAnchorUT;
+            m.LoopRules107FromUT = updateUT;
+            f = f.Reload(updateUT);
+            double recordedUT = Assert.Single(ShipsAt(f, updateUT));
+            // Whole laps round Duna are left out of the replay: early in the flight there are none yet.
+            if (updateUT - launchUT < 2e6)
+                Assert.Equal(f.Unit.EarlierRun.LoopOf106.Value.SpanStartUT + updateUT - launchUT, recordedUT, 0);
+            Assert.Single(ShipsAt(f, updateUT + 1e6));
+            foreach (double later in new[] { 1.3e7, 3.3e7, 5.3e7, 7.3e7 })
+                for (double ut = updateUT + later; ut < updateUT + later + 2e7; ut += 2e6)
+                {
+                    List<double> ships = ShipsAt(f, ut);
+                    Assert.True(ships.Count == ships.Select(x => Math.Round(x / 1e5)).Distinct().Count(), ut + ": " + string.Join(", ", ships));
+                }
+            Assert.Equal(ShipsAt(f, updateUT + 1e6), ShipsAt(f.Reload(updateUT + 60.0), updateUT + 1e6));
+        }
+
+        // catches: the launch the recorded flight finishes from 1.0.5 flown by the further ship as well.
+        [Fact]
+        public void AfterTwoUpdates_NoLaunchIsFlownByTwoShips()
+        {
+            LoopFlight f = Flown(Duna3);
+            Mission m = f.Mission;
+            m.LoopTrueWindowsFromUT = m.LoopAnchorUT + 0.3 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT);
+            foreach (double updateUT in new[] { 182378108.0, 185321021.0, 220635979.0, 226521805.0 })
+            {
+                m.LoopRules107FromUT = updateUT;
+                f = f.Reload(updateUT);
+                Assert.Single(ShipsAt(f, updateUT));
+                Assert.True(ShipsAt(f, updateUT + 1e6).Count <= 1);
+            }
+        }
+
         private const double Day = 21549.425, MunLap = 138984.4;
 
         // catches: a wait for the wrong clock, a turn the moon is not in place at, or time cut after the moon left out of it.

@@ -134,13 +134,18 @@ namespace Parsek.TestCommands
         /// while that method accepts, so its refusal is the "not offered" answer.</summary>
         internal const string ActionCancel = "cancel";
 
+        /// <summary>The details block's cargo rows: leave an item out or put it back
+        /// (<see cref="DeliverArg"/>), and set a part's inventory spaces (<see cref="SpacesArg"/>),
+        /// through the window's own click body (<c>RouteCargoConfig</c>).</summary>
+        internal const string ActionCargo = "cargo";
+
         /// <summary>The action vocabulary, in wire spelling. Case-sensitive and
         /// exact, like every other fail-closed arg parse on this seam.</summary>
         internal static readonly string[] KnownActions =
         {
             ActionCreate, ActionSendOnce, ActionPause, ActionActivate,
             ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete,
-            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel
+            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel, ActionCargo
         };
 
         // ---- arg keys ----
@@ -160,6 +165,19 @@ namespace Parsek.TestCommands
         /// transit spans between dispatches). Deliberately NOT <c>interval=</c>, which
         /// already means seconds on <c>action=create</c>.</summary>
         internal const string CadenceArg = "cadence";
+
+        /// <summary><c>action=cargo</c>'s required item: a resource name or a KSP part name.</summary>
+        internal const string ItemArg = "item";
+
+        /// <summary><c>action=cargo</c>'s optional stop index, from 0 as the route log lines print
+        /// it; absent = the first stop that records a delivery of the item.</summary>
+        internal const string StopArg = "stop";
+
+        /// <summary><c>action=cargo</c>: <c>true</c> delivers the item, <c>false</c> leaves it out.</summary>
+        internal const string DeliverArg = "deliver";
+
+        /// <summary><c>action=cargo</c>: the part's number of inventory spaces, 1 to 99.</summary>
+        internal const string SpacesArg = "spaces";
 
         // ---- reject tokens ----
 
@@ -242,7 +260,8 @@ namespace Parsek.TestCommands
                 || string.Equals(action, ActionTrim, StringComparison.Ordinal)
                 || string.Equals(action, ActionSections, StringComparison.Ordinal)
                 || string.Equals(action, ActionGoTo, StringComparison.Ordinal)
-                || string.Equals(action, ActionWatch, StringComparison.Ordinal);
+                || string.Equals(action, ActionWatch, StringComparison.Ordinal)
+                || string.Equals(action, ActionCargo, StringComparison.Ordinal);
         }
 
         /// <summary>True for the four actions that hand the route to
@@ -282,6 +301,62 @@ namespace Parsek.TestCommands
             }
             rejectReason = null;
             return true;
+        }
+
+        /// <summary>The parsed arguments of <c>action=cargo</c>, checked against the route.</summary>
+        internal struct RouteCargoArgs
+        {
+            public string Item;
+            public bool IsPart;
+            public int StopIndex;
+            /// <summary>Null when not given.</summary>
+            public bool? Deliver;
+            /// <summary>0 when not given.</summary>
+            public int Spaces;
+        }
+
+        /// <summary>
+        /// Parses <c>action=cargo</c>: <see cref="ItemArg"/>, at least one of
+        /// <see cref="DeliverArg"/> and <see cref="SpacesArg"/> (a stored part only), and the
+        /// optional <see cref="StopArg"/>. An item the stop does not deliver is
+        /// <see cref="CargoItemUnknownReason"/>. Pure.
+        /// </summary>
+        internal static bool TryParseCargoArgs(
+            Route route, string item, string stopRaw, string deliverRaw, string spacesRaw,
+            out RouteCargoArgs args, out string rejectReason)
+        {
+            args = new RouteCargoArgs { Item = item, StopIndex = -1 };
+            rejectReason = CargoArgInvalidReason;
+            bool hasDeliver = !string.IsNullOrEmpty(deliverRaw), hasSpaces = !string.IsNullOrEmpty(spacesRaw);
+            if (string.IsNullOrEmpty(item) || !hasDeliver && !hasSpaces)
+                return false;
+            if (hasDeliver)
+            {
+                if (deliverRaw != "true" && deliverRaw != "false")
+                    return false;
+                args.Deliver = deliverRaw == "true";
+            }
+            if (hasSpaces && (!int.TryParse(spacesRaw, NumberStyles.None, CultureInfo.InvariantCulture, out args.Spaces)
+                || RouteCargoSettings.ClampSpaces(args.Spaces) != args.Spaces))
+                return false;
+            int stop = -1;
+            if (!string.IsNullOrEmpty(stopRaw)
+                && !int.TryParse(stopRaw, NumberStyles.None, CultureInfo.InvariantCulture, out stop))
+                return false;
+
+            int count = route?.Stops?.Count ?? 0;
+            for (int i = stop < 0 ? 0 : stop; i < (stop < 0 ? count : stop + 1); i++)
+            {
+                bool resource = RouteCargoConfig.HasItem(route, i, item, isPart: false);
+                if (!resource && !RouteCargoConfig.HasItem(route, i, item, isPart: true))
+                    continue;
+                args.StopIndex = i;
+                args.IsPart = !resource;
+                rejectReason = hasSpaces && resource ? CargoArgInvalidReason : null;
+                return rejectReason == null;
+            }
+            rejectReason = CargoItemUnknownReason;
+            return false;
         }
 
         /// <summary>
@@ -544,6 +619,17 @@ namespace Parsek.TestCommands
         /// route is not EndpointLost, or no stop is a surface endpoint with a body). The
         /// player cannot press it there, so neither can the seam.</summary>
         internal const string RescanNotOfferedReason = "rescan-not-offered";
+
+        /// <summary><c>action=cargo</c>: no <c>item=</c>, neither <c>deliver=</c> nor
+        /// <c>spaces=</c>, a value that does not parse, or <c>spaces=</c> on a resource.</summary>
+        internal const string CargoArgInvalidReason = "cargo-arg-invalid";
+
+        /// <summary><c>action=cargo</c>: the stop (or no stop) records a delivery of the item, so
+        /// the window draws no row for it.</summary>
+        internal const string CargoItemUnknownReason = "cargo-item-unknown";
+
+        /// <summary><c>action=cargo</c>: the item already has every value asked for.</summary>
+        internal const string CargoUnchangedReason = "cargo-unchanged";
 
         // ---- trim (plan-route-loop-start-choice.md 2.8) ----
 

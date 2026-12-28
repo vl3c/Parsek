@@ -102,7 +102,7 @@ tier = "nightly"
 # The batch runs after SaveGame, and its teardown puts that save back, so the armed routes block
 # reads the same bytes as before. About 5 s of wall.
 # =====================================================================================
-description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. RE-PINNED 2026-12-23 (owner ruling: an origin vessel pays at each stop only what lands there): no amount moves, the payment is read from the OriginPayment line. FLOWN GREEN `2026-12-23_1352`; live-proven before it on 2026-12-13_1402."
+description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. RE-PINNED 2026-12-23 (owner ruling: an origin vessel pays at each stop only what lands there): no amount moves, the payment is read from the OriginPayment line. FLOWN GREEN `2026-12-23_1352`; live-proven before it on 2026-12-13_1402. RE-STAGED 2026-12-27 for the cargo settings (one space per part type): rover A's containers start empty; not flown since."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
         "recorded-fixture", "ingame-batch", "RVR-24"]
@@ -111,6 +111,15 @@ tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
 injectedRecordings = "none"
 craft              = []
+
+[[fixture.liveState]]
+# RE-STAGED 2026-12-27 for the cargo settings (owner ruling of that day: a part type takes one
+# inventory space at a stop unless the player allows more): rover A as committed already holds one
+# space of every part this route brings, so only the kits would land. Its containers start empty
+# here, every part finds room, and the lane's subject and tokens stay what they were. NOT FLOWN
+# SINCE. RVR-10 / RVR-11 and RVR-35 read the default over stations that hold the parts.
+pid       = 4280917262
+inventory = "clear"
 
 [driver]
 kind = "seam"

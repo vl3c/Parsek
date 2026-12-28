@@ -80,39 +80,65 @@ namespace Parsek.Tests.LoopRules
                 .Select(e => (e.ut, e.partPersistentId)));
         }
 
-        // catches: a loop that ran at the update and whose run under way changes its times or its path; a launch after it that
-        // still leaves the burn out; the check itself, which has to say of a launch without the burn that it lacks it.
-        [Fact]
-        public void ALoopThatRan_FinishesItsRunWithoutTheBurn_AndMakesItFromThenOn()
+        // A loop with the burn whose second launch, by the rules of 1.0.6, is under way as the save loads.
+        private LoopFlight LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT)
         {
             LoopFlight l = Loop(PastEveToMoho);
-            List<LaunchTable.Launch> today = LaunchTable.First(l.Unit, 2);
             const double Year = 9203545.0;
             l.Mission.LoopRules107FromUT = l.NowUT + 12.0 * Year;
             l.Build();
-            List<LaunchTable.Launch> old = LaunchTable.First(l.Unit, 2);
-            double runs = l.Unit.SpanEndUT - l.Unit.SpanStartUT, loadUT = old[1].UT + 0.4 * runs;
-            Assert.True(loadUT < l.Mission.LoopRules107FromUT && Math.Abs(old[0].UT - today[0].UT) > 10.0 * 86400.0);
+            old = LaunchTable.First(l.Unit, 2);
+            loadUT = old[1].UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+            Assert.True(loadUT < l.Mission.LoopRules107FromUT);
             Assert.Contains(log, x => x.Contains("farBurn=") && x.Contains("asOf106Until="));
-
             l.Mission.LoopRules107FromUT = loadUT;
-            l = l.Reload(loadUT);
+            return l.Reload(loadUT);
+        }
+
+        // catches: a loop that ran at the update and whose run under way changes its times; a rebuild after the old launches
+        // were taken over handing the tour over a second time, which loses its ship; another load that changes a launch.
+        [Fact]
+        public void ALoopThatRan_FinishesItsRun_OnEveryRebuildAndLoad()
+        {
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
             List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 4);
             Assert.Equal(old.Select(x => x.UT), now.Take(2).Select(x => x.UT));
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, loadUT, out double leftUT, out double endUT));
             Assert.Equal(old[1].UT, leftUT, 3);
             Assert.True(now[2].UT >= endUT);
-            LoopCheckReport report = LoopCheck.Run(l, 4);
+
+            Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
+            l.Build();
+            Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
+            Assert.Null(l.Unit.EarlierRun);
+            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 4).Select(x => x.UT));
+
+            MissionLoopUnitBuilder.ForgetToursForTesting();
+            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 4).Select(x => x.UT));
+        }
+
+        // catches: a launch after the update that still leaves the burn out; the check itself, which has to say of a launch
+        // without the burn that it lacks it.
+        [Fact]
+        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn()
+        {
+            LoopCheckReport report = LoopCheck.Run(LoopThatRan(out _, out _), 4);
             Assert.Contains("is not made", ToldOf(report, 1));
             Assert.Contains("is not made", ToldOf(report, 2));
             Assert.Equal("", ToldOf(report, 3));
             Assert.Equal("", ToldOf(report, 4));
+        }
 
-            // The same after another load, and nothing of it on a loop switched on today.
-            MissionLoopUnitBuilder.ForgetToursForTesting();
-            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 4).Select(x => x.UT));
+        // catches: old launches on a loop switched on today; a burn that changes no launch, on which the tests above say nothing.
+        [Fact]
+        public void ALoopSwitchedOnToday_HasNoneOfTheOldLaunches()
+        {
+            LoopFlight l = Loop(PastEveToMoho);
+            List<double> today = LaunchTable.First(l.Unit, 2).Select(x => x.UT).ToList();
+            l.Mission.LoopRules107FromUT = l.NowUT + 12.0 * 9203545.0;
+            Assert.True(Math.Abs(LaunchTable.First(l.Build().Unit, 1)[0].UT - today[0]) > 10.0 * 86400.0);
             l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
-            Assert.Equal(today.Select(x => x.UT), LaunchTable.First(l.Build().Unit, 2).Select(x => x.UT));
+            Assert.Equal(today, LaunchTable.First(l.Build().Unit, 2).Select(x => x.UT));
         }
 
         // catches: a loop switched on shortly before the update that sets a ship under way, as from the past, where none was.

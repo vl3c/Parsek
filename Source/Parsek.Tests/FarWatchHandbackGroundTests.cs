@@ -175,14 +175,14 @@ namespace Parsek.Tests
                 Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
                 Assert.Equal("hand-back ground placement decision=Placed shipPid=2905720181 sit=PRELAUNCH restHeightM=2.126 "
                     + "heightBeforeM=2.218 heightAfterM=2.126 deltaM=-0.092 altBeforeM=74.602 altAfterM=74.510 "
-                    + "prelaunchGuard=armed vesselSpawning=True",
+                    + "prelaunchGuard=armed vesselSpawning=True calculatedGroundAltM=72.100 sideM=0.012",
                     FarWatchHandbackGround.FormatPlacementLine(FarWatchGroundPlacement.Placed, 2905720181u, "PRELAUNCH",
-                        2.126, 2.218, 2.126, -0.092, 74.602, 74.510, true, true));
+                        2.126, 2.218, 2.126, -0.092, 74.602, 74.510, true, true, 72.1, 0.012));
                 Assert.Equal("hand-back ground placement decision=NoRestHeight shipPid=0 sit=none restHeightM=nan "
                     + "heightBeforeM=nan heightAfterM=nan deltaM=0.000 altBeforeM=nan altAfterM=nan "
-                    + "prelaunchGuard=off vesselSpawning=False",
+                    + "prelaunchGuard=off vesselSpawning=False calculatedGroundAltM=nan sideM=nan",
                     FarWatchHandbackGround.FormatPlacementLine(FarWatchGroundPlacement.NoRestHeight, 0u, null,
-                        double.NaN, double.NaN, double.NaN, 0.0, double.NaN, double.NaN, false, false));
+                        double.NaN, double.NaN, double.NaN, 0.0, double.NaN, double.NaN, false, false, double.NaN, double.NaN));
             }
             finally
             {
@@ -284,7 +284,7 @@ namespace Parsek.Tests
             int decide = At(place, "FarWatchHandbackGround.DecidePlacement(");
             int write = At(place, "s.altitude += d.DeltaMeters;");
             Assert.True(decide < write, place);
-            Assert.Contains("before = ReadGroundHeight(s, restHeight);", place);
+            Assert.Contains("before = ReadGround(s, restHeight).Height;", place);
             Assert.Contains("ParsekLog.Info(Tag, FarWatchHandbackGround.FormatPlacementLine(", place);
             // The one situation write is the hand-back's backstop, behind its pure decision.
             Assert.Single(Regex.Matches(ground, @"\.situation\s*=(?!=)"));

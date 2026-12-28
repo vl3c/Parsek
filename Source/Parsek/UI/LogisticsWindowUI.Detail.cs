@@ -12,8 +12,8 @@ namespace Parsek
     {
         /// <summary>
         /// The expanded detail block: only what the row cannot say, every line participle-
-        /// or noun-first with exact dates. Basic: what each run delivers and where, the next
-        /// run, the dated hold / partial lines, the capacity context and Re-scan of a broken
+        /// or noun-first with exact dates. Basic: what each run delivers and where, a row per
+        /// cargo item (leave it out, or set its inventory spaces), the next run, the dated hold / partial lines, the capacity context and Re-scan of a broken
         /// route, the last delivery from the route event log, the run cost, the mission the route was
         /// built from, the round-trip partner, and Rename | Delete, Log and Update parts. Advanced
         /// adds the Every and Priority steppers, Flights used and Link round-trip. A route's runs live in
@@ -36,6 +36,7 @@ namespace Parsek
                 DrawRouteRenameField(route);
 
             DetailLine(leg.DeliversLine ?? LogisticsRoutePresentation.FormatDeliversEachRun(null, null));
+            DrawCargoRows(route, leg.CargoRows);
             if (leg.NextLine != null)
                 DetailLine(leg.NextLine);
 
@@ -835,6 +836,69 @@ namespace Parsek
             GUILayout.FlexibleSpace();
             DrawDetailSlotCell();
             GUILayout.EndHorizontal();
+        }
+
+        // The cargo settings (owner rulings 2026-12-27): per recorded item a tick that says whether
+        // a run delivers it and, for a stored part, how many inventory spaces it may fill. The
+        // rows are the cached list, so every pass of a frame draws the same controls.
+        private void DrawCargoRows(Route route, List<RouteCargoPresentation.Row> rows)
+        {
+            if (rows == null)
+                return;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                RouteCargoPresentation.Row row = rows[i];
+                if (row.Heading != null)
+                {
+                    DetailLine(row.Heading);
+                    continue;
+                }
+                GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));
+                GUILayout.Space(24f);
+                bool deliver = RewatchEditLock.Toggle("logistics-cargo", row.Deliver,
+                    new GUIContent(row.Label, RouteCargoPresentation.DeliverTooltip),
+                    GUILayout.Width(RouteCargoPresentation.ItemWidth));
+                if (deliver != row.Deliver)
+                {
+                    pendingCargoRoute = route;
+                    pendingCargoRow = row;
+                    pendingCargoDeliver = deliver;
+                    pendingCargoSpaces = 0;
+                }
+                if (row.IsPart)
+                {
+                    GUILayout.Label(
+                        new GUIContent(RouteCargoPresentation.SpacesLabel, RouteCargoPresentation.SpacesTooltip),
+                        detailStyle, GUILayout.Width(RouteCargoPresentation.SpacesLabelWidth));
+                    DrawCargoSpacesStep(route, row, "-", -1, RouteCargoPresentation.FewerSpacesTooltip);
+                    GUILayout.Label(row.Spaces.ToString(CultureInfo.InvariantCulture),
+                        detailStyle, GUILayout.Width(RouteCargoPresentation.SpacesValueWidth));
+                    DrawCargoSpacesStep(route, row, "+", +1, RouteCargoPresentation.MoreSpacesTooltip);
+                }
+                GUILayout.FlexibleSpace();
+                DrawDetailSlotCell();
+                GUILayout.EndHorizontal();
+            }
+        }
+
+        private void DrawCargoSpacesStep(
+            Route route, RouteCargoPresentation.Row row, string label, int delta, string tooltip)
+        {
+            string reason = row.StepBlockedReason(delta);
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool enabled = reason == null && !rewatchLocked;
+            bool prev = GUI.enabled;
+            GUI.enabled = enabled;
+            bool clicked = GUILayout.Button(new GUIContent(label, reason ?? tooltip),
+                GUI.skin.button, GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth));
+            DisabledHoverEcho.CarryLastControl(enabled, RewatchEditLock.ReasonFirst(rewatchLocked, reason));
+            GUI.enabled = prev;
+            if (clicked && enabled && !RewatchEditLock.RefuseEdit("logistics-cargo"))
+            {
+                pendingCargoRoute = route;
+                pendingCargoRow = row;
+                pendingCargoSpaces = RouteCargoSettings.StepSpaces(row.Spaces, delta);
+            }
         }
 
         // Priority stepper (M1 dispatch priority): "- N +" where N is the route's

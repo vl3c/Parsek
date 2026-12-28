@@ -21,13 +21,18 @@ id = "RF-31-failed-refly-puts-the-game-back"
 # the purchase and the visit. The failure is `InvokeRewind reflyFault=ship-missing`: the Re-Fly waits for a ship no
 # save holds, which is what KSP leaves when it removes the ship during the load.
 #
-# NUMBERS READ ON THE FIRST FLIGHT: the recordings count: MRW-26's 37 to 39, and the Runway ship's
-# if its idle recording is kept.
+# THE ONE DIFFERENCE: the flight under way at the click comes back as saved, so the Space Center commits
+# it, as after any load of such a save there. That reserves its pilot, and the career gets one stand-in the
+# save of the click has not (`added = 1`; the name differs in every run).
+#
+# NUMBERS READ IN 2026-12-27_2337: 41 recordings: MRW-26's 37 to 39, the Runway ship's, and the segment
+# begun when the lane loads rf31-back into the Runway ship, which the second Re-Fly leaves behind.
 #
 # FAST-LANE CHECKLIST: 1 MRW-26 re-flies once, after a visit; a failure ends the flight it needs.
 # 2 explicit-UT WarpToUT only. 3 the Re-Fly 25 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-28_0029 (317 s, on 51323adcbb). Before it, 2026-12-27_2337 PARSEK-FAIL(expectation): the game came back, but the ships launched
+# since the split were first booked as a loss of funds in the world that was then dropped; fixed.
 # =====================================================================================
 tier = "operator"
 description = "A Re-Fly that fails after its load: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, hops and lands, a second one is rolled out on the Runway, and the Re-Fly of the stand from that flight never gets its ship (reflyFault=ship-missing). The game comes back at the Space Center as it was at the click (careerCompare against the save made then, the clock, the open slot), and the same slot then re-flies and merges."
@@ -112,10 +117,11 @@ gating = true
 pairs = [ { reference = "rf31-ref", candidate = "rf31-back" } ]
 # MRW-26's reading and the ship on the Runway.
 minCompared = { kerbals = 5, vessels = 5, milestones = 22 }
+known = [ { facet = "kerbals", todo = "REFLY-FAILED-KEEPS-THE-OLD-WORLD", added = 1 } ]
 
 [expectations.recordings]
-# MRW-26's 37 to 39, and the Runway ship's idle recording if it is kept. READ ON THE FIRST FLIGHT.
-count = { min = 37, max = 40 }
+# MRW-26's 37 to 39, the Runway ship's, and the segment the second Re-Fly leaves behind.
+count = { min = 37, max = 41 }
 
 [expectations.rewind]
 # Report-only: the merge writes the stand's row; the re-flown stand ends as the first one did.

@@ -45,7 +45,7 @@ namespace Parsek
             (new[] { "Contract", "MissionControl" }, "contract reservations"),
             (new[] { "Strategy", "Administration" }, "strategy reservations"),
             (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn" }, "crew reservations"),
-            (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
+            (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "ProgressSoiChange", "ProgressSituationChange", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
             (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup", "ClawGrab" }, "flight recording"),

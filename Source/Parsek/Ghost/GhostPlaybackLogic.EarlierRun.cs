@@ -39,6 +39,14 @@ namespace Parsek
             /// where this one does (<see cref="LoopUnit.BeginningLater"/>): no ghost is another run's then.</summary>
             internal bool KeepsItsShips { get; }
 
+            /// <summary>The recorded flight's unit as 1.0.6 had it, for a run finished because the rules of 1.0.7 began: the
+            /// further ships of that flight (<c>MissionLoopUnitBuilder.Ships</c>) are read off it, each with a run of its own
+            /// to finish. Null on every other run, and on a copy of this one.</summary>
+            internal LoopUnit? LoopOf106 { get; private set; }
+
+            internal EarlierLoopRun OfLoopOf106(in LoopUnit loop)
+                => new EarlierLoopRun(Unit, UntilUT, LaunchesFromUT, KeepsItsShips) { LoopOf106 = loop };
+
             /// <summary><see cref="LoopUnit.WithRowsMoved"/>.</summary>
             internal EarlierLoopRun WithRowsMoved(int by)
                 => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT, KeepsItsShips);

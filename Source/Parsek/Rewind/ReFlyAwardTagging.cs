@@ -228,7 +228,16 @@ namespace Parsek
             return true;
         }
 
-        private static bool IsInFlight()
+        /// <summary>True while a Re-Fly session is live (its marker is set). An award stock pays
+        /// then is never filed untagged as another ship's own: Discard and Retry drop only the
+        /// rows tagged to the attempt.</summary>
+        internal static bool IsSessionLive()
+        {
+            var scenario = ParsekScenario.Instance;
+            return !ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null;
+        }
+
+        internal static bool IsInFlight()
         {
             var provider = InFlightProviderForTesting;
             if (provider != null)

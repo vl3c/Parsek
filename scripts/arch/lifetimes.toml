@@ -530,6 +530,7 @@ name = "Parsek.RewindInvoker"
 reason = "the starter of a Re-Fly"
 [type.fields]
 automationShipMissing = "test-hook: the armed command seam's fault for lane RF-31, taken by the next Re-Fly"
+recalculationOfFailedReFly = "process: the recalculation a failed Re-Fly owes, run or dropped by that failure's own way out"
 
 [[type]]
 name = "Parsek.DiscardReFlyLoadIntent"
@@ -1560,6 +1561,12 @@ name = "Parsek.RelativeAnchorResolver"
 reason = "the anchor resolver's per-frame diagnostics"
 [type.fields]
 liveBindLogKeys = "process: log keys cached by (focus id, anchor id); a key is the same text in every save"
+
+[[type]]
+name = "Parsek.AnchorOrbitJoins"
+reason = "how far each stored orbit lies from the points beside it, derived from the recording"
+[type.fields]
+entries = "process: weak table keyed by a recording's section list, checked against its length and end; a load builds new lists"
 
 [[type]]
 name = "Parsek.RelativeAnchorCoastArc"

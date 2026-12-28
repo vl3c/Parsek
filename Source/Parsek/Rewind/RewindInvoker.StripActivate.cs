@@ -261,7 +261,7 @@ namespace Parsek
                 }
 
                 // Step 5: post-atomic ledger recalc.
-                RecalculateLedgerAfterInvokeLoad(retireCutoffUT);
+                RecalculateLedgerAfterInvokeLoad(retireCutoffUT, RewindInvokeContext.ReadbackPreRewind);
 
                 ParsekLog.Info(InvokeTag,
                     $"Invocation complete: sess={sessionId} rp={rp.RewindPointId} " +
@@ -346,7 +346,7 @@ namespace Parsek
         /// The career recalculation after a Re-Fly's load, for a started Re-Fly (step 5) and for
         /// one that failed after its load (<see cref="FailAfterLoad"/>).
         /// </summary>
-        private static void RecalculateLedgerAfterInvokeLoad(double retireCutoffUT)
+        private static void RecalculateLedgerAfterInvokeLoad(double retireCutoffUT, EconomySnapshot? careerBefore)
         {
             // Pass `double.MaxValue` as the cutoff so every action in
             // the reconciled ledger applies, and — critically — so
@@ -369,8 +369,7 @@ namespace Parsek
             // flagged (and optionally aborted) only when it drops below that floor. The
             // finally clears the guard so it never stays armed past this boundary, even
             // if the recalc throws — it must never leak onto an ordinary recalc patch.
-            EconomySnapshot eBefore =
-                RewindInvokeContext.ReadbackPreRewind ?? new EconomySnapshot();
+            EconomySnapshot eBefore = careerBefore ?? new EconomySnapshot();
             EconomySnapshot eRp = EconomySnapshot.Capture();
             RewindReadbackGuard.Arm(eBefore, eRp);
             try

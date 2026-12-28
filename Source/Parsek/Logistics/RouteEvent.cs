@@ -150,6 +150,11 @@ namespace Parsek.Logistics
         /// <summary>The requested inventory, only when the actual fell short.</summary>
         internal List<InventoryPayloadItem> RouteRequestedInventoryManifest;
 
+        /// <summary>True on a delivered row that names no stored parts although its stop records
+        /// some: none were stored and none fell short (left out, or at their number of spaces).
+        /// Without it such a row reads as an older build's, which named no parts at all.</summary>
+        internal bool RoutePartsCounted;
+
         /// <summary>The live vessel a physical debit or pickup took cargo from; 0 when unresolved.</summary>
         public uint RouteOriginVesselPid;
 
@@ -225,6 +230,8 @@ namespace Parsek.Logistics
             WriteResourceManifest(n, "requestedResource", RouteRequestedResourceManifest);
             WriteInventoryManifest(n, InventoryManifestNode, RouteInventoryManifest);
             WriteInventoryManifest(n, RequestedInventoryManifestNode, RouteRequestedInventoryManifest);
+            if (RoutePartsCounted)
+                n.AddValue("partsCounted", RoutePartsCounted.ToString());
             if (RouteOriginVesselPid != 0u)
                 n.AddValue("routeOriginVesselPid", RouteOriginVesselPid.ToString(IC));
             if (RouteSendOnce)
@@ -313,6 +320,7 @@ namespace Parsek.Logistics
                 e.RouteStopIndex = stop;
             if (uint.TryParse(n.GetValue("routeOriginVesselPid"), NumberStyles.Integer, IC, out uint pid))
                 e.RouteOriginVesselPid = pid;
+            bool.TryParse(n.GetValue("partsCounted"), out e.RoutePartsCounted);
             string sendOnce = n.GetValue("routeSendOnce");
             if (sendOnce != null)
                 bool.TryParse(sendOnce, out e.RouteSendOnce);
