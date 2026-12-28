@@ -156,6 +156,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
+  rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
 - **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
   a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.

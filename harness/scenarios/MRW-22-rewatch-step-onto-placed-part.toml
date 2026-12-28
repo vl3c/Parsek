@@ -134,6 +134,9 @@ required = [
   # THE CLAIM: ] lands on the part, and its first follow tick moves the drone to it. The part is
   # named by its recording id from the placement line, its row by the step line.
   "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=mrw22-rewatch ut=[\\s\\S]*\\[Rewatch\\] Step from=#[0-9]+ to=#([0-9]+) via=\\] [\\s\\S]*\\[CameraDrone\\] past-end hold placed the drone at the ghost \\(not followed to its end\\) rec=#\\2 id=\\1 source=(?:drawn|trajectory) body=Kerbin jumpM=[1-9][0-9]+\\.[0-9] offsetM=50",
+  # Stock's gauges read the part at rest on the ground, not the camera 50 m over it (todo
+  # WATCH-ALTIMETER-READS-THE-CAMERA) and not Jeb, the ship watched before.
+  "(?s)past-end hold placed the drone at the ghost .*?\\[FarWatch\\] gauges show the watched ship: altimeter=(-?[0-9]+\\.[0-9]) mode=ASL shipAlt=\\1 shipHeight=-?[0-4]\\.[0-9] vertical=0\\.0 [^\\r\\n]* onSurface=True from=LastPlace ",
   "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*\\[FarWatch\\] follow past the recording end: drone hold=BodyFixed terminal=Landed rec=#[0-9]+ id=\\1 playbackUT=[0-9.]+ endUT=[0-9.]+ body=Kerbin",
   # 4 s later the visit still watches the part.
   "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true",
