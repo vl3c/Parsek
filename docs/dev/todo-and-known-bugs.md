@@ -1081,6 +1081,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## LOOP-BIG-BURN-ARCS-MEET-1-KM-APART: where a looped flight makes a big burn round the Sun, one launch in four steps 0.9 km [FOUND 2026-12-28 on a made-up flight, computed; mission loops and supply routes, re-aim, cosmetic; OPEN]
+
+- `kerbin-past-eve-burn-duna-station`, launch 3: 864.4 m where the two aimed arcs meet at the burn, 0 m on the other launches; loops and routes alike. The path solver stops there. Too small to see on the map, far from any planet.
+
+---
+
 ## LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; OPEN, a change of its own]
 
 - Rule (owner, 2026-12-23 19:16 and 23:15): about one lap; more only where a landing needs it, and from a level orbit a ship lands within one lap.
@@ -1110,7 +1116,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Cause: a tour made ONE aimed arc of everything between two planets (`TourPlan.ReadArc`). The two places that keep a burn (`TourLeadOut.TryTake`, `TourParting.TakeTheBurn`) fly it with the planet's piece, through `TourBurns.CountBeforeABigBurn`, which stops 10 degrees of the planet's lap past its edge (from 250 m/s up, not 700: 700 is what the test checker calls big). Widening it would not do: a burn half a year out is not tied to that planet.
 - Fix: a burn of 700 m/s or more anywhere else on an arc splits it into two aimed arcs that meet where the launch chooses (`TourKeptBurn`; design `plans/plan-slingshot-missions.md`, "A big burn far from any planet"). As strong as flown, the difference counted in the 1,000 m/s; its engines are lit and the ship turned for it. A loop under way at the update ends its run on the old times. The tour's log line says `farBurn=`, and `farBurnLeftOut=` with the reason.
 - `LoopCheck` could not see this fault (A2 judged cuts only) and now asks for every big burn round the Sun. Tests: `FarBurnTests`, rows `kerbin-past-eve-burn-moho` and `-duna`.
-- Open: a supply route still leaves the burn out (`LaunchSettings.KeepsFarBurns`), because its deliveries are counted by launches it has no date to change from. Two big burns between the same two planets: only the stronger is kept. The owner's missions 41 and 48 were not at hand.
+- Supply routes make the burn too since 2026-12-28 (ROUTES-KEEP-RULES-OF-1-0-6). Open: two big burns between the same two planets: only the stronger is kept. One launch 0.9 km off at the burn: LOOP-BIG-BURN-ARCS-MEET-1-KM-APART. The owner's missions 41 and 48 were not at hand.
 
 ---
 
@@ -1211,18 +1217,18 @@ after a wheel turn, the main window kept its height (318) every time and a windo
   few metres higher, the launch got no coast from the station and the ship slid 1 to 39 km over to its own path. It takes the piece the orbit was made
   from now (the best match, for one 2 m higher passed as the first and started the ship 100 m off), and starts where the first one does. Found by review; no recording has it (test: `AWaitOnTwoOrbits_DrawnOnTheSecond_IsStillLeftFromTheStation`).
 - Left: a wait really flown on two orbits less than 10 m apart, for many laps each, is drawn on one of them, as before. A lap differs by up to 94 m, so 200 laps of the other put the ship up to 19 km off at one end of the wait; a supply route, and a loop whose wait has no one right lap length, count by the first orbit and may step by more than before where they leave laps out. By calculation; no wait recorded in the career has that shape.
-- Left with the lap of the first orbit, though the same timing rules hold for them: supply routes, and the coast between stations whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`). Filed as ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT.
+- Left with the lap of the first orbit: the coast between stations, whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`). Filed as ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT.
 - Mission 20 is flown as a tour, so the first build of the fix did not reach it (sweep `depot-laps-1`: still 328 m). `TourPlan.Read` now takes the same count (`lapsAsFlown`), and the digest of a tour's launches knows the laps left out in a piece.
 - Tests: `ReaimLoiterCompressorTests` (`DetectRuns_...`, five, and `ALoopCountsItsLapsAsFlown_...`), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`, `ShipsAtTheUpdateTests.EveryShipBetweenPlanets_FliesToItsEnd_AndTheNextOnesCountTheirLapsAsFlown` (a flight with several ships, and a tour). For tours: `TourPlanTests.LapsOfATour_...`. Sweep `depot-laps-2` against `main-1`, 56 missions: mission 20 without this fault, no other mission's result differs but mission 40's (the next entry).
 
 ---
 
-## ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT: a supply route, and a coast between two stations, still count a long wait's laps by its first orbit [FOUND 2026-12-28 by reading; visual, low; OPEN]
+## ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT: a coast between two stations still counts a long wait's laps by its first orbit [FOUND 2026-12-28 by reading; visual, low; done for supply routes otherwise 2026-12-28; OPEN for that coast]
 
-- The fault of the entry above, left in two places: supply routes (`LaunchSettings.CountsLapsAsFlown` is false for them) and the coast between stations, whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`).
+- The fault of the entry above, left in one place: the coast between stations, whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`).
 - Seen in no recorded flight: it takes a wait of hundreds of laps whose first recorded orbit differs a little from the one the ship stayed on.
-- Between planets such a ship steps where the laps are left out; until 2026-12-28 it did so where it leaves the wait, by as much (the entry above, on the orbit it is drawn on).
-- Direction: routes with the date and hand-over of new timing that loops have (`Mission.LoopRules107FromUT`, `TourLaunches.HandedOver`). A saved coast needs its laps read again for launches after that date only.
+- Everywhere else a supply route counts its laps as flown from its first launch after the update on (`LaunchSettings.CountsLapsAsFlown`, ROUTES-KEEP-RULES-OF-1-0-6).
+- Direction: a saved coast needs its laps read again for launches after the route's date (`Route.LoopRules107FromUT`) only: the launch on record says how many laps of which length it changes (`StationCommittedLaunch.CoastLapSeconds`).
 
 ---
 
@@ -1945,21 +1951,23 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon~~ [FOUND 2026-12-28 by reading the code, shown by a test the same day; supply routes, medium; FIXED 2026-12-28, lane FFL-146 green for one ship under way; a route with several ships keeps the old path for now: ROUTES-KEEP-RULES-OF-1-0-6]
+## ~~ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon~~ [FOUND 2026-12-28 by reading the code, shown by a test the same day; supply routes, medium; FIXED 2026-12-28, lane FFL-146 green for one ship under way; several ships: ROUTES-KEEP-RULES-OF-1-0-6]
 
 - A route's landing past a moon is turned since LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET. A loop finishes the run it was in as it was (`Mission.LoopRules107FromUT`); a route had no such date, so the ship under way was on the new path at once. No delivery was lost or paid twice.
 - Rule (owner, 2026-12-23 21:04): "A run already under way is finished as it was started."
 - Fix: a route saves the same date (sparse key `loopRules107FromUT`, no format bump) and hands it to its backing mission. The run under way ends as it left and is paid once, through the hand-over built for 1.0.5 (`RouteOrchestrator.SettleHandOver`); `MissionLoopUnitBuilder.TryBuildOnItsClock` no longer stops at a clock that stayed the same. A route made or started again on 1.0.7 has no older run. Going back to an earlier save moves the date back (`RouteLoadReconcile.RulesOf107From`).
 - With the date, routes also take the other landings and moons of 1.0.7: a landing past Ike with its probe or stage, what is let go after Ike, and Ike on a flight past several planets (`LaunchSettings.LandsWithItsProbes`, `RidesPastMoons`, `MeetsMoonsBesideTheGround`).
-- Tests: `RouteRules107HandOverTests`; FFL-146 loads a save of 1.0.6 with a route under way past Ike. What is left: ROUTES-KEEP-RULES-OF-1-0-6.
+- Tests: `RouteRules107HandOverTests`; FFL-146 loads a save of 1.0.6 with a route under way past Ike. The other rules, and a route with several ships: ROUTES-KEEP-RULES-OF-1-0-6.
 
 ---
 
-## ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet [FILED 2026-12-28; supply routes, medium, OPEN: the next change, after the loops' own laps and ships are in]
+## ~~ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet~~ [FILED 2026-12-28; supply routes, medium; FIXED 2026-12-28, flown by FFL-145 and FFL-149]
 
-- Left out: a big burn far from every planet (`LaunchSettings.KeepsFarBurns`, LOOP-TOUR-LEAVES-OUT-A-BIG-BURN), a burn soon after leaving a moon (`KeepsEarlyBurns`), a lone vessel in orbit that is no stop (`KnowsLoneStands`), and laps counted as flown. The owner's rule is one set of timing rules for both (2026-12-23 21:04).
-- **Known gap, for part 2 of the routes to remove:** a route that 1.0.6 saved with several ships gets no rule of 1.0.7 at all: it keeps its old landing past a moon until part 2 or until it is started again (found in review, 2026-12-28). It flies on as it did: nothing jumps, and its landings stay as wrong as they were. The load gives it no date (`RouteLoadReconcile.RulesOf107From`), and `LaunchSettings` turns the rules off for a route without one. The reason: the route saved the clock of all its ships (`backingCadenceSeconds` is the time between two launches), and `TryBuildOnItsClock` compares it with a loop of one ship, so with a date every ship under way would be on the new path at once. Recognising the clock is not enough: `CursorClock` would then count one ship's launches with cursors that count all of them, and a dock could be lost. Fix with the runs of several ships of the loops (`RunsOf106`), then give such a route its date too, and test that every window has its ship and every dock is paid once. Until then: `RouteRules107HandOverTests.ARouteWithTwoShipsUnderWay_FliesOnAsItDid_UntilItIsStartedAgain`.
+- What was left out: a big burn far from every planet (LOOP-TOUR-LEAVES-OUT-A-BIG-BURN), a burn soon after leaving a moon, a lone vessel in orbit that is no stop, laps counted as flown, and every rule of 1.0.7 for a route that 1.0.6 saved with several ships. The owner's rule is one set of timing rules for both (2026-12-23 21:04).
+- Fix: `LaunchSettings` turns these on for a route with its date (`KeepsFarBurns`, `KeepsEarlyBurns`, `KnowsLoneStands`, `CountsLapsAsFlown`). A route with several ships gets the date too and changes over launch by launch (`MissionLoopUnitBuilder.RouteShips.cs`, `GhostPlaybackLogic.FlightShips`): each ship that has left ends its run as it left and is paid once, the next launch flies by the new rules, and launch numbers go on in one row. The player-level rule is in `docs/parsek-logistics-supply-routes-design.md` 8.2.
+- Where it still flies on by the rules of 1.0.6 until it is started again: when the new rules need another number of ships, or a ship cannot be worked out by them. The log line says so (`keep the rules of 1.0.6`).
 - Stays different by ruling: real stations only, circling between stations, stops of 10 seconds (`UntouchedFliesOneShip` and `LeavesOutOwnShips` are for loops).
+- Tests: `RouteRules107HandOverTests`, `FarBurnTests`, `LaunchPlannerTests`; FFL-145 flies a route with a big burn, FFL-149 loads a save of 1.0.6 with two ships under way.
 
 ---
 
