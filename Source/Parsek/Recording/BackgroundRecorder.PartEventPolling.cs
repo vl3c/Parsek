@@ -261,7 +261,12 @@ namespace Parsek
                 if (p == null) continue;
 
                 var light = p.FindModuleImplementing<ModuleLight>();
-                if (light == null) continue;
+                if (light == null)
+                {
+                    PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
+                        state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
+                    continue;
+                }
 
                 var evt = FlightRecorder.CheckLightTransition(
                     p.persistentId, p.partInfo?.name ?? "unknown", light.isOn, state.lightsOn, ut);

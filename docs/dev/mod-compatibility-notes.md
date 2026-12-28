@@ -686,6 +686,17 @@ Read from their public source after the owner's question; none of them was flown
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
 
+## Dang It! (read on 2026-12-28)
+Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. It needs ModuleManager, ToolbarController, ClickThroughBlocker and SpaceTuxLibrary.
+
+- **What it does.** Part modules age and roll for a random failure, on the ship being flown only (`FailureModule.FixedUpdate` compares with `FlightGlobals.ActiveVessel`). A kerbal repairs a part on EVA with spare parts. Age and failure are saved with the part.
+- **Nothing fails on a replay, a loop, a supply route or a ship left alone.** A ghost has no part modules, and an unloaded ship never rolls. A loop or a route repeats the flight as it was flown, its failures included.
+- **After a rewind** the replayed flight keeps its failures, and the ship comes back from its snapshot with the age and the failures it had. A new flight or a Re-Fly rolls again from the state in the save it starts from.
+- **On the replay:** a failed engine goes out, a burst tyre and its repair show, a part that explodes is gone. A leak, a drained battery and a dead reaction wheel have nothing to show. The red glow, the alarm and the messages belong to the moment and are not replayed. A failed lamp goes dark (todo LOST-LAMP-STAYS-LIT). Two cosmetic gaps are open: a thruster that fails while firing (todo FAILED-THRUSTER-KEEPS-ITS-PLUME) and a failed antenna, which breaks off on the replay while the real one still stands (`deployState` is set to BROKEN and the model is left alone).
+- **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
+- **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
+- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 

@@ -217,7 +217,12 @@ count = { min = 0, max = 0 }
 # plume cell resolved on every flight ('kerbalEVA' plus the additive shader), so it is
 # pinned whole too; its first flight is owed. It also logs the stock kerbalEVA prefab's
 # particle systems (`S4 stock kerbal FX`), report-only, for the puff's stock comparison.
-required  = ["BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
+# 2026-12-28: total / passed are now 8 for the lost lamp cell
+# (LampThatLosesItsModuleIsRecordedAsOff, todo LOST-LAMP-STAYS-LIT): a real one-lamp vessel is
+# spawned 150 m above the active one, lit, and its ModuleLight taken off the part; the
+# recorder's own light poll must write LightOff once. Stock always loads a lamp, so it is
+# pinned whole; its first flight is owed.
+required  = ["BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]
