@@ -329,6 +329,6 @@ part packs". In order of use:
 | --- | --- | --- |
 | Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945, the bands of its supply tanks need colours by name (todo GHOST-B9-COLOUR-BY-NAME) |
 | Rational Resources | 0.10M | Its parts: section 9. Small: the intake air fault (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO), which supported mods meet too |
-| Psi Wedge | 0.02M | Later: its two Wild Blue plugins have to be read first |
+| Psi Wedge | 0.02M | With the Wild Blue packs (row "Pathfinder, Mk-33, MOLE, Psi Wedge" above); no go yet |
 | Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older. The warp drives of The Spice are not supported |
 | Impulse Party with Blueshift | not looked up | Advised against: a warp drive |
